@@ -9,7 +9,7 @@
 
 ## 3.3.4 release preparation — 2026-11-28
 
-The owner asked to publish 3.3.4 stable as soon as its fixes merge and to publish releases as soon as they are ready from now on ("publis ASAP always"). 3.3.4 carries #278 (fix-up status saved and true, Mark as fixed up, rename the old VM after a fix-up, Prepare and fix up VM picker, Log dialog, rule 82) and #280 (smooth Hyper-V console). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.4; notes in `docs/release-notes/3.3.4.md`; the published-upgrade check starts from 3.3.3 (#277). The test twins #279 and #281 follow as the next test build.
+The owner asked to publish 3.3.4 stable as soon as its fixes merge and to publish releases as soon as they are ready from now on ("publis ASAP always"). 3.3.4 carries #278 (fix-up status saved and true, Mark as fixed up, rename the old VM after a fix-up, Prepare and fix up VM picker, Log dialog, rule 82), #283 (activation is a note and checked again after the restart, steps fold away; the owner asked for it in 3.3.4) and #280 (smooth Hyper-V console). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.4; notes in `docs/release-notes/3.3.4.md`; the published-upgrade check starts from 3.3.3 (#277). The test twins #279 and #281 follow as the next test build.
 
 ## 3.3.3 release preparation — 2026-11-28
 
