@@ -18,7 +18,7 @@
 
 ## 3.3.5 release preparation — 2026-11-28
 
-Published as soon as ready (owner, "publis ASAP always"). 3.3.5 carries #285 (the vCenter IP recording is kept when settings are recorded on the new Hyper-V VM, so the fix-up puts the static address back; a fix-up that restored no recorded static address warns instead of Fixed up; progress logged once per percent; EPICHyperspaceLocal, 3.3.3). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.5; notes in `docs/release-notes/3.3.5.md`; the published-upgrade check starts from 3.3.4.
+Published as soon as ready (owner, "publis ASAP always"). 3.3.5 carries #285 (the vCenter IP recording is kept when settings are recorded on the new Hyper-V VM, so the fix-up puts the static address back; a fix-up that restored no recorded static address warns instead of Fixed up; progress logged once per percent; EPICHyperspaceLocal, 3.3.3) and #288 (the Guest Service Interface is turned on for every Hyper-V VM a move creates; owner request). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.5; notes in `docs/release-notes/3.3.5.md`; the published-upgrade check starts from 3.3.4.
 
 ## 3.3.4 release preparation — 2026-11-28
 
