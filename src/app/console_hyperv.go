@@ -154,11 +154,90 @@ func newConsoleHyperVBackend(link consoleHVLink, frame *consoleFrame) (*consoleH
 // consoleHVIdleInterval. Input asks for a picture at once, no sooner than
 // consoleHVMinFrameGap after the last one.
 const (
-	consoleHVBusyInterval = 100 * time.Millisecond
+	consoleHVBusyInterval = 40 * time.Millisecond
 	consoleHVIdleInterval = 400 * time.Millisecond
 	consoleHVBusyFor      = 3 * time.Second
-	consoleHVMinFrameGap  = 40 * time.Millisecond
+	consoleHVMinFrameGap  = 30 * time.Millisecond
 )
+
+// Adaptive picture size (2026-11-28, owner: "can you fix it so it's a smooth
+// experience?"). Hyper-V's time to make a picture follows its pixel count:
+// 200 ms at 1024x768 but 39 ms at 512x384 on the owner's host. While the
+// screen changes or input arrives, pictures are asked for at half size and
+// scaled up here, so they come about five times as often; once the screen
+// has been still for consoleHVSharpAfter one full-size picture follows, so
+// text is sharp again.
+const (
+	consoleHVSharpAfter  = 450 * time.Millisecond
+	consoleHVHalfAtWidth = 800 // a guest screen narrower than this is always asked for whole
+)
+
+// consoleHVPictureSize is the size to ask Hyper-V for: half of the full
+// frame while moving, the full frame otherwise.
+func consoleHVPictureSize(fullW, fullH int, moving bool) (int, int) {
+	if !moving || fullW < consoleHVHalfAtWidth {
+		return fullW, fullH
+	}
+	return (fullW + 1) / 2, (fullH + 1) / 2
+}
+
+// consoleScaleUp stretches a smaller picture to the frame size with
+// bilinear filtering, so a half-size picture looks soft rather than blocky.
+func consoleScaleUp(src []uint32, sw, sh, dw, dh int) []uint32 {
+	if sw == dw && sh == dh {
+		return src
+	}
+	out := make([]uint32, dw*dh)
+	if sw <= 0 || sh <= 0 {
+		return out
+	}
+	xs := make([]int, dw)
+	xf := make([]uint32, dw)
+	for x := 0; x < dw; x++ {
+		pos := (x*2+1)*sw*256/(dw*2) - 128
+		if pos < 0 {
+			pos = 0
+		}
+		xs[x], xf[x] = pos>>8, uint32(pos&255)
+		if xs[x] >= sw-1 {
+			xs[x], xf[x] = sw-1, 0
+		}
+	}
+	// Red and blue are blended together in one word, green in another.
+	lerp := func(a, b, f uint32) uint32 {
+		g := 256 - f
+		rb := ((a&0xff00ff)*g + (b&0xff00ff)*f) >> 8 & 0xff00ff
+		gg := ((a&0x00ff00)*g + (b&0x00ff00)*f) >> 8 & 0x00ff00
+		return rb | gg
+	}
+	for y := 0; y < dh; y++ {
+		pos := (y*2+1)*sh*256/(dh*2) - 128
+		if pos < 0 {
+			pos = 0
+		}
+		y0, fy := pos>>8, uint32(pos&255)
+		if y0 >= sh-1 {
+			y0, fy = sh-1, 0
+		}
+		y1 := y0 + 1
+		if y1 >= sh {
+			y1 = y0
+		}
+		row0, row1 := src[y0*sw:], src[y1*sw:]
+		line := out[y*dw : (y+1)*dw]
+		for x := range line {
+			x0 := xs[x]
+			x1 := x0 + 1
+			if x1 >= sw {
+				x1 = x0
+			}
+			top := lerp(row0[x0], row0[x1], xf[x])
+			bottom := lerp(row1[x0], row1[x1], xf[x])
+			line[x] = lerp(top, bottom, fy)
+		}
+	}
+	return out
+}
 
 // useInputLink sends keys and the pointer through a second helper.
 func (b *consoleHyperVBackend) useInputLink(link consoleHVLink) {
@@ -261,7 +340,7 @@ func consoleRGB565(data []byte, width, height int) ([]uint32, error) {
 // 1 frame per second").
 const (
 	consoleHVMaxPictureLinks = 3
-	consoleHVMorePicturesAt  = 150 * time.Millisecond
+	consoleHVMorePicturesAt  = 45 * time.Millisecond
 )
 
 // usePictureFactory lets the console start more picture helpers when
@@ -329,6 +408,8 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 	results := make(chan consoleHVResult, consoleHVMaxPictureLinks)
 	seq, applied := 0, 0
 	shown := ""
+	shownW := 0    // width of the picture shown, to tell a change from a size switch
+	sharp := false // the picture shown is full size
 	var stats consoleHVStats
 	var lastStart time.Time
 	wake := time.NewTimer(0)
@@ -369,6 +450,9 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 		if r.seq < applied {
 			return nil // a newer picture is already shown
 		}
+		b.mu.Lock()
+		fullW, fullH := consoleHVFrameSize(b.guestW, b.guestH)
+		b.mu.Unlock()
 		if answer.Same {
 			if r.known != shown {
 				shown = "" // the screen went back to an older picture: ask for it whole
@@ -384,10 +468,15 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 			var pixels []uint32
 			pixels, err = consoleRGB565(raw, answer.W, answer.H)
 			if err == nil {
+				w, h := answer.W, answer.H
+				if w < fullW && h < fullH {
+					// A half-size picture taken while the screen moves.
+					pixels, w, h = consoleScaleUp(pixels, answer.W, answer.H, fullW, fullH), fullW, fullH
+				}
 				b.mu.Lock()
-				b.frameW, b.frameH = answer.W, answer.H
+				b.frameW, b.frameH = w, h
 				b.mu.Unlock()
-				b.frame.SetFull(answer.W, answer.H, pixels)
+				b.frame.SetFull(w, h, pixels)
 			}
 		}
 		if err != nil {
@@ -400,7 +489,10 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 		}
 		stats.apply = consoleAverage(stats.apply, float64(time.Since(started).Milliseconds()))
 		applied, shown = r.seq, answer.Hash
-		lastChange = time.Now()
+		if answer.W == shownW {
+			lastChange = time.Now() // the screen changed, not only the picture size
+		}
+		shownW, sharp = answer.W, answer.W >= fullW
 		stats.shown = append(stats.shown, time.Now())
 		return nil
 	}
@@ -435,6 +527,10 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 		if time.Since(lastChange) < consoleHVBusyFor || time.Since(lastIn) < consoleHVBusyFor {
 			wait = b.interval
 		}
+		moving := time.Since(lastChange) < consoleHVSharpAfter || time.Since(lastIn) < consoleHVSharpAfter
+		if !moving && !sharp {
+			wait = 0 // the screen settled: the sharp picture comes at once
+		}
 		// Spread the requests over the helpers so pictures arrive evenly.
 		if links > 0 && stats.took > 0 {
 			if even := time.Duration(stats.took/float64(links)) * time.Millisecond; even > wait {
@@ -453,6 +549,7 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 				b.mu.Lock()
 				width, height := consoleHVFrameSize(b.guestW, b.guestH)
 				b.mu.Unlock()
+				width, height = consoleHVPictureSize(width, height, moving)
 				request := map[string]any{"op": "frame", "w": width, "h": height}
 				if shown != "" {
 					request["known"] = shown
@@ -686,7 +783,7 @@ func consoleHyperVCaps(info consoleHVInfo, local bool) consoleCaps {
 		ClipFromWhy: "Hyper-V's basic console has no clipboard. Use Enhanced session for copy and paste both ways once Windows in the VM is running, read text from the screen, or (on the Hyper-V host) save the text to a file in the VM and read it here.",
 		Native:      []string{"enhanced"},
 		Notes: []string{
-			"Shown through Hyper-V's own screen and keyboard interfaces (WMI), so it works before the VM has a network. The picture is a snapshot Hyper-V makes on request, up to ten a second and at once after a key or click; how many arrive depends on how fast this host makes them (the status line shows it). A smooth, full-speed screen needs Enhanced session or Virtual Machine Connection.",
+			"Shown through Hyper-V's own screen and keyboard interfaces (WMI), so it works before the VM has a network. The picture is a snapshot Hyper-V makes on request, up to 25 a second and at once after a key or click. While the screen moves, pictures are taken at half size (Hyper-V makes those about five times faster) and look slightly soft; a sharp full-size picture follows as soon as the screen is still. The status line shows how fast pictures arrive and where the time goes.",
 		},
 		KeyboardNote: "Paste as typing presses each key through Hyper-V's keyboard, as if typed on a US keyboard, so it works on sign-in screens.",
 	}
