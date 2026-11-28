@@ -83,8 +83,22 @@ func TestGuestRemoteRunsTheEngineThroughPowerShellRemoting(t *testing.T) {
 	if json.Unmarshal(stripUTF8BOM(kept), &recorded) != nil || !strings.EqualFold(recorded.State.ComputerName, os.Getenv("COMPUTERNAME")) {
 		t.Fatalf("recorded computer = %q", recorded.State.ComputerName)
 	}
-	// An older recording from vCenter must not replace the one Windows made.
-	vcenter, _ := json.Marshal(map[string]any{"Schema": 1, "Source": "vCenter", "CapturedAt": time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), "State": map[string]any{"ComputerName": "OTHER", "Adapters": []any{}}})
+	// An older recording from vCenter (made before the move, so its platform
+	// is VMware) replaces the guest's own only when the guest's recording was
+	// made on another platform, which means after the move (EPICHyperspaceLocal,
+	// 3.3.3). The vCenter recording starts from the full one Windows made so
+	// Status has every field it reads.
+	var full map[string]any
+	if err := json.Unmarshal(stripUTF8BOM(kept), &full); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := full["State"].(map[string]any)
+	platform, _ := state["Platform"].(map[string]any)
+	guestPlatform, _ := platform["Name"].(string)
+	full["Source"] = "vCenter"
+	full["CapturedAt"] = time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	state["Platform"] = map[string]any{"Name": "VMware"}
+	vcenter, _ := json.Marshal(full)
 	vcenterPath := filepath.Join(folder, "vcenter.json")
 	if err := os.WriteFile(vcenterPath, vcenter, 0600); err != nil {
 		t.Fatal(err)
@@ -95,11 +109,15 @@ func TestGuestRemoteRunsTheEngineThroughPowerShellRemoting(t *testing.T) {
 	}
 	result, _ := envelope["result"].(map[string]any)
 	capture, _ := result["Capture"].(map[string]any)
-	if capture == nil || capture["Source"] == "vCenter" {
-		t.Fatalf("Status used the wrong recording: %v\n%s", capture, output)
+	if capture == nil {
+		t.Fatalf("Status returned no recording:\n%s", output)
 	}
-	if strings.Contains(output, "Used the recording kept by the console") {
-		t.Fatalf("the console's vCenter recording replaced the guest's own:\n%s", output)
+	if guestPlatform != "" && guestPlatform != "VMware" {
+		if capture["Source"] != "vCenter" {
+			t.Fatalf("the guest's recording from %s (after the move) was kept over the vCenter one: %v\n%s", guestPlatform, capture, output)
+		}
+	} else if capture["Source"] == "vCenter" || strings.Contains(output, "Used the recording kept by the console") {
+		t.Fatalf("an older vCenter recording replaced the one Windows made on VMware:\n%s", output)
 	}
 	// Nothing but data is left behind in the guest.
 	temp, _ := filepath.Glob(filepath.Join(os.TempDir(), "SIMM-Guest-*"))
