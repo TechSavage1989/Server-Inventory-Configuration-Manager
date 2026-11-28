@@ -606,8 +606,9 @@ type fakeHVLink struct {
 	state         int
 	noMouse       bool
 	enhancedState int
-	// same answers same:true after the first picture, as the helper does
-	// for an unchanged screen; delay slows every call.
+	// same answers same:true when the request names the picture already
+	// shown (known "h1"), as the helper does for an unchanged screen; delay
+	// slows every call.
 	same   bool
 	frames int
 	delay  time.Duration
@@ -621,7 +622,7 @@ func (f *fakeHVLink) call(request map[string]any, answer any) error {
 	if request["op"] == "frame" {
 		f.frames++
 	}
-	same := f.same && f.frames > 1
+	same := f.same && request["known"] == "h1"
 	f.mu.Unlock()
 	time.Sleep(delay)
 	var reply any
@@ -630,13 +631,13 @@ func (f *fakeHVLink) call(request map[string]any, answer any) error {
 		reply = map[string]any{"ok": true, "name": "APP01", "state": state, "width": 800, "height": 600, "generation": 2, "mouse": mouse, "host": "HV01", "enhancedState": enhanced}
 	case "frame":
 		if same {
-			reply = map[string]any{"ok": true, "same": true}
+			reply = map[string]any{"ok": true, "same": true, "ms": 5}
 			break
 		}
 		w, h := request["w"].(int), request["h"].(int)
 		data := make([]byte, w*h*2)
 		data[0], data[1] = 0x00, 0xf8
-		reply = map[string]any{"ok": true, "w": w, "h": h, "data": base64.StdEncoding.EncodeToString(data)}
+		reply = map[string]any{"ok": true, "w": w, "h": h, "ms": 5, "hash": "h1", "data": base64.StdEncoding.EncodeToString(data)}
 	default:
 		reply = map[string]any{"ok": true}
 	}
@@ -1148,9 +1149,267 @@ func TestHyperVConsoleSendsInputBesidePicturesAndKeepsOnlyTheNewestMove(t *testi
 	if strings.Contains(all, `"op":"mouse"`) || strings.Contains(all, `"op":"key"`) {
 		t.Error("input must not travel on the picture link")
 	}
-	if !strings.Contains(pictures.requests[1], `"full":true`) || strings.Count(all, `"full":true`) != 1 {
-		t.Errorf("only the first picture asks for a full answer:\n%s", all)
+	if strings.Contains(pictures.requests[1], `"known"`) || !strings.Contains(all, `"known":"h1"`) {
+		t.Errorf("the first picture is asked for whole, later ones name the picture shown:\n%s", all)
 	}
 	backend.Close()
 	backend.Pointer(1, 1, 0) // after Close: never a panic
+}
+
+// slowHVLink is a picture helper Hyper-V is slow to answer: each picture
+// shows a different number so the order they are shown in can be checked.
+type slowHVLink struct {
+	mu     sync.Mutex
+	delay  time.Duration
+	count  *int
+	active *int
+	most   *int
+}
+
+func (l *slowHVLink) call(request map[string]any, answer any) error {
+	var reply any
+	if request["op"] == "frame" {
+		l.mu.Lock()
+		*l.active++
+		if *l.active > *l.most {
+			*l.most = *l.active
+		}
+		*l.count++
+		n := *l.count
+		l.mu.Unlock()
+		time.Sleep(l.delay)
+		l.mu.Lock()
+		*l.active--
+		l.mu.Unlock()
+		w, h := request["w"].(int), request["h"].(int)
+		data := make([]byte, w*h*2)
+		data[0] = byte(n)
+		reply = map[string]any{"ok": true, "w": w, "h": h, "ms": int(l.delay / time.Millisecond), "hash": fmt.Sprint(n), "data": base64.StdEncoding.EncodeToString(data)}
+	} else {
+		reply = map[string]any{"ok": true, "state": 2, "width": 64, "height": 48, "mouse": true}
+	}
+	raw, _ := json.Marshal(reply)
+	return json.Unmarshal(raw, answer)
+}
+
+func (l *slowHVLink) close() error { return nil }
+
+func TestHyperVConsoleAsksSeveralHelpersWhenHyperVIsSlow(t *testing.T) {
+	var count, active, most int
+	shared := &sync.Mutex{}
+	newLink := func() *slowHVLink {
+		return &slowHVLink{delay: 300 * time.Millisecond, count: &count, active: &active, most: &most}
+	}
+	first := newLink()
+	frame := newConsoleFrame()
+	backend, _, err := newConsoleHyperVBackend(first, frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := 0
+	backend.usePictureFactory(func() (consoleHVLink, error) {
+		shared.Lock()
+		started++
+		shared.Unlock()
+		link := newLink()
+		return &sharedCountLink{slowHVLink: link, lock: &first.mu}, nil
+	})
+	rates := make(chan string, 10)
+	backend.watchCaps(func(change func(*consoleCaps)) {
+		var caps consoleCaps
+		change(&caps)
+		if caps.Rate != "" {
+			rates <- caps.Rate
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go backend.Run(ctx)
+	waitFor(t, "more picture helpers", func() bool {
+		first.mu.Lock()
+		defer first.mu.Unlock()
+		return most >= 2
+	})
+	shared.Lock()
+	if started == 0 || started > consoleHVMaxPictureLinks-1 {
+		t.Errorf("%d extra helpers started", started)
+	}
+	shared.Unlock()
+	select {
+	case rate := <-rates:
+		if !strings.Contains(rate, "a second") || !strings.Contains(rate, "Hyper-V 300 ms") {
+			t.Errorf("rate %q", rate)
+		}
+	case <-time.After(8 * time.Second):
+		t.Error("the console never said how fast pictures arrive")
+	}
+	cancel()
+	backend.Close()
+}
+
+// sharedCountLink makes every helper count under the same lock.
+type sharedCountLink struct {
+	*slowHVLink
+	lock *sync.Mutex
+}
+
+func (l *sharedCountLink) call(request map[string]any, answer any) error {
+	if request["op"] != "frame" {
+		return l.slowHVLink.call(request, answer)
+	}
+	l.lock.Lock()
+	*l.active++
+	if *l.active > *l.most {
+		*l.most = *l.active
+	}
+	*l.count++
+	n := *l.count
+	l.lock.Unlock()
+	time.Sleep(l.delay)
+	l.lock.Lock()
+	*l.active--
+	l.lock.Unlock()
+	w, h := request["w"].(int), request["h"].(int)
+	data := make([]byte, w*h*2)
+	data[0] = byte(n)
+	reply := map[string]any{"ok": true, "w": w, "h": h, "ms": 300, "hash": fmt.Sprint(n), "data": base64.StdEncoding.EncodeToString(data)}
+	raw, _ := json.Marshal(reply)
+	return json.Unmarshal(raw, answer)
+}
+
+func TestHyperVConsoleRateTextSplitsWhereTheTimeGoes(t *testing.T) {
+	text := consoleHVRateText(2.5, consoleHVStats{took: 400, hyperv: 200, helper: 260, apply: 30}, 2)
+	for _, want := range []string{"2.5 a second", "each takes 430 ms", "Hyper-V 200 ms", "helper 60 ms", "transfer 140 ms", "drawing 30 ms", "2 asked at a time"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q lacks %q", text, want)
+		}
+	}
+	old := consoleHVRateText(1, consoleHVStats{took: 300, hyperv: 200, apply: 10}, 1)
+	if !strings.Contains(old, "this computer 110 ms") {
+		t.Errorf("without the helper's time: %q", old)
+	}
+}
+
+// hostModelLink answers like the owner's Hyper-V host (2026-11-28): a
+// picture takes time in proportion to its pixels, 200 ms at 1024x768 and
+// about 50 ms at 512x384, one request at a time per helper.
+type hostModelLink struct {
+	mu    sync.Mutex
+	stats *hostModelStats
+}
+
+type hostModelStats struct {
+	mu      sync.Mutex
+	version int // the screen's content: input changes it
+	done    []time.Time
+	sizes   []int
+	n       int
+}
+
+func (l *hostModelLink) call(request map[string]any, answer any) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var reply any
+	if request["op"] == "frame" {
+		w, h := request["w"].(int), request["h"].(int)
+		delay := 5*time.Millisecond + time.Duration(float64(195*time.Millisecond)*float64(w*h)/float64(1024*768))
+		time.Sleep(delay)
+		l.stats.mu.Lock()
+		l.stats.done = append(l.stats.done, time.Now())
+		l.stats.sizes = append(l.stats.sizes, w)
+		n := l.stats.version
+		l.stats.mu.Unlock()
+		hash := fmt.Sprintf("%d:%dx%d", n, w, h)
+		if request["known"] == hash {
+			reply = map[string]any{"ok": true, "same": true, "ms": int(delay / time.Millisecond)}
+		} else {
+			data := make([]byte, w*h*2)
+			data[0] = byte(n)
+			reply = map[string]any{"ok": true, "w": w, "h": h, "ms": int(delay / time.Millisecond), "helper": int(delay/time.Millisecond) + 2, "hash": hash, "data": base64.StdEncoding.EncodeToString(data)}
+		}
+	} else {
+		reply = map[string]any{"ok": true, "state": 2, "width": 1024, "height": 768, "mouse": true}
+	}
+	raw, _ := json.Marshal(reply)
+	return json.Unmarshal(raw, answer)
+}
+
+func (l *hostModelLink) close() error { return nil }
+
+// TestHyperVConsoleIsSmoothOnASlowHost measures pictures a second while the
+// operator types or moves the mouse on a host that needs 200 ms for a full
+// picture, and checks a sharp full-size picture follows once input stops.
+func TestHyperVConsoleIsSmoothOnASlowHost(t *testing.T) {
+	stats := &hostModelStats{}
+	frame := newConsoleFrame()
+	backend, _, err := newConsoleHyperVBackend(&hostModelLink{stats: stats}, frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend.usePictureFactory(func() (consoleHVLink, error) { return &hostModelLink{stats: stats}, nil })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go backend.Run(ctx)
+	defer backend.Close()
+	input := func() {
+		stats.mu.Lock()
+		stats.version++
+		stats.mu.Unlock()
+		backend.mu.Lock()
+		backend.lastIn = time.Now()
+		backend.mu.Unlock()
+		select {
+		case backend.kick <- struct{}{}:
+		default:
+		}
+	}
+	// Two seconds to settle in, then measure three seconds of input.
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
+		input()
+	}
+	from := time.Now()
+	for end := from.Add(3 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
+		input()
+	}
+	to := time.Now()
+	stopped := time.Now()
+	time.Sleep(1200 * time.Millisecond)
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+	pictures := 0
+	sharpAfter := false
+	for i, at := range stats.done {
+		if at.After(from) && at.Before(to) {
+			pictures++
+		}
+		if at.After(stopped) && stats.sizes[i] == 1024 {
+			sharpAfter = true
+		}
+	}
+	fps := float64(pictures) / to.Sub(from).Seconds()
+	t.Logf("%.1f pictures a second while typing (a full-size picture alone allows %.1f)", fps, 1/0.2)
+	// Twice what full-size pictures allow; a -race build is too slow to measure.
+	if fps < 10 && !raceEnabled {
+		t.Errorf("only %.1f pictures a second while typing", fps)
+	}
+	if !sharpAfter {
+		t.Error("no full-size picture followed once input stopped")
+	}
+	frame.mu.Lock()
+	fw, fh := frame.width, frame.height
+	frame.mu.Unlock()
+	if fw != 1024 || fh != 768 {
+		t.Errorf("frame is %dx%d, want the full 1024x768", fw, fh)
+	}
+}
+
+func TestScaleUpBlends(t *testing.T) {
+	src := []uint32{0x000000, 0xff8040, 0x204060, 0xffffff}
+	out := consoleScaleUp(src, 2, 2, 4, 4)
+	if out[0] != 0x000000 || out[15] != 0xffffff || out[3] != 0xff8040 {
+		t.Fatalf("%06x", out)
+	}
+	if out[1] == 0 || out[1] == 0xff8040 {
+		t.Errorf("not blended: %06x", out[1])
+	}
 }
