@@ -86,8 +86,11 @@ func (a *application) handleVMLog(response http.ResponseWriter, request *http.Re
 		writeJSON(response, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
+	_, statErr := os.Stat(path)
+	if vm != "" && statErr != nil && strings.TrimSpace(text) == "" {
+		text = a.vmLogHistoryFor(vm, logs)
+	}
 	if request.Method != http.MethodPost {
-		_, statErr := os.Stat(path)
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "vm": vm, "text": text, "path": path, "folder": filepath.Dir(path), "exists": statErr == nil})
 		return
 	}
@@ -111,4 +114,18 @@ func (a *application) handleVMLog(response http.ResponseWriter, request *http.Re
 		return
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "path": selected})
+}
+
+// vmLogHistoryFor gathers what this computer records about a VM that has no
+// log file of its own (vmLogHistory).
+func (a *application) vmLogHistoryFor(vm string, logs *vmLogFiles) string {
+	var plans []mbPlanView
+	a.mu.Lock()
+	runner := a.plans.runner
+	a.mu.Unlock()
+	if runner != nil {
+		plans, _, _ = runner.View()
+	}
+	shared, _ := logs.Read(logs.SharedPath())
+	return vmLogHistory(vm, plans, a.fixups.Get(vm), shared)
 }

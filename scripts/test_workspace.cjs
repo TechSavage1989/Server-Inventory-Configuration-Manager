@@ -218,6 +218,7 @@ async function fixture(browser,old=false){
    if(action==='inventory'){send(200,vm.inventory?{ok:true,serial:v.inventorySerial,inventory:vm.inventory,plan:vm.plan,sizing:vm.sizing,attention:vm.attention||[]}:{ok:true,inventory:null});return;}
    if(action==='hyperv'){Object.assign(v,{running:true,action:'hyperv',status:'connecting'});send(202,{ok:true});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
+   if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
    if(action==='guest-auto/forget'){v.guestAuto={user:'',hasPassword:false,rememberOn:!!(v.guestAuto&&v.guestAuto.rememberOn)};send(200,{ok:true});return;}
    if(action==='preflight/run'){const p=v.preflight||{};v.preflight=Object.assign(p,{running:true,user:data.user||p.user||'',hasPassword:!!data.user||!!p.hasPassword,items:(data.items||[]).map(i=>({id:i.id,state:'waiting',summary:''})),message:'Checking.'});send(202,{ok:true});return;}
    if(action==='preflight/forget'){v.preflight=Object.assign(v.preflight||{},{user:'',hasPassword:false});send(200,{ok:true});return;}
@@ -374,7 +375,7 @@ async function fixture(browser,old=false){
   }
   if(url.pathname==='/api/vmlog'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;vmLogSaves.push(JSON.parse(body||'{}'));send(200,{ok:true,path:'C:\\Saved\\log.log'});return;}
-   const vm=url.searchParams.get('vm')||'';send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true});return;}
+   const vm=url.searchParams.get('vm')||'';if(vm==='EMPTY01'){send(200,{ok:true,vm,text:'',path:'C:\\Logs\\VMs\\EMPTY01.log',exists:false});return;}send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true});return;}
   if(url.pathname==='/api/open'){let body='';for await(const chunk of req)body+=chunk;opens.push(JSON.parse(body).kind);send(200,{ok:true});return;}
   if(url.pathname==='/report/current'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!DOCTYPE html><html><head><title>Synthetic</title></head><body><div class="report-content"><section class="report-section active" id="s1"><p>alpha one</p><p>beta</p><p>alpha two</p><p>alpha three</p></section></div></body></html>');return;}
   if(url.pathname==='/api/skip-acl-export'){let body='';for await(const chunk of req)body+=chunk;skipRequests.push(JSON.parse(body));state.aclExport.skipRequested=true;send(202,{ok:true});return;}
@@ -1395,11 +1396,21 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     steps:[{step:'Hidden adapters',status:'done',message:'Removed 1 hidden VMware adapter(s): vmxnet3 Ethernet Adapter.'},{step:'IP settings',status:'failed',message:'No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools.'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Not fixed up');});
   const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched')&&fix.includes('Open Prepare and fix up'),fix);
+  // The steps fold away, closed by default, and say how many need a look.
+  {const fold=f.page.locator('[data-vm-fixup="APP01"] details.vm-fixup-steps');assert.equal(await fold.evaluate(d=>d.open),false,'the steps start folded');
+   assert.equal(await fold.locator('summary').textContent(),'3 steps · 1 to check');await fold.locator('summary').click();assert(await f.page.locator('[data-vm-fixup="APP01"] li.danger').isVisible());}
   await f.page.locator('[data-vm-fixup-run="APP01"]').click();
   assert.deepEqual(vmwareCalls(f,'guest-auto/run').map(c=>c.body),[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:''}]);
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'done',message:'APP01 is fixed up: IP settings, adapters, disks, VMware Tools and activation are done.',started:'2026-11-26T06:00:00Z',finished:'2026-11-26T06:09:00Z',
     steps:[{step:'IP settings',status:'done',message:'Put back 192.0.2.10/24 with the recorded gateway and DNS servers. The gateway 192.0.2.1 answers.'},{step:'Activation',status:'skipped',message:'Windows is activated (KMS).'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Fixed up')&&x.textContent.includes('192.0.2.10/24');});
+  // Activation that has not happened yet is a note: the VM is fixed up and
+  // nothing asks for a hand.
+  f.state.vmware.fixups[0].message='APP01 is fixed up: IP settings, adapters, disks and VMware Tools are done. Windows is not activated yet; see Activation.';
+  f.state.vmware.fixups[0].steps[1]={step:'Activation',status:'note',message:'Windows could not activate. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'};
+  await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"] summary');return x&&x.textContent==='2 steps · 1 note';});
+  assert.equal(await f.page.locator('[data-vm-fixup="APP01"] [data-vm-fixup-run]').count(),0,'a note asks for nothing');
+  assert((await f.page.locator('[data-vm-fixup="APP01"] .vm-fixup-head').textContent()).startsWith('Fixed up '));
   // The VM's own log opens from its Log button, with Copy all, Save as and Open log folder.
   await f.page.locator('#vmMove [data-vm-log="APP01"]').first().click();
   await f.page.waitForFunction(()=>document.querySelector('#vmLogDialog').open&&document.querySelector('#vmLogText').textContent.includes('Creating the Hyper-V VM APP01'));
@@ -1977,6 +1988,38 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(vmwareCalls(f,'plan').at(-1).body.plan.scenario,'new');assert(!await f.page.locator('#vmStagesSection').isVisible());
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('A cut-over VM with no fix-up result says so, offers Fix up now, and its Log never sits on Loading',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p9',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
+    notes:["The old VM's 1 network adapter(s) were set to not connect.",'Fixing up APP01 once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).']}]}];
+  await vmwareConnected(f);f.state.vmware.fixups=[];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows .vm-track');
+  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});
+  const text=await row.textContent();
+  assert(!text.includes('once Windows has started'),'the stale started note is gone');assert(text.includes('network adapter(s) were set to not connect'),'other notes stay');
+  assert(text.includes('No fix-up result')&&!/Done\./.test(text),text);
+  assert.equal(await row.locator('.vm-track-step').last().getAttribute('class'),'vm-track-step todo','Fixed up is not lit without a result');
+  await row.locator('[data-vm-fixup-run="APP01"]').click();
+  await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(200);
+  const run=vmwareCalls(f,'guest-auto/run').at(-1);assert(run&&run.body.vm==='APP01'&&run.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(run));
+  // A failed fix-up lights the step as failed in the plan, the same as All jobs and servers.
+  f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fixed up.',started:'2026-11-28T08:45:00Z'}];
+  await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows tr')].find(t=>t.textContent.includes('APP01'));const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
+  // Mark as fixed up records work done by hand; the row then shows Fixed up.
+  await row.locator('[data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
+  const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
+  f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
+  await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows tr')].find(t=>t.textContent.includes('APP01'));const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
+  // Once fixed up, an old VM that could not be renamed yet offers Rename the old VM.
+  f.state.vmware.fixups[0].steps=[{step:'Old VM',status:'warning',message:'The old VM was not renamed MIGRATED - DO NOT POWER ON yet: sign in to vc01.example.com in Discovery, then use Rename the old VM.'}];
+  await row.locator('[data-vm-fixup-rename="APP01"]').click();await f.page.waitForTimeout(200);
+  const ren=vmwareCalls(f,'guest-auto/rename-source').at(-1);assert(ren&&ren.body.vm==='APP01',JSON.stringify(ren));
+  // A VM with no log file shows the reason, not Loading.
+  await f.page.evaluate(()=>{const b=document.createElement('button');b.setAttribute('data-vm-log','EMPTY01');document.body.appendChild(b);b.click();b.remove();});
+  await f.page.waitForFunction(()=>document.querySelector('#vmLogText').textContent.includes('Nothing has been logged for EMPTY01'));
+  await f.page.locator('#vmLogClose').click();
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('Move VMs selection: select-all takes only the VMs shown, hidden selected VMs are counted and named, and VMs already moved are flagged and left out',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p0',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[{id:'vm-web02',name:'WEB02',wave:1,state:'done',seeded:true,failures:0}]}];
   await vmwareConnected(f);
@@ -2220,6 +2263,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!(await f.page.locator('#vmSendFinder').textContent()).includes('K7QMZ'),'the code is never shown in the finder');
   // The replication job editor has the same finder.
   assert.equal(await f.page.locator('#rpRecvFinder [data-finder-find]').count(),1);
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Prepare and fix up lists the Hyper-V VMs with cut-over VMs first, fills the account held for fix-ups, and works beside a plan copy',async()=>{const f=await fixture(browser);try{
+  Object.assign(f.state.vmware,{hyperVHere:true,guestAuto:{user:'EXAMPLE\\admin',hasPassword:true},planCopy:{plans:['Wave 1'],vms:2,servers:['vc01.example.com']}});
+  await goTool(f,'environment');await goTool(f,'guest');
+  await f.page.locator('input[name="vmGuestMode"][value="direct"]').check();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmGuestVmPick option').length===3);
+  const groups=await f.page.locator('#vmGuestVmPick optgroup').evaluateAll(g=>g.map(x=>x.label));assert.deepEqual(groups,['Cut over by this application','On this Hyper-V host']);
+  assert((await f.page.locator('#vmGuestVmPick optgroup').first().textContent()).includes('DC02 (cut over 2026-11-28 08:45 by Migration plan Wave 1, fix-up failed, running)'));
+  await f.page.waitForFunction(()=>document.querySelector('#vmGuestUser').value==='EXAMPLE\\admin');
+  await f.page.locator('#vmGuestVmPick').selectOption('DC02');assert.equal(await f.page.locator('#vmGuestVmName').inputValue(),'DC02');
+  assert.equal(await f.page.locator('#vmGuestUser').inputValue(),'EXAMPLE\\admin','the fix-up account is filled in');
+  assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
+  await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
+  const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
+  await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('VMware Inside the VM: recording and checks need no confirmation; fix-ups need the typed computer name and send only the chosen items',async()=>{const f=await fixture(browser);try{

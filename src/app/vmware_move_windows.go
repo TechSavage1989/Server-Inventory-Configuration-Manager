@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -28,8 +27,6 @@ func (a *application) vmwareCopyRootLocked() string {
 	}
 	return filepath.Join(root, "VMware-Copies")
 }
-
-var vmHyperVIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
 
 // vmHyperVHere reports whether this computer can create Hyper-V VMs: the
 // Hyper-V role (its management service) and the Hyper-V PowerShell module.

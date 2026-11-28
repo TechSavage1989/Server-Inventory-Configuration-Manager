@@ -363,7 +363,9 @@ type consoleClipboardSender interface {
 // consoleCaps says what works on this console and why, for the window's
 // "What works here" panel. Every false has its reason.
 type consoleCaps struct {
-	Display      string   `json:"display"`
+	Display string `json:"display"`
+	// Rate says how fast snapshot pictures arrive ("" until measured).
+	Rate         string   `json:"rate,omitempty"`
 	Keyboard     bool     `json:"keyboard"`
 	Mouse        bool     `json:"mouse"`
 	MouseWhy     string   `json:"mouseWhy,omitempty"`
