@@ -208,7 +208,6 @@ func TestFinishedFixUpRenamesOnlyAnOldVMwareVMNotRenamedYet(t *testing.T) {
 	for name, change := range map[string]func(*rbRecord){
 		"renamed at cutover": func(r *rbRecord) { r.Source.NameRecord = `C:\x-name.json` },
 		"kept its name":      func(r *rbRecord) { r.Source.KeepName = true },
-		"Hyper-V source":     func(r *rbRecord) { r.Source.Kind = "hyperv" },
 		"agent job":          func(r *rbRecord) { r.Source.Kind, r.Source.VMID = "agent", "" },
 		"rolled back":        func(r *rbRecord) { r.State = rbStateDone },
 	} {
@@ -218,6 +217,12 @@ func TestFinishedFixUpRenamesOnlyAnOldVMwareVMNotRenamedYet(t *testing.T) {
 			t.Fatalf("%s: %v %q", name, got, why)
 		}
 	}
+	// A Hyper-V source is renamed too (on its host, through Move-HyperVVM.ps1).
+	hyperv := base
+	hyperv.Source.Kind, hyperv.Source.VMID = "hyperv", "6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51"
+	if got, _ := fxRenameCandidate([]rbRecord{hyperv}, "MATCHC-DC02"); got == nil {
+		t.Fatal("a Hyper-V source was not renamed")
+	}
 	// The newest cutover decides; an unknown VM is reported.
 	older := base
 	older.ID, older.Source.NameRecord = "b", ""
@@ -226,7 +231,7 @@ func TestFinishedFixUpRenamesOnlyAnOldVMwareVMNotRenamedYet(t *testing.T) {
 	if got, _ := fxRenameCandidate([]rbRecord{newer, older}, "MATCHC-DC02"); got != nil {
 		t.Fatal("an older record was used")
 	}
-	if got, why := fxRenameCandidate(nil, "APP09"); got != nil || !strings.Contains(why, "Rename it in vCenter") {
+	if got, why := fxRenameCandidate(nil, "APP09"); got != nil || !strings.Contains(why, "Rename it by hand") {
 		t.Fatalf("unknown %q", why)
 	}
 	// NoteStep replaces the step and keeps the state.

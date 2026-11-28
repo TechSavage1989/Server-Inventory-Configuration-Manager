@@ -290,7 +290,7 @@ func rbPlanSteps(rec rbRecord, options rbOptions) []rbStep {
 	steps = append(steps, rbStep{Key: "stop", Title: stop}, rbStep{Key: "check", Title: "Check the new VM is off before anything else happens, so its addresses are never used twice"})
 	switch rec.Source.Kind {
 	case "vmware", "hyperv":
-		if rec.Source.Kind == "vmware" && rec.Source.NameRecord != "" && (options.Reconnect || options.Start) {
+		if (rec.Source.Kind == "vmware" || rec.Source.Kind == "hyperv") && rec.Source.NameRecord != "" && (options.Reconnect || options.Start) {
 			steps = append(steps, rbStep{Key: "name", Title: "Rename the old VM back to " + rec.Source.Name + " and take out the note saying it was migrated"})
 		}
 		if rec.Source.Kind == "vmware" && options.Reconnect {
@@ -405,7 +405,7 @@ func rbRun(ctx context.Context, rec rbRecord, options rbOptions, ops rbOps, log 
 			renamed, err := ops.RenameSource(ctx, &rec, log)
 			if err != nil {
 				mark("name", rbStepFailed, "The old VM was not renamed back: "+err.Error()+".")
-				return finish(rbStatePartial, "The new VM is off, but the old VM still has its MIGRATED name. Rename it back to "+rec.Source.Name+" in vSphere (the record is "+rec.Source.NameRecord+"), then roll back again.")
+				return finish(rbStatePartial, "The new VM is off, but the old VM still has its MIGRATED name. Rename it back to "+rec.Source.Name+" in vSphere or Hyper-V Manager (the record is "+rec.Source.NameRecord+"), then roll back again.")
 			}
 			text := "The old VM is called " + rec.Source.Name + " again."
 			if renamed {
