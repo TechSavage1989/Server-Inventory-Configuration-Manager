@@ -148,6 +148,23 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+	case "/mark":
+		// Mark as fixed up: the operator finished the fix-up by hand. Only
+		// the status changes; nothing is done to any VM.
+		var input struct {
+			VM       string `json:"vm"`
+			HyperVID string `json:"hyperVId"`
+			Host     string `json:"host"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		if err := a.fixups.MarkByHand(input.VM, input.HyperVID, input.Host, time.Now()); err != nil {
+			fail(http.StatusBadRequest, strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".")
+			return
+		}
+		a.vmwareLogFor(strings.TrimSpace(input.VM), "%s marked as fixed up by hand.", strings.TrimSpace(input.VM))
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 	default:
 		fail(http.StatusNotFound, "Not found.")
 	}
@@ -257,7 +274,10 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		log(message)
 		return append(notes, message)
 	}
-	return append(notes, "Fixing up "+vm.Name+" once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	// The fix-up's own status (a.fixups, saved) says how it went; a note
+	// here would stay on the plan row after it finished.
+	log("Fixing up " + vm.Name + " once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	return notes
 }
 
 // startAutoFixup starts the fix-up of one new VM in the background. again is
