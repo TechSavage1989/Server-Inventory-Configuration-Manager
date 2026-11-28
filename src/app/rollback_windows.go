@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -396,6 +397,9 @@ func (o *rbWindowsOps) ReconnectSource(ctx context.Context, rec *rbRecord, log f
 }
 
 func (o *rbWindowsOps) RenameSource(ctx context.Context, rec *rbRecord, log func(string)) (bool, error) {
+	if rec.Source.Kind == "hyperv" && rec.Source.NameRecord != "" {
+		return o.a.hypervUnmarkSource(ctx, rec, log)
+	}
 	if rec.Source.Kind != "vmware" || rec.Source.NameRecord == "" {
 		return false, nil
 	}
@@ -539,7 +543,7 @@ func (a *application) markSourceAfterFixup(name string) {
 		}
 		return
 	}
-	if !strings.EqualFold(server, rec.Source.Server) || password == "" {
+	if rec.Source.Kind == "vmware" && (!strings.EqualFold(server, rec.Source.Server) || password == "") {
 		note("warning", "The old VM was not renamed MIGRATED - DO NOT POWER ON yet: sign in to "+rec.Source.Server+" in Discovery, then use Rename the old VM.")
 		return
 	}
@@ -551,16 +555,23 @@ func (a *application) markSourceAfterFixup(name string) {
 	if target == "" {
 		target = "Hyper-V host " + a.computerName
 	}
-	connect := vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
-	records := filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move")
-	newName, file, err := vmMarkSourceMigrated(context.Background(), connect, rec.Source.VMID, rec.Source.Name, target, records, func(text string) { a.vmwareLogFor(name, "%s", text) })
+	records := filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(rec.Source.Server)), "Move")
+	log := func(text string) { a.vmwareLogFor(name, "%s", text) }
+	var newName, file string
+	if rec.Source.Kind == "hyperv" {
+		newName, file, err = a.hypervMarkSource(context.Background(), rec, target, records, log)
+	} else {
+		connect := vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
+		newName, file, err = vmMarkSourceMigrated(context.Background(), connect, rec.Source.VMID, rec.Source.Name, target, records, log)
+		connect.Password = ""
+	}
 	password = ""
 	var renamed *vmRenamedError
 	switch {
 	case errors.As(err, &renamed) && (strings.HasPrefix(renamed.Now, vmMigratedPrefix) || vmAlreadyMovedPattern.MatchString(strings.ToLower(renamed.Now))):
 		note("done", "The old VM is already called "+renamed.Now+".")
 	case err != nil:
-		note("warning", "The old VM was not renamed MIGRATED - DO NOT POWER ON: "+err.Error()+". Use Rename the old VM to try again.")
+		note("warning", "The old VM was not renamed MIGRATED - DO NOT POWER ON: "+err.Error()+". Turn it off if it is on, then use Rename the old VM.")
 	default:
 		if _, updateErr := store.Update(rec.ID, func(r *rbRecord) error { r.Source.NameRecord = file; return nil }); updateErr != nil {
 			a.vmwareLogFor(name, "The rollback record was not updated with the rename (%v); rename the old VM back by hand if you roll back.", updateErr)
@@ -568,4 +579,51 @@ func (a *application) markSourceAfterFixup(name string) {
 		a.rbRefresh()
 		note("done", "The old VM was renamed "+newName+" and given a note saying it was migrated. Roll back renames it back.")
 	}
+}
+
+// hypervMarkSource gives an old Hyper-V VM the MIGRATED name and note
+// (Move-HyperVVM.ps1 Rename) under the same rules as a VMware VM: powered
+// off, still its own name, the record saved first.
+func (a *application) hypervMarkSource(ctx context.Context, rec *rbRecord, target, records string, log func(string)) (string, string, error) {
+	host := a.hypervHostFor(rec.Source.Server, log)
+	var state struct {
+		Name       string `json:"name"`
+		PowerState string `json:"powerState"`
+		Notes      string `json:"notes"`
+	}
+	if err := host.run(ctx, "State", rec.Source.VMID, nil, &state); err != nil {
+		return "", "", err
+	}
+	if state.Name != rec.Source.Name {
+		return "", "", &vmRenamedError{Now: state.Name, Want: rec.Source.Name}
+	}
+	record, err := vmMarkPlan(state.Name, rec.Source.Name, state.PowerState, state.Notes, target, time.Now())
+	if err != nil {
+		return "", "", err
+	}
+	record.ID = rec.Source.VMID
+	file, err := vmSaveMarkRecord(record, records)
+	if err != nil {
+		return "", "", err
+	}
+	if err := host.run(ctx, "Rename", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName, "-NoteBase64", base64.StdEncoding.EncodeToString([]byte(record.NewAnnotation))}, nil); err != nil {
+		return "", "", fmt.Errorf("the old VM was not renamed: %w", err)
+	}
+	return record.NewName, file, nil
+}
+
+// hypervUnmarkSource renames an old Hyper-V VM back for Roll back
+// (Move-HyperVVM.ps1 RestoreName): the note goes back only while it is still
+// the one the rename wrote.
+func (a *application) hypervUnmarkSource(ctx context.Context, rec *rbRecord, log func(string)) (bool, error) {
+	record, err := vmReadMarkRecord(rec.Source.NameRecord, rec.Source.VMID)
+	if err != nil {
+		return false, err
+	}
+	var result struct {
+		Renamed bool `json:"renamed"`
+	}
+	err = a.hypervHostFor(rec.Source.Server, log).run(ctx, "RestoreName", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName,
+		"-NoteBase64", base64.StdEncoding.EncodeToString([]byte(record.Annotation)), "-ExpectNoteBase64", base64.StdEncoding.EncodeToString([]byte(record.NewAnnotation))}, &result)
+	return result.Renamed, err
 }
