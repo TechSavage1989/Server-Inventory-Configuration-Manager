@@ -84,6 +84,9 @@ type rbSource struct {
 	// NameRecord is the JSON file the cutover saved before it renamed the
 	// old VM MIGRATED - DO NOT POWER ON; empty when it did not.
 	NameRecord string `json:"nameRecord,omitempty"`
+	// KeepName is set when the operator chose to keep the old VM's name, so
+	// a finished fix-up does not rename it either.
+	KeepName bool `json:"keepName,omitempty"`
 	// Agent and Job name an agent replication job (kind agent).
 	Agent    string   `json:"agent,omitempty"`
 	Job      string   `json:"job,omitempty"`

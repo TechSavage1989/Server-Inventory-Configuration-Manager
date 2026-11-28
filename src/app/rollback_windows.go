@@ -116,7 +116,7 @@ func (a *application) recordCutover(rec rbRecord, log func(string)) {
 }
 
 // recordVMCutover records a cutover to Hyper-V (this host when node is "").
-func (a *application) recordVMCutover(vm vmMachine, hyperVID, node, plan, adapterRecord, nameRecord string) {
+func (a *application) recordVMCutover(vm vmMachine, hyperVID, node, plan, adapterRecord, nameRecord string, keepName bool) {
 	a.mu.Lock()
 	server := ""
 	if a.vmware.inventory != nil {
@@ -134,7 +134,7 @@ func (a *application) recordVMCutover(vm vmMachine, hyperVID, node, plan, adapte
 	} else {
 		node = ""
 	}
-	rec := rbNewRecord(method, rbSource{Kind: kind, Server: server, VMID: vm.ID, Name: vm.Name, Host: vm.Host, Datacenter: vm.Datacenter, AdapterRecord: adapterRecord, NameRecord: nameRecord}, rbNew{Kind: "hyperv", ID: hyperVID, Name: vm.Name, Host: node}, &vm)
+	rec := rbNewRecord(method, rbSource{Kind: kind, Server: server, VMID: vm.ID, Name: vm.Name, Host: vm.Host, Datacenter: vm.Datacenter, AdapterRecord: adapterRecord, NameRecord: nameRecord, KeepName: keepName}, rbNew{Kind: "hyperv", ID: hyperVID, Name: vm.Name, Host: node}, &vm)
 	rec.Plan, rec.RollingHost = plan, rolling
 	a.recordCutover(rec, func(text string) { a.vmwareLog("%s", text) })
 }
@@ -512,4 +512,60 @@ func (a *application) recordPlatformCutover(vm vmMachine, created vmTargetRecord
 	rec := rbNewRecord(rbMethodPlatform, rbSource{Kind: kind, Server: server, VMID: vm.ID, Name: vm.Name, Host: vm.Host, Datacenter: vm.Datacenter}, rbNew{Kind: "platform", ID: created.VM.ID, Name: vmNonEmpty(created.VM.Name, vm.Name), Platform: created.Platform, PlatformHost: vmNonEmpty(created.Server, host)}, &vm)
 	rec.RollingHost = rolling
 	a.recordCutover(rec, func(text string) { a.vmwareLog("%s", text) })
+}
+
+// markSourceAfterFixup gives the old VMware VM of a fixed-up VM the MIGRATED
+// name and note when its cutover did not (fixup_mark.go), and records the
+// rename on the cutover's rollback record so Roll back renames it back. The
+// result is a step on the VM's fix-up status.
+func (a *application) markSourceAfterFixup(name string) {
+	name = strings.TrimSpace(name)
+	a.mu.Lock()
+	store := a.rbStoreLocked()
+	server, user, password, thumbprint := a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
+	a.mu.Unlock()
+	list, err := store.List()
+	if err != nil {
+		return
+	}
+	rec, why := fxRenameCandidate(list, name)
+	note := func(status, message string) {
+		a.fixups.NoteStep(name, guestAutoFixStep{Step: fxRenameStep, Status: status, Message: message})
+		a.vmwareLogFor(name, "%s", message)
+	}
+	if rec == nil {
+		if why != "" {
+			note("skipped", why)
+		}
+		return
+	}
+	if !strings.EqualFold(server, rec.Source.Server) || password == "" {
+		note("warning", "The old VM was not renamed MIGRATED - DO NOT POWER ON yet: sign in to "+rec.Source.Server+" in Discovery, then use Rename the old VM.")
+		return
+	}
+	if !a.beginCriticalOperation() {
+		return
+	}
+	defer a.endCriticalOperation()
+	target := rec.New.Host
+	if target == "" {
+		target = "Hyper-V host " + a.computerName
+	}
+	connect := vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
+	records := filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move")
+	newName, file, err := vmMarkSourceMigrated(context.Background(), connect, rec.Source.VMID, rec.Source.Name, target, records, func(text string) { a.vmwareLogFor(name, "%s", text) })
+	password = ""
+	var renamed *vmRenamedError
+	switch {
+	case errors.As(err, &renamed) && (strings.HasPrefix(renamed.Now, vmMigratedPrefix) || vmAlreadyMovedPattern.MatchString(strings.ToLower(renamed.Now))):
+		note("done", "The old VM is already called "+renamed.Now+".")
+	case err != nil:
+		note("warning", "The old VM was not renamed MIGRATED - DO NOT POWER ON: "+err.Error()+". Use Rename the old VM to try again.")
+	default:
+		if _, updateErr := store.Update(rec.ID, func(r *rbRecord) error { r.Source.NameRecord = file; return nil }); updateErr != nil {
+			a.vmwareLogFor(name, "The rollback record was not updated with the rename (%v); rename the old VM back by hand if you roll back.", updateErr)
+		}
+		a.rbRefresh()
+		note("done", "The old VM was renamed "+newName+" and given a note saying it was migrated. Roll back renames it back.")
+	}
 }

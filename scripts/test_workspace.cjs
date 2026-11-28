@@ -2000,6 +2000,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows tr')].find(t=>t.textContent.includes('APP01'));const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
+  // Once fixed up, an old VM that could not be renamed yet offers Rename the old VM.
+  f.state.vmware.fixups[0].steps=[{step:'Old VM',status:'warning',message:'The old VM was not renamed MIGRATED - DO NOT POWER ON yet: sign in to vc01.example.com in Discovery, then use Rename the old VM.'}];
+  await row.locator('[data-vm-fixup-rename="APP01"]').click();await f.page.waitForTimeout(200);
+  const ren=vmwareCalls(f,'guest-auto/rename-source').at(-1);assert(ren&&ren.body.vm==='APP01',JSON.stringify(ren));
   // A VM with no log file shows the reason, not Loading.
   await f.page.evaluate(()=>{const b=document.createElement('button');b.setAttribute('data-vm-log','EMPTY01');document.body.appendChild(b);b.click();b.remove();});
   await f.page.waitForFunction(()=>document.querySelector('#vmLogText').textContent.includes('Nothing has been logged for EMPTY01'));

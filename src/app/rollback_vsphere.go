@@ -36,9 +36,16 @@ func vmReadSourceVM(ctx context.Context, vsphere *vmSession, vmID, name string, 
 		return nil, fmt.Errorf("the old VM could not be read: %v", vmFriendlyConnectError(err, vsphere.host))
 	}
 	if machine.Name != name {
-		return nil, fmt.Errorf("the VM with this ID is now called %q, not %q; it was not changed", machine.Name, name)
+		return nil, &vmRenamedError{Now: machine.Name, Want: name}
 	}
 	return &machine, nil
+}
+
+// vmRenamedError says the VM with the ID is called something else now.
+type vmRenamedError struct{ Now, Want string }
+
+func (e *vmRenamedError) Error() string {
+	return fmt.Sprintf("the VM with this ID is now called %q, not %q; it was not changed", e.Now, e.Want)
 }
 
 // vmReconnectSourceAdapters sets each adapter in the record back to how it
