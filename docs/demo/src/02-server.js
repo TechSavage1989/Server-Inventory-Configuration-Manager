@@ -16,7 +16,7 @@ on('/api/start',function(q){
  var root=(o.outputRoot||S.defaultOutputRoot||'D:\\Reports').replace(/\\+$/,'');
  col={steps:steps,i:0,root:root,dir:root+'\\HV01_'+stampDir,cancel:false};
  Object.assign(S,{running:true,status:'running',phase:'Preparing collection',currentStep:'Preflight validation',progress:2,completedSteps:0,totalSteps:steps.length,warningCount:0,errorCount:0,startedAtUnixMs:now(),endedAtUnixMs:0,runId:X.uuid(),outputRoot:root,message:'Collecting the inventory of HV01. Nothing is changed on this server.',packagePath:col.dir});
- log('[INFO] Server Inventory and Migration Manager 3.3.0 collector started on HV01 as '+X.ACCOUNT+'.');
+ log('[INFO] Server Inventory and Migration Manager 3.3.5 collector started on HV01 as '+X.ACCOUNT+'.');
  log('[INFO] Output folder: '+col.dir);
  return ok();
 });
