@@ -1,3 +1,12 @@
+## 3.3.4 published and verified — 2026-11-28
+
+- [Release v3.3.4](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.4) ("Server Inventory and Migration Manager 3.3.4"), tag and target commit `33a9a0edb4fb5a05fcce13ed503d6a18c2396163`. Batch #284 (#278, #280, #283, #282; merge commit `8306c9b`) reached `main` after full CI, and #287 published. The owner asked to publish it as soon as its fixes merged and to publish every release as soon as it is ready ("publis ASAP always").
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46180399164) passed: publish job 19:17–19:43 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (Valid, timestamped); public feed and downloads verified.
+- The actual 3.3.3-to-3.3.4 upgrade (published signed 3.3.3 EXE through Download and Install, restart into 3.3.4, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, 19:43–19:56 UTC.
+- Stable EXE: 31,345,968 bytes; SHA-256 `531d26a3647ecde624bffe7d790d9d65afba3db485c886a678a84016c4b5108e` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,754,368 bytes; SHA-256 `508c240e1680a07ae8c199c7b205a65f0ce27cdb1ff2ce76ecf96b86d47354ed`. All 14 assets are published. No test build: the owner paused the test channel until further notice.
+- README and feature tour updated for 3.3.4 (rule 81); the demo was rebuilt with the release.
+- Not field-tested: listing Hyper-V VMs on a real host or cluster, the post-fix-up rename against a real vCenter, the activation re-check after a real restart, and the Hyper-V console frame rate on a real host.
+
 ## 3.3.3 published and verified — 2026-11-28
 
 - [Release v3.3.3](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.3) ("Server Inventory and Migration Manager 3.3.3"), tag and target commit `872bbd39e19d612468e72dd836a2903d22b81d71`. Batches #263 (#251, #255, #258, #260, #262, #257; merge commit `bb47f09`) and #275 (#265, #267, #268, #270, #272, #273; merge commit `d8e106a`) reached `main` after full CI, and #264 published. The owner approved it on 2026-11-28 ("publish when ready", "no test, just stable") and held it for the field fixes in #275.
@@ -6,6 +15,10 @@
 - Stable EXE: 31,242,536 bytes; SHA-256 `9888925744e32f62987e35779ed4cb3ed24de1b865e7a647cd36d9c763cb1d26` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,750,272 bytes; SHA-256 `cdd93281f9ca3c5e3f32190fd3e3c87d02eedb1325e88f7d04611033bbe68687`. All 14 assets are published. No test build for this release (owner).
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
+
+## 3.3.5 release preparation — 2026-11-28
+
+Published as soon as ready (owner, "publis ASAP always"). 3.3.5 carries #285 (the vCenter IP recording is kept when settings are recorded on the new Hyper-V VM, so the fix-up puts the static address back; a fix-up that restored no recorded static address warns instead of Fixed up; progress logged once per percent; EPICHyperspaceLocal, 3.3.3) and #288 (the Guest Service Interface is turned on for every Hyper-V VM a move creates; owner request). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.5; notes in `docs/release-notes/3.3.5.md`; the published-upgrade check starts from 3.3.4.
 
 ## 3.3.4 release preparation — 2026-11-28
 
