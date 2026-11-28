@@ -87,6 +87,12 @@ $insideGuest = {
                     $existing = $null
                     try { $existing = (Get-Content -LiteralPath $capturePath -Raw) | ConvertFrom-Json } catch { }
                     if (-not $existing) { $use = $true }
+                    elseif ([string]$offered.Source -eq 'vCenter' -and $existing.State -and $existing.State.Platform -and [string]$existing.State.Platform.Name -and [string]$existing.State.Platform.Name -ne 'VMware') {
+                        # The recording here was made after the move (on the
+                        # new platform), so it holds the new hardware's
+                        # settings, not the ones to put back.
+                        $use = $true
+                    }
                     elseif ([string]$offered.Source -ne 'vCenter' -or [string]$existing.Source -eq 'vCenter') {
                         try { $use = ([datetime]::Parse([string]$offered.CapturedAt).ToUniversalTime() -gt [datetime]::Parse([string]$existing.CapturedAt).ToUniversalTime()) } catch { $use = $false }
                     }

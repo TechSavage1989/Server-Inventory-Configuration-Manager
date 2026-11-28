@@ -279,3 +279,28 @@ func guestCaptureKey(name string) string {
 	}
 	return vmFileName(strings.ToUpper(name))
 }
+
+// guestKeptFile is one recording the console holds for a target.
+type guestKeptFile struct {
+	Path, Source, At, Platform string
+}
+
+// guestPickKept chooses the recording to hand to the guest from the console's
+// recordings, in order of preference (full recordings first). A full
+// recording made on a platform other than VMware is skipped when a vCenter
+// recording exists, because it was made after the move.
+func guestPickKept(found []guestKeptFile) guestKeptFile {
+	vcenter := false
+	for _, f := range found {
+		if f.Source == "vCenter" {
+			vcenter = true
+		}
+	}
+	for _, f := range found {
+		if vcenter && f.Source != "vCenter" && f.Platform != "" && f.Platform != "VMware" {
+			continue
+		}
+		return f
+	}
+	return guestKeptFile{}
+}

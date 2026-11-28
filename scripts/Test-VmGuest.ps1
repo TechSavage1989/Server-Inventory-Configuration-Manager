@@ -127,6 +127,19 @@ try {
     Assert (($capture.json.result -isnot [Array]) -and $capture.json.result.Schema -eq 1 -and $capture.log -match 'Captured \d+ adapter') 'Log lines go to the log, not into the result'
     Assert ((Test-Path -LiteralPath (Join-Path $work 'Guest-Capture.json')) -and @(Get-ChildItem -LiteralPath $export -Filter 'Guest-Capture-*.json').Count -eq 1) 'Capture is kept in the work folder with a copy in the output folder'
 
+    # A recording from another platform (here: one that says it was made on a
+    # platform this runner is not) is never replaced by recording again after
+    # the move (EPICHyperspaceLocal, 2026-11-28).
+    $keptPath = Join-Path $work 'Guest-Capture.json'
+    $keptText = [IO.File]::ReadAllText($keptPath)
+    $other = $keptText | ConvertFrom-Json
+    $other.State.Platform.Name = 'SICM Old Platform'
+    [IO.File]::WriteAllText($keptPath, (ConvertTo-Json -InputObject $other -Depth 8), (New-Object Text.UTF8Encoding($false)))
+    $again = Invoke-Engine 'Capture' $null 'capture-after-move'
+    $stillOther = ([IO.File]::ReadAllText($keptPath) | ConvertFrom-Json).State.Platform.Name
+    Assert ($again.code -ne 0 -and (($again.log + [string]($again.json | ConvertTo-Json -Depth 3)) -match 'Not recorded: this computer now runs on') -and $stillOther -eq 'SICM Old Platform') 'Recording again on another platform keeps the recording made before the move'
+    [IO.File]::WriteAllText($keptPath, $keptText, (New-Object Text.UTF8Encoding($false)))
+
     # "Cutover": the new adapter comes up with DHCP and another name.
     Get-NetRoute -InterfaceIndex $index -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false
     Remove-NetIPAddress -InterfaceIndex $index -IPAddress '198.51.100.77' -Confirm:$false
