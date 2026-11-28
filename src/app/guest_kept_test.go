@@ -53,3 +53,34 @@ func TestProgressLogWritesChangesNotEverySecond(t *testing.T) {
 		t.Fatalf("verify wrote %d lines: %v", len(lines), lines)
 	}
 }
+
+func TestFixUpWarnsWhenRecordedStaticIPWasNotPutBack(t *testing.T) {
+	vm := vmMachine{Name: "APP01", NICs: []vmNIC{{StaticAddresses: []string{"192.0.2.10/23"}}}}
+	report := &guestAutoFixReport{NetworkOk: true, Steps: []guestAutoFixStep{
+		{Step: "Hidden adapters", Status: "done", Message: "Removed 1."},
+		{Step: "IP settings", Status: "skipped", Message: "Every recorded adapter used DHCP, so the new adapters keep DHCP."},
+	}}
+	if state := guestFixStaticNotPutBack(vm, report, guestFixDone); state != guestFixWarning {
+		t.Fatalf("state %q, want warning", state)
+	}
+	step := report.Steps[1]
+	if step.Status != "warning" || !strings.Contains(step.Message, "192.0.2.10 / 255.255.254.0") || !strings.Contains(step.Message, "used DHCP") {
+		t.Fatalf("step %+v", step)
+	}
+	done := &guestAutoFixReport{Steps: []guestAutoFixStep{{Step: "IP settings", Status: "done", Message: "Put back."}}}
+	if state := guestFixStaticNotPutBack(vm, done, guestFixDone); state != guestFixDone || done.Steps[0].Status != "done" {
+		t.Fatalf("a put-back fix-up changed: %q %+v", state, done.Steps[0])
+	}
+	failed := &guestAutoFixReport{Steps: []guestAutoFixStep{{Step: "IP settings", Status: "failed", Message: "x"}}}
+	if state := guestFixStaticNotPutBack(vm, failed, guestFixFailed); state != guestFixFailed {
+		t.Fatalf("failed became %q", state)
+	}
+	dhcp := &guestAutoFixReport{Steps: []guestAutoFixStep{{Step: "IP settings", Status: "skipped"}}}
+	if state := guestFixStaticNotPutBack(vmMachine{Name: "D", NICs: []vmNIC{{DHCP: true}}}, dhcp, guestFixDone); state != guestFixDone {
+		t.Fatalf("DHCP VM became %q", state)
+	}
+	missing := &guestAutoFixReport{}
+	if state := guestFixStaticNotPutBack(vm, missing, guestFixDone); state != guestFixWarning || len(missing.Steps) != 1 {
+		t.Fatalf("no IP step: %q %+v", state, missing.Steps)
+	}
+}

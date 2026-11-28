@@ -341,6 +341,9 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		if err == nil {
 			report, state, err = guestAutoFixParse(raw)
 		}
+		if err == nil {
+			state = guestFixStaticNotPutBack(vm, report, state)
+		}
 		message := ""
 		if err != nil {
 			message = vm.Name + " was not fixed up: " + err.Error() + ". Use Prepare and fix up for this VM (A VM on this Hyper-V host, or on the connected host)."
