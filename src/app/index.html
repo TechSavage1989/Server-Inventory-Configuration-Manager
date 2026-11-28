@@ -12010,7 +12010,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var box=byId('cnStatus'),s=cnCurrent();box.textContent='';if(!s){return;}
     function part(label,value){var span=el('span');if(label){span.appendChild(el('strong','',label+' '));}span.appendChild(document.createTextNode(value));box.appendChild(span);}
     part('',(s.target.name||s.target.id)+' on '+cnPlatformName(s.target.platform));
-    if(s.view){part('Through',s.view.where||'');part('Picture',s.view.caps.display==='snapshots'?'refreshed a few times a second':'live');if(s.canvas){part('Screen',s.canvas.width+' \u00d7 '+s.canvas.height);}if(s.view.typing){part('',s.pasteNote?s.pasteNote+'\u2026':'Typing into the VM\u2026');}}
+    if(s.view){part('Through',s.view.where||'');part('Picture',s.view.caps.display==='snapshots'?(s.view.caps.rate?s.view.caps.rate.split(';')[0]:'refreshed a few times a second'):'live');if(s.canvas){part('Screen',s.canvas.width+' \u00d7 '+s.canvas.height);}if(s.view.typing){part('',s.pasteNote?s.pasteNote+'\u2026':'Typing into the VM\u2026');}}
     if(s.nativeNote){part('',s.nativeNote);}
     if(s.lastError){var err=el('span','cn-err-text',s.lastError);err.style.color='#fca5a5';box.appendChild(err);}
     if(s.view&&s.view.message&&s.view.status==='connected'){part('',s.view.message);}
@@ -12104,7 +12104,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       side.appendChild(el('p','cn-note','This console runs on this computer and connects to '+(s.view.where||cnPlatformName(s.target.platform))+'. Nothing is installed in the VM.'));
       var ul2=el('ul','cn-caps');
       function cap(state,title,text){var li=el('li'),mark=el('span',state,{yes:'\u2713',no:'\u2717',part:'\u25d1'}[state]);mark.setAttribute('aria-label',{yes:'Works',no:'Not available',part:'Partly'}[state]);li.appendChild(mark);var d=el('div');d.appendChild(el('b','',title));if(text){d.appendChild(document.createTextNode(text));}li.appendChild(d);ul2.appendChild(li);}
-      cap('yes','Screen',caps.display==='snapshots'?'Refreshed a few times a second from Hyper-V\'s own screen interface. Works before the VM has a network.':'Live, from the platform\'s own console stream.');
+      cap('yes','Screen',caps.display==='snapshots'?'Snapshots from Hyper-V\'s own screen interface'+(caps.rate?' ('+caps.rate+')':', a few times a second')+'. Works before the VM has a network.':'Live, from the platform\'s own console stream.');
       cap('yes','Keyboard and special keys','Ctrl+Alt+Del, Windows key combinations and sticky Ctrl, Alt and Win from the toolbar.'+(caps.keyboardNote?' '+caps.keyboardNote:''));
       cap(caps.mouse?'yes':'no','Mouse',caps.mouse?'Click, drag and scroll on the screen.':(caps.mouseWhy||''));
       cap(caps.typeText?'yes':'no','Paste as typing',caps.typeText?'Types text one key at a time: works on sign-in screens.':(caps.typeWhy||''));
