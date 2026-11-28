@@ -598,15 +598,12 @@ func hypervCopyDisk(ctx context.Context, request hypervMoveRequest, index int, d
 			options.Ranges = []vmCopyRange{}
 		}
 	}
-	last := time.Time{}
+	progressLog := newVMProgressLogger(log)
 	options.Progress = func(p vmCopyProgress) {
 		if request.Progress != nil {
 			request.Progress(label, p)
 		}
-		if p.Chunks > 0 && time.Since(last) > 10*time.Second {
-			last = time.Now()
-			log(fmt.Sprintf("%s: %d%% (%s read, %s written).", label, p.Done*100/p.Chunks, vmFormatBytes(p.BytesRead), vmFormatBytes(p.BytesWritten)))
-		}
+		progressLog.Note(label, p)
 	}
 	copied, err := vmCopyTo(ctx, vmThrottleSource(ctx, source, request.Throttle), &vmOpenedSink{vmCopySink: sink, state: state, resumed: resumed}, options)
 	if err != nil {
