@@ -201,6 +201,10 @@ func vmPSQuote(value string) string {
 	return b.String()
 }
 
+// vmGuestServiceInterfaceID is the Hyper-V Guest Service Interface
+// integration service, the one integration service Hyper-V leaves off.
+const vmGuestServiceInterfaceID = "6C09BB55-D683-4DA0-8931-C9BF705F6480"
+
 // Script returns the PowerShell that creates the VM.
 func (p *vmHyperVPlan) Script() string {
 	var s strings.Builder
@@ -261,6 +265,11 @@ func (p *vmHyperVPlan) Script() string {
 		notes = "Moved from VMware by Server Inventory and Migration Manager."
 	}
 	line("  Hyper-V\\Set-VM -VM $vm -Notes %s", vmPSQuote(notes))
+	// Guest Service Interface is off by default on Hyper-V; it lets
+	// Copy-VMFile and the console's file transfer reach the guest. Found by
+	// its ID (names are localized); a host that refuses leaves it off
+	// without failing the move.
+	line("  try { Hyper-V\\Get-VMIntegrationService -VM $vm | Where-Object { [string]$_.Id -like '*%s*' -and -not $_.Enabled } | Hyper-V\\Enable-VMIntegrationService } catch { }", vmGuestServiceInterfaceID)
 	line("} catch {")
 	line("  $problem = $_")
 	line("  # The new VM is left in place, without its disks deleted, so the cause can be checked.")
