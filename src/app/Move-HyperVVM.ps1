@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('State', 'Checkpoint', 'TrackingCheckpoint', 'KeepReferencePoint', 'DiskChanges', 'RemoveReferencePoint', 'RemoveCheckpoint', 'Shutdown', 'Start')][string]$Mode,
+    [Parameter(Mandatory = $true)][ValidateSet('State', 'Checkpoint', 'TrackingCheckpoint', 'KeepReferencePoint', 'DiskChanges', 'RemoveReferencePoint', 'RemoveCheckpoint', 'Shutdown', 'Start', 'Rename', 'RestoreName')][string]$Mode,
     [Parameter(Mandatory = $true)][string]$VMId,
     [string]$ComputerName = '',
     [string]$CheckpointId = '',
@@ -8,6 +8,9 @@ param(
     [string]$LimitId = '',
     [long]$DiskSize = 0,
     [string]$VMName = '',
+    [string]$NewName = '',
+    [string]$NoteBase64 = '',
+    [string]$ExpectNoteBase64 = '',
     [Parameter(Mandatory = $true)][string]$ResultPath
 )
 
@@ -19,7 +22,11 @@ param(
 # reference point of this VM whose ID the application recorded when it kept
 # it, ask the guest to shut down through the shutdown integration service
 # (never a forced power-off), and, for Roll back after a cutover, start the
-# old VM again (Start, only when its ID and -VMName still match). State and
+# old VM again (Start, only when its ID and -VMName still match). Once the
+# new VM is fixed up, Rename gives the old VM, powered off and still named
+# -VMName, the MIGRATED name and note (fixup_mark.go); RestoreName puts the
+# name back, and the note only while it is still the one Rename wrote. The
+# notes travel as base64 because they hold line breaks. State and
 # DiskChanges only read. It uses WMI (root\virtualization\v2) with the
 # account running it, locally or on -ComputerName, and needs no Hyper-V
 # PowerShell module.
@@ -128,7 +135,7 @@ function Get-State {
     if (-not $current) { throw 'The VM''s settings could not be read.' }
     $names = @()
     foreach ($snapshot in (Get-Snapshots)) { $names += [string]$snapshot.ElementName }
-    return @{ name = [string]$vm.ElementName; powerState = (Get-PowerState $vm); checkpoints = $names; disks = @(Get-Disks ([string]$current.InstanceID)) }
+    return @{ name = [string]$vm.ElementName; powerState = (Get-PowerState $vm); notes = (Get-NotesText $current); checkpoints = $names; disks = @(Get-Disks ([string]$current.InstanceID)) }
 }
 
 function Assert-NoOwnCheckpoint {
@@ -383,6 +390,51 @@ function Start-Source {
     return @{ powerState = (Get-PowerState $vm) }
 }
 
+function Get-NotesText {
+    param($Settings)
+    return ((@($Settings.Notes) | Where-Object { $_ -ne $null }) -join "`n")
+}
+
+function ConvertFrom-Base64Text {
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    return [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Text))
+}
+
+function Set-NameAndNote {
+    param([string]$Name, [string]$Note)
+    $settings = Get-Wmi -Class 'Msvm_VirtualSystemSettingData' | Where-Object { [string]$_.VirtualSystemIdentifier -ieq $VMId -and [string]$_.VirtualSystemType -eq 'Microsoft:Hyper-V:System:Realized' } | Select-Object -First 1
+    if (-not $settings) { throw 'The VM''s settings could not be read.' }
+    $settings.ElementName = $Name
+    $settings.Notes = @($Note)
+    $service = Get-Wmi -Class 'Msvm_VirtualSystemManagementService' | Select-Object -First 1
+    Wait-HyperVJob ($service.ModifySystemSettings($settings.GetText(1))) 'Renaming the VM'
+}
+
+function Rename-Source {
+    if (-not $VMName -or -not $NewName) { throw 'No name was given.' }
+    $vm = Get-VM
+    if ([string]$vm.ElementName -eq $NewName) { Write-Log 'The old VM already has that name.'; return @{ renamed = $false } }
+    if ([string]$vm.ElementName -ne $VMName) { throw ('The VM with this ID is now named ' + [string]$vm.ElementName + '; it was not renamed.') }
+    if ([int]$vm.EnabledState -ne 3) { throw 'The VM is not powered off; it was not renamed.' }
+    Write-Log ('Renaming the old VM to ' + $NewName + ' and adding a note.')
+    Set-NameAndNote $NewName (ConvertFrom-Base64Text $NoteBase64)
+    return @{ renamed = $true }
+}
+
+function Restore-SourceName {
+    if (-not $VMName -or -not $NewName) { throw 'No name was given.' }
+    $vm = Get-VM
+    if ([string]$vm.ElementName -eq $VMName) { Write-Log ('The old VM is already named ' + $VMName + '.'); return @{ renamed = $false } }
+    if ([string]$vm.ElementName -ne $NewName) { throw ('The VM with this ID is now named ' + [string]$vm.ElementName + '; it was not renamed back.') }
+    $current = Get-Wmi -Class 'Msvm_VirtualSystemSettingData' | Where-Object { [string]$_.VirtualSystemIdentifier -ieq $VMId -and [string]$_.VirtualSystemType -eq 'Microsoft:Hyper-V:System:Realized' } | Select-Object -First 1
+    $note = Get-NotesText $current
+    if ($note -eq (ConvertFrom-Base64Text $ExpectNoteBase64)) { $note = ConvertFrom-Base64Text $NoteBase64 }
+    Write-Log ('Renaming the old VM back to ' + $VMName + '.')
+    Set-NameAndNote $VMName $note
+    return @{ renamed = $true }
+}
+
 try {
     switch ($Mode) {
         'State' { $result = Get-State }
@@ -394,6 +446,8 @@ try {
         'RemoveCheckpoint' { $result = Remove-Checkpoint }
         'Shutdown' { $result = Stop-Guest }
         'Start' { $result = Start-Source }
+        'Rename' { $result = Rename-Source }
+        'RestoreName' { $result = Restore-SourceName }
     }
     Write-Result $true '' $result
 } catch {

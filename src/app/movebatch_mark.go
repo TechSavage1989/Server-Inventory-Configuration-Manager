@@ -109,12 +109,8 @@ func vmMarkSourceMigrated(parent context.Context, options vmConnectOptions, vmID
 		return "", "", err
 	}
 	record.ID = vmID
-	if err := os.MkdirAll(recordFolder, 0700); err != nil {
-		return "", "", err
-	}
-	raw, _ := json.MarshalIndent(record, "", "  ")
-	file := filepath.Join(recordFolder, vmUnsafeFileName.ReplaceAllString(name, "-")+"-"+time.Now().UTC().Format("20060102-150405")+"-name.json")
-	if err := os.WriteFile(file, raw, 0600); err != nil {
+	file, err := vmSaveMarkRecord(record, recordFolder)
+	if err != nil {
 		return "", "", err
 	}
 	log(fmt.Sprintf("Renaming the old VM to %q and adding a note (record: %s).", record.NewName, file))
@@ -126,6 +122,23 @@ func vmMarkSourceMigrated(parent context.Context, options vmConnectOptions, vmID
 		return "", "", fmt.Errorf("the old VM was not renamed: %w", err)
 	}
 	return record.NewName, file, nil
+}
+
+// vmSaveMarkRecord saves the record of the old name and note before the
+// old VM is renamed, and returns its file.
+func vmSaveMarkRecord(record vmMarkRecord, recordFolder string) (string, error) {
+	if recordFolder == "" {
+		return "", errors.New("no folder for the record; the old VM was not renamed")
+	}
+	if err := os.MkdirAll(recordFolder, 0700); err != nil {
+		return "", err
+	}
+	raw, _ := json.MarshalIndent(record, "", "  ")
+	file := filepath.Join(recordFolder, vmUnsafeFileName.ReplaceAllString(record.VM, "-")+"-"+time.Now().UTC().Format("20060102-150405")+"-name.json")
+	if err := os.WriteFile(file, raw, 0600); err != nil {
+		return "", err
+	}
+	return file, nil
 }
 
 // vmReadMarkRecord reads the record vmMarkSourceMigrated saved.

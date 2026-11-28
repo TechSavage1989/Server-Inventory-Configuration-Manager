@@ -225,6 +225,8 @@ on(/^\/api\/vmware\/guest\/([a-z-]+)$/,function(q){var mode=q.match[1];var who=(
   V.guestSerial++;V.guestMessage=texts[mode]||'Done.';V.guestError=false;end('connected',V.guestMessage);});return J(202,{ok:true});});
 on('/api/vmware/guest-auto',function(q){var rem=!!(q.data.remember||V.guestAuto.rememberOn);V.guestAuto={user:q.data.user||'.\\Administrator',hasPassword:true,remembered:rem,rememberOn:rem};return ok({user:V.guestAuto.user});});
 on('/api/vmware/guest-auto/forget',function(){V.guestAuto={user:'',hasPassword:false,rememberOn:V.guestAuto.rememberOn};return ok();});
+on('/api/vmware/guest-auto/mark',function(q){var n=q.data.vm,f=V.fixups.filter(function(x){return x.vm.toLowerCase()===String(n).toLowerCase();})[0];if(f&&(f.state==='waiting'||f.state==='running')){return bad('The fix-up of '+n+' is still running.');}if(!f){f={vm:n,hyperVId:q.data.hyperVId||'',host:q.data.host||'',steps:[],started:iso(now())};V.fixups.push(f);}f.state='done';f.via='by hand';f._run=false;f.finished=iso(now());f.message='Marked as fixed up by hand on '+stamp(now()).slice(0,16)+'.';return ok();});
+on('/api/vmware/guest-auto/rename-source',function(q){var f=V.fixups.filter(function(x){return x.vm===q.data.vm;})[0];if(!f||(f.state!=='done'&&f.state!=='warning')){return bad('The old VM is renamed once the new VM is fixed up.');}f.steps=(f.steps||[]).filter(function(s){return s.step!=='Old VM';}).concat([{step:'Old VM',status:'done',message:'The old VM was renamed MIGRATED - DO NOT POWER ON - '+f.vm+' and given a note saying it was migrated. Roll back renames it back.'}]);return J(202,{ok:true});});
 on('/api/vmware/guest-auto/run',function(q){var f=V.fixups.filter(function(x){return x.vm===q.data.vm;})[0];if(f){X.runFixup(f);}return J(202,{ok:true});});
 
 /* ---------- compare before and after ---------- */
@@ -278,4 +280,9 @@ on(/^\/api\/hvbuild\/([a-z]+)$/,function(q){var a=q.match[1],hb=V.hvBuild,d=q.da
 function demoChanges(s,n){var m={roles:['Install Hyper-V, Failover Clustering and Multipath I/O on '+n],networking:['Create SET switch SET-vSwitch0 on '+n,'Add host adapter LiveMigration with its address'],storage:['Add iSCSI portals 10.0.40.10 and 10.0.41.10','Connect 3 iSCSI targets with MPIO'],cluster:['Create cluster HVCLU02 with 3 nodes'],csv:['Add 2 disks as Cluster Shared Volumes'],quorum:['Set a cloud witness'],restart:['Restart '+n+' (waits for it to come back)']};return m[s.id]||[s.title+' on '+n];}
 
 X.platformNames=platformNames;
+/* Prepare and fix up's VM picker: cut-over VMs first (from the fix-up board), then the other Hyper-V VMs on the host. */
+on('/api/vmware/guest-target/vms',function(q){var mode=q.query.get('mode')||'direct',seen={},list=[];
+ V.fixups.slice().reverse().forEach(function(f){if(!f.hyperVId||seen[f.vm.toLowerCase()]){return;}seen[f.vm.toLowerCase()]=1;list.push({name:f.vm,id:f.hyperVId,state:'Running',host:f.host||'',cutOver:f.started||'',via:'Migration plan',fix:f});});
+ ['HV-TEST01','JUMP01'].forEach(function(n){if(!seen[n.toLowerCase()]){list.push({name:n,id:uuid(),state:'Running',host:mode==='hostdirect'?'HV01':''});}});
+ return ok({vms:list});});
 })();

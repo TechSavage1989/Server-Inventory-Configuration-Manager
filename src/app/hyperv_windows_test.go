@@ -116,6 +116,9 @@ func TestMoveHyperVScriptOnThisComputer(t *testing.T) {
 		{"DiskChanges", []string{"-DiskPath", `D:\VMs\APP01.vhdx`, "-DiskSize", "1048576"}, "No change tracking ID"},
 		{"DiskChanges", []string{"-DiskPath", `D:\VMs\APP01.vhdx`, "-LimitId", "rct:1"}, "disk size was not given"},
 		{"TrackingCheckpoint", nil, ""},
+		{"Rename", []string{"-VMName", "APP01"}, "No name was given"},
+		{"RestoreName", []string{"-NewName", "MIGRATED - DO NOT POWER ON - APP01"}, "No name was given"},
+		{"Rename", []string{"-VMName", "APP01", "-NewName", "MIGRATED - DO NOT POWER ON - APP01", "-NoteBase64", "TUlHUkFURUQ="}, ""},
 	} {
 		envelope, output := run(check.mode, "00000000-0000-4000-8000-000000000000", check.extra...)
 		message := fmt.Sprint(envelope["error"])
