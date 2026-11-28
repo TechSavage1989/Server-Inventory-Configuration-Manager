@@ -1289,3 +1289,127 @@ func TestHyperVConsoleRateTextSplitsWhereTheTimeGoes(t *testing.T) {
 		t.Errorf("without the helper's time: %q", old)
 	}
 }
+
+// hostModelLink answers like the owner's Hyper-V host (2026-11-28): a
+// picture takes time in proportion to its pixels, 200 ms at 1024x768 and
+// about 50 ms at 512x384, one request at a time per helper.
+type hostModelLink struct {
+	mu    sync.Mutex
+	stats *hostModelStats
+}
+
+type hostModelStats struct {
+	mu      sync.Mutex
+	version int // the screen's content: input changes it
+	done    []time.Time
+	sizes   []int
+	n       int
+}
+
+func (l *hostModelLink) call(request map[string]any, answer any) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var reply any
+	if request["op"] == "frame" {
+		w, h := request["w"].(int), request["h"].(int)
+		delay := 5*time.Millisecond + time.Duration(float64(195*time.Millisecond)*float64(w*h)/float64(1024*768))
+		time.Sleep(delay)
+		l.stats.mu.Lock()
+		l.stats.done = append(l.stats.done, time.Now())
+		l.stats.sizes = append(l.stats.sizes, w)
+		n := l.stats.version
+		l.stats.mu.Unlock()
+		hash := fmt.Sprintf("%d:%dx%d", n, w, h)
+		if request["known"] == hash {
+			reply = map[string]any{"ok": true, "same": true, "ms": int(delay / time.Millisecond)}
+		} else {
+			data := make([]byte, w*h*2)
+			data[0] = byte(n)
+			reply = map[string]any{"ok": true, "w": w, "h": h, "ms": int(delay / time.Millisecond), "helper": int(delay/time.Millisecond) + 2, "hash": hash, "data": base64.StdEncoding.EncodeToString(data)}
+		}
+	} else {
+		reply = map[string]any{"ok": true, "state": 2, "width": 1024, "height": 768, "mouse": true}
+	}
+	raw, _ := json.Marshal(reply)
+	return json.Unmarshal(raw, answer)
+}
+
+func (l *hostModelLink) close() error { return nil }
+
+// TestHyperVConsoleIsSmoothOnASlowHost measures pictures a second while the
+// operator types or moves the mouse on a host that needs 200 ms for a full
+// picture, and checks a sharp full-size picture follows once input stops.
+func TestHyperVConsoleIsSmoothOnASlowHost(t *testing.T) {
+	stats := &hostModelStats{}
+	frame := newConsoleFrame()
+	backend, _, err := newConsoleHyperVBackend(&hostModelLink{stats: stats}, frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend.usePictureFactory(func() (consoleHVLink, error) { return &hostModelLink{stats: stats}, nil })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go backend.Run(ctx)
+	defer backend.Close()
+	input := func() {
+		stats.mu.Lock()
+		stats.version++
+		stats.mu.Unlock()
+		backend.mu.Lock()
+		backend.lastIn = time.Now()
+		backend.mu.Unlock()
+		select {
+		case backend.kick <- struct{}{}:
+		default:
+		}
+	}
+	// Two seconds to settle in, then measure three seconds of input.
+	for end := time.Now().Add(2 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
+		input()
+	}
+	from := time.Now()
+	for end := from.Add(3 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
+		input()
+	}
+	to := time.Now()
+	stopped := time.Now()
+	time.Sleep(1200 * time.Millisecond)
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+	pictures := 0
+	sharpAfter := false
+	for i, at := range stats.done {
+		if at.After(from) && at.Before(to) {
+			pictures++
+		}
+		if at.After(stopped) && stats.sizes[i] == 1024 {
+			sharpAfter = true
+		}
+	}
+	fps := float64(pictures) / to.Sub(from).Seconds()
+	t.Logf("%.1f pictures a second while typing (a full-size picture alone allows %.1f)", fps, 1/0.2)
+	// Twice what full-size pictures allow; a -race build is too slow to measure.
+	if fps < 10 && !raceEnabled {
+		t.Errorf("only %.1f pictures a second while typing", fps)
+	}
+	if !sharpAfter {
+		t.Error("no full-size picture followed once input stopped")
+	}
+	frame.mu.Lock()
+	fw, fh := frame.width, frame.height
+	frame.mu.Unlock()
+	if fw != 1024 || fh != 768 {
+		t.Errorf("frame is %dx%d, want the full 1024x768", fw, fh)
+	}
+}
+
+func TestScaleUpBlends(t *testing.T) {
+	src := []uint32{0x000000, 0xff8040, 0x204060, 0xffffff}
+	out := consoleScaleUp(src, 2, 2, 4, 4)
+	if out[0] != 0x000000 || out[15] != 0xffffff || out[3] != 0xff8040 {
+		t.Fatalf("%06x", out)
+	}
+	if out[1] == 0 || out[1] == 0xff8040 {
+		t.Errorf("not blended: %06x", out[1])
+	}
+}
