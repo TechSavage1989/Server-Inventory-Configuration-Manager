@@ -14,7 +14,7 @@
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const ROOT=path.resolve(__dirname,'..'),DOCS=path.join(ROOT,'docs'),TOUR=path.join(DOCS,'tour'),SHOTS=path.join(TOUR,'shots');
-const W=1440,H=900,MOVE_LIMIT=6;// percent of the image a pin may move before --check calls the shot stale
+const W=1440,H=900,MOVE_LIMIT=6;// percent of the image a pin may move before --check reports it (a warning: fonts differ between computers, so the same layout can wrap differently in CI)
 
 function readSteps(){const t=fs.readFileSync(path.join(TOUR,'steps.js'),'utf8');return JSON.parse(t.slice(t.indexOf('=')+1).trim().replace(/;\s*$/,''));}
 function readRecord(){try{const t=fs.readFileSync(path.join(TOUR,'shots.js'),'utf8');return JSON.parse(t.slice(t.indexOf('=')+1).trim().replace(/;\s*$/,''));}catch(e){return null;}}
@@ -130,7 +130,7 @@ async function capture(names,check){
    const was=old&&old.shots[w.shot.name];
    if(!was){problems.push(w.shot.name+': not captured yet');}
    else{if(was.screen!==screen){problems.push(w.shot.name+': shows "'+screen+'" now, captured as "'+was.screen+'"');}
-    pins.forEach((q,i)=>{const o=was.pins[i];if(q&&o&&(Math.abs(q[0]-o[0])>MOVE_LIMIT||Math.abs(q[1]-o[1])>MOVE_LIMIT)){problems.push(w.shot.name+': pin "'+w.shot.pins[i][1]+'" moved from '+o+' to '+q);}});}
+    pins.forEach((q,i)=>{const o=was.pins[i];if(q&&o&&(Math.abs(q[0]-o[0])>MOVE_LIMIT||Math.abs(q[1]-o[1])>MOVE_LIMIT)){console.warn('WARN: '+w.shot.name+': pin "'+w.shot.pins[i][1]+'" sits at '+q+' here, captured at '+o+'; recapture if the screen itself changed');}});}
   }else{
    const file=path.join(SHOTS,w.shot.name+'.png');await page.screenshot({path:file});
    const sha=crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
