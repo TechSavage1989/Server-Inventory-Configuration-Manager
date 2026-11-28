@@ -248,10 +248,20 @@ func (a *application) planCopyRefusalLocked() string {
 		return "A disk conversion is running. The plan copies when it has finished."
 	case a.vmware.action == "hyperv" || a.vmware.action == "open":
 		return "A Discovery read is running. The plan copies when it has finished."
-	case a.vmware.action != "" && a.vmware.action != "connect":
+	case a.vmware.action != "" && a.vmware.action != "connect" && !a.vmGuestBesidePlanLocked(a.vmware.action):
 		return "Another VMware step is running. The plan copies when it has finished."
 	}
 	return ""
+}
+
+// vmGuestBesidePlanLocked is true for a Prepare and fix up step that runs
+// inside another machine (PowerShell Direct or remoting): it uses neither
+// vSphere, the session nor this computer's settings, so it and a migration
+// plan copy run side by side (2026-11-28: with plans syncing every five
+// minutes, Prepare and fix up was nearly always greyed out). On This
+// computer it still waits. Caller holds a.mu.
+func (a *application) vmGuestBesidePlanLocked(action string) bool {
+	return strings.HasPrefix(action, "guest-") && action != "guest-load" && a.guestRemote.Mode != "" && a.guestRemote.Mode != "local"
 }
 
 // Caller holds a.mu.
@@ -370,7 +380,7 @@ func (a *application) startVMwareActionWith(action string, check func() string) 
 		refusal = "A file migration step is running. Wait for it to finish first."
 	case a.vmware.action != "":
 		refusal = "Another VMware step is running (" + vmActionName(a.vmware.action) + "). Wait for it to finish first."
-	case a.plans.copying != nil && !readOnly:
+	case a.plans.copying != nil && !readOnly && !a.vmGuestBesidePlanLocked(action):
 		refusal = vmPlanCopyText(a.plans.copying) + ". This step can run when that copy round ends (Migration plans shows its progress)."
 	case !read && a.convertBusyLocked():
 		refusal = "A disk conversion is running. Wait for it to finish first."
@@ -1074,6 +1084,11 @@ func (a *application) handleVMwareGuest(response http.ResponseWriter, request *h
 				a.vmware.guestResult = status
 				a.vmware.guestSerial++
 				a.mu.Unlock()
+			}
+		}
+		if err == nil {
+			if vm := guestFixTargetVM(target, a.fixups.Get); vm != "" && a.fixups.NoteManual(vm, action, message, time.Now()) {
+				a.vmwareLogFor(vm, "%s: %s step recorded on its fix-up status.", vm, guestFixManualSteps[action])
 			}
 		}
 		a.finishVMwareAction(a.vmwareIdleStatus(), "")

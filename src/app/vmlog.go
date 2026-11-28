@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -144,4 +145,72 @@ func (l *vmLogFiles) Read(path string) (string, error) {
 	}
 	data = append(data, current...)
 	return strings.ReplaceAll(string(data), "\r\n", "\n"), nil
+}
+
+// vmLogHistory is shown when a VM has no log file of its own yet: its copy
+// rounds, cutover or fix-up ran before this version kept a log for each VM
+// (or nothing has run). It lists what this computer still knows about the
+// VM, so the Log dialog never sits empty (2026-11-28: MATCHC-DC02 was cut
+// over by 3.3.2, and 3.3.3's Log button showed only "Loading").
+func vmLogHistory(name string, plans []mbPlanView, fix *guestFixStatus, shared string) string {
+	at := func(t time.Time) string { return t.Local().Format("2006-01-02 15:04:05") }
+	lines := []string{}
+	for _, plan := range plans {
+		for _, vm := range plan.VMs {
+			if !strings.EqualFold(vm.Name, name) {
+				continue
+			}
+			lines = append(lines, "Migration plan "+plan.Name+": state "+vm.State+fmt.Sprintf(", %d copy round(s).", vm.Rounds))
+			if !vm.LastSync.IsZero() {
+				lines = append(lines, at(vm.LastSync)+" Last whole copy.")
+			}
+			if !vm.TestedAt.IsZero() {
+				lines = append(lines, at(vm.TestedAt)+" Tested.")
+			}
+			if !vm.CutOver.IsZero() {
+				text := at(vm.CutOver) + " Cut over."
+				if vm.HyperVID != "" {
+					text += " New Hyper-V VM ID " + vm.HyperVID + "."
+				}
+				lines = append(lines, text)
+			}
+			for _, note := range vm.Notes {
+				lines = append(lines, "Note: "+note)
+			}
+			if vm.Error != "" {
+				lines = append(lines, "Last error: "+vm.Error)
+			}
+		}
+	}
+	if fix != nil {
+		text := "Fix-up: " + fix.State + ". " + fix.Message
+		if !fix.Started.IsZero() {
+			text = at(fix.Started) + " " + text
+		}
+		lines = append(lines, text)
+		for _, step := range fix.Steps {
+			lines = append(lines, "  "+step.Step+" ("+step.Status+"): "+step.Message)
+		}
+	}
+	matched := []string{}
+	if shared != "" {
+		lower := strings.ToLower(name)
+		for _, line := range strings.Split(shared, "\n") {
+			if strings.Contains(strings.ToLower(line), lower) {
+				matched = append(matched, line)
+			}
+		}
+	}
+	head := "No log file has been kept for " + name + " yet. Each VM gets its own log from version 3.3.3: anything that ran for it before that (or before this computer updated) was not written to one."
+	if len(lines) == 0 && len(matched) == 0 {
+		return head + "\nNothing else about " + name + " is recorded on this computer. Lines appear here as soon as it is copied, cut over, tested or fixed up."
+	}
+	text := head
+	if len(lines) > 0 {
+		text += "\n\nWhat this computer still records about " + name + ":\n" + strings.Join(lines, "\n")
+	}
+	if len(matched) > 0 {
+		text += "\n\nLines about " + name + " in the whole VMware log:\n" + strings.Join(matched, "\n")
+	}
+	return text
 }

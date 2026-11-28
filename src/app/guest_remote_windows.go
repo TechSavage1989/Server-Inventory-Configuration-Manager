@@ -175,13 +175,20 @@ func (a *application) handleGuestTarget(response http.ResponseWriter, request *h
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if a.vmwareBusyLocked() {
+		// Choosing a machine changes nothing; only This computer waits for
+		// a migration plan copy (vmGuestBesidePlanLocked).
+		if a.vmware.action != "" || (a.plans.copying != nil && (input.Mode == "" || input.Mode == "local")) {
 			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": a.vmwareBusyTextLocked() + " Wait for it to finish first."})
 			return
 		}
 		password := input.Password
 		if password == "" && input.KeepPassword && strings.EqualFold(strings.TrimSpace(input.User), a.guestRemote.User) {
 			password = a.guestRemote.password
+		}
+		// The guest administrator account held for the automatic fix-up
+		// reaches the same new VMs, so it needs no retyping here either.
+		if password == "" && input.KeepPassword && (input.Mode == "direct" || input.Mode == "hostdirect") && a.guestAuto.user != "" && strings.EqualFold(strings.TrimSpace(input.User), a.guestAuto.user) {
+			password = a.guestAuto.password
 		}
 		target, err := validateGuestTarget(guestTarget{Mode: input.Mode, VM: input.VM, Computer: input.Computer, Host: input.Host, User: input.User, password: password})
 		if err == nil && target.Mode == "direct" && !vmHyperVHere() {
@@ -202,13 +209,45 @@ func (a *application) handleGuestTarget(response http.ResponseWriter, request *h
 		a.guestRemote = target
 		a.vmware.guestMessage, a.vmware.guestError = "Checks run on "+guestTargetLabel(target, a.computerName)+" ("+strings.ToLower(guestTargetModes[target.Mode][:1])+guestTargetModes[target.Mode][1:]+").", false
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "target": a.guestTargetStateLocked()})
+	case "/vms":
+		// The VMs Prepare and fix up offers: cut-over VMs first, then the
+		// VMs of this host (Hyper-V\Get-VM, read only) or the names the
+		// connected remote host reported when it was connected.
+		mode := request.URL.Query().Get("mode")
+		var hostVMs []guestVMChoice
+		listErr := ""
+		if mode == "hostdirect" {
+			a.mu.Lock()
+			if info := a.hvRemote.info; info != nil {
+				for _, name := range info.VMs {
+					hostVMs = append(hostVMs, guestVMChoice{Name: name, Host: info.Computer})
+				}
+			} else {
+				listErr = "Connect to the Hyper-V host or cluster first."
+			}
+			a.mu.Unlock()
+		} else if vmHyperVHere() {
+			listed, err := guestListLocalVMs()
+			if err != nil {
+				listErr = "The VMs of this host could not be listed: " + err.Error()
+			}
+			hostVMs = listed
+		}
+		var plans []mbPlanView
+		a.mu.Lock()
+		runner := a.plans.runner
+		a.mu.Unlock()
+		if runner != nil {
+			plans, _, _ = runner.View()
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "vms": guestVMChoices(hostVMs, plans, a.fixups.List(), mode == "hostdirect"), "error": listErr})
 	case "/forget":
 		if !decodeVMwareRequest(response, request, nil) {
 			return
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if a.vmwareBusyLocked() {
+		if a.vmware.action != "" {
 			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": a.vmwareBusyTextLocked() + " Wait for it to finish first."})
 			return
 		}
@@ -459,4 +498,20 @@ func (a *application) runGuestRemoteOptions(target guestTarget, mode string, pla
 		}
 	}
 	return envelope.Result, nil
+}
+
+// guestListLocalVMs lists this host's Hyper-V VMs (read only).
+func guestListLocalVMs() ([]guestVMChoice, error) {
+	out, err := vmRunPowerShell("Import-Module Hyper-V; $list = @(Hyper-V\\Get-VM | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; id = [string]$_.Id; state = [string]$_.State; host = [string]$_.ComputerName } }); ConvertTo-Json -Compress -InputObject $list")
+	if err != nil {
+		return nil, err
+	}
+	var list []guestVMChoice
+	if strings.TrimSpace(out) == "" {
+		return list, nil
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return nil, errors.New("the VM list could not be read")
+	}
+	return list, nil
 }

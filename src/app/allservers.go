@@ -523,7 +523,11 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 	}
 	if in.Inventory != nil {
 		for _, vm := range in.Inventory.VMs {
-			if inPlan[vm.ID] || moves[vm.ID] != nil || asVMSkipped(vm) {
+			// A VM whose name says it was already migrated or retired
+			// ("MATCHC-Print - MIGRATED! Do not power on", or this
+			// application's own MIGRATED marker) needs nothing: listing it
+			// as Not configured asked to move it a second time.
+			if inPlan[vm.ID] || moves[vm.ID] != nil || asVMSkipped(vm) || vmAlreadyMoved(vm) {
 				continue
 			}
 			if known[strings.ToLower(vm.Name)] || known[asShortName(vm.Name)] || (vm.GuestHostName != "" && (known[strings.ToLower(vm.GuestHostName)] || known[asShortName(vm.GuestHostName)])) || (vm.IPAddress != "" && known[strings.ToLower(vm.IPAddress)]) {
@@ -545,6 +549,11 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 		}
 	}
 	for i := range rows {
+		// Once cut over, nothing syncs again: the last copy's age is not
+		// a warning (it showed "8 h 44 min old (limit 5 min)").
+		if rows[i].State == asCutOver {
+			rows[i].LagSeconds, rows[i].LimitMins, rows[i].Overdue = -1, 0, false
+		}
 		rows[i].Method = asMethodText[rows[i].Kind]
 		rows[i].Consoles = asConsolesFor(rows[i], in)
 	}
