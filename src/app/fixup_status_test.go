@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -246,5 +247,78 @@ func TestFinishedFixUpRenamesOnlyAnOldVMwareVMNotRenamedYet(t *testing.T) {
 	board.NoteStep("NOBODY", guestAutoFixStep{Step: fxRenameStep})
 	if board.Get("NOBODY") != nil {
 		t.Fatal("a step made a status")
+	}
+}
+
+// Activation never holds a fix-up up (2026-11-28, owner on DESK21-CPA01: "I
+// don't want the activation to hold things up or require manual
+// intervention"): a VM that could not activate yet is fixed up with a note,
+// a board saved by 3.3.3 is worked out again, and activation is checked once
+// more after the restart and put on the VM.
+func TestActivationIsANoteAndIsCheckedAgainAfterTheRestart(t *testing.T) {
+	raw := `{"NetworkOk":true,"Restarting":true,"Steps":[{"Step":"IP settings","Status":"done","Message":"Put back"},{"Step":"Activation","Status":"warning","Message":"Windows could not activate: no internet."},{"Step":"Restart","Status":"done","Message":"Windows restarts in one minute."}]}`
+	report, state, err := guestAutoFixParse(json.RawMessage(raw))
+	if err != nil || state != guestFixDone {
+		t.Fatalf("state %s %v", state, err)
+	}
+	if report.Steps[1].Status != guestFixStepNote || !strings.Contains(report.Steps[1].Message, "keeps trying") {
+		t.Fatalf("activation step: %+v", report.Steps[1])
+	}
+	if summary := guestFixSummary("CPA01", state, report); !strings.Contains(summary, "not activated yet") {
+		t.Fatalf("summary: %s", summary)
+	}
+	if delay, ok := guestFixActivationCheckAfter(report, state); !ok || delay != 3*time.Minute {
+		t.Fatalf("after a restart activation is checked again: %v %v", delay, ok)
+	}
+	report.Restarting = false
+	if delay, ok := guestFixActivationCheckAfter(report, state); !ok || delay != 15*time.Minute {
+		t.Fatalf("an activation still to come is checked again: %v %v", delay, ok)
+	}
+	activated := &guestAutoFixReport{NetworkOk: true, Steps: []guestAutoFixStep{{Step: "Activation", Status: "skipped", Message: "Windows is activated (Retail)."}}}
+	if _, ok := guestFixActivationCheckAfter(activated, guestFixDone); ok {
+		t.Fatal("an activated VM needs no second check")
+	}
+	if _, ok := guestFixActivationCheckAfter(report, guestFixFailed); ok {
+		t.Fatal("a failed fix-up is not checked again by itself")
+	}
+	if plan, _ := guestAutoFixPlan(vmMachine{Name: "CPA01"}, guestFixActivationOnly()); !strings.Contains(string(plan), `"activate":true`) || strings.Contains(string(plan), `"network":true`) || strings.Contains(string(plan), `"restart":true`) {
+		t.Fatalf("the second check runs activation only: %s", plan)
+	}
+
+	// A board saved by 3.3.3 with "Fixed up, check the steps" for activation.
+	path := filepath.Join(t.TempDir(), "fixups.json")
+	finished := time.Date(2026, 11, 28, 18, 14, 0, 0, time.UTC)
+	saved := `[{"vm":"CPA01","via":"PowerShell Direct on this host","state":"warning","message":"CPA01 is fixed up; check the steps marked below.","steps":[{"step":"IP settings","status":"done","message":"DHCP"},{"step":"Activation","status":"warning","message":"Windows could not activate."},{"step":"Restart","status":"done","message":"Windows restarts in one minute."}],"started":"2026-11-28T18:00:00Z","finished":"2026-11-28T18:14:00Z"},` +
+		`{"vm":"APP02","via":"PowerShell Direct on this host","state":"warning","message":"APP02 is fixed up; check the steps marked below.","steps":[{"step":"Disks","status":"warning","message":"A disk stayed offline."},{"step":"Activation","status":"warning","message":"Windows could not activate."}],"started":"2026-11-28T18:00:00Z","finished":"2026-11-28T18:14:00Z"}]`
+	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var board guestFixBoard
+	if err := board.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	cpa := board.Get("CPA01")
+	if cpa.State != guestFixDone || !strings.Contains(cpa.Message, "not activated yet") || strings.Contains(cpa.Message, "one minute") {
+		t.Fatalf("saved activation warning: %+v", cpa)
+	}
+	if app := board.Get("APP02"); app.State != guestFixWarning || app.Steps[1].Status != guestFixStepNote {
+		t.Fatalf("another warning still asks to check the steps: %+v", app)
+	}
+
+	// The second check: a newer fix-up meanwhile is left alone, the answer
+	// lands on the VM.
+	if board.WithActivation("CPA01", finished.Add(time.Minute), guestAutoFixStep{Step: "Activation", Status: "done", Message: "x"}) {
+		t.Fatal("a check for an older fix-up must not change a newer one")
+	}
+	if !board.WithActivation("CPA01", finished, guestAutoFixStep{Step: "Activation", Status: "done", Message: "Windows activation: Licensed (Retail)."}) {
+		t.Fatal("the check result was not recorded")
+	}
+	cpa = board.Get("CPA01")
+	if cpa.State != guestFixDone || !strings.Contains(cpa.Message, "activation are done") || cpa.Steps[len(cpa.Steps)-1].Message != "Windows activation: Licensed (Retail)." {
+		t.Fatalf("after the check: %+v", cpa)
+	}
+	board.WithActivation("CPA01", finished, guestAutoFixStep{Step: "Activation", Status: "warning", Message: "Windows could not activate."})
+	if cpa = board.Get("CPA01"); cpa.State != guestFixDone {
+		t.Fatalf("a second failed activation is still only a note: %+v", cpa)
 	}
 }

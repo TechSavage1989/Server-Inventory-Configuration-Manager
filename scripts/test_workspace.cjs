@@ -1396,11 +1396,21 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     steps:[{step:'Hidden adapters',status:'done',message:'Removed 1 hidden VMware adapter(s): vmxnet3 Ethernet Adapter.'},{step:'IP settings',status:'failed',message:'No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools.'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Not fixed up');});
   const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched')&&fix.includes('Open Prepare and fix up'),fix);
+  // The steps fold away, closed by default, and say how many need a look.
+  {const fold=f.page.locator('[data-vm-fixup="APP01"] details.vm-fixup-steps');assert.equal(await fold.evaluate(d=>d.open),false,'the steps start folded');
+   assert.equal(await fold.locator('summary').textContent(),'3 steps · 1 to check');await fold.locator('summary').click();assert(await f.page.locator('[data-vm-fixup="APP01"] li.danger').isVisible());}
   await f.page.locator('[data-vm-fixup-run="APP01"]').click();
   assert.deepEqual(vmwareCalls(f,'guest-auto/run').map(c=>c.body),[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:''}]);
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'done',message:'APP01 is fixed up: IP settings, adapters, disks, VMware Tools and activation are done.',started:'2026-11-26T06:00:00Z',finished:'2026-11-26T06:09:00Z',
     steps:[{step:'IP settings',status:'done',message:'Put back 192.0.2.10/24 with the recorded gateway and DNS servers. The gateway 192.0.2.1 answers.'},{step:'Activation',status:'skipped',message:'Windows is activated (KMS).'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Fixed up')&&x.textContent.includes('192.0.2.10/24');});
+  // Activation that has not happened yet is a note: the VM is fixed up and
+  // nothing asks for a hand.
+  f.state.vmware.fixups[0].message='APP01 is fixed up: IP settings, adapters, disks and VMware Tools are done. Windows is not activated yet; see Activation.';
+  f.state.vmware.fixups[0].steps[1]={step:'Activation',status:'note',message:'Windows could not activate. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'};
+  await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"] summary');return x&&x.textContent==='2 steps · 1 note';});
+  assert.equal(await f.page.locator('[data-vm-fixup="APP01"] [data-vm-fixup-run]').count(),0,'a note asks for nothing');
+  assert((await f.page.locator('[data-vm-fixup="APP01"] .vm-fixup-head').textContent()).startsWith('Fixed up '));
   // The VM's own log opens from its Log button, with Copy all, Save as and Open log folder.
   await f.page.locator('#vmMove [data-vm-log="APP01"]').first().click();
   await f.page.waitForFunction(()=>document.querySelector('#vmLogDialog').open&&document.querySelector('#vmLogText').textContent.includes('Creating the Hyper-V VM APP01'));

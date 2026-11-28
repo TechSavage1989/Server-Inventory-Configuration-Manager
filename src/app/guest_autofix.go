@@ -40,6 +40,12 @@ const (
 	guestFixWarning = "warning" // done, with steps to check
 	guestFixFailed  = "failed"  // the manual buttons are the way on
 	guestFixSkipped = "skipped" // not run (no account, VM not started, ...)
+
+	// guestFixStepNote is a step that needs nothing now (activation that
+	// has not happened yet); it never makes a fix-up "check the steps".
+	guestFixStepNote = "note"
+	// guestFixActivationStep is the activation step's name.
+	guestFixActivationStep = "Activation"
 )
 
 // guestAutoFixOptions are the steps the fix-up runs; all are on by default.
@@ -102,6 +108,7 @@ func guestAutoFixParse(raw json.RawMessage) (*guestAutoFixReport, string, error)
 	if err := json.Unmarshal(raw, &report); err != nil {
 		return nil, guestFixFailed, errors.New("the fix-up result could not be read")
 	}
+	guestFixSoftenActivation(report.Steps)
 	state := guestFixDone
 	for _, step := range report.Steps {
 		switch step.Status {
@@ -191,6 +198,12 @@ func (b *guestFixBoard) Open(path string) error {
 			if item.Finished.IsZero() {
 				item.Finished = time.Now().UTC()
 			}
+		}
+		if item.State == guestFixWarning && guestFixSoftenActivation(item.Steps) {
+			// Saved by a version that counted a failed activation as a step
+			// to check (2026-11-28, owner): work the state out again.
+			item = guestFixRecompute(item)
+			changed = true
 		}
 		copied := item
 		b.items[b.key(item.VM)] = &copied
@@ -347,6 +360,9 @@ func guestFixSummary(name, state string, report *guestAutoFixReport) string {
 	switch state {
 	case guestFixDone:
 		message := name + " is fixed up: IP settings, adapters, disks, VMware Tools and activation are done."
+		if report != nil && guestFixActivationPending(report.Steps) {
+			message = name + " is fixed up: IP settings, adapters, disks and VMware Tools are done. Windows is not activated yet; see Activation."
+		}
 		if report != nil && report.Restarting {
 			message += " Windows restarts in one minute to finish removing VMware Tools."
 		}
@@ -492,4 +508,110 @@ func guestFixTargetVM(target guestTarget, known func(string) *guestFixStatus) st
 		}
 	}
 	return ""
+}
+
+// guestFixActivationRetry is added to an activation that did not happen yet.
+const guestFixActivationRetry = " Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile."
+
+// guestFixSoftenActivation turns an activation warning into a note
+// (2026-11-28, owner: "I don't want the activation to hold things up or
+// require manual intervention"): a VM that could not reach the internet or
+// its KMS host yet is still fixed up. It reports whether it changed a step.
+func guestFixSoftenActivation(steps []guestAutoFixStep) bool {
+	changed := false
+	for index := range steps {
+		if steps[index].Step == guestFixActivationStep && steps[index].Status == "warning" {
+			steps[index].Status = guestFixStepNote
+			if !strings.Contains(steps[index].Message, "Windows keeps trying") {
+				steps[index].Message = strings.TrimSpace(steps[index].Message) + guestFixActivationRetry
+			}
+			changed = true
+		}
+	}
+	return changed
+}
+
+// guestFixActivationPending reports whether Windows was not activated yet.
+func guestFixActivationPending(steps []guestAutoFixStep) bool {
+	for _, step := range steps {
+		if step.Step == guestFixActivationStep && step.Status == guestFixStepNote {
+			return true
+		}
+	}
+	return false
+}
+
+// guestFixRecompute works out a finished fix-up's state and message again
+// from its steps. Only done and warning results change: a failed or skipped
+// fix-up stays as it was. The old VM's rename has its own button and does
+// not make the fix-up one to check.
+func guestFixRecompute(status guestFixStatus) guestFixStatus {
+	if status.State != guestFixDone && status.State != guestFixWarning {
+		return status
+	}
+	state := guestFixDone
+	for _, step := range status.Steps {
+		if step.Status == "warning" && step.Step != fxRenameStep {
+			state = guestFixWarning
+		}
+	}
+	status.State = state
+	if status.Via != "by hand" && status.Via != "Prepare and fix up" {
+		// The restart already happened by now; its step still says so.
+		status.Message = guestFixSummary(status.VM, state, &guestAutoFixReport{Steps: status.Steps})
+	}
+	return status
+}
+
+// guestFixActivationOnly is the plan for checking activation again: every
+// other step off, so nothing else in the VM changes.
+func guestFixActivationOnly() guestAutoFixOptions {
+	return guestAutoFixOptions{Activate: true}
+}
+
+// guestFixActivationCheckAfter says whether a finished fix-up checks
+// activation again, and how long after it ended: after the restart that
+// finishes removing VMware Tools (owner: "it should check for activation
+// again after the final restart ... just to confirm it's activated"), or a
+// while later when Windows was not activated yet.
+func guestFixActivationCheckAfter(report *guestAutoFixReport, state string) (time.Duration, bool) {
+	if report == nil || (state != guestFixDone && state != guestFixWarning) {
+		return 0, false
+	}
+	activation := false
+	for _, step := range report.Steps {
+		if step.Step == guestFixActivationStep {
+			activation = true
+		}
+	}
+	switch {
+	case !activation:
+		return 0, false
+	case report.Restarting:
+		return 3 * time.Minute, true
+	case guestFixActivationPending(report.Steps):
+		return 15 * time.Minute, true
+	}
+	return 0, false
+}
+
+// WithActivation puts the result of a later activation check on a finished
+// fix-up and works its state out again. It changes nothing when the VM was
+// fixed up again meanwhile (finished no longer matches).
+func (b *guestFixBoard) WithActivation(vm string, finished time.Time, step guestAutoFixStep) bool {
+	status := b.Get(vm)
+	if status == nil || !status.Finished.Equal(finished) || (status.State != guestFixDone && status.State != guestFixWarning) {
+		return false
+	}
+	steps := []guestAutoFixStep{}
+	for _, existing := range status.Steps {
+		if existing.Step != step.Step {
+			steps = append(steps, existing)
+		}
+	}
+	status.Steps = append(steps, step)
+	guestFixSoftenActivation(status.Steps)
+	updated := guestFixRecompute(*status)
+	b.Set(updated)
+	return true
 }
