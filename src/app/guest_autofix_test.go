@@ -45,7 +45,8 @@ func TestGuestAutoFixParseStates(t *testing.T) {
 		state string
 	}{
 		{`{"Computer":"APP01","NetworkOk":true,"Steps":[{"Step":"IP settings","Status":"done","Message":"Put back"},{"Step":"VMware Tools","Status":"skipped","Message":"none"}]}`, guestFixDone},
-		{`{"NetworkOk":true,"Steps":[{"Step":"Activation","Status":"warning","Message":"KMS not reached"}]}`, guestFixWarning},
+		{`{"NetworkOk":true,"Steps":[{"Step":"Activation","Status":"warning","Message":"KMS not reached"}]}`, guestFixDone},
+		{`{"NetworkOk":true,"Steps":[{"Step":"Disks","Status":"warning","Message":"A disk stayed offline"}]}`, guestFixWarning},
 		{`{"NetworkOk":false,"Steps":[{"Step":"IP settings","Status":"failed","Message":"No new adapter could be matched"}]}`, guestFixFailed},
 		{`{"NetworkOk":false,"Steps":[]}`, guestFixFailed},
 	}
@@ -59,7 +60,7 @@ func TestGuestAutoFixParseStates(t *testing.T) {
 			t.Fatalf("a failed fix-up must point to the manual tool: %s", summary)
 		}
 	}
-	report, _, _ := guestAutoFixParse(json.RawMessage(cases[2].raw))
+	report, _, _ := guestAutoFixParse(json.RawMessage(cases[3].raw))
 	if !strings.Contains(guestFixSummary("APP01", guestFixFailed, report), "No new adapter could be matched") {
 		t.Fatal("the failure reason is not in the summary")
 	}
