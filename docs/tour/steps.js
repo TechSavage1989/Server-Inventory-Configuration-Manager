@@ -607,7 +607,8 @@ window.TOUR_STEPS = [
    "After cutover the old VMware VM's adapters are set to not connect (default on), with their settings saved first.",
    "The old VM is renamed MIGRATED - DO NOT POWER ON with a note; Roll back renames it back first.",
    "A running cutover shows its phase (shutdown, copy, verify with its percentage, create), so a long verify never looks stuck.",
-   "Fixed up shows only for a fix-up that really finished, kept across restarts; Mark as fixed up records work done by hand, and activation that has to wait is a note that is checked again after the final restart."
+   "Fixed up shows only for a fix-up that really finished, kept across restarts; Mark as fixed up records work done by hand, and activation that has to wait is a note that is checked again after the final restart.",
+   "The IP settings recorded from vCenter are kept even if settings are recorded again on the new VM, and a fix-up that could not put a static address back says so."
   ],
   "limits": [
    "Plans run while the application is open on that host.",
