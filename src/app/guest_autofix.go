@@ -16,6 +16,10 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -134,15 +138,111 @@ type guestFixStatus struct {
 	LastTryAt time.Time `json:"lastTryAt,omitempty"`
 }
 
-// guestFixBoard keeps the latest fix-up of each VM for the page.
+// guestFixBoard keeps the latest fix-up of each VM for the page. Once
+// Open has named its file (LocalAppData VMware\fixups.json) every change
+// is saved there, so a restart or an update never forgets whether a VM was
+// fixed up (2026-11-28: after the update to 3.3.3 MATCHC-DC02's row showed
+// Done although its fix-up had failed before the update).
 type guestFixBoard struct {
-	mu    sync.Mutex
-	items map[string]*guestFixStatus
+	mu     sync.Mutex
+	items  map[string]*guestFixStatus
+	path   string
+	saveMu sync.Mutex
+}
+
+// guestFixInterrupted is the message for a fix-up that was still waiting or
+// running when the application closed.
+func guestFixInterrupted(name string) string {
+	return "The fix-up of " + name + " stopped when this application closed before it finished. Use Fix up now, or Prepare and fix up."
+}
+
+// Open reads the saved board and keeps saving to path. A fix-up that was
+// still waiting or running is marked failed, because nothing runs it now.
+func (b *guestFixBoard) Open(path string) error {
+	b.mu.Lock()
+	b.path = path
+	data, err := os.ReadFile(path)
+	if err != nil {
+		b.mu.Unlock()
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	var list []guestFixStatus
+	if err := json.Unmarshal(data, &list); err != nil {
+		b.mu.Unlock()
+		return err
+	}
+	if b.items == nil {
+		b.items = map[string]*guestFixStatus{}
+	}
+	changed := false
+	for index := range list {
+		item := list[index]
+		if strings.TrimSpace(item.VM) == "" {
+			continue
+		}
+		if existing := b.items[b.key(item.VM)]; existing != nil && !existing.Started.Before(item.Started) {
+			continue
+		}
+		if item.State == guestFixWaiting || item.State == guestFixRunning {
+			item.State, item.Message, changed = guestFixFailed, guestFixInterrupted(item.VM), true
+			if item.Finished.IsZero() {
+				item.Finished = time.Now().UTC()
+			}
+		}
+		copied := item
+		b.items[b.key(item.VM)] = &copied
+	}
+	b.mu.Unlock()
+	if changed {
+		b.save()
+	}
+	return nil
+}
+
+// save writes the board to its file (nothing before Open). It holds no
+// secret: names, states, messages and the steps' results only.
+func (b *guestFixBoard) save() {
+	b.saveMu.Lock()
+	defer b.saveMu.Unlock()
+	b.mu.Lock()
+	path := b.path
+	list := make([]guestFixStatus, 0, len(b.items))
+	for _, item := range b.items {
+		list = append(list, *item)
+	}
+	b.mu.Unlock()
+	if path == "" {
+		return
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Started.After(list[j].Started) })
+	data, err := json.MarshalIndent(list, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
+	temp := path + ".tmp"
+	if err := os.WriteFile(temp, data, 0600); err != nil {
+		return
+	}
+	if err := os.Rename(temp, path); err != nil {
+		_ = os.Remove(path)
+		_ = os.Rename(temp, path)
+	}
 }
 
 func (b *guestFixBoard) key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
 func (b *guestFixBoard) Set(status guestFixStatus) {
+	b.set(status)
+	b.save()
+}
+
+func (b *guestFixBoard) set(status guestFixStatus) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.items == nil {
@@ -166,12 +266,16 @@ func (b *guestFixBoard) Set(status guestFixStatus) {
 // Update changes one VM's state and message, keeping the rest.
 func (b *guestFixBoard) Update(name, state, message string) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if item := b.items[b.key(name)]; item != nil {
+	item := b.items[b.key(name)]
+	if item != nil {
 		item.State, item.Message = state, message
 		if state != guestFixWaiting && state != guestFixRunning {
 			item.Finished = time.Now().UTC()
 		}
+	}
+	b.mu.Unlock()
+	if item != nil {
+		b.save()
 	}
 }
 
@@ -274,4 +378,118 @@ func guestAutoFixWanted(vm vmMachine, started bool, user string) (bool, string) 
 		return false, "No guest administrator account was entered, so the new VM was not fixed up. Enter one in Move VMs and use Fix up now, or use Prepare and fix up."
 	}
 	return true, ""
+}
+
+// vmHyperVIDPattern is a Hyper-V VM ID.
+var vmHyperVIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
+
+// guestFixManualSteps are the Prepare and fix up steps that count toward a
+// VM's fix-up, with the step name the board shows.
+var guestFixManualSteps = map[string]string{
+	"apply":         "IP settings",
+	"remove-ghosts": "Hidden adapters",
+	"remove-tools":  "VMware Tools",
+	"online-disks":  "Disks",
+	"activate":      "Activation",
+}
+
+// NoteManual records a Prepare and fix up step that finished on a VM
+// (2026-11-28, owner: "after i manually do the fix up, how do i get the
+// status update to show fixed up completed?"). Putting the IP settings back
+// is the step a fix-up fails on, so it marks the fix-up done; the other
+// steps are added to the VM's list and leave its state as it was (a VM with
+// no result yet shows them, still waiting for its IP settings or Mark as
+// fixed up). It returns false for a step that does not count.
+func (b *guestFixBoard) NoteManual(vm, action, message string, now time.Time) bool {
+	label := guestFixManualSteps[action]
+	vm = strings.TrimSpace(vm)
+	if label == "" || vm == "" {
+		return false
+	}
+	status := guestFixStatus{VM: vm, State: guestFixSkipped, Started: now.UTC()}
+	if existing := b.Get(vm); existing != nil {
+		status = *existing
+	}
+	if status.State == guestFixWaiting || status.State == guestFixRunning {
+		// The automatic fix-up is running; its own result follows.
+		return false
+	}
+	steps := []guestAutoFixStep{}
+	for _, step := range status.Steps {
+		if step.Step != label {
+			steps = append(steps, step)
+		}
+	}
+	status.Steps = append(steps, guestAutoFixStep{Step: label, Status: "done", Message: strings.TrimSpace(message)})
+	status.Via, status.Finished, status.WaitUntil, status.LastTry, status.LastTryAt = "Prepare and fix up", now.UTC(), time.Time{}, "", time.Time{}
+	if status.Started.IsZero() {
+		status.Started = now.UTC()
+	}
+	names := []string{}
+	for _, step := range status.Steps {
+		if step.Status == "done" {
+			names = append(names, strings.ToLower(step.Step))
+		}
+	}
+	switch {
+	case action == "apply":
+		status.State = guestFixDone
+		status.Message = "Fixed up in Prepare and fix up (" + strings.Join(names, ", ") + ")."
+	case status.State == guestFixDone || status.State == guestFixWarning:
+		status.Message = "Fixed up; later steps in Prepare and fix up: " + strings.Join(names, ", ") + "."
+	default:
+		status.Message = "Steps run in Prepare and fix up: " + strings.Join(names, ", ") + ". Put back the IP settings there, or use Mark as fixed up once the VM is ready."
+	}
+	b.Set(status)
+	return true
+}
+
+// MarkByHand records that the operator finished a VM's fix-up themselves.
+// It changes nothing on any VM: it only puts the VM's row at Fixed up.
+func (b *guestFixBoard) MarkByHand(vm, hyperVID, host string, now time.Time) error {
+	vm = strings.TrimSpace(vm)
+	if vm == "" || len(vm) > 128 {
+		return errors.New("name the VM to mark as fixed up")
+	}
+	status := guestFixStatus{VM: vm, Started: now.UTC()}
+	if existing := b.Get(vm); existing != nil {
+		status = *existing
+	}
+	if status.State == guestFixWaiting || status.State == guestFixRunning {
+		return errors.New("the fix-up of " + vm + " is still running")
+	}
+	if status.HyperVID == "" && vmHyperVIDPattern.MatchString(hyperVID) {
+		status.HyperVID = hyperVID
+	}
+	if status.Host == "" {
+		status.Host = strings.TrimSpace(host)
+	}
+	status.State, status.Via, status.Finished = guestFixDone, "by hand", now.UTC()
+	status.WaitUntil, status.LastTry, status.LastTryAt = time.Time{}, "", time.Time{}
+	status.Message = "Marked as fixed up by hand on " + now.Local().Format("2006-01-02 15:04") + "."
+	b.Set(status)
+	return nil
+}
+
+// guestFixTargetVM names the VM a Prepare and fix up step ran in, for its
+// fix-up status: the Hyper-V VM for PowerShell Direct, or for remoting a
+// computer whose short name is already on the board. This computer and
+// other computers are not VMs this application cut over.
+func guestFixTargetVM(target guestTarget, known func(string) *guestFixStatus) string {
+	switch target.Mode {
+	case "direct", "hostdirect":
+		return strings.TrimSpace(target.VM)
+	case "winrm":
+		name := strings.TrimSpace(target.Computer)
+		if net.ParseIP(name) != nil {
+			return ""
+		}
+		if dot := strings.IndexByte(name, '.'); dot > 0 {
+			name = name[:dot]
+		}
+		if name != "" && known(name) != nil {
+			return name
+		}
+	}
+	return ""
 }

@@ -34,6 +34,11 @@ func (a *application) startPlans() {
 	if a.plans.runner != nil {
 		return
 	}
+	if a.update.appDataRoot != "" {
+		if err := a.fixups.Open(filepath.Join(a.vmwareRoot(), "fixups.json")); err != nil {
+			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
+		}
+	}
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }

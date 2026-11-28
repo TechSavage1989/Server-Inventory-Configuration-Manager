@@ -148,6 +148,39 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+	case "/mark":
+		// Mark as fixed up: the operator finished the fix-up by hand. Only
+		// the status changes; nothing is done to any VM.
+		var input struct {
+			VM       string `json:"vm"`
+			HyperVID string `json:"hyperVId"`
+			Host     string `json:"host"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		if err := a.fixups.MarkByHand(input.VM, input.HyperVID, input.Host, time.Now()); err != nil {
+			fail(http.StatusBadRequest, strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".")
+			return
+		}
+		a.vmwareLogFor(strings.TrimSpace(input.VM), "%s marked as fixed up by hand.", strings.TrimSpace(input.VM))
+		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+	case "/rename-source":
+		// Rename the old VM: the step a finished fix-up runs, again after
+		// signing in to vCenter.
+		var input struct {
+			VM string `json:"vm"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		if fix := a.fixups.Get(input.VM); fix == nil || (fix.State != guestFixDone && fix.State != guestFixWarning) {
+			fail(http.StatusBadRequest, "The old VM is renamed once the new VM is fixed up.")
+			return
+		}
+		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
+		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
 	default:
 		fail(http.StatusNotFound, "Not found.")
 	}
@@ -213,7 +246,7 @@ func (a *application) guestAutoTarget(vm vmMachine, hyperVID, host string) (gues
 func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, host string, started, disconnect, keepName, fixUp bool, options vmConnectOptions, recordFolder, plan string, log func(string)) []string {
 	notes := []string{}
 	adapterRecord, nameRecord := "", ""
-	defer func() { a.recordVMCutover(vm, hyperVID, host, plan, adapterRecord, nameRecord) }()
+	defer func() { a.recordVMCutover(vm, hyperVID, host, plan, adapterRecord, nameRecord, keepName) }()
 	if disconnect && vm.Source != vmSourceHyperV {
 		changed, record, err := vmDisconnectSourceAdaptersRecord(ctx, options, vm.ID, vm.Name, recordFolder, log)
 		adapterRecord = record
@@ -257,7 +290,10 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		log(message)
 		return append(notes, message)
 	}
-	return append(notes, "Fixing up "+vm.Name+" once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	// The fix-up's own status (a.fixups, saved) says how it went; a note
+	// here would stay on the plan row after it finished.
+	log("Fixing up " + vm.Name + " once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	return notes
 }
 
 // startAutoFixup starts the fix-up of one new VM in the background. again is
@@ -315,6 +351,9 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		}
 		a.fixups.Set(status)
 		a.vmwareLogFor(vm.Name, "%s", message)
+		if state == guestFixDone || state == guestFixWarning {
+			a.markSourceAfterFixup(vm.Name)
+		}
 	}()
 	return nil
 }

@@ -1456,7 +1456,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <label class="vm-guest-mode"><input type="radio" name="vmGuestMode" value="local"><span><strong>This computer</strong><small>Fallback: copy this application into the machine and run it there as administrator.</small></span></label>
               </div>
               <div class="vm-two" id="vmGuestFields">
-                <label class="vm-field hidden" data-guest-field="vm">Hyper-V VM name<input id="vmGuestVmName" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
+                <label class="vm-field hidden" data-guest-field="vm">Hyper-V VM<select id="vmGuestVmPick"><option value="">Looking for VMs&hellip;</option></select><span class="migrate-help selectable" id="vmGuestVmPickNote"></span></label>
+                <label class="vm-field hidden" data-guest-field="vm">Hyper-V VM name (pick above, or type it)<input id="vmGuestVmName" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
                 <label class="vm-field hidden" data-guest-field="host">Hyper-V host<select id="vmGuestHost"></select></label>
                 <label class="vm-field hidden" data-guest-field="computer">Computer (DNS name or IP address)<input id="vmGuestComputerName" type="text" spellcheck="false" autocomplete="off" maxlength="253"></label>
                 <label class="vm-field hidden" data-guest-field="user">Administrator account of the machine<input id="vmGuestUser" type="text" spellcheck="false" autocomplete="off" maxlength="256" placeholder=".\Administrator or DOMAIN\admin"></label>
@@ -2628,6 +2629,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     return box;
   }
   function fixupStateOf(name){var f=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(name).toLowerCase();})[0];return f?f.state:'';}
+  // The Fixed up stage of a cut-over VM, the same in Migration plans and
+  // All jobs and servers: lit only when a fix-up finished, failed where it
+  // failed, and not lit when no result is recorded (an older version ran
+  // the cutover, or the fix-up never started).
+  function fixupStage(name,fixOn){var fx=fixupStateOf(name);return {done:'done',warning:'done',running:'current',waiting:'current',failed:'failed',skipped:'skip'}[fx]||(fixOn===false?'skip':'todo');}
+  // A note the cutover left while its fix-up had only started: the fix-up's
+  // own status replaces it once it ends.
+  var fixStartedNote=/^Fixing up .+ once Windows has started/;
   // A migration plan VM's track and next step.
   function planTrack(v,plan){
     var fx=fixupStateOf(v.name),done=v.state==='done',failed=v.state==='failed',fixOn=!plan||!plan.settings||plan.settings.fixUp!==false;
@@ -2635,7 +2644,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       done||v.state==='cutting'?'done':(v.seeded?(failed?'failed':'current'):'todo'),
       mpTime(v.testedAt)?'done':(v.state==='testing'?'current':(done?'skip':'todo')),
       done?'done':(v.state==='cutting'?'current':'todo'),
-      !done?'todo':({done:'done',warning:'done',running:'current',waiting:'current',failed:'failed',skipped:'skip'}[fx]||(fixOn?'current':'skip'))];
+      !done?'todo':fixupStage(v.name,fixOn)];
     var next='';
     if(failed){next=v.seeded?'Next: it copies again by itself; fix the cause if it keeps failing.':'Next: it retries by itself; fix the cause if it keeps failing.';}
     else if(v.state==='waiting'){next=mpTime(v.nextSync)?'Next: first copy '+mpTime(v.nextSync)+'.':'Next: its first copy.';}
@@ -2643,12 +2652,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(v.state==='ready'){next=mpTime(v.cutoverAt)?'Next: cutover '+mpTime(v.cutoverAt)+'.':(mpTime(v.testedAt)?'Next: cut over when you are ready.':'Next: test it, then cut over.');}
     else if(v.state==='testing'){next='Next: check the test VM, then End test.';}
     else if(v.state==='cutting'){next='Cutting over now.';}
-    else if(done){next=fx==='failed'?'Next: fix up failed; use Fix up now below.':(fx==='running'||fx==='waiting'?'Fixing up the new VM.':'Done.');}
+    else if(done){next=fx==='failed'?'Next: the fix-up failed; use Fix up now below.':(fx==='running'||fx==='waiting'?'Fixing up the new VM.':(fx==='skipped'?'Cut over; not fixed up (see below).':(fx||!fixOn?'Done.':'Cut over; no fix-up result is recorded (see below).')));}
     return statusTrack(st,next);
   }
   // The same track for a row of All jobs and servers.
   function rowTrack(r){
-    var m={seeding:['current'],behind:['done','current'],insync:['done','current'],syncing:['done','current'],paused:[r.lagSeconds>=0?'done':'current'],testing:['done','done','current'],cuttingover:['done','done',r.tested?'done':'skip','current'],cutover:['done','done',r.tested?'done':'skip','done',fixupStateOf(r.name)==='done'?'done':'todo'],failed:[r.lagSeconds>=0?'done':'failed',r.lagSeconds>=0?'failed':'todo']}[r.state];
+    var m={seeding:['current'],behind:['done','current'],insync:['done','current'],syncing:['done','current'],paused:[r.lagSeconds>=0?'done':'current'],testing:['done','done','current'],cuttingover:['done','done',r.tested?'done':'skip','current'],cutover:['done','done',r.tested?'done':'skip','done',fixupStage(r.name)],failed:[r.lagSeconds>=0?'done':'failed',r.lagSeconds>=0?'failed':'todo']}[r.state];
     if(!m){return null;}m=m.slice();if(r.tested&&m.length>=2&&m[2]!=='current'&&m[2]!=='done'){m[2]='done';}
     return statusTrack(m,'');
   }
@@ -2801,9 +2810,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var name=vmLogOpen;
     request('GET','/api/vmlog'+(name?'?vm='+encodeURIComponent(name):''),null,function(err,data){
       if(vmLogOpen!==name){return;}
-      if(err){vmLogStatus(String(err));return;}
-      var box=byId('vmLogText'),text=data.text||'';byId('vmLogPath').textContent=data.path||'';
-      if(text!==vmLogLast){var atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-8;vmLogLast=text;box.textContent=text||(data.exists?'':'Nothing has been logged for '+(name||'VMware')+' yet. Lines appear here as soon as it is copied, cut over, tested or fixed up.');if(byId('vmLogFollow').checked&&(atEnd||!box.dataset.loaded)){box.scrollTop=box.scrollHeight;}box.dataset.loaded='1';}
+      var box=byId('vmLogText');
+      if(err){vmLogStatus(String(err));if(!box.dataset.loaded){box.textContent='The log could not be read: '+String(err);}return;}
+      var text=data.text||'';byId('vmLogPath').textContent=data.path||'';
+      if(text!==vmLogLast||!box.dataset.loaded){var atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-8;vmLogLast=text;box.textContent=text||(data.exists?'':'Nothing has been logged for '+(name||'VMware')+' yet. Lines appear here as soon as it is copied, cut over, tested or fixed up.');if(byId('vmLogFollow').checked&&(atEnd||!box.dataset.loaded)){box.scrollTop=box.scrollHeight;}box.dataset.loaded='1';}
     });
   }
   function openVmLog(name){
@@ -5810,6 +5820,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function vmArr(value){if(value===null||value===undefined||value===''){return [];}return Object.prototype.toString.call(value)==='[object Array]'?value:[value];}
   function vmOtherBusy(){return !!(latestState&&latestState.running)||restoreIsRunning(latestState&&latestState.restore)||migrateIsRunning()||convertIsRunning();}
   function vmLocked(){return vmBusy||vmwareIsRunning()||vmOtherBusy();}
+  // Prepare and fix up reaches another machine (PowerShell Direct or
+  // remoting) without vSphere, the session or this computer's settings, so a
+  // migration plan copy does not hold it back; on This computer it still
+  // waits (vmGuestBesidePlan in vmware.go checks the same).
+  function vmGuestLocked(mode){var v=vmwareState()||{};mode=mode||vmGuestTargetState().mode||'local';return vmBusy||!!v.running||vmOtherBusy()||(!!v.planCopy&&mode==='local');}
   // Saving the migration plan (network map, waves, scenario, acknowledgements)
   // writes only the plan file, so it runs beside every other step; only a
   // Discovery read, which replaces the inventory the plan belongs to, holds
@@ -6007,6 +6022,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     // Plan and runbook only saves the plan, which a migration plan copy does
     // not hold back, so that copy needs no notice there.
     if(why&&vmToolId==='plan'&&!v.running&&!vmOtherBusy()){why=null;}
+    // Prepare and fix up runs beside a plan copy unless it acts on this computer.
+    if(why&&vmToolId==='guest'&&!vmGuestLocked()&&!vmGuestLocked((vmGuestForm||{}).mode||'local')){why=null;}
     renderBusyNotice('vmBusyNotice','vmBusyNoticeText','vmBusyNoticeOpen',why?{text:why.text+' Steps here that change VMs or this computer are available again when it finishes.',label:why.label,open:why.open}:null,'info');
   }
   function vmHostKey(name){name=trimText(name).toLowerCase().replace(/^[a-z]+:\/\//,'').replace(/[\/?#].*$/,'').replace(/:\d+$/,'');return /^[\d.]+$/.test(name)?name:name.split('.')[0];}
@@ -6057,8 +6074,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var hasPlan=!!(vmInventory&&vmPlan);
     byId('vmSavePlan').disabled=vmPlanLocked()||!hasPlan;byId('vmSuggest').disabled=vmPlanLocked()||!hasPlan;byId('vmWriteRunbook').disabled=vmBusy||running||vmOtherBusy()||!hasPlan;
     byId('vmPlanDirtyNote').textContent=vmPlanDirty?'Unsaved changes.':'';
-    ['vmGuestCapture','vmGuestStatus'].forEach(function(id){byId(id).disabled=locked||(vmGuestNeedsAdmin()&&!admin);});byId('vmGuestLoad').disabled=locked;
-    byId('vmGuestUse').disabled=locked;byId('vmGuestForget').disabled=locked;byId('vmGuestVcenter').disabled=locked||!byId('vmGuestVcVm').value;
+    var gl=vmGuestLocked(),gf=vmGuestLocked((vmGuestForm||{}).mode||'local');
+    ['vmGuestCapture','vmGuestStatus'].forEach(function(id){byId(id).disabled=gl||(vmGuestNeedsAdmin()&&!admin);});byId('vmGuestLoad').disabled=locked;
+    byId('vmGuestUse').disabled=gf;byId('vmGuestForget').disabled=gf;byId('vmGuestVcenter').disabled=locked||!byId('vmGuestVcVm').value;
     syncVmGuestButtons();
     syncVmDiskButtons();
     byId('vmCompareBefore').disabled=locked;byId('vmCompareAfter').disabled=locked;byId('vmCompareUseLast').disabled=locked;
@@ -7347,9 +7365,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(f.lastTry){var tried=el('div','vm-fixup-try');tried.appendChild(el('strong','','Last answer from the VM'+(mpTime(f.lastTryAt)?' ('+mpTime(f.lastTryAt).slice(11)+')':'')+': '));tried.appendChild(el('span','selectable',f.lastTry));wrap.appendChild(tried);
         var hint=vmFixWaitHint(f.lastTry);if(hint){wrap.appendChild(el('div','migrate-detail warning',hint));}}}
     if(vmArr(f.steps).length){var ul=el('ul','vm-findings');vmArr(f.steps).forEach(function(s){ul.appendChild(el('li',vmFixStepLabels[s.status]||'',s.step+': '+s.message));});wrap.appendChild(ul);}
+    // The old VM is renamed MIGRATED - DO NOT POWER ON once the new one is
+    // fixed up; when that could not happen yet (no vCenter sign-in, the VM
+    // still on), it can be tried again here.
+    var oldVm=vmArr(f.steps).filter(function(s){return s.step==='Old VM'&&s.status==='warning';})[0];
+    if(oldVm&&(f.state==='done'||f.state==='warning')){var rr=el('div','vm-move-actions'),rn=el('button','secondary-button','Rename the old VM');rn.type='button';rn.setAttribute('data-vm-fixup-rename',f.vm);rn.title='Renames the old VM (VMware or Hyper-V) MIGRATED - DO NOT POWER ON and adds a note. It must be powered off. Roll back renames it back.';rn.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/rename-source',{vm:f.vm},null);});rr.appendChild(rn);wrap.appendChild(rr);}
     if(f.state==='failed'||f.state==='skipped'||f.state==='warning'){var row=el('div','vm-move-actions');
       if(f.hyperVId&&(f.state!=='skipped'||(v.guestAuto&&v.guestAuto.hasPassword))){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',f.vm);again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:f.vm,hyperVId:f.hyperVId,host:f.host||''},null);});row.appendChild(again);}
-      var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(f.vm,f.host||'');showTool('guest');});row.appendChild(manual);wrap.appendChild(row);}
+      var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(f.vm,f.host||'');showTool('guest');});row.appendChild(manual);if(f.state!=='warning'){row.appendChild(fxMarkButton(f.vm,f.hyperVId,f.host));}wrap.appendChild(row);}
     box.appendChild(wrap);return f;
   }
   var vmMoveFolders={};
@@ -8132,6 +8155,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     byId('vmGuestSignIn').classList.toggle('hidden',f.mode==='local');
     var hostSel=byId('vmGuestHost'),hostNow=f.host||hostSel.value;hostSel.textContent='';hosts.forEach(function(h){var o=document.createElement('option');o.value=h;o.textContent=h;hostSel.appendChild(o);});if(hostNow&&hosts.indexOf(hostNow)>=0){hostSel.value=hostNow;}
     if(fill){byId('vmGuestVmName').value=f.vm||'';byId('vmGuestComputerName').value=f.computer||'';byId('vmGuestUser').value=f.user||'';}
+    // The guest administrator account held for the automatic fix-up reaches
+    // the same new VMs; the server reuses its password for that name.
+    var ga=v.guestAuto||{};if((f.mode==='direct'||f.mode==='hostdirect')&&ga.user&&!trimText(byId('vmGuestUser').value)&&!f.user){byId('vmGuestUser').value=ga.user;signInChoices.vmGuest='other';}
+    if(f.mode==='direct'||f.mode==='hostdirect'){vmGuestLoadVMs(f.mode,false);}
     vmGuestSignIn.refresh();
     byId('vmGuestUser').placeholder='.\\Administrator or DOMAIN\\admin';
     var note=t.mode&&t.mode!=='local'?'Checks run on '+t.label+' ('+(t.modeName||t.mode)+')'+(t.user?' as '+t.user:'')+'.':'Checks run on this computer'+(vmComputer()?' ('+vmComputer()+')':'')+'.';
@@ -8154,6 +8181,31 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     note:function(){return 'Your account needs administrator rights on that computer.';},
     onCurrent:function(){renderVmGuestTarget(false);},onOther:function(){renderVmGuestTarget(false);}});
   byId('vmGuestSignIn').appendChild(vmGuestSignIn.el);
+  // Prepare and fix up's VM list: VMs this application cut over first
+  // (newest first, with what cut them over and their fix-up), then the VMs
+  // the host lists. Picking one fills the name; typing still works.
+  var vmGuestVMs={mode:'',list:[],at:0,loading:false};
+  var vmGuestFixWords={done:'fixed up',warning:'fixed up, check the steps',failed:'fix-up failed',skipped:'not fixed up',waiting:'fix-up waiting',running:'fixing up'};
+  function vmGuestLoadVMs(mode,force){
+    if(vmGuestVMs.loading||(!force&&vmGuestVMs.mode===mode&&Date.now()-vmGuestVMs.at<60000)){return;}
+    vmGuestVMs.loading=true;vmGuestVMs.mode=mode;
+    request('GET','/api/vmware/guest-target/vms?mode='+encodeURIComponent(mode),null,function(err,data){
+      vmGuestVMs.loading=false;vmGuestVMs.at=Date.now();vmGuestVMs.list=err?[]:vmArr(data&&data.vms);
+      renderVmGuestVMs(err?String(err):(data&&data.error)||'');
+    });
+  }
+  function renderVmGuestVMs(problem){
+    var sel=byId('vmGuestVmPick'),name=trimText(byId('vmGuestVmName').value).toLowerCase(),list=vmGuestVMs.list;sel.textContent='';
+    var first=document.createElement('option');first.value='';first.textContent=list.length?'Choose a VM\u2026':'No VMs found; type the name below';sel.appendChild(first);
+    var cut=list.filter(function(c){return mpTime(c.cutOver)&&c.via;}),rest=list.filter(function(c){return !(mpTime(c.cutOver)&&c.via);});
+    function group(label,items){if(!items.length){return;}var g=document.createElement('optgroup');g.label=label;items.forEach(function(c){var o=document.createElement('option');o.value=c.name;
+      var bits=[];if(mpTime(c.cutOver)&&c.via){bits.push('cut over '+mpTime(c.cutOver).slice(0,16).replace('T',' ')+' by '+c.via);}if(c.fix){bits.push(vmGuestFixWords[c.fix]||c.fix);}else if(c.via){bits.push('no fix-up result');}if(c.state){bits.push(String(c.state).toLowerCase());}if(c.host&&vmGuestVMs.mode==='hostdirect'){bits.push('on '+c.host);}
+      o.textContent=c.name+(bits.length?' ('+bits.join(', ')+')':'');if(c.name.toLowerCase()===name){o.selected=true;}g.appendChild(o);});sel.appendChild(g);}
+    group('Cut over by this application',cut);group(vmGuestVMs.mode==='hostdirect'?'On the connected host or cluster':'On this Hyper-V host',rest);
+    byId('vmGuestVmPickNote').textContent=problem||'';
+  }
+  byId('vmGuestVmPick').addEventListener('change',function(){var n=byId('vmGuestVmPick').value;if(!n){return;}var c=vmGuestVMs.list.filter(function(x){return x.name===n;})[0]||{};byId('vmGuestVmName').value=n;vmGuestFormTouched=true;if(!vmGuestForm){vmGuestForm={};}vmGuestForm.vm=n;
+    if(vmGuestForm.mode==='hostdirect'&&c.host){var hs=byId('vmGuestHost');if(Array.prototype.some.call(hs.options,function(o){return o.value===c.host;})){hs.value=c.host;vmGuestForm.host=c.host;}}syncVmButtons();});
   function vmGuestUse(){
     var f=vmGuestForm||{},body={mode:f.mode,vm:trimText(byId('vmGuestVmName').value),computer:trimText(byId('vmGuestComputerName').value),host:byId('vmGuestHost').value,user:trimText(byId('vmGuestUser').value),password:byId('vmGuestPassword').value,keepPassword:true};
     if(f.mode==='winrm'&&!body.vm&&vmGuestForm.vm){body.vm=vmGuestForm.vm;}
@@ -8225,7 +8277,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function vmGuestApplyItems(){var items=[];for(var mac in vmGuestChoices){if(vmGuestChoices.hasOwnProperty(mac)&&vmGuestChoices[mac].index>0){items.push({capture:mac,interfaceIndex:vmGuestChoices[mac].index,rename:!!vmGuestChoices[mac].rename});}}return items;}
   function vmChosenKeys(map){var out=[];for(var k in map){if(map.hasOwnProperty(k)&&map[k]){out.push(k);}}return out;}
   function syncVmGuestButtons(){
-    var g=vmGuest,state=g&&g.State,locked=vmLocked()||(vmGuestNeedsAdmin()&&!(latestState&&latestState.isAdministrator)),tools=(state&&state.VmwareTools)||{},platform=(state&&state.Platform)||{};
+    var g=vmGuest,state=g&&g.State,locked=vmGuestLocked()||(vmGuestNeedsAdmin()&&!(latestState&&latestState.isAdministrator)),tools=(state&&state.VmwareTools)||{},platform=(state&&state.Platform)||{};
     byId('vmGuestApply').disabled=locked||!vmGuestApplyItems().length;
     byId('vmGuestUndo').classList.toggle('hidden',!(g&&g.RollbackAvailable));byId('vmGuestUndo').disabled=locked;
     byId('vmGuestGhosts').disabled=locked||!vmChosenKeys(vmGhostChoices).length;
@@ -9300,7 +9352,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var tr=el('tr',asChosen[r.key]?'chosen':'');tr.setAttribute('data-as-key',r.key);
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));tr.appendChild(name);
-    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
+    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
     var pg=el('td','as-progress');
     if(r.percent>=0){
       var pct=Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active'));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
@@ -11085,6 +11137,26 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     td.appendChild(line);
     if(v.lastWhy){td.appendChild(errLine('Why: '+v.lastWhy,'mp-why',key||('mpw:'+v.id)));}
   }
+  // A cut-over VM with no fix-up result on record: say so plainly and offer
+  // Fix up now (the same /api/vmware/guest-auto/run as a failed fix-up).
+  // Mark as fixed up: the operator finished a VM's fix-up by hand. Only its
+  // status changes (/api/vmware/guest-auto/mark); nothing is done to the VM.
+  function fxMarkButton(name,hyperVId,host){
+    var b=el('button','secondary-button','Mark as fixed up');b.type='button';b.setAttribute('data-vm-fixup-mark',name);b.title='Records that you finished the fix-up of '+name+' yourself. Nothing is changed on the VM.';
+    b.addEventListener('click',function(){cfmAsk({title:'Mark '+name+' as fixed up?',text:['Its row shows Fixed up. Nothing is changed on the VM, so check its IP settings, disks and activation first.'],button:'Mark as fixed up'},function(){vmPost('/api/vmware/guest-auto/mark',{vm:name,hyperVId:hyperVId||'',host:host||''},null);});});
+    return b;
+  }
+  function mpFixupUnknown(td,v,plan){
+    var st=(plan&&plan.settings)||{};if(st.fixUp===false){return;}
+    var wrap=el('div','vm-fixup unknown');wrap.setAttribute('data-vm-fixup',v.name);
+    var head=el('div','vm-fixup-head');head.appendChild(vmChip('review'));head.lastChild.textContent='No fix-up result';
+    head.appendChild(el('span','',' No fix-up result is recorded for '+v.name+': it ran before this version kept fix-up results, or it never started. Check its IP settings, or run Fix up now.'));wrap.appendChild(head);
+    var row=el('div','vm-move-actions'),host='';
+    if(st.remoteHost){host=st.node||'';if(!host){vmArr(v.notes).forEach(function(n){var m=/^Created on (.+)\.$/.exec(n);if(m){host=m[1];}});}}
+    if(v.hyperVId){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',v.name);again.title='Reaches '+v.name+' through PowerShell Direct and puts its recorded IP settings, disks, VMware Tools removal and activation in place';again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:v.name,hyperVId:v.hyperVId,host:host},null);});row.appendChild(again);}
+    var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(v.name,host);showTool('guest');});row.appendChild(manual);row.appendChild(fxMarkButton(v.name,v.hyperVId,host));
+    wrap.appendChild(row);td.appendChild(wrap);
+  }
   function mpStateCell(v){
     var td=el('td'),label=v.method==='offline'&&(v.state==='waiting'||v.state==='ready')?'Copies at cutover':(mpStateNames[v.state]||v.state);td.appendChild(planTrack(v,mpPlanOfVM(v)));
     if(v.live){var ph=mpLivePhase(v.live,v.seeded),box=el('div','mp-progress'),bar=el('div','mp-bar active'+(ph.busy?' busy':'')),fill=el('span','mp-bar-fill');fill.style.width=ph.pct+'%';bar.appendChild(fill);box.appendChild(el('div','mp-phase',ph.text));box.appendChild(bar);
@@ -11100,8 +11172,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(v.state!=='done'&&v.method!=='offline'&&mpEncHomeRe.test(v.error)){if(mpEncHomeVddkRe.test(v.error)){var rv=el('button','secondary-button','Retry with VDDK');rv.type='button';rv.setAttribute('data-mp-retry',v.id);rv.title='Copies '+v.name+' again now through VDDK';td.appendChild(rv);var lg=el('button','secondary-button','Open the VDDK log');lg.type='button';lg.setAttribute('data-mp-vddklog',v.id);lg.title='Opens VixDiskLib\'s own log on this computer';td.appendChild(lg);}else{var vd=el('button','secondary-button','Set up VDDK\u2026');vd.type='button';vd.setAttribute('data-mp-vddk',v.id);vd.title='Opens Help > Settings at the VDDK folder. Then Sync copies '+v.name+' while it runs.';td.appendChild(vd);}
         var of=el('button','secondary-button','Copy at cutover, while shut down');of.type='button';of.setAttribute('data-mp-offline',v.id);of.title=v.name+' is copied only when it is cut over, while it is off';td.appendChild(of);}
       if(canEject){var ej=el('button','secondary-button','Eject the CD/DVD images and copy again');ej.type='button';ej.setAttribute('data-mp-eject',v.id);ej.title='Turns on Eject CD/DVD and floppy images for this plan and copies '+v.name+' now';td.appendChild(ej);}}
-    vmArr(v.notes).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',n));});
-    if(v.state==='done'){vmFixupStatus(td,v.name);td.appendChild(rbSlot(v.name));}
+    vmArr(v.notes).filter(function(n){return !fixStartedNote.test(n);}).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',n));});
+    if(v.state==='done'){if(!vmFixupStatus(td,v.name)){mpFixupUnknown(td,v,mpPlanOfVM(v));}td.appendChild(rbSlot(v.name));}
     var actions=el('div','mp-row-actions');
     if(v.state==='ready'&&!mpTime(v.cutoverAt)){var t=el('button','secondary-button','Test');t.type='button';t.setAttribute('data-mp-test',v.id);t.title='Start '+v.name+'-TEST on differencing disks with its network '+(mpPlan().settings.testSwitch?'on '+mpPlan().settings.testSwitch:'disconnected');actions.appendChild(t);}
     if(v.test){var e=el('button','secondary-button','End test');e.type='button';e.setAttribute('data-mp-endtest',v.id);actions.appendChild(e);}
