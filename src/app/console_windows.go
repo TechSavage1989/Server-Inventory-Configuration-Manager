@@ -363,6 +363,21 @@ func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFram
 			input.close()
 		}
 	}
+	// More picture helpers start when Hyper-V is slow to make each picture,
+	// so pictures are asked for from several in turn.
+	vmID := strings.Trim(target.ID, "{}")
+	backend.usePictureFactory(func() (consoleHVLink, error) {
+		more, err := a.consoleStartHyperV(host, vmID, "Console", user, password, nil)
+		if err != nil {
+			return nil, err
+		}
+		var check consoleHVInfo
+		if err := more.call(map[string]any{"op": "info"}, &check); err != nil || !check.OK {
+			more.close()
+			return nil, errors.New("another picture helper did not start")
+		}
+		return more, nil
+	})
 	// A Hyper-V VM ID is a GUID, so it cannot point at another VM.
 	where := "Hyper-V host " + firstNonEmpty(info.Host, host, "this computer")
 	if local {

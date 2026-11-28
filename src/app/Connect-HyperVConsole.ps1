@@ -141,7 +141,6 @@ try {
 }
 
 $script:Settings = $null
-$script:LastHash = ''
 $script:Hasher = [System.Security.Cryptography.SHA1]::Create()
 
 function Get-Settings {
@@ -202,28 +201,32 @@ while ($true) {
             'info' { Write-Answer (Get-Info) }
             'frame' {
                 # The settings object is read once (and again with info or
-                # after a failure), and an unchanged picture is answered with
-                # same:true from its hash: re-reading the settings and turning
-                # megabytes of picture into JSON on every frame made the
-                # console lag by seconds.
+                # after a failure). The picture is named by a SHA-1 of its
+                # bytes: when it is the one the console already shows
+                # (request.known), only same:true travels, and the line is
+                # written without ConvertTo-Json, which took seconds for
+                # megabytes. ms is how long Hyper-V took to make the picture,
+                # so a slow console can be explained.
                 if (-not $script:Settings) { $script:Settings = Get-Settings }
                 if (-not $script:Settings) { throw 'The VM settings could not be read.' }
                 $w = [uint16]$request.w; $h = [uint16]$request.h
+                $watch = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
                     $result = Invoke-Method -Instance $service -Name 'GetVirtualSystemThumbnailImage' -Arguments @{ TargetSystem = $script:Settings; WidthPixels = $w; HeightPixels = $h }
                 } catch {
                     $script:Settings = $null
                     throw
                 }
-                $data = [byte[]]$result.ImageData
+                $ms = [int]$watch.ElapsedMilliseconds
+                $data = $result.ImageData
+                if ($data -isnot [byte[]]) { $data = [byte[]]$data }
                 if (-not $data -or $data.Length -lt 2) { throw 'Hyper-V sent no picture. The VM may be starting or turned off.' }
                 $hash = [Convert]::ToBase64String($script:Hasher.ComputeHash($data)) + ':' + $w + 'x' + $h
-                if ($hash -eq $script:LastHash -and -not $request.full) {
-                    [Console]::Out.WriteLine('{"ok":true,"same":true}')
+                if ([string]$request.known -eq $hash) {
+                    [Console]::Out.WriteLine('{"ok":true,"same":true,"ms":' + $ms + '}')
                 } else {
-                    $script:LastHash = $hash
                     # Base64 needs no JSON escaping, so the line is written as is.
-                    [Console]::Out.WriteLine('{"ok":true,"w":' + [int]$w + ',"h":' + [int]$h + ',"data":"' + [Convert]::ToBase64String($data) + '"}')
+                    [Console]::Out.WriteLine('{"ok":true,"w":' + [int]$w + ',"h":' + [int]$h + ',"ms":' + $ms + ',"hash":"' + $hash + '","data":"' + [Convert]::ToBase64String($data) + '"}')
                 }
                 [Console]::Out.Flush()
             }
