@@ -23,8 +23,8 @@ package main
 // The cutover never changed the old VM otherwise (the guest is shut down
 // through VMware Tools or the Hyper-V shutdown component, our snapshot or
 // checkpoint is removed, the IP settings, VMware Tools removal and other
-// fix-ups happen only in the new VM, and no VM is renamed or annotated), so
-// it comes back as it was at the cutover. The rules live here, untagged, so
+// fix-ups happen only in the new VM, and the MIGRATED name and note (rule 62)
+// are put back first), so it comes back as it was at the cutover. The rules live here, untagged, so
 // they are tested on any platform through rbOps fakes.
 
 import (
@@ -539,9 +539,9 @@ func rbGuides() []rbGuide {
 		{ID: "movevms", Title: "Move VMs, Migration plans and New migration (VMware or Hyper-V to Hyper-V)", Automatic: "yes",
 			Covers: "VMware VMs from vCenter Server or ESXi and Hyper-V VMs moved to this Hyper-V host, or to a remote Hyper-V host or cluster from an admin computer.",
 			Steps: []string{
-				"Use Roll back beside the VM below, in the migration plan or in Move VMs. It shuts the new VM down, disconnects it and stops it starting with the host, checks it is off, puts the old VM's network adapters back as they were and starts the old VM.",
+				"Use Roll back beside the VM below, in the migration plan or in Move VMs. It shuts the new VM down, disconnects it and stops it starting with the host, checks it is off, renames the old VM back from MIGRATED - DO NOT POWER ON, puts its network adapters back as they were and starts it.",
 				"By hand: in Hyper-V Manager shut the new VM down, set each network adapter to Not connected and Automatic start action to Nothing.",
-				"In the vSphere Client edit the old VM: tick Connect at power on for each adapter (the cutover saved how they were in LocalAppData\\Server Inventory Configuration Manager\\VMware\\<server>\\Move\\*-adapters.json). Then power it on.",
+				"In the vSphere Client rename the old VM back (the cutover saved its name and note in the -name.json record beside the adapters record), then edit it: tick Connect at power on for each adapter (the cutover saved how they were in LocalAppData\\Server Inventory Configuration Manager\\VMware\\<server>\\Move\\*-adapters.json). Then power it on.",
 				"For a Hyper-V source, start the old VM in Hyper-V Manager on its source host.",
 			}, Warnings: []string{dataLoss, dc}},
 		{ID: "platform", Title: "Move VMs to Scale HyperCore, Nutanix AHV or Proxmox VE", Automatic: "yes",

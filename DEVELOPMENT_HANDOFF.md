@@ -1,3 +1,9 @@
+## Feature tour captured from the demo — 2026-11-28
+
+- The owner found the tour wrong: step 02 "Document a server" showed All jobs and servers with pins on nothing, and the header said 3.3.4. Cause: the tour reused README images from `docs/images/` with hand-placed percentage pins and a hand-typed version, so each README recapture silently broke it, and the release checklist (rule 81) had no check for it.
+- Now `scripts/capture_tour.cjs` captures 28 shots from the demo into `docs/tour/shots/`, recording each shot's screen and computing pins from selectors; chapters live in `docs/tour/steps.js`; the version comes from `shots.js`. `scripts/check_tour.py` (CI quick) and `capture_tour.cjs --check` (CI ui) fail on a mismatched screen, stale shot, missing pin or wrong version. Every chapter's text was reviewed against 3.3.5 (SQL, domain controller and live server moves added to the matrix; Roll back now names the MIGRATED rename).
+- Fixed on the way: the demo's file share list never showed (action never cleared), and Roll back's planned steps now list renaming the old VM back from MIGRATED (`rbPlannedSteps`, `rbGuides`, the demo).
+
 ## 3.3.5 published and verified — 2026-11-28
 
 - [Release v3.3.5](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.5) ("Server Inventory and Migration Manager 3.3.5"), tag and target commit `23c866f2cae08069b75d90f77c0cc551edac9875`. Batch #290 (#285, #288, #289, #291; merge commit `8fa2762`) reached `main` after full CI, and #292 published. Published as soon as ready (owner, "publis ASAP always"). The batch's first Windows run failed in `TestGuestRemoteRunsTheEngineThroughPowerShellRemoting` (the test still expected the rule #285 changed, with a minimal recording Status could not read); #291 fixed it.
