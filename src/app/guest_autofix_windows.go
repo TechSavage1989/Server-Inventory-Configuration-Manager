@@ -354,8 +354,68 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		if state == guestFixDone || state == guestFixWarning {
 			a.markSourceAfterFixup(vm.Name)
 		}
+		if delay, ok := guestFixActivationCheckAfter(report, state); ok {
+			go a.checkActivationLater(vm, hyperVID, host, status.Finished, delay)
+		}
 	}()
 	return nil
+}
+
+// checkActivationLater checks Windows activation in a fixed-up VM once more,
+// after the restart that finishes removing VMware Tools or a while after an
+// activation that did not happen yet, and puts the answer on the VM's
+// fix-up. It runs only the engine's activation step (every other step off),
+// through the same PowerShell Direct path and held guest account; the wait
+// before it is not a critical operation, so closing never waits for it.
+func (a *application) checkActivationLater(vm vmMachine, hyperVID, host string, finished time.Time, delay time.Duration) {
+	time.Sleep(delay)
+	note := func(status, message string) bool {
+		return a.fixups.WithActivation(vm.Name, finished, guestAutoFixStep{Step: guestFixActivationStep, Status: status, Message: message})
+	}
+	if current := a.fixups.Get(vm.Name); current == nil || !current.Finished.Equal(finished) {
+		return
+	}
+	target, err := a.guestAutoTarget(vm, hyperVID, host)
+	if err == nil && (target.User == "" || target.password == "") {
+		err = errors.New("no guest account is held now")
+	}
+	if err != nil {
+		note(guestFixStepNote, "Activation was not checked again: "+err.Error()+". Windows keeps trying to activate by itself; Prepare and fix up shows its activation.")
+		return
+	}
+	plan, err := guestAutoFixPlan(vm, guestFixActivationOnly())
+	if err != nil || !a.beginCriticalOperation() {
+		return
+	}
+	defer a.endCriticalOperation()
+	if !note(guestFixStepNote, "Checking activation again now that Windows has restarted.") {
+		return
+	}
+	a.vmwareLogFor(vm.Name, "Checking Windows activation in %s again.", vm.Name)
+	raw, err := a.runGuestRemoteWith(target, "AutoFixup", plan, guestRemoteExtra{WaitSeconds: 600, VMID: hyperVID, LogVM: vm.Name})
+	target.password = ""
+	var step *guestAutoFixStep
+	if err == nil {
+		var report *guestAutoFixReport
+		if report, _, err = guestAutoFixParse(raw); err == nil {
+			for index := range report.Steps {
+				if report.Steps[index].Step == guestFixActivationStep {
+					step = &report.Steps[index]
+				}
+			}
+		}
+	}
+	if step == nil {
+		reason := "the VM did not answer"
+		if err != nil {
+			reason = err.Error()
+		}
+		note(guestFixStepNote, "Activation could not be checked again ("+reason+"). Windows keeps trying to activate by itself; Prepare and fix up shows its activation.")
+		a.vmwareLogFor(vm.Name, "Activation in %s could not be checked again: %s", vm.Name, reason)
+		return
+	}
+	note(step.Status, step.Message)
+	a.vmwareLogFor(vm.Name, "Activation in %s after the restart: %s", vm.Name, step.Message)
 }
 
 // guestRemoteExtra are the options only the automatic fix-up uses.
