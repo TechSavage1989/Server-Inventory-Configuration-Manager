@@ -141,7 +141,6 @@ try {
 }
 
 $script:Settings = $null
-$script:LastHash = ''
 $script:Hasher = [System.Security.Cryptography.SHA1]::Create()
 
 function Get-Settings {
@@ -157,29 +156,41 @@ function Get-Info {
         if ([int]$video.CurrentHorizontalResolution -gt 0) { $width = [int]$video.CurrentHorizontalResolution }
         if ([int]$video.CurrentVerticalResolution -gt 0) { $height = [int]$video.CurrentVerticalResolution }
     }
-    $settings = Get-Settings
-    $script:Settings = $settings
+    # The settings, mouse and host setting are read again only every 30
+    # seconds (or while missing): each is a CIM query, and a busy host takes
+    # long enough over them to hold up the pictures.
+    $fresh = (-not $script:InfoAt) -or (((Get-Date) - $script:InfoAt).TotalSeconds -ge 30)
+    if ($fresh) { $script:InfoAt = Get-Date }
+    if ($fresh -or -not $script:Settings) { $script:Settings = Get-Settings }
+    $settings = $script:Settings
     $generation = 0
     if ($settings -and [string]$settings.VirtualSystemSubType -match 'Type-(\d)') { $generation = [int]$Matches[1] }
     # A synthetic mouse (generation 2, or generation 1 with integration
     # services) is moved to absolute positions; a generation 1 VM without it
     # has only the PS/2 mouse. Either is offered; a refused call says why.
-    $script:Mouse = Get-FirstCim -Class 'Msvm_SyntheticMouse' -Filter ("SystemName='" + $VMId + "'")
-    if (-not $script:Mouse) { $script:Mouse = Get-FirstCim -Class 'Msvm_Ps2Mouse' -Filter ("SystemName='" + $VMId + "'") }
+    if ($fresh -or -not $script:Mouse) {
+        $script:Mouse = Get-FirstCim -Class 'Msvm_SyntheticMouse' -Filter ("SystemName='" + $VMId + "'")
+        if (-not $script:Mouse) { $script:Mouse = Get-FirstCim -Class 'Msvm_Ps2Mouse' -Filter ("SystemName='" + $VMId + "'") }
+    }
     $mouseReady = $false
     if ($script:Mouse) { $mouseReady = $true }
     $enhancedState = 0
     try { if ($null -ne $current.EnhancedSessionModeState) { $enhancedState = [int]$current.EnhancedSessionModeState } } catch { }
-    $enhancedHost = $null
-    try {
-        $hostSettings = Get-FirstCim -Class 'Msvm_VirtualSystemManagementServiceSettingData'
-        if ($hostSettings -and $null -ne $hostSettings.EnhancedSessionModeEnabled) { $enhancedHost = [bool]$hostSettings.EnhancedSessionModeEnabled }
-    } catch { }
+    if ($fresh) {
+        $script:EnhancedHost = $null
+        try {
+            $hostSettings = Get-FirstCim -Class 'Msvm_VirtualSystemManagementServiceSettingData'
+            if ($hostSettings -and $null -ne $hostSettings.EnhancedSessionModeEnabled) { $script:EnhancedHost = [bool]$hostSettings.EnhancedSessionModeEnabled }
+        } catch { }
+    }
+    $enhancedHost = $script:EnhancedHost
     return @{ ok = $true; name = [string]$current.ElementName; state = [int]$current.EnabledState; width = $width; height = $height; generation = $generation; mouse = $mouseReady; host = $computer; enhancedState = $enhancedState; enhancedHost = $enhancedHost }
 }
 
 $script:Keyboard = $null
 $script:Mouse = $null
+$script:InfoAt = $null
+$script:EnhancedHost = $null
 function Get-Keyboard {
     if (-not $script:Keyboard) { $script:Keyboard = Get-FirstCim -Class 'Msvm_Keyboard' -Filter ("SystemName='" + $VMId + "'") }
     if (-not $script:Keyboard) { throw 'The VM has no keyboard device to send keys to.' }
@@ -202,28 +213,34 @@ while ($true) {
             'info' { Write-Answer (Get-Info) }
             'frame' {
                 # The settings object is read once (and again with info or
-                # after a failure), and an unchanged picture is answered with
-                # same:true from its hash: re-reading the settings and turning
-                # megabytes of picture into JSON on every frame made the
-                # console lag by seconds.
+                # after a failure). The picture is named by a SHA-1 of its
+                # bytes: when it is the one the console already shows
+                # (request.known), only same:true travels, and the line is
+                # written without ConvertTo-Json, which took seconds for
+                # megabytes. ms is how long Hyper-V took to make the picture,
+                # so a slow console can be explained.
                 if (-not $script:Settings) { $script:Settings = Get-Settings }
                 if (-not $script:Settings) { throw 'The VM settings could not be read.' }
                 $w = [uint16]$request.w; $h = [uint16]$request.h
+                $total = [System.Diagnostics.Stopwatch]::StartNew()
+                $watch = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
                     $result = Invoke-Method -Instance $service -Name 'GetVirtualSystemThumbnailImage' -Arguments @{ TargetSystem = $script:Settings; WidthPixels = $w; HeightPixels = $h }
                 } catch {
                     $script:Settings = $null
                     throw
                 }
-                $data = [byte[]]$result.ImageData
+                $ms = [int]$watch.ElapsedMilliseconds
+                $data = $result.ImageData
+                if ($data -isnot [byte[]]) { $data = [byte[]]$data }
                 if (-not $data -or $data.Length -lt 2) { throw 'Hyper-V sent no picture. The VM may be starting or turned off.' }
                 $hash = [Convert]::ToBase64String($script:Hasher.ComputeHash($data)) + ':' + $w + 'x' + $h
-                if ($hash -eq $script:LastHash -and -not $request.full) {
-                    [Console]::Out.WriteLine('{"ok":true,"same":true}')
+                if ([string]$request.known -eq $hash) {
+                    [Console]::Out.WriteLine('{"ok":true,"same":true,"ms":' + $ms + ',"helper":' + [int]$total.ElapsedMilliseconds + '}')
                 } else {
-                    $script:LastHash = $hash
                     # Base64 needs no JSON escaping, so the line is written as is.
-                    [Console]::Out.WriteLine('{"ok":true,"w":' + [int]$w + ',"h":' + [int]$h + ',"data":"' + [Convert]::ToBase64String($data) + '"}')
+                    $text = [Convert]::ToBase64String($data)
+                    [Console]::Out.WriteLine('{"ok":true,"w":' + [int]$w + ',"h":' + [int]$h + ',"ms":' + $ms + ',"helper":' + [int]$total.ElapsedMilliseconds + ',"hash":"' + $hash + '","data":"' + $text + '"}')
                 }
                 [Console]::Out.Flush()
             }
