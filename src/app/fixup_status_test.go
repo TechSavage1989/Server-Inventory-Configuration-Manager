@@ -199,3 +199,47 @@ func TestGuestFixTargetVMNamesOnlyVMs(t *testing.T) {
 		}
 	}
 }
+
+func TestFinishedFixUpRenamesOnlyAnOldVMwareVMNotRenamedYet(t *testing.T) {
+	base := rbRecord{ID: "a", Name: "MATCHC-DC02", State: rbStateReady, Source: rbSource{Kind: "vmware", Server: "vc01.example.com", VMID: "vm-42", Name: "MATCHC-DC02"}, New: rbNew{Kind: "hyperv", ID: "x", Name: "MATCHC-DC02"}}
+	if rec, why := fxRenameCandidate([]rbRecord{base}, "matchc-dc02"); rec == nil || why != "" || rec.Source.VMID != "vm-42" {
+		t.Fatalf("a 3.3.2 cutover is renamed: %v %q", rec, why)
+	}
+	for name, change := range map[string]func(*rbRecord){
+		"renamed at cutover": func(r *rbRecord) { r.Source.NameRecord = `C:\x-name.json` },
+		"kept its name":      func(r *rbRecord) { r.Source.KeepName = true },
+		"Hyper-V source":     func(r *rbRecord) { r.Source.Kind = "hyperv" },
+		"agent job":          func(r *rbRecord) { r.Source.Kind, r.Source.VMID = "agent", "" },
+		"rolled back":        func(r *rbRecord) { r.State = rbStateDone },
+	} {
+		rec := base
+		change(&rec)
+		if got, why := fxRenameCandidate([]rbRecord{rec}, "MATCHC-DC02"); got != nil || why != "" {
+			t.Fatalf("%s: %v %q", name, got, why)
+		}
+	}
+	// The newest cutover decides; an unknown VM is reported.
+	older := base
+	older.ID, older.Source.NameRecord = "b", ""
+	newer := base
+	newer.Source.NameRecord = "x"
+	if got, _ := fxRenameCandidate([]rbRecord{newer, older}, "MATCHC-DC02"); got != nil {
+		t.Fatal("an older record was used")
+	}
+	if got, why := fxRenameCandidate(nil, "APP09"); got != nil || !strings.Contains(why, "Rename it in vCenter") {
+		t.Fatalf("unknown %q", why)
+	}
+	// NoteStep replaces the step and keeps the state.
+	board := &guestFixBoard{}
+	board.Set(guestFixStatus{VM: "MATCHC-DC02", State: guestFixDone, Message: "Fixed up.", Steps: []guestAutoFixStep{{Step: "IP settings", Status: "done"}}})
+	board.NoteStep("MATCHC-DC02", guestAutoFixStep{Step: fxRenameStep, Status: "warning", Message: "sign in"})
+	board.NoteStep("MATCHC-DC02", guestAutoFixStep{Step: fxRenameStep, Status: "done", Message: "renamed"})
+	got := board.Get("MATCHC-DC02")
+	if got.State != guestFixDone || len(got.Steps) != 2 || got.Steps[1].Message != "renamed" {
+		t.Fatalf("%+v", got)
+	}
+	board.NoteStep("NOBODY", guestAutoFixStep{Step: fxRenameStep})
+	if board.Get("NOBODY") != nil {
+		t.Fatal("a step made a status")
+	}
+}

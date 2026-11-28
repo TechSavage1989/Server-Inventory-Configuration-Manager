@@ -1089,6 +1089,9 @@ func (a *application) handleVMwareGuest(response http.ResponseWriter, request *h
 		if err == nil {
 			if vm := guestFixTargetVM(target, a.fixups.Get); vm != "" && a.fixups.NoteManual(vm, action, message, time.Now()) {
 				a.vmwareLogFor(vm, "%s: %s step recorded on its fix-up status.", vm, guestFixManualSteps[action])
+				if fix := a.fixups.Get(vm); fix != nil && fix.State == guestFixDone && action == "apply" {
+					go a.markSourceAfterFixup(vm)
+				}
 			}
 		}
 		a.finishVMwareAction(a.vmwareIdleStatus(), "")

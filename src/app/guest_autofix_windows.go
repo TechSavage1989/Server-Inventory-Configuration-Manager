@@ -164,7 +164,23 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		a.vmwareLogFor(strings.TrimSpace(input.VM), "%s marked as fixed up by hand.", strings.TrimSpace(input.VM))
+		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+	case "/rename-source":
+		// Rename the old VM: the step a finished fix-up runs, again after
+		// signing in to vCenter.
+		var input struct {
+			VM string `json:"vm"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		if fix := a.fixups.Get(input.VM); fix == nil || (fix.State != guestFixDone && fix.State != guestFixWarning) {
+			fail(http.StatusBadRequest, "The old VM is renamed once the new VM is fixed up.")
+			return
+		}
+		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
+		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
 	default:
 		fail(http.StatusNotFound, "Not found.")
 	}
@@ -230,7 +246,7 @@ func (a *application) guestAutoTarget(vm vmMachine, hyperVID, host string) (gues
 func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, host string, started, disconnect, keepName, fixUp bool, options vmConnectOptions, recordFolder, plan string, log func(string)) []string {
 	notes := []string{}
 	adapterRecord, nameRecord := "", ""
-	defer func() { a.recordVMCutover(vm, hyperVID, host, plan, adapterRecord, nameRecord) }()
+	defer func() { a.recordVMCutover(vm, hyperVID, host, plan, adapterRecord, nameRecord, keepName) }()
 	if disconnect && vm.Source != vmSourceHyperV {
 		changed, record, err := vmDisconnectSourceAdaptersRecord(ctx, options, vm.ID, vm.Name, recordFolder, log)
 		adapterRecord = record
@@ -335,6 +351,9 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		}
 		a.fixups.Set(status)
 		a.vmwareLogFor(vm.Name, "%s", message)
+		if state == guestFixDone || state == guestFixWarning {
+			a.markSourceAfterFixup(vm.Name)
+		}
 	}()
 	return nil
 }
