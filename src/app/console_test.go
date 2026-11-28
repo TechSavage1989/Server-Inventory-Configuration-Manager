@@ -1276,3 +1276,16 @@ func (l *sharedCountLink) call(request map[string]any, answer any) error {
 	raw, _ := json.Marshal(reply)
 	return json.Unmarshal(raw, answer)
 }
+
+func TestHyperVConsoleRateTextSplitsWhereTheTimeGoes(t *testing.T) {
+	text := consoleHVRateText(2.5, consoleHVStats{took: 400, hyperv: 200, helper: 260, apply: 30}, 2)
+	for _, want := range []string{"2.5 a second", "each takes 430 ms", "Hyper-V 200 ms", "helper 60 ms", "transfer 140 ms", "drawing 30 ms", "2 asked at a time"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q lacks %q", text, want)
+		}
+	}
+	old := consoleHVRateText(1, consoleHVStats{took: 300, hyperv: 200, apply: 10}, 1)
+	if !strings.Contains(old, "this computer 110 ms") {
+		t.Errorf("without the helper's time: %q", old)
+	}
+}

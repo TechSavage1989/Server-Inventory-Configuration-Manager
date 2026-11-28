@@ -56,9 +56,12 @@ type consoleHVFrame struct {
 	W    int    `json:"w"`
 	H    int    `json:"h"`
 	Data string `json:"data"`
-	// Hash names the picture; MS is how long Hyper-V took to make it.
-	Hash string `json:"hash"`
-	MS   int    `json:"ms"`
+	// Hash names the picture; MS is how long Hyper-V took to make it and
+	// Helper how long the helper spent on the whole request (Hyper-V,
+	// hashing and encoding), so the rest of the round trip is the pipe.
+	Hash   string `json:"hash"`
+	MS     int    `json:"ms"`
+	Helper int    `json:"helper"`
 }
 
 type consoleHVAnswer struct {
@@ -258,7 +261,7 @@ func consoleRGB565(data []byte, width, height int) ([]uint32, error) {
 // 1 frame per second").
 const (
 	consoleHVMaxPictureLinks = 3
-	consoleHVMorePicturesAt  = 250 * time.Millisecond
+	consoleHVMorePicturesAt  = 150 * time.Millisecond
 )
 
 // usePictureFactory lets the console start more picture helpers when
@@ -279,9 +282,14 @@ type consoleHVResult struct {
 }
 
 // consoleHVStats keeps running averages of how long pictures take.
+type consoleHVInfoResult struct {
+	info consoleHVInfo
+	err  error
+}
+
 type consoleHVStats struct {
-	took, hyperv, apply float64 // milliseconds, averaged
-	shown               []time.Time
+	took, hyperv, helper, apply float64 // milliseconds, averaged
+	shown                       []time.Time
 }
 
 func consoleAverage(old float64, value float64) float64 {
@@ -296,7 +304,12 @@ func consoleAverage(old float64, value float64) float64 {
 func consoleHVRateText(perSecond float64, stats consoleHVStats, links int) string {
 	text := fmt.Sprintf("%.1f a second", perSecond)
 	if stats.took > 0 {
-		text += fmt.Sprintf("; each takes %d ms (Hyper-V %d ms, this computer %d ms)", int(stats.took+stats.apply+0.5), int(stats.hyperv+0.5), int(stats.took-stats.hyperv+stats.apply+0.5))
+		text += fmt.Sprintf("; each takes %d ms (Hyper-V %d ms", int(stats.took+stats.apply+0.5), int(stats.hyperv+0.5))
+		if stats.helper >= stats.hyperv && stats.helper > 0 {
+			text += fmt.Sprintf(", helper %d ms, transfer %d ms, drawing %d ms)", int(stats.helper-stats.hyperv+0.5), int(stats.took-stats.helper+0.5), int(stats.apply+0.5))
+		} else {
+			text += fmt.Sprintf(", this computer %d ms)", int(stats.took-stats.hyperv+stats.apply+0.5))
+		}
 	}
 	if links > 1 {
 		text += fmt.Sprintf("; %d asked at a time", links)
@@ -323,6 +336,10 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 	// results holds one answer per helper, so a request still running when
 	// the console closes never blocks.
 	var kickAt time.Time
+	// The VM's state is read beside the pictures, never in their way: a
+	// busy host can take seconds to answer the CIM queries behind it.
+	infoDone := make(chan consoleHVInfoResult, 1)
+	reading := false
 	handle := func(r consoleHVResult) error {
 		idle <- r.link
 		err := r.err
@@ -345,6 +362,9 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 		stats.took = consoleAverage(stats.took, float64(r.took.Milliseconds()))
 		if answer.MS > 0 {
 			stats.hyperv = consoleAverage(stats.hyperv, float64(answer.MS))
+		}
+		if answer.Helper > 0 {
+			stats.helper = consoleAverage(stats.helper, float64(answer.Helper))
 		}
 		if r.seq < applied {
 			return nil // a newer picture is already shown
@@ -385,17 +405,12 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 		return nil
 	}
 	for ctx.Err() == nil {
-		if time.Since(lastInfo) > 5*time.Second {
-			lastInfo = time.Now()
-			info, err := b.info()
-			if err != nil {
-				return err
-			}
-			if info.State != 2 {
-				return errors.New("the VM is no longer running")
-			}
-			b.noteInfo(info)
-			b.noteRate(&stats, links)
+		if !reading && time.Since(lastInfo) > 5*time.Second {
+			reading = true
+			go func() {
+				info, err := b.info()
+				infoDone <- consoleHVInfoResult{info: info, err: err}
+			}()
 		}
 		b.mu.Lock()
 		lastIn := b.lastIn
@@ -469,6 +484,19 @@ func (b *consoleHyperVBackend) Run(ctx context.Context) error {
 			if err := handle(r); err != nil {
 				return err
 			}
+		case r := <-infoDone:
+			reading, lastInfo = false, time.Now()
+			if r.err != nil {
+				if b.isClosed() {
+					return nil
+				}
+				return r.err
+			}
+			if r.info.State != 2 {
+				return errors.New("the VM is no longer running")
+			}
+			b.noteInfo(r.info)
+			b.noteRate(&stats, links)
 		case link := <-added:
 			adding = false
 			if link != nil {
