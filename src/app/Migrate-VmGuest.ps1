@@ -631,8 +631,8 @@ function Invoke-Status {
     $missingAddresses = @()
     if ($capture) {
         $running = @{}
-        foreach ($name in @($state.RunningAutoServices)) { $running[$name] = $true }
-        $missingServices = @(@($capture.State.RunningAutoServices) | Where-Object { -not $running[$_] -and $_ -notmatch '^(VMTools|VGAuthService|vm3dservice|VMwareCAFManagementAgentHost|vmvss|vmic\w+|WindowsAzureGuestAgent|RdAgent|QEMU-GA|NutanixGuestAgent|AmazonSSMAgent|EC2Launch|Ec2Config)$' })
+        foreach ($name in @($state.RunningAutoServices | Where-Object { $_ })) { $running[[string]$name] = $true }
+        $missingServices = @(@($capture.State.RunningAutoServices | Where-Object { $_ }) | Where-Object { -not $running[[string]$_] -and $_ -notmatch '^(VMTools|VGAuthService|vm3dservice|VMwareCAFManagementAgentHost|vmvss|vmic\w+|WindowsAzureGuestAgent|RdAgent|QEMU-GA|NutanixGuestAgent|AmazonSSMAgent|EC2Launch|Ec2Config)$' })
         $present = @{}
         foreach ($adapter in @($state.Adapters)) { foreach ($address in @($adapter.Addresses)) { $present[[string]$address.Address] = $true } }
         foreach ($adapter in @($capture.State.Adapters | Where-Object { $_.Static })) {
