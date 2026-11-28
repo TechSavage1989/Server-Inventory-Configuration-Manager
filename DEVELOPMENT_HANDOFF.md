@@ -7,6 +7,10 @@
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
 
+## 3.3.4 release preparation — 2026-11-28
+
+The owner asked to publish 3.3.4 stable as soon as its fixes merge and to publish releases as soon as they are ready from now on ("publis ASAP always"). 3.3.4 carries #278 (fix-up status saved and true, Mark as fixed up, rename the old VM after a fix-up, Prepare and fix up VM picker, Log dialog, rule 82) and #280 (smooth Hyper-V console). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.4; notes in `docs/release-notes/3.3.4.md`; the published-upgrade check starts from 3.3.3 (#277). The test twins #279 and #281 follow as the next test build.
+
 ## 3.3.3 release preparation — 2026-11-28
 
 The owner approved publishing the next stable release on 2026-11-28 ("publish when ready", "no test, just stable"). 3.3.3 carries #251 and #255 (move a server live, rule 75), #258 (choose what to restore and what a live move copies, rule 76) and #260 (Move a domain controller, rule 77). The owner then held it for #265 (smooth consoles), #267 (Hyper-V commands name their module, rule 78), #268 (full subnet masks, renumbered rule 80), #270 (Hyper-V paste as key presses) and #272 (per-VM logs, cutover phase, MIGRATED marker, rule 79), and asked that every release update the README, tour and demo (rule 81). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.3; notes in `docs/release-notes/3.3.3.md`; the published-upgrade check starts from 3.3.2 (#257). No test build for this release.
