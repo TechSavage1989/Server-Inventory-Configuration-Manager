@@ -52,8 +52,13 @@ type guestTargetState struct {
 func (a *application) guestTargetsRoot() string { return filepath.Join(a.guestWorkPath(), "Targets") }
 
 // guestKeptCapture finds the console's own recording for a target name: a
-// full one (recorded inside Windows) first, else one built from vCenter.
+// full one (recorded inside Windows) first, else one built from vCenter. A
+// full one recorded on another platform than VMware is passed over when a
+// vCenter one exists: it was made after the move (EPICHyperspaceLocal,
+// 2026-11-28, Record settings on Hyper-V after the cutover) and holds the
+// new hardware's settings, not the ones to put back.
 func (a *application) guestKeptCapture(names ...string) (string, string, string) {
+	var found []guestKeptFile
 	for _, file := range []string{"Guest-Capture.json", "Guest-Capture-vCenter.json"} {
 		for _, name := range names {
 			if strings.TrimSpace(name) == "" {
@@ -67,14 +72,18 @@ func (a *application) guestKeptCapture(names ...string) (string, string, string)
 			var head struct {
 				Source     string `json:"Source"`
 				CapturedAt string `json:"CapturedAt"`
+				State      struct {
+					Platform map[string]string `json:"Platform"`
+				} `json:"State"`
 			}
 			if json.Unmarshal(stripUTF8BOM(data), &head) != nil {
 				continue
 			}
-			return path, vmNonEmpty(head.Source, "Windows"), head.CapturedAt
+			found = append(found, guestKeptFile{Path: path, Source: vmNonEmpty(head.Source, "Windows"), At: head.CapturedAt, Platform: head.State.Platform["Name"]})
 		}
 	}
-	return "", "", ""
+	kept := guestPickKept(found)
+	return kept.Path, kept.Source, kept.At
 }
 
 // Caller holds a.mu.

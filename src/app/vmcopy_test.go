@@ -197,7 +197,8 @@ func TestCopyEngineResumesAndRewritesOnlyChangedChunks(t *testing.T) {
 
 	// Change two chunks, zero one that held data: the delta pass rewrites 3.
 	rand.Read(data[10<<20 : 10<<20+100])
-	rand.Read(data[size-1:])
+	// Flip the last byte: one random byte matches the old one 1 time in 256.
+	data[size-1] ^= 0xff
 	for i := 0; i < 1<<20; i++ {
 		data[i] = 0
 	}

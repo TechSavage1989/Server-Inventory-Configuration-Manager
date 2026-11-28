@@ -1,3 +1,12 @@
+## 3.3.4 published and verified — 2026-11-28
+
+- [Release v3.3.4](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.4) ("Server Inventory and Migration Manager 3.3.4"), tag and target commit `33a9a0edb4fb5a05fcce13ed503d6a18c2396163`. Batch #284 (#278, #280, #283, #282; merge commit `8306c9b`) reached `main` after full CI, and #287 published. The owner asked to publish it as soon as its fixes merged and to publish every release as soon as it is ready ("publis ASAP always").
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46180399164) passed: publish job 19:17–19:43 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (Valid, timestamped); public feed and downloads verified.
+- The actual 3.3.3-to-3.3.4 upgrade (published signed 3.3.3 EXE through Download and Install, restart into 3.3.4, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, 19:43–19:56 UTC.
+- Stable EXE: 31,345,968 bytes; SHA-256 `531d26a3647ecde624bffe7d790d9d65afba3db485c886a678a84016c4b5108e` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,754,368 bytes; SHA-256 `508c240e1680a07ae8c199c7b205a65f0ce27cdb1ff2ce76ecf96b86d47354ed`. All 14 assets are published. No test build: the owner paused the test channel until further notice.
+- README and feature tour updated for 3.3.4 (rule 81); the demo was rebuilt with the release.
+- Not field-tested: listing Hyper-V VMs on a real host or cluster, the post-fix-up rename against a real vCenter, the activation re-check after a real restart, and the Hyper-V console frame rate on a real host.
+
 ## 3.3.3 published and verified — 2026-11-28
 
 - [Release v3.3.3](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.3) ("Server Inventory and Migration Manager 3.3.3"), tag and target commit `872bbd39e19d612468e72dd836a2903d22b81d71`. Batches #263 (#251, #255, #258, #260, #262, #257; merge commit `bb47f09`) and #275 (#265, #267, #268, #270, #272, #273; merge commit `d8e106a`) reached `main` after full CI, and #264 published. The owner approved it on 2026-11-28 ("publish when ready", "no test, just stable") and held it for the field fixes in #275.
