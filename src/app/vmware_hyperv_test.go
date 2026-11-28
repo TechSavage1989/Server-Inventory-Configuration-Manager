@@ -88,3 +88,15 @@ func TestHyperVScriptQuotesEveryValue(t *testing.T) {
 		t.Fatal("a value escaped its quotes")
 	}
 }
+
+func TestHyperVScriptTurnsOnGuestServices(t *testing.T) {
+	plan, err := vmHyperVPlanFor(vmMachine{Name: "APP01", NICs: []vmNIC{{Network: "n"}}}, nil, vmHyperVOptions{Folder: `D:\VMs`, Disks: []string{`D:\VMs\a.vhdx`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := plan.Script()
+	enable := strings.Index(script, `Hyper-V\Enable-VMIntegrationService`)
+	if enable < 0 || !strings.Contains(script, vmGuestServiceInterfaceID) || enable > strings.Index(script, "} catch {") {
+		t.Fatalf("the Guest Service Interface is not turned on inside the creation block:\n%s", script)
+	}
+}
