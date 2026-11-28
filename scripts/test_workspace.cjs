@@ -3216,7 +3216,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const planned=[{key:'stop',title:'Shut the new VM down'},{key:'check',title:'Check the new VM is off'},{key:'network',title:'Put the adapters back'},{key:'start',title:'Start the old VM'}];
   const base={method:'move',cutoverAt:'2026-11-27T08:00:00Z',state:'ready',planned,window:'Roll back works as long as the old VM stays in vcenter.example.com with its disks.',dataWarning:'Anything written on the new VM since the cutover 2026-11-27 08:00 UTC (3 hours ago) is not on the old one.'};
   f.state.vmware.rollback={running:'',serial:1,records:[
-   Object.assign({},base,{id:'r1',name:'APP01',source:{kind:'vmware',server:'vcenter.example.com',vmId:'vm-42',name:'APP01',adapterRecord:'C:\\rec\\APP01-adapters.json'},new:{kind:'hyperv',id:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e5f',name:'APP01'}}),
+   Object.assign({},base,{id:'r1',name:'APP01',source:{kind:'vmware',server:'vcenter.example.com',vmId:'vm-42',name:'APP01',adapterRecord:'C:\\rec\\APP01-adapters.json',nameRecord:'C:\\rec\\APP01-name.json'},new:{kind:'hyperv',id:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e5f',name:'APP01'}}),
    Object.assign({},base,{id:'r2',name:'DC01',dc:true,dcWarning:'This is a domain controller. Starting the old copy can cause USN rollback.',source:{kind:'vmware',server:'vcenter.example.com',vmId:'vm-7',name:'DC01'},new:{kind:'hyperv',id:'7f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e5f',name:'DC01',host:'HV02'}}),
    Object.assign({},base,{id:'r3',name:'FILE01',method:'copies',state:'done',finished:'2026-11-27T09:00:00Z',message:'FILE01 is rolled back.',steps:[{key:'stop',title:'Shut the new VM down',state:'ok'},{key:'agent',title:'Ask the agent',state:'ok'}],logPath:'C:\\x\\r3.log',source:{kind:'agent',name:'FILE01',job:'j1'},new:{kind:'hyperv',id:'8f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e5f',name:'FILE01'}})]};
   await goTool(f,'rollback');
@@ -3234,6 +3234,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#rbDialog').open);
   assert((await f.page.locator('#rbDialogData').textContent()).includes('is not on the old one'));
   const steps=await f.page.locator('#rbDialogSteps li').allTextContents();assert(steps[0].startsWith('Shut the new VM APP01 down')&&steps[1].startsWith('Read the new VM again'),steps.join('|'));
+  // The cutover renamed APP01 MIGRATED - DO NOT POWER ON: the dialog says it is renamed back before the old VM starts.
+  assert(steps[2].startsWith('Rename the old VM back to APP01')&&steps[3].startsWith('Put APP01'),steps.join('|'));
   assert(await f.page.locator('#rbDialogDC').isHidden());
   assert(await f.page.locator('#rbSignIn').isVisible());assert(await f.page.locator('#rbDialogGo').isDisabled());
   Object.assign(f.state.vmware,{server:'vcenter.example.com',account:'EXAMPLE\\operator',canPrepare:true});
