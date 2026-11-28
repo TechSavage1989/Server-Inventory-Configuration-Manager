@@ -587,6 +587,20 @@ function Get-PreflightFindings {
 
 function Invoke-Capture {
     $state = Get-GuestState
+    # A recording made before the move (inside Windows on the old platform, or
+    # from vCenter) is what Put back IP settings uses. Recording again after
+    # the move would replace it with the settings the new hardware has now
+    # (usually DHCP), so the recording that is kept here is never replaced
+    # from a different platform.
+    $existing = Get-Capture
+    if ($existing -and $existing.State -and $existing.State.Platform) {
+        $before = [string]$existing.State.Platform.Name
+        if ($before -and $state.Platform.Name -and $before -ne [string]$state.Platform.Name) {
+            $from = 'recorded on ' + $before
+            if ([string]$existing.Source -eq 'vCenter') { $from = 'recorded from vCenter' }
+            throw ('Not recorded: this computer now runs on ' + $state.Platform.Name + ', and the recording ' + $from + ' (' + [string]$existing.CapturedAt + ') is the one Put back IP settings uses. Recording now would replace it with the settings this computer has after the move. Use Check what needs fixing instead.')
+        }
+    }
     Write-GuestLog ('Recording this computer on ' + $state.Platform.Name + '.')
     $capture = [pscustomobject]@{ Schema = 1; EngineVersion = $script:EngineVersion; CapturedAt = (Get-Date).ToString('o'); State = $state; Findings = Get-PreflightFindings $state; TargetChecks = Get-TargetChecks $state }
     Write-JsonFile (Join-Path $WorkPath $script:CaptureName) $capture

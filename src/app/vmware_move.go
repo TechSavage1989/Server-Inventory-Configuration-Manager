@@ -119,6 +119,7 @@ func vmMoveRound(parent context.Context, options vmConnectOptions, request vmMov
 	if request.Cutover {
 		space = nil
 	}
+	progressLog := newVMProgressLogger(log)
 	round, err := vmReplicateRound(ctx, vsphere.client, ref, vmReplicaOptions{
 		VDDK:         vddk,
 		VDDKFolder:   vddkFolder,
@@ -140,9 +141,7 @@ func vmMoveRound(parent context.Context, options vmConnectOptions, request vmMov
 			if request.Progress != nil {
 				request.Progress(disk, p)
 			}
-			if p.Chunks > 0 {
-				log(fmt.Sprintf("%s: %d%% (%s read, %s written).", disk, p.Done*100/p.Chunks, vmFormatBytes(p.BytesRead), vmFormatBytes(p.BytesWritten)))
-			}
+			progressLog.Note(disk, p)
 		},
 	})
 	result.Round = round

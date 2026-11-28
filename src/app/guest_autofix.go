@@ -368,7 +368,7 @@ func guestFixSummary(name, state string, report *guestAutoFixReport) string {
 		}
 		return message
 	case guestFixWarning:
-		return name + " is fixed up; check the steps marked below."
+		return name + " finished fixing up with steps to check; see the steps marked below."
 	}
 	reason := "the fix-up failed"
 	if report != nil {
@@ -614,4 +614,49 @@ func (b *guestFixBoard) WithActivation(vm string, finished time.Time, step guest
 	updated := guestFixRecompute(*status)
 	b.Set(updated)
 	return true
+}
+
+// guestFixStaticNotPutBack keeps a fix-up from saying Fixed up when vCenter
+// recorded static addresses for the VM but the IP settings step put none
+// back (2026-11-28, EPICHyperspaceLocal: the fix-up read a recording made on
+// Hyper-V after the move, said "Every recorded adapter used DHCP" and showed
+// Fixed up and Done). The IP settings step becomes a warning naming the
+// recorded addresses, and a done fix-up becomes a warning; a failed one
+// stays failed.
+func guestFixStaticNotPutBack(vm vmMachine, report *guestAutoFixReport, state string) string {
+	if report == nil {
+		return state
+	}
+	recorded := []string{}
+	for _, nic := range vm.NICs {
+		for _, address := range nic.StaticAddresses {
+			recorded = append(recorded, ipMaskText(address))
+		}
+	}
+	if len(recorded) == 0 {
+		return state
+	}
+	index := -1
+	for i, step := range report.Steps {
+		if step.Step == "IP settings" {
+			index = i
+		}
+	}
+	if index >= 0 && (report.Steps[index].Status == "done" || report.Steps[index].Status == "failed") {
+		return state
+	}
+	message := "vCenter recorded static " + strings.Join(recorded, ", ") + " for " + vm.Name + ", but none was put back"
+	if index >= 0 && strings.TrimSpace(report.Steps[index].Message) != "" {
+		message += " (" + strings.TrimRight(strings.TrimSpace(report.Steps[index].Message), ".") + ")"
+	}
+	message += ". Check the new VM's IP settings, then use Put back IP settings in Prepare and fix up or set them by hand."
+	if index >= 0 {
+		report.Steps[index].Status, report.Steps[index].Message = "warning", message
+	} else {
+		report.Steps = append(report.Steps, guestAutoFixStep{Step: "IP settings", Status: "warning", Message: message})
+	}
+	if state == guestFixDone {
+		return guestFixWarning
+	}
+	return state
 }

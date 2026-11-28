@@ -806,7 +806,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}
 .mp-err.explained,.xfer-error.explained,.as-reason.explained{font-size:max(10.5px,calc(11*var(--fz)));color:#6b4a46}
 .vm-track{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 calc(4*var(--sp))}.vm-track-step{position:relative;display:inline-block;padding:1px calc(7*var(--sp)) 1px calc(9*var(--sp));font-size:10.5px;line-height:1.5;background:#eef1f5;color:#7a889b;clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%,5px 50%)}.vm-track-step:first-child{clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%);padding-left:calc(7*var(--sp))}
-.vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
+.vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.warn{background:#fdf0d5;color:#8a5a00;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
 .vm-track+.mp-chip{display:none}.mp-table td:nth-child(2) strong,.mp-table td:nth-child(2){white-space:nowrap}
 .rp-empty-top{margin-bottom:calc(12*var(--sp))}.empty-state{display:flex;flex-direction:column;gap:calc(6*var(--sp));padding:calc(14*var(--sp)) calc(16*var(--sp));border:1px dashed #b9c8dc;border-radius:10px;background:#f8fbff;color:#34465f;font-size:max(10.5px,calc(12.5*var(--fz)))}.empty-state strong{font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.empty-state-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));margin-top:calc(4*var(--sp))}
 .vm-move-intro{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp)) calc(12*var(--sp));margin-bottom:calc(10*var(--sp));padding:calc(9*var(--sp)) calc(12*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;color:#243249;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-move-intro.hidden{display:none}
@@ -1482,7 +1482,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             </section>
             <section class="migrate-section" aria-labelledby="vmGuestAfterTitle">
               <h3 class="migrate-section-title" id="vmGuestAfterTitle">After cutover: fix up the new machine</h3>
-              <p class="migrate-help">Do this once the machine starts on its new platform. <strong>Check what needs fixing</strong> reads the machine as it is now and compares it with the recording: missing IP addresses, hidden old adapters, offline disks, stopped services and VMware Tools. It changes nothing. Each fix below asks you to type the machine's name, and network changes save the current settings first so you can undo them.</p>
+              <p class="migrate-help">Do this once the machine starts on its new platform. <strong>Check what needs fixing</strong> reads the machine as it is now and compares it with the recording: missing IP addresses, hidden old adapters, offline disks, stopped services and VMware Tools. It changes nothing. Each fix below asks you to confirm it first, and network changes save the current settings first so you can undo them.</p>
               <div class="migrate-row"><button class="primary-button" id="vmGuestStatus" type="button">Check what needs fixing</button></div>
               <div class="vm-empty" id="vmGuestEmpty">Choose Check what needs fixing to see what to do on this machine.</div>
               <div class="migrate-cards vm-guest-cards hidden" id="vmGuestCards">
@@ -2624,7 +2624,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var trackStages=['Copy','In sync','Tested','Cut over','Fixed up'];
   function statusTrack(states,next){
     var box=el('div','vm-track');box.setAttribute('role','list');box.setAttribute('aria-label','Progress');
-    trackStages.forEach(function(name,i){var st=states[i]||'todo',s=el('span','vm-track-step '+st,name);s.setAttribute('role','listitem');s.title=name+': '+({done:'done',current:'now',failed:'failed here',todo:'not yet',skip:'optional, not done'}[st]||st);box.appendChild(s);});
+    trackStages.forEach(function(name,i){var st=states[i]||'todo',s=el('span','vm-track-step '+st,name);s.setAttribute('role','listitem');s.title=name+': '+({done:'done',current:'now',failed:'failed here',warn:'finished, check the steps',todo:'not yet',skip:'optional, not done'}[st]||st);box.appendChild(s);});
     if(next){box.appendChild(el('span','vm-track-next',next));}
     return box;
   }
@@ -2633,7 +2633,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // All jobs and servers: lit only when a fix-up finished, failed where it
   // failed, and not lit when no result is recorded (an older version ran
   // the cutover, or the fix-up never started).
-  function fixupStage(name,fixOn){var fx=fixupStateOf(name);return {done:'done',warning:'done',running:'current',waiting:'current',failed:'failed',skipped:'skip'}[fx]||(fixOn===false?'skip':'todo');}
+  function fixupStage(name,fixOn){var fx=fixupStateOf(name);return {done:'done',warning:'warn',running:'current',waiting:'current',failed:'failed',skipped:'skip'}[fx]||(fixOn===false?'skip':'todo');}
   // A note the cutover left while its fix-up had only started: the fix-up's
   // own status replaces it once it ends.
   var fixStartedNote=/^Fixing up .+ once Windows has started/;
@@ -2652,7 +2652,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(v.state==='ready'){next=mpTime(v.cutoverAt)?'Next: cutover '+mpTime(v.cutoverAt)+'.':(mpTime(v.testedAt)?'Next: cut over when you are ready.':'Next: test it, then cut over.');}
     else if(v.state==='testing'){next='Next: check the test VM, then End test.';}
     else if(v.state==='cutting'){next='Cutting over now.';}
-    else if(done){next=fx==='failed'?'Next: the fix-up failed; use Fix up now below.':(fx==='running'||fx==='waiting'?'Fixing up the new VM.':(fx==='skipped'?'Cut over; not fixed up (see below).':(fx||!fixOn?'Done.':'Cut over; no fix-up result is recorded (see below).')));}
+    else if(done){next=fx==='failed'?'Next: the fix-up failed; use Fix up now below.':(fx==='running'||fx==='waiting'?'Fixing up the new VM.':(fx==='skipped'?'Cut over; not fixed up (see below).':fx==='warning'?'Next: the fix-up finished with steps to check (see below).':(fx||!fixOn?'Done.':'Cut over; no fix-up result is recorded (see below).')));}
     return statusTrack(st,next);
   }
   // The same track for a row of All jobs and servers.
@@ -3919,7 +3919,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       record(src);
       if(onHost){
         S('Choose where the VM\'s files go','hvhost','The copied disks become the new VM\'s disks, so they go on the storage the VM will run from. The default is the host\'s virtual hard disk folder. In a failover cluster, choose a Cluster Shared Volume (C:\\ClusterStorage\\...) for both the disks and the VM folder: the VM\'s Move section offers each volume with its free space and refuses a copy that does not fit.',function(c){return gdStorageCheck(c,src);},'movevms',{openLabel:'Open Move VMs'});
-        S('Copy the disks while the VM runs','hvhost','In Move VMs, select the VM, then Copy disks (type its name). '+(src==='vmware'?'A snapshot of this application\'s own is taken and removed; changed block tracking makes later copies quick.':'A checkpoint of this application\'s own is taken on the source host; on Windows Server 2016 and later Hyper-V\'s change tracking (RCT) makes later copies read only what changed.')+' Each disk becomes a VHDX file on this host. Copy again as often as you like: only what changed is sent.',function(c){return gdMoveCheck(c,src,tgt);},'movevms');
+        S('Copy the disks while the VM runs','hvhost','In Move VMs, select the VM, then Copy disks. '+(src==='vmware'?'A snapshot of this application\'s own is taken and removed; changed block tracking makes later copies quick.':'A checkpoint of this application\'s own is taken on the source host; on Windows Server 2016 and later Hyper-V\'s change tracking (RCT) makes later copies read only what changed.')+' Each disk becomes a VHDX file on this host. Copy again as often as you like: only what changed is sent.',function(c){return gdMoveCheck(c,src,tgt);},'movevms');
         S('Cut over: this builds the Hyper-V VM','hvhost','In Move VMs, choose Cut over and confirm. In this order: the guest is shut down cleanly (never a forced power-off), the last changes are copied and verified, and the Hyper-V VM is created with the same CPUs, memory, firmware and disks, on the switches named in the plan. Tick Start to start it. The old VM stays off and unchanged, so going back is starting it again.',function(c){return gdMoveCheck(c,src,tgt);},'movevms',{manual:true});
       } else {
         if(tgt==='physical'){
@@ -7352,7 +7352,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(/PowerShell Direct|vmicvmsession|socket|cannot handle|session/i.test(t)){return 'Windows in the VM is still starting, or its Hyper-V PowerShell Direct Service is not running. It needs Windows Server 2016 or later in the VM; on older Windows, set the IP settings by hand from the VM console.';}
     return '';}
   var vmFixStepLabels={done:'good',skipped:'',warning:'warning',failed:'danger',note:'note'};
-  var vmFixStateText={waiting:'Waiting for Windows to start',running:'Fixing up',done:'Fixed up',warning:'Fixed up, check the steps',failed:'Not fixed up',skipped:'Not fixed up'};
+  var vmFixStateText={waiting:'Waiting for Windows to start',running:'Fixing up',done:'Fixed up',warning:'Finished, check the steps',failed:'Not fixed up',skipped:'Not fixed up'};
   function vmFixupStatus(box,name){
     var v=vmwareState()||{},f=vmArr(v.fixups).filter(function(x){return String(x.vm).toLowerCase()===String(name).toLowerCase();})[0];
     if(!f){return null;}
@@ -8190,7 +8190,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // (newest first, with what cut them over and their fix-up), then the VMs
   // the host lists. Picking one fills the name; typing still works.
   var vmGuestVMs={mode:'',list:[],at:0,loading:false};
-  var vmGuestFixWords={done:'fixed up',warning:'fixed up, check the steps',failed:'fix-up failed',skipped:'not fixed up',waiting:'fix-up waiting',running:'fixing up'};
+  var vmGuestFixWords={done:'fixed up',warning:'fix-up finished, check the steps',failed:'fix-up failed',skipped:'not fixed up',waiting:'fix-up waiting',running:'fixing up'};
   function vmGuestLoadVMs(mode,force){
     if(vmGuestVMs.loading||(!force&&vmGuestVMs.mode===mode&&Date.now()-vmGuestVMs.at<60000)){return;}
     vmGuestVMs.loading=true;vmGuestVMs.mode=mode;

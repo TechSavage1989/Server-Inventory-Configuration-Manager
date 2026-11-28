@@ -1130,6 +1130,9 @@ func guestDoneMessage(action string, result json.RawMessage) string {
 		}
 		_ = json.Unmarshal(result, &data)
 		if data.Disabled && data.Message != "" {
+			if strings.Contains(data.Message, "Restart the VM to finish") {
+				return data.Message
+			}
 			return data.Message + " Restart the VM to finish."
 		}
 		if data.AlreadyRemoved {

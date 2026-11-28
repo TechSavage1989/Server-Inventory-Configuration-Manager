@@ -251,6 +251,8 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		changed, record, err := vmDisconnectSourceAdaptersRecord(ctx, options, vm.ID, vm.Name, recordFolder, log)
 		adapterRecord = record
 		switch {
+		case err != nil && strings.Contains(err.Error(), "not powered off"):
+			notes = append(notes, vmSourceRunningAgain)
 		case err != nil:
 			notes = append(notes, "The old VM's network adapters were not disconnected: "+err.Error()+".")
 		case changed > 0:
@@ -264,7 +266,11 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		}
 		newName, record, err := vmMarkSourceMigrated(ctx, options, vm.ID, vm.Name, target, recordFolder, log)
 		nameRecord = record
-		if err != nil {
+		if err != nil && strings.Contains(err.Error(), "not powered off") {
+			if len(notes) == 0 || notes[len(notes)-1] != vmSourceRunningAgain {
+				notes = append(notes, vmSourceRunningAgain)
+			}
+		} else if err != nil {
 			notes = append(notes, "The old VM was not renamed: "+err.Error()+".")
 		} else {
 			notes = append(notes, "The old VM was renamed "+newName+" and given a note saying it was migrated.")
@@ -334,6 +340,9 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		state := guestFixFailed
 		if err == nil {
 			report, state, err = guestAutoFixParse(raw)
+		}
+		if err == nil {
+			state = guestFixStaticNotPutBack(vm, report, state)
 		}
 		message := ""
 		if err != nil {
