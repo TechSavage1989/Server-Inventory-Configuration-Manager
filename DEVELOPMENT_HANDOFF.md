@@ -31,6 +31,10 @@
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
 
+## 3.3.6 release preparation — 2026-11-28
+
+Published as soon as ready (owner, "publis ASAP always"). 3.3.6 carries #294 (the Hyper-V console streams over the host's console connection on port 2179 at full resolution, CredSSP through Windows SSPI with the host key checked and empty credentials, with the picture console as a fallback) and #295 (the feature tour is captured from the browser demo with `scripts/capture_tour.cjs` and checked in CI; Roll back's steps name the MIGRATED rename; the demo's file share list fixed). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.6; notes in `docs/release-notes/3.3.6.md`; the published-upgrade check starts from 3.3.5.
+
 ## 3.3.5 release preparation — 2026-11-28
 
 Published as soon as ready (owner, "publis ASAP always"). 3.3.5 carries #285 (the vCenter IP recording is kept when settings are recorded on the new Hyper-V VM, so the fix-up puts the static address back; a fix-up that restored no recorded static address warns instead of Fixed up; progress logged once per percent; EPICHyperspaceLocal, 3.3.3) and #288 (the Guest Service Interface is turned on for every Hyper-V VM a move creates; owner request). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.5; notes in `docs/release-notes/3.3.5.md`; the published-upgrade check starts from 3.3.4.
