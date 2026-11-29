@@ -40,6 +40,9 @@ type hvCheckRecord struct {
 	// BootBefore holds each computer's boot time read when the restart
 	// step was previewed, for check 17.
 	BootBefore map[string]string `json:"bootBefore,omitempty"`
+	// ClusterVMs lists the cluster's VM roles from the last cluster read,
+	// for the live migration test (check 16).
+	ClusterVMs []hvCheckClusterGroup `json:"clusterVMs,omitempty"`
 	// History lists every run's time, key and counts, newest last, at most
 	// hvCheckHistoryLimit.
 	History []hvCheckHistoryEntry `json:"history,omitempty"`
@@ -142,13 +145,13 @@ func hvCheckDefsFor(step, phase string) []hvCheckDef {
 	if phase == hvCheckVerify {
 		phase = ""
 	}
-	return hvChecksFor(step, phase)
+	return hvChecksFor(hvCheckGateKey(step), phase)
 }
 
 // hvCheckNeedsNodes says whether any of the checks read the computers.
 func hvCheckNeedsNodes(defs []hvCheckDef) bool {
 	for _, def := range defs {
-		if def.ID != "validation" && def.ID != "cluster-health" {
+		if def.ID != "validation" && def.ID != "cluster-health" && def.ID != "live-migration" {
 			return true
 		}
 	}
@@ -271,6 +274,21 @@ func hvCheckClusterFrom(answer hvCheckEngineAnswer, runErr error) (*hvCheckClust
 		return cluster, nil
 	}
 	return nil, errors.New("the cluster gave no answer")
+}
+
+// hvCheckVMRoles lists a read cluster's VM roles.
+func hvCheckVMRoles(cluster *hvCheckCluster) []hvCheckClusterGroup {
+	if cluster == nil || cluster.Error != "" {
+		return nil
+	}
+	out := []hvCheckClusterGroup{}
+	for _, group := range cluster.Groups {
+		if group.Type == "VirtualMachine" {
+			out = append(out, group)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out
 }
 
 // hvCheckBootTimes lists the boot time of every computer that answered.

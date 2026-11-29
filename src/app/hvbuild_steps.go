@@ -850,6 +850,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 	if hvBuildISCSIDedupeNode(id) != "" {
 		return hvBuildISCSIDedupeStep(plan, id)
 	}
+	if strings.HasPrefix(id, hvBuildLMTestPrefix) {
+		return hvBuildLMTestStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -922,7 +925,7 @@ $plan = New-Object System.Collections.ArrayList
 $notes = New-Object System.Collections.ArrayList
 $blocks = New-Object System.Collections.ArrayList
 $met = New-Object System.Collections.ArrayList
-$state = @{ restart = $false; report = ''; warnings = @(); storageReport = ''; storageWarnings = @() }
+$state = @{ restart = $false; report = ''; warnings = @(); storageReport = ''; storageWarnings = @(); liveMigration = $null }
 function Plan-Change { param([string]$Text, [scriptblock]$Do, $Argument = $null) [void]$plan.Add(@{ text = $Text; do = $Do; arg = $Argument }) }
 function Note { param([string]$Text) [void]$notes.Add($Text) }
 function Block { param([string]$Text) [void]$blocks.Add($Text) }
@@ -1049,6 +1052,7 @@ $result.report = [string]$state.report
 $result.warnings = @(@($state.warnings) + @($reports) | ForEach-Object { [string]$_ })
 $result.storageReport = [string]$state.storageReport
 $result.storageWarnings = @($state.storageWarnings | ForEach-Object { [string]$_ })
+$result.liveMigration = $state.liveMigration
 ConvertTo-Json -InputObject $result -Depth 5 -Compress
 `
 
@@ -1075,6 +1079,13 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 			return "", fmt.Errorf("this step runs only on %s", name)
 		}
 		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIDedupeScript() + hvBuildEpilogue, nil
+	}
+	if strings.HasPrefix(stepID, hvBuildLMTestPrefix) {
+		if computer != hvBuildHere {
+			return "", errors.New("the live migration test runs on this computer")
+		}
+		node, vm := hvBuildLMTestParts(step.ID)
+		return hvBuildPrelude + hvBuildLMTestScript(full, node, vm) + hvBuildEpilogue, nil
 	}
 	var body string
 	switch stepID {

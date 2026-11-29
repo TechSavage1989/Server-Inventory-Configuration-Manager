@@ -56,7 +56,7 @@ func (a *application) hvCheckSave(record *hvCheckRecord) {
 
 // hvCheckRunNow reads what the checks need and runs them. It never changes
 // anything on any computer.
-func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step, phase, user, password string) *hvCheckRunView {
+func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step, phase, user, password string, facts ...func(*hvCheckInput)) *hvCheckRunView {
 	defs := hvCheckDefsFor(step, phase)
 	run := func(results []hvCheckResult, err error) *hvCheckRunView {
 		view := hvCheckNewRun(step, phase, hvBuildRevision(plan), time.Now(), results)
@@ -110,8 +110,18 @@ func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step,
 	if step != hvCheckStepRead && step != hvCheckStepAll && step != "" && step != "restart" {
 		in.BootBefore = nil
 	}
+	for _, add := range facts {
+		add(in)
+	}
 	in.Sources, in.Errors = hvCheckSourcesFor(ctx, plan, defs)
 	view := run(hvRunChecks(defs, in), nil)
+	if roles := hvCheckVMRoles(in.Cluster); roles != nil {
+		a.mu.Lock()
+		if record := a.hvCheckRecordLocked(); record != nil {
+			record.ClusterVMs = roles
+		}
+		a.mu.Unlock()
+	}
 	if step == "restart" && phase == hvCheckPre {
 		a.mu.Lock()
 		if record := a.hvCheckRecordLocked(); record != nil {
@@ -272,7 +282,7 @@ func (a *application) handleHVCheckStop(response http.ResponseWriter, request *h
 // hvCheckPreviewGate runs a step's pre-checks after its preview: a Fail
 // keeps the preview from being approved, with the reason in the message.
 func (a *application) hvCheckPreviewGate(ctx context.Context, plan hvBuildPlan, step hvBuildStepInfo, result *hvBuildStepResult, user, password string) string {
-	if len(hvChecksFor(step.ID, hvCheckPre)) == 0 {
+	if len(hvChecksFor(hvCheckGateKey(step.ID), hvCheckPre)) == 0 {
 		return ""
 	}
 	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPre, user, password)
@@ -291,10 +301,20 @@ func (a *application) hvCheckPreviewGate(ctx context.Context, plan hvBuildPlan, 
 // hvCheckPostGate runs a step's post-checks after it was applied: a Fail
 // keeps the step from Done.
 func (a *application) hvCheckPostGate(ctx context.Context, plan hvBuildPlan, step hvBuildStepInfo, result *hvBuildStepResult, user, password string) string {
-	if len(hvChecksFor(step.ID, hvCheckPost)) == 0 || !result.Done {
+	if len(hvChecksFor(hvCheckGateKey(step.ID), hvCheckPost)) == 0 || (!result.Done && !strings.HasPrefix(step.ID, hvBuildLMTestPrefix)) {
 		return ""
 	}
-	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPost, user, password)
+	// The live migration test reports even when it stopped part way.
+	lm := func(in *hvCheckInput) {
+		for _, run := range result.Runs {
+			if run.Output != nil {
+				if found := hvCheckDecodeLM(run.Output.LiveMigration); found != nil {
+					in.LiveMigration = found
+				}
+			}
+		}
+	}
+	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPost, user, password, lm)
 	if view == nil {
 		return ""
 	}

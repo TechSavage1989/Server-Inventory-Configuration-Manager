@@ -96,7 +96,9 @@ type hvCheckInput struct {
 	// ValidationReport is the text of the latest cluster validation report
 	// (check 14).
 	ValidationReport string
-	Now              time.Time
+	// LiveMigration is what the live migration test reported (check 16).
+	LiveMigration *hvCheckLMResult
+	Now           time.Time
 }
 
 // hvCheckDef is one check of the catalog.

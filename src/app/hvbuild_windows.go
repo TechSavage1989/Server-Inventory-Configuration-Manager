@@ -162,6 +162,8 @@ type hvBuildOutput struct {
 	// test disk, kept apart from the main validation.
 	StorageReport   string    `json:"storageReport"`
 	StorageWarnings hvStrings `json:"storageWarnings"`
+	// LiveMigration is the live migration test's report (check 16).
+	LiveMigration json.RawMessage `json:"liveMigration,omitempty"`
 }
 
 type hvBuildRun struct {
@@ -1277,7 +1279,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		}
 		// Built-in checks after the step (rule 96): the step is Done only
 		// when they pass. Validate's report is read from the result.
-		if apply && runErr == nil && !result.Failed {
+		if apply && runErr == nil && (!result.Failed || strings.HasPrefix(step.ID, hvBuildLMTestPrefix)) {
 			if result.ReportPath != "" {
 				a.mu.Lock()
 				a.hvBuild.report = result.ReportPath

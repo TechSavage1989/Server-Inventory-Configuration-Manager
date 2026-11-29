@@ -1993,6 +1993,27 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('HV2');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<30&&vmwareCalls(f,'hvbuild/testfix').length<2;i++){await f.page.waitForTimeout(100);}
   const applied=vmwareCalls(f,'hvbuild/testfix').at(-1).body;assert.equal(applied.hash,'h1');assert.equal(applied.confirm,'HV2');
+  // The live migration test: a running VM role, a plan node, preview, approve, and check 16's result.
+  assert(await f.page.locator('#hbLmPreview').isDisabled()||!(hb.plan.cluster&&hb.plan.cluster.enabled),'no test before the cluster\'s VMs are known');
+  hb.plan.cluster=Object.assign({},hb.plan.cluster,{enabled:true,name:'HVCL01'});hb.checks.clusterVMs=[{name:'APP01',type:'VirtualMachine',state:'Online',owner:'HV1'},{name:'OLD01',type:'VirtualMachine',state:'Offline',owner:'HV1'}];hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbLmVm option').length===1&&!document.querySelector('#hbLmPreview').disabled);
+  assert(await f.page.locator('#hbLmApply').isDisabled(),'nothing runs before a preview');
+  const lmNode=await f.page.locator('#hbLmNode').inputValue();const lmId='lmtest:'+lmNode+'|APP01';
+  await f.page.locator('#hbLmPreview').click();assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,lmId);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  hb.results[lmId]={step:lmId,revision:hb.revision,mode:'preview',approvable:true,changes:1,runs:[{computer:'.',ok:true,output:{changes:['Live migrate APP01 from HV1 to '+lmNode+', then back to HV1, pinging 10.0.10.50'],notes:[],blocks:[]}}]};hb.serial++;
+  await f.page.waitForFunction(()=>!document.querySelector('#hbLmApply').disabled);
+  assert((await f.page.locator('#hbLmStatus').textContent()).includes('Live migrate APP01'),'the preview lists the move');
+  await f.page.locator('#hbLmApply').click();await f.page.locator('#migrateDialog').waitFor({state:'visible'});
+  assert((await f.page.locator('#migrateDialogAlert').textContent()).includes('keeps running'));
+  await f.page.locator('#migrateConfirmInput').fill(hb.plan.name);await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<30&&!vmwareCalls(f,'hvbuild/apply').length;i++){await f.page.waitForTimeout(100);}
+  assert.equal(vmwareCalls(f,'hvbuild/apply').at(-1).body.step,lmId);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  hb.checks.runs[lmId]={key:lmId,step:lmId,phase:'post',revision:hb.revision,at,worst:'warn',counts:{pass:1,warn:1},results:[r({id:'live-migration',number:16,title:'Live migration test',target:'cluster',item:'APP01: HV1 to '+lmNode,status:'pass',expected:'Moves while running',actual:'Moved'}),r({id:'live-migration',number:16,title:'Live migration test',target:'cluster',item:'APP01: '+lmNode+' to HV1',status:'warn',expected:'Moves while running',actual:'Moved; replies stopped for 4.5 s',evidence:['Pinged 10.0.10.50 80 times, 9 without a reply, longest gap 4.5 s.']})]};hb.serial++;
+  await f.page.waitForFunction(id=>!!document.querySelector('#hbLmTest [data-hb-checks="'+id+'"]'),lmId);
+  assert((await f.page.locator('#hbLmTest').textContent()).includes('replies stopped for 4.5 s'));
+  await layoutAt(f,'Build Hyper-V hosts live migration test');
   await f.page.locator('#hbVerifyAll').click();
   assert.deepEqual(vmwareCalls(f,'hvbuild/verify').at(-1).body,{step:'all'});
   await f.page.waitForFunction(()=>document.querySelector('#hbVerifyAll').disabled&&!document.querySelector('#hbVerifyStop').disabled);
