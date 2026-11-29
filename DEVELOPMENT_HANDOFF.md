@@ -1,3 +1,7 @@
+## 3.3.12 published and verified — 2026-11-29
+
+Release v3.3.12, tag target `5abb83d` (#337, after batch #336, merge commit `9212486`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46290775385): published 17:48 UTC, signed, the 3.3.11-to-3.3.12 upgrade passed, run finished 17:59 UTC. EXE 32,083,752 bytes, SHA-256 `4ecb495615b81353219b86be2813ab86b3aeed4398002b729c04b059af6ce791`; the next release's published-upgrade check starts from this file. Linux agent 13,758,464 bytes; 14 assets. Details in `docs/VALIDATION.md`.
+
 ## 3.3.12 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.12 carries #334: the live VMware Utilization tab in Discovery (AGENTS.md rule 93: `vcperf.go`, `vcperf_windows.go`, `/api/vcperf`; property collector and real-time `QueryPerf` counters over the Discovery sign-in, read only; root, datacenter, cluster, host, datastore and VM pages share the Hyper-V tab's page code). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.12; notes in `docs/release-notes/3.3.12.md`; the published-upgrade check starts from the published v3.3.11 executable (32,017,192 bytes, SHA-256 `5cee54fb96c9c08467e40daa96fe57cef674aaceb3c302d92a5f8b4e75391a0e`). The tour was recaptured at 3.3.12 (30 screenshots, a new VMware utilization stop) and the demo rebuilt with an `/api/vcperf` handler. Not field-validated: real vCenter and ESXi counters, a read-only account, large estates, vSAN and vVols.
