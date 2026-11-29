@@ -16,7 +16,7 @@ import (
 func TestDiscoveryReopensTheLastInventoryAndUsesTheRememberedSignIn(t *testing.T) {
 	a := testApp(t)
 	folder := t.TempDir()
-	inventory := &vmInventory{Server: "vc01.example.com", ServerType: "vCenter Server", CollectedAt: time.Now()}
+	inventory := &vmInventory{Schema: 1, Server: "vc01.example.com", ServerType: "vCenter Server", CollectedAt: time.Now()}
 	if _, err := writeVMwareInventoryOutputs(folder, inventory); err != nil {
 		t.Fatal(err)
 	}
