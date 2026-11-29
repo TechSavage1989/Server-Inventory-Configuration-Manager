@@ -408,7 +408,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);await context.close();await new Promise(r=>server.close(r));}};
+ return {hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -438,7 +438,7 @@ const discoveryTools=['server','environment'];
 // radio stretched wider than itself, or one standing far from its own text.
 function apartControls(page){return page.evaluate(()=>{
  const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
- const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.getAttribute('data-cfm-tick')!==null?'[tick '+e.getAttribute('data-cfm-tick')+']':'')+(e.parentElement&&typeof e.parentElement.className==='string'&&e.parentElement.className?' in .'+e.parentElement.className.trim().split(/\s+/)[0]:'');
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.getAttribute('data-cfm-tick')!==null?'[tick '+e.getAttribute('data-cfm-tick')+']':'')+(e.parentElement&&typeof e.parentElement.className==='string'&&e.parentElement.className?' in .'+e.parentElement.className.trim().split(/\s+/)[0]:'');
  for(const i of root.querySelectorAll('input[type=checkbox],input[type=radio]')){
   if(!i.getClientRects().length||getComputedStyle(i).visibility==='hidden'||getComputedStyle(i).opacity==='0'||i.closest('.toggle')){continue;}
   const r=i.getBoundingClientRect();if(r.width>24){bad.push(name(i)+' is '+Math.round(r.width)+' px wide');}
@@ -458,6 +458,23 @@ function apartControls(page){return page.evaluate(()=>{
   const overlapY=Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top);if(overlapY<Math.min(A.height,B.height)*0.5){continue;}
   const gap=B.left-A.right;if(gap>=-1&&gap<4&&!boxes[a].e.contains(boxes[b].e)&&!boxes[b].e.contains(boxes[a].e)){bad.push(name(boxes[a].e)+' touches '+name(boxes[b].e)+' ('+Math.round(gap)+' px)');}
   const overlapX=Math.min(A.right,B.right)-Math.max(A.left,B.left);if(overlapX>2&&overlapY>2&&a<b&&!boxes[a].e.contains(boxes[b].e)&&!boxes[b].e.contains(boxes[a].e)){bad.push(name(boxes[a].e)+' overlaps '+name(boxes[b].e));}
+ }}
+ // Fields side by side in one row line up (2026-11-29, owner: Build
+ // Hyper-V hosts' Management VLAN box sat higher than the boxes beside it
+ // because its label wrapped and its reason sat under it): two inputs or
+ // selects whose own cells sit next to each other in one row start at the
+ // same height, whatever their labels, tags and help text say.
+ const fieldSel='select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color])';
+ const fields=[...root.querySelectorAll(fieldSel)].filter(e=>vis(e)&&!e.closest('.vm-inv-tree,.nw-stepper,.tool-nav,table'));
+ const cellOf=(e,top)=>{let c=e;while(c.parentElement&&c.parentElement!==top){c=c.parentElement;}return c;};
+ const fieldCount=c=>c.matches(fieldSel)?1:c.querySelectorAll(fieldSel).length;
+ for(let a=0;a<fields.length;a++){for(let b=a+1;b<fields.length;b++){
+  const A=fields[a],B=fields[b];let top=A.parentElement;while(top&&!top.contains(B)){top=top.parentElement;}if(!top){continue;}
+  const ca=cellOf(A,top),cb=cellOf(B,top);if(ca===cb||fieldCount(ca)!==1||fieldCount(cb)!==1){continue;}
+  const cs=getComputedStyle(top);if(!/flex|grid/.test(cs.display)||/column/.test(cs.flexDirection)&&/flex/.test(cs.display)){continue;}
+  const ra=ca.getBoundingClientRect(),rb=cb.getBoundingClientRect();if(Math.min(ra.bottom,rb.bottom)-Math.max(ra.top,rb.top)<4){continue;}
+  if(Math.min(ra.right,rb.right)-Math.max(ra.left,rb.left)>2){continue;}
+  const fa=A.getBoundingClientRect(),fb=B.getBoundingClientRect();if(Math.abs(fa.top-fb.top)>2){const lab=e=>{const w=e.closest('label');return w?' ("'+w.textContent.trim().slice(0,40)+'")':'';};bad.push(name(A)+lab(A)+' and '+name(B)+lab(B)+' in '+name(top)+' start '+Math.round(Math.abs(fa.top-fb.top))+' px apart in one row');}
  }}
  // Bordered boxes stacked with no space between them.
  const boxed=e=>{const cs=getComputedStyle(e);return parseFloat(cs.borderTopWidth)>0&&cs.borderTopStyle!=='none'&&parseFloat(cs.borderBottomWidth)>0&&cs.borderBottomStyle!=='none'&&parseFloat(cs.borderLeftWidth)>0;};
@@ -479,6 +496,11 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
+// layoutAt runs apartControls at the three window sizes the owner uses
+// (1024x768, 1366x768 and 1920x1080 less the browser's chrome) and fails on
+// anything apart, touching or out of line; SIMM_SWEEP only lists it.
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const apart=await apartControls(f.page);
+ if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
 // The VMware and Hyper-V inventory: open an item from the tree, and read the tree as 'level label' lines.
@@ -1764,6 +1786,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(vmwareCalls(f,'hvbuild/suggest').length,1);assert.equal(vmwareCalls(f,'hvbuild/save').length,1,'a drafted plan is saved');
   assert.equal(await f.page.locator('#hbName').inputValue(),'Prod');
   assert(await f.page.locator('[data-hb-apply="roles"]').isDisabled(),'nothing can be applied before a preview');
+  await layoutAt(f,'Build Hyper-V hosts new plan');
   await f.page.locator('[data-hb-preview="roles"]').click();assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'roles');
   const hb=f.state.vmware.hvBuild;
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
@@ -1827,6 +1850,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await lm.locator('.hb-tag').textContent(),'Suggested: check it is free');
   assert((await f.page.locator('.hb-card',{hasText:'Add iSCSI adapter'}).locator('select').first().inputValue())==='SLOT 3 Port 1','the port already in the iSCSI subnet is the iSCSI adapter');
   assert((await f.page.locator('#hbSaveStatus').textContent()).includes('Filled in'),'the page says it filled values in');
+  await layoutAt(f,'Build Hyper-V hosts join');
   await f.page.locator(ports+' [data-hb-port="SLOT 1 Port 2"]').uncheck();assert.equal(await f.page.locator(ports+' .hb-tag').textContent(),'Set by you');
   await lm.locator('input').fill('10.0.30.40 255.255.255.0');assert.equal(await lm.locator('.hb-tag').textContent(),'Set by you');
   await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
@@ -1976,6 +2000,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#hbSteps li.current').count(),1);assert.equal(await f.page.locator('#hbSteps li[data-hb-step]').first().getAttribute('class'),'hb-step current','the first step not done is Next');
   await f.page.locator('#hbCheckAll').click();await f.page.waitForTimeout(300);assert.equal(vmwareCalls(f,'hvbuild/checkall').length,1,'Check every step previews them all');
   assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
+  await layoutAt(f,'Build Hyper-V hosts storage');
+  await layoutAt(f,'Build Hyper-V hosts physical adapter');
+  await layoutAt(f,'Build Hyper-V hosts settings');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hyper-V host storage: the move offers Cluster Shared Volumes with free space, refuses one too small, and can make the VM highly available at the cutover',async()=>{const f=await fixture(browser);try{
