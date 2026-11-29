@@ -1295,22 +1295,55 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   Object.assign(f.state.vmware,{server:'hv01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hv01.example.com',serverType:'Hyper-V host'}),inventorySerial:2,
    connections:[{server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:true,vms:4,hosts:3},{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:false,vms:4,hosts:3}]});
   f.vm.other.conn.active=false;
-  const conn=f.page.locator('#vmInvTree li.vm-inv-conn');
-  await conn.waitFor();
-  assert.equal(await conn.locator('.vm-inv-label').textContent(),'vc01.example.com');assert.equal(await conn.locator('.vm-inv-count').textContent(),'vCenter');
+  // Each connection has its own tab with its own counts; the tree holds only
+  // the connection shown.
+  const tabs=f.page.locator('#vmConnTabs .vm-conn-tab');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===2);
+  assert.equal(await tabs.count(),2,'one tab per connection and no Add tab once both kinds are open');
+  assert.deepEqual(await tabs.evaluateAll(l=>l.map(t=>[t.getAttribute('data-conn-server'),t.getAttribute('aria-selected'),t.querySelector('.vm-conn-kind').textContent])),[['vc01.example.com','false','vCenter'],['hv01.example.com','true','Hyper-V']]);
+  assert(/3 hosts · 4 VMs/.test(await tabs.nth(0).locator('.vm-conn-sub').textContent()),'the waiting tab shows its own counts');
+  assert.equal(await f.page.locator('#vmInvTree li.vm-inv-conn').count(),0,'the other connection is no longer an item in the tree');
   assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'hv01.example.com');
-  assert(/Also open: vc01\.example\.com \(vCenter, signed in\)\./.test(await f.page.locator('#vmReadBarText').textContent()),'the read bar names the other connection');
+  assert(!/Also open/.test(await f.page.locator('#vmReadBarText').textContent()),'the tabs name the other connection, not the read bar');
+  // Change or read again opens only the shown connection's read section.
+  await f.page.locator('#vmReadBarToggle').click();
+  assert.equal(await f.page.locator('#vmReadPanels').getAttribute('data-kind'),'hyperv');
+  assert(await f.page.locator('#vmHvRead').isVisible()&&!(await f.page.locator('#vmConnect').isVisible()),'only the Hyper-V read is shown');
+  await f.page.locator('#vmReadBarToggle').click();
   const reads=f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length;
-  await conn.locator('.vm-inv-row').click();
+  await tabs.nth(0).click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='vc01.example.com');
   assert.deepEqual(vmwareCalls(f,'switch').map(c=>c.body),[{server:'vc01.example.com'}]);
   assert.equal(f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length,reads,'switching reads nothing');
-  await f.page.waitForFunction(()=>{const li=document.querySelector('#vmInvTree li.vm-inv-conn');return li&&li.querySelector('.vm-inv-label').textContent==='hv01.example.com';});
-  assert.equal(await conn.locator('.vm-inv-count').textContent(),'Hyper-V');
-  // Keyboard: Enter on the waiting item switches back.
-  await conn.focus();await f.page.keyboard.press('Enter');
+  await f.page.waitForFunction(()=>{const t=document.querySelector('#vmConnTabs [data-conn-server="vc01.example.com"]');return t&&t.getAttribute('aria-selected')==='true';});
+  // Keyboard: arrow to the Hyper-V tab and Enter switches back.
+  await f.page.locator('#vmConnTabs [aria-selected="true"]').focus();await f.page.keyboard.press('ArrowRight');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'hv01.example.com');
+  await f.page.keyboard.press('Enter');
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hv01.example.com');
   assert.equal(vmwareCalls(f,'switch').length,2);
+  await layoutAt(f,'connection tabs');
+ }finally{await f.close();}});
+ await check('Discovery offers an Add tab for the other kind of connection, with only its own read section',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3,ready:2,review:1,blocked:1}]});
+  await f.page.waitForFunction(()=>{const t=document.querySelector('#vmConnTabs [data-conn-server]');return t&&/blocked/.test(t.textContent);});
+  const vc=f.page.locator('#vmConnTabs [data-conn-server="vc01.example.com"]'),add=f.page.locator('#vmConnTabs [data-conn-add="hyperv"]');
+  assert.equal(await vc.getAttribute('aria-selected'),'true');
+  assert.equal(await vc.locator('.vm-conn-sub').textContent(),'3 hosts · 4 VMs · 2 ready · 1 review · 1 blocked');
+  assert.equal(await add.locator('.vm-conn-name').textContent(),'Add a Hyper-V host');
+  await add.click();
+  assert.equal(await add.getAttribute('aria-selected'),'true');
+  assert.equal(await f.page.locator('#vmReadPanels').getAttribute('data-kind'),'hyperv');
+  assert(await f.page.locator('#vmHvRead').isVisible(),'the Hyper-V read is shown');
+  assert(!(await f.page.locator('#vmConnect').isVisible()),'the vCenter read is not');
+  assert.equal(await f.page.locator('#vmHvTitle').textContent(),'Read a Hyper-V host');
+  assert(await f.page.locator('#vmReadBar').isHidden(),'the read bar of vc01 is out of the way while adding');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.id),'vmHvHost');
+  // Back to the vCenter tab closes the Hyper-V section again without a switch.
+  await vc.click();
+  assert(await f.page.locator('#vmReadPanels').isHidden());assert.equal(vmwareCalls(f,'switch').length,0);
+  await layoutAt(f,'connection tabs with an Add tab');
  }finally{await f.close();}});
  await check('VM console: opens from a VM page in the app\'s own window, sends keys, special keys, sticky modifiers, paste as typing and files, shows the VM clipboard, and asks to sign in when the session is missing',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await openVm(f,'vm-app01');

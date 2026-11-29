@@ -240,6 +240,14 @@ type vmConnectionState struct {
 	VMs         int    `json:"vms"`
 	Hosts       int    `json:"hosts"`
 	CollectedAt string `json:"collectedAt"`
+	// Target and the readiness counts give each connection's tab its own
+	// summary (Discovery's connection tabs), counted for its own plan's
+	// target with acknowledged review items as ready, as the page counts.
+	Target  string `json:"target"`
+	Ready   int    `json:"ready"`
+	Review  int    `json:"review"`
+	Blocked int    `json:"blocked"`
+	Skip    int    `json:"skip"`
 }
 
 func vmConnStateOf(c vmConnection, active bool) vmConnectionState {
@@ -250,8 +258,49 @@ func vmConnStateOf(c vmConnection, active bool) vmConnectionState {
 		if !c.inventory.CollectedAt.IsZero() {
 			state.CollectedAt = c.inventory.CollectedAt.UTC().Format("2006-01-02T15:04:05Z")
 		}
+		vmConnCountReadiness(&state, c.inventory, c.plan)
 	}
 	return state
+}
+
+// vmConnCountReadiness counts a connection's VMs by readiness for its plan's
+// target (Hyper-V when it has no plan).
+func vmConnCountReadiness(state *vmConnectionState, inv *vmInventory, plan *vmPlan) {
+	target, acks := vmTargetHyperV, map[string]vmPlanVM{}
+	if plan != nil {
+		if plan.Target != "" {
+			target = plan.Target
+		}
+		for _, item := range plan.VMs {
+			acks[item.ID] = item
+		}
+	}
+	state.Target = target
+	for i := range inv.VMs {
+		vm := &inv.VMs[i]
+		status := vmStatusReview
+		for j := range vm.Readiness {
+			r := &vm.Readiness[j]
+			if r.Target != target {
+				continue
+			}
+			status = r.Status
+			if item, ok := acks[vm.ID]; ok && vmAcknowledgedReady(r, item) {
+				status = vmStatusReady
+			}
+			break
+		}
+		switch status {
+		case vmStatusReady:
+			state.Ready++
+		case vmStatusBlocked:
+			state.Blocked++
+		case vmStatusSkip:
+			state.Skip++
+		default:
+			state.Review++
+		}
+	}
 }
 
 // connections lists the open connections for the page, the active first.
