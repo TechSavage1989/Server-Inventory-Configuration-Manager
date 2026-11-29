@@ -131,7 +131,7 @@ func TestHVBuildJoinsAnExistingClusterAndMatchesItsSetup(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(ids, ",") != "localtools,roles,restart,network,storage,validate,cluster,hostsettings" {
+	if strings.Join(ids, ",") != "localtools,roles,restart,network,storage,compare,validate,svmcerts,cluster,hostsettings" {
 		t.Fatalf("steps = %v", ids)
 	}
 	cluster, _ := hvBuildScript(checked, "cluster", "")

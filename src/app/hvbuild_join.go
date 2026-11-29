@@ -160,6 +160,13 @@ type hvBuildTemplate struct {
 	// address themselves (3.3.9 and later): live migration and cluster
 	// traffic often use one, with no host adapter on a switch.
 	PhysicalNICs []hvBuildTemplatePhysical `json:"physicalNics"`
+	// AdapterSettings are every physical adapter's jumbo frame, MTU, DHCP
+	// and VLAN settings (3.3.15 and later).
+	AdapterSettings []hvBuildAdapterSetting `json:"adapterSettings"`
+	// ShieldedCerts and VTPMVMs are the host's Shielded VM local
+	// certificates and its VMs with a virtual TPM (3.3.15 and later).
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs"`
 }
 
 // hvBuildTemplatePhysical is one physical adapter of an existing host that
@@ -248,6 +255,18 @@ type hvBuildExisting struct {
 	// LoadBalance is the read node's MPIO default policy ("None" when
 	// Windows' default is in place).
 	LoadBalance string `json:"loadBalance,omitempty"`
+	// ManagementVLANs is the VLAN of the read node's management host
+	// adapter per switch ("" untagged), as Get-VMNetworkAdapterVlan
+	// -ManagementOS shows it, so new nodes are tagged the same way.
+	ManagementVLANs map[string]string `json:"managementVlans,omitempty"`
+	// AdapterSettings are the read node's physical adapters with their jumbo
+	// frame, MTU, DHCP and VLAN settings, which new nodes match by name.
+	AdapterSettings []hvBuildAdapterSetting `json:"adapterSettings,omitempty"`
+	// ShieldedCerts and VTPMVMs are the read node's Shielded VM local
+	// certificates and VMs with a virtual TPM, so the page can warn when a
+	// new node lacks them.
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts,omitempty"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs,omitempty"`
 }
 
 // hvBuildExistingAdapter is a physical adapter of the existing node: Role
@@ -933,6 +952,20 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 	}
 	existing.Initiator = storage.Initiator
 	existing.LoadBalance = storage.LoadBalance
+	existing.ManagementVLANs = map[string]string{}
+	for _, nic := range t.HostNICs {
+		if !nic.Gateway {
+			continue
+		}
+		for _, sw := range plan.Switches {
+			if strings.EqualFold(sw.Name, nic.Switch) && sw.ManagementOS {
+				vlan, err := hvBuildCheckVLAN(nic.VLAN, nic.Name)
+				if err == nil {
+					existing.ManagementVLANs[sw.Name] = vlan
+				}
+			}
+		}
+	}
 	for _, sw := range t.Switches {
 		for index, name := range sw.Adapters {
 			if !hvBuildAdapterPattern.MatchString(name) || len(existing.Adapters) >= 64 {
@@ -954,6 +987,13 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		if hvBuildAdapterPattern.MatchString(adapter.Adapter) && len(existing.Adapters) < 64 {
 			ip, _ := hvBuildCheckIPv4CIDR(adapter.IP)
 			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: adapter.Adapter, Role: "iscsi", IP: ip})
+		}
+	}
+	existing.AdapterSettings = hvBuildCleanAdapterSettings(t.AdapterSettings)
+	existing.ShieldedCerts, existing.VTPMVMs = hvBuildCleanShieldedCerts(t.ShieldedCerts), hvBuildCleanNames(t.VTPMVMs, 200)
+	for _, unused := range hvBuildUnusedAdapters(existing.AdapterSettings, existing.Adapters) {
+		if len(existing.Adapters) < 64 {
+			existing.Adapters = append(existing.Adapters, unused)
 		}
 	}
 	plan.Existing = existing

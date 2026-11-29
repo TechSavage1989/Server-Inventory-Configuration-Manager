@@ -38,6 +38,9 @@ type hvBuildAdapterFacts struct {
 	MAC         string    `json:"mac"`
 	SpeedBits   uint64    `json:"speedBits"`
 	IPs         hvStrings `json:"ips"`
+	APIPA       hvStrings `json:"apipa"`
+	DHCP        bool      `json:"dhcp"`
+	DHCPServer  string    `json:"dhcpServer"`
 	SwitchBound bool      `json:"switchBound"`
 	Gateway     bool      `json:"gateway"`
 	VlanID      int       `json:"vlanId"`
@@ -101,7 +104,10 @@ type hvBuildNodeFacts struct {
 	WWPNs             hvStrings            `json:"wwpns"`
 	Portals           hvStrings            `json:"portals"`
 	Cluster           string               `json:"cluster"`
-	Warnings          hvStrings            `json:"warnings"`
+	// ShieldedCerts and VTPMVMs: rule 43, Shielded VM local certificates.
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs"`
+	Warnings      hvStrings             `json:"warnings"`
 }
 
 // noteISCSI fills in what the read iSCSI facts mean and adds a warning
@@ -142,6 +148,7 @@ type hvBuildOutput struct {
 	Changes  hvStrings `json:"changes"`
 	Notes    hvStrings `json:"notes"`
 	Blocks   hvStrings `json:"blocks"`
+	Met      hvStrings `json:"met"`
 	Applied  hvStrings `json:"applied"`
 	// Skipped lists the changes not run because an earlier one failed.
 	Skipped  hvStrings `json:"skipped"`
@@ -163,9 +170,10 @@ type hvBuildRun struct {
 	Error     string         `json:"error"`
 	Output    *hvBuildOutput `json:"output"`
 	Restarted bool           `json:"restarted"`
-	// BootTime is the node's new boot time, read over WinRM after a restart.
-	BootTime string `json:"bootTime,omitempty"`
-	Skipped  bool   `json:"skipped"`
+	BootTime  string         `json:"bootTime,omitempty"`
+	Skipped   bool           `json:"skipped"`
+	// Verify is the reconnection check after the network step.
+	Verify *hvBuildVerifyResult `json:"verify,omitempty"`
 }
 
 type hvBuildStepResult struct {
@@ -182,15 +190,23 @@ type hvBuildStepResult struct {
 	Failed            bool   `json:"failed"`
 	ReportPath        string `json:"reportPath"`
 	StorageReportPath string `json:"storageReportPath,omitempty"`
+	// Live is the per-change progress of an apply, with the step's log.
+	Live *hvBuildLive `json:"live,omitempty"`
+	// Auto says the application previewed this step by itself after an
+	// earlier step was applied.
+	Auto bool `json:"auto,omitempty"`
 	// Approved holds the change hash of each computer from the preview.
 	Approved map[string]string `json:"-"`
 }
 
 type hvBuildRuntime struct {
-	plan          *hvBuildPlan
-	user          string
-	password      string
-	cloudKey      string
+	plan     *hvBuildPlan
+	user     string
+	password string
+	cloudKey string
+	// certKey is the backup password of the Shielded VM local
+	// certificates step, in memory only.
+	certKey       string
 	facts         *hvBuildFacts
 	existing      *hvBuildExistingRead
 	results       map[string]*hvBuildStepResult
@@ -202,6 +218,14 @@ type hvBuildRuntime struct {
 	report        string
 	storageReport string
 	serial        uint64
+	// live is the apply running now; liveComputer the computer whose
+	// engine output runHVBuild reads.
+	live         *hvBuildLive
+	liveComputer string
+	liveSerial   uint64
+	// ambiguous lists read nodes whose adapters match more than one saved
+	// ESXi layout, for the operator to choose.
+	ambiguous map[string][]hvBuildLayoutMatch
 }
 
 type hvBuildStateResponse struct {
@@ -213,6 +237,7 @@ type hvBuildStateResponse struct {
 	Results  map[string]*hvBuildStepResult `json:"results"`
 	User     string                        `json:"user"`
 	HasKey   bool                          `json:"hasCloudKey"`
+	HasCert  bool                          `json:"hasCertKey"`
 	Saved    []string                      `json:"saved"`
 	Plans    []hvBuildSavedPlan            `json:"savedPlans"`
 	Message  string                        `json:"message"`
@@ -221,6 +246,12 @@ type hvBuildStateResponse struct {
 	Report   string                        `json:"report"`
 	Serial   uint64                        `json:"serial"`
 	Here     string                        `json:"here"`
+	// Live is the apply running now (per-change progress); LiveSerial
+	// changes with each progress line.
+	Live        *hvBuildLive                    `json:"live,omitempty"`
+	LiveSerial  uint64                          `json:"liveSerial"`
+	SourceHosts []hvBuildSourceHost             `json:"sourceHosts"`
+	Ambiguous   map[string][]hvBuildLayoutMatch `json:"ambiguous,omitempty"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -233,11 +264,14 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	if r.saved == nil {
 		a.hvBuildRefreshSavedLocked()
 	}
-	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
+	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", HasCert: r.certKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
 	response.Here, _ = os.Hostname()
+	response.Live, response.LiveSerial, response.Ambiguous = r.live, r.liveSerial, r.ambiguous
+	response.SourceHosts = []hvBuildSourceHost{}
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
 		response.Steps = hvBuildSteps(*r.plan)
+		response.SourceHosts = hvBuildReplaceableHosts(*r.plan, a.vmware.inventoryFor(r.plan.Source))
 	}
 	if response.Results == nil {
 		response.Results = map[string]*hvBuildStepResult{}
@@ -379,6 +413,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildCheckAll(response, request)
 	case "networkmap":
 		a.handleHVBuildNetworkMap(response, request)
+	case "layout":
+		a.handleHVBuildLayout(response, request)
 	default:
 		hvBuildFail(response, http.StatusNotFound, "Not found.")
 	}
@@ -394,7 +430,7 @@ func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, reques
 	}
 	a.mu.Lock()
 	planPointer := a.hvBuild.plan
-	user, password, cloudKey := a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey
+	user, password, keys := a.hvBuild.user, a.hvBuild.password, hvBuildKeys{cloud: a.hvBuild.cloudKey, cert: a.hvBuild.certKey}
 	a.mu.Unlock()
 	if planPointer == nil {
 		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
@@ -459,7 +495,7 @@ func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, reques
 			a.mu.Lock()
 			a.vmware.message = "Checking " + item.step.Title + ". Nothing is changed."
 			a.mu.Unlock()
-			result, _ := a.hvBuildRunStep(ctx, item.step, revision, item.computers, item.bodies, false, nil, user, password, cloudKey)
+			result, _ := a.hvBuildRunStep(ctx, item.step, revision, item.computers, item.bodies, false, nil, user, password, keys)
 			hvBuildSummarize(result)
 			switch {
 			case result.Failed || !result.Approvable && result.Changes > 0:
@@ -569,6 +605,11 @@ func (a *application) handleHVBuildSave(response http.ResponseWriter, request *h
 		return
 	}
 	a.mu.Lock()
+	// Every save keeps a fresh copy of each ESXi host's network layout the
+	// open inventory still has, so it survives the host leaving vCenter.
+	if inventory := a.vmware.inventoryFor(plan.Source); inventory != nil {
+		plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, hvBuildLayoutsFromInventory(inventory, plan.SourceCluster))
+	}
 	if a.vmwareBusyLocked() {
 		busyText := a.vmwareBusyTextLocked()
 		a.mu.Unlock()
@@ -635,13 +676,15 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		User     string `json:"user"`
 		Password string `json:"password"`
 		CloudKey string `json:"cloudKey"`
+		CertKey  string `json:"certKey"`
 		Forget   bool   `json:"forget"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
 	}
 	user, password, key := strings.TrimSpace(input.User), input.Password, strings.TrimSpace(input.CloudKey)
-	input.Password, input.CloudKey = "", ""
+	certKey := input.CertKey
+	input.Password, input.CloudKey, input.CertKey = "", "", ""
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.vmwareBusyLocked() {
@@ -649,7 +692,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		return
 	}
 	if input.Forget {
-		a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey = "", "", ""
+		a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey, a.hvBuild.certKey = "", "", "", ""
 		a.hvBuild.serial++
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 		return
@@ -667,7 +710,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 			return
 		}
 		a.hvBuild.user, a.hvBuild.password = user, password
-	} else if input.User == "" && password == "" && key == "" {
+	} else if input.User == "" && password == "" && key == "" && certKey == "" {
 		a.hvBuild.user, a.hvBuild.password = "", ""
 	}
 	if key != "" {
@@ -677,6 +720,13 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		}
 		a.hvBuild.cloudKey = key
 	}
+	if certKey != "" {
+		if len(certKey) < 8 || len(certKey) > 256 || strings.ContainsAny(certKey, "\x00\r\n") {
+			hvBuildFail(response, http.StatusBadRequest, "The backup password must be 8 to 256 characters on one line.")
+			return
+		}
+		a.hvBuild.certKey = certKey
+	}
 	a.hvBuild.serial++
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }
@@ -684,7 +734,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 // runHVBuild runs Build-HyperVHost.ps1 with the RemoteSigned execution
 // policy for this process only (the released script is signed), never
 // Bypass; runEngineProcess gives the process no window.
-func (a *application) runHVBuild(ctx context.Context, mode string, computers []string, stepBody string, approved map[string]string, apply, restart bool, user, password, cloudKey string, into interface{}) error {
+func (a *application) runHVBuild(ctx context.Context, mode string, computers []string, stepBody string, approved map[string]string, apply, restart bool, user, password string, secrets map[string]string, into interface{}) error {
 	runtimeRoot := filepath.Join(a.update.appDataRoot, "Runtime")
 	if err := os.MkdirAll(runtimeRoot, 0700); err != nil {
 		return err
@@ -721,21 +771,33 @@ func (a *application) runHVBuild(ctx context.Context, mode string, computers []s
 	if restart {
 		arguments = append(arguments, "-RestartAfter")
 	}
-	if user != "" || cloudKey != "" {
+	if user != "" || len(secrets) > 0 {
 		arguments = append(arguments, "-CredentialFromInput")
 	}
 	command := exec.CommandContext(ctx, a.powerShellPath, arguments...)
-	if user != "" || cloudKey != "" {
+	if user != "" || len(secrets) > 0 {
 		payload := map[string]any{"user": user, "password": password}
-		if cloudKey != "" {
-			payload["secrets"] = map[string]string{"cloudKey": cloudKey}
+		if len(secrets) > 0 {
+			payload["secrets"] = secrets
 		}
 		line, _ := json.Marshal(payload)
 		command.Stdin = bytes.NewReader(append(line, '\n'))
 	}
 	waitErr := a.runEngineProcess(command, func(line string) {
 		a.mu.Lock()
-		a.appendVMwareLogLocked(line)
+		if live := a.hvBuild.live; live != nil && a.hvBuild.liveComputer != "" {
+			text, progress := live.Line(a.hvBuild.liveComputer, line, time.Now())
+			if progress {
+				a.hvBuild.liveSerial++
+			}
+			for _, part := range strings.Split(text, "\n") {
+				if strings.TrimSpace(part) != "" {
+					a.appendVMwareLogLocked(part)
+				}
+			}
+		} else if !strings.HasPrefix(strings.TrimSpace(line), hvBuildLivePrefix) {
+			a.appendVMwareLogLocked(line)
+		}
 		a.mu.Unlock()
 	}, func(*exec.Cmd) {})
 	if ctx.Err() != nil {
@@ -794,7 +856,7 @@ func (a *application) handleHVBuildRead(response http.ResponseWriter, request *h
 	go func() {
 		defer cancel()
 		facts := &hvBuildFacts{}
-		err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, "", facts)
+		err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, nil, facts)
 		message := ""
 		a.mu.Lock()
 		if err == nil {
@@ -820,6 +882,12 @@ func (a *application) handleHVBuildRead(response http.ResponseWriter, request *h
 				message = "Read " + strings.Join(computers, ", ") + "."
 				a.hvBuild.message, a.hvBuild.failed = message, false
 			}
+			a.mu.Unlock()
+			if text := a.hvBuildAttachRead(facts); text != "" {
+				message += " " + text
+			}
+			a.mu.Lock()
+			a.hvBuild.message = message
 		} else {
 			if errors.Is(err, context.Canceled) {
 				err = errors.New("Stopped. Nothing was changed.")
@@ -895,7 +963,7 @@ func (a *application) handleHVBuildReadExisting(response http.ResponseWriter, re
 			Cluster      *hvBuildClusterFacts `json:"cluster"`
 			ClusterError string               `json:"clusterError"`
 		}
-		err := a.runHVBuild(ctx, "ReadExisting", names[:1], "", nil, false, false, user, password, "", &answer)
+		err := a.runHVBuild(ctx, "ReadExisting", names[:1], "", nil, false, false, user, password, nil, &answer)
 		message := ""
 		a.mu.Lock()
 		switch {
@@ -987,7 +1055,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 	}
 	a.mu.Lock()
 	planPointer := a.hvBuild.plan
-	user, password, cloudKey := a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey
+	user, password, keys := a.hvBuild.user, a.hvBuild.password, hvBuildKeys{cloud: a.hvBuild.cloudKey, cert: a.hvBuild.certKey}
 	var previous *hvBuildStepResult
 	if a.hvBuild.results != nil {
 		previous = a.hvBuild.results[input.Step]
@@ -1077,9 +1145,35 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 	a.vmware.message = action + " " + step.Title + "."
 	a.mu.Unlock()
 	a.vmwareLog("%s %s on %s.", action, step.Title, hvBuildWhereText(computers))
+	if apply {
+		changes, labels := map[string][]string{}, map[string]string{}
+		for _, run := range previous.Runs {
+			if run.Output != nil {
+				changes[run.Computer] = run.Output.Changes
+			}
+		}
+		for index, node := range plan.Nodes {
+			labels[node.Name] = hvBuildNodeLabel(node, index)
+		}
+		labels[hvBuildHere] = "this computer"
+		a.mu.Lock()
+		a.hvBuild.live = newHVBuildLive(step, computers, changes, labels, time.Now())
+		a.hvBuild.liveSerial++
+		a.mu.Unlock()
+	}
 	go func() {
 		defer cancel()
-		result, runErr := a.hvBuildRunStep(ctx, step, revision, computers, bodies, apply, approved, user, password, cloudKey)
+		result, runErr := a.hvBuildRunStep(ctx, step, revision, computers, bodies, apply, approved, user, password, keys)
+		if apply {
+			a.mu.Lock()
+			if live := a.hvBuild.live; live != nil {
+				live.Ended = time.Now()
+				result.Live = live
+			}
+			a.hvBuild.live, a.hvBuild.liveComputer = nil, ""
+			a.hvBuild.liveSerial++
+			a.mu.Unlock()
+		}
 		hvBuildSummarize(result)
 		message := hvBuildResultMessage(step, result)
 		if errors.Is(runErr, context.Canceled) {
@@ -1088,6 +1182,11 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if apply && step.ID == "validate" {
 			for _, run := range result.Runs {
 				if run.Output != nil && run.Output.Report != "" {
+					if data, err := os.ReadFile(run.Output.Report); err == nil {
+						if explained := hvBuildExplainValidation(string(data)); len(explained) > 0 {
+							run.Output.Warnings = append(hvBuildKeepSpecificWarnings(run.Output.Warnings), explained...)
+						}
+					}
 					if copied, err := a.hvBuildKeepReport(plan, run.Output.Report, "Cluster-Validation-"); err == nil {
 						result.ReportPath = copied
 					} else {
@@ -1126,6 +1225,13 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 				message += " Read " + strings.Join(restarted, ", ") + " again after the restart."
 			}
 		}
+		// The network step moved a management address: wait for each node
+		// to answer again and check its address, gateway, DNS and cluster.
+		if apply && step.ID == "network" && hvBuildManagementMoves(plan) && !errors.Is(runErr, context.Canceled) {
+			if text := a.hvBuildVerifyAfterNetwork(ctx, plan, result, user, password); text != "" {
+				message += " " + text
+			}
+		}
 		a.mu.Lock()
 		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
 			if a.hvBuild.results == nil {
@@ -1143,16 +1249,135 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		}
 		a.mu.Unlock()
 		a.vmwareLog("%s", message)
+		// After an apply, the step and the step after it are previewed again
+		// by themselves (changing nothing), so "Waits for step N" and the
+		// next step's changes are current without a click.
+		if apply && !result.Failed && runErr == nil {
+			a.hvBuildFollowUp(ctx, plan, revision, step, user, password, keys)
+		}
 		a.finishVMwareAction(idle, message)
 	}()
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+}
+
+// hvBuildFollowUp previews the applied step and the next step of the plan
+// again, quietly, and keeps their results. It only previews.
+func (a *application) hvBuildFollowUp(ctx context.Context, plan hvBuildPlan, revision string, applied hvBuildStepInfo, user, password string, keys hvBuildKeys) {
+	steps := hvBuildSteps(plan)
+	targets := []hvBuildStepInfo{}
+	for index, step := range steps {
+		if step.ID == applied.ID {
+			targets = append(targets, step)
+			if index+1 < len(steps) {
+				targets = append(targets, steps[index+1])
+			}
+		}
+	}
+	if hvBuildISCSIStepNode(applied.ID)+hvBuildISCSIDedupeNode(applied.ID) != "" {
+		// The per-node iSCSI service step: the storage step is next.
+		for _, step := range steps {
+			if step.ID == "storage" {
+				targets = append(targets, step)
+			}
+		}
+	}
+	for _, step := range targets {
+		if ctx.Err() != nil || step.Missing != "" {
+			continue
+		}
+		computers := hvBuildStepComputers(plan, step)
+		bodies := map[string]string{}
+		ok := true
+		for _, computer := range computers {
+			body, err := hvBuildScript(plan, step.ID, computer)
+			if err != nil {
+				ok = false
+				break
+			}
+			bodies[computer] = body
+		}
+		if !ok {
+			continue
+		}
+		a.mu.Lock()
+		a.vmware.message = "Checking " + step.Title + " again. Nothing is changed."
+		a.mu.Unlock()
+		result, err := a.hvBuildRunStep(ctx, step, revision, computers, bodies, false, nil, user, password, keys)
+		if err != nil && errors.Is(err, context.Canceled) {
+			return
+		}
+		hvBuildSummarize(result)
+		result.Auto = true
+		a.mu.Lock()
+		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
+			if a.hvBuild.results == nil {
+				a.hvBuild.results = map[string]*hvBuildStepResult{}
+			}
+			a.hvBuild.results[step.ID] = result
+			a.hvBuild.serial++
+		}
+		a.mu.Unlock()
+	}
+}
+
+// hvBuildVerifyAfterNetwork waits for each node of the network step whose
+// management address moved to answer over WinRM again and checks it from
+// the node. It changes nothing; the results go on the step's runs.
+func (a *application) hvBuildVerifyAfterNetwork(ctx context.Context, plan hvBuildPlan, result *hvBuildStepResult, user, password string) string {
+	a.mu.Lock()
+	facts := a.hvBuild.facts
+	a.mu.Unlock()
+	cluster := []string{}
+	if plan.Cluster.Join {
+		cluster = plan.Cluster.Addresses
+	}
+	texts := []string{}
+	for index := range result.Runs {
+		run := &result.Runs[index]
+		if run.Skipped || run.Computer == hvBuildHere {
+			continue
+		}
+		applied := run.Output != nil && len(run.Output.Applied) > 0
+		if !applied && run.Error == "" {
+			continue
+		}
+		node, found := hvBuildNodeByName(plan, run.Computer)
+		if !found {
+			continue
+		}
+		address := ""
+		if facts != nil {
+			for name, read := range facts.Nodes {
+				if read.Facts != nil && strings.EqualFold(name, run.Computer) {
+					address = hvBuildFactsManagementIP(read.Facts)
+				}
+			}
+		}
+		a.mu.Lock()
+		a.vmware.message = "Waiting for " + run.Computer + " to answer over WinRM after its management address moved."
+		a.mu.Unlock()
+		verify := &hvBuildVerifyResult{Computer: run.Computer}
+		if err := a.runHVBuildVerify(ctx, run.Computer, address, cluster, user, password, verify); err != nil {
+			verify.Checks = append(verify.Checks, hvBuildVerifyCheck{Name: "session", Detail: "the check could not run: " + err.Error()})
+			verify.Reachable = verify.Reachable || false
+		}
+		hvBuildVerifyAdvice(verify, plan, node)
+		run.Verify = verify
+		if verify.OK {
+			texts = append(texts, hvBuildNodeLabel(node, 0)+" answers again with its address, gateway, DNS"+map[bool]string{true: " and the cluster's address", false: ""}[len(cluster) > 0]+" working.")
+		} else {
+			result.Failed = true
+			texts = append(texts, verify.Advice)
+		}
+	}
+	return strings.Join(texts, " ")
 }
 
 // hvBuildRereadNode reads the given nodes again and puts their facts into
 // the last read, keeping the other nodes' facts. It changes nothing.
 func (a *application) hvBuildRereadNode(ctx context.Context, computers []string, user, password string) string {
 	facts := &hvBuildFacts{}
-	if err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, "", facts); err != nil {
+	if err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, nil, facts); err != nil {
 		return "Reading " + strings.Join(computers, ", ") + " again failed: " + err.Error() + " Use Read nodes."
 	}
 	text := []string{}
@@ -1186,17 +1411,42 @@ func (a *application) hvBuildRereadNode(ctx context.Context, computers []string,
 
 // hvBuildRunStep runs one step's script on each computer in turn: a preview
 // on every computer, an apply stopping at the first failure.
-func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, revision string, computers []string, bodies map[string]string, apply bool, approved map[string]string, user, password, cloudKey string) (*hvBuildStepResult, error) {
+func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, revision string, computers []string, bodies map[string]string, apply bool, approved map[string]string, user, password string, keys hvBuildKeys) (*hvBuildStepResult, error) {
 	result := &hvBuildStepResult{Step: step.ID, Revision: revision, Mode: "preview", At: time.Now(), Runs: []hvBuildRun{}}
 	if apply {
 		result.Mode = "apply"
 	}
 	stopped := false
 	var runErr error
+	live := func(do func(l *hvBuildLive)) {
+		if !apply {
+			return
+		}
+		a.mu.Lock()
+		if a.hvBuild.live != nil {
+			do(a.hvBuild.live)
+			a.hvBuild.liveSerial++
+		}
+		a.mu.Unlock()
+	}
 	for _, computer := range computers {
 		if stopped {
 			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Skipped: true})
+			live(func(l *hvBuildLive) {
+				l.Finish(computer, "skipped", "Not run: an earlier computer stopped the step.", time.Now())
+			})
 			continue
+		}
+		live(func(l *hvBuildLive) {
+			l.Begin(computer)
+			if step.Where == hvWhereRestart {
+				l.Phase(computer, "restart", "After its change it restarts; the application waits for it over WinRM and counts it done only once its boot time is new (up to 30 minutes).")
+			}
+		})
+		if apply {
+			a.mu.Lock()
+			a.hvBuild.liveComputer = computer
+			a.mu.Unlock()
 		}
 		var answer struct {
 			Runs []hvBuildRun `json:"runs"`
@@ -1213,19 +1463,25 @@ func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, 
 		if apply {
 			approvedOne = map[string]string{key: approved[key]}
 		}
-		runUser, runPassword, runKey := user, password, ""
+		runUser, runPassword := user, password
+		var runKeys map[string]string
 		if computer == hvBuildHere {
 			// Cluster steps run here with the signed-in account; only
-			// the cloud witness key reaches them.
+			// the cloud witness key and the certificate backup password
+			// reach them, each only its own step.
 			runUser, runPassword = "", ""
-			if step.ID == "quorum" {
-				runKey = cloudKey
+			if step.ID == "quorum" && keys.cloud != "" {
+				runKeys = map[string]string{"cloudKey": keys.cloud}
+			}
+			if step.ID == "svmcerts" && keys.cert != "" {
+				runKeys = map[string]string{"certKey": keys.cert}
 			}
 		}
-		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKey, &answer)
+		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
 		if err != nil {
 			runErr = err
 			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
+			live(func(l *hvBuildLive) { l.Finish(computer, "failed", hvRemoteFriendlyError(err.Error()), time.Now()) })
 			stopped = true
 			continue
 		}
@@ -1235,9 +1491,25 @@ func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, 
 				run.Error = hvRemoteFriendlyError(run.Error)
 			}
 			result.Runs = append(result.Runs, run)
-			if !run.OK || run.Error != "" || (run.Output != nil && (run.Output.Error != "" || run.Output.Refused != "")) {
+			failed := !run.OK || run.Error != "" || (run.Output != nil && (run.Output.Error != "" || run.Output.Refused != ""))
+			if failed {
 				stopped = apply
 			}
+			state, note := "done", ""
+			if failed {
+				state = "failed"
+				switch {
+				case run.Error != "":
+					note = run.Error
+				case run.Output != nil && run.Output.Refused != "":
+					note = run.Output.Refused
+				case run.Output != nil:
+					note = run.Output.Error
+				}
+			} else if run.Restarted {
+				note = "Restarted and answering over WinRM again."
+			}
+			live(func(l *hvBuildLive) { l.Finish(computer, state, note, time.Now()) })
 		}
 	}
 	return result, runErr
@@ -1444,4 +1716,160 @@ func hvBuildCheckAllMessage(total, done, changes, blocked, skipped int, first st
 		text += " Every step is done."
 	}
 	return text
+}
+
+// runHVBuildVerify runs the engine's Verify mode for one node: it waits up
+// to five minutes for WinRM and checks from the node. It changes nothing.
+func (a *application) runHVBuildVerify(ctx context.Context, computer, address string, cluster []string, user, password string, into *hvBuildVerifyResult) error {
+	want, _ := json.Marshal(map[string]any{"address": address, "cluster": cluster, "minutes": 5})
+	return a.runHVBuild(ctx, "Verify", []string{computer}, string(want), nil, false, false, user, password, nil, into)
+}
+
+// hvBuildFactsManagementIP is the read node's management address: the one
+// on the adapter or host adapter that holds the default route.
+func hvBuildFactsManagementIP(facts *hvBuildNodeFacts) string {
+	for _, nic := range facts.HostNICs {
+		if nic.Gateway && len(nic.IPs) > 0 {
+			return strings.SplitN(nic.IPs[0], "/", 2)[0]
+		}
+	}
+	for _, adapter := range facts.Adapters {
+		if adapter.Gateway && len(adapter.IPs) > 0 {
+			return strings.SplitN(adapter.IPs[0], "/", 2)[0]
+		}
+	}
+	return ""
+}
+
+// hvBuildAttachRead matches each read node to the ESXi host it was rebuilt
+// from (saved layouts by MAC address, then management address; earlier
+// discovery reads in the History folders when the plan has none), labels
+// it with its Windows name and saves the plan. It only changes the plan.
+func (a *application) hvBuildAttachRead(facts *hvBuildFacts) string {
+	a.mu.Lock()
+	if a.hvBuild.plan == nil || facts == nil {
+		a.mu.Unlock()
+		return ""
+	}
+	plan := *a.hvBuild.plan
+	plan.Nodes = append([]hvBuildNode{}, plan.Nodes...)
+	folders := []string{a.vmware.outputFolder}
+	if a.vmware.other != nil {
+		folders = append(folders, a.vmware.other.outputFolder)
+	}
+	root := a.defaultOutputRoot
+	a.mu.Unlock()
+	if strings.TrimSpace(root) == "" {
+		root = defaultOutputRoot()
+	}
+	if plan.Source != "" {
+		folders = append(folders, filepath.Join(root, "VMware_"+safeName(plan.Source)))
+	}
+	reads := map[string]hvBuildReadIdentity{}
+	unmatched := []hvBuildReadIdentity{}
+	for name, node := range facts.Nodes {
+		if node.Facts == nil {
+			continue
+		}
+		identity := hvBuildReadIdentity{Computer: node.Facts.Computer}
+		for _, adapter := range node.Facts.Adapters {
+			if adapter.MAC != "" {
+				identity.MACs = append(identity.MACs, adapter.MAC)
+			}
+			for _, ip := range adapter.IPs {
+				identity.IPs = append(identity.IPs, strings.SplitN(ip, "/", 2)[0])
+			}
+		}
+		for _, nic := range node.Facts.HostNICs {
+			for _, ip := range nic.IPs {
+				identity.IPs = append(identity.IPs, strings.SplitN(ip, "/", 2)[0])
+			}
+		}
+		reads[name] = identity
+		if len(hvBuildMatchLayouts(plan.Layouts, identity)) == 0 {
+			unmatched = append(unmatched, identity)
+		}
+	}
+	if len(unmatched) > 0 {
+		// Layouts saved by earlier discovery reads, for hosts removed from
+		// vCenter before the plan kept them.
+		if found := hvBuildLayoutsFromHistory(folders, unmatched, plan.Layouts); len(found) > 0 {
+			plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, found)
+		}
+	}
+	notes, ambiguous := hvBuildAttachReads(&plan, reads)
+	checked, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		return ""
+	}
+	a.mu.Lock()
+	if a.hvBuild.plan == nil || !strings.EqualFold(a.hvBuild.plan.Name, checked.Name) {
+		a.mu.Unlock()
+		return ""
+	}
+	a.hvBuild.plan = &checked
+	a.hvBuild.ambiguous = ambiguous
+	a.hvBuild.serial++
+	a.mu.Unlock()
+	_ = a.saveHVBuildPlan(checked)
+	if len(ambiguous) > 0 {
+		names := []string{}
+		for name := range ambiguous {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		notes = append(notes, strings.Join(names, ", ")+" match more than one saved ESXi host: choose which one each replaces in step 2.")
+	}
+	return strings.Join(notes, " ")
+}
+
+// handleHVBuildLayout saves one ESXi host's network layout from the open
+// inventory into the plan ("Save this host's layout now"), before the host
+// is removed from vCenter. It changes nothing on any host.
+func (a *application) handleHVBuildLayout(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Host string `json:"host"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.hvBuild.plan == nil {
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	plan := *a.hvBuild.plan
+	inventory := a.vmware.inventoryFor(plan.Source)
+	if inventory == nil {
+		for _, candidate := range a.vmware.inventories() {
+			if candidate != nil && !strings.EqualFold(candidate.ServerType, hypervServerType) {
+				inventory = candidate
+			}
+		}
+	}
+	if inventory == nil {
+		hvBuildFail(response, http.StatusBadRequest, "Open the VMware inventory in Discovery first (read vCenter again while the host is still in it).")
+		return
+	}
+	var layout hvBuildESXiLayout
+	found := false
+	for _, host := range inventory.Hosts {
+		if strings.EqualFold(host.Name, strings.TrimSpace(input.Host)) {
+			layout, found = hvBuildLayoutFromHost(host, inventory.Server, inventory.CollectedAt)
+		}
+	}
+	if !found {
+		hvBuildFail(response, http.StatusNotFound, input.Host+" is not in the open inventory, or the inventory has no network details for it. Read vCenter again in Discovery while the host is still in it.")
+		return
+	}
+	plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, []hvBuildESXiLayout{layout})
+	plan.UpdatedAt = time.Now().UTC()
+	a.hvBuild.plan = &plan
+	a.hvBuild.serial++
+	if err := a.saveHVBuildPlan(plan); err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The layout is in the plan but could not be saved: "+err.Error())
+		return
+	}
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "plan": plan, "layout": layout})
 }

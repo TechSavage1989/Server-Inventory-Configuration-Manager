@@ -757,11 +757,14 @@ window.TOUR_STEPS = [
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
    "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
    "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
+   "Converting an ESXi host: the next-host panel checks its network layout is saved before you remove it from vCenter. After the rebuild its ports, iSCSI and live migration addresses are filled from that layout by MAC address, and each port shows what it was under ESXi.",
+   "A step that needs an earlier one says Waits for step N on its row; applying shows each change live with its time and output.",
+   "Joining a cluster, the new node matches the existing node's adapter settings by name, and Compare with existing nodes checks BIOS, processors, update level and time zone before Validate; validation warnings are explained in plain words.",
    "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing.",
    "Saved plans in step 1 lists each plan you saved with what it does and when it was saved; open one to carry on, or delete an old one."
   ],
   "guard": [
-   "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster.",
+   "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster. The one removal is extra saved iSCSI logins, after their own preview and approval, never the last login of a path.",
    "The MPIO policy is left at Windows' default unless you choose one. Storage validation runs only on a spare empty disk you pick.",
    "Apply needs a fresh preview of the same plan, checked by hash on each node.",
    "Disks are touched only while RAW, never the boot or system disk. The restart step never restarts this computer."

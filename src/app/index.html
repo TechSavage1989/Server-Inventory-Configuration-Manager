@@ -1741,6 +1741,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="migrate-help">Run the steps in order. Check every step previews them all and changes nothing, so you see every change and anything that blocks one before you approve the first. Approve and apply makes exactly the previewed changes and nothing else; the next step to do is marked Next.</div>
             <div class="hb-actions"><button class="primary-button" id="hbSave" type="button">Save plan</button><button class="secondary-button" id="hbCheckAll" type="button">Check every step</button><button class="secondary-button danger-button hidden" id="hbStop" type="button">Stop</button><button class="secondary-button hidden" id="hbOpenReport" type="button">Open validation report</button><button class="secondary-button hidden" id="hbOpenFolder" type="button">Open build log folder</button></div>
             <div class="migrate-inline-status" id="hbSaveStatus"></div>
+            <div class="restore-alert warning hidden" id="hbUnsaved" role="status">Unsaved changes. Save and preview saves the plan first, so every step is checked with them.</div>
             <ol class="hb-steps" id="hbSteps"></ol>
           </div>
           <details class="migrate-log-block"><summary>Messages</summary><div class="log-view migrate-log" id="hbLog" tabindex="0" aria-label="Build messages"></div></details>
@@ -3116,15 +3117,29 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // a time. Every step is previewed first; Apply needs the plan's name typed
   // and runs only the previewed changes (the server and the step script both
   // check them).
-  var hbPlan=null,hbSerial=-1,hbInventoryKey='',hbDirty=false,hbForm={user:'',password:'',cloudKey:''},hbStepsKey='',hbLogKey='',hbOpenSteps={},hbCluster='';
+  var hbStepsDirty=false;
+  // A running step's clock ticks every second without a redraw.
+  setInterval(function(){var n=document.querySelectorAll('#hbSteps [data-hb-since]');for(var i=0;i<n.length;i++){n[i].textContent=hbAgo(Date.now()-new Date(n[i].getAttribute('data-hb-since')).getTime());}},1000);
+  var hbPlan=null,hbSerial=-1,hbInventoryKey='',hbDirty=false,hbForm={user:'',password:'',cloudKey:'',certKey:''},hbStepsKey='',hbLogKey='',hbOpenSteps={},hbCluster='';
   var hbWhereText={each:'On each node',first:'On the first node',here:'On this computer',restart:'On each node'};
   var hbRoleText={livemigration:'Live migration',cluster:'Cluster',storage:'Storage (SMB)'};
   function hbState(){var v=vmwareState();return (v&&v.hvBuild)||null;}
   function hbClone(value){return value?JSON.parse(JSON.stringify(value)):value;}
   function hbBlankPlan(){return {name:'Hyper-V',nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:'',enhancedSession:'on',numaSpanning:'on',powerPlan:'high',macBase:''},settingsHosts:[],sizing:[],notes:[],suggested:hbSettingKeys.slice()};}
   function hbFacts(name){var s=hbState(),nodes=s&&s.facts&&s.facts.nodes;if(!nodes||!name){return null;}for(var k in nodes){if(nodes.hasOwnProperty(k)&&migrateShortName(k).toLowerCase()===migrateShortName(name).toLowerCase()){return nodes[k];}}return null;}
-  function hbTouch(){hbDirty=true;hbSync();}
+  function hbTouch(){hbDirty=true;hbRunLive();hbSync();}
   function hbSection(parent,title,where,help){var box=el('div','hb-section'),head=el('div','hb-section-head');head.appendChild(el('strong','',title));if(where){head.appendChild(el('span','vm-step-where',where));}box.appendChild(head);if(help){box.appendChild(el('div','migrate-help',help));}parent.appendChild(box);return box;}
+  // Shielded VM local certificates (rule 43): which read computers lack a
+  // certificate another one has with its private key.
+  function hbSvmStatus(plan){var have={},owners={},names=[];
+    var ex=plan.existing;if(ex&&ex.readFrom&&ex.shieldedCerts){have[ex.readFrom]=vmArr(ex.shieldedCerts);}
+    vmArr(plan.nodes).forEach(function(n){if(n.later){return;}var r=hbFacts(n.name);if(r&&r.ok&&r.facts){have[hbLabelFor(n.name)]=vmArr(r.facts.shieldedCerts);}});
+    Object.keys(have).forEach(function(k){names.push(k);have[k].forEach(function(c){if(c.hasPrivateKey&&!owners[c.thumbprint]){owners[c.thumbprint]=k;}});});
+    var thumbs=Object.keys(owners),lacking=[];names.forEach(function(k){var miss=thumbs.filter(function(t){return !have[k].some(function(c){return c.thumbprint===t&&c.hasPrivateKey;});});if(miss.length){lacking.push(k+' lacks '+miss.length);}});
+    if(!names.length){return {lacking:[],text:'Read nodes to see each node\'s certificates.'};}
+    if(!thumbs.length){return {lacking:[],text:'No read computer has Shielded VM local certificates yet: none of its VMs has a virtual TPM.'};}
+    if(!lacking.length){return {lacking:[],text:'Every read computer has the same '+thumbs.length+' certificate(s) with their private keys.'};}
+    return {lacking:lacking,text:'Not on every node: '+lacking.join(', ')+'. VMs with a virtual TPM cannot start or live migrate there until you run Copy Shielded VM local certificates.'};}
   function hbInput(obj,key,label,options){options=options||{};var wrap=el('label','vm-field hb-field'),input=document.createElement('input');input.type=options.type||'text';input.maxLength=options.max||260;input.autocomplete='off';input.spellcheck=false;if(options.id){input.id=options.id;}if(options.placeholder){input.placeholder=options.placeholder;}
     var value=obj[key];input.value=options.list?vmArr(value).join(', '):(value===undefined||value===null?'':String(value));
     // ipMask fields show the full subnet mask and accept it typed either way;
@@ -3190,6 +3205,29 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hbFactIPs(f){var list=[];vmArr(f&&f.adapters).forEach(function(a){list=list.concat(vmArr(a.ips));});vmArr(f&&f.hostNics).forEach(function(h){list=list.concat(vmArr(h.ips));});return list;}
   function hbGatewayIP(f){var ip='';vmArr(f&&f.hostNics).concat(vmArr(f&&f.adapters)).forEach(function(a){if(!ip&&a.gateway&&vmArr(a.ips).length){ip=vmArr(a.ips)[0];}});return ip;}
   function hbReadOf(node){var r=node&&!node.later?hbFacts(node.name):null;return r&&r.ok&&r.facts?r.facts:null;}
+  // Saved ESXi layouts (2026-11-29, field build of a rebuilt ESXi host):
+  // the plan keeps each host's vmnics, switches and VMkernel ports from the
+  // last vCenter read, so after the host is removed from vCenter and rebuilt
+  // with Windows its ports and addresses are matched by MAC address.
+  function hbLayoutFor(plan,host){if(!host){return null;}var key=String(host).toLowerCase();return vmArr(plan&&plan.layouts).filter(function(l){return String(l.host||'').toLowerCase()===key;})[0]||null;}
+  function hbLayoutNics(layout,pred){return vmArr(layout&&layout.nics).filter(pred);}
+  function hbVmkWhy(v){return v.device+' on '+(v.portgroup||v.switch||'its port group')+(v.switch?' ('+v.switch+')':'')+' under ESXi';}
+  // hbAdapterByMac is the read node's adapter with this MAC address.
+  function hbAdapterByMac(f,mac){var m=hbMac(mac);return vmArr(f&&f.adapters).filter(function(a){return hbMac(a.mac)===m;})[0]||null;}
+  // The address a port has now: DHCP, static, APIPA (no DHCP answer) or none.
+  function hbPortIPv4(a){var ips=vmArr(a.ips),apipa=vmArr(a.apipa);if(ips.length){return {kind:a.dhcp?'dhcp':'static',text:(a.dhcp?'DHCP ':'static ')+ips.map(ipMaskText).join(', ')+(a.dhcp&&a.dhcpServer?' from '+a.dhcpServer:'')};}if(apipa.length){return {kind:'apipa',text:'APIPA '+apipa[0]+' (no DHCP answer)'};}return {kind:'none',text:'no IPv4 address'};}
+  // hbTeamWarning: ports of one team that do not look like the same network.
+  function hbTeamWarning(f,names){var kinds={real:[],apipa:[]};vmArr(f&&f.adapters).forEach(function(a){if(names.indexOf(a.name)<0){return;}var k=hbPortIPv4(a).kind;if(k==='dhcp'||k==='static'){kinds.real.push(a.name);}else if(k==='apipa'){kinds.apipa.push(a.name);}});
+    if(kinds.real.length&&kinds.apipa.length){return 'These ports don\'t appear to be on the same network ('+kinds.real.join(', ')+' has an address, '+kinds.apipa.join(', ')+' only a 169.254 address). One may be on a switch port with a different VLAN setup (for example tagged-only, or a different native VLAN). Teaming them as they are can cause intermittent failures. Compare the switch ports first: look up each adapter\'s MAC address in the switch\'s MAC address table or LLDP neighbours (many NICs advertise a chassis ID close to their own MAC).';}return '';}
+  // A node's label once read: "HV-HOST02 (was VMHOST002, 192.168.120.33)".
+  function hbNameKey(n){n=trimText(n);return /^\d+\.\d+\.\d+\.\d+$/.test(n)?n:migrateShortName(n).toLowerCase();}
+  function hbNodeLabel(node,index){if(!node||!trimText(node.name)){return 'Node '+((index||0)+1);}var f=hbReadOf(node),comp=(f&&f.computer)||node.computer||'',base=node.name,extra=[];if(comp&&hbNameKey(comp)!==hbNameKey(node.name)){base=comp;}if(node.esxi&&!node.later&&hbNameKey(node.esxi)!==hbNameKey(base)){extra.push('was '+node.esxi);}if(base!==node.name){extra.push(node.name);}return base+(extra.length?' ('+extra.join(', ')+')':'');}
+  function hbLabelFor(name){if(!hbPlan||!name){return name;}var n=vmArr(hbPlan.nodes).filter(function(x){return x.name&&x.name.toLowerCase()===String(name).toLowerCase();})[0];return n?hbNodeLabel(n,hbPlan.nodes.indexOf(n)):name;}
+  // Live parts of the editor: redrawn on every edit (hbTouch) without a
+  // full render, so counts and warnings are never stale.
+  var hbLiveParts=[];
+  function hbLivePart(fn){hbLiveParts.push(fn);fn();}
+  function hbRunLive(){hbLiveParts.forEach(function(fn){try{fn();}catch(e){}});}
   function hbClusterName(plan){var base=String(plan.sourceCluster||plan.name||'').toUpperCase().replace(/[^A-Z0-9-]+/g,'-').replace(/^-+|-+$/g,'');if(!/[A-Z]/.test(base)){base='HV-'+base;}base=base.slice(0,15).replace(/-+$/,'');return /^[A-Z0-9][A-Z0-9-]{0,14}$/.test(base)?base:'HVCLU01';}
   function hbAutoFill(plan){
     var count=0,st=plan.storage||{},cl=plan.cluster||{},existing=plan.existing||null,nodes=vmArr(plan.nodes),active=nodes.filter(function(n){return !n.later;});
@@ -3207,21 +3245,28 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       order.forEach(function(sw){var k='switch:'+sw.name,cur=vmArr(node.switches[sw.name]);if(!hbCanFill(node,k,!cur.length)){return;}var pick=[],why='';
         var have=vmArr(f.switches).filter(function(x){return String(x.name).toLowerCase()===String(sw.name).toLowerCase();})[0];
         if(have){var desc=vmArr(have.adapters);pick=adapters.filter(function(a){return desc.indexOf(a.description)>=0;}).map(function(a){return a.name;});why=(node.name||'The node')+' already has '+sw.name+' on these ports.';}
-        var hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);
+        var layout=hbLayoutFor(plan,node.esxi),hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);
+        // The host's saved ESXi layout: the uplinks of the VMware switches
+        // this switch replaces, matched by MAC address.
+        if(!pick.length&&layout){var from=vmArr(sw.from).map(function(x){return String(x).toLowerCase();}),found=[];hbLayoutNics(layout,function(n){return n.switch&&from.indexOf(String(n.switch).toLowerCase())>=0;}).forEach(function(n){var a=hbAdapterByMac(f,n.mac);if(a&&!taken[a.name]&&!found.some(function(x){return x.a.name===a.name;})){found.push({a:a,n:n});}});
+          if(found.length){pick=found.map(function(x){return x.a.name;});why=found.map(function(x){return x.a.name+' was '+x.n.device+' on '+x.n.switch;}).join(', ')+' under ESXi (matched by MAC address).';}}
         if(!pick.length&&hints.length){var macs=hints.map(function(h){return hbMac(h.mac);});pick=adapters.filter(function(a){return !taken[a.name]&&macs.indexOf(hbMac(a.mac))>=0;}).map(function(a){return a.name;});if(pick.length){why='The same ports ESXi used for '+vmArr(sw.from).join(', ')+' ('+hints.map(function(h){return h.device;}).join(', ')+'), matched by MAC address.';}}
-        if(!pick.length){var speeds=vmArr(sw.uplinkSpeedsMb),want=sw.uplinks||speeds.length||2,tally={},speed=0;speeds.forEach(function(x){tally[x]=(tally[x]||0)+1;if(!speed||tally[x]>tally[speed]){speed=x;}});
-          var c=adapters.filter(function(a){return !taken[a.name]&&!a.switchBound&&(sw.managementOs||!a.gateway);});
-          if(speed){var m=c.filter(function(a){return Math.abs(hbSpeedMb(a)-speed)<=speed*0.1;});if(m.length){c=m;}}
-          c.sort(function(a,b){return ((b.status==='Up')-(a.status==='Up'))||(sw.managementOs?((b.gateway?1:0)-(a.gateway?1:0)):0)||String(a.name).localeCompare(String(b.name));});
-          var chosen=c.slice(0,want);pick=chosen.map(function(a){return a.name;});
-          if(pick.length){var gw=chosen.filter(function(a){return a.gateway;})[0];why=pick.length+' port'+(pick.length===1?'':'s')+(speed?' at '+hbSpeedText(speed):'')+', like '+(sw.existing?'the existing nodes\' '+sw.name:(vmArr(sw.from).join(', ')||'the VMware switch')+' on the ESXi hosts')+'.'+(gw?' '+gw.name+' holds '+(node.name||'the node')+'\'s management address now; Hyper-V moves it onto the switch.':'')+(pick.length<want?' Only '+pick.length+' free port'+(pick.length===1?' matches':'s match')+'; tick more if the switch needs them.':'');}}
+        // No layout: only ports whose role is known now are ticked (the
+        // management address, or an address in its subnet); every other
+        // port is left for the operator.
+        if(!pick.length){var noLayout=(layout?'Its saved ESXi layout has no port of '+vmArr(sw.from).join(', ')+' with a MAC address this server has.':'No ESXi layout saved for this host.')+' Check each port\'s role against the switch (LLDP/MAC table) before applying.';
+          if(sw.managementOs){var gwa=adapters.filter(function(a){return a.gateway&&!taken[a.name]&&!a.switchBound;})[0],mnet=gwa?hbIpParse(vmArr(gwa.ips)[0]||''):null;
+            var mg=adapters.filter(function(a){return !taken[a.name]&&!a.switchBound&&(a.gateway||(mnet&&vmArr(a.ips).some(function(ip){var x=hbIpParse(ip);return x&&x.net===mnet.net;})));});
+            if(mg.length){pick=mg.map(function(a){return a.name;});why=noLayout+' '+pick.join(', ')+(pick.length===1?' holds':' hold')+' the management address or an address in its subnet now, so '+(pick.length===1?'it is':'they are')+' ticked; other ports are left unticked because their role is not known.';}}
+          if(!pick.length){hbWhy(node,'guess:'+sw.name,noLayout+' No port is ticked because no port\'s role is known.');}}
         if(pick.length){node.switches[sw.name]=set(node,k,pick,why,cur);pick.forEach(function(n){taken[n]=1;});}});
       // iSCSI adapters: ports with an address in a portal's subnet, else
       // free ports with the iSCSI addresses ESXi used.
       if(st.kind==='iscsi'&&hbCanFill(node,'storage',!vmArr(node.storage).length)){var portals=vmArr(st.portals).map(function(p){return hbIpParse(String(p).split(':')[0]+'/24');}).filter(function(x){return x;}),list=[],why='';
         adapters.forEach(function(a){if(taken[a.name]||a.switchBound){return;}vmArr(a.ips).forEach(function(ip){var x=hbIpParse(ip);if(x&&!list.some(function(l){return l.adapter===a.name;})&&portals.some(function(p){return Math.floor(p.n/x.size)===Math.floor(x.n/x.size);})){list.push({adapter:a.name,ip:ip});}});});
         if(list.length){why='These ports already have addresses in the iSCSI portals\' subnets.';}
-        else if(vmArr(node.sourceIscsi).length){var free=adapters.filter(function(a){return !taken[a.name]&&!a.switchBound&&!a.gateway&&a.status==='Up';}).sort(function(a,b){return String(a.name).localeCompare(String(b.name));});vmArr(node.sourceIscsi).forEach(function(ip,i){if(free[i]){list.push({adapter:free[i].name,ip:ip});}});if(list.length){why='Free ports, with the iSCSI addresses '+(node.esxi||'the ESXi host')+' used.';}}
+        else{var ly=hbLayoutFor(plan,node.esxi),wl=[];vmArr(ly&&ly.vmkernel).forEach(function(v){if(v.role!=='iscsi'||!v.ip){return;}hbLayoutNics(ly,function(n){return n.switch===v.switch;}).forEach(function(n){var a=hbAdapterByMac(f,n.mac);if(a&&!taken[a.name]&&!list.some(function(l){return l.adapter===a.name||l.ip===v.ip;})){list.push({adapter:a.name,ip:v.ip});wl.push(a.name+' was '+n.device+' with '+v.device+' '+ipMaskText(v.ip));}});});
+          if(list.length){why=wl.join('; ')+' under ESXi (matched by MAC address).';}}
         if(list.length){node.storage=set(node,'storage',list,why,vmArr(node.storage));list.forEach(function(l){taken[l.adapter]=1;});}}
     });
     // Adapter names: the existing node's names for ports with the same job
@@ -3229,21 +3274,41 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     vmArr(plan.hostNics).forEach(function(nic){if(nic.switch){return;}var theirs=existing?vmArr(existing.adapters).filter(function(e){return e.role==='host:'+nic.name;})[0]:null,net=theirs?hbIpParse(theirs.ip):null;
       active.forEach(function(n){var f=hbReadOf(n);n.hostAdapters=n.hostAdapters||{};var k='hostad:'+nic.name,cur=n.hostAdapters[nic.name]||'';if(!f||!hbCanFill(n,k,!cur)){return;}var busy={};hbChosenPorts(n,f).forEach(function(p){if(p.role!=='host:'+nic.name){busy[p.a.name]=true;}});var free=vmArr(f.adapters).filter(function(a){return !busy[a.name]&&!a.gateway;});
         var inNet=net?free.filter(function(a){return vmArr(a.ips).some(function(ip){var x=hbIpParse(ip);return x&&x.net===net.net;});}):[],named=theirs?free.filter(function(a){return String(a.name).toLowerCase()===String(theirs.name).toLowerCase();}):[];
-        var pick=inNet.length===1?inNet[0]:(named.length===1?named[0]:null);if(!pick){return;}n.hostAdapters[nic.name]=set(n,k,pick.name,inNet.length===1?'This adapter already has an address in the '+nic.name+' subnet.':'The existing node uses an adapter with this name for '+nic.name+'.',cur);});});
+        var pick=inNet.length===1?inNet[0]:(named.length===1?named[0]:null),pwhy=inNet.length===1?'This adapter already has an address in the '+nic.name+' subnet.':'The existing node uses an adapter with this name for '+nic.name+'.';
+        if(!pick){var ly=hbLayoutFor(plan,n.esxi),role={livemigration:'vmotion',storage:'storage'}[nic.role]||'';vmArr(ly&&ly.vmkernel).forEach(function(v){if(pick||!role||v.role!==role){return;}hbLayoutNics(ly,function(x){return x.switch===v.switch;}).forEach(function(x){var a=hbAdapterByMac(f,x.mac);if(!pick&&a&&!busy[a.name]&&!a.gateway){pick=a;pwhy=a.name+' was '+x.device+', the uplink of '+v.device+' ('+v.portgroup+') under ESXi (matched by MAC address).';}});});}
+        if(!pick){return;}n.hostAdapters[nic.name]=set(n,k,pick.name,pwhy,cur);});});
     if(existing&&vmArr(existing.adapters).length){active.forEach(function(node){var f=hbReadOf(node);if(!f||!hbCanFill(node,'names',!vmArr(node.adapterNames).length)){return;}var ports=hbChosenPorts(node,f),list=[],usedNames={};vmArr(f.adapters).forEach(function(a){usedNames[String(a.name).toLowerCase()]=hbMac(a.mac);});
       var roles={};ports.forEach(function(p){(roles[p.role]=roles[p.role]||[]).push(p);});
       Object.keys(roles).forEach(function(role){var mine=roles[role].slice().sort(function(x,y){return (hbSpeedMb(y.a)-hbSpeedMb(x.a))||String(x.a.name).localeCompare(String(y.a.name));}),theirs=vmArr(existing.adapters).filter(function(e){return e.role===role;}).sort(function(x,y){return ((y.speedMb||0)-(x.speedMb||0))||String(x.name).localeCompare(String(y.name));});
         if(role==='iscsi'){mine.forEach(function(p){var ip='';vmArr(node.storage).forEach(function(x){if(x.adapter===p.a.name){ip=x.ip;}});var x=hbIpParse(ip),t=theirs.filter(function(e){var y=hbIpParse(e.ip);return x&&y&&x.net===y.net&&!e._used;})[0]||theirs.filter(function(e){return !e._used&&!e.ip;})[0];if(t){t._used=1;p.want=t.name;}});theirs.forEach(function(e){delete e._used;});}
         else{mine.forEach(function(p,i){if(theirs[i]){p.want=theirs[i].name;}});}
         mine.forEach(function(p){if(!p.want||p.want===p.a.name){return;}var holder=usedNames[String(p.want).toLowerCase()];if(holder&&holder!==hbMac(p.a.mac)&&!ports.some(function(q){return hbMac(q.a.mac)===holder&&q.want&&q.want!==q.a.name;})){return;}list.push({mac:hbMac(p.a.mac),name:p.want,from:p.a.name});});});
+      // Spare ports: the existing node's named ports that carry nothing (a
+      // second live migration port kept for later) name this node's free
+      // ports of the same speed, so validation sees the same names.
+      var spare=vmArr(existing.adapters).filter(function(e){return e.role==='unused';}).sort(function(x,y){return ((y.speedMb||0)-(x.speedMb||0))||String(x.name).localeCompare(String(y.name));});
+      if(spare.length){var chosen={},taken={};ports.forEach(function(p){chosen[hbMac(p.a.mac)]=1;});list.forEach(function(l){chosen[l.mac]=1;taken[String(l.name).toLowerCase()]=1;});
+        var free=vmArr(f.adapters).filter(function(a){return !chosen[hbMac(a.mac)]&&!a.gateway&&!a.switchBound&&!vmArr(a.ips).length;}).sort(function(x,y){return (hbSpeedMb(y)-hbSpeedMb(x))||String(x.name).localeCompare(String(y.name));});
+        free.forEach(function(a){var k=String(a.name).toLowerCase();spare.forEach(function(e){if(String(e.name).toLowerCase()===k){taken[k]=1;chosen[hbMac(a.mac)]=1;}});});
+        spare.forEach(function(e){var k=String(e.name).toLowerCase();if(taken[k]){return;}var a=free.filter(function(x){return !chosen[hbMac(x.mac)]&&(!e.speedMb||!hbSpeedMb(x)||hbSpeedMb(x)===e.speedMb);})[0];if(!a){return;}var holder=usedNames[k];if(holder&&holder!==hbMac(a.mac)){return;}chosen[hbMac(a.mac)]=1;taken[k]=1;list.push({mac:hbMac(a.mac),name:e.name,from:a.name});});}
       if(list.length){node.adapterNames=set(node,'names',list,'Named like '+existing.readFrom+'\'s ports with the same job (same switch or iSCSI subnet, fastest first). Check each MAC address against the server before you apply.',vmArr(node.adapterNames));}});}
     // Host adapter addresses: the next address after the known ones in the
     // subnet the existing nodes or the other nodes use.
     vmArr(plan.hostNics).forEach(function(nic){var fixed=[];nodes.forEach(function(n){var v=(n.hostIps||{})[nic.name];if(v&&!hbIsSug(n,'ip:'+nic.name)){fixed.push(v);}});var known=existing&&existing.hostIps?existing.hostIps[nic.name]:'';if(known){fixed.push(known);}var sample=fixed[0]||'';var earlier=[];
-      active.forEach(function(n){n.hostIps=n.hostIps||{};var k='ip:'+nic.name,cur=n.hostIps[nic.name]||'';if(!sample||!hbCanFill(n,k,!cur)){if(cur){earlier.push(cur);}return;}var ip=hbNextFree(sample,fixed.concat(earlier,allIPs));if(!ip){return;}n.hostIps[nic.name]=set(n,k,ip,'The next address after '+(known?'the existing nodes\' ':'the other nodes\' ')+nic.name+' addresses in '+sample.replace(/\.\d+\//,'.0/')+'. Not checked that nothing else uses it.',cur);earlier.push(ip);});});
+      active.forEach(function(n){n.hostIps=n.hostIps||{};var k='ip:'+nic.name,cur=n.hostIps[nic.name]||'';
+        // The rebuilt host's own former ESXi address on this network comes
+        // before any next free address.
+        var ly=hbLayoutFor(plan,n.esxi),role={livemigration:'vmotion',storage:'storage'}[nic.role]||'',former=null,sn=sample?hbIpParse(sample):null;vmArr(ly&&ly.vmkernel).forEach(function(v){var x=v.ip?hbIpParse(v.ip):null;if(!former&&x&&(sn?x.net===sn.net:v.role===role)&&(v.role===role||sn)){former=v;}});
+        if(former&&hbCanFill(n,k,!cur)){n.hostIps[nic.name]=set(n,k,former.ip,'The address '+(n.esxi||'this host')+' had on '+hbVmkWhy(former)+'.',cur);earlier.push(former.ip);return;}
+        if(!sample||!hbCanFill(n,k,!cur)){if(cur){earlier.push(cur);}return;}var ip=hbNextFree(sample,fixed.concat(earlier,allIPs));if(!ip){return;}n.hostIps[nic.name]=set(n,k,ip,'The next address after '+(known?'the existing nodes\' ':'the other nodes\' ')+nic.name+' addresses in '+sample.replace(/\.\d+\//,'.0/')+'. Not checked that nothing else uses it.',cur);earlier.push(ip);});});
     var first=active[0],ff=hbReadOf(first);
     // Management VLAN: what the read node's management port uses now.
-    if(ff){plan.switches.forEach(function(sw){if(!sw.managementOs){return;}var k='vlan:'+sw.name;if(!hbCanFill(plan,k,!sw.managementVlan)){return;}var gw=vmArr(ff.adapters).filter(function(a){return a.gateway;})[0],vlan=gw&&gw.vlanId>0?String(gw.vlanId):'';
+    // Joining: the VLAN the existing nodes' management adapter uses
+    // (Get-VMNetworkAdapterVlan -ManagementOS), not how the new node is
+    // reached today.
+    var exv=existing&&existing.managementVlans;
+    if(exv){plan.switches.forEach(function(sw){if(!sw.managementOs||!Object.prototype.hasOwnProperty.call(exv,sw.name)){return;}var k='vlan:'+sw.name;if(!hbCanFill(plan,k,!sw.managementVlan)){return;}var v=String(exv[sw.name]||'');sw.managementVlan=set(plan,k,v,'Matches '+(existing.readFrom||existing.name||'the existing nodes')+': '+(v?'VLAN '+v:'untagged')+'.',sw.managementVlan||'');});}
+    if(ff){plan.switches.forEach(function(sw){if(!sw.managementOs||(exv&&Object.prototype.hasOwnProperty.call(exv,sw.name))){return;}var k='vlan:'+sw.name;if(!hbCanFill(plan,k,!sw.managementVlan)){return;}var gw=vmArr(ff.adapters).filter(function(a){return a.gateway;})[0],vlan=gw&&gw.vlanId>0?String(gw.vlanId):'';
       sw.managementVlan=set(plan,k,vlan,vlan?first.name+'\'s management port is tagged with VLAN '+vlan+' now, so the switch keeps it.':first.name+' reaches the network untagged now, so its management adapter stays untagged'+(sw.sourceVlan?' (VMware tagged VLAN '+sw.sourceVlan+' at its own switch; the physical ports carry it untagged).':'.'),sw.managementVlan||'');});}
     if(cl.enabled&&!cl.join){
       if(hbCanFill(plan,'cluster.name',!cl.name)){cl.name=set(plan,'cluster.name',hbClusterName(plan),'From the VMware cluster\'s name. It becomes the cluster\'s computer name in Active Directory (up to 15 characters).',cl.name||'');}
@@ -3264,17 +3329,18 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // is read (filled by hbAutoFill), Read nodes before that.
   function hbAdapterPicker(parent,node,sw){
     var key='switch:'+sw.name,read=node.later?null:hbFacts(node.name),facts=read&&read.ok?read.facts:null,adapters=facts?vmArr(facts.adapters):[],selected=vmArr(node.switches[sw.name]);
-    var box=el('div','hb-adapters');box.setAttribute('data-hb-ports',(node.name||'')+'|'+sw.name);var head=el('div','hb-adapters-head');head.appendChild(el('span','hb-adapters-label','Ports on '+(node.name||'this node')+' that form '+sw.name));var tag=hbTag(node,key);if(tag){head.appendChild(tag);}box.appendChild(head);
+    var box=el('div','hb-adapters');box.setAttribute('data-hb-ports',(node.name||'')+'|'+sw.name);var head=el('div','hb-adapters-head');head.appendChild(el('span','hb-adapters-label','Ports on '+hbNodeLabel(node,hbPlan?hbPlan.nodes.indexOf(node):0)+' that form '+sw.name));var tag=hbTag(node,key);if(tag){head.appendChild(tag);}box.appendChild(head);
     var typed=function(){var d=document.createElement('details');d.className='hb-typed';var s=document.createElement('summary');s.textContent='Type port names instead';d.appendChild(s);var input=document.createElement('input');input.type='text';input.placeholder='SLOT 1 Port 1, SLOT 1 Port 2';input.value=selected.join(', ');input.spellcheck=false;input.maxLength=600;input.setAttribute('aria-label','Port names on '+(node.name||'this node')+' for '+sw.name);input.addEventListener('input',function(){node.switches[sw.name]=input.value.split(',').map(function(x){return trimText(x);}).filter(function(x){return x;});hbMine(node,key);hbTouch();});d.appendChild(input);if(selected.length){d.open=!adapters.length;}return d;};
     if(node.later){box.appendChild(el('div','hb-why','Chosen when '+(node.esxi||'this host')+' is rebuilt with Windows and read.'));parent.appendChild(box);return;}
     if(!adapters.length){var line=el('div','hb-read-line');line.appendChild(el('span','',read&&!read.ok?(node.name||'This node')+' did not answer, so its ports are not listed.':(node.name?node.name+' has not been read yet; Read nodes lists its ports here and ticks the right ones.':'Type the node\'s name in step 2, then Read nodes.')));
       var rb=hbButton('Read nodes','',function(){hbReadNodes();});rb.setAttribute('data-hb-readnodes','1');hbOff(rb,!node.name);line.appendChild(rb);box.appendChild(line);box.appendChild(typed());parent.appendChild(box);return;}
     var grid=el('div','hb-ports');adapters.forEach(function(a){var wrap=el('label','vm-check hb-port'),input=document.createElement('input');input.type='checkbox';var an=hbNameEntry(node,a.mac),aka=an?[a.name,an.name,an.from]:[a.name];input.checked=selected.some(function(x){return aka.indexOf(x)>=0;});input.setAttribute('data-hb-port',a.name);
       input.addEventListener('change',function(){var list=vmArr(node.switches[sw.name]).filter(function(x){return aka.indexOf(x)<0;});if(input.checked){list.push(a.name);}node.switches[sw.name]=list;hbMine(node,key);hbTouch();hbRenderEditor();});
-      var text=el('span','hb-port-text');text.appendChild(el('strong','',a.name));var bits=[];if(a.speedBits){bits.push(hbSpeedText(hbSpeedMb(a)));}bits.push(a.status==='Up'?'connected':(a.status?String(a.status).toLowerCase():'unknown'));if(a.mac){bits.push(hbMac(a.mac));}vmArr(a.ips).forEach(function(ip){bits.push(ipMaskText(ip));});if(a.vlanId>0){bits.push('VLAN '+a.vlanId);}if(a.gateway){bits.push('management address');}
+      var text=el('span','hb-port-text');text.appendChild(el('strong','',a.name));var bits=[];if(a.speedBits){bits.push(hbSpeedText(hbSpeedMb(a)));}bits.push(a.status==='Up'?'connected':(a.status?String(a.status).toLowerCase():'unknown'));if(a.mac){bits.push(hbMac(a.mac));}var v4=hbPortIPv4(a);bits.push(v4.text);if(a.vlanId>0){bits.push('VLAN '+a.vlanId);}if(a.gateway){bits.push('management address');}var lyn=hbLayoutFor(hbPlan,node.esxi);hbLayoutNics(lyn,function(n){return hbMac(n.mac)===hbMac(a.mac);}).forEach(function(n){bits.push('was '+n.device+(n.switch?' on '+n.switch:' (not in a switch)')+' under ESXi');});
       var other='';scan:for(var name in node.switches){if(node.switches.hasOwnProperty(name)&&name!==sw.name&&vmArr(node.switches[name]).indexOf(a.name)>=0){other=name;break scan;}}if(other){bits.push('chosen for '+other);}else if(a.switchBound){bits.push('in a virtual switch');}
-      text.appendChild(el('span','hb-port-bits',bits.join(' · ')));wrap.appendChild(input);wrap.appendChild(text);if(a.status!=='Up'){wrap.classList.add('hb-port-down');}grid.appendChild(wrap);});
-    box.appendChild(grid);var why=hbWhyLine(node,key);if(why){box.appendChild(why);}
+      var pb=el('span','hb-port-bits',bits.join(' · '));pb.setAttribute('data-hb-port-ipv4',v4.kind);text.appendChild(pb);wrap.appendChild(input);wrap.appendChild(text);if(a.status!=='Up'){wrap.classList.add('hb-port-down');}grid.appendChild(wrap);});
+    box.appendChild(grid);var why=hbWhyLine(node,key);if(why){box.appendChild(why);}else if(!vmArr(node.switches[sw.name]).length&&hbWhy(node,'guess:'+sw.name)){var gl=el('div','hb-why hb-warn',hbWhy(node,'guess:'+sw.name));gl.setAttribute('data-hb-guess',(node.name||'')+'|'+sw.name);box.appendChild(gl);}
+    var tw=el('div','hb-why hb-warn');tw.setAttribute('data-hb-team',(node.name||'')+'|'+sw.name);box.appendChild(tw);hbLivePart(function(){var t=hbTeamWarning(facts,vmArr(node.switches[sw.name]));tw.textContent=t;tw.style.display=t?'':'none';});
     var hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);if(hints.length){box.appendChild(el('div','hb-why','Under ESXi: '+hints.map(function(h){return h.device+' '+hbMac(h.mac)+(h.speedMb?' ('+hbSpeedText(h.speedMb)+')':'');}).join(', ')+'.'));}
     parent.appendChild(box);}
   // iSCSI paths of one node, as hvBuildISCSIPlan (hvbuild_storage.go) makes
@@ -3293,13 +3359,23 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     for(var sw in node.switches){if(node.switches.hasOwnProperty(sw)&&vmArr(node.switches[sw]).some(function(x){return names.indexOf(x)>=0;})){role='switch:'+sw;}}vmArr(node.storage).forEach(function(x){if(names.indexOf(x.adapter)>=0){role='iscsi';}});var ha=node.hostAdapters||{};Object.keys(ha).forEach(function(k){if(ha[k]&&names.indexOf(ha[k])>=0){role='host:'+k;}});if(role&&a.mac){out.push({a:a,role:role});}});return out;}
   function hbNameEntry(node,mac){return vmArr(node.adapterNames).filter(function(n){return hbMac(n.mac)===hbMac(mac);})[0]||null;}
   function hbSetAdapterName(node,a,name){var list=vmArr(node.adapterNames).filter(function(n){return hbMac(n.mac)!==hbMac(a.mac);});name=trimText(name);if(name&&name!==a.name){list.push({mac:hbMac(a.mac),name:name,from:a.name});}node.adapterNames=list;}
-  function hbAdapterRoleText(role){return role==='iscsi'?'iSCSI':role.replace(/^switch:/,'');}
+  // Adapter names (2026-11-29): every port of a read node is listed, so the
+  // whole rename plan is visible here and never only in a preview: ports the
+  // plan uses get a name field with their job; the rest say they are not
+  // used by this plan.
+  function hbAdapterRoleText(role){return role==='iscsi'?'iSCSI':(/^host:/.test(role)?role.replace(/^host:/,'')+' (host adapter)':role.replace(/^switch:/,'switch '));}
   function hbNamePicker(parent,plan){var any=false,box=el('div','hb-card hb-names');box.id='hbAdapterNames';var head=el('div','hb-card-head');head.appendChild(el('strong','','Adapter names'));box.appendChild(head);
     box.appendChild(el('div','migrate-help','Optional. A named port is renamed first, found by its MAC address, so every node can use the same names. Check each MAC address against the server\'s ports; empty keeps the name Windows gave it.'));
-    plan.nodes.forEach(function(node){if(node.later){return;}var f=hbReadOf(node),ports=hbChosenPorts(node,f);if(!ports.length){return;}any=true;var sub=el('div','hb-names-node');var sh=el('div','hb-card-head');sh.appendChild(el('span','hb-adapters-label',node.name));var tg=hbTag(node,'names');if(tg){sh.appendChild(tg);}sub.appendChild(sh);
-      ports.forEach(function(p){var entry=hbNameEntry(node,p.a.mac),row=el('label','hb-name-row'),input=document.createElement('input');input.type='text';input.maxLength=128;input.spellcheck=false;input.autocomplete='off';input.value=entry?entry.name:'';input.placeholder=p.a.name;input.setAttribute('data-hb-adname',hbMac(p.a.mac));input.setAttribute('aria-label','Name for '+p.a.name+' ('+hbMac(p.a.mac)+') on '+node.name);
-        input.addEventListener('input',function(){hbSetAdapterName(node,p.a,input.value);hbMine(node,'names');hbTouch();});
-        var text=el('span','hb-port-text');text.appendChild(el('strong','',p.a.name));text.appendChild(el('span','hb-port-bits selectable',[hbMac(p.a.mac),p.a.speedBits?hbSpeedText(hbSpeedMb(p.a)):'',hbAdapterRoleText(p.role)].filter(function(x){return x;}).join(' · ')));row.appendChild(text);row.appendChild(input);sub.appendChild(row);});
+    var ex=plan.existing,set=ex?vmArr(ex.adapterSettings):[];if(set.length){any=true;var mt=document.createElement('label');mt.className='vm-check';mt.id='hbMatchAdaptersLabel';var mi=document.createElement('input');mi.type='checkbox';mi.id='hbMatchAdapters';mi.checked=!plan.skipAdapterMatch;mi.addEventListener('change',function(){plan.skipAdapterMatch=!mi.checked;hbTouch();hbRenderEditor();});mt.appendChild(mi);mt.appendChild(el('span','','Match '+(ex.readFrom||'the existing node')+'\'s adapter settings on ports with the same name: jumbo frames, VLAN ID, and DHCP off on spare ports'));box.appendChild(mt);
+      var ml=el('ul','vm-findings hb-facts');ml.id='hbMatchList';set.forEach(function(x){var bits=[x.jumbo>=0?(x.jumbo>1514?'jumbo frames '+x.jumbo:'no jumbo frames'):'no jumbo frame setting'];if(x.mtu){bits.push('MTU '+x.mtu);}bits.push(x.hasIp?(x.dhcp?'DHCP':'static address'):(x.dhcp?'DHCP, no address':'DHCP off, no address'));if(x.vlan){bits.push('VLAN ID '+x.vlan);}if(x.switch){bits.push('in a virtual switch');}if(x.gateway){bits.push('management');}ml.appendChild(el('li','',x.name+': '+bits.join(', ')));});box.appendChild(ml);
+      box.appendChild(el('div','hb-why','The network step changes only ports of this node that have the same name (after the renames below), never the port that holds its management address, and lists each change in its preview.'));}
+    plan.nodes.forEach(function(node,ni){if(node.later){return;}var f=hbReadOf(node);if(!f||!vmArr(f.adapters).length){return;}var ports=hbChosenPorts(node,f),roleOf={};ports.forEach(function(p){roleOf[hbMac(p.a.mac)]=p.role;});any=true;var sub=el('div','hb-names-node');sub.setAttribute('data-hb-names-node',node.name||'');var sh=el('div','hb-card-head');sh.appendChild(el('span','hb-adapters-label',hbNodeLabel(node,ni)));var tg=hbTag(node,'names');if(tg){sh.appendChild(tg);}sub.appendChild(sh);
+      vmArr(f.adapters).slice().sort(function(a,b){return ((roleOf[hbMac(b.mac)]?1:0)-(roleOf[hbMac(a.mac)]?1:0))||String(a.name).localeCompare(String(b.name));}).forEach(function(a){var role=roleOf[hbMac(a.mac)]||'',entry=hbNameEntry(node,a.mac),row=el('label','hb-name-row');row.setAttribute('data-hb-name-mac',hbMac(a.mac));
+        var text=el('span','hb-port-text');text.appendChild(el('strong','',a.name));text.appendChild(el('span','hb-port-bits selectable',[hbMac(a.mac),a.speedBits?hbSpeedText(hbSpeedMb(a)):'',role?hbAdapterRoleText(role):'not used by this plan'].filter(function(x){return x;}).join(' · ')));row.appendChild(text);
+        if(role||entry){var input=document.createElement('input');input.type='text';input.maxLength=128;input.spellcheck=false;input.autocomplete='off';input.value=entry?entry.name:'';input.placeholder=a.name;input.setAttribute('data-hb-adname',hbMac(a.mac));input.setAttribute('aria-label','Name for '+a.name+' ('+hbMac(a.mac)+') on '+hbNodeLabel(node,ni));
+          input.addEventListener('input',function(){hbSetAdapterName(node,a,input.value);hbMine(node,'names');hbTouch();});row.appendChild(input);}
+        else{row.classList.add('hb-name-unused');row.appendChild(el('span','hb-why','Left as it is'));}
+        sub.appendChild(row);});
       var why=hbWhyLine(node,'names');if(why){sub.appendChild(why);}box.appendChild(sub);});
     if(any){parent.appendChild(box);}}
   function hbReadNodes(){var go=function(){vmPost('/api/hvbuild/read',{},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Reading the nodes.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
@@ -3320,6 +3396,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var stage=null;if(vmPlan&&vmPlan.rolling){vmArr(vmPlan.rolling.stages).forEach(function(s,i){if(!stage&&s.host===node.esxi){stage={n:i+1,s:s};}});}
     var ol=el('ol','hb-next-steps');
     var li1=el('li','');li1.appendChild(el('span','','Move its VMs to the Hyper-V nodes'+(host?' ('+vmPlural(host.vmCount||0,'VM')+' run on it now)':'')+(stage&&stage.s.wave?': stage '+stage.n+' moves wave '+stage.s.wave+'.':'.')));var mp=hbButton('Open Migration plans','',function(){showTool('plans');});li1.appendChild(mp);ol.appendChild(li1);
+    // Its network layout must be in the plan before it leaves vCenter:
+    // after the rebuild its ports and addresses are matched to it.
+    var lay=hbLayoutFor(plan,node.esxi),lc=el('li','hb-layout-check');lc.setAttribute('data-hb-layoutcheck',node.esxi||'');
+    if(lay){lc.classList.add('good');lc.appendChild(el('span','','Its network layout is saved in this plan (read '+new Date(lay.savedAt).toLocaleString()+'): '+vmArr(lay.nics).length+' adapters, '+vmArr(lay.vmkernel).map(function(v){return v.device+(v.ip?' '+ipMaskText(v.ip):'')+' ('+v.role+')';}).join(', ')+'. After the rebuild its ports, iSCSI and live migration addresses are matched to it by MAC address.'));}
+    else{lc.classList.add('warning');lc.appendChild(el('span','',host&&d.physicalNics?'Its network layout is not saved in this plan yet. Save it before you remove the host from vCenter; without it the tool has to guess which port did what after the rebuild.':'Its network layout is not saved, and the open inventory has no network details for it. Read vCenter in Discovery while the host is still in it, then save its layout here; without it the tool has to guess which port did what after the rebuild.'));
+      var sl2=hbButton('Save this host\'s layout now','hbSaveLayout',function(){var go=function(){vmPost('/api/hvbuild/layout',{host:node.esxi},'hbSaveStatus',function(err,data){if(!err){hbStatus('Saved the network layout of '+node.esxi+' in the plan.',false);if(data&&data.plan&&!hbDirty){hbPlan=hbClone(data.plan);hbRenderEditor();}}});};if(hbDirty){hbSave(function(e){if(!e){go();}});}else{go();}});hbOff(sl2,!host);lc.appendChild(sl2);}
+    ol.appendChild(lc);
     ol.appendChild(el('li','','In vSphere, put it in maintenance mode and remove it from vCenter. Nothing here changes ESXi.'));
     var dom=(hbState()||{}).existing&&((hbState()||{}).existing.template||{}).domain||'';
     var li3=el('li','');li3.appendChild(el('span','','Install Windows Server 2016 or later on it'+(d.managementIp?', give it the management address '+d.managementIp+(d.defaultGateway?' (gateway '+d.defaultGateway+')':''):'')+', join it to '+(dom?'the domain '+dom:'the domain')+', and name it:'));
@@ -3330,7 +3413,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // clicking a button of the editor: redrawing then would drop that click.
   function hbRenderSoon(){setTimeout(function(){var a=document.activeElement;if(a&&a.tagName==='BUTTON'&&byId('hbEditor').contains(a)){return;}hbRenderEditor();},0);}
   function hbOff(b,off){b.disabled=!!off;if(off){b.setAttribute('data-hb-off','1');}else{b.removeAttribute('data-hb-off');}return b;}
-  function hbRenderEditor(){byId('hbEditor').removeAttribute('data-stale');
+  function hbRenderEditor(){byId('hbEditor').removeAttribute('data-stale');hbLiveParts=[];
     var root=byId('hbEditor');root.textContent='';var v=vmwareState()||{},s=hbState()||{};
     // 1. Start
     var start=hbSection(root,'1. Start','On this computer','');
@@ -3377,7 +3460,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(join&&plan.existing){nodes.appendChild(el('div','migrate-detail','Already in '+plan.cluster.name+': '+vmArr(plan.existing.members).map(function(m){return m.name;}).join(', ')+'. They are not changed.'));}
     hbNextPanel(plan,nodes);
     var list=el('div','hb-nodes');plan.nodes.forEach(function(node,index){node.switches=node.switches||{};node.hostIps=node.hostIps||{};node.storage=vmArr(node.storage);
-      var line=el('div','hb-node');line.setAttribute('data-hb-node',index);line.appendChild(hbInput(node,'name','Node '+(index+1)+(node.esxi?' (replaces '+node.esxi+')':''),{max:253,placeholder:'Type its DNS name',input:function(){var r=byId('hbRead');if(r){hbOff(r,!plan.nodes.some(function(n){return !n.later&&trimText(n.name);}));}},change:hbRenderSoon}));
+      var line=el('div','hb-node');line.setAttribute('data-hb-node',index);line.appendChild(hbInput(node,'name','Node '+(index+1)+(trimText(node.name)&&hbNodeLabel(node,index)!==node.name?': '+hbNodeLabel(node,index):(node.esxi?' (replaces '+node.esxi+')':'')),{max:253,placeholder:'Type its DNS name',input:function(){var r=byId('hbRead');if(r){hbOff(r,!plan.nodes.some(function(n){return !n.later&&trimText(n.name);}));}},change:hbRenderSoon}));
       var read=node.later?null:hbFacts(node.name),chip;
       if(node.later){chip=el('span','run-chip run-skipped','Still ESXi: waits');}
       else if(!node.name){chip=el('span','run-chip run-skipped','Name not typed');}
@@ -3387,8 +3470,18 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       chip.classList.add('hb-node-chip');line.appendChild(chip);
       if(node.existingHost){line.appendChild(el('span','vm-pill','Already a Hyper-V host'));}
       if(node.esxi||node.later){var state=document.createElement('select');state.setAttribute('aria-label','State of node '+(index+1));state.setAttribute('data-hb-later',index);[['ready','Ready: Windows is installed'],['later','Still ESXi: convert it later']].forEach(function(c){var o=document.createElement('option');o.value=c[0];o.textContent=c[1];state.appendChild(o);});state.value=node.later?'later':'ready';state.addEventListener('change',function(){node.later=state.value==='later';hbMine(node,'later');hbTouch();hbRenderEditor();});var sw=el('label','vm-field hb-field hb-state');sw.appendChild(el('span','','State'));sw.appendChild(state);line.appendChild(sw);}
+      // Which ESXi host this server was: the hosts still in vCenter and the
+      // ones only kept as saved layouts, so a host removed before its
+      // rebuild can still be chosen.
+      var hosts=vmArr(s.sourceHosts);if(!node.later&&(hosts.length||node.esxi)){var rs=document.createElement('select');rs.setAttribute('data-hb-replaces',index);rs.setAttribute('aria-label','ESXi host node '+(index+1)+' replaces');var none=document.createElement('option');none.value='';none.textContent='None (a new server)';rs.appendChild(none);
+        hosts.forEach(function(h){var o=document.createElement('option');o.value=h.name;o.textContent=h.name+(h.managementIp&&h.managementIp!==h.name?', '+h.managementIp:'')+': '+(h.inVCenter?'in vCenter':'removed from vCenter')+', '+(h.layoutSaved?'layout saved':'layout not saved');rs.appendChild(o);});
+        if(node.esxi&&!hosts.some(function(h){return h.name===node.esxi;})){var oo=document.createElement('option');oo.value=node.esxi;oo.textContent=node.esxi+': layout not saved';rs.appendChild(oo);}
+        rs.value=node.esxi||'';rs.addEventListener('change',function(){node.esxi=rs.value;hbMine(node,'esxi');['storage','names'].forEach(function(k){if(hbIsSug(node,k)){node.suggested=hbSugList(node).filter(function(x){return x!==k;});}});Object.keys(node.switches||{}).forEach(function(sw){if(hbIsSug(node,'switch:'+sw)){node.switches[sw]=[];}});hbTouch();hbRenderEditor();});
+        var rw=el('label','vm-field hb-field hb-state');rw.appendChild(el('span','','Was'));rw.appendChild(rs);line.appendChild(rw);}
       if(plan.nodes.length>1){line.appendChild(hbButton('Remove','',function(){plan.nodes.splice(index,1);hbTouch();hbRenderEditor();}));}
       list.appendChild(line);
+      var amb=s.ambiguous&&node.name?s.ambiguous[node.name]:null;if(amb&&amb.length&&!node.esxi){var aw=el('div','hb-why hb-warn','Its network adapters match more than one saved ESXi host: '+amb.map(function(m){return m.host+' ('+m.why+')';}).join('; ')+'. Choose which one it was in Was.');aw.setAttribute('data-hb-ambiguous',node.name);list.appendChild(aw);}
+      if(!node.later&&node.name&&read&&read.ok&&(node.esxi||vmArr(plan.layouts).length)&&!hbLayoutFor(plan,node.esxi)){var nl=el('div','hb-why hb-warn',(node.esxi?'No network layout of '+node.esxi+' is saved':'No ESXi layout saved for this host')+'. Its ports are not matched to what they did under ESXi: check each port\'s role against the switch (LLDP/MAC table) before applying.');nl.setAttribute('data-hb-nolayout',node.name);list.appendChild(nl);}
       if(node.managementIp&&!read){list.appendChild(el('div','vm-sub hb-mgmt','Management address under ESXi: '+node.managementIp));}
       if(read){var f=read.facts,facts=el('ul','vm-findings hb-facts');
         if(!read.ok){facts.appendChild(el('li','blocker','Did not answer: '+read.error));}
@@ -3400,6 +3493,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           if(f.initiator){facts.appendChild(el('li','','iSCSI initiator name: '+f.initiator));}
           if(vmArr(f.wwpns).length){facts.appendChild(el('li','','Fibre Channel WWPNs: '+vmArr(f.wwpns).join(', ')));}
           if(f.cluster){facts.appendChild(el('li',join&&plan.cluster.name&&migrateShortName(f.cluster).toLowerCase()===migrateShortName(plan.cluster.name).toLowerCase()?'good':'','Already in cluster '+f.cluster+'.'));}
+          var svc=vmArr(f.shieldedCerts),vt=vmArr(f.vtpmVMs);var cli=el('li','','Shielded VM local certificates: '+(svc.length?svc.length+' ('+svc.map(function(c){return c.thumbprint.slice(0,8)+'\u2026'+(c.hasPrivateKey?'':' without its private key');}).join(', ')+')':'none')+'. VMs with a virtual TPM: '+(vt.length?vt.join(', '):'none')+'.');cli.setAttribute('data-hb-svm-node',f.computer||'');facts.appendChild(cli);
           vmArr(f.warnings).forEach(function(w){facts.appendChild(el('li','warning',w));});}
         list.appendChild(facts);}});
     nodes.appendChild(list);
@@ -3419,7 +3513,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var grid=el('div','hb-grid');var oldName=sw.name;grid.appendChild(hbInput(sw,'name','Switch name',{max:64,change:function(value){hbRenameSwitch(oldName,trimText(value));hbRenderEditor();}}));
       grid.appendChild(hbSelect(sw,'mtu','Frames',[['1500','Standard (1500)'],['9000','Jumbo (9014)']],{number:true}));grid.appendChild(hbSelect(sw,'loadBalancing','Load balancing',[['HyperVPort','Hyper-V port'],['Dynamic','Dynamic']]));
       if(sw.managementOs){grid.appendChild(hbInput(sw,'managementVlan','Management VLAN (only if the ports are trunks)',{max:4,placeholder:'untagged',sug:{o:plan,k:'vlan:'+sw.name}}));}
-      card.appendChild(grid);card.appendChild(hbCheck(sw,'managementOs','The node keeps its management address on this switch',function(){hbRenderEditor();}));
+      card.appendChild(grid);
+      if(sw.managementOs){var vw=el('div','hb-why hb-warn');vw.setAttribute('data-hb-vlanwarn',sw.name);card.appendChild(vw);hbLivePart(function(){var vlan=trimText(sw.managementVlan||''),list=[];if(vlan&&vlan!=='0'){plan.nodes.forEach(function(node,ni){var f=hbReadOf(node);if(!f){return;}var gw=vmArr(f.adapters).filter(function(a){return a.gateway;})[0];if(gw&&!(gw.vlanId>0)){list.push(hbNodeLabel(node,ni)+' (on '+gw.name+')');}});}
+        var t=list.length?list.join(', ')+(list.length===1?' is':' are')+' reached untagged now, but after this switch is built its management traffic is tagged with VLAN '+vlan+'. Every port in the team must carry VLAN '+vlan+' tagged, and the switch port the node uses now must be changed at the same time, or the node loses its connection during the network step.':'';vw.textContent=t;vw.style.display=t?'':'none';});}card.appendChild(hbCheck(sw,'managementOs','The node keeps its management address on this switch',function(){hbRenderEditor();}));
       plan.nodes.forEach(function(node){hbAdapterPicker(card,node,sw);});
       if(plan.switches.length>1){var rm=el('div','hb-actions');rm.appendChild(hbButton('Remove switch','',function(){plan.switches.splice(index,1);plan.nodes.forEach(function(n){delete n.switches[sw.name];});hbTouch();hbRenderEditor();}));card.appendChild(rm);}
       net.appendChild(card);});
@@ -3450,20 +3546,20 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       else if(st.kind==='iscsi'){var op={one:!st.allPathsWithoutMpio};var oc=hbCheck(op,'one','Connect one path per target while MPIO is off (several paths without MPIO show each LUN more than once, which can corrupt data)',function(){st.allPathsWithoutMpio=!op.one;hbTouch();hbRenderEditor();});oc.querySelector('input').id='hbOnePath';sto.appendChild(oc);}}
     if(st.kind==='iscsi'){var pg=el('div','hb-grid');pg.appendChild(hbInput(st,'portals','Target portals (address:port)',{list:true,max:600,placeholder:'address:3260, address:3260',id:'hbPortals'}));pg.appendChild(hbInput(st,'targetFilter','Only targets whose name contains (optional)',{max:200}));sto.appendChild(pg);sto.appendChild(hbCheck(st,'jumbo','Jumbo frames on the iSCSI adapters'));
       sto.appendChild(el('div','migrate-help','iSCSI adapters: physical adapters kept out of the virtual switches, one address each. Every adapter is connected to every portal in its own subnet, so each controller is reached on each path.'));
-      plan.nodes.forEach(function(node,ni){if(node.later){return;}var card=el('div','hb-card');var ch=el('div','hb-card-head');ch.appendChild(el('strong','',node.name||'Node '+(ni+1)));var tg=hbTag(node,'storage');if(tg){ch.appendChild(tg);}card.appendChild(ch);
+      plan.nodes.forEach(function(node,ni){if(node.later){return;}var card=el('div','hb-card');var ch=el('div','hb-card-head');ch.appendChild(el('strong','',hbNodeLabel(node,ni)));var tg=hbTag(node,'storage');if(tg){ch.appendChild(tg);}card.appendChild(ch);
         var read=hbFacts(node.name),adapters=read&&read.ok&&read.facts?vmArr(read.facts.adapters):[],mine=function(){hbMine(node,'storage');};
         node.storage.forEach(function(nic,i){var g=el('div','hb-grid');if(adapters.length){g.appendChild(hbSelect(nic,'adapter','Adapter',[['','Choose']].concat(adapters.map(function(a){return [a.name,hbAdapterLabel(a)];})),{change:mine}));}else{g.appendChild(hbInput(nic,'adapter','Adapter',{max:128,placeholder:'Port name',input:mine}));}
           g.appendChild(hbInput(nic,'ip','Address',{max:40,ipMask:true,placeholder:'address / subnet mask',input:mine}));g.appendChild(hbButton('Remove','',function(){node.storage.splice(i,1);mine();hbTouch();hbRenderEditor();}));card.appendChild(g);});
         var sw3=hbWhyLine(node,'storage');if(sw3){card.appendChild(sw3);}
         if(!node.storage.length&&vmArr(node.sourceIscsi).length){card.appendChild(el('div','hb-why','Under ESXi: '+vmArr(node.sourceIscsi).join(', ')+'.'));}
         var r=el('div','hb-actions');r.appendChild(hbButton('Add iSCSI adapter','',function(){node.storage.push({adapter:'',ip:''});mine();hbTouch();hbRenderEditor();}));card.appendChild(r);
-        var ip2=hbIscsiPlan(st,node),sl=el('div','hb-sessions');sl.setAttribute('data-hb-sessions',node.name||'');sl.appendChild(el('strong','',ip2.pairs.length?ip2.pairs.length+' session'+(ip2.pairs.length===1?'':'s')+' per target':'1 session per target'));sl.appendChild(el('span','hb-sessions-list selectable',ip2.pairs.length?ip2.pairs.map(function(x){return x.initiator+' to '+x.portal;}).join(' · '):'Windows chooses the path until this node\'s iSCSI adapters have addresses.'));card.appendChild(sl);
-        ip2.notes.forEach(function(t){card.appendChild(el('div','hb-why',t));});
+        var sl=el('div','hb-sessions');sl.setAttribute('data-hb-sessions',node.name||'');var slc=el('strong',''),sll=el('span','hb-sessions-list selectable'),sln=el('div','');sl.appendChild(slc);sl.appendChild(sll);card.appendChild(sl);card.appendChild(sln);
+        hbLivePart(function(){var ip2=hbIscsiPlan(st,node);slc.textContent=ip2.pairs.length?ip2.pairs.length+' session'+(ip2.pairs.length===1?'':'s')+' per target':'1 session per target';sll.textContent=ip2.pairs.length?ip2.pairs.map(function(x){return x.initiator+' to '+x.portal;}).join(' · '):'Windows chooses the path until this node\'s iSCSI adapters have addresses.';sln.textContent='';ip2.notes.forEach(function(t){sln.appendChild(el('div','hb-why',t));});});
         var nf=read&&read.ok?read.facts:null;
         if(nf&&nf.initiator){var iq=el('div','hb-iqn');iq.setAttribute('data-hb-iqn',node.name||'');iq.appendChild(el('span','','iSCSI initiator name: '));iq.appendChild(el('strong','selectable',node.initiator||nf.initiator));iq.appendChild(el('span','','. On the array, give exactly this name access to the LUNs.'));var cb=hbButton('Copy','',function(){copyText(node.initiator||nf.initiator);});iq.appendChild(cb);card.appendChild(iq);}
         else if(nf){hbIscsiMissing(card,node,nf);}
         if(nf&&!nf.partOfDomain&&(plan.cluster.enabled||plan.nodes.length>1)){var dj=el('div','hb-why hb-warn','Not joined to the domain yet. Joining changes this name, so join first, read the node again and register the name it shows then. The storage step waits for that.');dj.setAttribute('data-hb-nodomain',node.name||'');card.appendChild(dj);}
-        var ig=el('div','hb-grid');ig.appendChild(hbInput(node,'initiator','Use this initiator name instead (optional)',{max:223,placeholder:nf&&nf.initiator?nf.initiator:'iqn.yyyy-mm.domain:name'}));card.appendChild(ig);card.appendChild(el('div','hb-why','Only to match a name already registered on the array. Empty keeps the name Windows gave the node.'));
+        var ig=el('div','hb-grid');ig.appendChild(hbInput(node,'initiator','Use this initiator name instead (optional)',{max:223,placeholder:'iqn.yyyy-mm.domain:name'}));card.appendChild(ig);card.appendChild(el('div','hb-why','Only to match a name already registered on the array. Empty keeps the name Windows gave the node.'));
         sto.appendChild(card);});}
     if(st.kind==='fc'&&st.arrays.length){sto.appendChild(el('div','migrate-detail','Microsoft MPIO will claim: '+st.arrays.map(function(a){return a.vendor+' '+a.product;}).join(', ')+' (as the LUNs reported themselves to ESXi). Install the array vendor\'s DSM instead if it requires one.'));}
     var sizing=vmArr(plan.sizing);if(sizing.length){sto.appendChild(el('div','vm-subhead','Cluster Shared Volumes the datastores need'));var sw2=el('div','vm-table-wrap'),st2=el('table','vm-table');st2.id='hbSizing';var h2=el('tr','');['Datastore','Type','VMware size','In use','LUN of at least','Suggested label',''].forEach(function(h){h2.appendChild(el('th','',h));});var th2=el('thead','');th2.appendChild(h2);st2.appendChild(th2);var b2=el('tbody','');
@@ -3496,6 +3592,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var choices=[['','None: leave the Storage tests out']].concat(td.map(function(d){return [d.uniqueId,'Disk '+d.number+': '+(d.name||'disk')+', '+formatBytesShort(d.sizeBytes)+', empty'];}));if(cl.testDisk&&!td.some(function(d){return d.uniqueId===cl.testDisk;})){choices.push([cl.testDisk,'Disk '+cl.testDisk]);}
       var tg2=el('div','hb-grid');tg2.appendChild(hbSelect(cl,'testDisk','Test disk for storage validation (optional)',choices,{id:'hbTestDisk'}));cs.appendChild(tg2);
       cs.appendChild(el('div','hb-why','A small spare LUN presented to every node that is not a cluster disk, Cluster Shared Volume or witness. Validation then tests disk reservations on that disk only, so the cluster\'s disks and running VMs are not touched.'+(td.length||!tf?'':' '+(tr&&tr.ok?(tf.name+' sees no empty spare disk yet.'):'Read nodes to list the first node\'s empty disks.'))));}
+    if(multi||cl.join){var svm=hbSvmStatus(plan);var sv=el('div','hb-card');sv.setAttribute('data-hb-svm-card','');var svh=el('div','hb-card-head');svh.appendChild(el('strong','','Shielded VM local certificates'));sv.appendChild(svh);cs.appendChild(sv);
+      var sl=el('div','migrate-detail'+(svm.lacking.length?' warning':''),svm.text);sl.setAttribute('data-hb-svm','');sv.appendChild(sl);
+      var bg=el('div','hb-grid');var bf=hbInput(cl,'certBackup','Backup folder on this computer (optional)',{id:'hbCertBackup',max:260,placeholder:'Leave empty for no backup'});bg.appendChild(bf);
+      bg.appendChild(hbInput(hbForm,'certKey','Backup password ('+(s.hasCertKey?'held for this session':'kept in memory only')+')',{type:'password',max:256,id:'hbCertKey'}));sv.appendChild(bg);
+      var bfi=bf.querySelector('input');if(bfi){pathBrowse(bfi,{kind:'folder',title:'Choose the folder for the certificate backup.'});}
+      var ck=el('div','hb-actions');ck.appendChild(hbButton('Keep the password for this session','hbKeepCertKey',function(){var v=hbForm.certKey||'';if(v.length<8){hbStatus('Type a backup password of at least 8 characters first.',true);return;}vmPost('/api/hvbuild/account',{user:s.user||'',password:'',certKey:v},'hbSaveStatus',function(err){if(!err){hbForm.certKey='';hbStatus('The backup password is held in memory for the certificate step.',false);}});}));sv.appendChild(ck);
+      sv.appendChild(el('div','hb-why','A VM with a virtual TPM starts or live migrates only on a host that has the certificates of the host that made it, with their private keys. The step Copy Shielded VM local certificates copies them between every node in both directions; with a backup folder it also saves one password-protected PFX per certificate here.'));}
     hbRenderSettings(plan,cs);
     var pg2=el('div','hb-grid');pg2.appendChild(hbInput(se,'vhdPath','Default virtual hard disk folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V\\Virtual Hard Disks'}));pg2.appendChild(hbInput(se,'vmPath','Default VM folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V'}));cs.appendChild(pg2);
     var hbHost=function(){var n=vmArr(plan.nodes).filter(function(x){return !x.later&&trimText(x.name);})[0];return n?trimText(n.name):'';};
@@ -3531,12 +3634,36 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse&&!alone,existing:true,noVmware:!!alone||!vmInventory},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbStatus('Drafted '+what+': its switches, VLANs, storage and live migration settings, and the values the reads give. Read nodes to fill in the rest; change anything you like.',false);}});});return;}
     if(reuse===undefined){reuse=vmPlanRolling();}if(reuse&&vmPlan&&vmPlan.rolling){hbCluster=vmPlan.rolling.sourceCluster||'';}vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbStatus(reuse?'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+' for a rolling conversion: one node per host in stage order, named after it, with its vMotion address. Check the names, then Read nodes: it ticks each switch\'s ports by MAC address and fills in the rest.':'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+'. Type the node names, then Read nodes: it ticks each switch\'s ports and fills in the rest.',false);}});});}
   function hbSave(done){if(!hbPlan){return;}vmPost('/api/hvbuild/save',{plan:hbPlan},'hbSaveStatus',function(err,data){if(!err){hbDirty=false;hbPlan=data.plan;hbStatus(data.warning||'Saved.',!!data.warning);hbRenderEditor();}hbSync();if(done){done(err,data);}});}
-  function hbStepChip(step,result,s){
+  // A step is done when its last check of this plan revision changed
+  // nothing and nothing blocks it, or its apply finished.
+  function hbStepDone(result,s){if(!result||result.revision!==s.revision||result.failed){return false;}if(result.mode==='apply'){return !!result.done;}return result.changes===0&&!vmArr(result.runs).some(function(r){return r.output&&vmArr(r.output.blocks).length;});}
+  function hbFirstBlock(result){var t='';vmArr(result&&result.runs).forEach(function(r){if(!t&&r.error){t=r.error;}var o=r.output;if(!t&&o){t=vmArr(o.blocks)[0]||o.error||o.refused||'';}});return t;}
+  // hbWaits is the first earlier step this one needs that is not done yet,
+  // with a one-line reason.
+  function hbWaits(step,s){var steps=vmArr(s.steps),found=null;vmArr(step.depends).forEach(function(id){if(found){return;}var idx=-1;steps.forEach(function(x,i){if(x.id===id){idx=i;}});if(idx<0){return;}var r=s.results&&s.results[id];if(!hbStepDone(r,s)){var dep=steps[idx],why=hbFirstBlock(r);
+      if(!why){why=!r||r.revision!==s.revision?'not checked yet':(r.mode==='preview'&&r.changes>0?r.changes+' change'+(r.changes===1?'':'s')+' not applied yet':(r.mode==='apply'?'applied, preview it to confirm':'not done'));}found={n:idx+1,title:dep.title,reason:why};}});
+    if(found){var own=hbFirstBlock(s.results&&s.results[step.id]);if(own){found.reason=own.replace(/^Install roles first:\s*/,'').replace(/^Waits for step \d+ \([^)]*\):\s*/,'');}}return found;}
+  function hbStepChip(step,result,s,waits){
+    if(waits){return ['Waits for step '+waits.n,'run-skipped'];}
     if(!result){return ['Not checked','run-skipped'];}
     if(result.revision!==s.revision){return ['Plan changed: preview again','run-skipped'];}
     if(result.failed){return ['Failed','run-failed'];}
     if(result.mode==='preview'){var blocked=vmArr(result.runs).some(function(r){return r.output&&vmArr(r.output.blocks).length;});if(blocked){return ['Blocked','run-failed'];}return result.changes>0?[result.changes+' change'+(result.changes===1?'':'s')+' to review','run-snapshot']:['Done','run-succeeded'];}
     return result.done?['Applied: preview to confirm','run-succeeded']:['Partly applied','run-failed'];}
+  // Go sends a zero time as year 1, which is truthy: treat it as none.
+  function hbT(v){var t=v?new Date(v).getTime():0;return t>0?t:0;}
+  function hbAgo(ms){var sec=Math.max(0,Math.round(ms/1000));return sec<60?sec+' s':Math.floor(sec/60)+' min '+(sec%60)+' s';}
+  // Per-change progress of an apply: pending, running (with a live clock),
+  // done or failed, the node's output and whether it needs a restart.
+  function hbLiveBox(live){var box=el('div','hb-live');box.setAttribute('data-hb-live',live.step||'');
+    vmArr(live.runs).forEach(function(r){var rb=el('div','hb-live-run');var rh=el('div','hb-live-head');rh.appendChild(el('strong','',r.computer==='.'||!r.computer?'this computer':(r.label||hbLabelFor(r.computer))));rh.appendChild(el('span','run-chip '+({running:'run-snapshot',done:'run-succeeded',failed:'run-failed',skipped:'run-skipped',pending:'run-skipped'}[r.state]||'run-skipped'),{running:'Running',done:'Done',failed:'Failed',skipped:'Not run',pending:'Waiting'}[r.state]||r.state));rb.appendChild(rh);
+      var ul=el('ul','hb-live-items');vmArr(r.items).forEach(function(it){var li=el('li','hb-live-item hb-live-'+it.state);li.setAttribute('data-hb-live-state',it.state);li.appendChild(el('span','hb-live-icon',{pending:'○',running:'✱',done:'✓',failed:'✕',skipped:'–'}[it.state]||'○'));li.appendChild(el('span','hb-live-text',it.text+(it.restart?' (needs a restart)':'')+(it.state==='skipped'?' (not run: an earlier change failed)':'')));
+        var t=el('span','hb-live-time'),st=hbT(it.started),en=hbT(it.ended);if(it.state==='running'&&st){t.setAttribute('data-hb-since',it.started);t.textContent=hbAgo(Date.now()-st);}else if(st&&en){t.textContent=hbAgo(en-st);}li.appendChild(t);
+        if(it.error){li.appendChild(el('div','hb-live-out blocker',it.error));}else if(it.output){li.appendChild(el('pre','hb-live-out',it.output));}ul.appendChild(li);});rb.appendChild(ul);
+      if(r.phase&&r.state==='running'){rb.appendChild(el('div','hb-why',r.note||''));}else if(r.note&&r.state!=='running'){rb.appendChild(el('div','hb-why'+(r.state==='failed'?' hb-warn':''),r.note));}
+      box.appendChild(rb);});
+    if(vmArr(live.log).length){var d=document.createElement('details');d.className='hb-live-log';var sm=document.createElement('summary');sm.textContent='Step log ('+vmArr(live.log).length+' lines)';d.appendChild(sm);d.appendChild(el('pre','log-view selectable',vmArr(live.log).join('\n')));box.appendChild(d);}
+    return box;}
   // The Storage card when Read nodes found no iSCSI initiator name: why, the
   // name Windows will use (expected, not confirmed) and, while the service is
   // stopped, the per-node step that starts it after a preview and approval.
@@ -3559,46 +3686,71 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(state==='noport'){box.appendChild(el('div','hb-iqn-text hb-warn','iSCSI initiator name: not found. The Microsoft iSCSI Initiator service is running, but Windows reports no iSCSI initiator port on this node. Read nodes again in a moment; if it stays empty, open iSCSI Initiator (iscsicpl.exe) on the node.'));}
     else{box.appendChild(el('div','hb-iqn-text','iSCSI initiator name: not read. Read nodes again to see it.'));}
     card.appendChild(box);}
+  // Paths with more than one persistent iSCSI login: a separate per-node
+  // step, previewed and approved, removes the extra ones and keeps one.
+  function hbDedupeBox(name,s){
+    var id='iscsidedupe:'+name,res=s.results&&s.results[id],box=el('div','hb-dedupe');box.setAttribute('data-hb-dedupe',name);
+    var row=el('div','hb-actions'),pv=hbButton('Check duplicate logins to remove','',function(){hbPreview(id);});pv.setAttribute('data-hb-dedupe-preview',name);pv.disabled=vmLocked();row.appendChild(pv);
+    var ok=!!(res&&res.mode==='preview'&&res.approvable&&res.revision===s.revision&&!hbDirty);
+    var ap=hbButton('Remove duplicate persistent logins (keep one per path)…','',function(){hbApply({id:id,title:'Remove duplicate persistent logins on '+hbLabelFor(name)},res,s);},'primary-button');ap.setAttribute('data-hb-dedupe-apply',name);if(!ok){ap.disabled=true;}row.appendChild(ap);box.appendChild(row);
+    if(res){var t=el('table','vm-table hb-dedupe-table'),hd=el('tr');['Change','Result'].forEach(function(h){hd.appendChild(el('th','',h));});t.appendChild(hd);var any=false;
+      vmArr(res.runs).forEach(function(r){var o=r.output||{};if(r.error){box.appendChild(el('div','hb-why hb-warn',r.error));}if(o.error){box.appendChild(el('div','hb-why hb-warn','Failed: '+o.error));}vmArr(o.notes).forEach(function(n){box.appendChild(el('div','hb-why',n));});
+        var list=res.mode==='apply'?vmArr(o.applied):vmArr(o.changes);list.forEach(function(c){any=true;var tr=el('tr');tr.appendChild(el('td','selectable',c));tr.appendChild(el('td','',res.mode==='apply'?'Removed':'Will be removed after you approve'));t.appendChild(tr);});});
+      if(any){box.appendChild(t);}}
+    else{box.appendChild(el('div','hb-why','Nothing is removed until you check and approve. The last login of a path is never removed.'));}
+    return box;}
   function hbPreview(id){var go=function(){vmPost('/api/hvbuild/preview',{step:id},'hbSaveStatus',function(err){if(!err){hbOpenSteps[id]=true;vmMarkRunning('hvbuild','hvbuilding','Previewing.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
   function hbApply(step,result,s){
-    var items=[];vmArr(result.runs).forEach(function(r){var where=r.computer||'this computer';vmArr(r.output&&r.output.changes).forEach(function(c){items.push(where+': '+c);});});
-    var alert='';if(step.id==='network'){alert='Creating a switch on a node\'s management adapter moves its address to the switch: the connection to the node pauses for a few seconds.';}else if(step.id==='restart'){alert='Each node restarts in turn and is waited for over WinRM before the next one; a restart counts as done only once the node reports a new boot time. Running VMs on a node stop with it.';}else if(step.id==='disks'){alert='Only empty disks are touched: each is checked again right before it is initialized.';}else if(step.id==='validate'&&s.plan&&s.plan.cluster&&s.plan.cluster.storageTests){alert='The Storage tests take the shared disks offline briefly. Run them only before VMs use these disks.';}
+    var items=[];vmArr(result.runs).forEach(function(r){var where=r.computer==='.'||!r.computer?'this computer':hbLabelFor(r.computer);vmArr(r.output&&r.output.changes).forEach(function(c){items.push(where+': '+c);});});
+    var alert='';if(step.id==='network'){alert='Creating a switch on a node\'s management adapter moves its address to the switch: the remote session drops for a few seconds (longer if the management VLAN changes). Afterwards the application waits for each node to answer over WinRM again and checks its address, gateway, DNS and the cluster\'s address.';}else if(step.id==='restart'){alert='Each node restarts in turn and is waited for over WinRM before the next one; a restart counts as done only once the node reports a new boot time. Running VMs on a node stop with it.';}else if(step.id==='disks'){alert='Only empty disks are touched: each is checked again right before it is initialized.';}else if(step.id==='validate'&&s.plan&&s.plan.cluster&&s.plan.cluster.storageTests){alert='The Storage tests take the shared disks offline briefly. Run them only before VMs use these disks.';}
     openMigrateDialog({title:'Apply: '+step.title,understand:'I understand these changes are made on the listed computers now',path:'/api/hvbuild/apply',field:'confirm',body:{step:step.id},expected:s.plan.name,label:'Type the plan\'s name to approve',button:'Apply',paragraphs:['These changes are made, in this order, and nothing else. A computer whose list no longer matches changes nothing.'],list:items,alert:alert,after:function(){hbOpenSteps[step.id]=true;vmMarkRunning('hvbuild','hvbuilding','Applying '+step.title+'.');}});}
   function hbRenderSteps(s){
     var list=byId('hbSteps');list.textContent='';
     if(!s.plan){list.appendChild(el('li','hb-empty','Draft, open or start a plan above.'));return;}
     var locked=vmLocked(),next=-1;
-    vmArr(s.steps).forEach(function(step,index){var r=s.results&&s.results[step.id];if(next<0&&hbStepChip(step,r,s)[0]!=='Done'){next=index;}});
-    vmArr(s.steps).forEach(function(step,index){var result=s.results&&s.results[step.id],chip=hbStepChip(step,result,s);
+    vmArr(s.steps).forEach(function(step,index){var r=s.results&&s.results[step.id];if(next<0&&hbStepChip(step,r,s,hbWaits(step,s))[0]!=='Done'){next=index;}});
+    vmArr(s.steps).forEach(function(step,index){var result=s.results&&s.results[step.id],waits=hbWaits(step,s),chip=hbStepChip(step,result,s,waits);
       var li=el('li','hb-step'+(index===next?' current':''));li.setAttribute('data-hb-step',step.id);var head=el('div','hb-step-head');head.appendChild(el('span','hb-step-number',String(index+1)));var title=el('strong','',step.title);title.appendChild(el('span','vm-step-where',hbWhereText[step.where]||''));head.appendChild(title);var nx=el('span','hb-next-tag','Next');if(index!==next){nx.style.visibility='hidden';}head.appendChild(nx);head.appendChild(el('span','run-chip '+chip[1],chip[0]));li.appendChild(head);
-      li.appendChild(el('div','migrate-help',step.detail));
-      if(step.missing){li.appendChild(el('div','migrate-detail warning',step.missing));}
-      var row=el('div','hb-actions'),pv=hbButton('Preview','',function(){hbPreview(step.id);});pv.setAttribute('data-hb-preview',step.id);pv.disabled=locked||!!step.missing;row.appendChild(pv);
+      // The reason on the row itself, one line: what it waits for or what
+      // blocks it (the full list is in the preview below).
+      var reason='';if(waits){reason='Waits for step '+waits.n+' ('+waits.title+'): '+waits.reason;}else if(result&&result.revision===s.revision&&chip[0]==='Blocked'){reason=hbFirstBlock(result);}
+      var rl=el('div','hb-step-reason'+(reason?'':' hidden'),reason);rl.setAttribute('data-hb-reason',step.id);li.appendChild(rl);
+      li.appendChild(el('div','migrate-help',step.detail+(hbDirty?' (as last saved)':'')));
+      // A stale "missing" line is never shown as current: with unsaved
+      // changes Preview saves the plan first.
+      if(step.missing&&!hbDirty){li.appendChild(el('div','migrate-detail warning',step.missing));}
+      if(s.live&&s.live.step===step.id){li.appendChild(hbLiveBox(s.live));}
+      var row=el('div','hb-actions'),pv=hbButton(hbDirty?'Save and preview':'Preview','',function(){hbPreview(step.id);});pv.setAttribute('data-hb-preview',step.id);pv.disabled=locked||(!!step.missing&&!hbDirty);row.appendChild(pv);
       var ok=!!(result&&result.mode==='preview'&&result.approvable&&result.revision===s.revision&&!hbDirty);
       var ap=hbButton('Approve and apply\u2026','',function(){hbApply(step,result,s);},'primary-button');ap.setAttribute('data-hb-apply',step.id);ap.disabled=locked||!ok;row.appendChild(ap);
       if(result&&result.reportPath){row.appendChild(hbButton('Open validation report','',function(){request('POST','/api/open',{kind:'hvbuildreport'},function(err){if(err){notice(err,true);}});}));}
       if(result&&result.storageReportPath){row.appendChild(hbButton('Open storage test report','',function(){request('POST','/api/open',{kind:'hvbuildstoragereport'},function(err){if(err){notice(err,true);}});}));}
       li.appendChild(row);
-      if(result){var det=document.createElement('details');det.className='hb-result';det.open=!!hbOpenSteps[step.id];det.addEventListener('toggle',function(){hbOpenSteps[step.id]=det.open;});var sum=document.createElement('summary');sum.textContent=(result.mode==='preview'?'Preview':'Applied')+' '+new Date(result.at).toLocaleTimeString();det.appendChild(sum);
-        vmArr(result.runs).forEach(function(r){var box=el('div','hb-run');box.appendChild(el('strong','',r.computer||('this computer'+(s.here?' ('+s.here+')':''))));var ul=el('ul','vm-findings');
+      if(result){var det=document.createElement('details');det.className='hb-result';det.open=!!hbOpenSteps[step.id];det.addEventListener('toggle',function(){hbOpenSteps[step.id]=det.open;});var sum=document.createElement('summary');sum.textContent=(result.mode==='preview'?(result.auto?'Checked again by itself':'Preview'):'Applied')+' '+new Date(result.at).toLocaleTimeString();det.appendChild(sum);
+        if(result.live&&!(s.live&&s.live.step===step.id)){det.appendChild(hbLiveBox(result.live));}
+        vmArr(result.runs).forEach(function(r){var box=el('div','hb-run');box.appendChild(el('strong','',r.computer&&r.computer!=='.'?hbLabelFor(r.computer):('this computer'+(s.here?' ('+s.here+')':''))));var ul=el('ul','vm-findings');
           if(r.skipped){ul.appendChild(el('li','warning','Not run: an earlier computer stopped the step.'));}
           if(r.error){ul.appendChild(el('li','blocker',r.error));}
           var o=r.output;if(o){
             if(result.mode==='apply'&&step.where==='restart'&&!r.restarted){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','warning','Not confirmed: '+t+'. The node did not report a new boot time.'));});}
             else if(result.mode==='apply'){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','good','Done: '+t));});}
             if(result.mode==='apply'){vmArr(o.skipped).forEach(function(t){ul.appendChild(el('li','warning','Not run (an earlier change failed): '+t));});}
-            else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length){ul.appendChild(el('li','good','Nothing to change.'));}}
-            vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
+            else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length&&!vmArr(o.met).length){ul.appendChild(el('li','good','Nothing to change.'));}}
+            vmArr(o.met).forEach(function(t){var m=el('li','good hb-met',t);m.setAttribute('data-hb-met','');ul.appendChild(m);});vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
             vmArr(o.notes).forEach(function(t){ul.appendChild(el('li','hb-note',t));});vmArr(o.warnings).forEach(function(t){ul.appendChild(el('li','warning',t));});
+            if(step.id==='storage'&&r.computer&&r.computer!=='.'&&(vmArr(o.notes).some(function(t){return t.indexOf('Duplicate persistent logins')===0;})||(s.results&&s.results['iscsidedupe:'+r.computer]))){box.appendChild(hbDedupeBox(r.computer,s));}
             if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}
             if(o.restart&&step.where!=='here'){ul.appendChild(el('li','warning','Waits for a restart: run Restart nodes that need it.'));}}
           if(r.restarted){ul.appendChild(el('li','good','Restarted and answering over WinRM again'+(r.bootTime?' (started at '+new Date(r.bootTime).toLocaleTimeString()+')':'')+'.'));}
+          if(r.verify){var vf=r.verify;ul.appendChild(el('li',vf.reachable?'good':'blocker',vf.reachable?'Answers over WinRM again after '+hbAgo(vf.waited*1000)+'.':'Did not answer over WinRM within '+hbAgo(vf.waited*1000)+'.'));vmArr(vf.checks).forEach(function(c){ul.appendChild(el('li',c.ok?'good':'blocker',c.detail));});if(vf.advice){ul.appendChild(el('li','warning',vf.advice));}}
           box.appendChild(ul);det.appendChild(box);});li.appendChild(det);}
       list.appendChild(li);});
   }
   function hbSync(){
     var s=hbState()||{},v=vmwareState()||{},locked=vmLocked(),running=!!(v.running&&v.action==='hvbuild');
     byId('hbSave').disabled=locked||!hbPlan;byId('hbCheckAll').disabled=locked||!s.plan;byId('hbSave').textContent=hbDirty?'Save plan (changed)':'Save plan';
+    var un=byId('hbUnsaved');un.classList.toggle('hidden',!hbDirty||!hbPlan);
+    if(hbDirty!==hbStepsDirty){hbStepsDirty=hbDirty;if(s.plan){hbStepsKey='';hbRenderSteps(s);}}
     byId('hbStop').classList.toggle('hidden',!running||!!v.cancelRequested);
     byId('hbOpenReport').classList.toggle('hidden',!s.report);byId('hbOpenFolder').classList.toggle('hidden',!s.folder);
     var editor=byId('hbEditor').querySelectorAll('button');for(var i=0;i<editor.length;i++){editor[i].disabled=locked||editor[i].hasAttribute('data-hb-off');}
@@ -3611,7 +3763,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var inventoryKey=vmInventory?(vmInventory.server||'')+':'+(((vmwareState()||{}).inventorySerial)||0):'';
     if(inventoryKey!==hbInventoryKey){hbInventoryKey=inventoryKey;if(!hbPlan){byId('hbEditor').setAttribute('data-stale','1');}}
     if(byId('hbEditor').getAttribute('data-stale')&&byId('tabHvBuild').classList.contains('active')){byId('hbEditor').removeAttribute('data-stale');hbRenderEditor();}
-    var v=vmwareState()||{},key=s.serial+':'+s.revision+':'+(v.running?1:0)+':'+(hbDirty?1:0)+':'+vmLocked();
+    var v=vmwareState()||{},key=s.serial+':'+s.revision+':'+(v.running?1:0)+':'+(hbDirty?1:0)+':'+vmLocked()+':'+(s.liveSerial||0);
     if(key!==hbStepsKey){hbStepsKey=key;hbRenderSteps(s);}
     var logs=vmArr(v.logs),lk=logs.length+':'+(logs.length?logs[logs.length-1].index:'');
     if(lk!==hbLogKey){hbLogKey=lk;var log=byId('hbLog');log.textContent='';logs.slice(-200).forEach(function(line){log.appendChild(el('div','',line.text));});log.scrollTop=log.scrollHeight;}

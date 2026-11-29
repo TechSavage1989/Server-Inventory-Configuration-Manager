@@ -1,8 +1,31 @@
+## 3.3.15 release preparation — 2026-11-29
+
+- Content: Build Hyper-V hosts for rebuilt ESXi hosts and joining nodes (#349, rule 43). Its full CI (24 checks) passed on `ae15c2c` before it was squashed into `release/next` (`b3b4f74`).
+- Content: a step already in place shows Done, never Blocked (#351, rule 43).
+- The published-upgrade check now starts from the published v3.3.14 EXE (SHA-256 1a112b2e36adec40a05af656ff2482a768dec2318660c432df02a04f914c7f34).
+- Not field-validated: MAC matching after a real rebuild, a real cluster join, duplicate login removal on Windows Server 2025, adapter matching on real NIC drivers, the compare step against nodes in another domain and the validation report markup on Windows Server 2016 to 2025.
+
+## 3.3.14 published and verified — 2026-11-29
+
+- [Release v3.3.14](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.14) ("Server Inventory and Migration Manager 3.3.14"), tag target commit `accc293`. Batch #346 (#339, #341, #344, #347; merge commit `4d4ebd4`) reached `main` after its checks, and #350 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46309182549) passed: embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 20:58 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 21:03 UTC with 14 assets: EXE 32,134,440 bytes, SHA-256 `1a112b2e36adec40a05af656ff2482a768dec2318660c432df02a04f914c7f34`; Linux agent 13,758,464 bytes.
+- The actual 3.3.13-to-3.3.14 upgrade (published signed 3.3.13 EXE through Download and Install, restart into 3.3.14, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 21:17 UTC.
+- CI note: #346 and #350 reused #347's Windows pass through the rule 85 fingerprint; the release run tested the signed bytes in full.
+- Not field-validated: the Hyper-V Summary details and live bars on a real host, and #344's VLAN, iSCSI login count and WinRM restart fixes on real nodes.
+
 ## 3.3.14 release preparation — 2026-11-29
 
 - Content: the Hyper-V Summary (#339, rule 94), aligned field rows (#341, rule 51) and the Build Hyper-V hosts node fixes (#344, rule 43). Each pull request's full CI passed before it was squashed into `release/next` (#339 on `8929938`, #344 on its head before `236425c`).
 - The published-upgrade check now starts from the published v3.3.13 EXE (SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`).
 - Not field-validated: the Hyper-V Summary's BIOS, management address and Hyper-V settings on a real host, the live bars against Hyper-V Manager, and the VLAN, iSCSI and restart fixes on real nodes.
+
+## 3.3.13 published and verified — 2026-11-29
+
+- [Release v3.3.13](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.13) ("Server Inventory and Migration Manager 3.3.13"), tag target commit `f06fa99`. Batch #343 (#340, #342; merge commit `266b6d0`) reached `main` after its checks, and #345 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46305346153) passed: embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 20:19 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 20:23 UTC with 14 assets: EXE 32,104,232 bytes, SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`; Linux agent 13,758,464 bytes.
+- The actual 3.3.12-to-3.3.13 upgrade (published signed 3.3.12 EXE through Download and Install, restart into 3.3.13, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 20:37 UTC.
+- CI note: #343 and #345 reused #342's Windows pass through the rule 85 fingerprint (identical tree); the release run tested the signed bytes in full. #340's full CI passed after two Windows file-name fixes in `hvbuild_windows_test.go` (step IDs with ':' used as file names).
+- Not field-validated: the iSCSI service start step and the expected initiator name on a real fresh Windows Server node.
 
 ## 3.3.12 published and verified — 2026-11-29
 

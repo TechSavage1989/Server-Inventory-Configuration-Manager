@@ -38,6 +38,9 @@ type hvBuildStepInfo struct {
 	Where  string `json:"where"`
 	// Missing says what the plan still needs before the step can run.
 	Missing string `json:"missing"`
+	// Depends lists the earlier steps this one needs applied first; the
+	// page shows "Waits for step N" while one of them is not done.
+	Depends []string `json:"depends,omitempty"`
 }
 
 // hvBuildCheckIPv4CIDR checks "10.0.0.11/24".
@@ -453,6 +456,14 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			return plan, errors.New("the test disk is also chosen as a Cluster Shared Volume, witness or volume: choose a spare disk that nothing else uses")
 		}
 	}
+	cluster.CertBackup = strings.TrimSpace(cluster.CertBackup)
+	if cluster.CertBackup != "" {
+		clean, err := cleanOutputRootChoice(cluster.CertBackup)
+		if err != nil {
+			return plan, errors.New("the certificate backup folder: " + err.Error())
+		}
+		cluster.CertBackup = clean
+	}
 	cluster.CloudAccount = strings.ToLower(strings.TrimSpace(cluster.CloudAccount))
 	if cluster.CloudAccount != "" && !hvBuildAccountPattern.MatchString(cluster.CloudAccount) {
 		return plan, errors.New("the Azure storage account name is 3 to 24 lowercase letters and digits")
@@ -524,7 +535,26 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			existing.Initiator = ""
 		}
 		existing.LoadBalance = hvBuildLoadBalancePolicies[strings.ToUpper(existing.LoadBalance)]
+		vlans := map[string]string{}
+		for name, vlan := range existing.ManagementVLANs {
+			if clean, err := hvBuildCheckVLAN(vlan, name); err == nil && switchNames[strings.ToLower(name)] {
+				vlans[name] = clean
+			}
+		}
+		existing.ManagementVLANs = vlans
+		existing.AdapterSettings = hvBuildCleanAdapterSettings(existing.AdapterSettings)
 	}
+	for index := range plan.Nodes {
+		computer := strings.TrimSpace(plan.Nodes[index].Computer)
+		if !hvRemoteNodePattern.MatchString(computer) {
+			computer = ""
+		}
+		plan.Nodes[index].Computer = computer
+	}
+	plan.Layouts = hvBuildCleanLayouts(plan.Layouts)
+	// A ready node that names the ESXi host it replaces takes that host's
+	// waiting placeholder in.
+	hvBuildFoldPlaceholders(&plan)
 	plan.UpdatedAt = time.Now().UTC()
 	return plan, nil
 }
@@ -537,16 +567,49 @@ var hvBuildLoadBalancePolicies = map[string]string{"NONE": "None", "FOO": "FOO",
 var hvBuildIQNPattern = regexp.MustCompile(`(?i)^(iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[a-z0-9.:_-]{1,200})?|eui\.[0-9a-f]{16})$`)
 
 func hvBuildNodeLabel(node hvBuildNode, index int) string {
-	if node.Name != "" {
-		return node.Name
+	if node.Name == "" {
+		return fmt.Sprintf("node %d", index+1)
 	}
-	return fmt.Sprintf("node %d", index+1)
+	// Once read, a node shows by its Windows name, with the ESXi host it
+	// replaces and the name or address it was typed as:
+	// "HV-HOST02 (was VMHOST002, 192.168.120.33)".
+	base, extras := node.Name, []string{}
+	if node.Computer != "" && hvBuildNameKey(node.Computer) != hvBuildNameKey(node.Name) {
+		base = node.Computer
+	}
+	if node.ESXi != "" && !node.Later && hvBuildNameKey(node.ESXi) != hvBuildNameKey(base) {
+		extras = append(extras, "was "+node.ESXi)
+	}
+	if base != node.Name {
+		extras = append(extras, node.Name)
+	}
+	if len(extras) == 0 {
+		return base
+	}
+	return base + " (" + strings.Join(extras, ", ") + ")"
+}
+
+// hvBuildNameKey compares computer names by their first label and
+// addresses whole (hvBuildShort would make every 192.168.x.y "192").
+func hvBuildNameKey(name string) string {
+	name = strings.TrimSpace(name)
+	if net.ParseIP(name) != nil {
+		return name
+	}
+	return hvBuildShort(name)
 }
 
 // hvBuildRevision identifies a plan's content: an approval is only valid for
 // the revision it was previewed with.
 func hvBuildRevision(plan hvBuildPlan) string {
 	plan.UpdatedAt = time.Time{}
+	// Layouts and computer names describe; they change no script.
+	plan.Layouts = nil
+	nodes := append([]hvBuildNode{}, plan.Nodes...)
+	for index := range nodes {
+		nodes[index].Computer = ""
+	}
+	plan.Nodes = nodes
 	data, _ := json.Marshal(plan)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -671,7 +734,14 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		if plan.Cluster.TestDisk != "" {
 			validateDetail += " Then runs the Storage tests on the spare test disk only."
 		}
+		compareTitle, compareDetail := "Compare the nodes", "Reads every node's BIOS, processors, Windows update level and time zone and lists what differs, with the fix. Changes nothing."
+		if members := hvBuildMembers(plan); len(members) > 0 {
+			compareTitle = "Compare with existing nodes"
+			compareDetail = "Reads the BIOS, processors, Windows update level and time zone of " + strings.Join(members, ", ") + " and the new nodes and lists what differs, with the fix. Changes nothing."
+		}
+		add("compare", compareTitle, compareDetail, hvWhereHere, clusterMissing)
 		add("validate", "Validate the cluster", validateDetail, hvWhereHere, clusterMissing)
+		add("svmcerts", "Copy Shielded VM local certificates", "Copies the certificates that protect VMs with a virtual TPM between "+strings.Join(hvBuildSVMComputers(plan), ", ")+", in both directions, so those VMs can start and live migrate on every node. The private keys travel only inside the encrypted WinRM sessions; no file is left on any computer.", hvWhereHere, clusterMissing)
 		if clusterMissing == "" && plan.Cluster.Name == "" {
 			clusterMissing = "Type the cluster name."
 		}
@@ -725,6 +795,13 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		settingsMissing = ""
 	}
 	add("hostsettings", "Host settings", hvBuildSettingsSummary(plan), hvWhereEach, settingsMissing)
+	has := map[string]bool{}
+	for _, step := range steps {
+		has[step.ID] = true
+	}
+	for index := range steps {
+		steps[index].Depends = hvBuildDependsAmong(steps[index].ID, has)
+	}
 	return steps
 }
 
@@ -770,6 +847,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 	if hvBuildISCSIStepNode(id) != "" {
 		return hvBuildISCSIStep(plan, id)
 	}
+	if hvBuildISCSIDedupeNode(id) != "" {
+		return hvBuildISCSIDedupeStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -783,8 +863,8 @@ func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
 	if step.ID == "hostsettings" {
 		return hvBuildSettingsComputers(plan)
 	}
-	if name := hvBuildISCSIStepNode(step.ID); name != "" {
-		// The per-node iSCSI service step runs on that node only.
+	if name := hvBuildISCSIStepNode(step.ID) + hvBuildISCSIDedupeNode(step.ID); name != "" {
+		// The per-node iSCSI steps run on that node only.
 		if node, found := hvBuildNodeByName(hvBuildActive(plan), name); found {
 			return []string{node.Name}
 		}
@@ -841,10 +921,13 @@ $WarningPreference = 'SilentlyContinue'
 $plan = New-Object System.Collections.ArrayList
 $notes = New-Object System.Collections.ArrayList
 $blocks = New-Object System.Collections.ArrayList
+$met = New-Object System.Collections.ArrayList
 $state = @{ restart = $false; report = ''; warnings = @(); storageReport = ''; storageWarnings = @() }
 function Plan-Change { param([string]$Text, [scriptblock]$Do, $Argument = $null) [void]$plan.Add(@{ text = $Text; do = $Do; arg = $Argument }) }
 function Note { param([string]$Text) [void]$notes.Add($Text) }
 function Block { param([string]$Text) [void]$blocks.Add($Text) }
+# Met records something already as the plan wants it: never a block.
+function Met { param([string]$Text) [void]$met.Add($Text) }
 $after = New-Object System.Collections.ArrayList
 $reports = New-Object System.Collections.ArrayList
 function After-Apply { param([scriptblock]$Do) [void]$after.Add($Do) }
@@ -926,7 +1009,7 @@ const hvBuildEpilogue = `
 $texts = @($plan | ForEach-Object { [string]$_.text })
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $hash = (($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes(($texts -join [string][char]10))) | ForEach-Object { $_.ToString('x2') }) -join '')
-$result = @{ computer = [string]$env:COMPUTERNAME; changes = $texts; notes = @($notes); blocks = @($blocks); hash = $hash; applied = @(); skipped = @(); refused = ''; error = ''; restart = $false; report = ''; warnings = @() }
+$result = @{ computer = [string]$env:COMPUTERNAME; changes = $texts; notes = @($notes); met = @($met); blocks = @($blocks); hash = $hash; applied = @(); skipped = @(); refused = ''; error = ''; restart = $false; report = ''; warnings = @() }
 if ($Apply) {
     if ($blocks.Count -gt 0) {
         $result.refused = 'Nothing was changed: fix what is listed first.'
@@ -934,16 +1017,27 @@ if ($Apply) {
         $result.refused = 'Nothing was changed: what this step would change is no longer what you approved. Preview it again.'
     } else {
         $applied = New-Object System.Collections.ArrayList
+        $index = 0
         foreach ($item in $plan) {
+            # Progress lines (SIMM-STEP) reach the application while the step
+            # runs; they never change what is approved or applied.
+            Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'running' } -Compress))
+            $before = [bool]$state.restart
             try {
-                & $item.do $item.arg | Out-Null
+                $out = @(& $item.do $item.arg)
+                $text = ''
+                try { $text = (($out | Where-Object { $_ -ne $null } | Out-String -Width 160).Trim()) } catch { }
+                if ($text.Length -gt 1500) { $text = $text.Substring(0, 1500) + ' ...' }
                 [void]$applied.Add($item.text)
+                Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'done'; output = $text; restart = ([bool]$state.restart -and -not $before) } -Compress))
             } catch {
                 $result.error = $item.text + ': ' + $_.Exception.Message
+                Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'failed'; error = [string]$_.Exception.Message } -Compress))
                 # The changes after a failed one are not run, and say so.
                 $result.skipped = @($texts | Select-Object -Skip ($applied.Count + 1))
                 break
             }
+            $index++
         }
         $result.applied = @($applied)
         # Checks after a run with no failure; they change nothing.
@@ -976,6 +1070,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		}
 		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIServiceScript() + hvBuildEpilogue, nil
 	}
+	if name := hvBuildISCSIDedupeNode(stepID); name != "" {
+		if !strings.EqualFold(name, computer) {
+			return "", fmt.Errorf("this step runs only on %s", name)
+		}
+		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIDedupeScript() + hvBuildEpilogue, nil
+	}
 	var body string
 	switch stepID {
 	case "localtools":
@@ -998,8 +1098,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		body = hvBuildStorageScript(plan, node)
 	case "disks":
 		body = hvBuildDisksScript(plan)
+	case "compare":
+		body = hvBuildCompareScript(full)
 	case "validate":
 		body = hvBuildValidateScript(plan)
+	case "svmcerts":
+		body = hvBuildSVMCertScript(plan)
 	case "cluster":
 		body = hvBuildClusterScript(plan)
 	case "csv":
@@ -1111,7 +1215,7 @@ if ($existing) {
     $want = @($wanted | ForEach-Object { $a = Get-NetAdapter -Name $_ -ErrorAction SilentlyContinue; if ($a) { $a.InterfaceDescription } })
     $missing = @($want | Where-Object { $have -notcontains $_ })
     if ($missing.Count -gt 0) { Note ('Switch ' + $swName + ' already exists with other adapters (' + ($have -join ', ') + '); it is left as it is.') }
-    else { Note ('Switch ' + $swName + ' already exists on ' + ($wanted -join ', ') + '.') }
+    else { Met ('Switch ' + $swName + ' already exists on ' + ($wanted -join ', ') + '.') }
 } else {
     $ok = $true
     foreach ($adapterName in $wanted) {
@@ -1156,7 +1260,7 @@ if ($existing) {
         }
         if ($x.mgmt) {
             $holds = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $wanted -contains $_.InterfaceAlias -and $_.PrefixOrigin -ne 'WellKnown' })
-            if ($holds.Count -gt 0) { Note ('Hyper-V moves this node''s address ' + (($holds | ForEach-Object { $_.IPAddress }) -join ', ') + ' to vEthernet (' + $swName + '); the connection pauses for a few seconds.') }
+            if ($holds.Count -gt 0) { Note ('Hyper-V moves this node''s address ' + (($holds | ForEach-Object { $_.IPAddress }) -join ', ') + ' to vEthernet (' + $swName + '): the remote session drops for a few seconds (longer if the management VLAN changes too). Afterwards the application waits for this node to answer over WinRM again and checks its address, gateway, DNS and the cluster''s address.') }
         }
     }
 }
@@ -1246,6 +1350,7 @@ if ($value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $alias) 
 `)
 		}
 	}
+	s.WriteString(hvBuildMatchAdaptersScript(plan, node))
 	s.WriteString("}\n")
 	return s.String()
 }
@@ -1265,7 +1370,7 @@ $x = @{ id = %[1]s; label = %[2]s; fs = %[3]s; letter = %[4]s }
 $disk = $disks | Where-Object { $_.UniqueId -eq $x.id } | Select-Object -First 1
 if (-not $disk) { Block ('Disk ' + $x.label + ' (' + $x.id + ') is not visible on this node: connect storage first, then read the nodes again.') }
 elseif ($disk.IsBoot -or $disk.IsSystem) { Block ('Disk ' + $disk.Number + ' holds Windows; it is never changed.') }
-elseif ($disk.IsClustered) { Note ('Disk ' + $x.label + ' is already a cluster disk.') }
+elseif ($disk.IsClustered) { Met ('Disk ' + $x.label + ' is already a cluster disk.') }
 elseif ([string]$disk.PartitionStyle -eq 'RAW') {
     $size = [math]::Round($disk.Size / 1GB)
     Plan-Change ('Initialize disk ' + $disk.Number + ' (' + $disk.FriendlyName + ', ' + $size + ' GB) as GPT and format it ' + $x.fs + ' with the label ' + $x.label + $(if ($x.letter) { ' and a drive letter' } else { '' })) {
@@ -1280,7 +1385,7 @@ elseif ([string]$disk.PartitionStyle -eq 'RAW') {
     } $x
 } else {
     $labelled = @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.FileSystemLabel -eq $x.label })
-    if ($labelled.Count -gt 0) { Note ('Disk ' + $disk.Number + ' is already formatted as ' + $x.label + '.') }
+    if ($labelled.Count -gt 0) { Met ('Disk ' + $disk.Number + ' is already formatted as ' + $x.label + '.') }
     else { Block ('Disk ' + $disk.Number + ' (' + $disk.FriendlyName + ') already holds partitions and is never changed. Choose an empty disk.') }
 }
 `, vmPSQuote(disk.UniqueID), vmPSQuote(disk.Label), vmPSQuote(disk.FileSystem), letter)
@@ -1308,7 +1413,7 @@ func hvBuildNodeNames(plan hvBuildPlan) []string {
 }
 
 func hvBuildValidateScript(plan hvBuildPlan) string {
-	return hvBuildClusterHeader() + fmt.Sprintf(`
+	return hvBuildClusterHeader() + hvBuildReadyScript(plan, "validation") + fmt.Sprintf(`
 $nodes = %[1]s
 $include = @('Inventory', 'Network', 'System Configuration', 'Hyper-V Configuration')
 $exists = $null
@@ -1341,6 +1446,7 @@ elseif ($testDisk) {
         if ($found.Count -gt 1) { Block ('More than one disk on ' + $node + ' has the ID ' + $testDisk + '.'); $fine = $false; continue }
         $disk = $found[0]
         $size = [uint64]$disk.Size
+        if ($disk.IsClustered -and $exists) { Note ('The test disk is now a cluster disk on ' + $node + ', so it is not tested again: the cluster already exists.'); $fine = $false; break }
         if ($disk.IsClustered) { Block ('The test disk is a cluster disk, Cluster Shared Volume or witness on ' + $node + '. Choose a spare disk the cluster does not use.'); $fine = $false; continue }
         if ($disk.IsBoot -or $disk.IsSystem) { Block ('The test disk is the Windows disk of ' + $node + '.'); $fine = $false; continue }
         $partitions = @()
@@ -1365,31 +1471,44 @@ elseif ($testDisk) {
 }
 
 func hvBuildClusterScript(plan hvBuildPlan) string {
-	return hvBuildClusterHeader() + fmt.Sprintf(`
+	ready := hvBuildReadyScript(plan, "creating the cluster")
+	if plan.Cluster.Join {
+		ready = hvBuildReadyScript(plan, "joining "+vmNonEmpty(plan.Cluster.Name, "the cluster"))
+	}
+	// Nodes already in the cluster are found first: their step is done, so
+	// the readiness check leaves them out and they are never blocked.
+	members := fmt.Sprintf(`
 $clusterName = %[1]s
 $nodes = %[2]s
 $addresses = %[3]s
-$short = { param($n) ([string]$n).Split('.')[0].ToLower() }
+$short = { param($n) $t = ([string]$n).Trim().ToLower(); if ($t -match '^\d{1,3}(\.\d{1,3}){3}$') { return $t }; return $t.Split('.')[0] }
 $exists = $null
 try { $exists = Get-Cluster -Name $clusterName -ErrorAction Stop } catch { }
-if (-not $exists -and -not %[4]s) { Note ('Your account must be allowed to create the computer object ' + $clusterName + ' in Active Directory, or it must be prestaged and disabled.') }
+$members = @()
+if ($exists) { $members = @(Get-ClusterNode -Cluster $clusterName -ErrorAction SilentlyContinue | ForEach-Object { & $short $_.Name }) }
+$readySkip = @()
+$memberOf = @{}
+foreach ($node in $nodes) {
+    $other = $null
+    if ($members -notcontains (& $short $node)) { try { $other = Get-Cluster -Name $node -ErrorAction Stop } catch { } }
+    if ($members -contains (& $short $node) -or ($other -and (& $short $other.Name) -eq (& $short $clusterName))) { $readySkip += $node; $memberOf[$node] = '' }
+    elseif ($other) { $memberOf[$node] = [string]$other.Name }
+}
+`, vmPSQuote(plan.Cluster.Name), psList(hvBuildNodeNames(plan)), psList(plan.Cluster.Addresses))
+	return hvBuildClusterHeader() + members + ready + hvBuildSVMJoinWarning(plan) + fmt.Sprintf(`
+if (-not $exists -and -not %[1]s) { Note ('Your account must be allowed to create the computer object ' + $clusterName + ' in Active Directory, or it must be prestaged and disabled.') }
 if ($exists) {
-    $members = @(Get-ClusterNode -Cluster $clusterName | ForEach-Object { & $short $_.Name })
     Note ('Cluster ' + $clusterName + ' exists with nodes ' + ($members -join ', ') + '.')
     foreach ($node in $nodes) {
-        if ($members -contains (& $short $node)) { continue }
-        $other = $null
-        try { $other = Get-Cluster -Name $node -ErrorAction Stop } catch { }
-        if ($other) { Block ($node + ' is already in cluster ' + $other.Name + '.'); continue }
+        if ($readySkip -contains $node) { Met ('Already a member: ' + $node + ' is a node of cluster ' + $clusterName + '.'); continue }
+        if ($memberOf[$node]) { Block ($node + ' is already in another cluster, ' + $memberOf[$node] + '. Remove it from that cluster first; a node belongs to one cluster only.'); continue }
         Plan-Change ('Add node ' + $node + ' to cluster ' + $clusterName + ' without adding storage') { param($x) Add-ClusterNode -Cluster $x.cluster -Name $x.node -NoStorage | Out-Null } @{ cluster = $clusterName; node = $node }
     }
-} elseif (%[4]s) {
+} elseif (%[1]s) {
     Block ('Cluster ' + $clusterName + ' was not found from this computer. Nothing is created: check that this computer is in the cluster''s domain and read the cluster again in step 1.')
 } else {
     foreach ($node in $nodes) {
-        $other = $null
-        try { $other = Get-Cluster -Name $node -ErrorAction Stop } catch { }
-        if ($other) { Block ($node + ' is already in cluster ' + $other.Name + '.') }
+        if ($memberOf[$node]) { Block ($node + ' is already in another cluster, ' + $memberOf[$node] + '. Remove it from that cluster first; a node belongs to one cluster only.') }
     }
     Plan-Change ('Create the failover cluster ' + $clusterName + ' with ' + ($nodes -join ', ') + ' at ' + ($addresses -join ', ') + ', without storage') {
         param($x)
@@ -1397,7 +1516,7 @@ if ($exists) {
     } @{ cluster = $clusterName; nodes = $nodes; addresses = $addresses }
 }
 }
-`, vmPSQuote(plan.Cluster.Name), psList(hvBuildNodeNames(plan)), psList(plan.Cluster.Addresses), psBool(plan.Cluster.Join))
+`, psBool(plan.Cluster.Join))
 }
 
 func hvBuildCSVScript(plan hvBuildPlan) string {
@@ -1477,7 +1596,7 @@ if ($quorum -and $quorum.QuorumResource) { $current = [string]$quorum.QuorumReso
 if ($quorum) {
     $resource = Get-ClusterResource -Cluster $clusterName -Name %[1]s -ErrorAction SilentlyContinue
     if (-not $resource) { Block 'Run Cluster Shared Volumes first: the witness disk is not a cluster disk yet.' }
-    elseif ($current -eq %[1]s) { Note ('The disk witness is ' + %[1]s + '.') }
+    elseif ($current -eq %[1]s) { Met ('The disk witness is ' + %[1]s + '.') }
     else { Plan-Change ('Use cluster disk ' + %[1]s + ' as the disk witness') { param($x) Set-ClusterQuorum -Cluster $x.cluster -DiskWitness $x.disk | Out-Null } @{ cluster = $clusterName; disk = %[1]s } }
 }
 `, vmPSQuote(label))
@@ -1487,7 +1606,7 @@ if ($quorum) {
     $path = ''
     $witness = Get-ClusterResource -Cluster $clusterName -ErrorAction SilentlyContinue | Where-Object { [string]$_.ResourceType -eq 'File Share Witness' } | Select-Object -First 1
     if ($witness) { $path = [string]($witness | Get-ClusterParameter -Name SharePath).Value }
-    if ($path -eq %[1]s) { Note ('The file share witness is ' + $path + '.') }
+    if ($path -eq %[1]s) { Met ('The file share witness is ' + $path + '.') }
     else { Plan-Change ('Use the file share witness ' + %[1]s + ' (the cluster''s computer account ' + $clusterName + '$ needs Full Control of the share and folder)') { param($x) Set-ClusterQuorum -Cluster $x.cluster -FileShareWitness $x.path | Out-Null } @{ cluster = $clusterName; path = %[1]s } }
 }
 `, vmPSQuote(plan.Cluster.WitnessShare))
@@ -1497,7 +1616,7 @@ if ($quorum) {
     $account = ''
     $witness = Get-ClusterResource -Cluster $clusterName -ErrorAction SilentlyContinue | Where-Object { [string]$_.ResourceType -eq 'Cloud Witness' } | Select-Object -First 1
     if ($witness) { $account = [string]($witness | Get-ClusterParameter -Name AccountName).Value }
-    if ($account -eq %[1]s) { Note ('The cloud witness uses storage account ' + $account + '.') }
+    if ($account -eq %[1]s) { Met ('The cloud witness uses storage account ' + $account + '.') }
     elseif (-not $Secrets -or -not $Secrets.cloudKey) { Block 'Type the storage account''s access key (it is used for this step only and never saved).' }
     elseif ((Get-Build) -lt 14393) { Block 'A cloud witness needs Windows Server 2016 or later.' }
     else { Plan-Change ('Use a cloud witness in Azure storage account ' + %[1]s) { param($x) Set-ClusterQuorum -Cluster $x.cluster -CloudWitness -AccountName $x.account -AccessKey $Secrets.cloudKey | Out-Null } @{ cluster = $clusterName; account = %[1]s } }
