@@ -3,6 +3,7 @@
 - Content: Hyper-V Summary live bars for a host read by its address (#355, rule 94), squashed as `129f770`.
 - Content: a Discovery tab per open connection (#357, rule 91), squashed as `08df827`.
 - Content: the field-alignment check at 2300 and 2560 px (#356, rule 51), squashed as `2a854a8`.
+- Content: live vSphere task progress for Prepare and replication snapshots (#360, rule 95), squashed as `170bc6f`.
 - The published-upgrade check now starts from the published v3.3.15 EXE (SHA-256 59dc009a0c6829082438387fd0f2ee7a77e743fdb2d4e3518567ee3c65641899).
 - Not field-validated: the live bars for a real Hyper-V host read by address.
 

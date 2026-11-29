@@ -1,6 +1,6 @@
 ## 3.3.16 release preparation — 2026-11-29
 
-Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) and #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
+Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51) and #360 (live vSphere task progress for Prepare and replication snapshots, rule 95). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`, `170bc6f`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
 
 ## 3.3.15 published and verified — 2026-11-29
 
