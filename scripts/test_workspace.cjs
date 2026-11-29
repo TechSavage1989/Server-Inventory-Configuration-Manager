@@ -1141,6 +1141,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-hvu-tile="host"]').click();await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='HV-A.example.com');
   await f.page.waitForFunction(()=>document.querySelector('#hvuVMs'));assert.equal(await f.page.locator('#hvuVMs tbody tr').count(),1);
   // The layout stays still between readings.
+  await f.page.locator('#hvuHosts').waitFor({state:'visible'});
   const before=await f.page.locator('#hvuHosts').boundingBox();f.hvperf.view.at='2026-11-29T09:30:10Z';f.hvperf.view.hosts[0].cpuPercent=88;
   await f.page.waitForFunction(()=>/88%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await f.page.locator('#hvuHosts').boundingBox(),before,'a new reading moves nothing');
   // Read as another account: posted once, the password leaves the page.
