@@ -247,6 +247,16 @@ func vmRunTask(ctx context.Context, task *object.Task, err error) error {
 	return task.Wait(ctx)
 }
 
+// What a prepare's live percentage measures, shown beside its bar.
+const (
+	vmPrepareTaskSnapshots    = "Deleting snapshots and consolidating"
+	vmPrepareTaskConsolidate  = "Consolidating the disks"
+	vmPrepareTaskTakeSnapshot = "Taking the consolidation snapshot"
+	vmPrepareTaskMerge        = "Merging the snapshot deltas"
+	vmPrepareTaskTPM          = "Removing the virtual TPM"
+	vmPrepareTaskDecrypt      = "Decrypting"
+)
+
 // vmRunTaskProgress waits for a task like vmRunTask and reports vSphere's
 // own percentage of it, once per change, so a long task such as decrypting
 // shows live progress.
@@ -254,14 +264,24 @@ func vmRunTaskProgress(ctx context.Context, task *object.Task, err error, report
 	if err != nil {
 		return err
 	}
+	_, err = vmTaskResultProgress(ctx, task, report)
+	return err
+}
+
+// vmTaskResultProgress is task.WaitForResult that also reports vSphere's
+// percentage of the task through report (nil reports nothing). It reports
+// 0 as the task starts, so the page names the task before vSphere's first
+// figure arrives.
+func vmTaskResultProgress(ctx context.Context, task *object.Task, report func(int)) (*types.TaskInfo, error) {
 	if report == nil {
-		return task.Wait(ctx)
+		return task.WaitForResult(ctx)
 	}
+	report(0)
 	reports, finished := make(chan progress.Report), make(chan struct{})
 	sunk := false
 	go func() {
 		defer close(finished)
-		last := -1
+		last := 0
 		for r := range reports {
 			if r == nil {
 				continue
@@ -272,12 +292,12 @@ func vmRunTaskProgress(ctx context.Context, task *object.Task, err error, report
 			}
 		}
 	}()
-	_, err = task.WaitForResult(ctx, progress.SinkFunc(func() chan<- progress.Report { sunk = true; return reports }))
+	info, err := task.WaitForResult(ctx, progress.SinkFunc(func() chan<- progress.Report { sunk = true; return reports }))
 	if !sunk {
 		close(reports)
 	}
 	<-finished
-	return err
+	return info, err
 }
 
 // vmPrepareTimeout is how long one VM's prepare may take. Decrypting
@@ -296,10 +316,18 @@ func prepareVSphereVM(parent context.Context, options vmConnectOptions, vmID, vm
 }
 
 // prepareVSphereVMWith is prepareVSphereVM with percent, which receives
-// vSphere's progress of the decrypt task (0 to 100) as it runs.
-func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID, vmName string, steps vmPrepareSteps, recordFolder string, progress func(string), percent func(int)) (vmPrepareResult, error) {
+// vSphere's own progress (0 to 100) of each long task as it runs (deleting
+// snapshots, consolidating, removing the virtual TPM, decrypting), with
+// what that task does (vmPrepareTask*), so the page shows a live bar.
+func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID, vmName string, steps vmPrepareSteps, recordFolder string, progress func(string), percent func(task string, percent int)) (vmPrepareResult, error) {
 	if progress == nil {
 		progress = func(string) {}
+	}
+	report := func(task string) func(int) {
+		if percent == nil {
+			return nil
+		}
+		return func(p int) { percent(task, p) }
 	}
 	result := vmPrepareResult{VM: vmName, Done: []string{}, Skipped: []string{}}
 	if !steps.any() {
@@ -345,7 +373,7 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 			progress(fmt.Sprintf("Deleting %d snapshot(s) of %s and consolidating the disks. This can take a while.", vmSnapshotCount(machine.Snapshot.RootSnapshotList), vmName))
 			consolidate := true
 			task, taskErr := vm.RemoveAllSnapshot(ctx, &consolidate)
-			if err := vmRunTask(ctx, task, taskErr); err != nil {
+			if err := vmRunTaskProgress(ctx, task, taskErr, report(vmPrepareTaskSnapshots)); err != nil {
 				return result, fmt.Errorf("Deleting the snapshots failed: %v", err)
 			}
 			result.Done = append(result.Done, "Deleted the snapshots and consolidated the disks.")
@@ -353,7 +381,7 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 		if err := reload(); err != nil {
 			return result, err
 		}
-		if err := vmPrepareConsolidate(ctx, vm, vmName, machine, &result, progress); err != nil {
+		if err := vmPrepareConsolidate(ctx, vm, vmName, machine, &result, progress, report); err != nil {
 			return result, err
 		}
 		if err := reload(); err != nil {
@@ -401,7 +429,7 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 			progress("Removing the virtual TPM from " + vmName + ".")
 			spec := types.VirtualMachineConfigSpec{DeviceChange: []types.BaseVirtualDeviceConfigSpec{&types.VirtualDeviceConfigSpec{Operation: types.VirtualDeviceConfigSpecOperationRemove, Device: tpm}}}
 			task, taskErr := vm.Reconfigure(ctx, spec)
-			if err := vmRunTask(ctx, task, taskErr); err != nil {
+			if err := vmRunTaskProgress(ctx, task, taskErr, report(vmPrepareTaskTPM)); err != nil {
 				return result, fmt.Errorf("Removing the virtual TPM failed: %v", err)
 			}
 			result.Done = append(result.Done, "Removed the virtual TPM.")
@@ -419,7 +447,7 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 			}
 			progress("Decrypting " + vmName + ". vSphere rewrites every encrypted disk, so this takes about as long as copying them.")
 			task, taskErr := vm.Reconfigure(ctx, vmDecryptSpec(machine))
-			if err := vmRunTaskProgress(ctx, task, taskErr, percent); err != nil {
+			if err := vmRunTaskProgress(ctx, task, taskErr, report(vmPrepareTaskDecrypt)); err != nil {
 				return result, fmt.Errorf("Decrypting failed: %v. The key provider must be available and the account needs the Cryptographic operations > Decrypt privilege.", err)
 			}
 			result.Done = append(result.Done, "Decrypted the VM and its disks.")
@@ -439,7 +467,10 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 
 // vmPrepareConsolidate merges disks that still run on a delta although the
 // VM has no snapshots left.
-func vmPrepareConsolidate(ctx context.Context, vm *object.VirtualMachine, vmName string, machine mo.VirtualMachine, result *vmPrepareResult, progress func(string)) error {
+func vmPrepareConsolidate(ctx context.Context, vm *object.VirtualMachine, vmName string, machine mo.VirtualMachine, result *vmPrepareResult, progress func(string), report func(string) func(int)) error {
+	if report == nil {
+		report = func(string) func(int) { return nil }
+	}
 	chained := vmChainedDisks(machine)
 	detail := ""
 	if len(chained) > 0 {
@@ -452,19 +483,19 @@ func vmPrepareConsolidate(ctx context.Context, vm *object.VirtualMachine, vmName
 		if err != nil {
 			return fmt.Errorf("Consolidating the disks failed: %v. A backup appliance that still holds the disks (hot-add) can block it; release them there and try again.", err)
 		}
-		if err := object.NewTask(vm.Client(), response.Returnval).Wait(ctx); err != nil {
+		if err := vmRunTaskProgress(ctx, object.NewTask(vm.Client(), response.Returnval), nil, report(vmPrepareTaskConsolidate)); err != nil {
 			return fmt.Errorf("Consolidating the disks failed: %v. A backup appliance that still holds the disks (hot-add) can block it; release them there and try again.", err)
 		}
 		result.Done = append(result.Done, "Consolidated the disks"+detail+".")
 	case "orphan":
 		progress(vmName + " runs on snapshot deltas that vSphere lists no snapshot for" + detail + ". Taking a snapshot named \"" + vmPrepareConsolidateSnapshot + "\" and deleting all snapshots, which merges every delta into the base disks. This can take a while.")
 		task, err := vm.CreateSnapshot(ctx, vmPrepareConsolidateSnapshot, "Taken only so deleting all snapshots merges the disks' deltas; deleted straight away.", false, false)
-		if err := vmRunTask(ctx, task, err); err != nil {
+		if err := vmRunTaskProgress(ctx, task, err, report(vmPrepareTaskTakeSnapshot)); err != nil {
 			return fmt.Errorf("Taking the consolidation snapshot failed, so nothing was merged: %v", err)
 		}
 		consolidate := true
 		task, err = vm.RemoveAllSnapshot(ctx, &consolidate)
-		if err := vmRunTask(ctx, task, err); err != nil {
+		if err := vmRunTaskProgress(ctx, task, err, report(vmPrepareTaskMerge)); err != nil {
 			return fmt.Errorf("Deleting the snapshots to merge the deltas failed: %v. Remove \"%s\" in vSphere.", err, vmPrepareConsolidateSnapshot)
 		}
 		result.Done = append(result.Done, "Merged the disks' orphaned snapshot deltas"+detail+".")

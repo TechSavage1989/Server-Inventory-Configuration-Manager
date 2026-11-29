@@ -1142,6 +1142,15 @@ func asCutoverReason(live *mbLiveView) string {
 			return fmt.Sprintf("The final copy is done; the new disks are being read back and checked (%d%%).", live.VerifyPercent)
 		case "create":
 			return "The final copy is verified; the new VM is being created."
+		case "snapshot", "cleanup":
+			what := "vSphere is taking the round's snapshot"
+			if live.Phase == "cleanup" {
+				what = "vSphere is removing the round's snapshot"
+			}
+			if live.StagePercent >= 0 {
+				return fmt.Sprintf("%s (%d%%).", what, live.StagePercent)
+			}
+			return what + "."
 		}
 	}
 	return "The guest is shut down and the final copy is running."
