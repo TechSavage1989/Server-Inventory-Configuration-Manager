@@ -415,7 +415,7 @@ window.TOUR_STEPS = [
      [
       "#nwFixUp",
       "Fix up automatically",
-      "Once Windows starts in each new VM, its IP settings, gateway and DNS are put back from vCenter, VMware Tools and the hidden adapters are removed and Windows is activated."
+      "Once Windows starts in each new VM, its IP settings, subnet mask, gateway and DNS are put back (recorded from vCenter, or from the old Hyper-V host for VMs moved from Hyper-V), the hidden old adapters and VMware Tools are removed and Windows is activated."
      ],
      [
       "#nwGaUser",
@@ -710,7 +710,8 @@ window.TOUR_STEPS = [
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
    "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
    "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
-   "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing."
+   "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing.",
+   "Saved plans in step 1 lists each plan you saved with what it does and when it was saved; open one to carry on, or delete an old one."
   ],
   "guard": [
    "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster.",

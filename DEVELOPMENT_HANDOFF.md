@@ -1,3 +1,9 @@
+## Build Hyper-V hosts: saved plans list — 2026-11-29
+
+- Owner could not tell what the unlabelled list beside **Start an empty plan** was. It is now labelled **Saved plans**; each entry says what the plan does (joins or creates which cluster), its node count and when it was saved (`hvbuild_saved.go`, state `savedPlans`; the older `saved` names stay for rollback versions).
+- **Delete saved plan…** (`/api/hvbuild/delete`) follows the confirmation style (rule 55), refuses the open plan and any name not in the list, and moves the file to `HyperV-Build\Deleted\<name>-<time>.json`. No host is changed.
+- Checks: `TestHVBuildSavedPlanSaysWhatItIs`, `TestHVBuildDeleteNeedsTheExactPlanAndNeverTheOpenOne`, workspace check "saved plans are labelled". Not in 3.3.10; ships in the next release. The delete handler itself (Windows) is covered only through the untagged refusal rules and the page check.
+
 ## 3.3.10 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.10 carries #321: static IP settings (IPv4 address, mask, gateway, DNS) of VMs moved from Hyper-V are read from the host's `Msvm_GuestNetworkAdapterConfiguration` guest data, recorded before every copy round as `Guest-Capture-HyperV.json`, and the automatic fix-up runs for Hyper-V sources with `oldPlatform` Hyper-V (hidden Hyper-V adapters removed, no VMware Tools step) (AGENTS.md rule 88). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.10; notes in `docs/release-notes/3.3.10.md`; the published-upgrade check starts from the published v3.3.9 executable (31,821,608 bytes, SHA-256 `76a0fc780909ea1dcfc9738afc3e0a04a650c85003e62be514760abae33b7e3a`). Not field-validated: the guest data on a real host and a real Hyper-V-to-Hyper-V cutover with the fix-up.
