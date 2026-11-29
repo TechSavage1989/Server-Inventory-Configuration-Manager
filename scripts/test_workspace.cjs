@@ -498,10 +498,13 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
-// layoutAt runs apartControls at the three window sizes the owner uses
-// (1024x768, 1366x768 and 1920x1080 less the browser's chrome) and fails on
-// anything apart, touching or out of line; SIMM_SWEEP only lists it.
-async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const apart=await apartControls(f.page);
+// layoutAt runs apartControls at the window sizes the owner uses (1024x768,
+// 1366x768, 1920x1080, and the wide 2300 and 2560 px windows where a row of
+// seven host settings fits on one line) and fails on anything apart, touching
+// or out of line; SIMM_SWEEP only lists it. Field rows line up a frame or two
+// after a resize (alignFieldRow runs from a ResizeObserver), so it looks again
+// for up to 1.5 seconds before failing.
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);let apart=await apartControls(f.page);for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await apartControls(f.page);}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
