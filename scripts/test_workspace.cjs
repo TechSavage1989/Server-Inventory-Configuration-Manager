@@ -195,6 +195,7 @@ async function fixture(browser,old=false){
    const v=state.vmware,hb=v.hvBuild=v.hvBuild||{plan:null,revision:'',steps:[],results:{},saved:[],serial:0,here:'ADMIN01'};
    if(action==='hvbuild/suggest'){send(200,{ok:true,plan:JSON.parse(JSON.stringify(data.existing?(hvBuildJoinOverride||hvBuildJoinPlan):hvBuildFixture.plan))});return;}
    if(action==='hvbuild/readexisting'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
+   if(action==='hvbuild/delete'){const known=(hb.savedPlans||[]).map(x=>x.file);if(!known.includes(data.name)||data.confirm!==data.name){send(400,{error:'Choose the saved plan to delete.'});return;}hb.savedPlans=hb.savedPlans.filter(x=>x.file!==data.name);hb.saved=hb.savedPlans.map(x=>x.file);hb.serial++;send(200,{ok:true});return;}
    if(action==='hvbuild/save'){Object.assign(hb,{plan:data.plan,revision:hvBuildFixture.revision,steps:JSON.parse(JSON.stringify(hvBuildFixture.steps)),saved:[data.plan.name],serial:hb.serial+1});send(200,{ok:true,plan:data.plan});return;}
    if(action==='hvbuild/read'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/preview'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
@@ -1641,6 +1642,27 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const body=vmwareCalls(f,'hvbuild/apply').at(-1).body;assert.equal(body.step,'roles');assert.equal(body.confirm,'Prod');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Build Hyper-V hosts: saved plans are labelled, say what each is and when it was saved, and one can be deleted after a confirmation',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'tick'};await vmwareConnected(f);
+  f.state.vmware.hvBuild={plan:null,revision:'',steps:[],results:{},serial:1,here:'ADMIN01',saved:['Prod','Old-lab'],savedPlans:[
+   {file:'Prod',name:'Prod',kind:'Joins cluster HVCLUSTER01',nodes:2,savedAt:'2026-11-29T02:14:00Z'},
+   {file:'Old-lab',name:'Old lab',kind:'New cluster LAB',nodes:1,savedAt:'2026-11-20T15:30:00Z'}]};
+  await goTool(f,'hvbuild');await f.page.locator('#hbSaved').waitFor();
+  assert.equal((await f.page.locator('label[for="hbSaved"]').textContent()).trim(),'Saved plans','the list says what it is');
+  const options=await f.page.locator('#hbSaved option').allTextContents();assert.equal(options.length,2);
+  assert(options[0].includes('Prod')&&options[0].includes('Joins cluster HVCLUSTER01')&&options[0].includes('2 nodes')&&/saved 20\d\d-/.test(options[0]),'a saved plan says what it does and when it was saved: '+options[0]);
+  assert(options[1].includes('Old lab')&&options[1].includes('New cluster LAB')&&options[1].includes('1 node'),options[1]);
+  const before=await f.page.locator('#hbBlank').boundingBox();
+  await f.page.locator('#hbSaved').selectOption('Old-lab');await f.page.locator('#hbDeleteSaved').click();
+  await f.page.locator('#migrateDialog[open]').waitFor();assert((await f.page.locator('#migrateDialogText').textContent()).includes('Nothing changes on any Hyper-V host'),'the dialog says only the saved plan goes');
+  assert(await f.page.locator('#migrateConfirmButton').isDisabled(),'nothing is deleted before the tick');assert.equal(vmwareCalls(f,'hvbuild/delete').length,0);
+  await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbSaved option').length===1);
+  assert.deepEqual(vmwareCalls(f,'hvbuild/delete').at(-1).body,{name:'Old-lab',confirm:'Old-lab'});
+  assert((await f.page.locator('#hbSaved option').allTextContents())[0].includes('Prod'),'the other plan stays');
+  const after=await f.page.locator('#hbBlank').boundingBox();assert.equal(after.x,before.x);assert.equal(after.y,before.y,'the row stays where it was');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
@@ -2238,6 +2260,46 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#mpName').inputValue(),'Wave 2: General servers');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Discovery fills the last server and user after a restart, reads with the remembered sign-in without the password, and offers Remember this sign-in',async()=>{const f=await fixture(browser);try{
+  // Nothing remembered: the last server and user come back, the password is asked for, and ticking Remember sends it.
+  Object.assign(f.state.vmware,{server:'',account:'',lastServer:'vc01.example.com',lastUser:'reader@vsphere.local',remember:{enabled:false,entries:[]}});
+  await goTool(f,'environment');
+  await f.page.waitForFunction(()=>document.querySelector('#vmServer').value==='vc01.example.com'&&document.querySelector('#vmUser').value==='reader@vsphere.local');
+  assert.equal(await f.page.locator('#vmPassword').getAttribute('placeholder'),'Password');
+  const box=f.page.locator('#vmRemember');assert(await box.isVisible()&&!(await box.isChecked())&&!(await box.isDisabled()),'Remember this sign-in is offered, unticked');
+  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember').textContent()));
+  assert(!/never saved/.test(await f.page.locator('#vmConnectTitle').locator('xpath=..').textContent()),'the screen no longer says the password is never saved');
+  await f.page.locator('#vmConnect').click();
+  await f.page.waitForFunction(()=>/Type the password for reader@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
+  assert(!f.vmwareCalls.some(c=>c.action==='connect'),'nothing is sent without a password or a remembered sign-in');
+  const before=await f.page.locator('#vmConnect').boundingBox();
+  await box.check();const after=await f.page.locator('#vmConnect').boundingBox();assert.deepEqual(after,before,'ticking moves nothing');
+  await f.page.locator('#vmPassword').fill('synthetic-Pass-1');await f.page.locator('#vmConnect').click();
+  await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(150);
+  let call=f.vmwareCalls.filter(c=>c.action==='connect').pop();
+  assert.deepEqual(call.body,{server:'vc01.example.com',user:'reader@vsphere.local',password:'synthetic-Pass-1',remember:true});
+  assert.equal(await f.page.locator('#vmPassword').inputValue(),'','the password leaves the page');
+ }finally{await f.close();}
+ const g=await fixture(browser);try{
+  // Remembered: the box shows it is on, the password field says so, and Read works with it empty.
+  Object.assign(g.state.vmware,{server:'',account:'',lastServer:'vc01.example.com',lastUser:'Reader@vsphere.local',remember:{enabled:true,entries:[{kind:'guest',server:'guest-administrator',user:'.\\Administrator'},{server:'VC01.example.com',user:'reader@vsphere.local',saved:'2026-11-29T07:57:00Z'}]}});
+  await goTool(g,'environment');
+  await g.page.waitForFunction(()=>document.querySelector('#vmPassword').placeholder==='Password (remembered)');
+  assert(await g.page.locator('#vmRemember').isChecked()&&await g.page.locator('#vmRemember').isDisabled(),'on in Settings shows ticked here');
+  await g.page.locator('#vmConnect').click();await g.page.waitForTimeout(150);
+  const call=g.vmwareCalls.filter(c=>c.action==='connect').pop();
+  assert.deepEqual(call.body,{server:'vc01.example.com',user:'Reader@vsphere.local',password:''},'the remembered sign-in reads without typing the password');
+  // Another user is not the remembered one.
+  g.state.vmware.running=false;g.state.vmware.action='';g.state.vmware.status='idle';g.state.vmware.server='';g.state.vmware.account='';
+  await g.page.waitForFunction(()=>!document.querySelector('#vmUser').disabled);
+  await g.page.locator('#vmUser').fill('other@vsphere.local');
+  await g.page.waitForFunction(()=>document.querySelector('#vmPassword').placeholder==='Password');
+  const n=g.vmwareCalls.filter(c=>c.action==='connect').length;await g.page.locator('#vmConnect').click();
+  await g.page.waitForFunction(()=>/Type the password for other@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
+  assert.equal(g.vmwareCalls.filter(c=>c.action==='connect').length,n);
+  assert(/trusted for this server on this computer/.test(await g.page.locator('#vmCert').textContent()),'a trusted certificate is said to be kept');
+  assert.deepEqual(g.dialogs,[]);
+ }finally{await g.close();}});
  await check('VMware and Hyper-V discovery saves its reports in a chosen folder, shared with This server, with Browse',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   const field=f.page.locator('#vmOutputRoot');
@@ -3222,6 +3284,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('Help > Settings opts in to the Test update channel: Stable by default, ticking offers the test build, unticking goes back to Stable',async()=>{const f=await fixture(browser);try{
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
+  // While no test builds are offered the option is not shown at all.
+  assert(await f.page.locator('#updateChannelSettings').isHidden(),'the Test channel option is hidden while test builds are not offered');
+  f.state.update={...f.state.update,testChannelOffered:true};await f.page.waitForFunction(()=>!document.querySelector('#updateChannelSettings').classList.contains('hidden'));
   assert(!(await f.page.locator('#updateTestChannel').isChecked()),'Stable is the default');
   assert(/stable release is offered in its place/.test(await f.page.locator('#updateChannelSettings').textContent()),'the setting explains returning to stable');
   await f.page.locator('#updateTestChannel').check();

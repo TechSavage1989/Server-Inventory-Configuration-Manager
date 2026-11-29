@@ -1,3 +1,13 @@
+## 3.3.10 published and verified — 2026-11-29
+
+- [Release v3.3.10](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.10) ("Server Inventory and Migration Manager 3.3.10"), tag target commit `c804517`. Batch #324 (#321, #322, #323; merge commit `02a3d3a`) reached `main` after its checks, and #325 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46242326517) passed: started 08:22 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 08:27 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 08:32 UTC.
+- The actual 3.3.9-to-3.3.10 upgrade (published signed 3.3.9 EXE through Download and Install, restart into 3.3.10, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 08:46 UTC.
+- Stable EXE: 31,831,336 bytes; SHA-256 `1f649ca43db6be5a475cb37d804263add0a0cf7ef62ddcef8a8ab3d063d6d422` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,758,464 bytes; SHA-256 `53082742c9cb80c47f5b399b526328ec0dbeb59d50f0ee9b891810a62b7d1198`. All 14 assets are published. No test build (test channel paused by the owner).
+- Content: static IP settings of VMs moved from Hyper-V carried into the automatic fix-up (#321, rule 88) and the bug-hunt fixes of rule 87 (#323).
+- README and tour text for the Hyper-V-source fix-up were updated with the 3.3.11 changes (rule 81); the demo already answered those calls.
+- Not field-validated: the guest network data on a real Hyper-V host and a real Hyper-V-to-Hyper-V cutover with the fix-up.
+
 ## 3.3.9 published and verified — 2026-11-29
 
 - [Release v3.3.9](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.9) ("Server Inventory and Migration Manager 3.3.9"), tag target commit `eb146f9`. Batch #318 (#310, #313, #316, #317, #319; merge commit `15ffe20`) reached `main` after its checks, with the Windows suite reused from #319's pass on the same tree (rule 85), and #320 published. Published as soon as ready (owner standing approval).

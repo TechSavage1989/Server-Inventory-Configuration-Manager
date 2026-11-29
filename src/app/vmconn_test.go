@@ -105,3 +105,38 @@ func TestFailedSignInBringsTheWaitingConnectionBack(t *testing.T) {
 		t.Fatal("restored with an inventory open")
 	}
 }
+
+func TestDiscoveryRemembersAVCenterAndAHyperVServer(t *testing.T) {
+	path := t.TempDir() + "/discovery-last.json"
+	last := newDiscoveryLast(path)
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
+	if err := last.Note("vc.example.com", "admin@vsphere.local", `C:\Out\VMware_vc`, false, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := last.Note("HV-HOST01", "", `C:\Out\HyperV_HV-HOST01`, true, now); err != nil {
+		t.Fatal(err)
+	}
+	got := newDiscoveryLast(path).Last()
+	if got.Server != "HV-HOST01" || !got.HyperV || got.Also == nil || got.Also.Server != "vc.example.com" || got.Also.User != "admin@vsphere.local" || got.Also.HyperV {
+		t.Fatalf("both not kept: %+v %+v", got, got.Also)
+	}
+	// Reading vCenter again swaps them; another vCenter replaces the old.
+	_ = last.Note("vc.example.com", "admin@vsphere.local", `C:\Out\VMware_vc`, false, now)
+	if got = last.Last(); got.Server != "vc.example.com" || got.Also == nil || got.Also.Server != "HV-HOST01" {
+		t.Fatalf("swap: %+v %+v", got, got.Also)
+	}
+	_ = last.Note("vc2.example.com", "root", `C:\Out\VMware_vc2`, false, now)
+	if got = last.Last(); got.Server != "vc2.example.com" || got.Also == nil || got.Also.Server != "HV-HOST01" {
+		t.Fatalf("replace: %+v %+v", got, got.Also)
+	}
+	// Forgetting the open one opens the other next time.
+	_ = last.Forget("vc2.example.com")
+	if got = last.Last(); got.Server != "HV-HOST01" || !got.HyperV || got.Also != nil {
+		t.Fatalf("forget: %+v %+v", got, got.Also)
+	}
+	_ = last.Note("vc.example.com", "admin@vsphere.local", "", false, now)
+	_ = last.Forget("HV-HOST01")
+	if got = last.Last(); got.Server != "vc.example.com" || got.Also != nil {
+		t.Fatalf("forget the waiting one: %+v %+v", got, got.Also)
+	}
+}

@@ -277,3 +277,15 @@ func (v *vmConnFields) planFor(server string) *vmPlan {
 	}
 	return nil
 }
+
+// bringForward makes the active slot the place for a connection of kind:
+// the waiting connection of that kind comes forward (the active one waits),
+// or the active connection of the other kind moves aside. It returns the
+// connection that was dropped, if any.
+func (v *vmConnFields) bringForward(kind string) vmConnection {
+	if v.other != nil && v.other.kind() == kind {
+		v.switchTo(vmConnServer(*v.other))
+		return vmConnection{}
+	}
+	return v.makeRoomFor(kind)
+}
