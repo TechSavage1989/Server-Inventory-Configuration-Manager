@@ -84,6 +84,7 @@ func (a *application) runVCAutoSignIn() {
 			return
 		}
 		a.tryVCAutoSignIn(tried, time.Now())
+		a.connectWaitingPlanHosts()
 		time.Sleep(20 * time.Second)
 	}
 }
