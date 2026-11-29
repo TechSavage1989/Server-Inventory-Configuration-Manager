@@ -701,7 +701,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .cv-body{overflow:auto;min-height:0;flex:1 1 auto}
 .hb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.hb-where{margin:0}
 .hb-section{border:1px solid #dbe3ed;border-radius:10px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}.hb-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(4*var(--sp));font-size:max(10.5px,calc(13*var(--fz)))}.hb-section .migrate-help{margin-top:calc(4*var(--sp))}
-.hb-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center;margin-top:calc(8*var(--sp))}.hb-actions select{max-width:260px}
+.hb-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center;margin-top:calc(8*var(--sp))}.hb-actions select{max-width:260px}.hb-actions #hbSaved{max-width:min(520px,100%)}.hb-saved-label{font-weight:600;font-size:max(10.5px,calc(13*var(--fz)));color:var(--muted,#5b6472);margin-left:calc(8*var(--sp))}
 .hb-grid{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(12*var(--sp));align-items:flex-end}.hb-grid .vm-field{flex:1 1 200px;min-width:0;max-width:340px}.hb-field input,.hb-field select,.hb-adapters input[type=text],.hb-vlan,.hb-section select{box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:calc(4*var(--sp)) calc(8*var(--sp));font:inherit;font-size:max(10.5px,calc(12.5*var(--fz)));min-height:calc(30*var(--fz));background:#fff;color:#1b2942;width:100%;max-width:520px}.hb-vlan{width:80px}
 .hb-card{margin-top:calc(8*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #e3e8f0;border-radius:9px;background:#fbfcfe}.hb-card-head{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline}.hb-from{font-size:max(10.5px,calc(11*var(--fz)));color:#5b6b82}
 .hb-adapters{display:flex;flex-direction:column;gap:2px;margin-top:calc(6*var(--sp))}.hb-adapters-label{font-size:max(10.5px,calc(11.5*var(--fz)));font-weight:700;color:#334156}.hb-adapters .vm-check{font-size:max(10.5px,calc(12*var(--fz)))}
@@ -3342,7 +3342,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else{start.appendChild(el('div','migrate-detail','No VMware inventory is open. Read vCenter or ESXi, or open a saved inventory, in Discovery to draft the nodes from it.'));row.appendChild(hbButton('Go to Discovery: VMware and Hyper-V','hbDiscover',function(){showTool('environment');}));
       if(hbMode!=='new'){var nb=hbButton(hbMode==='join'?'Plan from the cluster alone':'Plan from these hosts alone','hbSuggestAlone',function(){hbSuggest(false,true);},'primary-button');hbOff(nb,!existing);row.appendChild(nb);}}
     row.appendChild(hbButton('Start an empty plan','hbBlank',function(){hbPlan=hbBlankPlan();hbDirty=true;hbRenderEditor();hbSync();hbStatus('Empty plan started. Name it, type the nodes, then Save plan.',false);}));
-    var saved=vmArr(s.saved);if(saved.length){var open=document.createElement('select');open.id='hbSaved';open.setAttribute('aria-label','Saved plans');saved.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n;open.appendChild(o);});row.appendChild(open);row.appendChild(hbButton('Open saved plan','hbOpen',function(){vmPost('/api/hvbuild/open',{name:open.value},'hbSaveStatus',function(err){if(!err){hbDirty=false;hbSerial=-1;hbMode='';}});}));}
+    var saved=vmArr(s.savedPlans);if(!saved.length){saved=vmArr(s.saved).map(function(n){return {file:n,name:n};});}
+    if(saved.length){var open=document.createElement('select');open.id='hbSaved';open.setAttribute('aria-label','Saved plans');
+      saved.forEach(function(p){var o=document.createElement('option');o.value=p.file;o.textContent=hbSavedText(p);open.appendChild(o);});
+      if(hbSavedPick&&saved.some(function(p){return p.file===hbSavedPick;})){open.value=hbSavedPick;}open.addEventListener('change',function(){hbSavedPick=open.value;});
+      var sl=el('label','hb-saved-label','Saved plans');sl.setAttribute('for','hbSaved');row.appendChild(sl);row.appendChild(open);
+      row.appendChild(hbButton('Open saved plan','hbOpen',function(){vmPost('/api/hvbuild/open',{name:open.value},'hbSaveStatus',function(err){if(!err){hbDirty=false;hbSerial=-1;hbMode='';}});}));
+      row.appendChild(hbButton('Delete saved plan\u2026','hbDeleteSaved',function(){var file=open.value,p=saved.filter(function(x){return x.file===file;})[0]||{file:file,name:file};
+        openMigrateDialog({title:'Delete the saved plan '+p.name,understand:'I understand the saved plan '+p.name+' is removed from this list',path:'/api/hvbuild/delete',field:'confirm',body:{name:file},expected:file,label:'Type the plan\'s name to delete it',button:'Delete saved plan',paragraphs:['Only the saved plan is removed: '+hbSavedText(p)+'.','Nothing changes on any Hyper-V host, cluster or ESXi host. The file is kept in the Deleted folder beside the saved plans.'],after:function(){hbSavedPick='';}});}));}
     start.appendChild(row);
     if(!hbPlan){return;}
     var plan=hbPlan;plan.nodes=vmArr(plan.nodes);plan.switches=vmArr(plan.switches);plan.hostNics=vmArr(plan.hostNics);plan.networks=vmArr(plan.networks);plan.storage=plan.storage||{kind:'none',disks:[]};plan.cluster=plan.cluster||{};plan.settings=plan.settings||{};
@@ -11035,6 +11042,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(e.key==='Enter'&&e.target&&/^nwPf(Server|User|Secret|Node)$/.test(e.target.id)){e.preventDefault();nwPfConnect('');}});
   (function(){var id=nwStoredPlan();if(id){nw.planId=id;}nw.srv.agents=nwSrvStored();})();
   function mpPlan(){var list=mpState?vmArr(mpState.plans):[];for(var i=0;i<list.length;i++){if(list[i].id===mpSelected){return list[i];}}return null;}
+  var hbSavedPick='';
+  function hbSavedText(p){var parts=[p.name||p.file];if(p.problem){parts.push(p.problem);}else{if(p.kind){parts.push(p.kind);}if(p.nodes){parts.push(p.nodes+(p.nodes===1?' node':' nodes'));}}var when=mpTime(p.savedAt);if(when){parts.push('saved '+when);}return parts.join(' \u00b7 ');}
   function mpTime(t){if(!t||/^0001-/.test(t)){return '';}var d=new Date(t);if(isNaN(d.getTime())){return '';}var p=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
   function mpLocalInput(t){var s=mpTime(t);return s?s.replace(' ','T'):'';}
   // mpLivePhase says what a running round does now. After a cutover's final

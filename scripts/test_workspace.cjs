@@ -195,6 +195,7 @@ async function fixture(browser,old=false){
    const v=state.vmware,hb=v.hvBuild=v.hvBuild||{plan:null,revision:'',steps:[],results:{},saved:[],serial:0,here:'ADMIN01'};
    if(action==='hvbuild/suggest'){send(200,{ok:true,plan:JSON.parse(JSON.stringify(data.existing?(hvBuildJoinOverride||hvBuildJoinPlan):hvBuildFixture.plan))});return;}
    if(action==='hvbuild/readexisting'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
+   if(action==='hvbuild/delete'){const known=(hb.savedPlans||[]).map(x=>x.file);if(!known.includes(data.name)||data.confirm!==data.name){send(400,{error:'Choose the saved plan to delete.'});return;}hb.savedPlans=hb.savedPlans.filter(x=>x.file!==data.name);hb.saved=hb.savedPlans.map(x=>x.file);hb.serial++;send(200,{ok:true});return;}
    if(action==='hvbuild/save'){Object.assign(hb,{plan:data.plan,revision:hvBuildFixture.revision,steps:JSON.parse(JSON.stringify(hvBuildFixture.steps)),saved:[data.plan.name],serial:hb.serial+1});send(200,{ok:true,plan:data.plan});return;}
    if(action==='hvbuild/read'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/preview'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
@@ -1639,6 +1640,27 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('Prod');await f.page.locator('#migrateConfirmButton').click();
   await f.page.waitForFunction(()=>document.querySelector('#hvbuildBadge').textContent==='Working');
   const body=vmwareCalls(f,'hvbuild/apply').at(-1).body;assert.equal(body.step,'roles');assert.equal(body.confirm,'Prod');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: saved plans are labelled, say what each is and when it was saved, and one can be deleted after a confirmation',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'tick'};await vmwareConnected(f);
+  f.state.vmware.hvBuild={plan:null,revision:'',steps:[],results:{},serial:1,here:'ADMIN01',saved:['Prod','Old-lab'],savedPlans:[
+   {file:'Prod',name:'Prod',kind:'Joins cluster HVCLUSTER01',nodes:2,savedAt:'2026-11-29T02:14:00Z'},
+   {file:'Old-lab',name:'Old lab',kind:'New cluster LAB',nodes:1,savedAt:'2026-11-20T15:30:00Z'}]};
+  await goTool(f,'hvbuild');await f.page.locator('#hbSaved').waitFor();
+  assert.equal((await f.page.locator('label[for="hbSaved"]').textContent()).trim(),'Saved plans','the list says what it is');
+  const options=await f.page.locator('#hbSaved option').allTextContents();assert.equal(options.length,2);
+  assert(options[0].includes('Prod')&&options[0].includes('Joins cluster HVCLUSTER01')&&options[0].includes('2 nodes')&&/saved 20\d\d-/.test(options[0]),'a saved plan says what it does and when it was saved: '+options[0]);
+  assert(options[1].includes('Old lab')&&options[1].includes('New cluster LAB')&&options[1].includes('1 node'),options[1]);
+  const before=await f.page.locator('#hbBlank').boundingBox();
+  await f.page.locator('#hbSaved').selectOption('Old-lab');await f.page.locator('#hbDeleteSaved').click();
+  await f.page.locator('#migrateDialog[open]').waitFor();assert((await f.page.locator('#migrateDialogText').textContent()).includes('Nothing changes on any Hyper-V host'),'the dialog says only the saved plan goes');
+  assert(await f.page.locator('#migrateConfirmButton').isDisabled(),'nothing is deleted before the tick');assert.equal(vmwareCalls(f,'hvbuild/delete').length,0);
+  await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbSaved option').length===1);
+  assert.deepEqual(vmwareCalls(f,'hvbuild/delete').at(-1).body,{name:'Old-lab',confirm:'Old-lab'});
+  assert((await f.page.locator('#hbSaved option').allTextContents())[0].includes('Prod'),'the other plan stays');
+  const after=await f.page.locator('#hbBlank').boundingBox();assert.equal(after.x,before.x);assert.equal(after.y,before.y,'the row stays where it was');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
