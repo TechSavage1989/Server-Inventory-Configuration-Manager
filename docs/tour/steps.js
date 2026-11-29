@@ -244,11 +244,34 @@ window.TOUR_STEPS = [
       "Discovery only reads; this opens the VM in Move VMs."
      ]
     ]
+   },
+   {
+    "name": "hyperv-utilization",
+    "label": "Live utilization",
+    "screen": "Discovery → VMware and Hyper-V",
+    "pins": [
+     [
+      "#vmInvTree li.vm-inv-conn",
+      "Both connections",
+      "A vCenter and a Hyper-V host or cluster stay open together; click the other one to show it without reading again."
+     ],
+     [
+      "#hvuData [data-hvu-tile=\"cpu\"]",
+      "Live tiles",
+      "CPU, memory, Cluster Shared Volumes, network and VMs for the cluster, a host or a VM, refreshed every few seconds with a short history. Each tile opens the table behind it."
+     ],
+     [
+      "#hvuHosts",
+      "Every host",
+      "Each host's CPU, memory, network and disk, with links to its page. Reading changes nothing and installs nothing on the hosts."
+     ]
+    ]
    }
   ],
   "say": [
    "Click from a host to a datastore to a VM and back (Escape goes back).",
-   "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change."
+   "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change.",
+   "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it."
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
