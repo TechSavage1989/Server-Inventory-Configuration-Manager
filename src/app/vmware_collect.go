@@ -189,7 +189,9 @@ func openVSphereSession(ctx context.Context, options vmConnectOptions, progress 
 		hostName := u.Hostname()
 		soapClient.DefaultTransport().TLSClientConfig = vmTLSConfig(hostName, vmNormalizeThumbprint(options.Thumbprint), &certificateErr)
 	}
-	soapClient.Timeout = 2 * time.Minute
+	// Each call gets its own limit, longer for task waits (vmware_soap_deadline.go).
+	soapClient.Timeout = 0
+	soapClient.Client.Transport = &vmSOAPDeadline{next: soapClient.Client.Transport, call: vmSOAPCallLimit, wait: vmSOAPWaitLimit}
 	soapClient.UserAgent = options.UserAgent
 	progress("Connecting to " + u.Host + ".")
 	client, err := vim25.NewClient(ctx, soapClient)

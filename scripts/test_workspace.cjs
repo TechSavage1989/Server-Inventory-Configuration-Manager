@@ -3637,6 +3637,40 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#mpStatus').textContent==='Nothing to sync. Left alone: APP01 is already cut over.',null,{timeout:15000});
   assert(!(await f.page.content()).includes('S3cret!'));
  }finally{await f.close();}});
+ await check('A plan waiting for its Hyper-V host connects right there, and failed copies have Retry',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString(),host='192.0.2.45',blocked='Connect to the Hyper-V host '+host+' below: connecting with your current sign-in failed (Access is denied). Use an account that is an administrator on '+host+'.';
+  f.state.vmware=Object.assign(vmwareIdle(),{server:'vc01.example.com',account:'admin@vsphere.local',hvRemote:{connected:false,serial:1,waiting:[{host,text:blocked}]}});
+  f.plans.plans.push({id:'p1',name:'Remote wave',server:'vc01.example.com',paused:false,blocked,settings:{syncMinutes:60,concurrency:2,copyRoot:'C:\\ClusterStorage\\Volume1\\Copies',vmFolder:'C:\\ClusterStorage\\Volume1\\VMs',startAt:now,remoteHost:host},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[{id:'vm-app01',name:'APP01',wave:1,state:'failed',seeded:false,failures:1,error:'Post "https://vc01.example.com/sdk": read tcp 192.0.2.32:57663->192.0.2.35:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time.'}]});
+  await goTool(f,'plans');await f.page.waitForSelector('#mpHvConnect:not(.hidden)');
+  const text=await f.page.locator('#mpHvConnect').textContent();assert(text.includes('Connect to the Hyper-V host '+host+' so the plans that use it can copy'),text);assert(!/Move VMs|New migration/.test(text),'no trip to another tool');
+  assert(await f.page.locator('#mpBlocked').isHidden(),'the reason is said once, in the box');
+  // The failed copy offers one-click retry (the error catalog's fix).
+  const retry=f.page.locator('[data-err-fix="retry"]').first();await retry.waitFor();await retry.click();
+  await f.page.waitForTimeout(300);assert.deepEqual(f.planCalls.filter(c=>c.body.action==='sync').map(c=>c.body.vmIds),[['vm-app01']]);
+  // A different account is typed in place, never kept in the page.
+  await f.page.locator('#mpHv0SignInOther').check();await f.page.locator('#mpHv0User').fill('EXAMPLE\\admin');await f.page.locator('#mpHv0Connect').click();
+  assert.equal(await f.page.locator('#mpHv0Status').textContent(),'Type the password for EXAMPLE\\admin.');
+  await f.page.locator('#mpHv0Password').fill('Hv-Pa55!');await f.page.locator('#mpHv0Password').press('Enter');
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='hvremote/connect');i++){await new Promise(r=>setTimeout(r,50));}
+  const connect=f.vmwareCalls.filter(c=>c.action==='hvremote/connect');assert.equal(connect.length,1);assert.deepEqual(connect[0].body,{host,user:'EXAMPLE\\admin',password:'Hv-Pa55!'});
+  assert(!(await f.page.content()).includes('Hv-Pa55!'),'the password is cleared from the page');
+  // The current sign-in sends no account.
+  f.state.vmware.running=false;f.state.vmware.action='';f.state.vmware.hvRemote={connected:false,serial:2,waiting:[{host,text:blocked.replace('failed','failed again')}]};
+  await f.page.waitForFunction(()=>/failed again/.test(document.querySelector('#mpHvConnect').textContent),null,{timeout:15000});
+  await f.page.locator('#mpHv0SignInCurrent').check();await f.page.locator('#mpHv0Connect').click();
+  for(let i=0;i<100&&f.vmwareCalls.filter(c=>c.action==='hvremote/connect').length<2;i++){await new Promise(r=>setTimeout(r,50));}
+  assert.deepEqual(f.vmwareCalls.filter(c=>c.action==='hvremote/connect')[1].body,{host,user:'',password:''});
+  // While the application connects by itself the box says so without fields.
+  f.state.vmware.running=false;f.state.vmware.action='';f.state.vmware.hvRemote={connected:false,serial:3,waiting:[{host,connecting:true,text:'Connecting to the Hyper-V host '+host+' with your current sign-in again, so this plan can copy.'}]};
+  await f.page.waitForFunction(()=>/^Connecting to the Hyper-V host/.test(document.querySelector('#mpHvConnect strong').textContent),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpHvConnect input').count(),0);
+  // All jobs and servers shows the same box and a Retry on the failed row.
+  f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Remote wave',plan:'p1',vm:'vm-app01',state:'failed',stateText:'Failed',reason:'The last round failed: something odd happened.',percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave']}];
+  f.state.vmware.hvRemote={connected:false,serial:4,waiting:[{host,text:blocked}]};
+  await goTool(f,'servers');await f.page.waitForSelector('#asHvConnect:not(.hidden)');
+  await f.page.locator('[data-as-retry="plan:p1|vm-app01"]').click();await f.page.waitForTimeout(300);
+  assert.deepEqual(f.serverCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>c.body.keys),[['plan:p1|vm-app01']]);
+ }finally{await f.close();}});
  await check('Remembered vCenter sign-ins are opt-in, listed without passwords and forgettable, and the plan sign-in can turn them on',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString(),blocked='Sign in to vc01.example.com in Discovery again: the password is kept only while the application runs.';
   f.state.vmware=Object.assign(vmwareIdle(),{server:'vc01.example.com',account:'svc-migrate@vsphere.local'});

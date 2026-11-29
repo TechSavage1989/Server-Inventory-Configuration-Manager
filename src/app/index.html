@@ -1795,6 +1795,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         <div class="card-body mp-body">
           <div class="restore-alert warning hidden" id="mpBlocked" role="status"></div>
           <div class="mp-signin hidden" id="mpSignIn"></div>
+          <div class="mp-signin hidden" id="mpHvConnect" data-hv-wait="mp"></div>
           <div class="restore-alert danger hidden" id="mpError" role="alert"></div>
           <p class="vm-note mp-open-note">Plans run while this application is open on this computer, signed in to vCenter or ESXi in Discovery. Leave it open for scheduled copies and cutovers.</p>
           <div class="mp-plans" id="mpPlanList" aria-label="Plans"></div>
@@ -2103,6 +2104,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="migrate-row"><button class="primary-button" id="asTestRun" type="button">Start test VMs</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
           </section>
           <div class="migrate-inline-status" id="asStatus" role="status" aria-live="polite"></div>
+          <div class="mp-signin hidden" id="asHvConnect" data-hv-wait="as"></div>
           <section class="migrate-card as-results hidden" id="asResults" aria-labelledby="asResultsTitle">
             <div class="as-results-head"><h4 id="asResultsTitle"></h4><button class="secondary-button hidden" id="asBulkStop" type="button">Stop after this server</button><button class="secondary-button" id="asResultsClose" type="button">Close</button></div>
             <div class="as-bar active" id="asBulkBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="as-bar-fill"></span></div>
@@ -2645,7 +2647,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots'},
     {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration'},
     {re:/answered 5\d\d|refuses \/folder|could not open .*-flat\.vmdk/i,title:'ESXi is holding the disk open',text:'The datastore refused to read a disk the running VM has open. The next round reads its snapshot through vSphere\'s export instead.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now'},
+    {re:/the connection to the Hyper-V host .* is gone/i,title:'The connection to the Hyper-V host is gone',text:'It is kept only while the application runs. The plan connects again by itself with your current sign-in or a remembered account; otherwise it asks for the account above the list.',fix:'retry',fixText:'Connect and copy again'},
+    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|did not properly respond|failed to respond|wsarecv|deadline exceeded|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now'},
     {re:/not logged in|session is not authenticated|password .*(missing|needed)|sign in again|NotAuthenticated/i,title:'The vCenter sign-in has ended',text:'Sign in again in Discovery; the plan carries on by itself.',fix:'signin',fixText:'Sign in to vCenter'},
     {re:/access is denied|access denied|permission/i,title:'The account was refused',text:'The account used here does not have the rights this step needs.',fix:'',fixText:''},
     {re:/not enough free space/i,title:'Not enough free space',text:'Choose a larger volume for the copies, or free space on this one, then copy again.',fix:'',fixText:''},
@@ -4734,6 +4737,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     renderConvert(state);
     renderHvBuild(state);
     renderPgBanner(state);
+    renderHvWaits();
     renderRollback(state);
     renderToolBadges(state);
     signInRefreshAll();
@@ -10331,7 +10335,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var tr=el('tr',asChosen[r.key]?'chosen':'');tr.setAttribute('data-as-key',r.key);
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));tr.appendChild(name);
-    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
+    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
     var pg=el('td','as-progress');
     if(r.percent>=0){
       var pct=Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active'));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
@@ -10349,9 +10353,57 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var wv=el('td');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
     var op=el('td'),b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);op.appendChild(b);
     if(vmArr(r.consoles).length){var cbs=el('div','console-buttons');vmArr(r.consoles).forEach(function(c){cbs.appendChild(consoleButton(c.target,c.label+' console'));});op.appendChild(cbs);}
+    if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});op.appendChild(rt);}
     if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){op.appendChild(vmLogButton(r.name));}
     tr.appendChild(op);
     return tr;
+  }
+  // Retry one failed plan row: its plan's own Sync now.
+  function asRetryRow(r){asPost({action:'sync',keys:[r.key]});}
+  // Hyper-V hosts that migration plans run against wait for their
+  // connection after a restart. The application connects again by itself
+  // when it can; otherwise this box asks for the account in place, in
+  // Migration plans and All jobs and servers, never in another tool.
+  var hvWaitSig={},hvWaitForm={};
+  function renderHvWaits(){Array.prototype.forEach.call(document.querySelectorAll('[data-hv-wait]'),renderHvWait);}
+  function renderHvWait(box){
+    var where=box.getAttribute('data-hv-wait'),h=(vmwareState()||{}).hvRemote||{},list=vmArr(h.waiting);
+    if(where==='mp'){var p=mpEditing?null:mpPlan(),host=p&&p.settings&&p.settings.remoteHost;list=list.filter(function(w){return host&&w.host.toLowerCase()===String(host).toLowerCase();});}
+    box.classList.toggle('hidden',!list.length);
+    if(where==='mp'&&list.length){var mb=byId('mpBlocked');if(mb&&p&&mb.textContent===p.blocked){mb.classList.add('hidden');}}
+    var sig=list.map(function(w){return w.host+'|'+(w.connecting?1:0)+'|'+w.text;}).join('\n');
+    if(sig===hvWaitSig[where]){return;}
+    var typing=box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
+    if(typing){Array.prototype.forEach.call(box.querySelectorAll('[data-hv-wait-text]'),function(t){var w=list.filter(function(x){return x.host===t.getAttribute('data-hv-wait-text');})[0];if(w){t.textContent=w.text;}});return;}
+    hvWaitSig[where]=sig;box.textContent='';
+    list.forEach(function(w,i){
+      var part=el('div','hv-wait');part.setAttribute('data-hv-wait-host',w.host);
+      part.appendChild(el('strong','mp-signin-title',(w.connecting?'Connecting to ':'Connect to ')+'the Hyper-V host '+w.host+' so the plans that use it can copy'));
+      var t=el('span','vm-note',w.text);t.setAttribute('data-hv-wait-text',w.host);part.appendChild(t);
+      if(!w.connecting){
+        var idp=where+'Hv'+i,f=hvWaitForm[w.host]=hvWaitForm[w.host]||{user:w.user||'',other:!!w.user},fields=el('div','mp-signin-row');
+        var user=document.createElement('input');user.type='text';user.id=idp+'User';user.autocomplete='off';user.spellcheck=false;user.maxLength=256;user.placeholder='Account, for example EXAMPLE\\admin';user.setAttribute('aria-label','Account for '+w.host);user.value=f.user;user.addEventListener('input',function(){f.user=user.value;});
+        var pass=document.createElement('input');pass.type='password';pass.id=idp+'Password';pass.autocomplete='new-password';pass.maxLength=256;pass.placeholder='Password';pass.setAttribute('aria-label','Password for '+w.host);
+        fields.appendChild(user);fields.appendChild(pass);
+        var remRow=el('label','mp-signin-remember'),rem=document.createElement('input');rem.type='checkbox';rem.id=idp+'Remember';remRow.appendChild(rem);remRow.appendChild(el('span','','Remember this account on this computer, so plans connect again by themselves after a restart (kept encrypted by Windows for your account). Help, Settings can forget it.'));
+        vcRememberLoad(function(){if(vcRememberView&&vcRememberView.enabled){rem.checked=true;}});
+        if(f.other){signInChoices['hvwait-'+w.host]='other';}
+        var choice=signInChoice({key:'hvwait-'+w.host,idPrefix:idp,fields:[fields,remRow],clear:function(){user.value='';pass.value='';f.user='';},onCurrent:function(){f.other=false;},onOther:function(){f.other=true;},focus:function(){return user.value?pass:user;}});
+        part.appendChild(choice.el);part.appendChild(fields);part.appendChild(remRow);
+        var row=el('div','mp-signin-row'),go=el('button','primary-button','Connect and sync');go.type='button';go.id=idp+'Connect';row.appendChild(go);part.appendChild(row);
+        var st=el('div','migrate-inline-status');st.id=idp+'Status';st.setAttribute('role','status');st.setAttribute('aria-live','polite');part.appendChild(st);
+        var run=function(){
+          var cur=choice.current(),u=cur?'':trimText(user.value);
+          if(!cur&&!u){vmSetStatus(st.id,'Type the account, or choose your current sign-in.',true);user.focus();return;}
+          if(!cur&&!pass.value){vmSetStatus(st.id,'Type the password for '+u+'.',true);pass.focus();return;}
+          var body={host:w.host,user:u,password:cur?'':pass.value};if(!cur&&rem.checked){body.remember=true;}
+          go.disabled=true;vmSetStatus(st.id,'Connecting to '+w.host+'…',false);
+          vmPost('/api/hvremote/connect',body,st.id,function(err){pass.value='';go.disabled=false;if(err){return;}vmMarkRunning('hvconnect','hvconnecting','Connecting to Hyper-V host '+w.host+'.');vmSetStatus(st.id,'Connecting. The plans copy as soon as '+w.host+' answers.',false);});
+        };
+        go.addEventListener('click',run);[user,pass].forEach(function(x){x.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();run();}});});
+      }
+      box.appendChild(part);
+    });
   }
   function renderAsSelectBy(rows){
     var sel=byId('asSelectBy'),opts=[['','Choose…'],['shown','Everything shown'],['insync','In sync: ready to test or cut over'],['notconfigured','Not configured'],['agent','Agent installed, no job'],['failed','Failed']],waves={};
@@ -11937,7 +11989,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(view){vcRememberView=view;}
     var v=vcRememberView||{enabled:false,entries:[]},list=byId('vcRememberList'),st=byId('vcRememberStatus');
     byId('vcRememberOn').checked=!!v.enabled;list.textContent='';
-    vmArr(v.entries).forEach(function(e){var row=el('div','vc-remember-row');row.appendChild(el('span','selectable',e.user+(e.kind==='guest'?' (guest administrator account for fix-ups)':' on '+e.server)+(mpTime(e.saved)?' (saved '+mpTime(e.saved)+')':'')));var b=el('button','secondary-button','Forget');b.type='button';b.setAttribute('data-vc-forget',e.server);row.appendChild(b);list.appendChild(row);});
+    vmArr(v.entries).forEach(function(e){var row=el('div','vc-remember-row');row.appendChild(el('span','selectable',e.user+(e.kind==='guest'?' (guest administrator account for fix-ups)':e.kind==='hyperv'?' on Hyper-V host '+String(e.server).replace(/^hyperv:/,''):' on '+e.server)+(mpTime(e.saved)?' (saved '+mpTime(e.saved)+')':'')));var b=el('button','secondary-button','Forget');b.type='button';b.setAttribute('data-vc-forget',e.server);row.appendChild(b);list.appendChild(row);});
     var text=err||(v.notice||'');if(!text){text=v.enabled?(vmArr(v.entries).length?'These are used again by themselves after a restart.':'The next sign-in that reads vCenter or ESXi, and the next guest administrator account, are remembered.'):'Not remembered: passwords are kept in memory only.';}
     st.textContent=text;st.className='helper'+(err?' error':'');
   }
@@ -11951,9 +12003,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     mpBadge();
     byId('mpError').textContent=mpState.error||'';byId('mpError').classList.toggle('hidden',!mpState.error);
     var notes=[];if(mpState.hyperVHere===false&&!(mpPlan()&&mpPlan().settings&&mpPlan().settings.remoteHost)){notes.push('This computer is not a Hyper-V host. Run the application on the Hyper-V host that will run the VMs: plans copy the disks and create the VMs on the computer running them.');}
-    var plan=mpPlan();if(plan&&plan.blocked){notes.push(plan.blocked);}else if(mpState.blocked){notes.push('Waiting: '+mpState.blocked);}
+    var plan=mpPlan(),hvw=vmArr(((vmwareState()||{}).hvRemote||{}).waiting);if(plan&&plan.blocked&&!(/the Hyper-V host \S+ (?:below|with|again)/.test(plan.blocked)&&hvw.length)){notes.push(plan.blocked);}else if(mpState.blocked){notes.push('Waiting: '+mpState.blocked);}
     byId('mpBlocked').textContent=notes.join(' ');byId('mpBlocked').classList.toggle('hidden',!notes.length);
     renderMpSignIn(mpEditing?null:plan);
+    renderHvWaits();
     var list=byId('mpPlanList');list.textContent='';
     vmArr(mpState.plans).forEach(function(p){var b=el('button','secondary-button mp-plan-button',p.name+' ('+p.summary.done+'/'+p.summary.total+' cut over)');b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');list.appendChild(b);});
     var add=el('button','primary-button','New plan');add.type='button';add.id='mpNewButton';list.appendChild(add);
@@ -12166,6 +12219,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;
       var help=errorHelp(v.error,{fixes:fx});if(help){td.appendChild(help);}
       td.appendChild(errLine(v.error,'mp-err'+(help?' explained':''),'mp:'+v.id));
+      if(v.state==='failed'&&!v.test&&v.method!=='offline'&&!td.querySelector('[data-err-fix="retry"]')&&!mpEncHomeRe.test(v.error)){var ra=el('button','secondary-button','Retry');ra.type='button';ra.setAttribute('data-mp-retry',v.id);ra.title='Copies '+v.name+' again now';td.appendChild(ra);}
       if(v.state!=='done'&&v.method!=='offline'&&mpEncHomeRe.test(v.error)){if(mpEncHomeVddkRe.test(v.error)){var rv=el('button','secondary-button','Retry with VDDK');rv.type='button';rv.setAttribute('data-mp-retry',v.id);rv.title='Copies '+v.name+' again now through VDDK';td.appendChild(rv);var lg=el('button','secondary-button','Open the VDDK log');lg.type='button';lg.setAttribute('data-mp-vddklog',v.id);lg.title='Opens VixDiskLib\'s own log on this computer';td.appendChild(lg);}else{var vd=el('button','secondary-button','Set up VDDK\u2026');vd.type='button';vd.setAttribute('data-mp-vddk',v.id);vd.title='Opens Help > Settings at the VDDK folder. Then Sync copies '+v.name+' while it runs.';td.appendChild(vd);}
         var of=el('button','secondary-button','Copy at cutover, while shut down');of.type='button';of.setAttribute('data-mp-offline',v.id);of.title=v.name+' is copied only when it is cut over, while it is off';td.appendChild(of);}
       if(canEject){var ej=el('button','secondary-button','Eject the CD/DVD images and copy again');ej.type='button';ej.setAttribute('data-mp-eject',v.id);ej.title='Turns on Eject CD/DVD and floppy images for this plan and copies '+v.name+' now';td.appendChild(ej);}}
