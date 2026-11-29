@@ -1,3 +1,9 @@
+## 3.3.14 release preparation — 2026-11-29
+
+- Content: the Hyper-V Summary (#339, rule 94), aligned field rows (#341, rule 51) and the Build Hyper-V hosts node fixes (#344, rule 43). Each pull request's full CI passed before it was squashed into `release/next` (#339 on `8929938`, #344 on its head before `236425c`).
+- The published-upgrade check now starts from the published v3.3.13 EXE (SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`).
+- Not field-validated: the Hyper-V Summary's BIOS, management address and Hyper-V settings on a real host, the live bars against Hyper-V Manager, and the VLAN, iSCSI and restart fixes on real nodes.
+
 ## 3.3.12 published and verified — 2026-11-29
 
 - [Release v3.3.12](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.12) ("Server Inventory and Migration Manager 3.3.12"), tag target commit `5abb83d`. Batch #336 (#333, #334, #335; merge commit `9212486`) reached `main` after its checks, and #337 published. Published as soon as ready (owner standing approval).
