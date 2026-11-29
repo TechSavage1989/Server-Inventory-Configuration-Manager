@@ -151,11 +151,53 @@ type replFailoverRequest struct {
 	// failover cluster (a test VM never joins the cluster).
 	Cluster bool `json:"cluster,omitempty"`
 	// Adapters is how many network adapters the VM gets (the source's
-	// count), all on Switch and VLAN; 0 means one.
+	// count); 0 means one. Without Networks every adapter is on Switch and
+	// VLAN.
 	Adapters int `json:"adapters,omitempty"`
+	// Networks gives each adapter its own switch and VLAN, in adapter
+	// order (one entry per adapter); empty uses Switch and VLAN for all.
+	Networks []replAdapterNetwork `json:"networks,omitempty"`
 	// JoinNetwork is the operator's confirmation that a test VM may join
 	// an external switch, where it can meet the running source server.
 	JoinNetwork bool `json:"joinNetwork,omitempty"`
+}
+
+// replAdapterNetwork is one adapter's switch ("" is not connected) and
+// VLAN (0 is none).
+type replAdapterNetwork struct {
+	Switch string `json:"switch"`
+	VLAN   int    `json:"vlan"`
+}
+
+// adapterNetworks lists every adapter's switch and VLAN.
+func (r replFailoverRequest) adapterNetworks() []replAdapterNetwork {
+	if len(r.Networks) > 0 {
+		out := make([]replAdapterNetwork, len(r.Networks))
+		for i, n := range r.Networks {
+			out[i] = replAdapterNetwork{Switch: strings.TrimSpace(n.Switch), VLAN: n.VLAN}
+		}
+		return out
+	}
+	count := r.Adapters
+	if count < 1 {
+		count = 1
+	}
+	out := make([]replAdapterNetwork, count)
+	for i := range out {
+		out[i] = replAdapterNetwork{Switch: strings.TrimSpace(r.Switch), VLAN: r.VLAN}
+	}
+	return out
+}
+
+// replTestSwitches is every switch the request connects an adapter to.
+func replTestSwitches(r replFailoverRequest) []string {
+	names := []string{}
+	for _, n := range r.adapterNetworks() {
+		if n.Switch != "" && !vmContains(names, n.Switch) {
+			names = append(names, n.Switch)
+		}
+	}
+	return names
 }
 
 // replTestNetworkRisk refuses a test VM on an external switch unless the
@@ -164,10 +206,15 @@ type replFailoverRequest struct {
 // can reset the computer account in the domain. Not connected, internal and
 // private switches are always allowed.
 func replTestNetworkRisk(r replFailoverRequest, switchType string) error {
-	if r.Mode != "test" || strings.TrimSpace(r.Switch) == "" || r.JoinNetwork || !strings.EqualFold(strings.TrimSpace(switchType), "External") {
+	return replTestNetworkRiskOn(r, r.Switch, switchType)
+}
+
+// replTestNetworkRiskOn checks one switch an adapter of the request joins.
+func replTestNetworkRiskOn(r replFailoverRequest, name, switchType string) error {
+	if r.Mode != "test" || strings.TrimSpace(name) == "" || r.JoinNetwork || !strings.EqualFold(strings.TrimSpace(switchType), "External") {
 		return nil
 	}
-	return fmt.Errorf("%s is an external switch: a test VM there has the same name and IP addresses as the running source and can disrupt it. Choose Not connected or an internal or private switch, or confirm that the test VM may join that network", r.Switch)
+	return fmt.Errorf("%s is an external switch: a test VM there has the same name and IP addresses as the running source and can disrupt it. Choose Not connected or an internal or private switch, or confirm that the test VM may join that network", name)
 }
 
 // replFailover records a VM started from copies, so a test can be ended
@@ -251,9 +298,24 @@ func replFailoverPlan(request replFailoverRequest, folder, testFolder string) (*
 	if request.Adapters < 0 || request.Adapters > 8 {
 		return nil, nil, errors.New("choose 1 to 8 network adapters")
 	}
-	plan.Adapters = []vmHyperVAdapter{{Label: "Network Adapter", Switch: request.Switch, VLAN: request.VLAN}}
-	for n := 2; n <= request.Adapters; n++ {
-		plan.Adapters = append(plan.Adapters, vmHyperVAdapter{Label: fmt.Sprintf("Network Adapter %d", n), Switch: request.Switch, VLAN: request.VLAN})
+	if len(request.Networks) > 0 {
+		want := request.Adapters
+		if want < 1 {
+			want = 1
+		}
+		if len(request.Networks) != want {
+			return nil, nil, fmt.Errorf("choose a network for each of the %d network adapters", want)
+		}
+	}
+	for index, network := range request.adapterNetworks() {
+		if network.VLAN < 0 || network.VLAN > 4094 {
+			return nil, nil, fmt.Errorf("network adapter %d: the VLAN must be 1 to 4094, or empty", index+1)
+		}
+		label := "Network Adapter"
+		if index > 0 {
+			label = fmt.Sprintf("Network Adapter %d", index+1)
+		}
+		plan.Adapters = append(plan.Adapters, vmHyperVAdapter{Label: label, Switch: network.Switch, VLAN: network.VLAN})
 	}
 	return plan, children, nil
 }
