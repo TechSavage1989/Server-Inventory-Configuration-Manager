@@ -181,6 +181,92 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 		}
 		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
 		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+	case "/identity":
+		// Give a VM moved earlier the old VMware VM's BIOS UUID, serial
+		// number and MAC addresses (vmidentity.go). Only while the new VM is
+		// off and vSphere reports the old VM off just now.
+		var input struct {
+			VM       string `json:"vm"`
+			ID       string `json:"id"`
+			Mode     string `json:"mode"`
+			Host     string `json:"host"`
+			SourceID string `json:"sourceId"`
+			Confirm  string `json:"confirm"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		name := strings.TrimSpace(input.VM)
+		if name == "" || strings.TrimSpace(input.Confirm) != name {
+			fail(http.StatusBadRequest, "Confirm with the VM's name.")
+			return
+		}
+		if input.ID != "" && !vmHyperVIDTextPattern.MatchString(input.ID) {
+			fail(http.StatusBadRequest, "That is not a Hyper-V VM ID.")
+			return
+		}
+		a.mu.Lock()
+		inventory := a.vmware.inventory
+		old, err := vmIdentitySourceFor(inventory, name, strings.TrimSpace(input.SourceID))
+		hv := a.hvRemote
+		if err == nil && input.Mode == "hostdirect" {
+			err = a.guestCheckHostLocked(input.Host)
+		}
+		server := ""
+		if inventory != nil {
+			server = inventory.Server
+		}
+		a.mu.Unlock()
+		if err == nil && input.Mode != "hostdirect" && !vmHyperVHere() {
+			err = errors.New("This computer is not a Hyper-V host. Run this on the host that runs the VM, or choose the connected Hyper-V host.")
+		}
+		if err != nil {
+			fail(http.StatusBadRequest, err.Error())
+			return
+		}
+		options, ok := a.vSphereOptionsFor(server)
+		if !ok {
+			fail(http.StatusBadRequest, "Sign in to "+server+" in Discovery first: the old VM's power state is read live before anything changes.")
+			return
+		}
+		reads, readErr := vmReadOldVMs(request.Context(), options, []string{old.ID}, nil)
+		options.Password = ""
+		if readErr != nil {
+			fail(http.StatusBadGateway, "The old VM could not be read from vSphere, so nothing was changed: "+readErr.Error())
+			return
+		}
+		read, found := reads[old.ID]
+		if err := vmIdentityOldIsOff(read, found); err != nil {
+			fail(http.StatusConflict, err.Error())
+			return
+		}
+		a.vmwareLogFor(name, "Giving %s the old VMware VM's BIOS UUID, serial number and MAC addresses.", name)
+		var lines []string
+		if input.Mode == "hostdirect" {
+			var created struct {
+				Lines []string `json:"lines"`
+			}
+			err = a.runHVRemote(request.Context(), input.Host, hv.user, hv.password, "Create", vmIdentityApplyScript(name, input.ID, old, true), &created)
+			lines = created.Lines
+		} else {
+			var out string
+			out, err = vmRunPowerShell(vmIdentityApplyScript(name, input.ID, old, false))
+			lines = strings.Split(out, "\n")
+		}
+		if err != nil {
+			a.vmwareLogFor(name, "The identity was not changed: %v", err)
+			fail(http.StatusBadRequest, err.Error())
+			return
+		}
+		plan := &vmHyperVPlan{}
+		for _, line := range lines {
+			plan.noteReport(line)
+		}
+		notes := plan.IdentityNotes()
+		for _, note := range notes {
+			a.vmwareLogFor(name, "%s", note)
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "notes": notes})
 	default:
 		fail(http.StatusNotFound, "Not found.")
 	}

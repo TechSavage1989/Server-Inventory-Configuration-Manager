@@ -76,7 +76,7 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 			log(note)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity}
 	draft, err := vmHyperVPlanFor(m, networks, options)
 	if err != nil {
 		return nil, nil, options, err
@@ -192,6 +192,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 		if result.HyperV.ClusterResult != "" {
 			notes = append(notes, result.HyperV.ClusterResult)
 		}
+		notes = append(notes, result.HyperV.IdentityNotes()...)
 	}
 	a.mu.Lock()
 	connect := vmConnectOptions{Server: a.vmware.server, User: a.vmware.account, Password: a.vmware.password, Thumbprint: a.vmware.thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}

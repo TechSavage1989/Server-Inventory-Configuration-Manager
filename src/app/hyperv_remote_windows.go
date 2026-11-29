@@ -249,6 +249,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 		// DisconnectSource and FixUp: as in handleVMwareMove.
 		DisconnectSource bool `json:"disconnectSource"`
 		KeepSourceName   bool `json:"keepSourceName"`
+		NewIdentity      bool `json:"newIdentity"`
 		FixUp            bool `json:"fixUp"`
 		EjectMedia       bool `json:"ejectMedia"`
 		// Path is "share" (write over the node's administrative share) or
@@ -372,7 +373,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 			localDisks[index] = strings.TrimRight(copyLocal, `\`) + `\` + vmReplicaFileName(vm.Name, index)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity}
 	draft, err := vmHyperVPlanFor(vm, networks, options)
 	if err != nil {
 		fail(http.StatusBadRequest, err.Error())
@@ -419,8 +420,12 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 			err = a.hvRemoteCreate(ctx, hv, vm, node, networks, options, result, log)
 			if err == nil {
 				result.Host = node
-				result.Notes = a.afterCutover(context.Background(), vm, result.HyperVID, node, input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect,
-					filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"), "", log)
+				identity := []string{}
+				if result.HyperV != nil {
+					identity = result.HyperV.IdentityNotes()
+				}
+				result.Notes = append(identity, a.afterCutover(context.Background(), vm, result.HyperVID, node, input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect,
+					filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"), "", log)...)
 			}
 		}
 		connect.Password = ""

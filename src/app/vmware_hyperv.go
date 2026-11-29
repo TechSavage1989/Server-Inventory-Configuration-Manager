@@ -36,9 +36,14 @@ type vmHyperVPlan struct {
 	Notes              string            `json:"notes,omitempty"`
 	// ClusterRole adds the new VM to its failover cluster as a highly
 	// available role; ClusterResult is the script's report of that step.
-	ClusterRole   bool     `json:"clusterRole,omitempty"`
-	ClusterResult string   `json:"clusterResult,omitempty"`
-	Warnings      []string `json:"warnings"`
+	ClusterRole   bool   `json:"clusterRole,omitempty"`
+	ClusterResult string `json:"clusterResult,omitempty"`
+	// BIOSGUID and BIOSSerial give the new VM the old VM's SMBIOS identity
+	// (vmidentity.go); IdentityResults are the script's reports of them.
+	BIOSGUID        string   `json:"biosGuid,omitempty"`
+	BIOSSerial      string   `json:"biosSerial,omitempty"`
+	IdentityResults []string `json:"identityResults,omitempty"`
+	Warnings        []string `json:"warnings"`
 	// Remote writes the script's reports as pipeline output, so they come
 	// back through PowerShell remoting (Invoke-Command) to the admin
 	// computer; [Console]::Out on a remote host reaches nobody.
@@ -58,6 +63,10 @@ type vmHyperVOptions struct {
 	Start   bool
 	// ClusterRole makes the new VM highly available in this host's cluster.
 	ClusterRole bool
+	// KeepIdentity gives the new VM the old VM's BIOS UUID and serial
+	// number, so RMM, monitoring and remote access agents see the same
+	// machine. Only for a production VM made at cutover, never a test VM.
+	KeepIdentity bool
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -144,6 +153,18 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 			adapter.MAC = strings.ToUpper(strings.NewReplacer(":", "", "-", "").Replace(nic.MAC))
 		}
 		plan.Adapters = append(plan.Adapters, adapter)
+	}
+	if options.KeepIdentity {
+		plan.BIOSGUID = vmBIOSGUIDText(vm.BIOSUUID)
+		plan.BIOSSerial = vmCleanBIOSSerial(vm.BIOSSerial)
+		switch {
+		case vm.BIOSUUID == "" && vm.BIOSSerial == "":
+			plan.Warnings = append(plan.Warnings, "The inventory has no BIOS UUID or serial number for this VM (it was read by an older version); the new VM gets new ones. Read the source again before the cutover to keep them.")
+		case plan.BIOSGUID == "":
+			plan.Warnings = append(plan.Warnings, "The old VM's BIOS UUID is not one Hyper-V can take; the new VM gets a new one.")
+		case plan.BIOSSerial == "":
+			plan.Warnings = append(plan.Warnings, "The old VM's BIOS serial number is not one Hyper-V can take (printable characters, at most 64); the new VM gets a new one.")
+		}
 	}
 	return plan, nil
 }
@@ -279,6 +300,7 @@ func (p *vmHyperVPlan) Script() string {
 	if p.Remote {
 		report, final = "Write-Output (%s)", "Write-Output $vm.Id.ToString()"
 	}
+	s.WriteString(p.identityScript(report))
 	if p.ClusterRole {
 		line("try { Import-Module FailoverClusters; Add-ClusterVirtualMachineRole -VMName $name -ErrorAction Stop | Out-Null; "+report+" } catch { "+report+" }", "'"+vmClusterRoleAdded+"'", "'"+vmClusterRoleFailed+" ' + $_.Exception.Message")
 	}
