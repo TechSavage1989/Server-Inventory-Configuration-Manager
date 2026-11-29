@@ -91,6 +91,60 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 	}
 	t.Logf("preview: changes %q, blocks %q, notes %q", output.Changes, output.Blocks, output.Notes)
 
+	// The storage, network and validation scripts with every 3.3.9 branch
+	// (paired iSCSI paths, an initiator name, a rename by MAC address, an
+	// explicit MPIO policy, a test disk) run as previews here: PowerShell's
+	// change list must hash like Go's, and a preview changes nothing.
+	field := hvBuildPlan{Name: "Runner field build", Nodes: []hvBuildNode{{Name: here, Initiator: "iqn.2000-01.com.example:node1",
+		Switches:     map[string][]string{"SET-Test": {"Port A"}},
+		Storage:      []hvBuildNodeNIC{{Adapter: "Port B", IP: "198.51.100.21/24"}, {Adapter: "Port C", IP: "203.0.113.21/24"}},
+		AdapterNames: []hvBuildAdapterName{{MAC: "02-00-5E-00-53-01", Name: "Uplink 1", From: "Port A"}, {MAC: "02-00-5E-00-53-02", Name: "iSCSI-A", From: "Port B"}}}},
+		Switches: []hvBuildSwitch{{Name: "SET-Test", ManagementOS: true}},
+		Storage:  hvBuildStorage{Kind: "iscsi", MPIO: true, LoadBalance: "LQD", Portals: []string{"198.51.100.5:3260", "198.51.100.6:3260", "203.0.113.5:3260", "203.0.113.6:3260"}},
+		Cluster:  hvBuildCluster{Enabled: true, Join: true, Name: "EXAMPLECLU", TestDisk: "600A0B80EXAMPLE0000000000000000FF"}}
+	field, err = hvBuildCheckPlan(field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"network", "storage", "validate"} {
+		computer, target := here, here
+		if id == "validate" {
+			computer, target = "", ""
+		}
+		body, err := hvBuildScript(field, id, computer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(folder, "Field-"+id+".ps1")
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		arguments := []string{"-Mode", "Run", "-StepPath", path}
+		if target != "" {
+			arguments = append(arguments, "-Computers", target)
+		}
+		var result struct {
+			Runs []hvBuildRun `json:"runs"`
+		}
+		if err := hvRemoteParseResult(run("field-"+id, arguments, false), &result); err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Runs) != 1 || result.Runs[0].Output == nil {
+			t.Fatalf("%s preview = %+v", id, result.Runs)
+		}
+		out := result.Runs[0].Output
+		if out.Hash != hvBuildChangeHash(out.Changes) {
+			t.Fatalf("%s: PowerShell's change hash differs from Go's for %q", id, out.Changes)
+		}
+		if len(out.Applied) != 0 || out.Error != "" {
+			t.Fatalf("%s: a preview changed something or failed: %+v", id, out)
+		}
+		t.Logf("%s preview: changes %q, blocks %q, notes %q", id, out.Changes, out.Blocks, out.Notes)
+		if id == "network" && !strings.Contains(strings.Join(out.Blocks, "|"), "No physical adapter has the MAC address 02-00-5E-00-53-01") {
+			t.Fatalf("a MAC address the runner does not have must block the rename: %q", out.Blocks)
+		}
+	}
+
 	approved := filepath.Join(folder, "Approved.json")
 	data, _ := json.Marshal(map[string]string{here: strings.Repeat("0", 64)})
 	if err := os.WriteFile(approved, data, 0600); err != nil {
@@ -119,19 +173,20 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 // TestHVBuildScriptsParseInWindowsPowerShell parses every step script of a
 // full cluster plan with the Windows PowerShell parser.
 func TestHVBuildScriptsParseInWindowsPowerShell(t *testing.T) {
-	plan := hvBuildTestPlan(t)
 	folder := t.TempDir()
 	count := 0
-	for _, step := range hvBuildSteps(plan) {
-		for index, computer := range hvBuildStepComputers(plan, step) {
-			script, err := hvBuildScript(plan, step.ID, computer)
-			if err != nil {
-				t.Fatal(err)
+	for name, plan := range hvBuildStorageVariants(t) {
+		for _, step := range hvBuildSteps(plan) {
+			for index, computer := range hvBuildStepComputers(plan, step) {
+				script, err := hvBuildScript(plan, step.ID, computer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(folder, name+"-"+step.ID+"-"+string(rune('a'+index))+".ps1"), []byte(script), 0600); err != nil {
+					t.Fatal(err)
+				}
+				count++
 			}
-			if err := os.WriteFile(filepath.Join(folder, step.ID+"-"+string(rune('a'+index))+".ps1"), []byte(script), 0600); err != nil {
-				t.Fatal(err)
-			}
-			count++
 		}
 	}
 	check := `$bad = 0; foreach ($file in Get-ChildItem -LiteralPath $args[0] -Filter *.ps1) { $tokens = $null; $errors = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors); foreach ($e in $errors) { $bad++; [Console]::Out.WriteLine($file.Name + ':' + $e.Extent.StartLineNumber + ': ' + $e.Message) } }; [Console]::Out.WriteLine('bad=' + $bad)`
@@ -143,4 +198,44 @@ func TestHVBuildScriptsParseInWindowsPowerShell(t *testing.T) {
 	if err != nil || !strings.Contains(string(output), "bad=0") {
 		t.Fatalf("%d scripts, parse errors: %v\n%s", count, err, output)
 	}
+}
+
+// hvBuildStorageVariants are plans that together reach every branch of the
+// step scripts: a new cluster, the field build with paired iSCSI paths, a
+// joining node with an initiator name, renamed adapters, an MPIO policy and
+// a test disk, MPIO off, Fibre Channel, and a standalone host.
+func hvBuildStorageVariants(t *testing.T) map[string]hvBuildPlan {
+	t.Helper()
+	check := func(plan hvBuildPlan) hvBuildPlan {
+		plan, err := hvBuildCheckPlan(plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan
+	}
+	plans := map[string]hvBuildPlan{"new": hvBuildTestPlan(t), "field": hvBuildFieldPlan(t)}
+	join := hvBuildFieldPlan(t)
+	join.Nodes = append([]hvBuildNode(nil), join.Nodes[:1]...)
+	join.Nodes[0].Initiator = "iqn.2000-01.com.example:node1"
+	join.Nodes[0].AdapterNames = []hvBuildAdapterName{{MAC: "02-00-5E-00-53-01", Name: "Uplink 1", From: "SLOT 1 Port 1"}, {MAC: "02-00-5E-00-53-02", Name: "iSCSI-A", From: "SLOT 3 Port 1"}, {MAC: "02-00-5E-00-53-03", Name: "iscsi-a"}}
+	join.Storage.LoadBalance, join.Storage.Disks = "LQD", nil
+	join.Cluster.Join, join.Cluster.TestDisk = true, "600A0B80EXAMPLE0000000000000000FF"
+	plans["join"] = check(join)
+	off := hvBuildFieldPlan(t)
+	off.Storage.MPIO = false
+	plans["mpio-off"] = check(off)
+	off.Storage.AllPathsWithoutMPIO = true
+	plans["mpio-off-all"] = check(off)
+	routed := hvBuildFieldPlan(t)
+	routed.Storage.Portals = []string{"192.0.2.200:3260"}
+	plans["routed"] = check(routed)
+	fc := hvBuildFieldPlan(t)
+	fc.Storage.Kind, fc.Storage.Portals, fc.Storage.Arrays, fc.Storage.LoadBalance = "fc", nil, []hvBuildArray{{Vendor: "EXAMPLE", Product: "Array LUN"}}, "RR"
+	plans["fc"] = check(fc)
+	single := hvBuildFieldPlan(t)
+	single.Nodes = single.Nodes[:1]
+	single.Nodes[0].Storage = nil
+	single.Cluster = hvBuildCluster{}
+	plans["standalone"] = check(single)
+	return plans
 }

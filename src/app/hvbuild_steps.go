@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -274,6 +275,29 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			}
 		}
 		node.SourceISCSI = iscsi
+		node.Initiator = strings.TrimSpace(node.Initiator)
+		if node.Initiator != "" && !hvBuildIQNPattern.MatchString(node.Initiator) {
+			return plan, fmt.Errorf("the iSCSI initiator name %q on %s is not valid: use iqn.yyyy-mm.reverse.domain[:name] or eui. and 16 hexadecimal digits, or leave it empty to keep the node's own", node.Initiator, hvBuildNodeLabel(*node, index))
+		}
+		names := []hvBuildAdapterName{}
+		for _, entry := range node.AdapterNames {
+			entry.Name = strings.TrimSpace(entry.Name)
+			entry.From = strings.TrimSpace(entry.From)
+			if entry.Name == "" {
+				continue
+			}
+			if !hvBuildMACPattern.MatchString(entry.MAC) {
+				return plan, fmt.Errorf("adapter name %s on %s needs the adapter's MAC address (read the node first)", entry.Name, hvBuildNodeLabel(*node, index))
+			}
+			if !hvBuildAdapterPattern.MatchString(entry.Name) || (entry.From != "" && !hvBuildAdapterPattern.MatchString(entry.From)) {
+				return plan, fmt.Errorf("adapter name %q on %s is not valid", entry.Name, hvBuildNodeLabel(*node, index))
+			}
+			entry.MAC = hvBuildNormalMAC(entry.MAC)
+			if len(names) < 32 {
+				names = append(names, entry)
+			}
+		}
+		node.AdapterNames = names
 	}
 	for index := range plan.Networks {
 		network := &plan.Networks[index]
@@ -311,6 +335,14 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 		if !hvBuildArrayPattern.MatchString(array.Vendor) || !hvBuildArrayPattern.MatchString(array.Product) {
 			return plan, fmt.Errorf("array %q %q: vendor and product are up to 16 letters, digits, spaces and . _ -", array.Vendor, array.Product)
 		}
+	}
+	storage.LoadBalance = strings.TrimSpace(storage.LoadBalance)
+	if storage.LoadBalance != "" {
+		policy, ok := hvBuildLoadBalancePolicies[strings.ToUpper(storage.LoadBalance)]
+		if !ok {
+			return plan, fmt.Errorf("the MPIO default policy %q is not one Windows accepts: leave it empty (Windows' default), or choose None, FOO, RR, LQD or LB", storage.LoadBalance)
+		}
+		storage.LoadBalance = policy
 	}
 	labels := map[string]bool{}
 	ids := map[string]bool{}
@@ -385,6 +417,16 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 	if cluster.WitnessShare != "" && !hvBuildSharePattern.MatchString(cluster.WitnessShare) {
 		return plan, errors.New("type the witness share as \\\\server\\share")
 	}
+	cluster.TestDisk = strings.TrimSpace(cluster.TestDisk)
+	if cluster.TestDisk != "" {
+		if !cluster.Enabled {
+			cluster.TestDisk = ""
+		} else if !hvBuildDiskIDPattern.MatchString(cluster.TestDisk) {
+			return plan, errors.New("choose the test disk from the first node's disk list")
+		} else if ids[strings.ToLower(cluster.TestDisk)] {
+			return plan, errors.New("the test disk is also chosen as a Cluster Shared Volume, witness or volume: choose a spare disk that nothing else uses")
+		}
+	}
 	cluster.CloudAccount = strings.ToLower(strings.TrimSpace(cluster.CloudAccount))
 	if cluster.CloudAccount != "" && !hvBuildAccountPattern.MatchString(cluster.CloudAccount) {
 		return plan, errors.New("the Azure storage account name is 3 to 24 lowercase letters and digits")
@@ -440,10 +482,33 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			}
 		}
 		existing.HostIPs = ips
+		adapters := []hvBuildExistingAdapter{}
+		for _, adapter := range existing.Adapters {
+			if hvBuildAdapterPattern.MatchString(adapter.Name) && len(adapter.Role) <= 80 && len(adapters) < 64 {
+				if clean, err := hvBuildCheckIPv4CIDR(adapter.IP); err == nil {
+					adapter.IP = clean
+				} else {
+					adapter.IP = ""
+				}
+				adapters = append(adapters, adapter)
+			}
+		}
+		existing.Adapters = adapters
+		if !hvBuildIQNPattern.MatchString(existing.Initiator) {
+			existing.Initiator = ""
+		}
+		existing.LoadBalance = hvBuildLoadBalancePolicies[strings.ToUpper(existing.LoadBalance)]
 	}
 	plan.UpdatedAt = time.Now().UTC()
 	return plan, nil
 }
+
+// hvBuildLoadBalancePolicies are the values Set-MSDSMGlobalDefaultLoadBalancePolicy
+// accepts, by upper case.
+var hvBuildLoadBalancePolicies = map[string]string{"NONE": "None", "FOO": "FOO", "RR": "RR", "LQD": "LQD", "LB": "LB"}
+
+// hvBuildIQNPattern is an iSCSI qualified name (RFC 3720 iqn. or eui.).
+var hvBuildIQNPattern = regexp.MustCompile(`(?i)^(iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[a-z0-9.:_-]{1,200})?|eui\.[0-9a-f]{16})$`)
 
 func hvBuildNodeLabel(node hvBuildNode, index int) string {
 	if node.Name != "" {
@@ -546,6 +611,19 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 				detail += " with multipath"
 			}
 			detail += "."
+			for _, node := range plan.Nodes {
+				pairs, _, _ := hvBuildISCSIPlan(plan, node)
+				if len(pairs) > 0 {
+					detail += " " + vmNonEmpty(node.Name, "A node") + ": " + hvBuildISCSIPairText(pairs) + "."
+				}
+			}
+			if plan.Storage.MPIO {
+				if plan.Storage.LoadBalance == "" {
+					detail += " The MPIO default policy is left as Windows has it."
+				} else {
+					detail += " MPIO default policy " + plan.Storage.LoadBalance + "."
+				}
+			}
 		}
 		add("storage", "Connect storage", detail, hvWhereEach, missing)
 	}
@@ -560,6 +638,9 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		validateDetail := "Runs Microsoft's cluster validation and saves its report. Changes nothing."
 		if members := hvBuildMembers(plan); join && len(members) > 0 {
 			validateDetail = "Runs Microsoft's cluster validation on " + strings.Join(members, ", ") + " and the new nodes, without the Storage tests, and saves its report. Changes nothing."
+		}
+		if plan.Cluster.TestDisk != "" {
+			validateDetail += " Then runs the Storage tests on the spare test disk only."
 		}
 		add("validate", "Validate the cluster", validateDetail, hvWhereHere, clusterMissing)
 		if clusterMissing == "" && plan.Cluster.Name == "" {
@@ -721,10 +802,14 @@ $WarningPreference = 'SilentlyContinue'
 $plan = New-Object System.Collections.ArrayList
 $notes = New-Object System.Collections.ArrayList
 $blocks = New-Object System.Collections.ArrayList
-$state = @{ restart = $false; report = ''; warnings = @() }
+$state = @{ restart = $false; report = ''; warnings = @(); storageReport = ''; storageWarnings = @() }
 function Plan-Change { param([string]$Text, [scriptblock]$Do, $Argument = $null) [void]$plan.Add(@{ text = $Text; do = $Do; arg = $Argument }) }
 function Note { param([string]$Text) [void]$notes.Add($Text) }
 function Block { param([string]$Text) [void]$blocks.Add($Text) }
+$after = New-Object System.Collections.ArrayList
+$reports = New-Object System.Collections.ArrayList
+function After-Apply { param([scriptblock]$Do) [void]$after.Add($Do) }
+function Report { param([string]$Text) [void]$reports.Add($Text) }
 function Test-RestartPending {
     foreach ($key in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')) {
         if (Test-Path -LiteralPath $key) { return $true }
@@ -771,11 +856,15 @@ if ($Apply) {
             }
         }
         $result.applied = @($applied)
+        # Checks after a run with no failure; they change nothing.
+        if (-not $result.error) { foreach ($check in $after) { try { & $check | Out-Null } catch { [void]$reports.Add('A check after applying failed: ' + $_.Exception.Message) } } }
     }
 }
 $result.restart = [bool]($state.restart -or (Test-RestartPending))
 $result.report = [string]$state.report
-$result.warnings = @($state.warnings | ForEach-Object { [string]$_ })
+$result.warnings = @(@($state.warnings) + @($reports) | ForEach-Object { [string]$_ })
+$result.storageReport = [string]$state.storageReport
+$result.storageWarnings = @($state.storageWarnings | ForEach-Object { [string]$_ })
 ConvertTo-Json -InputObject $result -Depth 5 -Compress
 `
 
@@ -835,7 +924,7 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 	default:
 		return "", errors.New("that step is not part of this plan")
 	}
-	return hvBuildPrelude + body + hvBuildEpilogue, nil
+	return hvBuildPrelude + hvBuildStoragePrelude + body + hvBuildEpilogue, nil
 }
 
 func hvBuildLocalToolsScript() string {
@@ -906,6 +995,8 @@ if (Test-RestartPending) {
 
 func hvBuildNetworkScript(plan hvBuildPlan, node hvBuildNode) string {
 	var s strings.Builder
+	// Adapter names come first: later changes and later steps use them.
+	s.WriteString(hvBuildRenameScript(node))
 	s.WriteString(`
 if (-not (Get-Command -Module Hyper-V -Name New-VMSwitch -ErrorAction SilentlyContinue)) { Block 'Install roles first: the Hyper-V module is missing (and restart the node).' }
 else {
@@ -915,7 +1006,9 @@ $build = Get-Build
 		adapters := node.Switches[sw.Name]
 		fmt.Fprintf(&s, `
 $swName = %s
-$wanted = %s
+$refs = %s
+$shown = @($refs | ForEach-Object { $_.name })
+$wanted = @(Resolve-Adapters $refs)
 $existing = Hyper-V\Get-VMSwitch -Name $swName -ErrorAction SilentlyContinue
 if ($existing) {
     $have = @($existing.NetAdapterInterfaceDescriptions) + @($existing.NetAdapterInterfaceDescription) | Where-Object { $_ }
@@ -940,23 +1033,23 @@ if ($existing) {
     $speeds = @($up | ForEach-Object { [uint64]$_.Speed } | Sort-Object -Unique)
     if ($ok -and $build -ge 14393 -and $speeds.Count -gt 1) { Block ('Switch Embedded Teaming needs adapters of one speed; ' + (($up | ForEach-Object { $_.Name + ' ' + $_.LinkSpeed }) -join ', ') + '. Choose matching ports in step 2.'); $ok = $false }
     if ($ok) {
-        $x = @{ name = $swName; adapters = $wanted; mgmt = %s; lb = %s }
+        $x = @{ name = $swName; refs = $refs; mgmt = %s; lb = %s }
         if ($build -ge 14393) {
-            Plan-Change ('Create the Switch Embedded Teaming switch ' + $swName + ' on ' + ($wanted -join ', ') + ' (load balancing ' + $x.lb + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + ')') {
+            Plan-Change ('Create the Switch Embedded Teaming switch ' + $swName + ' on ' + ($shown -join ', ') + ' (load balancing ' + $x.lb + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + ')') {
                 param($x)
-                Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName $x.adapters -EnableEmbeddedTeaming $true -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
+                Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs) -EnableEmbeddedTeaming $true -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
                 Hyper-V\Set-VMSwitchTeam -Name $x.name -LoadBalancingAlgorithm $x.lb
             } $x
         } elseif ($wanted.Count -gt 1) {
-            Plan-Change ('Create the NIC team Team-' + $swName + ' on ' + ($wanted -join ', ') + ' (switch independent, dynamic) and the switch ' + $swName + ' on it' + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
+            Plan-Change ('Create the NIC team Team-' + $swName + ' on ' + ($shown -join ', ') + ' (switch independent, dynamic) and the switch ' + $swName + ' on it' + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
                 param($x)
-                New-NetLbfoTeam -Name ('Team-' + $x.name) -TeamMembers $x.adapters -TeamingMode SwitchIndependent -LoadBalancingAlgorithm Dynamic -Confirm:$false | Out-Null
+                New-NetLbfoTeam -Name ('Team-' + $x.name) -TeamMembers @(Resolve-Adapters $x.refs) -TeamingMode SwitchIndependent -LoadBalancingAlgorithm Dynamic -Confirm:$false | Out-Null
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName ('Team-' + $x.name) -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
             } $x
         } else {
-            Plan-Change ('Create the switch ' + $swName + ' on ' + $wanted[0] + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
+            Plan-Change ('Create the switch ' + $swName + ' on ' + $shown[0] + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
                 param($x)
-                Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName $x.adapters[0] -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
+                Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs)[0] -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
             } $x
         }
         if ($x.mgmt) {
@@ -965,7 +1058,7 @@ if ($existing) {
         }
     }
 }
-`, vmPSQuote(sw.Name), psList(adapters), psBool(sw.ManagementOS), vmPSQuote(sw.LoadBalancing))
+`, vmPSQuote(sw.Name), hvBuildAdapterRefs(node, adapters), psBool(sw.ManagementOS), vmPSQuote(sw.LoadBalancing))
 		if sw.ManagementOS && sw.ManagementVLAN != "" {
 			fmt.Fprintf(&s, `
 $vlan = Hyper-V\Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName %[1]s -ErrorAction SilentlyContinue
@@ -976,12 +1069,13 @@ if (-not $vlan -or [int]$vlan.AccessVlanId -ne %[2]s) {
 		}
 		if sw.MTU == 9000 {
 			fmt.Fprintf(&s, `
-foreach ($adapterName in %s) {
+foreach ($ref in %s) {
+    $adapterName = Resolve-AdapterName $ref.name $ref.mac
     $value = Get-JumboValue $adapterName
-    if ($value -ge 0 -and $value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $adapterName) { param($n) Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword '*JumboPacket' -RegistryValue 9014 } $adapterName }
-    elseif ($value -lt 0) { Note ($adapterName + ' has no jumbo frame setting.') }
+    if ($value -ge 0 -and $value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $ref.name) { param($r) Set-NetAdapterAdvancedProperty -Name (Resolve-AdapterName $r.name $r.mac) -RegistryKeyword '*JumboPacket' -RegistryValue 9014 } $ref }
+    elseif ($value -lt 0) { Note ($ref.name + ' has no jumbo frame setting.') }
 }
-`, psList(adapters))
+`, hvBuildAdapterRefs(node, adapters))
 		}
 	}
 	for _, nic := range plan.HostNICs {
@@ -1025,141 +1119,6 @@ if ($value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $alias) 
 		}
 	}
 	s.WriteString("}\n")
-	return s.String()
-}
-
-func hvBuildStorageScript(plan hvBuildPlan, node hvBuildNode) string {
-	var s strings.Builder
-	storage := plan.Storage
-	if storage.Kind == "iscsi" {
-		s.WriteString(`
-$service = Get-WmiObject -Class Win32_Service -Filter "Name='MSiSCSI'"
-if (-not $service) { Block 'The Microsoft iSCSI Initiator service is missing.' }
-elseif ($service.StartMode -ne 'Auto' -or $service.State -ne 'Running') {
-    Plan-Change 'Start the Microsoft iSCSI Initiator service and start it automatically' { Set-Service -Name MSiSCSI -StartupType Automatic; Start-Service -Name MSiSCSI }
-}
-$iqn = @(Get-InitiatorPort -ErrorAction SilentlyContinue | Where-Object { [string]$_.ConnectionType -eq 'iSCSI' } | ForEach-Object { $_.NodeAddress })
-if ($iqn.Count -gt 0) { Note ('This node''s iSCSI initiator name is ' + ($iqn -join ', ') + '. The array must give it access to the LUNs.') }
-$initiators = New-Object System.Collections.ArrayList
-$pending = $false
-`)
-		for _, nic := range node.Storage {
-			address, prefix := nic.IP, "24"
-			if slash := strings.Index(nic.IP, "/"); slash > 0 {
-				address, prefix = nic.IP[:slash], nic.IP[slash+1:]
-			}
-			fmt.Fprintf(&s, `
-$adapterName = %[1]s
-$adapter = Get-NetAdapter -Name $adapterName -Physical -ErrorAction SilentlyContinue
-if (-not $adapter) { Block ('There is no physical adapter named ' + $adapterName + '.') }
-else {
-    $binding = Get-NetAdapterBinding -Name $adapterName -ComponentID vms_pp -ErrorAction SilentlyContinue
-    if ($binding -and $binding.Enabled) { Block ($adapterName + ' belongs to a virtual switch; iSCSI needs its own adapters.') }
-    if (-not (Test-HasAddress $adapterName %[2]s)) { $pending = $true; Plan-Change ('Give ' + $adapterName + ' the address ' + %[2]s + ' / %[4]s (/%[3]s) for iSCSI, not registered in DNS') { param($x) Set-StaticAddress $x } @{ alias = $adapterName; ip = %[2]s; prefix = %[3]s } }
-`, vmPSQuote(nic.Adapter), vmPSQuote(address), prefix, hvBuildMaskOf(prefix))
-			if storage.Jumbo {
-				s.WriteString(`    $value = Get-JumboValue $adapterName
-    if ($value -ge 0 -and $value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $adapterName) { param($n) Set-NetAdapterAdvancedProperty -Name $n -RegistryKeyword '*JumboPacket' -RegistryValue 9014 } $adapterName }
-`)
-			}
-			fmt.Fprintf(&s, "    [void]$initiators.Add(%s)\n}\n", vmPSQuote(address))
-		}
-		portals := []string{}
-		for _, portal := range storage.Portals {
-			host, port := hvBuildSplitPortal(portal)
-			portals = append(portals, fmt.Sprintf("@{ address = %s; port = %d }", vmPSQuote(host), port))
-		}
-		fmt.Fprintf(&s, `
-$portals = @(%[1]s)
-$filter = %[2]s
-$multipath = %[3]s
-# Each portal must answer on its port from this node before anything is
-# connected (a TCP connect, nothing sent).
-$tcpOpen = { param($a, $p) $c = New-Object System.Net.Sockets.TcpClient; try { $r = $c.BeginConnect($a, $p, $null, $null); [bool]($r.AsyncWaitHandle.WaitOne(3000) -and $c.Connected) } catch { $false } finally { $c.Close() } }
-$answered = 0
-foreach ($portal in $portals) {
-    if (& $tcpOpen $portal.address $portal.port) { $answered++; continue }
-    if ($pending) { Note ('The iSCSI portal ' + $portal.address + ':' + $portal.port + ' does not answer from this node yet; preview again once its iSCSI addresses are set.') }
-    else { Note ('The iSCSI portal ' + $portal.address + ':' + $portal.port + ' does not answer from this node: check the cabling, the VLAN on the switch ports and the array''s portal address.') }
-}
-if ($portals.Count -gt 0 -and $answered -eq 0 -and -not $pending) { Block 'No iSCSI portal answers from this node. Check the cabling, the switch port VLANs and the iSCSI addresses, then preview again.' }
-$known = @()
-$running = $service -and $service.State -eq 'Running'
-if ($running) { $known = @(Get-IscsiTargetPortal -ErrorAction SilentlyContinue) }
-$allKnown = $true
-foreach ($portal in $portals) {
-    if (-not ($known | Where-Object { $_.TargetPortalAddress -eq $portal.address -and [int]$_.TargetPortalPortNumber -eq $portal.port })) {
-        $allKnown = $false
-        Plan-Change ('Add the iSCSI target portal ' + $portal.address + ':' + $portal.port) { param($p) New-IscsiTargetPortal -TargetPortalAddress $p.address -TargetPortalPortNumber $p.port | Out-Null } $portal
-    }
-}
-$paths = @($initiators)
-if ($paths.Count -eq 0) { $paths = @('') }
-$connect = {
-    param($x)
-    $existing = @(Get-IscsiTarget -NodeAddress $x.target -ErrorAction SilentlyContinue | Get-IscsiConnection -ErrorAction SilentlyContinue)
-    if ($x.initiator -and ($existing | Where-Object { $_.InitiatorAddress -eq $x.initiator })) { return }
-    if (-not $x.initiator -and $existing.Count -gt 0) { return }
-    $arguments = @{ NodeAddress = $x.target; IsPersistent = $true; IsMultipathEnabled = $x.multipath }
-    if ($x.initiator) { $arguments.InitiatorPortalAddress = $x.initiator }
-    Connect-IscsiTarget @arguments | Out-Null
-}
-if ($running -and $allKnown) {
-    $targets = @(Get-IscsiTarget -ErrorAction SilentlyContinue | Where-Object { -not $filter -or $_.NodeAddress -like ('*' + $filter + '*') })
-    if ($targets.Count -eq 0) { Note 'The portals list no targets for this node yet: give its initiator name access to the LUNs on the array, then preview again.' }
-    foreach ($target in $targets) {
-        $connections = @(Get-IscsiConnection -IscsiTarget $target -ErrorAction SilentlyContinue)
-        foreach ($path in $paths) {
-            $have = $false
-            if ($path) { $have = [bool]($connections | Where-Object { $_.InitiatorAddress -eq $path }) } else { $have = $connections.Count -gt 0 }
-            if ($have) { continue }
-            $text = 'Connect to iSCSI target ' + $target.NodeAddress
-            if ($path) { $text += ' from ' + $path }
-            $text += ' (persistent'
-            if ($multipath) { $text += ', multipath' }
-            Plan-Change ($text + ')') $connect @{ target = $target.NodeAddress; initiator = $path; multipath = $multipath }
-        }
-    }
-} else {
-    $text = 'Connect to every target the portals list'
-    if ($filter) { $text += ' whose name contains ' + $filter }
-    if ($initiators.Count -gt 0) { $text += ', once from each of ' + ($initiators -join ', ') }
-    $text += ' (persistent'
-    if ($multipath) { $text += ', multipath' }
-    Plan-Change ($text + ')') {
-        param($x)
-        Update-IscsiTarget -ErrorAction SilentlyContinue | Out-Null
-        foreach ($target in @(Get-IscsiTarget | Where-Object { -not $x.filter -or $_.NodeAddress -like ('*' + $x.filter + '*') })) {
-            foreach ($path in $x.paths) { & $x.connect @{ target = $target.NodeAddress; initiator = $path; multipath = $x.multipath } }
-        }
-    } @{ filter = $filter; paths = $paths; multipath = $multipath; connect = $connect }
-}
-`, strings.Join(portals, "; "), vmPSQuote(storage.TargetFilter), psBool(storage.MPIO))
-	} else {
-		s.WriteString(`
-$wwpn = @(Get-InitiatorPort -ErrorAction SilentlyContinue | Where-Object { [string]$_.ConnectionType -eq 'Fibre Channel' } | ForEach-Object { $_.PortAddress })
-if ($wwpn.Count -gt 0) { Note ('This node''s Fibre Channel ports (WWPN) are ' + ($wwpn -join ', ') + '. Zone them to the array and present the LUNs to them.') }
-else { Note 'No Fibre Channel ports were found on this node.' }
-`)
-	}
-	if storage.MPIO {
-		s.WriteString(`
-if (-not (Get-Command Get-MSDSMAutomaticClaimSettings -ErrorAction SilentlyContinue)) { Block 'Install roles first: Multipath I/O is not installed (and restart the node).' }
-else {
-`)
-		if storage.Kind == "iscsi" {
-			s.WriteString(`    $claim = Get-MSDSMAutomaticClaimSettings
-    if (-not $claim['iSCSI']) { Plan-Change 'Let Microsoft MPIO claim iSCSI disks (takes effect after a restart)' { Enable-MSDSMAutomaticClaim -BusType iSCSI -Confirm:$false | Out-Null; $state.restart = $true } }
-`)
-		}
-		for _, array := range storage.Arrays {
-			fmt.Fprintf(&s, `    if (-not (Get-MSDSMSupportedHW | Where-Object { $_.VendorId.Trim() -eq %[1]s -and $_.ProductId.Trim() -eq %[2]s })) { Plan-Change ('Let Microsoft MPIO claim ' + %[1]s + ' ' + %[2]s + ' disks (takes effect after a restart)') { param($x) New-MSDSMSupportedHW -VendorId $x.vendor -ProductId $x.product | Out-Null; $state.restart = $true } @{ vendor = %[1]s; product = %[2]s } }
-`, vmPSQuote(array.Vendor), vmPSQuote(array.Product))
-		}
-		s.WriteString(`    if ([string](Get-MSDSMGlobalDefaultLoadBalancePolicy) -ne 'RR') { Plan-Change 'Set the MPIO default load balancing policy to round robin' { Set-MSDSMGlobalDefaultLoadBalancePolicy -Policy RR } }
-}
-`)
-	}
 	return s.String()
 }
 
@@ -1239,8 +1198,42 @@ Plan-Change $text {
     $state.report = [string]$report.FullName
     $state.warnings = @($warnings | ForEach-Object { [string]$_ })
 } @{ nodes = $nodes; include = $include }
+# Optional: the Storage tests on one spare disk only. Its reservations are
+# tested on every node without touching a cluster disk, CSV or witness.
+$testDisk = %[4]s
+if ($testDisk -and $withStorage) { Note 'The Storage tests already run on every available disk, so the test disk is not tested separately.' }
+elseif ($testDisk) {
+    $fine = $true
+    $size = [uint64]0
+    foreach ($node in $nodes) {
+        $found = @()
+        try { $found = @(Get-Disk -CimSession $node -ErrorAction Stop | Where-Object { [string]$_.UniqueId -eq $testDisk }) }
+        catch { Block ('The disks of ' + $node + ' could not be read: ' + $_.Exception.Message); $fine = $false; continue }
+        if ($found.Count -eq 0) { Block ('The test disk ' + $testDisk + ' is not visible on ' + $node + '. Present it to every node on the array, then preview again.'); $fine = $false; continue }
+        if ($found.Count -gt 1) { Block ('More than one disk on ' + $node + ' has the ID ' + $testDisk + '.'); $fine = $false; continue }
+        $disk = $found[0]
+        $size = [uint64]$disk.Size
+        if ($disk.IsClustered) { Block ('The test disk is a cluster disk, Cluster Shared Volume or witness on ' + $node + '. Choose a spare disk the cluster does not use.'); $fine = $false; continue }
+        if ($disk.IsBoot -or $disk.IsSystem) { Block ('The test disk is the Windows disk of ' + $node + '.'); $fine = $false; continue }
+        $partitions = @()
+        if ([string]$disk.PartitionStyle -ne 'RAW') { $partitions = @(Get-Partition -CimSession $node -DiskNumber $disk.Number -ErrorAction SilentlyContinue | Where-Object { [string]$_.Type -ne 'Reserved' }) }
+        if ($partitions.Count -gt 0) { Block ('The test disk holds ' + $partitions.Count + ' partition(s) on ' + $node + '. Only an empty disk is tested.'); $fine = $false }
+    }
+    if ($fine) {
+        Plan-Change ('Run the Storage validation tests on the test disk ' + $testDisk + ' only (' + [Math]::Round($size / 1GB, 1) + ' GB) on ' + ($nodes -join ', ') + '. No other disk is passed to the tests') {
+            param($x)
+            $only = @(Get-Disk -CimSession $x.nodes[0] -ErrorAction Stop | Where-Object { [string]$_.UniqueId -eq $x.disk })
+            if ($only.Count -ne 1) { throw 'The test disk is no longer visible; nothing was tested.' }
+            $name = Join-Path $env:TEMP ('Cluster-Storage-Validation-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+            $warnings = @()
+            $report = Test-Cluster -Node $x.nodes -Include 'Storage' -Disk $only[0] -ReportName $name -WarningVariable warnings -WarningAction SilentlyContinue
+            $state.storageReport = [string]$report.FullName
+            $state.storageWarnings = @($warnings | ForEach-Object { [string]$_ })
+        } @{ nodes = $nodes; disk = $testDisk }
+    }
 }
-`, psList(append(hvBuildMembers(plan), hvBuildNodeNames(plan)...)), vmPSQuote(vmNonEmpty(plan.Cluster.Name, "-")), psBool(plan.Cluster.StorageTests && !plan.Cluster.Join))
+}
+`, psList(append(hvBuildMembers(plan), hvBuildNodeNames(plan)...)), vmPSQuote(vmNonEmpty(plan.Cluster.Name, "-")), psBool(plan.Cluster.StorageTests && !plan.Cluster.Join), vmPSQuote(plan.Cluster.TestDisk))
 }
 
 func hvBuildClusterScript(plan hvBuildPlan) string {

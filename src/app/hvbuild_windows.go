@@ -130,6 +130,10 @@ type hvBuildOutput struct {
 	Error    string    `json:"error"`
 	Report   string    `json:"report"`
 	Restart  bool      `json:"restart"`
+	// StorageReport and StorageWarnings are the Storage tests on the plan's
+	// test disk, kept apart from the main validation.
+	StorageReport   string    `json:"storageReport"`
+	StorageWarnings hvStrings `json:"storageWarnings"`
 }
 
 type hvBuildRun struct {
@@ -149,29 +153,31 @@ type hvBuildStepResult struct {
 	Runs     []hvBuildRun `json:"runs"`
 	// Changes counts the changes the preview lists; Approvable says the
 	// preview can be applied (every computer answered, nothing blocks).
-	Changes    int    `json:"changes"`
-	Approvable bool   `json:"approvable"`
-	Done       bool   `json:"done"`
-	Failed     bool   `json:"failed"`
-	ReportPath string `json:"reportPath"`
+	Changes           int    `json:"changes"`
+	Approvable        bool   `json:"approvable"`
+	Done              bool   `json:"done"`
+	Failed            bool   `json:"failed"`
+	ReportPath        string `json:"reportPath"`
+	StorageReportPath string `json:"storageReportPath,omitempty"`
 	// Approved holds the change hash of each computer from the preview.
 	Approved map[string]string `json:"-"`
 }
 
 type hvBuildRuntime struct {
-	plan     *hvBuildPlan
-	user     string
-	password string
-	cloudKey string
-	facts    *hvBuildFacts
-	existing *hvBuildExistingRead
-	results  map[string]*hvBuildStepResult
-	saved    []string
-	message  string
-	failed   bool
-	folder   string
-	report   string
-	serial   uint64
+	plan          *hvBuildPlan
+	user          string
+	password      string
+	cloudKey      string
+	facts         *hvBuildFacts
+	existing      *hvBuildExistingRead
+	results       map[string]*hvBuildStepResult
+	saved         []string
+	message       string
+	failed        bool
+	folder        string
+	report        string
+	storageReport string
+	serial        uint64
 }
 
 type hvBuildStateResponse struct {
@@ -477,7 +483,7 @@ func (a *application) handleHVBuildSave(response http.ResponseWriter, request *h
 	if previous != nil && !strings.EqualFold(previous.Name, plan.Name) {
 		a.hvBuild.results = nil
 		a.hvBuild.facts = nil
-		a.hvBuild.folder, a.hvBuild.report = "", ""
+		a.hvBuild.folder, a.hvBuild.report, a.hvBuild.storageReport = "", "", ""
 	}
 	a.hvBuild.plan = &plan
 	a.hvBuild.serial++
@@ -522,7 +528,7 @@ func (a *application) handleHVBuildOpen(response http.ResponseWriter, request *h
 	}
 	a.hvBuild.plan = &plan
 	a.hvBuild.results, a.hvBuild.facts = nil, nil
-	a.hvBuild.folder, a.hvBuild.report = "", ""
+	a.hvBuild.folder, a.hvBuild.report, a.hvBuild.storageReport = "", "", ""
 	a.hvBuild.message, a.hvBuild.failed = "Opened plan "+plan.Name+".", false
 	a.hvBuild.serial++
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "plan": plan})
@@ -978,10 +984,18 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if apply && step.ID == "validate" {
 			for _, run := range result.Runs {
 				if run.Output != nil && run.Output.Report != "" {
-					if copied, err := a.hvBuildKeepReport(plan, run.Output.Report); err == nil {
+					if copied, err := a.hvBuildKeepReport(plan, run.Output.Report, "Cluster-Validation-"); err == nil {
 						result.ReportPath = copied
 					} else {
 						message += " The validation report stayed at " + run.Output.Report + ": " + err.Error()
+					}
+				}
+				if run.Output != nil && run.Output.StorageReport != "" {
+					if copied, err := a.hvBuildKeepReport(plan, run.Output.StorageReport, "Cluster-Storage-Validation-"); err == nil {
+						result.StorageReportPath = copied
+						message += " The Storage tests on the test disk have their own report."
+					} else {
+						message += " The storage test report stayed at " + run.Output.StorageReport + ": " + err.Error()
 					}
 				}
 			}
@@ -997,6 +1011,9 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 			a.hvBuild.results[step.ID] = result
 			if result.ReportPath != "" {
 				a.hvBuild.report = result.ReportPath
+			}
+			if result.StorageReportPath != "" {
+				a.hvBuild.storageReport = result.StorageReportPath
 			}
 			a.hvBuild.message, a.hvBuild.failed = message, result.Failed
 			a.hvBuild.serial++
@@ -1133,7 +1150,7 @@ func (a *application) hvBuildOutputFolder(plan hvBuildPlan) (string, error) {
 
 // hvBuildKeepReport copies the validation report Test-Cluster wrote on this
 // computer into the plan's output folder.
-func (a *application) hvBuildKeepReport(plan hvBuildPlan, report string) (string, error) {
+func (a *application) hvBuildKeepReport(plan hvBuildPlan, report, prefix string) (string, error) {
 	extension := strings.ToLower(filepath.Ext(report))
 	if extension != ".htm" && extension != ".html" && extension != ".mht" {
 		return "", errors.New("the report is not an HTML or MHT file")
@@ -1147,7 +1164,7 @@ func (a *application) hvBuildKeepReport(plan hvBuildPlan, report string) (string
 	if err != nil {
 		return "", err
 	}
-	target := filepath.Join(folder, "Cluster-Validation-"+time.Now().Format("20060102-150405")+extension)
+	target := filepath.Join(folder, prefix+time.Now().Format("20060102-150405")+extension)
 	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return "", err

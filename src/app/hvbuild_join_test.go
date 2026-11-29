@@ -257,3 +257,68 @@ func TestHVBuildDraftsKeepUplinkSpeedsAndISCSIAddresses(t *testing.T) {
 		t.Fatalf("suggested keys = %v %v", again.Nodes[0].Suggested, err)
 	}
 }
+
+func TestHVBuildJoinCopiesTheMPIOPolicyAndAdapterNames(t *testing.T) {
+	read := hvBuildTestCluster()
+	// The existing node leaves the default: the plan leaves it too.
+	for _, value := range []string{"", "None"} {
+		read.Template.Storage.LoadBalance = value
+		plan, err := hvBuildAdopt(nil, read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plan.Storage.LoadBalance != "" {
+			t.Fatalf("existing policy %q gave the plan %q", value, plan.Storage.LoadBalance)
+		}
+		plan.Nodes[0].Name = "node2.example.com"
+		plan.Nodes[0].Switches["SETswitch"] = []string{"NIC1", "NIC2"}
+		plan.Nodes[0].HostIPs = map[string]string{"LM": "10.0.30.32/24", "CSV": "10.0.31.32/24"}
+		checked, err := hvBuildCheckPlan(plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		script, err := hvBuildScript(checked, "storage", "node2.example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(script, "$policy = ''") {
+			t.Fatal("a joining node would change the MPIO policy the cluster leaves alone")
+		}
+	}
+	read.Template.Storage.LoadBalance = "LQD"
+	plan, err := hvBuildAdopt(nil, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Storage.LoadBalance != "LQD" || plan.Existing.LoadBalance != "LQD" {
+		t.Fatalf("the cluster's policy LQD was not copied: %q", plan.Storage.LoadBalance)
+	}
+	read.Template.Storage.LoadBalance = "Something else"
+	if plan, _ := hvBuildAdopt(nil, read); plan.Storage.LoadBalance != "" {
+		t.Fatal("an unknown policy reached the plan")
+	}
+	// The existing node's adapter names, by role, for naming the new nodes'.
+	got := []string{}
+	for _, adapter := range plan.Existing.Adapters {
+		got = append(got, adapter.Role+"="+adapter.Name)
+	}
+	if strings.Join(got, ",") != "switch:SETswitch=NIC1,switch:SETswitch=NIC2,iscsi=NIC5" || plan.Existing.Adapters[0].SpeedMb != 10000 || plan.Existing.Adapters[2].IP != "10.0.40.31/24" {
+		t.Fatalf("existing adapters = %+v", plan.Existing.Adapters)
+	}
+	if plan.Existing.Initiator != "iqn.1991-05.com.microsoft:hv-host01" {
+		t.Fatalf("existing initiator = %q", plan.Existing.Initiator)
+	}
+	checked, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checked.Existing.Adapters) != 3 || checked.Existing.LoadBalance != "LQD" {
+		t.Fatalf("a saved plan lost the existing node's facts: %+v", checked.Existing)
+	}
+	// Join mode still creates nothing and has no quorum, network or disk steps.
+	for _, step := range hvBuildSteps(checked) {
+		if step.ID == "quorum" || step.ID == "clusternetworks" || step.ID == "disks" || step.ID == "csv" {
+			t.Fatalf("a join plan has the step %s", step.ID)
+		}
+	}
+}

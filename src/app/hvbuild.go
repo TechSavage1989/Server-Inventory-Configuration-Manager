@@ -71,6 +71,22 @@ type hvBuildNode struct {
 	// Suggested lists the fields the page filled in by itself ("switch:X",
 	// "ip:X", "storage"); a field the operator changes leaves the list.
 	Suggested []string `json:"suggested,omitempty"`
+	// Initiator is the iSCSI initiator name (IQN) the node should have,
+	// or "" to keep the one Windows gave it. It is for matching a name
+	// already registered on the array (hvBuildIQNPattern).
+	Initiator string `json:"initiator,omitempty"`
+	// AdapterNames renames physical adapters, found by MAC address, before
+	// anything else in the network step; later steps find them by MAC.
+	AdapterNames []hvBuildAdapterName `json:"adapterNames,omitempty"`
+}
+
+// hvBuildAdapterName is one physical adapter to rename: the adapter with
+// MAC gets Name. From is its name when it was chosen (as Read nodes showed
+// it), which Switches and Storage may still use.
+type hvBuildAdapterName struct {
+	MAC  string `json:"mac"`
+	Name string `json:"name"`
+	From string `json:"from,omitempty"`
 }
 
 // hvBuildSourceNIC is one physical adapter as ESXi reported it.
@@ -156,6 +172,14 @@ type hvBuildStorage struct {
 	// Channel, as the LUNs reported them to ESXi.
 	Arrays []hvBuildArray `json:"arrays"`
 	Disks  []hvBuildDisk  `json:"disks"`
+	// LoadBalance is the MPIO global default load balancing policy, or ""
+	// to leave Windows' default (which lets the Microsoft DSM pick an
+	// ALUA-aware policy per LUN). Plans before 3.3.9 forced RR.
+	LoadBalance string `json:"loadBalance,omitempty"`
+	// AllPathsWithoutMPIO connects every initiator and portal pair even
+	// when MPIO is off; by default (false) only one path per target is
+	// connected then, so a LUN is never seen twice.
+	AllPathsWithoutMPIO bool `json:"allPathsWithoutMpio,omitempty"`
 }
 
 type hvBuildArray struct {
@@ -177,6 +201,11 @@ type hvBuildCluster struct {
 	// StorageTests includes the Storage tests in validation (they take the
 	// shared disks offline briefly; only on a new cluster).
 	StorageTests bool `json:"storageTests"`
+	// TestDisk is the UniqueId of a small spare LUN presented to every node
+	// that is not a cluster disk, CSV or witness. When set, validation also
+	// runs the Storage tests on that disk only, which is safe on a running
+	// cluster.
+	TestDisk string `json:"testDisk,omitempty"`
 }
 
 type hvBuildSettings struct {

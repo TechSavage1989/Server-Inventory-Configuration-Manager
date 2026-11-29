@@ -138,7 +138,7 @@ $readTemplate = {
         computer = [string]$env:COMPUTERNAME; dnsName = ''; caption = [string]$os.Caption; build = [int]$os.BuildNumber
         domain = [string]$system.Domain; partOfDomain = [bool]$system.PartOfDomain; hyperV = $false
         switches = @(); hostNics = @(); host = $null; cluster = ''; warnings = @()
-        storage = @{ initiator = ''; portals = @(); targets = @(); mpio = $false; fc = $false; arrays = @(); adapters = @() }
+        storage = @{ initiator = ''; portals = @(); targets = @(); mpio = $false; fc = $false; arrays = @(); adapters = @(); loadBalance = '' }
     }
     if ($system.PartOfDomain) { $result.dnsName = [string]$env:COMPUTERNAME + '.' + [string]$system.Domain }
     $clusterKey = Get-ItemProperty -LiteralPath 'HKLM:\Cluster' -Name ClusterName -ErrorAction SilentlyContinue
@@ -229,6 +229,10 @@ $readTemplate = {
     }
     if ($result.storage.mpio -and (Get-Command Get-MSDSMSupportedHW -ErrorAction SilentlyContinue)) {
         try { $result.storage.arrays = @(Get-MSDSMSupportedHW -ErrorAction Stop | Where-Object { [string]$_.VendorId -ne 'Vendor 8' -and [string]$_.VendorId -ne 'MSFT2005' -and [string]$_.VendorId -ne 'MSFT2011' } | ForEach-Object { @{ vendor = ([string]$_.VendorId).Trim(); product = ([string]$_.ProductId).Trim() } }) } catch { }
+    }
+    # The MPIO default policy (read only), so new nodes match this host.
+    if ($result.storage.mpio -and (Get-Command Get-MSDSMGlobalDefaultLoadBalancePolicy -ErrorAction SilentlyContinue)) {
+        try { $result.storage.loadBalance = [string](Get-MSDSMGlobalDefaultLoadBalancePolicy -ErrorAction Stop) } catch { }
     }
     $result.warnings = @($warnings)
     ConvertTo-Json -InputObject $result -Depth 6 -Compress

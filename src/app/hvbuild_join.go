@@ -102,7 +102,11 @@ type hvBuildTemplateStorage struct {
 	Targets   hvStrings `json:"targets"`
 	MPIO      bool      `json:"mpio"`
 	FC        bool      `json:"fc"`
-	Arrays    []struct {
+	// LoadBalance is the host's MPIO global default load balancing policy
+	// as Get-MSDSMGlobalDefaultLoadBalancePolicy shows it ("None" when no
+	// default is set; "" when it was not read).
+	LoadBalance string `json:"loadBalance"`
+	Arrays      []struct {
 		Vendor  string `json:"vendor"`
 		Product string `json:"product"`
 	} `json:"arrays"`
@@ -218,6 +222,25 @@ type hvBuildExisting struct {
 	// addresses for new nodes can be suggested in the same subnets.
 	HostIPs map[string]string `json:"hostIps,omitempty"`
 	ReadAt  time.Time         `json:"readAt"`
+	// Adapters are the read node's physical adapter names by what they are
+	// used for, so new nodes' adapters can be named the same way.
+	Adapters []hvBuildExistingAdapter `json:"adapters,omitempty"`
+	// Initiator is the read node's iSCSI initiator name, for reference.
+	Initiator string `json:"initiator,omitempty"`
+	// LoadBalance is the read node's MPIO default policy ("None" when
+	// Windows' default is in place).
+	LoadBalance string `json:"loadBalance,omitempty"`
+}
+
+// hvBuildExistingAdapter is a physical adapter of the existing node: Role
+// is "switch:<name>" or "iscsi".
+type hvBuildExistingAdapter struct {
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	SpeedMb int    `json:"speedMb,omitempty"`
+	// IP is an iSCSI adapter's address with its prefix, so the new node's
+	// adapter in the same subnet takes its name.
+	IP string `json:"ip,omitempty"`
 }
 
 // hvBuildCleanSuggested keeps the keys of values the page filled in by
@@ -589,6 +612,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			}
 		}
 		plan.Storage.Kind, plan.Storage.Portals, plan.Storage.MPIO = "iscsi", portals, storage.MPIO
+		plan.Storage.LoadBalance = hvBuildAdoptLoadBalance(storage.LoadBalance, storage.MPIO, t.Computer, &notes)
 		if !storage.MPIO {
 			notes = append(notes, t.Computer+" uses iSCSI without Multipath I/O; the new nodes match it.")
 		}
@@ -597,6 +621,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		}
 	case storage.FC:
 		plan.Storage.Kind, plan.Storage.MPIO = "fc", storage.MPIO
+		plan.Storage.LoadBalance = hvBuildAdoptLoadBalance(storage.LoadBalance, storage.MPIO, t.Computer, &notes)
 		arrays := []hvBuildArray{}
 		for _, array := range storage.Arrays {
 			item := hvBuildArray{Vendor: strings.TrimSpace(array.Vendor), Product: strings.TrimSpace(array.Product)}
@@ -610,6 +635,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		notes = append(notes, "Zone each new node's Fibre Channel ports (WWPNs shown after Read nodes) to the same LUNs as "+t.Computer+".")
 	default:
 		plan.Storage.Kind, plan.Storage.MPIO, plan.Storage.Portals = "none", false, nil
+		plan.Storage.LoadBalance = ""
 		notes = append(notes, t.Computer+" uses no iSCSI or Fibre Channel storage; storage is left as it is.")
 	}
 	if plan.Storage.Portals == nil {
@@ -791,6 +817,26 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			existing.HostIPs[nic.Name] = ip
 		}
 	}
+	existing.Initiator = storage.Initiator
+	existing.LoadBalance = storage.LoadBalance
+	for _, sw := range t.Switches {
+		for index, name := range sw.Adapters {
+			if !hvBuildAdapterPattern.MatchString(name) || len(existing.Adapters) >= 64 {
+				continue
+			}
+			speed := 0
+			if index < len(sw.SpeedsMb) {
+				speed = sw.SpeedsMb[index]
+			}
+			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: name, Role: "switch:" + sw.Name, SpeedMb: speed})
+		}
+	}
+	for _, adapter := range storage.Adapters {
+		if hvBuildAdapterPattern.MatchString(adapter.Adapter) && len(existing.Adapters) < 64 {
+			ip, _ := hvBuildCheckIPv4CIDR(adapter.IP)
+			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: adapter.Adapter, Role: "iscsi", IP: ip})
+		}
+	}
 	plan.Existing = existing
 	plan.Notes = append(notes, plan.Notes...)
 	return plan, nil
@@ -864,4 +910,20 @@ func hvBuildNextNode(plan hvBuildPlan) int {
 		}
 	}
 	return -1
+}
+
+// hvBuildAdoptLoadBalance is the MPIO default policy new nodes get so they
+// match the host that was read: its explicit policy, or "" (Windows'
+// default, left alone) when it has none set.
+func hvBuildAdoptLoadBalance(read string, mpio bool, computer string, notes *[]string) string {
+	if !mpio {
+		return ""
+	}
+	policy := hvBuildLoadBalancePolicies[strings.ToUpper(strings.TrimSpace(read))]
+	if policy == "" || policy == "None" {
+		*notes = append(*notes, computer+" leaves the MPIO default load balancing policy to Windows, so the new nodes leave it too (the Microsoft DSM picks an ALUA-aware policy per disk).")
+		return ""
+	}
+	*notes = append(*notes, fmt.Sprintf("%s has the MPIO default load balancing policy %s; the new nodes get the same.", computer, policy))
+	return policy
 }

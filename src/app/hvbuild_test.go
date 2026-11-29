@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -245,7 +246,7 @@ func TestHVBuildScriptsQuoteValuesAndNeverRemoveAnything(t *testing.T) {
 		}
 	}
 	network, _ := hvBuildScript(plan, "network", "HV2.example.com")
-	for _, want := range []string{"'SET-vSwitch0'", "@('SLOT 1 Port 1', 'SLOT 1 Port 2')", "-EnableEmbeddedTeaming $true", "New-NetLbfoTeam", "'10.0.30.22'", "-VlanId 30", "*JumboPacket"} {
+	for _, want := range []string{"'SET-vSwitch0'", "@{ name = 'SLOT 1 Port 1'; mac = '' }, @{ name = 'SLOT 1 Port 2'; mac = '' }", "-EnableEmbeddedTeaming $true", "New-NetLbfoTeam", "'10.0.30.22'", "-VlanId 30", "*JumboPacket"} {
 		if !strings.Contains(network, want) {
 			t.Fatalf("the network script for HV2 lacks %s", want)
 		}
@@ -305,5 +306,328 @@ func TestHVBuildWritesTheNetworkMapForMoveVMs(t *testing.T) {
 	}
 	if _, again := hvBuildApplyNetworkMap(build, updated); again != 0 {
 		t.Fatal("writing the same map again changed it")
+	}
+}
+
+// hvBuildFieldPlan is the build the 2026-11-29 field review described, with
+// example names: two nodes, two iSCSI subnets, two array controllers with a
+// portal in each subnet, MPIO on.
+func hvBuildFieldPlan(t *testing.T) hvBuildPlan {
+	t.Helper()
+	plan := hvBuildTestPlan(t)
+	plan.Storage.Portals = []string{"198.51.100.5:3260", "198.51.100.6:3260", "203.0.113.5:3260", "203.0.113.6:3260"}
+	for index := range plan.Nodes {
+		host := 21 + index
+		plan.Nodes[index].Storage = []hvBuildNodeNIC{
+			{Adapter: "SLOT 3 Port 1", IP: "198.51.100." + strconv.Itoa(host) + "/24"},
+			{Adapter: "SLOT 3 Port 2", IP: "203.0.113." + strconv.Itoa(host) + "/24"},
+		}
+	}
+	plan, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plan
+}
+
+func hvBuildCount(text, part string) int { return strings.Count(text, part) }
+
+func TestHVBuildLeavesTheMPIOPolicyUnlessThePlanSetsIt(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	if plan.Storage.LoadBalance != "" {
+		t.Fatalf("a new plan sets the MPIO policy %q", plan.Storage.LoadBalance)
+	}
+	script, err := hvBuildScript(plan, "storage", "HV1.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(script, "$policy = ''") || !strings.Contains(script, "Show-MpioDisks") || !strings.Contains(script, "is left as it is") {
+		t.Fatal("the default plan does not leave the MPIO policy alone")
+	}
+	// The cmdlet is only reached behind "if ($policy)", which is empty.
+	if strings.Contains(script, "-Policy RR") {
+		t.Fatal("round robin is still forced")
+	}
+	for _, value := range []string{"rr", "LQD", "None", "FOO", "lb"} {
+		set := plan
+		set.Storage.LoadBalance = value
+		set, err := hvBuildCheckPlan(set)
+		if err != nil {
+			t.Fatalf("%s was refused: %v", value, err)
+		}
+		script, _ := hvBuildScript(set, "storage", "HV1.example.com")
+		if !strings.Contains(script, "$policy = "+vmPSQuote(hvBuildLoadBalancePolicies[strings.ToUpper(value)])) || !strings.Contains(script, "Set-MSDSMGlobalDefaultLoadBalancePolicy -Policy $p") {
+			t.Fatalf("%s is not set by the script", value)
+		}
+	}
+	for _, value := range []string{"RoundRobin", "RR; Stop-Computer", "'"} {
+		bad := plan
+		bad.Storage.LoadBalance = value
+		if _, err := hvBuildCheckPlan(bad); err == nil {
+			t.Fatalf("the policy %q was accepted", value)
+		}
+	}
+	steps := hvBuildSteps(plan)
+	for _, step := range steps {
+		if step.ID == "storage" && (!strings.Contains(step.Detail, "4 session(s) per target") || !strings.Contains(step.Detail, "left as Windows has it")) {
+			t.Fatalf("storage detail = %q", step.Detail)
+		}
+	}
+}
+
+func TestHVBuildPairsEveryInitiatorWithThePortalsOfItsSubnet(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	node := plan.Nodes[0]
+	pairs, portals := hvBuildISCSIPairs(node, plan.Storage.Portals)
+	got := []string{}
+	for _, pair := range pairs {
+		got = append(got, pair.Initiator+">"+pair.Portal)
+		if pair.Routed {
+			t.Fatalf("%+v is not routed", pair)
+		}
+	}
+	first := strings.SplitN(node.Storage[0].IP, "/", 2)[0]
+	second := strings.SplitN(node.Storage[1].IP, "/", 2)[0]
+	want := first + ">198.51.100.5," + first + ">198.51.100.6," + second + ">203.0.113.5," + second + ">203.0.113.6"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("pairs = %v, want %s", got, want)
+	}
+	if portals[0].Via != first || portals[2].Via != second {
+		t.Fatalf("discovery goes out from %+v", portals)
+	}
+	// One subnet, four portals: four pairs from the one initiator.
+	one := node
+	one.Storage = []hvBuildNodeNIC{{Adapter: "A", IP: "198.51.100.21/24"}}
+	pairs, _ = hvBuildISCSIPairs(one, []string{"198.51.100.5:3260", "198.51.100.6:3260", "198.51.100.7:3260", "198.51.100.8:3260"})
+	if len(pairs) != 4 {
+		t.Fatalf("one subnet, four portals: %d pairs", len(pairs))
+	}
+	// The prefix decides the subnet: a /25 initiator does not reach .200.
+	narrow := node
+	narrow.Storage = []hvBuildNodeNIC{{Adapter: "A", IP: "198.51.100.21/25"}, {Adapter: "B", IP: "198.51.100.221/25"}}
+	pairs, _ = hvBuildISCSIPairs(narrow, []string{"198.51.100.5:3260", "198.51.100.200:3260"})
+	if len(pairs) != 2 || pairs[0].Initiator != "198.51.100.21" || pairs[1].Initiator != "198.51.100.221" {
+		t.Fatalf("/25 pairs = %+v", pairs)
+	}
+	// A routed portal is paired with every initiator, with a note.
+	routed := plan
+	routed.Storage.Portals = []string{"192.0.2.200:3260"}
+	pairs, _, notes := hvBuildISCSIPlan(routed, node)
+	if len(pairs) != 2 || !pairs[0].Routed || len(notes) != 1 || !strings.Contains(notes[0], "router") {
+		t.Fatalf("routed pairs = %+v, notes %q", pairs, notes)
+	}
+	script, _ := hvBuildScript(routed, "storage", node.Name)
+	if !strings.Contains(script, "reached through a router") {
+		t.Fatal("the routed portal has no note in the script")
+	}
+	// No storage adapters: Windows chooses, as before.
+	none := plan
+	none.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+	none.Nodes[0].Storage = nil
+	pairs, _, _ = hvBuildISCSIPlan(none, none.Nodes[0])
+	script, _ = hvBuildScript(none, "storage", node.Name)
+	if len(pairs) != 0 || !strings.Contains(script, "$pairs = @()") || !strings.Contains(script, "Connect-IscsiTarget -NodeAddress $x.target -IsPersistent $true") {
+		t.Fatal("a node without iSCSI adapters lost the unbound connect")
+	}
+}
+
+func TestHVBuildStorageScriptConnectsEachPathOnceAndRemovesNothing(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	script, err := hvBuildScript(plan, "storage", "HV1.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hvBuildCount(script, "@{ initiator = '") != 4 {
+		t.Fatalf("the script lists %d pairs, want 4", hvBuildCount(script, "@{ initiator = '"))
+	}
+	// Every bound connect names the portal; the one unbound connect is the
+	// branch for nodes without iSCSI adapters.
+	bound := "Connect-IscsiTarget -NodeAddress $x.target -InitiatorPortalAddress $x.initiator -TargetPortalAddress $x.portal -TargetPortalPortNumber $x.port -IsPersistent $true -IsMultipathEnabled $x.multipath"
+	if hvBuildCount(script, "Connect-IscsiTarget ") != 2 || hvBuildCount(script, bound) != 1 {
+		t.Fatal("a connect does not name its initiator and portal")
+	}
+	for _, want := range []string{
+		"$_.InitiatorAddress -eq $pair.initiator -and $_.TargetAddress -eq $pair.portal",    // existing sessions by pair
+		"Test-PersistentLogin $persistent $target.NodeAddress $pair.portal $pair.initiator", // persistent logins by pair
+		"Test-PersistentLogin (Get-PersistentLogins) $x.target $x.portal $x.initiator",      // and again when applying
+		"MSiSCSIInitiator_PersistentLoginClass", "ListPersistentTargets", "iscsicli RemovePersistentTarget",
+		"$a.InitiatorPortalAddress = $p.via", "via = '198.51.100.21'", "via = '203.0.113.21'",
+		"'Expected sessions: '", "After-Apply {", "the plan expects",
+		"give exactly this name access", "does not have this node''s initiator name",
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("the storage script lacks %s", want)
+		}
+	}
+	for _, forbidden := range []string{"Unregister-IscsiSession", "Disconnect-IscsiTarget", "Remove-IscsiTargetPortal", "Remove-MSDSMSupportedHW", "Disable-MSDSMAutomaticClaim", "mpclaim -u", "'-u'", "iscsicli.exe RemovePersistentTarget", "Remove-NetAdapter", "Remove-Item"} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("the storage script contains %s", forbidden)
+		}
+	}
+	// The manual removal command is only text in a note, never run.
+	if hvBuildCount(script, "RemovePersistentTarget") != 1 {
+		t.Fatal("RemovePersistentTarget appears outside the one note")
+	}
+	// MPIO off: one path per target unless the plan asks for all.
+	off := plan
+	off.Storage.MPIO = false
+	pairs, _, notes := hvBuildISCSIPlan(off, off.Nodes[0])
+	if len(pairs) != 1 || len(notes) != 1 || !strings.Contains(notes[0], "one path per target") {
+		t.Fatalf("MPIO off: %d pairs, notes %q", len(pairs), notes)
+	}
+	off.Storage.AllPathsWithoutMPIO = true
+	pairs, _, notes = hvBuildISCSIPlan(off, off.Nodes[0])
+	if len(pairs) != 4 || len(notes) != 1 || !strings.Contains(notes[0], "Turn on MPIO") {
+		t.Fatalf("MPIO off, all paths: %d pairs, notes %q", len(pairs), notes)
+	}
+	script, _ = hvBuildScript(off, "storage", "HV1.example.com")
+	if strings.Contains(script, "Get-MSDSMGlobalDefaultLoadBalancePolicy") || !strings.Contains(script, "$multipath = $false") {
+		t.Fatal("MPIO off still touches MPIO")
+	}
+	// Fibre Channel keeps the MPIO part and has no iSCSI.
+	fc := plan
+	fc.Storage.Kind, fc.Storage.Portals, fc.Storage.Arrays = "fc", nil, []hvBuildArray{{Vendor: "EXAMPLE", Product: "Array LUN"}}
+	fc, err = hvBuildCheckPlan(fc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, _ = hvBuildScript(fc, "storage", "HV1.example.com")
+	if strings.Contains(script, "Connect-IscsiTarget -NodeAddress $x.target -Init") && !strings.Contains(script, "$wwpn") {
+		t.Fatal("the Fibre Channel script is wrong")
+	}
+	if !strings.Contains(script, "New-MSDSMSupportedHW") || strings.Contains(script, "-Policy RR") {
+		t.Fatal("the Fibre Channel script lost its claim or forces a policy")
+	}
+}
+
+func TestHVBuildInitiatorNameAndTheDomainJoin(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	script, _ := hvBuildScript(plan, "storage", "HV1.example.com")
+	if !strings.Contains(script, "if ($true -and -not $system.PartOfDomain) { Block 'This node is not joined to the domain yet.") {
+		t.Fatal("a clustered node outside the domain does not block the storage step")
+	}
+	single := plan
+	single.Nodes = plan.Nodes[:1]
+	single.Cluster = hvBuildCluster{}
+	single, err := hvBuildCheckPlan(single)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, _ = hvBuildScript(single, "storage", "HV1.example.com")
+	if !strings.Contains(script, "if ($false -and -not $system.PartOfDomain)") {
+		t.Fatal("a standalone host is blocked for not being in a domain")
+	}
+	named := plan
+	named.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+	named.Nodes[0].Initiator = "iqn.2000-01.com.example:node1"
+	named, err = hvBuildCheckPlan(named)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, _ = hvBuildScript(named, "storage", "HV1.example.com")
+	set := strings.Index(script, "Set-InitiatorPort -NodeAddress $x.from -NewNodeAddress $x.to")
+	connect := strings.Index(script, "Connect-IscsiTarget ")
+	portal := strings.Index(script, "New-IscsiTargetPortal @a")
+	if set < 0 || set > connect || set > portal || !strings.Contains(script, "$wantedIqn = 'iqn.2000-01.com.example:node1'") {
+		t.Fatal("the initiator name is not set before the portals and connects")
+	}
+	for _, good := range []string{"iqn.1991-05.com.microsoft:node1.example.com", "IQN.2000-01.com.example", "eui.02004567A425678D"} {
+		ok := plan
+		ok.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+		ok.Nodes[0].Initiator = good
+		if _, err := hvBuildCheckPlan(ok); err != nil {
+			t.Fatalf("%s was refused: %v", good, err)
+		}
+	}
+	for _, bad := range []string{"node1", "iqn.2000-1.com.example:x", "iqn.2000-01.com.example:it's", "iqn.2000-01.com.example:a b", "eui.123", "iqn.2000-01.:x"} {
+		no := plan
+		no.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+		no.Nodes[0].Initiator = bad
+		if _, err := hvBuildCheckPlan(no); err == nil {
+			t.Fatalf("the initiator name %q was accepted", bad)
+		}
+	}
+}
+
+func TestHVBuildRenamesAdaptersByMACFirst(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	plan.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+	plan.Nodes[0].AdapterNames = []hvBuildAdapterName{
+		{MAC: "00:11:22:33:44:01", Name: "Mgmt's 1", From: "SLOT 1 Port 1"},
+		{MAC: "00-11-22-33-44-02", Name: "iSCSI-A", From: "SLOT 3 Port 1"},
+		{MAC: "00-11-22-33-44-03", Name: "", From: "SLOT 3 Port 2"},
+	}
+	plan.Nodes[0].AdapterNames[0].Name = "Mgmt 1"
+	plan, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Nodes[0].AdapterNames) != 2 || plan.Nodes[0].AdapterNames[0].MAC != "00-11-22-33-44-01" {
+		t.Fatalf("names = %+v", plan.Nodes[0].AdapterNames)
+	}
+	network, _ := hvBuildScript(plan, "network", "HV1.example.com")
+	rename := strings.Index(network, "Rename-NetAdapter -Name $a.Name -NewName $x.name")
+	if rename < 0 || rename > strings.Index(network, "Hyper-V\\New-VMSwitch") || rename > strings.Index(network, "Set-StaticAddress $x }") {
+		t.Fatal("the rename does not come before the switches and addresses")
+	}
+	for _, want := range []string{"@{ mac = '00-11-22-33-44-01'; name = 'Mgmt 1' }", "@{ name = 'Mgmt 1'; mac = '00-11-22-33-44-01' }, @{ name = 'SLOT 1 Port 2'; mac = '' }", "No physical adapter has the MAC address", "is already named ' + $r.name + '. Choose another name", "-NetAdapterName @(Resolve-Adapters $x.refs)"} {
+		if !strings.Contains(network, want) {
+			t.Fatalf("the network script lacks %s", want)
+		}
+	}
+	storage, _ := hvBuildScript(plan, "storage", "HV1.example.com")
+	if !strings.Contains(storage, "Resolve-AdapterName 'iSCSI-A' '00-11-22-33-44-02'") || strings.Contains(storage, "Rename-NetAdapter") {
+		t.Fatal("the storage step does not find the renamed adapter by MAC")
+	}
+	// Two adapters with one name, and one adapter with two names, block.
+	twice := plan
+	twice.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+	twice.Nodes[0].AdapterNames = []hvBuildAdapterName{{MAC: "00-11-22-33-44-01", Name: "Same"}, {MAC: "00-11-22-33-44-02", Name: "same"}, {MAC: "00-11-22-33-44-01", Name: "Other"}}
+	network, _ = hvBuildScript(twice, "network", "HV1.example.com")
+	if !strings.Contains(network, "Block 'Two adapters (00-11-22-33-44-01 and 00-11-22-33-44-02) would both be named same.") || !strings.Contains(network, "is given two names") {
+		t.Fatal("duplicate names do not block the network step")
+	}
+	// Names are quoted and checked.
+	quoted := plan
+	quoted.Nodes = append([]hvBuildNode(nil), plan.Nodes...)
+	quoted.Nodes[0].AdapterNames = []hvBuildAdapterName{{MAC: "00-11-22-33-44-01", Name: "a'; Restart-Computer; '"}}
+	if _, err := hvBuildCheckPlan(quoted); err == nil {
+		t.Fatal("an adapter name with a quote was accepted")
+	}
+	quoted.Nodes[0].AdapterNames = []hvBuildAdapterName{{MAC: "not a mac", Name: "Fine"}}
+	if _, err := hvBuildCheckPlan(quoted); err == nil {
+		t.Fatal("a name without a MAC address was accepted")
+	}
+	if hvBuildRenameScript(hvBuildNode{}) != "" {
+		t.Fatal("a node without names gets a rename section")
+	}
+}
+
+func TestHVBuildValidatesStorageOnTheTestDiskOnly(t *testing.T) {
+	plan := hvBuildFieldPlan(t)
+	plan.Cluster.TestDisk = plan.Storage.Disks[0].UniqueID
+	if _, err := hvBuildCheckPlan(plan); err == nil {
+		t.Fatal("a disk chosen as CSV or witness was accepted as the test disk")
+	}
+	plan.Cluster.TestDisk = "600A0B80EXAMPLE0000000000000000FF"
+	plan.Cluster.StorageTests = false
+	plan, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, _ := hvBuildScript(plan, "validate", "")
+	for _, want := range []string{"$testDisk = '600A0B80EXAMPLE0000000000000000FF'", "Test-Cluster -Node $x.nodes -Include 'Storage' -Disk $only[0]", "if ($only.Count -ne 1) { throw", "$disk.IsClustered", "is not visible on", "Only an empty disk is tested", "$state.storageReport", "@('Inventory', 'Network', 'System Configuration', 'Hyper-V Configuration')"} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("the validate script lacks %s", want)
+		}
+	}
+	if hvBuildCount(script, " -Disk ") != 1 || strings.Contains(script, "-Force") {
+		t.Fatal("validation passes another disk, or forces one offline")
+	}
+	plain := plan
+	plain.Cluster.TestDisk = ""
+	script, _ = hvBuildScript(plain, "validate", "")
+	if !strings.Contains(script, "$testDisk = ''") {
+		t.Fatal("a plan without a test disk still names one")
 	}
 }
