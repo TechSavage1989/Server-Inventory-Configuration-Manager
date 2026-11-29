@@ -7038,7 +7038,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     hvsSet(r.mem,vmPercent(memU,memT)+'% of '+formatBytesShort(memT),vmPercent(memU,memT));
     if(o.kind==='host'&&o.memGiven!=null){hvsSet(r.given,formatBytesShort(o.memGiven)+' of '+formatBytesShort(memT),vmPercent(o.memGiven,memT));}
     else{var run=0;vms.forEach(function(x){if(x.state==='running'){run+=(Number(x.memoryMB)||0)*1048576;}});hvsSet(r.given,formatBytesShort(run)+' of '+formatBytesShort(memT),vmPercent(run,memT),'Memory of running VMs');}
-    var vols=o.kind==='host'?vmArr(v.volumes).filter(function(x){return x.csv||hvuShort(x.host)===hvuShort(o.name);}):vmArr(v.volumes),cap=0,free=0,csvs=0;vols.forEach(function(x){cap+=x.capacity||0;free+=x.free||0;if(x.csv){csvs++;}});
+    var vols=o.kind==='host'?vmArr(v.volumes).filter(function(x){return x.csv||hvuSameHost(x.host,o.name);}):vmArr(v.volumes),cap=0,free=0,csvs=0;vols.forEach(function(x){cap+=x.capacity||0;free+=x.free||0;if(x.csv){csvs++;}});
     hvsSet(r.storage,cap?formatBytesShort(cap-free)+' of '+formatBytesShort(cap)+(csvs?', CSV':''):'Not read yet',vmPercent(cap-free,cap));r.storage.u.title=cap?formatBytesShort(free)+' free on '+vmPlural(vols.length,'volume')+(csvs?', '+vmPlural(csvs,'Cluster Shared Volume'):''):'';
     var net=t.netBps||0,link=t.netLinkBps||0;hvsSet(r.net,hvuBits(net)+(link?' of '+hvuBits(link/8):''),link?vmPercent(net*8,link):0);r.net.u.title='Received '+hvuBits(t.netRxBps)+', sent '+hvuBits(t.netTxBps);
     var threads=t.processors||Number(o.threads)||0,vcpus=t.vcpusRunning;
@@ -7061,7 +7061,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hvuVC(){return !!vmInventory&&!vmIsHyperV();}
   function hvuServerKey(){return vmInventory?(hvuVC()?'vc:':'hv:')+vmInventory.server:'';}
   function hvuHostKey(name){return 'host:'+String(name||'').toUpperCase()+':';}
-  function hvuSameHost(a,b){a=String(a||'').toUpperCase();b=String(b||'').toUpperCase();return a===b||(!hvuVC()&&hvuShort(a)===hvuShort(b));}
+  function hvuSameHost(a,b){a=hvuAlias(a);b=hvuAlias(b);return a===b||(!hvuVC()&&hvuShort(a)===hvuShort(b));}
+  // A host read by address (192.168.120.45) is listed in the live read under
+  // its own computer name; the read says which name that is.
+  function hvuAlias(n){n=String(n||'').toUpperCase();var v=hvu.view;if(v&&!hvuVC()&&v.entryHost&&v.host){var e=String(v.host).toUpperCase();if(n===e||hvuShort(n)===hvuShort(e)){return String(v.entryHost).toUpperCase();}}return n;}
   function hvuGHz(mhz){return ((Number(mhz)||0)/1000).toFixed(1)+' GHz';}
   function hvuPct(n){return Math.max(0,Math.min(100,Math.round(Number(n)||0)));}
   function hvuBits(bytesPerSec){var n=(Number(bytesPerSec)||0)*8,u=['bps','Kbps','Mbps','Gbps','Tbps'],i=0;while(n>=1000&&i<u.length-1){n/=1000;i++;}return (i===0?Math.round(n):n>=100?n.toFixed(0):n.toFixed(1))+' '+u[i];}
@@ -7100,7 +7103,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(s.kind==='datastore'){return vmArr(v.volumes).filter(function(x){return x.path===s.name&&(!s.dc||!x.datacenter||x.datacenter===s.dc);});}
     if(s.kind==='all'){return vmArr(v.volumes);}
     if(hvuVC()){return vmArr(v.volumes).filter(function(x){return vmArr(x.hostNames).some(function(n){return hosts.some(function(h){return hvuSameHost(h.name,n);});});});}
-    var want=hvuShort(s.name);return vmArr(v.volumes).filter(function(x){return x.csv||hvuShort(x.host)===want;});}
+    return vmArr(v.volumes).filter(function(x){return x.csv||hvuSameHost(x.host,s.name);});}
   // hvuSum adds up hosts the way the backend's totals do (CPU weighed by
   // logical processors), for a vSphere cluster or datacenter.
   function hvuSum(hosts,vms){var t={cpuPercent:0,memoryUsed:0,memoryTotal:0,netBps:0,netRxBps:0,netTxBps:0,netLinkBps:0,diskReadBps:0,diskWriteBps:0,hostsUp:0,hosts:hosts.length,processors:0,vcpusRunning:0,cpuUsedMhz:0,cpuTotalMhz:0},w=0,c=0;
