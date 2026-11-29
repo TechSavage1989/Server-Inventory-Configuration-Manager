@@ -2,7 +2,7 @@
 
 package main
 
-// HTTP handlers of the switch and array connectors (rule 96). The manager
+// HTTP handlers of the switch and array connectors (rule 97). The manager
 // itself (netconn.go) is untagged and tested on Linux; this file only wires
 // it to Windows Credential Manager, the settings folder, Build Hyper-V
 // hosts' plan and the check engine.

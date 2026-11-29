@@ -313,7 +313,7 @@ type application struct {
 	// consoles are the open VM consoles (console_windows.go, rule 68).
 	consoles *consoleManager
 	hvBuild  hvBuildRuntime
-	// netconn is the read-only switch and array connectors (rule 96,
+	// netconn is the read-only switch and array connectors (rule 97,
 	// netconn.go); passwords live in Windows Credential Manager only.
 	netconn *connManager
 	// guestRemote is where Prepare and fix up runs (guest_remote_windows.go);
