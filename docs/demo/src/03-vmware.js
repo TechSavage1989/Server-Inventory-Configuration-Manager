@@ -45,7 +45,7 @@ function summarize(inv){var s={server:inv.server,serverType:inv.serverType,produ
   (v.readiness||[]).forEach(function(r){var b=by[r.target]=by[r.target]||{target:r.target,ready:0,review:0,blocked:0,skip:0};b[r.status]=(b[r.status]||0)+1;});});
  s.readiness=Object.keys(by).map(function(k){return by[k];});return s;}
 X.summarize=summarize;
-function invResponse(){var rolling=VM.plan.scenario==='rolling';return {ok:true,serial:V.inventorySerial,inventory:VM.inventory,plan:VM.plan,sizing:rolling?clone(D.rollingSizing):VM.sizing,rolling:rolling?clone(D.rollingReport):null,scenarios:clone(D.scenarios),attention:VM.attention};}
+function invResponse(){var rolling=VM.plan.scenario==='rolling';return {ok:true,serial:V.inventorySerial,inventory:VM.inventory,plan:VM.plan,sizing:rolling?clone(D.rollingSizing):VM.sizing,rolling:rolling?clone(D.rollingReport):null,scenarios:clone(D.scenarios),attention:VM.inventory&&VM.inventory.serverType==='Hyper-V host'?[]:VM.attention};}
 
 /* ---------- Discovery ---------- */
 on('/api/vmware/inventory',function(){return J(200,VM.inventory?invResponse():{ok:true,inventory:null});});

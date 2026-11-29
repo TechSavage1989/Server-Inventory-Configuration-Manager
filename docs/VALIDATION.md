@@ -1,3 +1,11 @@
+## 3.3.14 published and verified — 2026-11-29
+
+- [Release v3.3.14](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.14) ("Server Inventory and Migration Manager 3.3.14"), tag target commit `accc293`. Batch #346 (#339, #341, #344, #347; merge commit `4d4ebd4`) reached `main` after its checks, and #350 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46309182549) passed: embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 20:58 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 21:03 UTC with 14 assets: EXE 32,134,440 bytes, SHA-256 `1a112b2e36adec40a05af656ff2482a768dec2318660c432df02a04f914c7f34`; Linux agent 13,758,464 bytes.
+- The actual 3.3.13-to-3.3.14 upgrade (published signed 3.3.13 EXE through Download and Install, restart into 3.3.14, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 21:17 UTC.
+- CI note: #346 and #350 reused #347's Windows pass through the rule 85 fingerprint; the release run tested the signed bytes in full.
+- Not field-validated: the Hyper-V Summary details and live bars on a real host, and #344's VLAN, iSCSI login count and WinRM restart fixes on real nodes.
+
 ## 3.3.14 release preparation — 2026-11-29
 
 - Content: the Hyper-V Summary (#339, rule 94), aligned field rows (#341, rule 51) and the Build Hyper-V hosts node fixes (#344, rule 43). Each pull request's full CI passed before it was squashed into `release/next` (#339 on `8929938`, #344 on its head before `236425c`).
