@@ -1,3 +1,11 @@
+## 3.3.12 published and verified — 2026-11-29
+
+- [Release v3.3.12](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.12) ("Server Inventory and Migration Manager 3.3.12"), tag target commit `5abb83d`. Batch #336 (#333, #334, #335; merge commit `9212486`) reached `main` after its checks, and #337 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46290775385) passed: embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 17:43 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 17:48 UTC with 14 assets: EXE 32,083,752 bytes, SHA-256 `4ecb495615b81353219b86be2813ab86b3aeed4398002b729c04b059af6ce791`; Linux agent 13,758,464 bytes.
+- The actual 3.3.11-to-3.3.12 upgrade (published signed 3.3.11 EXE through Download and Install, restart into 3.3.12, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 17:59 UTC.
+- CI note: #336 and #337 reused #335's Windows pass through the rule 85 fingerprint (identical tree); the release run tested the signed bytes in full.
+- Not field-validated: real vCenter and ESXi counters, read-only accounts, large estates, vSAN and vVols datastores.
+
 ## 3.3.12 release preparation — 2026-11-29
 
 - Content: the live VMware Utilization tab (#334, rule 93). PR #334's full CI passed on `a3fd870` (Linux quick, ui 1 to 3, tour, disks, linuxagent; Windows build, source, four Go shards, three workspace parts, reports, native, restore, migration, sqlmig, vmguest). `TestVSphereUtilization*` runs against vcsim; the workspace check "VMware utilization" covers the page.
