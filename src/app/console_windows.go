@@ -391,7 +391,7 @@ func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFram
 	})
 	// A Hyper-V VM ID is a GUID, so it cannot point at another VM.
 	caps := consoleHyperVCaps(info, local)
-	caps.Notes = append([]string{consoleHVSnapshotNote(liveErr)}, caps.Notes...)
+	caps.Fallback = consoleHVSnapshotNote(liveErr)
 	return backend, caps, where, nil
 }
 
@@ -409,12 +409,24 @@ func (a *application) consoleOpenHyperVLive(target consoleTarget, host, user, pa
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	client, err := rdpConnect(ctx, rdpConfig{
+	cfg := rdpConfig{
 		Address: net.JoinHostPort(address, "2179"),
 		Blob:    strings.Trim(target.ID, "{}"),
 		SPN:     "Microsoft Virtual Console Service/" + name,
 		NewAuth: func(spn string) (rdpAuth, error) { return newRDPSSPIAuth(spn, user, password) },
-	}, frame)
+	}
+	// Windows' own TLS first, as Virtual Machine Connection does; Go's TLS
+	// only if Windows' TLS could not start.
+	cfg.Secure = rdpSchannelTLS
+	client, err := rdpConnect(ctx, cfg, frame)
+	if err != nil && rdpTLSFailed(err) && ctx.Err() == nil {
+		cfg.Secure = nil
+		var second error
+		if client, second = rdpConnect(ctx, cfg, frame); second != nil {
+			return nil, fmt.Errorf("%v; then %v", err, second)
+		}
+		err = nil
+	}
 	if err != nil {
 		return nil, err
 	}

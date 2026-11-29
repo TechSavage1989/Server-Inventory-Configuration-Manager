@@ -204,6 +204,15 @@ func (h *rdpFakeHost) serve(raw net.Conn, cert tls.Certificate) {
 		return
 	}
 	h.gotCreds = rdpTestSeal(req.AuthInfo)
+	// X.224 Connection Request inside TLS, as in FreeRDP's vmconnect mode
+	cr, fast, err := rdpReadPDU(h.r)
+	if err != nil || fast || len(cr) < 15 || cr[1] != 0xE0 || cr[7] != 1 || binary.LittleEndian.Uint32(cr[11:15]) != rdpProtocolHybrid|rdpProtocolSSL {
+		h.fail("no X.224 connection request after CredSSP: %v % x", err, cr)
+		return
+	}
+	cc := []byte{14, 0xD0, 0, 0, 0x12, 0x34, 0, 2, 0, 8, 0}
+	cc = binary.LittleEndian.AppendUint32(cc, rdpProtocolHybrid)
+	h.conn.Write(rdpTPKT(cc))
 	// MCS connect
 	data := h.readX224()
 	if !bytes.Contains(data, []byte("Duca")) {
@@ -330,6 +339,12 @@ func tlsLeafPublicKey(t *testing.T, cert tls.Certificate) []byte {
 }
 
 func TestRDPConsoleConnectsDrawsAndSendsInput(t *testing.T) {
+	rdpTestConsoleConnects(t, nil)
+}
+
+// rdpTestConsoleConnects runs a whole console session against the fake host
+// with the given TLS (nil is Go's).
+func rdpTestConsoleConnects(t *testing.T, secure func(context.Context, net.Conn, string) (net.Conn, []byte, error)) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -356,6 +371,7 @@ func TestRDPConsoleConnectsDrawsAndSendsInput(t *testing.T) {
 		Blob:    vmID,
 		SPN:     "Microsoft Virtual Console Service/hv01",
 		NewAuth: func(spn string) (rdpAuth, error) { auth.spn = spn; return auth, nil },
+		Secure:  secure,
 	}, frame)
 	if err != nil {
 		t.Fatalf("connect: %v", err)
@@ -547,5 +563,31 @@ func TestRDPScancodesAndPreconnection(t *testing.T) {
 	}
 	if got := rdpFastPathInput([]rdpInputEvent{{Kind: 's', Code: 0x1D, Release: true}}); !bytes.Equal(got, []byte{0x04, 0x04, 0x01, 0x1D}) {
 		t.Errorf("fast-path key release % x", got)
+	}
+}
+
+func TestRDPConnectionConfirmAndFallbackNote(t *testing.T) {
+	cc := []byte{14, 0xD0, 0, 0, 0, 0, 0, 2, 0, 8, 0}
+	cc = binary.LittleEndian.AppendUint32(cc, rdpProtocolHybrid)
+	if p, err := rdpParseConnectionConfirm(cc); err != nil || p != rdpProtocolHybrid {
+		t.Fatalf("confirm: %d %v", p, err)
+	}
+	fail := []byte{14, 0xD0, 0, 0, 0, 0, 0, 3, 0, 8, 0}
+	fail = binary.LittleEndian.AppendUint32(fail, 5)
+	if _, err := rdpParseConnectionConfirm(fail); err == nil || !strings.Contains(err.Error(), "HYBRID_REQUIRED") {
+		t.Fatalf("a refusal must say why: %v", err)
+	}
+	if _, err := rdpParseConnectionConfirm([]byte{2, 0xF0, 0x80}); err == nil {
+		t.Fatal("data instead of a confirm must be refused")
+	}
+	if req := rdpConnectionRequest(3); len(req) != 19 || req[5] != 0xE0 || req[11] != 1 {
+		t.Fatalf("connection request % x", req)
+	}
+	tlsNote := consoleHVSnapshotNote(errors.New("the host ended the TLS handshake on its console port (Go TLS): remote error: tls: internal error"))
+	if strings.Contains(tlsNote, "Allow TCP 2179") || !rdpTLSFailed(errors.New(tlsNote)) {
+		t.Errorf("a port that answered must not get firewall advice: %s", tlsNote)
+	}
+	if note := consoleHVSnapshotNote(errors.New("could not reach the Hyper-V console port hv:2179: refused")); !strings.Contains(note, "Allow TCP 2179") {
+		t.Errorf("an unreachable port should get firewall advice: %s", note)
 	}
 }
