@@ -304,6 +304,14 @@ type application struct {
 	convert                 convertRuntime
 	convertSend             convertSendRuntime
 	hvRemote                hvRemoteRuntime
+	// hvAuto is what connecting plans' Hyper-V hosts again by themselves
+	// did, per host (lower case); hvRemoteLast keeps each host's last
+	// account name (hvremote_auto.go).
+	hvAuto       map[string]hvAutoTry
+	hvRemoteLast *hvRemoteLast
+	// hvWaitHosts are the Hyper-V hosts waiting plans need, refreshed by
+	// connectWaitingPlanHosts.
+	hvWaitHosts []string
 	// hvPerf is the live utilization watch of a Hyper-V host or cluster
 	// (rule 92, hvperf.go).
 	hvPerf *hvPerfWatch
