@@ -490,11 +490,13 @@ func (a *application) handleBackups(response http.ResponseWriter, request *http.
 			PlanID     string `json:"planId"`
 			ResourceID string `json:"resourceId"`
 			Confirm    string `json:"confirm"`
+			Hash       string `json:"hash"`
+			Target     string `json:"target"`
 		}
 		if !decodeVMwareRequest(response, request, &input) {
 			return
 		}
-		a.bcFix(response, input.Key, input.PlanID, input.ResourceID, input.Confirm)
+		a.bcFix(response, input.Key, input.Target, input.PlanID, input.ResourceID, input.Confirm, input.Hash)
 	case "/rmm":
 		var input struct {
 			Path  string `json:"path"`
@@ -555,7 +557,10 @@ func (a *application) handleBackups(response http.ResponseWriter, request *http.
 
 // bcFix adds one new VM to one plan: only a fix the current coverage offers,
 // confirmed with the VM's name as Acronis lists it, then reads again.
-func (a *application) bcFix(response http.ResponseWriter, key, planID, resourceID, confirm string) {
+// bcFix previews or applies an add-to-plan fix. A request without a hash
+// changes nothing and answers the preview (steps and hash); only a re-post
+// with that hash and the confirmation applies the plan.
+func (a *application) bcFix(response http.ResponseWriter, key, target, planID, resourceID, confirm, hash string) {
 	fail := func(status int, message string) {
 		writeJSON(response, status, map[string]any{"ok": false, "error": message})
 	}
@@ -566,20 +571,24 @@ func (a *application) bcFix(response http.ResponseWriter, key, planID, resourceI
 		return
 	}
 	vms := a.bcCollectVMs()
-	var fix *bcFix
+	now := time.Now()
+	rows := make([]bcRow, 0, len(vms))
 	for _, v := range vms {
-		if v.Key != key {
-			continue
-		}
-		row := bcCoverage(snap, v, time.Now())
-		for index := range row.Fixes {
-			if row.Fixes[index].PlanID == planID && row.Fixes[index].ResourceID == resourceID {
-				fix = &row.Fixes[index]
-			}
-		}
+		rows = append(rows, bcCoverage(snap, v, now))
 	}
-	if fix == nil {
-		fail(http.StatusConflict, "That fix is no longer offered. Read Acronis again and look at the VM's coverage.")
+	key, found, err := bcFindFix(rows, key, target, planID, resourceID)
+	if err != nil {
+		fail(http.StatusConflict, err.Error())
+		return
+	}
+	fix := &found
+	preview := bcPreviewFix(key, found)
+	if strings.TrimSpace(hash) == "" {
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "preview": preview})
+		return
+	}
+	if !strings.EqualFold(strings.TrimSpace(hash), preview.Hash) {
+		fail(http.StatusConflict, "The fix changed since it was previewed. Preview it again.")
 		return
 	}
 	if !strings.EqualFold(strings.TrimSpace(confirm), fix.ResourceName) {

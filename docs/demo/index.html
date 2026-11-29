@@ -4657,7 +4657,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.hasAttribute('data-bk-trust')){bkConnect(t.getAttribute('data-bk-trust'));return;}
     if(t.hasAttribute('data-bk-filter')){var want=t.getAttribute('data-bk-filter'),map={good:'pass',warning:'warn',danger:'fail'};var on=t.getAttribute('aria-pressed')!=='true'&&!!want;Array.prototype.forEach.call(byId('bkSummary').children,function(c){c.setAttribute('aria-pressed',c===t&&on?'true':'false');});Array.prototype.forEach.call(byId('bkCoverage').querySelectorAll('[data-bk-item]'),function(i){i.classList.toggle('hidden',on&&i.getAttribute('data-bk-status')!==map[want]);});return;}
     var x=JSON.parse(t.getAttribute('data-bk-fix'));
-    openMigrateDialog({title:'Add '+x.resourceName+' to '+x.planName,paragraphs:[x.text,'Acronis applies the plan to this VM only. Nothing else changes: no plan is edited or removed, and the old VM keeps its plans and backups.'],label:'Type the VM name',expected:x.resourceName,understand:'I understand '+x.resourceName+' is added to the plan '+x.planName,button:'Add to plan',path:'/api/backups/fix',field:'confirm',body:{key:x.key,planId:x.planId,resourceId:x.resourceId},after:function(){bkSig='';bkLoad();}});
+    request('POST','/api/backups/fix',{key:x.key,planId:x.planId,resourceId:x.resourceId},function(err,data){
+      var p=data&&data.preview;if(err||!p){notice((err||'No preview came back.'),true);bkSig='';bkLoad();return;}
+      openMigrateDialog({title:p.title,paragraphs:[x.text,'Acronis applies the plan to this VM only.'],list:vmArr(p.steps),label:'Type the VM name',expected:p.expected,understand:'I understand '+p.expected+' is added to the plan '+x.planName,button:'Add to plan',path:'/api/backups/fix',field:'confirm',body:{key:p.key,planId:p.planId,resourceId:p.resourceId,hash:p.hash},after:function(){bkSig='';bkLoad();}});
+    });
   });
   function rbNeedsSignIn(r){var v=vmwareState()||{};if(!r||r.source.kind!=='vmware'){return false;}if(!(byId('rbStart').checked||(byId('rbReconnect').checked&&r.source.adapterRecord))){return false;}return !(cfmSame(v.server||'',r.source.server||'')&&v.canPrepare);}
   function rbOptions(){return {turnOff:byId('rbTurnOff').checked,reconnect:byId('rbReconnect').checked,start:byId('rbStart').checked,dcConfirmed:byId('rbDCTick').checked};}

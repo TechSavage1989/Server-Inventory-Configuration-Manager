@@ -19,6 +19,8 @@ package main
 // recorded API answers and RMM exports. Nothing here changes anything.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"sort"
@@ -715,4 +717,71 @@ func idMapAll(snap *acSnapshot, devices []idDevice, vms []bcVM, now time.Time) [
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].VM.CutoverAt.After(rows[j].VM.CutoverAt) })
 	return rows
+}
+
+// bcFixPreview is what an add-to-plan fix will do, shown for approval before
+// anything changes. Hash binds the approval to this VM, plan and resource, so a
+// re-post with a stale or different preview is refused.
+type bcFixPreview struct {
+	Title    string   `json:"title"`
+	Steps    []string `json:"steps"`
+	Hash     string   `json:"hash"`
+	Expected string   `json:"expected"`
+	Key      string   `json:"key"`
+	PlanID   string   `json:"planId"`
+	Resource string   `json:"resourceId"`
+}
+
+// bcFixHash is the SHA-256 of the VM key, plan and resource the fix changes.
+func bcFixHash(key string, fix bcFix) string {
+	sum := sha256.Sum256([]byte(key + "\n" + fix.PlanID + "\n" + fix.ResourceID))
+	return hex.EncodeToString(sum[:])
+}
+
+// bcPreviewFix describes the one change an add-to-plan fix makes.
+func bcPreviewFix(key string, fix bcFix) bcFixPreview {
+	return bcFixPreview{
+		Title: "Add " + fix.ResourceName + " to " + fix.PlanName,
+		Steps: []string{
+			"Apply the Acronis plan " + fix.PlanName + " to the resource " + fix.ResourceName + " (one plan application for this resource only).",
+			"No plan is edited or removed, and the old VM keeps its plans and backups.",
+			"Read Acronis again and check the VM's coverage.",
+		},
+		Hash: bcFixHash(key, fix), Expected: fix.ResourceName, Key: key, PlanID: fix.PlanID, Resource: fix.ResourceID,
+	}
+}
+
+// bcFindFix finds the fix a request names among the rows' current fixes. A
+// request may name the VM by key or by its new name (target, as the shared
+// check engine sends it) and may leave out the plan and resource when the VM
+// has exactly one fix. It returns an error when nothing, or more than one fix,
+// matches, so a fix is never guessed.
+func bcFindFix(rows []bcRow, key, target, planID, resourceID string) (string, bcFix, error) {
+	var found []bcFix
+	var foundKey string
+	for _, row := range rows {
+		if key != "" && row.VM.Key != key {
+			continue
+		}
+		if key == "" && (target == "" || !strings.EqualFold(row.VM.NewName, target)) {
+			continue
+		}
+		for _, fix := range row.Fixes {
+			if planID != "" && fix.PlanID != planID {
+				continue
+			}
+			if resourceID != "" && fix.ResourceID != resourceID {
+				continue
+			}
+			found = append(found, fix)
+			foundKey = row.VM.Key
+		}
+	}
+	switch len(found) {
+	case 0:
+		return "", bcFix{}, fmt.Errorf("That fix is no longer offered. Read Acronis again and look at the VM's coverage.")
+	case 1:
+		return foundKey, found[0], nil
+	}
+	return "", bcFix{}, fmt.Errorf("More than one plan could be applied to this VM. Choose the plan in Backups and identity.")
 }

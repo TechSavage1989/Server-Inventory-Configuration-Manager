@@ -38,6 +38,6 @@ on('/api/backups',function(){return view();});
 on('/api/backups/connect',function(q){if(!q.data.server||!q.data.clientId){return bad('Type the data center address and the API client ID.');}signedIn=true;keep=!!q.data.keep;return ok();});
 on('/api/backups/refresh',function(){return ok();});
 on('/api/backups/forget',function(){signedIn=false;return ok();});
-on('/api/backups/fix',function(q){if(q.data.key!=='d-sql'||sqlFixed){return bad('That fix is no longer offered. Read Acronis again and look at the VM\'s coverage.');}sqlFixed=true;note='Added SQL01 to SQL nightly.';return ok({note:note});});
+on('/api/backups/fix',function(q){if(q.data.key!=='d-sql'||sqlFixed){return bad('That fix is no longer offered. Read Acronis again and look at the VM\'s coverage.');}if(!q.data.hash){return ok({preview:{title:'Add SQL01 to SQL nightly',steps:['Apply the Acronis plan SQL nightly to the resource SQL01 (one plan application for this resource only).','No plan is edited or removed, and the old VM keeps its plans and backups.','Read Acronis again and check the VM\'s coverage.'],hash:'demo-sql01',expected:'SQL01',key:'d-sql',planId:'p-sql',resourceId:'r4'}});}sqlFixed=true;note='Added SQL01 to SQL nightly.';return ok({note:note});});
 on('/api/backups/rmm',function(q){if(q.data.clear){return ok();}return ok({devices:42,columns:['Device Name']});});
 })();

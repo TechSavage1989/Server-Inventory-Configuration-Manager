@@ -239,3 +239,36 @@ func TestBcVMFromRecordTakesAddressesAndIdentityFromTheInventory(t *testing.T) {
 		t.Fatal("the MIGRATED name is not matched")
 	}
 }
+
+func TestBackupFixIsPreviewedAndBoundToItsHash(t *testing.T) {
+	gold := bcFix{ID: "backup.addtoplan", PlanID: "p-gold", PlanName: "Gold servers", ResourceID: "r-hv", ResourceName: "APP01"}
+	silver := bcFix{ID: "backup.addtoplan", PlanID: "p-silver", PlanName: "Silver", ResourceID: "r-hv", ResourceName: "APP01"}
+	rows := []bcRow{
+		{VM: bcVM{Key: "rb-1", NewName: "APP01"}, Fixes: []bcFix{gold}},
+		{VM: bcVM{Key: "rb-2", NewName: "SQL01"}, Fixes: []bcFix{gold, silver}},
+		{VM: bcVM{Key: "rb-3", NewName: "WEB01"}},
+	}
+	key, fix, err := bcFindFix(rows, "", "app01", "", "")
+	if err != nil || key != "rb-1" || fix.PlanID != "p-gold" {
+		t.Fatalf("target lookup = %q %+v %v", key, fix, err)
+	}
+	if _, _, err := bcFindFix(rows, "rb-2", "", "", ""); err == nil {
+		t.Fatal("two plans must not be guessed")
+	}
+	if _, fix, err := bcFindFix(rows, "rb-2", "", "p-silver", "r-hv"); err != nil || fix.PlanID != "p-silver" {
+		t.Fatalf("explicit plan = %+v %v", fix, err)
+	}
+	if _, _, err := bcFindFix(rows, "rb-3", "", "", ""); err == nil {
+		t.Fatal("a VM with no fix must be refused")
+	}
+	if _, _, err := bcFindFix(rows, "", "", "", ""); err == nil {
+		t.Fatal("a request naming no VM must be refused")
+	}
+	p := bcPreviewFix("rb-1", gold)
+	if p.Hash != bcFixHash("rb-1", gold) || p.Expected != "APP01" || len(p.Steps) == 0 {
+		t.Fatalf("preview = %+v", p)
+	}
+	if bcFixHash("rb-1", gold) == bcFixHash("rb-1", silver) || bcFixHash("rb-1", gold) == bcFixHash("rb-2", gold) {
+		t.Fatal("the hash must bind the VM and the plan")
+	}
+}

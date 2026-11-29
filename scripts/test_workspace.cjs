@@ -230,6 +230,7 @@ async function fixture(browser,old=false){
   if(url.pathname==='/api/vcperf'){vcperf.calls.push({method:req.method,server:url.searchParams.get('server')});send(200,Object.assign({ok:true,host:url.searchParams.get('server'),account:'readonly@vsphere.local'},vcperf.view||{status:'starting'}));return;}
   if(url.pathname.startsWith('/api/backups')){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};backups.calls.push({method:req.method,path:url.pathname,body:data});
    if(req.method==='POST'&&backups.reject[url.pathname]){send(400,{ok:false,error:backups.reject[url.pathname]});return;}
+   if(url.pathname==='/api/backups/fix'&&!data.hash){const v=backups.view;const row=v&&v.coverage.find(r=>r.vm.key===data.key);const x=row&&row.fixes.find(z=>z.planId===data.planId);if(!x){send(409,{ok:false,error:'That fix is no longer offered.'});return;}send(200,{ok:true,preview:{title:'Add '+x.resourceName+' to '+x.planName,steps:['Apply the Acronis plan '+x.planName+' to the resource '+x.resourceName+'.'],hash:'h-'+data.key,expected:x.resourceName,key:data.key,planId:x.planId,resourceId:x.resourceId}});return;}
    if(url.pathname==='/api/backups/fix'){const v=backups.view;const row=v&&v.coverage.find(r=>r.vm.key===data.key);if(row){row.fixes=[];row.check.status='warn';v.fixNote='Added '+data.confirm+' to Gold servers.';}send(200,{ok:true});return;}
    if(req.method==='POST'){send(200,{ok:true});return;}
    send(200,backups.view||{ok:true,settings:{},signedIn:false,reading:false,counts:{vms:0},coverage:[],identity:[],firstRuns:[],fixing:false});return;}
@@ -3857,9 +3858,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#backupsBadge').textContent(),'1 unprotected');
   // The fix asks first, then sends the plan, the resource and the confirmation.
   await item.locator('[data-bk-fix]').click();
+  await f.page.waitForSelector('#migrateDialog[open]');
+  assert(/Apply the Acronis plan Gold servers/.test(await f.page.locator('#migrateDialogText').textContent()),'the preview steps are shown before approval');
   await f.page.locator('#migrateConfirmInput').fill('APP01');await f.page.locator('#migrateConfirmButton').click();
   await f.page.waitForFunction(()=>!document.querySelector('[data-bk-fix]'));
-  const fix=f.backups.calls.find(c=>c.path==='/api/backups/fix');assert.deepEqual(fix.body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv',confirm:'APP01'});
+  const fixes=f.backups.calls.filter(c=>c.path==='/api/backups/fix');assert.deepEqual(fixes[0].body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv'},'the fix is previewed first and changes nothing');assert.deepEqual(fixes[1].body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv',hash:'h-rb-1',confirm:'APP01'},'the approved fix is re-posted with the preview hash');
   await f.page.waitForFunction(()=>/Added APP01/.test(document.querySelector('#bkCoverage').textContent));
   const id=f.page.locator('[data-bk-id="rb-1"]');
   assert(/00:50:56:AA:BB:11/.test(await id.textContent())&&/255\.255\.255\.0/.test(await id.textContent()),'MACs and full masks are shown');
