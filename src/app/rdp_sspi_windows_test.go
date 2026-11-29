@@ -4,8 +4,13 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/tls"
+	"io"
+	"net"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -108,4 +113,70 @@ func TestRDPConsoleSignsInAndSealsWithWindows(t *testing.T) {
 	}
 	procDeleteSecurityContext.Call(uintptr(unsafe.Pointer(&server.ctx)))
 	procFreeCredentialsHandle.Call(uintptr(unsafe.Pointer(&server.cred)))
+}
+
+// TestRDPConsoleRunsOverWindowsTLS runs the whole console session through
+// Schannel, the TLS Virtual Machine Connection uses.
+func TestRDPConsoleRunsOverWindowsTLS(t *testing.T) {
+	rdpTestConsoleConnects(t, rdpSchannelTLS)
+}
+
+// TestSchannelCarriesLargeMessagesBothWays checks the key Schannel reports
+// and records split across reads and writes.
+func TestSchannelCarriesLargeMessagesBothWays(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	cert := rdpTestCertificate(t)
+	payload := make([]byte, 200<<10)
+	for i := range payload {
+		payload[i] = byte(i * 7)
+	}
+	echoed := make(chan error, 1)
+	go func() {
+		raw, err := listener.Accept()
+		if err != nil {
+			echoed <- err
+			return
+		}
+		defer raw.Close()
+		conn := tls.Server(raw, &tls.Config{Certificates: []tls.Certificate{cert}})
+		got := make([]byte, len(payload))
+		if _, err := io.ReadFull(conn, got); err != nil {
+			echoed <- err
+			return
+		}
+		_, err = conn.Write(got)
+		echoed <- err
+	}()
+	raw, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	raw.SetDeadline(time.Now().Add(20 * time.Second))
+	conn, key, err := rdpSchannelTLS(ctx, raw, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if want := tlsLeafPublicKey(t, cert); !bytes.Equal(key, want) {
+		t.Fatal("Schannel gave a different public key than the host's certificate holds")
+	}
+	if _, err := conn.Write(payload); err != nil {
+		t.Fatal(err)
+	}
+	back := make([]byte, len(payload))
+	if _, err := io.ReadFull(conn, back); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(back, payload) {
+		t.Fatal("the data did not come back unchanged")
+	}
+	if err := <-echoed; err != nil {
+		t.Fatal(err)
+	}
 }

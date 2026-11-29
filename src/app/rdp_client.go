@@ -27,8 +27,11 @@ type rdpConfig struct {
 	SPN     string // the host's service principal name
 	NewAuth func(spn string) (rdpAuth, error)
 	Dial    func(ctx context.Context, address string) (net.Conn, error)
-	Width   int // asked for; the VM's own screen size wins
-	Height  int
+	// Secure starts TLS on the connection and gives the host certificate's
+	// public key for CredSSP's binding; nil uses Go's TLS (rdpGoTLS).
+	Secure func(ctx context.Context, raw net.Conn, serverName string) (net.Conn, []byte, error)
+	Width  int // asked for; the VM's own screen size wins
+	Height int
 }
 
 type rdpClient struct {
@@ -54,6 +57,21 @@ type rdpClient struct {
 }
 
 const rdpDepth = 24
+
+// rdpGoTLS starts TLS with Go's own TLS. The certificate is the host's own
+// self-signed one; CredSSP's public key binding proves the host that signed
+// us in holds it.
+func rdpGoTLS(ctx context.Context, raw net.Conn, serverName string) (net.Conn, []byte, error) {
+	conn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS10, ServerName: serverName}) // #nosec G402 -- bound by CredSSP pubKeyAuth
+	if err := conn.HandshakeContext(ctx); err != nil {
+		return nil, nil, fmt.Errorf("the host ended the TLS handshake on its console port (Go TLS): %w", err)
+	}
+	key, err := rdpSubjectPublicKey(conn.ConnectionState())
+	if err != nil {
+		return nil, nil, err
+	}
+	return conn, key, nil
+}
 
 // rdpConnect opens the session; it returns once the host has said what it
 // will send (Demand Active answered), so a failure before that lets the
@@ -82,13 +100,11 @@ func rdpConnect(ctx context.Context, cfg rdpConfig, frame *consoleFrame) (*rdpCl
 	if _, err := raw.Write(rdpPreconnectionPDU(cfg.Blob)); err != nil {
 		return nil, err
 	}
-	// The certificate is the host's own self-signed one; CredSSP's public
-	// key binding below proves the host that signed us in holds it.
-	conn := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS10, ServerName: strings.Split(cfg.Address, ":")[0]}) // #nosec G402 -- bound by CredSSP pubKeyAuth
-	if err := conn.HandshakeContext(ctx); err != nil {
-		return nil, fmt.Errorf("the Hyper-V console port did not start TLS: %w", err)
+	secure := cfg.Secure
+	if secure == nil {
+		secure = rdpGoTLS
 	}
-	key, err := rdpSubjectPublicKey(conn.ConnectionState())
+	conn, key, err := secure(ctx, raw, strings.Split(cfg.Address, ":")[0])
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +118,17 @@ func rdpConnect(ctx context.Context, cfg rdpConfig, frame *consoleFrame) (*rdpCl
 	if err != nil {
 		return nil, err
 	}
+	if _, err := conn.Write(rdpConnectionRequest(rdpProtocolHybrid | rdpProtocolSSL)); err != nil {
+		return nil, fmt.Errorf("could not send the console connection request: %w", err)
+	}
+	confirm, _, err := rdpReadPDU(r)
+	if err != nil {
+		return nil, fmt.Errorf("the host closed the console connection after signing in: %w", err)
+	}
+	protocol, err := rdpParseConnectionConfirm(confirm)
+	if err != nil {
+		return nil, err
+	}
 	c := &rdpClient{conn: conn, r: r, frame: frame, pointers: map[int]rdpPointer{}}
 	c.palette = rdpDefaultPalette()
 	width, height := cfg.Width, cfg.Height
@@ -109,7 +136,7 @@ func rdpConnect(ctx context.Context, cfg rdpConfig, frame *consoleFrame) (*rdpCl
 		width, height = 1024, 768
 	}
 	name, _ := os.Hostname()
-	if err := c.sendX224(rdpConnectInitial(rdpClientSettings{Width: width, Height: height, ColorDepth: rdpDepth, ClientName: name, Protocol: rdpProtocolHybrid})); err != nil {
+	if err := c.sendX224(rdpConnectInitial(rdpClientSettings{Width: width, Height: height, ColorDepth: rdpDepth, ClientName: name, Protocol: protocol})); err != nil {
 		return nil, err
 	}
 	data, err := c.readX224()

@@ -130,7 +130,18 @@ func consoleHVRDPCaps(info consoleHVInfo, local bool) consoleCaps {
 	return caps
 }
 
-// consoleHVSnapshotNote says why the console shows snapshots instead.
+// rdpTLSFailed says the TLS step failed (another TLS may work), not the
+// network or the sign-in.
+func rdpTLSFailed(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "TLS handshake")
+}
+
+// consoleHVSnapshotNote says why the console shows snapshots instead. Only a
+// port that did not answer gets the firewall advice.
 func consoleHVSnapshotNote(err error) string {
-	return "The host's live console connection (port 2179) did not open, so this window shows snapshots: " + strings.TrimSuffix(strings.TrimSpace(err.Error()), ".") + ". Allow TCP 2179 from this computer to the host (Virtual Machine Connection uses it too) for a smooth picture."
+	text := "The host's live console connection (port 2179) did not open, so this window shows snapshots: " + strings.TrimSuffix(strings.TrimSpace(err.Error()), ".") + "."
+	if strings.Contains(err.Error(), "could not reach the Hyper-V console port") {
+		return text + " Allow TCP 2179 from this computer to the host (Virtual Machine Connection uses it too) for a smooth picture."
+	}
+	return text + " The port answered, so this is not a firewall problem. The firewall is not the cause."
 }
