@@ -191,15 +191,17 @@ func (a *application) replStartFromCopiesLocked(r replFailoverRequest, list []re
 	if err != nil {
 		return replFailover{}, http.StatusBadRequest, errors.New(err.Error() + ".")
 	}
-	if r.Mode == "test" && strings.TrimSpace(r.Switch) != "" && !r.JoinNetwork {
+	if names := replTestSwitches(r); r.Mode == "test" && len(names) > 0 && !r.JoinNetwork {
 		switches, err := replHyperVSwitches()
 		if err != nil {
 			return replFailover{}, http.StatusInternalServerError, errors.New("The host's virtual switches could not be read to check the test network: " + err.Error())
 		}
-		for _, sw := range switches {
-			if strings.EqualFold(sw.Name, r.Switch) {
-				if err := replTestNetworkRisk(r, sw.Type); err != nil {
-					return replFailover{}, http.StatusBadRequest, errors.New(err.Error() + ".")
+		for _, name := range names {
+			for _, sw := range switches {
+				if strings.EqualFold(sw.Name, name) {
+					if err := replTestNetworkRiskOn(r, name, sw.Type); err != nil {
+						return replFailover{}, http.StatusBadRequest, errors.New(err.Error() + ".")
+					}
 				}
 			}
 		}
@@ -231,7 +233,7 @@ func (a *application) replStartFromCopiesLocked(r replFailoverRequest, list []re
 	}
 	idBytes := make([]byte, 8)
 	rand.Read(idBytes)
-	record := replFailover{ID: hex.EncodeToString(idBytes), Mode: r.Mode, Name: plan.Name, Copies: r.Copies, Children: children, Folder: folder, Switch: r.Switch, RecoveryPoint: chosen[0].RecoveryPoint, Started: time.Now().UTC()}
+	record := replFailover{ID: hex.EncodeToString(idBytes), Mode: r.Mode, Name: plan.Name, Copies: r.Copies, Children: children, Folder: folder, Switch: strings.Join(replTestSwitches(r), ", "), RecoveryPoint: chosen[0].RecoveryPoint, Started: time.Now().UTC()}
 	// Hold first, so no round writes into a copy while the VM is made.
 	if receiver != nil {
 		if err := receiver.Hold(r.Copies, replHoldReason(record)); err != nil {

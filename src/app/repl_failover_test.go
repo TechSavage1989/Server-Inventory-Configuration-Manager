@@ -132,6 +132,30 @@ func TestFailoverPlansTestDisksAndRemovesOnlyThem(t *testing.T) {
 	if plan, _, _ := replFailoverPlan(production, folder, tests); len(plan.Adapters) != 3 || plan.Adapters[2].Label != "Network Adapter 3" {
 		t.Fatalf("adapters %+v", plan.Adapters)
 	}
+	// Each adapter can have its own switch and VLAN.
+	production.Networks = []replAdapterNetwork{{Switch: "LAN", VLAN: 20}, {Switch: "Backup", VLAN: 0}, {Switch: "", VLAN: 30}}
+	plan, _, err = replFailoverPlan(production, folder, tests)
+	if err != nil || plan.Adapters[0].Switch != "LAN" || plan.Adapters[0].VLAN != 20 || plan.Adapters[1].Switch != "Backup" || plan.Adapters[2].Switch != "" || plan.Adapters[2].VLAN != 30 {
+		t.Fatalf("per-adapter networks %+v %v", plan.Adapters, err)
+	}
+	if got := replTestSwitches(production); strings.Join(got, ",") != "LAN,Backup" {
+		t.Fatalf("switches %v", got)
+	}
+	production.Networks = production.Networks[:2]
+	if _, _, err := replFailoverPlan(production, folder, tests); err == nil {
+		t.Fatal("two networks for three adapters were accepted")
+	}
+	production.Networks = []replAdapterNetwork{{Switch: "LAN", VLAN: 5000}, {}, {}}
+	if _, _, err := replFailoverPlan(production, folder, tests); err == nil {
+		t.Fatal("VLAN 5000 was accepted")
+	}
+	production.Networks = nil
+	test := request
+	test.Networks = []replAdapterNetwork{{Switch: ""}, {Switch: "LAN"}}
+	test.Adapters = 2
+	if replTestNetworkRiskOn(test, "LAN", "External") == nil {
+		t.Fatal("a test VM's second adapter on an external switch was not refused")
+	}
 	production.Adapters = 9
 	if _, _, err := replFailoverPlan(production, folder, tests); err == nil {
 		t.Fatal("nine adapters were accepted")

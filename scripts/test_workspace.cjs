@@ -2609,6 +2609,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await f.page.locator('#fvStartButton').isDisabled());assert((await f.page.locator('#fvWhy').textContent()).includes('would join external switch LAN'));
   await f.page.locator('#fvJoinNetwork').check();assert(await f.page.locator('#fvStartButton').isEnabled());
   await f.page.locator('#fvSwitch').selectOption('Isolated test');assert(await f.page.locator('#fvNetWarn').isHidden(),'a private switch is fine');assert(!(await f.page.locator('#fvJoinNetwork').isChecked()));
+  // Each adapter has its own network: the source has 2 adapters, so adapter 2 gets its own choice, and the test guard checks it too.
+  assert.equal(await f.page.locator('#fvNetLabel').textContent(),'Network adapter 1');assert.equal(await f.page.locator('[data-fv-sw]').count(),1);
+  await f.page.locator('[data-fv-sw="2"]').selectOption('LAN');assert(await f.page.locator('#fvNetWarn').isVisible());assert((await f.page.locator('#fvNetWarnText').textContent()).includes('LAN is an external switch on network adapter 2'));
+  await f.page.locator('[data-fv-sw="2"]').selectOption('');assert(await f.page.locator('#fvNetWarn').isHidden());
   await f.page.locator('#fvSwitch').selectOption('');await f.page.locator('#fvVlan').fill('');
   await f.page.locator('#fvConfirm').fill('APP01');assert((await f.page.locator('#fvWhy').textContent()).includes('does not match the VM name: type APP01-TEST exactly'));assert(await f.page.locator('#fvStartButton').isDisabled());await f.page.locator('#fvConfirm').fill('');
   assert.equal(await f.page.locator('#fvWhy').textContent(),'Type APP01-TEST in "Type the VM name to confirm".');
@@ -2633,7 +2637,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await f.page.locator('#fvStartButton').isDisabled());await f.page.locator('#fvConfirm').fill('app01-test');assert(await f.page.locator('#fvStartButton').isEnabled());
   await f.page.locator('#fvStartButton').click();await f.page.waitForFunction(()=>document.querySelector('#fvList').textContent.includes('APP01-TEST'));
   const start=f.replCalls.filter(c=>c.action==='failover'&&c.method==='POST')[0].body;
-  assert.deepEqual(start,{action:'start',confirm:'app01-test',request:{mode:'test',name:'APP01-TEST',copies:['APP01-disk0.vhdx','APP01-disk1.vhdx'],generation:2,cpus:6,memoryMB:12288,secureBoot:'windows',tpm:false,switch:'',vlan:0,start:true,adapters:2}});
+  assert.deepEqual(start,{action:'start',confirm:'app01-test',request:{mode:'test',name:'APP01-TEST',copies:['APP01-disk0.vhdx','APP01-disk1.vhdx'],generation:2,cpus:6,memoryMB:12288,secureBoot:'windows',tpm:false,switch:'',vlan:0,start:true,adapters:2,networks:[{switch:'',vlan:0},{switch:'',vlan:0}]}});
   assert((await f.page.locator('#fvList').textContent()).includes('Do not activate the test VM'));assert((await f.page.locator('#fvNext').textContent()).includes('Test running: APP01-TEST'));
   assert((await f.page.locator('#fvCopies').textContent()).includes('in use: test failover APP01-TEST'));
   const end=f.page.locator('[data-fv-end="f1"]');assert(await end.isDisabled());

@@ -1573,7 +1573,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <p class="vm-note fv-warn hidden" id="fvGenWarn" role="status"></p>
                 <div class="rp-two"><label class="vm-field">Virtual processors<input id="fvCpus" type="text" inputmode="numeric" maxlength="3" value="2"></label><label class="vm-field">Memory in GB<input id="fvMemory" type="text" inputmode="numeric" maxlength="5" value="4"></label></div>
                 <div class="rp-two" id="fvUefiRow"><label class="vm-field">Secure boot<select id="fvSecure"><option value="windows">On, Windows</option><option value="linux">On, Linux (Microsoft UEFI CA)</option><option value="off">Off</option></select></label><label class="vm-check"><input id="fvTpm" type="checkbox"> Add a virtual TPM</label></div>
-                <div class="rp-two"><label class="vm-field">Network<select id="fvSwitch"><option value="">Not connected</option></select></label><label class="vm-field">VLAN (blank for none)<input id="fvVlan" type="text" inputmode="numeric" maxlength="4"></label></div>
+                <div class="rp-two"><label class="vm-field"><span id="fvNetLabel">Network</span><select id="fvSwitch"><option value="">Not connected</option></select></label><label class="vm-field">VLAN (blank for none)<input id="fvVlan" type="text" inputmode="numeric" maxlength="4"></label></div>
+                <div id="fvMoreNets"></div>
                 <p class="vm-note hidden" id="fvNetSource"></p>
                 <div class="restore-alert danger hidden" id="fvNetWarn" role="alert"><p id="fvNetWarnText"></p><label class="vm-check"><input id="fvJoinNetwork" type="checkbox"> The test VM may join this network: the source server is shut down, or this network cannot reach it</label></div>
                 <div class="rp-two"><label class="vm-field">Network adapters<input id="fvAdapters" type="text" inputmode="numeric" maxlength="1" value="1"></label><label class="vm-check hidden" id="fvClusterRow"><input id="fvCluster" type="checkbox"> Make it highly available in the failover cluster (production only; the copies must be on a Cluster Shared Volume)</label></div>
@@ -8715,53 +8716,101 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var found=null;vmArr(vmInventory.vms).forEach(function(vm){var n=String(vm.name||'').toLowerCase();if(!found&&names.some(function(x){return x&&(n===x||n.split('.')[0]===x);})){found=vm;}});return found;
   }
   function fvVlanNumber(v){var t=trimText(v);return /^[0-9]{1,4}$/.test(t)&&Number(t)>=1&&Number(t)<=4094?Number(t):0;}
-  function fvSubnetOf(ip){var m=String(ip||'').match(/^(\d+)\.(\d+)\.(\d+)\.\d+$/);return m?m[1]+'.'+m[2]+'.'+m[3]:'';}
-  // fvNetworkOf finds where a production VM's network goes: the VMware port
-  // group of the VM (Discovery), else the port group whose VMs share the
-  // source's /24 subnet (the address the agent reported), then the migration
-  // plan's network map for the switch and VLAN, else the port group's VLAN
-  // and a host switch of the same name (or the only external switch).
+  // fvSameSubnet says whether an IPv4 address is in the subnet of an
+  // inventory address ("192.168.120.11/23"; VMware Tools gives the prefix,
+  // a plain address counts as /24). Inventory addresses always carry their
+  // prefix, so the old /24-only text match never found a port group.
+  function fvIPv4Number(ip){var m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip||'').replace(/^\s+|\s+$/g,''));if(!m||[m[1],m[2],m[3],m[4]].some(function(o){return +o>255;})){return -1;}return ((+m[1])*16777216)+((+m[2])*65536)+((+m[3])*256)+(+m[4]);}
+  function fvSameSubnet(ip,cidr){var parts=String(cidr||'').split('/'),a=fvIPv4Number(ip),b=fvIPv4Number(parts[0]);if(a<0||b<0){return false;}var p=parts.length>1?parseInt(parts[1],10):24;if(!(p>=8&&p<=32)){return false;}var size=Math.pow(2,32-p);return Math.floor(a/size)===Math.floor(b/size);}
+  // fvNetworkOf finds where each adapter of a production VM goes: the
+  // VMware port groups of the VM's adapters in order (Discovery), else the
+  // port group whose VMs share each subnet the agent recorded, then the
+  // migration plan's network map for the switch and VLAN, else the port
+  // group's VLAN and a host switch of the same name (or the only external
+  // switch). It returns adapter 1's network with the others in `more`.
   function fvNetworkOf(c){
     if(!c||!vmInventory){return null;}
-    var vm=fvInventoryVm(c),network='',how='';
-    if(vm){var nic=vmArr(vm.nics).filter(function(n){return n.network;})[0];if(nic){network=nic.network;how='VMware port group '+network+' of '+vm.name+' (Discovery)';}}
-    if(!network&&c.machine){
-      vmArr(c.machine.addresses).some(function(ip){var net=fvSubnetOf(ip);if(!net){return false;}var count={};
-        vmArr(vmInventory.vms).forEach(function(v){vmArr(v.nics).forEach(function(n){if(n.network&&vmArr(n.ipAddresses).some(function(a){return fvSubnetOf(a)===net;})){count[n.network]=(count[n.network]||0)+1;}});});
+    var vm=fvInventoryVm(c),found=[];
+    if(vm){vmArr(vm.nics).forEach(function(nic,i){found.push(nic.network?{network:nic.network,how:'VMware port group '+nic.network+' of '+vm.name+(vmArr(vm.nics).length>1?' adapter '+(i+1):'')+' (Discovery)'}:null);});}
+    if(!found.some(Boolean)&&c.machine){
+      found=[];var seen={};
+      vmArr(c.machine.addresses).forEach(function(ip){if(fvIPv4Number(ip)<0){return;}var count={};
+        vmArr(vmInventory.vms).forEach(function(v){vmArr(v.nics).forEach(function(n){if(n.network&&vmArr(n.ipAddresses).some(function(a){return fvSameSubnet(ip,a);})){count[n.network]=(count[n.network]||0)+1;}});});
         var best='';Object.keys(count).forEach(function(k){if(!best||count[k]>count[best]){best=k;}});
-        if(best){network=best;how='the subnet of '+ip+', which VMs on VMware port group '+best+' use';}return !!best;});
+        if(best&&!seen[best]){seen[best]=true;found.push({network:best,how:'the subnet of '+ip+', which VMs on VMware port group '+best+' use'});}});
     }
-    if(!network){return null;}
-    var map=vmArr(vmPlan&&vmPlan.networks).filter(function(m){return m.source===network;})[0];
-    var invNet=vmArr(vmInventory.networks).filter(function(n){return n.name===network&&(!vm||!vm.datacenter||!n.datacenter||n.datacenter===vm.datacenter);})[0];
-    var vlan=fvVlanNumber(map&&map.targetVlan)||fvVlanNumber(map&&map.sourceVlan)||fvVlanNumber(invNet&&invNet.vlan);
+    if(!found.some(Boolean)){return null;}
     var switches=vmArr(fvState&&fvState.switches),names=switches.map(function(x){return x.name;}),ext=switches.filter(function(x){return /external/i.test(x.type||'');}).map(function(x){return x.name;});
-    var pick=vmSwitchFor(network,ext.length?ext:names),sw=pick&&names.indexOf(pick.name)>=0?pick.name:'';
-    if(!sw&&map&&trimText(map.targetName)){how+='; the plan maps it to '+map.targetName+', which this host does not have';}
-    return {network:network,switch:sw,vlan:vlan,how:how+(map&&(trimText(map.targetName)||trimText(map.targetVlan))?' and the migration plan\'s network map':'')};
+    var resolve=function(f){
+      if(!f){return {network:'',switch:'',vlan:0,how:''};}
+      var network=f.network,how=f.how;
+      var map=vmArr(vmPlan&&vmPlan.networks).filter(function(m){return m.source===network;})[0];
+      var invNet=vmArr(vmInventory.networks).filter(function(n){return n.name===network&&(!vm||!vm.datacenter||!n.datacenter||n.datacenter===vm.datacenter);})[0];
+      var vlan=fvVlanNumber(map&&map.targetVlan)||fvVlanNumber(map&&map.sourceVlan)||fvVlanNumber(invNet&&invNet.vlan);
+      var pick=vmSwitchFor(network,ext.length?ext:names),sw=pick&&names.indexOf(pick.name)>=0?pick.name:'';
+      if(!sw&&map&&trimText(map.targetName)){how+='; the plan maps it to '+map.targetName+', which this host does not have';}
+      return {network:network,switch:sw,vlan:vlan,how:how+(map&&(trimText(map.targetName)||trimText(map.targetVlan))?' and the migration plan\'s network map':'')};
+    };
+    var all=found.map(resolve),first=all[0];
+    first.more=all.slice(1);
+    return first;
   }
+  // fvAdapterCount is how many adapters the form asks for (1 to 8).
+  function fvAdapterCount(){var n=Number(trimText(byId('fvAdapters').value)||'1');return n>=1&&n<=8?Math.floor(n):1;}
+  // fvRenderMoreNets gives adapters 2 to N their own network and VLAN; it
+  // rebuilds only when the count or the host's switches change, so typing
+  // keeps its place.
+  var fvMoreNetsKey='';
+  function fvRenderMoreNets(){
+    var box=byId('fvMoreNets'),count=fvAdapterCount(),switches=vmArr(fvState&&fvState.switches),key=count+'|'+switches.map(function(x){return x.name+':'+x.type;}).join(',');
+    byId('fvNetLabel').textContent=count>1?'Network adapter 1':'Network';
+    if(key===fvMoreNetsKey){return;}
+    var keep={};Array.prototype.forEach.call(box.querySelectorAll('[data-fv-sw]'),function(x){keep[x.getAttribute('data-fv-sw')]={sw:x.value,vlan:box.querySelector('[data-fv-vlan="'+x.getAttribute('data-fv-sw')+'"]').value};});
+    fvMoreNetsKey=key;box.textContent='';
+    for(var i=2;i<=count;i++){
+      var row=el('div','rp-two'),l1=el('label','vm-field','Network adapter '+i),sel=document.createElement('select'),l2=el('label','vm-field','VLAN (blank for none)'),vl=document.createElement('input');
+      sel.setAttribute('data-fv-sw',String(i));var none=document.createElement('option');none.value='';none.textContent='Not connected';sel.appendChild(none);
+      switches.forEach(function(x){var o=document.createElement('option');o.value=x.name;o.textContent=x.name+' ('+x.type+')';sel.appendChild(o);});
+      vl.type='text';vl.setAttribute('inputmode','numeric');vl.maxLength=4;vl.setAttribute('data-fv-vlan',String(i));
+      if(keep[i]){sel.value=keep[i].sw;if(sel.value!==keep[i].sw){sel.value='';}vl.value=keep[i].vlan;}
+      l1.appendChild(sel);l2.appendChild(vl);row.appendChild(l1);row.appendChild(l2);box.appendChild(row);
+    }
+  }
+  // fvNetworks lists every adapter's switch and VLAN text, adapter 1 first.
+  function fvNetworks(){
+    var out=[{switch:byId('fvSwitch').value,vlan:trimText(byId('fvVlan').value)}],box=byId('fvMoreNets');
+    for(var i=2;i<=fvAdapterCount();i++){var sel=box.querySelector('[data-fv-sw="'+i+'"]'),vl=box.querySelector('[data-fv-vlan="'+i+'"]');out.push({switch:sel?sel.value:'',vlan:vl?trimText(vl.value):''});}
+    return out;
+  }
+  function fvClearNetworks(){byId('fvSwitch').value='';byId('fvVlan').value='';Array.prototype.forEach.call(byId('fvMoreNets').querySelectorAll('[data-fv-sw],[data-fv-vlan]'),function(x){x.value='';});}
   var fvNetFilledFor='';
   // Production VMs get the source's network filled in once per boot disk;
   // a test VM is never connected by itself.
   function fvFillNetwork(){
+    fvRenderMoreNets();
     var note=byId('fvNetSource'),first=fvChecked()[0],c=vmArr(fvState&&fvState.copies).filter(function(x){return x.name===first;})[0];
-    if(!byId('fvModeProd').checked){note.textContent=byId('fvSwitch').value?'':'A test VM starts with its network not connected, so it cannot meet the running source server.';note.classList.toggle('hidden',!note.textContent);return;}
+    if(!byId('fvModeProd').checked){note.textContent=fvNetworks().some(function(n){return n.switch;})?'':'A test VM starts with its network not connected, so it cannot meet the running source server.';note.classList.toggle('hidden',!note.textContent);return;}
     var n=fvNetworkOf(c);
     if(!n){note.textContent=c?'Choose the network and VLAN: read the source in Discovery to have them filled in.':'';note.classList.toggle('hidden',!note.textContent);return;}
     if(fvNetFilledFor!==first&&(!n.switch||Array.prototype.some.call(byId('fvSwitch').options,function(o){return o.value===n.switch;}))){
       fvNetFilledFor=first;if(n.switch){byId('fvSwitch').value=n.switch;}byId('fvVlan').value=n.vlan?String(n.vlan):'';
+      var box=byId('fvMoreNets');
+      vmArr(n.more).forEach(function(m,i){var sel=box.querySelector('[data-fv-sw="'+(i+2)+'"]'),vl=box.querySelector('[data-fv-vlan="'+(i+2)+'"]');if(!sel||!m.network){return;}if(m.switch){sel.value=m.switch;if(sel.value!==m.switch){sel.value='';}}vl.value=m.vlan?String(m.vlan):'';});
     }
-    note.textContent='Suggested from '+n.how+': '+(n.switch||'no matching switch here, choose one')+(n.vlan?', VLAN '+n.vlan:', no VLAN')+'. Check it before you create the VM.';note.classList.remove('hidden');
+    var text='Suggested from '+n.how+': '+(n.switch||'no matching switch here, choose one')+(n.vlan?', VLAN '+n.vlan:', no VLAN');
+    vmArr(n.more).forEach(function(m,i){if(m.network){text+='; adapter '+(i+2)+' from '+m.how+': '+(m.switch||'no matching switch here, choose one')+(m.vlan?', VLAN '+m.vlan:', no VLAN');}});
+    note.textContent=text+'. Check it before you create the VM.';note.classList.remove('hidden');
   }
   // A test VM on an external switch can meet the running source with the
   // same name and addresses: warn and require a tick (the server refuses it
   // too without one).
   function fvNetRisk(){
-    if(!byId('fvModeTest').checked){return '';}var name=byId('fvSwitch').value;if(!name){return '';}
-    var sw=vmArr(fvState&&fvState.switches).filter(function(x){return x.name===name;})[0];
-    if(!sw||!/external/i.test(sw.type||'')){return '';}
-    return name+' is an external switch'+(fvVlanNumber(byId('fvVlan').value)?' (VLAN '+fvVlanNumber(byId('fvVlan').value)+')':'')+'. A test VM there has the same computer name and IP addresses as the source server: while the source runs, that causes address conflicts and can reset its computer account in the domain. Choose Not connected or an internal or private switch, unless the source is shut down or this network cannot reach it.';
+    if(!byId('fvModeTest').checked){return '';}
+    var hit=null;fvNetworks().some(function(n,i){if(!n.switch){return false;}var sw=vmArr(fvState&&fvState.switches).filter(function(x){return x.name===n.switch;})[0];if(sw&&/external/i.test(sw.type||'')){hit={name:n.switch,vlan:fvVlanNumber(n.vlan),adapter:i+1};return true;}return false;});
+    if(!hit){return '';}
+    return hit.name+' is an external switch'+(hit.vlan?' (VLAN '+hit.vlan+')':'')+(fvAdapterCount()>1?' on network adapter '+hit.adapter:'')+'. A test VM there has the same computer name and IP addresses as the source server: while the source runs, that causes address conflicts and can reset its computer account in the domain. Choose Not connected or an internal or private switch, unless the source is shut down or this network cannot reach it.';
   }
+  function fvRiskSwitch(){var r=fvNetRisk();return r?r.split(' is an external switch')[0]:'';}
   function fvFillFromSource(){
     var first=fvChecked()[0],c=vmArr(fvState&&fvState.copies).filter(function(x){return x.name===first;})[0],src=fvSourceOf(c),note=byId('fvSource');
     if(!src){note.classList.add('hidden');return null;}
@@ -8787,7 +8836,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(byId('fvModeProd').checked&&fvNeedsSourceOff(picked[0])&&!byId('fvSourceOff').checked){return 'The job '+fvJobOf(picked[0]).spec.name+' is not cut over and its server does not answer. Tick "The source server is shut down" if it is off and stays off; the copy is from its last recovery point.';}
     if(byId('fvModeProd').checked&&fvJobBlocks(picked[0])){var j=fvJobOf(picked[0]||{});if(j){return 'Production is for after the job is cut over, and '+j.spec.name+' is not cut over yet. Choose Test failover, or cut the job over in Replicate servers (or choose Finish cutover by hand there if you already shut the source down).';}}
     if(!name){return 'Type a name for the VM.';}
-    if(fvNetRisk()&&!byId('fvJoinNetwork').checked){return 'The test VM would join external switch '+byId('fvSwitch').value+' beside the running source. Choose Not connected, or tick the box under the warning if the source is shut down or the network cannot reach it.';}
+    if(fvNetRisk()&&!byId('fvJoinNetwork').checked){return 'The test VM would join external switch '+fvRiskSwitch()+' beside the running source. Choose Not connected, or tick the box under the warning if the source is shut down or the network cannot reach it.';}
     if(!cfmOk(byId('fvConfirm'),name)){if(cfmStyle()==='tick'){return 'Tick "I understand" above the button to create '+name+'.';}return typed?'The confirmation does not match the VM name: type '+name+' exactly.':'Type '+name+' in "Type the VM name to confirm".';}
     return '';
   }
@@ -9351,10 +9400,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   ['fvName','fvConfirm','fvGen'].forEach(function(id){byId(id).addEventListener('input',syncFv);byId(id).addEventListener('change',syncFv);});
   byId('fvModeProd').addEventListener('change',function(){var n=byId('fvName');if(/-TEST$/.test(n.value)){n.value=n.value.replace(/-TEST$/,'');}fvNetFilledFor='';fvFillNetwork();fvPrefillConfirm();syncFv();});
   byId('fvName').addEventListener('input',function(){if(byId('fvModeTest').checked){fvPrefillConfirm();syncFv();}});
-  byId('fvModeTest').addEventListener('change',function(){var n=byId('fvName');if(trimText(n.value)&&!/-TEST$/.test(n.value)){n.value=trimText(n.value)+'-TEST';}byId('fvSwitch').value='';byId('fvVlan').value='';fvFillNetwork();fvPrefillConfirm();syncFv();});
+  byId('fvModeTest').addEventListener('change',function(){var n=byId('fvName');if(trimText(n.value)&&!/-TEST$/.test(n.value)){n.value=trimText(n.value)+'-TEST';}fvClearNetworks();fvFillNetwork();fvPrefillConfirm();syncFv();});
   ['fvSwitch','fvVlan','fvJoinNetwork','fvSourceOff'].forEach(function(id){byId(id).addEventListener('change',function(){if(id==='fvSwitch'){fvFillNetwork();}syncFv();});byId(id).addEventListener('input',syncFv);});
   byId('fvList').addEventListener('input',syncFv);
-  ['fvCpus','fvMemory','fvAdapters'].forEach(function(id){byId(id).addEventListener('input',syncFv);});
+  ['fvCpus','fvMemory','fvAdapters'].forEach(function(id){byId(id).addEventListener('input',function(){if(id==='fvAdapters'){fvRenderMoreNets();}syncFv();});});
+  byId('fvMoreNets').addEventListener('change',syncFv);byId('fvMoreNets').addEventListener('input',syncFv);
   byId('fvNext').addEventListener('click',function(e){var b=e.target.closest('[data-fv-next]');if(b){showTool(b.getAttribute('data-fv-next'));}});
   byId('fvStartButton').addEventListener('click',function(){
     var nm=trimText(byId('fvName').value),prod=byId('fvModeProd').checked;
@@ -9369,6 +9419,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var req={mode:byId('fvModeProd').checked?'production':'test',name:name,copies:fvChecked(),generation:gen,cpus:cpus,memoryMB:Math.round(gb*1024),secureBoot:gen===2?byId('fvSecure').value:'off',tpm:gen===2&&byId('fvTpm').checked,switch:byId('fvSwitch').value,vlan:vlan?Number(vlan):0,start:byId('fvStart').checked};
     if(fvNetRisk()&&byId('fvJoinNetwork').checked){req.joinNetwork=true;}
     var adapters=Number(trimText(byId('fvAdapters').value)||'1');if(!(adapters>=1&&adapters<=8)){vmSetStatus('fvStatus','Type 1 to 8 network adapters.',true);return;}if(adapters>1){req.adapters=adapters;}
+    if(adapters>1){var nets=fvNetworks(),badVlan=nets.filter(function(n){return n.vlan&&!fvVlanNumber(n.vlan);})[0];if(badVlan){vmSetStatus('fvStatus','Type each VLAN as a number from 1 to 4094, or leave it blank.',true);return;}req.networks=nets.map(function(n){return {switch:n.switch,vlan:fvVlanNumber(n.vlan)};});}
     if(req.mode==='production'&&!byId('fvClusterRow').classList.contains('hidden')&&byId('fvCluster').checked){req.cluster=true;}
     fvPost({action:'start',request:req,confirm:cfmVal(byId('fvConfirm'),name)},function(data){cfmClear(byId('fvConfirm'));fvLastEnded=null;var f=data.failover||{},cr=f.clusterResult||'';vmSetStatus('fvStatus',name+' was created'+(req.start?' and started':'')+'. Replication into its copies waits until you '+(req.mode==='test'?'end the test':'release them')+'.'+(cr.indexOf('CLUSTER-ROLE-ADDED')===0?' It is highly available in the failover cluster.':(cr?' It was not made highly available: '+cr.replace(/^CLUSTER-ROLE-FAILED\s*/,'')+' Add it in Failover Cluster Manager (Configure Role, Virtual Machine).':'')),false);});
   }

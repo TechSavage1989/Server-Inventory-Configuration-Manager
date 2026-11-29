@@ -181,13 +181,18 @@ type vmDisk struct {
 }
 
 type vmNIC struct {
-	Label       string   `json:"label"`
-	AdapterType string   `json:"adapterType"`
-	Network     string   `json:"network"`
-	MAC         string   `json:"mac"`
-	ManualMAC   bool     `json:"manualMac"`
-	Connected   bool     `json:"connected"`
-	IPAddresses []string `json:"ipAddresses"`
+	Label       string `json:"label"`
+	AdapterType string `json:"adapterType"`
+	Network     string `json:"network"`
+	MAC         string `json:"mac"`
+	ManualMAC   bool   `json:"manualMac"`
+	Connected   bool   `json:"connected"`
+	// NotConnecting is true when the adapter is set in VMware neither to
+	// be connected nor to connect at power on (someone turned it off on
+	// purpose). The new VM gets it with no switch, so a move does not put a
+	// spare adapter, and the address it may still hold, back on a network.
+	NotConnecting bool     `json:"notConnecting,omitempty"`
+	IPAddresses   []string `json:"ipAddresses"`
 	// Static is true when VMware Tools reports DHCP off or a manually set
 	// address on this adapter. Unknown (no Tools data) is false.
 	Static     bool `json:"static"`

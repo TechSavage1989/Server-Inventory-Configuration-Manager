@@ -6,6 +6,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -96,9 +97,13 @@ type vmHostVMkernel struct {
 	MTU       int      `json:"mtu"`
 	Stack     string   `json:"stack"`
 	Services  []string `json:"services"`
-	// VLAN is the port group's VLAN ID on a standard switch (empty when
-	// untagged or on a distributed switch).
+	// VLAN is the port group's VLAN ID (empty when untagged or trunked).
 	VLAN string `json:"vlan,omitempty"`
+	// dvPortgroup is the distributed port group key of a port on a
+	// distributed switch, resolved to its name and VLAN once the
+	// datacenter's distributed port groups are read
+	// (vmResolveDistributedVMkernel).
+	dvPortgroup string
 }
 
 type vmHostAdapter struct {
@@ -480,6 +485,7 @@ func vmHostDetailsFrom(host mo.HostSystem) *vmHostDetails {
 				item.Services = []string{}
 			}
 			if item.Portgroup == "" && vnic.Spec.DistributedVirtualPort != nil {
+				item.dvPortgroup = vnic.Spec.DistributedVirtualPort.PortgroupKey
 				item.Portgroup = "Distributed port " + vnic.Spec.DistributedVirtualPort.PortKey
 			}
 			if ip := vnic.Spec.Ip; ip != nil {
@@ -541,6 +547,51 @@ func vmHostDetailsFrom(host mo.HostSystem) *vmHostDetails {
 		}
 	}
 	return details
+}
+
+// vmDistributedPortgroup is what a host needs to know about one distributed
+// port group: its name, VLAN and switch.
+type vmDistributedPortgroup struct {
+	Name, VLAN, Switch string
+}
+
+// vmResolveDistributedVMkernel names the distributed port groups of VMkernel
+// ports and gives them their VLAN, and lists each distributed switch's port
+// groups on the host, because ESXi reports a VMkernel port on a distributed
+// switch only by port and port group key. Without this a vMotion, management
+// or iSCSI port on a distributed switch showed as "Distributed port N" with no
+// VLAN, so Build Hyper-V hosts could not match it to its switch, VLAN or
+// iSCSI by name.
+func vmResolveDistributedVMkernel(details *vmHostDetails, portgroups map[string]vmDistributedPortgroup) {
+	if details == nil {
+		return
+	}
+	for index := range details.VMkernel {
+		port := &details.VMkernel[index]
+		group, ok := portgroups[port.dvPortgroup]
+		if port.dvPortgroup == "" || !ok || group.Name == "" {
+			continue
+		}
+		port.Portgroup = group.Name
+		if _, err := strconv.Atoi(group.VLAN); err == nil && group.VLAN != "0" {
+			port.VLAN = group.VLAN
+		}
+	}
+	for index := range details.Switches {
+		item := &details.Switches[index]
+		if !strings.EqualFold(item.Kind, "Distributed") {
+			continue
+		}
+		names := []string{}
+		for _, group := range portgroups {
+			if group.Switch == item.Name && group.Name != "" && !vmContains(names, group.Name) {
+				names = append(names, group.Name)
+			}
+		}
+		sort.Strings(names)
+		item.Portgroups = names
+	}
+	details.ManagementIP = vmHostManagementIP(details)
 }
 
 func vmPnicDevice(pnics []types.PhysicalNic, key string) string {
