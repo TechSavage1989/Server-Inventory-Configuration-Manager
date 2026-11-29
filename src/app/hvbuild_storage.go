@@ -291,16 +291,29 @@ foreach ($portal in $portals) {
 $persistent = @{ ok = $false; list = @() }
 if ($running) { $persistent = Get-PersistentLogins }
 if ($running -and -not $persistent.ok) { Note ('The persistent iSCSI logins could not be read (' + $persistent.error + '); a path is connected only where it has no session.') }
-foreach ($group in @($persistent.list | Group-Object -Property key | Where-Object { $_.Count -gt 1 })) {
+# Logins are counted per path (target, target portal and initiator address
+# or port). The entries are hashtables, so they are grouped by a script
+# block: Group-Object -Property cannot read a hashtable's keys and put every
+# login in one group (3.3.12 reported 4 logins of one path for 4 paths).
+$loginGroups = @($persistent.list | Group-Object -Property { [string]$_['key'] })
+$extraGroups = @($loginGroups | Where-Object { $_.Count -gt 1 })
+if ($running -and $persistent.ok -and $persistent.list.Count -gt 0 -and $extraGroups.Count -eq 0) {
+    Note ([string]$persistent.list.Count + ' persistent iSCSI login(s), one per path' + $(if ($pairs.Count -gt 0) { ' (' + $pairs.Count + ' path(s) planned per target)' } else { '' }) + '.')
+}
+foreach ($group in $extraGroups) {
     $first = $group.Group[0]
-    Note ('There are ' + $group.Count + ' persistent logins to ' + $first.target + ' at ' + $first.portal + $(if ($first.initiator) { ' from ' + $first.initiator } else { '' }) + '; each extra one becomes another path after a restart. Nothing is removed here. To remove one by hand: iscsicli RemovePersistentTarget ' + $first.instance + ' ' + $first.target + ' ' + $first.portNumber + ' ' + $first.portal + ' ' + $first.socket)
+    $from = $(if ($first.initiator) { ' from ' + $first.initiator } elseif ($first.portNumber) { ' from initiator port ' + $first.portNumber } else { '' })
+    # Only the extra logins are named for removal; the first of a path is
+    # always kept.
+    $commands = @($group.Group | Select-Object -Skip 1 | ForEach-Object { 'iscsicli RemovePersistentTarget ' + $_.instance + ' ' + $_.target + ' ' + $_.portNumber + ' ' + $_.portal + ' ' + $_.socket })
+    Note ('Duplicate persistent logins: ' + $group.Count + ' to ' + $first.target + ' at ' + $first.portal + $from + ' (one is planned); each extra one becomes another path after a restart. Nothing is removed here. To remove the extra one(s) by hand, keeping one: ' + ($commands -join ' ; '))
 }
 $connect = {
     param($x)
     $existing = @(Get-IscsiTarget -NodeAddress $x.target -ErrorAction SilentlyContinue | Get-IscsiConnection -ErrorAction SilentlyContinue)
     if ($x.initiator) {
         if ($existing | Where-Object { $_.InitiatorAddress -eq $x.initiator -and $_.TargetAddress -eq $x.portal }) { return }
-        if (Test-PersistentLogin (Get-PersistentLogins) $x.target $x.portal $x.initiator) { return }
+        if (Test-PersistentLogin (Get-PersistentLogins) $x.target $x.portal $x.initiator $x.perPortal) { return }
         Connect-IscsiTarget -NodeAddress $x.target -InitiatorPortalAddress $x.initiator -TargetPortalAddress $x.portal -TargetPortalPortNumber $x.port -IsPersistent $true -IsMultipathEnabled $x.multipath | Out-Null
     } else {
         if ($existing.Count -gt 0) { return }
@@ -323,13 +336,14 @@ if ($running -and $allKnown) {
         }
         foreach ($pair in $pairs) {
             if ($connections | Where-Object { $_.InitiatorAddress -eq $pair.initiator -and $_.TargetAddress -eq $pair.portal }) { continue }
-            if (Test-PersistentLogin $persistent $target.NodeAddress $pair.portal $pair.initiator) {
+            $perPortal = @($pairs | Where-Object { $_.portal -eq $pair.portal }).Count
+            if (Test-PersistentLogin $persistent $target.NodeAddress $pair.portal $pair.initiator $perPortal) {
                 Note ($target.NodeAddress + ': a persistent login from ' + $pair.initiator + ' to ' + $pair.portal + ' exists but is not connected now. No second one is added; Windows connects it when the node starts.')
                 continue
             }
             $text = 'Connect to iSCSI target ' + $target.NodeAddress + ' from ' + $pair.initiator + ' to portal ' + $pair.portal + ':' + $pair.port + ' (persistent'
             if ($multipath) { $text += ', multipath' }
-            Plan-Change ($text + ')') $connect @{ target = $target.NodeAddress; initiator = $pair.initiator; portal = $pair.portal; port = $pair.port; multipath = $multipath }
+            Plan-Change ($text + ')') $connect @{ target = $target.NodeAddress; initiator = $pair.initiator; portal = $pair.portal; port = $pair.port; multipath = $multipath; perPortal = $perPortal }
         }
     }
     if ($targets.Count -gt 0 -and @(Get-IscsiConnection -ErrorAction SilentlyContinue).Count -gt 0 -and @(Get-Disk -ErrorAction SilentlyContinue | Where-Object { [string]$_.BusType -eq 'iSCSI' }).Count -eq 0) {
@@ -346,7 +360,7 @@ if ($running -and $allKnown) {
         Update-IscsiTarget -ErrorAction SilentlyContinue | Out-Null
         foreach ($target in @(Get-IscsiTarget | Where-Object { -not $x.filter -or $_.NodeAddress -like ('*' + $x.filter + '*') })) {
             if ($x.pairs.Count -eq 0) { & $x.connect @{ target = $target.NodeAddress; initiator = ''; portal = ''; port = 0; multipath = $x.multipath }; continue }
-            foreach ($pair in $x.pairs) { & $x.connect @{ target = $target.NodeAddress; initiator = $pair.initiator; portal = $pair.portal; port = $pair.port; multipath = $x.multipath } }
+            foreach ($pair in $x.pairs) { & $x.connect @{ target = $target.NodeAddress; initiator = $pair.initiator; portal = $pair.portal; port = $pair.port; multipath = $x.multipath; perPortal = @($x.pairs | Where-Object { $_.portal -eq $pair.portal }).Count } }
         }
     } @{ filter = $filter; pairs = $pairs; multipath = $multipath; connect = $connect }
 }
@@ -437,7 +451,7 @@ function Get-PersistentLogins {
             if ($portalIPs.ContainsKey($number)) { $ips = @($portalIPs[$number]) }
             $portalAddress = [string]$login.TargetPortal.Address
             $initiator = [string]($ips | Select-Object -First 1)
-            [void]$list.Add(@{ target = [string]$login.TargetName; portal = $portalAddress; socket = [string]$login.TargetPortal.Port; initiators = $ips; initiator = $initiator; instance = [string]$login.InitiatorInstance; portNumber = $number; key = ([string]$login.TargetName + '|' + $portalAddress + '|' + $(if ($initiator) { $initiator } else { 'any' })) })
+            [void]$list.Add(@{ target = [string]$login.TargetName; portal = $portalAddress; socket = [string]$login.TargetPortal.Port; initiators = $ips; initiator = $initiator; instance = [string]$login.InitiatorInstance; portNumber = $number; key = ([string]$login.TargetName + '|' + $portalAddress + '|' + $(if ($initiator) { $initiator } else { 'port' + $number })) })
         }
         return @{ ok = $true; list = @($list); error = '' }
     } catch { $cimError = $_.Exception.Message }
@@ -453,17 +467,21 @@ function Get-PersistentLogins {
         elseif ($line -match '^\s*Port Number\s*:\s*(.+?)\s*$') { $current.portNumber = $Matches[1] }
     }
     if ($current) { [void]$list.Add($current) }
-    foreach ($item in $list) { $item.key = $item.target + '|' + $item.portal + '|any' }
+    foreach ($item in $list) { $item.key = $item.target + '|' + $item.portal + '|port' + $item.portNumber }
     return @{ ok = $true; list = @($list); error = '' }
 }
 # A persistent login covers a path when it is to the same target and portal
 # from the same initiator address, or names no initiator address (Windows
 # chooses one, so no second login is added for that portal).
-function Test-PersistentLogin { param($Logins, [string]$Target, [string]$Portal, [string]$Initiator)
-    foreach ($login in @($Logins.list)) {
-        if ($login.target -ne $Target -or $login.portal -ne $Portal) { continue }
+# When the initiator address of a login cannot be matched (its initiator port
+# lists no address this node reports), no login is added to a target portal
+# that already has as many logins as the plan has paths to it.
+function Test-PersistentLogin { param($Logins, [string]$Target, [string]$Portal, [string]$Initiator, [int]$PerPortal = 0)
+    $same = @($Logins.list | Where-Object { $_.target -eq $Target -and $_.portal -eq $Portal })
+    foreach ($login in $same) {
         if (@($login.initiators).Count -eq 0 -or @($login.initiators) -contains $Initiator) { return $true }
     }
+    if ($PerPortal -gt 0 -and $same.Count -ge $PerPortal) { return $true }
     return $false
 }
 function Show-MpioDisks {
