@@ -73,10 +73,53 @@ func TestGuestCaptureFromInventoryRefusesWithoutTools(t *testing.T) {
 	if _, err := vmGuestCaptureFromInventory(vm, time.Now()); err == nil || !strings.Contains(err.Error(), "VMware Tools") {
 		t.Fatalf("err = %v", err)
 	}
-	vm = guestTestVM()
 	vm.Source = vmSourceHyperV
-	if _, err := vmGuestCaptureFromInventory(vm, time.Now()); err == nil {
-		t.Fatal("a Hyper-V VM was recorded from vCenter")
+	if _, err := vmGuestCaptureFromInventory(vm, time.Now()); err == nil || !strings.Contains(err.Error(), "Hyper-V did not report") {
+		t.Fatalf("a Hyper-V VM with no guest data: err = %v", err)
+	}
+}
+
+// A Hyper-V VM's static settings come from what its integration services
+// report to the host, so a move from Hyper-V is no-touch too.
+func TestGuestCaptureFromAHyperVHostReport(t *testing.T) {
+	report := hypervNICReport{Name: "Network Adapter", MAC: "00155D0A0B0C", GuestKnown: true, DHCP: false,
+		Addresses: []string{"10.20.30.40", "fe80::1234", "2001:db8::40"}, Subnets: []string{"255.255.254.0", "/64", "/64"},
+		Gateways: []string{"10.20.30.1", "fe80::1"}, DNS: []string{"10.20.30.10", "10.20.30.11", "fec0:0:0:ffff::1"}}
+	nic := vmNIC{Label: "Network Adapter", MAC: hypervMAC(report.MAC), GuestKnown: true, Static: true, IPAddresses: hypervAddressList(report)}
+	hypervNoteGuestSettings(&nic, report)
+	if len(nic.StaticAddresses) != 1 || nic.StaticAddresses[0] != "10.20.30.40/23" {
+		t.Fatalf("static = %v (only the IPv4 address, with its mask)", nic.StaticAddresses)
+	}
+	if strings.Join(nic.Gateways, ",") != "10.20.30.1" || strings.Join(nic.DNSServers, ",") != "10.20.30.10,10.20.30.11" {
+		t.Fatalf("gateways %v dns %v", nic.Gateways, nic.DNSServers)
+	}
+	vm := vmMachine{Name: "HVAPP01", Source: vmSourceHyperV, GuestHostName: "hvapp01.example.com", NICs: []vmNIC{nic}}
+	capture, err := vmGuestCaptureFromInventory(vm, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if capture.Source != guestCaptureSourceHyperV || capture.State.Platform["Name"] != "Hyper-V" || guestCaptureFileFor(vm) != "Guest-Capture-HyperV.json" {
+		t.Fatalf("source %q platform %v file %s", capture.Source, capture.State.Platform, guestCaptureFileFor(vm))
+	}
+	adapter := capture.State.Adapters[0]
+	if !adapter.Static || adapter.MacAddress != "00-15-5D-0A-0B-0C" || len(adapter.Addresses) != 1 || adapter.Addresses[0].PrefixLength != 23 ||
+		len(adapter.Gateways) != 1 || len(adapter.DnsServers) != 2 {
+		t.Fatalf("adapter = %+v", adapter)
+	}
+	// DHCP adapters record nothing to put back.
+	dhcp := vmNIC{GuestKnown: true}
+	hypervNoteGuestSettings(&dhcp, hypervNICReport{MAC: "00155D000001", GuestKnown: true, DHCP: true, Addresses: []string{"10.0.0.5"}, Subnets: []string{"255.255.255.0"}, Gateways: []string{"10.0.0.1"}})
+	if !dhcp.DHCP || len(dhcp.StaticAddresses)+len(dhcp.Gateways) != 0 {
+		t.Fatalf("dhcp = %+v", dhcp)
+	}
+	// The fix-up plan leaves VMware Tools alone and names the old platform.
+	raw, err := guestAutoFixPlan(vm, guestAutoFixDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if !strings.Contains(text, `"tools":false`) || !strings.Contains(text, `"oldPlatform":"Hyper-V"`) || !strings.Contains(text, `"hostAdapter":"Network Adapter 1"`) {
+		t.Fatalf("plan = %s", text)
 	}
 }
 

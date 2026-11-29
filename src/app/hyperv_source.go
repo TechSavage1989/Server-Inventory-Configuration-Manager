@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -126,7 +127,11 @@ type hypervNICReport struct {
 	VLAN      int      `json:"vlan"`
 	Addresses []string `json:"addresses"`
 	// Subnets holds each address's mask (dotted for IPv4), in the same order.
-	Subnets    []string `json:"subnets,omitempty"`
+	Subnets []string `json:"subnets,omitempty"`
+	// Gateways and DNS lists the guest reports through Hyper-V's data
+	// exchange (Msvm_GuestNetworkAdapterConfiguration).
+	Gateways   []string `json:"gateways,omitempty"`
+	DNS        []string `json:"dns,omitempty"`
 	DHCP       bool     `json:"dhcp"`
 	GuestKnown bool     `json:"guestKnown"`
 }
@@ -392,6 +397,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 			}
 			entry := vmNIC{Label: adapter, AdapterType: kind, MAC: hypervMAC(nic.MAC), ManualMAC: nic.StaticMAC, Connected: nic.Connected && nic.Switch != "",
 				IPAddresses: hypervAddressList(nic), Static: nic.GuestKnown && !nic.DHCP, GuestKnown: nic.GuestKnown}
+			hypervNoteGuestSettings(&entry, nic)
 			if nic.Switch != "" {
 				network := addNetwork(nic.Switch, nic.VLAN)
 				entry.Network = network.Name
@@ -466,4 +472,39 @@ func hypervAddressList(nic hypervNICReport) []string {
 		out = append(out, ipCIDRText(address, mask))
 	}
 	return out
+}
+
+// hypervNoteGuestSettings fills what the guest reported about an adapter's
+// settings (2026-11-29, coordinator for the owner: no-touch moves carry the
+// IP settings of Hyper-V VMs too), so vmGuestCaptureFromInventory can record
+// them without running anything in the VM. Hyper-V does not say how an
+// address was set, so only IPv4 addresses of an adapter with DHCP off count
+// as static: an IPv6 address may come from router advertisements and is left
+// to the new adapter. Gateways and DNS servers are kept the same way.
+func hypervNoteGuestSettings(entry *vmNIC, nic hypervNICReport) {
+	if !nic.GuestKnown {
+		return
+	}
+	entry.MACInGuest = hypervMAC(nic.MAC)
+	entry.DHCP = nic.DHCP
+	if nic.DHCP {
+		return
+	}
+	for _, text := range hypervAddressList(nic) {
+		ip, _, err := net.ParseCIDR(text)
+		if err != nil || ip.To4() == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		entry.StaticAddresses = append(entry.StaticAddresses, text)
+	}
+	for _, hop := range nic.Gateways {
+		if ip := net.ParseIP(strings.TrimSpace(hop)); ip != nil && ip.To4() != nil && !ip.IsUnspecified() {
+			entry.Gateways = append(entry.Gateways, ip.String())
+		}
+	}
+	for _, server := range nic.DNS {
+		if ip := net.ParseIP(strings.TrimSpace(server)); ip != nil && ip.To4() != nil && !ip.IsUnspecified() {
+			entry.DNSServers = append(entry.DNSServers, ip.String())
+		}
+	}
 }

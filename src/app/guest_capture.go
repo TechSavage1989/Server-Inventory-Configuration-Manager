@@ -21,6 +21,21 @@ import (
 // holds services, disks and activation.
 const guestCaptureSourceVCenter = "vCenter"
 
+// guestCaptureSourceHyperV marks a capture built from what a Hyper-V host
+// reported about a VM (its guest data exchange), for a VM moved from
+// Hyper-V. It is handed to the guest like any other console recording.
+const guestCaptureSourceHyperV = "Hyper-V host"
+
+// guestCaptureFileFor names the console's file for a capture built from an
+// inventory, one per source so a VMware and a Hyper-V reading never replace
+// each other.
+func guestCaptureFileFor(vm vmMachine) string {
+	if vm.Source == vmSourceHyperV {
+		return "Guest-Capture-HyperV.json"
+	}
+	return "Guest-Capture-vCenter.json"
+}
+
 var guestTargetNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._()\-]{0,79}$`)
 
 type guestCaptureAddress struct {
@@ -99,11 +114,15 @@ func guestMACFromVMware(mac string) string {
 }
 
 // vmGuestCaptureFromInventory builds a capture for one VM from what VMware
-// Tools reported to vCenter. It fails when Tools reported no adapter
-// settings, so the operator knows to record them another way.
+// Tools reported to vCenter, or for a Hyper-V VM from what its integration
+// services reported to the host (hypervNoteGuestSettings). It fails when no
+// adapter settings were reported, so the operator knows to record them
+// another way.
 func vmGuestCaptureFromInventory(vm vmMachine, now time.Time) (*guestCapture, error) {
-	if vm.Source == vmSourceHyperV {
-		return nil, errors.New("this VM is on Hyper-V; record its settings with PowerShell Direct or inside the VM")
+	hyperV := vm.Source == vmSourceHyperV
+	source, platform, kind, from := guestCaptureSourceVCenter, "VMware", "VMware adapter", "vCenter (VMware Tools)"
+	if hyperV {
+		source, platform, kind, from = guestCaptureSourceHyperV, "Hyper-V", "Hyper-V adapter", "the Hyper-V host (integration services)"
 	}
 	computer := strings.ToUpper(strings.SplitN(strings.TrimSpace(vm.GuestHostName), ".", 2)[0])
 	domain := ""
@@ -111,10 +130,10 @@ func vmGuestCaptureFromInventory(vm vmMachine, now time.Time) (*guestCapture, er
 		domain = parts[1]
 	}
 	capture := &guestCapture{
-		Schema: 1, EngineVersion: 1, Source: guestCaptureSourceVCenter, CapturedAt: now.UTC().Format(time.RFC3339), VMName: vm.Name,
+		Schema: 1, EngineVersion: 1, Source: source, CapturedAt: now.UTC().Format(time.RFC3339), VMName: vm.Name,
 		State: guestCaptureState{
 			ComputerName: vmNonEmpty(computer, strings.ToUpper(vm.Name)), Domain: domain, OperatingSystem: vmNonEmpty(vm.GuestOSRunning, vm.GuestOS),
-			Platform: map[string]string{"Name": "VMware"}, SecureBoot: vm.SecureBoot, Tpm: vm.VTPM,
+			Platform: map[string]string{"Name": platform}, SecureBoot: vm.SecureBoot, Tpm: vm.VTPM,
 			BitLockerOn: []string{}, Adapters: []guestCaptureAdapter{}, PersistentRoutes: []any{}, Disks: []any{}, RunningAutoServices: []string{},
 		},
 		Findings: []guestCaptureFinding{}, TargetChecks: []any{},
@@ -138,7 +157,7 @@ func vmGuestCaptureFromInventory(vm vmMachine, now time.Time) (*guestCapture, er
 			continue
 		}
 		adapter := guestCaptureAdapter{
-			Name: vmNonEmpty(nic.Label, "Network adapter "+strconv.Itoa(index+1)), Description: vmNonEmpty(nic.AdapterType, "VMware adapter"),
+			Name: vmNonEmpty(nic.Label, "Network adapter "+strconv.Itoa(index+1)), Description: vmNonEmpty(nic.AdapterType, kind),
 			MacAddress: mac, Status: "Up", Dhcp: nic.DHCP, RegisterInDns: true,
 			Addresses: []guestCaptureAddress{}, Gateways: []guestCaptureGateway{}, DnsServers: []string{}, DnsSuffix: nic.DNSSuffix,
 		}
@@ -176,15 +195,18 @@ func vmGuestCaptureFromInventory(vm vmMachine, now time.Time) (*guestCapture, er
 		}
 		capture.State.Adapters = append(capture.State.Adapters, adapter)
 	}
+	if known == 0 && hyperV {
+		return nil, errors.New("Hyper-V did not report the network settings of " + vm.Name + " (the VM was off, or its Data Exchange integration service was not running, or the inventory was read before this version). Start the VM and read the Hyper-V host again, or record the settings with PowerShell Direct or inside the VM")
+	}
 	if known == 0 {
 		return nil, errors.New("VMware Tools did not report the network settings of " + vm.Name + " (Tools not running, or the inventory was read before this version). Start the VM with VMware Tools running and read vCenter again, or record the settings over the network or inside the VM")
 	}
 	if static > 0 {
-		capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "Recorded static IP settings for " + strconv.Itoa(static) + " adapter(s) from vCenter (VMware Tools). After cutover, use Put back IP settings on the new adapters."})
+		capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "Recorded static IP settings for " + strconv.Itoa(static) + " adapter(s) from " + from + ". After cutover, use Put back IP settings on the new adapters."})
 	} else {
-		capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "VMware Tools reports no static IP settings: every adapter uses DHCP, so nothing needs putting back."})
+		capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "No static IP settings were reported (" + from + "): every adapter uses DHCP, so nothing needs putting back."})
 	}
-	capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "Recorded from vCenter without signing in to the VM. Services, disks, BitLocker and activation are not in this recording; the fix-up reads them on the new VM."})
+	capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "info", Message: "Recorded from " + from + " without signing in to the VM. Services, disks, BitLocker and activation are not in this recording; the fix-up reads them on the new VM."})
 	if vm.VTPM {
 		capture.Findings = append(capture.Findings, guestCaptureFinding{Severity: "warning", Message: "The VM has a virtual TPM. If BitLocker is on inside it, save the recovery keys and suspend BitLocker before the cutover, or have the keys from Active Directory or Intune ready."})
 	}

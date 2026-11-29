@@ -56,6 +56,10 @@ type guestAutoFixOptions struct {
 	Tools    bool `json:"tools"`
 	Activate bool `json:"activate"`
 	Restart  bool `json:"restart"`
+	// OldPlatform names the platform the VM came from when it is not
+	// VMware ("Hyper-V"), so the engine removes that platform's hidden
+	// adapters.
+	OldPlatform string `json:"oldPlatform,omitempty"`
 }
 
 func guestAutoFixDefaults() guestAutoFixOptions {
@@ -75,6 +79,11 @@ type guestAutoFixAdapter struct {
 // Adapter N" (vmHyperVPlan.Script), so the Nth VMware adapter's guest MAC
 // belongs to "Network Adapter N".
 func guestAutoFixPlan(vm vmMachine, options guestAutoFixOptions) ([]byte, error) {
+	if vm.Source == vmSourceHyperV {
+		// Nothing of VMware's is in a VM that came from Hyper-V; its old
+		// adapters are hidden Hyper-V ones.
+		options.Tools, options.OldPlatform = false, "Hyper-V"
+	}
 	adapters := []guestAutoFixAdapter{}
 	for index, nic := range vm.NICs {
 		mac := guestMACFromVMware(vmNonEmpty(nic.MACInGuest, nic.MAC))
@@ -359,9 +368,16 @@ func (b *guestFixBoard) List() []guestFixStatus {
 func guestFixSummary(name, state string, report *guestAutoFixReport) string {
 	switch state {
 	case guestFixDone:
+		tools := report == nil || guestFixHasStep(report.Steps, "VMware Tools")
 		message := name + " is fixed up: IP settings, adapters, disks, VMware Tools and activation are done."
+		if !tools {
+			message = name + " is fixed up: IP settings, adapters, disks and activation are done."
+		}
 		if report != nil && guestFixActivationPending(report.Steps) {
 			message = name + " is fixed up: IP settings, adapters, disks and VMware Tools are done. Windows is not activated yet; see Activation."
+			if !tools {
+				message = name + " is fixed up: IP settings, adapters and disks are done. Windows is not activated yet; see Activation."
+			}
 		}
 		if report != nil && report.Restarting {
 			message += " Windows restarts in one minute to finish removing VMware Tools."
@@ -386,8 +402,6 @@ func guestFixSummary(name, state string, report *guestAutoFixReport) string {
 // and why not otherwise.
 func guestAutoFixWanted(vm vmMachine, started bool, user string) (bool, string) {
 	switch {
-	case vm.Source == vmSourceHyperV:
-		return false, "The VM came from Hyper-V, so its adapters keep their settings; use Prepare and fix up if anything needs changing."
 	case !started:
 		return false, "The new VM was left off, so it was not fixed up. Start it, then use Prepare and fix up."
 	case strings.TrimSpace(user) == "":
@@ -659,4 +673,14 @@ func guestFixStaticNotPutBack(vm vmMachine, report *guestAutoFixReport, state st
 		return guestFixWarning
 	}
 	return state
+}
+
+// guestFixHasStep says whether a fix-up's report holds a step of that name.
+func guestFixHasStep(steps []guestAutoFixStep, name string) bool {
+	for _, step := range steps {
+		if step.Step == name {
+			return true
+		}
+	}
+	return false
 }
