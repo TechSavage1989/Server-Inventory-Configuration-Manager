@@ -1993,6 +1993,18 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('HV2');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<30&&vmwareCalls(f,'hvbuild/testfix').length<2;i++){await f.page.waitForTimeout(100);}
   const applied=vmwareCalls(f,'hvbuild/testfix').at(-1).body;assert.equal(applied.hash,'h1');assert.equal(applied.confirm,'HV2');
+  // Install updates: the Fix asks for the package first, then previews the per-node step.
+  hb.checkFixes.updates={id:'updates',title:'Install updates on this node',kind:'step',step:'updates:%s'};hb.checks.runs.all.results.push(r({id:'updates',number:2,title:'Windows updates',target:'HV2',item:'Update level',node:'HV2',status:'warn',expected:'26100.2894',actual:'26100.2605',fixId:'updates'}));hb.serial++;
+  await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-checks="all"] [data-hb-fix="updates"]'));
+  const previews=vmwareCalls(f,'hvbuild/preview').length;
+  await f.page.locator('[data-hb-checks="all"] [data-hb-fix="updates"]').click();
+  assert.equal(vmwareCalls(f,'hvbuild/preview').length,previews,'nothing is previewed before the package is chosen');
+  assert.equal(await f.page.evaluate(()=>document.activeElement&&document.activeElement.id),'hbUpdatePackage','the package field is shown');
+  await f.page.locator('#hbUpdatePackage').fill('D:\\Updates\\windows-kb.msu');
+  await f.page.locator('[data-hb-checks="all"] [data-hb-fix="updates"]').click();
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/preview').at(-1).body.step!=='updates:HV2';i++){await f.page.waitForTimeout(100);}
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'updates:HV2');assert.equal(vmwareCalls(f,'hvbuild/save').at(-1).body.plan.settings.updatePackage,'D:\\Updates\\windows-kb.msu');
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
   // The live migration test: a running VM role, a plan node, preview, approve, and check 16's result.
   assert(await f.page.locator('#hbLmPreview').isDisabled()||!(hb.plan.cluster&&hb.plan.cluster.enabled),'no test before the cluster\'s VMs are known');
   hb.plan.cluster=Object.assign({},hb.plan.cluster,{enabled:true,name:'HVCL01'});hb.checks.clusterVMs=[{name:'APP01',type:'VirtualMachine',state:'Online',owner:'HV1'},{name:'OLD01',type:'VirtualMachine',state:'Offline',owner:'HV1'}];hb.serial++;

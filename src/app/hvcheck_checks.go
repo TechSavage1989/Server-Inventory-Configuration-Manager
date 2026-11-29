@@ -42,7 +42,7 @@ func init() {
 		{ID: hvFixTimeZone, Title: "Use this time zone and preview Host settings", Kind: "step", Step: "hostsettings"},
 		{ID: hvFixSVMCerts, Title: "Preview Copy Shielded VM local certificates", Kind: "step", Step: "svmcerts"},
 		{ID: hvFixRestart, Title: "Preview Restart nodes that need it", Kind: "step", Step: "restart"},
-		{ID: hvFixUpdates, Title: "What to do", Kind: "guidance"},
+		{ID: hvFixUpdates, Title: "Install updates on this node", Kind: "step", Step: "updates:%s"},
 		{ID: hvFixGuidance, Title: "What to do", Kind: "guidance"},
 	} {
 		hvRegisterCheckFix(fix)
@@ -282,7 +282,9 @@ func hvCheckUpdatesRun(in *hvCheckInput) []hvCheckResult {
 			// A different Windows version is check 1's Fail.
 			out = append(out, hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixGuidance, append(evidence, "This is another Windows version; see Computer identity.")...))
 		case id.UBR < best:
-			out = append(out, hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixUpdates, append(evidence, "Behind the most updated computer. Install the same cumulative update (Settings > Windows Update, or sconfig option 6), restart, then verify again. Validation warns about different update levels.")...))
+			r := hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixUpdates, append(evidence, "Behind the most updated computer. Install updates adds the same cumulative update from a package you choose in Host settings (Windows Update cannot install from a remote session), then restart and verify again. Validation warns about different update levels.")...)
+			r.Node = s.name
+			out = append(out, r)
 		default:
 			out = append(out, hvCheckR(target, "Update level", hvCheckPass, want, have, "", evidence...))
 		}

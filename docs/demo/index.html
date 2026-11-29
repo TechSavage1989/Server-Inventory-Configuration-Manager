@@ -3656,6 +3656,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     mg.appendChild(hbSelect(se,'numaSpanning','NUMA spanning',on,{id:'hbNumaSpanning',sug:{o:plan,k:'set:numaSpanning'}}));
     mg.appendChild(hbSelect(se,'powerPlan','Power plan',[['high','High performance'],['','Leave as it is']],{id:'hbPowerPlan',sug:{o:plan,k:'set:powerPlan'}}));
     var mac=hbInput(se,'macBase','MAC address range per host (optional)',{id:'hbMacBase',max:11,placeholder:'00-15-5D-0A'});mac.appendChild(el('div','hb-why hb-why-fixed','Four bytes: each host then hands out its own 256 addresses (01 for node 1, 02 for node 2), and VMs keep the ones they have. Left empty, hosts keep the range Hyper-V picked from their address, which hosts whose addresses end alike can share.'));mg.appendChild(mac);
+    var upd=hbInput(se,'updatePackage','Update package for Install updates (optional, .msu or .cab)',{id:'hbUpdatePackage',max:260,placeholder:'D:\\Updates\\windows-kb.msu'});mg.appendChild(upd);pathBrowse(upd.querySelector('input'),{kind:'file',filter:'update',title:'Choose the update package to install'});
     cs.appendChild(mg);
     // Hosts already running Hyper-V that take the settings too (none ticked).
     var members=ex?vmArr(ex.members).map(function(m){return m.name;}):[];plan.settingsHosts=vmArr(plan.settingsHosts);
@@ -3757,6 +3758,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var who=(pv.req&&pv.req.node)||r.node||r.target||'';var send={};Object.keys(body).forEach(function(k){send[k]=body[k];});send.hash=pv.hash;
       openMigrateDialog({title:f.title,understand:'I understand these changes are made on '+who+' now',path:f.endpoint,field:'confirm',body:send,expected:who,label:'Type the name to approve',button:'Apply',paragraphs:['These changes are made, in this order, and nothing else.'],list:vmArr(pv.steps).map(function(x){return typeof x==='string'?x:(x.text||x.title||JSON.stringify(x));})});});return;}
     var step=String(f.step||'').replace('%s',r.node||'');if(!step||step.slice(-1)===':'){notice('This fix needs a node.',true);return;}
+    if(r.fixId==='updates'&&hbPlan&&!(hbPlan.settings&&hbPlan.settings.updatePackage)){var up=byId('hbUpdatePackage');notice('Choose the update package in Host settings first: Windows Update cannot install from a remote session, so the node installs the file you downloaded.',true);if(up){up.focus();if(up.scrollIntoView){up.scrollIntoView({block:'center'});}}return;}
     if(r.fixId==='timezone'&&hbPlan){hbPlan.settings=hbPlan.settings||{};hbPlan.settings.timeZone=r.expected;hbDirty=true;}
     hbOpenSteps[step]=true;hbPreview(step);var row=document.querySelector('[data-hb-step="'+step+'"]');if(row&&row.scrollIntoView){row.scrollIntoView({block:'nearest'});}}
   function hbChecksTable(results,s,key){

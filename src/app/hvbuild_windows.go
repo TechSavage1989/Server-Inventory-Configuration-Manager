@@ -1534,7 +1534,23 @@ func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, 
 				runKeys = map[string]string{"certKey": keys.cert}
 			}
 		}
-		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
+		// Install updates: the package is copied to the node for the run
+		// only and the copy deleted afterwards.
+		var err error
+		cleanup := func() {}
+		if apply && hvBuildUpdatesNode(step.ID) != "" {
+			a.mu.Lock()
+			pkg := ""
+			if a.hvBuild.plan != nil {
+				pkg = a.hvBuild.plan.Settings.UpdatePackage
+			}
+			a.mu.Unlock()
+			cleanup, err = hvBuildCopyUpdate(computer, pkg, runUser, runPassword)
+		}
+		if err == nil {
+			err = a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
+		}
+		cleanup()
 		if err != nil {
 			runErr = err
 			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
@@ -1929,4 +1945,48 @@ func (a *application) handleHVBuildLayout(response http.ResponseWriter, request 
 		return
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "plan": plan, "layout": layout})
+}
+
+// hvBuildCopyUpdate copies the update package to the node's own folder
+// (through its administrative share, or directly on this computer) and
+// returns the function that deletes that copy.
+func hvBuildCopyUpdate(computer, pkg, user, password string) (func(), error) {
+	if err := hvBuildCheckUpdatePackage(pkg); err != nil || strings.TrimSpace(pkg) == "" {
+		return func() {}, errors.New("choose the update package in Host settings first")
+	}
+	source, err := os.Open(pkg)
+	if err != nil {
+		return func() {}, fmt.Errorf("the update package could not be opened on this computer: %v", err)
+	}
+	defer source.Close()
+	folder := hvBuildUpdatesFolder
+	disconnect := func() {}
+	if !hvBuildLocalNode(computer) {
+		disconnect, err = replConnectIPC(computer, user, password)
+		if err != nil {
+			return func() {}, err
+		}
+		folder = `\\` + computer + `\C$` + strings.TrimPrefix(hvBuildUpdatesFolder, "C:")
+	}
+	target := filepath.Join(folder, hvBuildUpdatePackageName(pkg))
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		disconnect()
+		return func() {}, fmt.Errorf("could not make %s: %v", folder, err)
+	}
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err == nil {
+		_, err = io.Copy(file, source)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	remove := func() {
+		_ = os.Remove(target)
+		disconnect()
+	}
+	if err != nil {
+		remove()
+		return func() {}, fmt.Errorf("could not copy the update package to %s: %v", computer, err)
+	}
+	return remove, nil
 }
