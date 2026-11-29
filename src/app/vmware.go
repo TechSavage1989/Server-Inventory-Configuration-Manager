@@ -30,21 +30,12 @@ const (
 )
 
 type vmwareRuntime struct {
-	action          string
-	status          string
-	message         string
-	server          string
-	account         string
-	password        string
-	thumbprint      string
-	certificate     *vmCertificateError
-	inventory       *vmInventory
-	inventorySerial uint64
-	outputFolder    string
-	reportPath      string
-	runbookPath     string
-	planCSVPath     string
-	plan            *vmPlan
+	action  string
+	status  string
+	message string
+	// vmConnFields holds the Discovery connection being reviewed and
+	// the one of the other kind waiting beside it (rule 91, vmconn.go).
+	vmConnFields
 	guestResult     json.RawMessage
 	guestSerial     uint64
 	guestMessage    string
@@ -74,12 +65,15 @@ type vmwareRuntime struct {
 }
 
 type vmwareStateResponse struct {
-	Running         bool                `json:"running"`
-	Action          string              `json:"action"`
-	Status          string              `json:"status"`
-	Message         string              `json:"message"`
-	Server          string              `json:"server"`
-	Account         string              `json:"account"`
+	Running bool   `json:"running"`
+	Action  string `json:"action"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+	Server  string `json:"server"`
+	Account string `json:"account"`
+	// Connections are the open Discovery connections, the one shown
+	// first (rule 91; no password).
+	Connections     []vmConnectionState `json:"connections"`
 	Certificate     *vmCertificateError `json:"certificate"`
 	Summary         *vmInventorySummary `json:"summary"`
 	InventorySerial uint64              `json:"inventorySerial"`
@@ -284,7 +278,7 @@ func (a *application) vmwareSnapshotLocked() vmwareStateResponse {
 	}
 	response := vmwareStateResponse{
 		Running: a.vmware.action != "", Action: a.vmware.action, Status: status, Message: a.vmware.message,
-		Server: a.vmware.server, Account: a.vmware.account, Certificate: a.vmware.certificate,
+		Server: a.vmware.server, Account: a.vmware.account, Connections: a.vmware.connections(), Certificate: a.vmware.certificate,
 		InventorySerial: a.vmware.inventorySerial, OutputFolder: a.vmware.outputFolder, ReportPath: a.vmware.reportPath,
 		RunbookPath: a.vmware.runbookPath, RunbookDocxPath: vmRunbookDocxFor(a.vmware.runbookPath), DiscoveryPath: vmDiscoveryReportFor(a.vmware.reportPath), ReportDocxPath: vmReportBeside(a.vmware.reportPath, vmReportDocx), ReportPDFPath: vmReportBeside(a.vmware.reportPath, vmReportPDF), PlanCSVPath: a.vmware.planCSVPath,
 		GuestSerial: a.vmware.guestSerial, GuestMessage: a.vmware.guestMessage, GuestError: a.vmware.guestError, GuestWorkPath: a.guestWorkPath(), GuestTarget: a.guestTargetStateLocked(), GuestAuto: a.guestAutoStateLocked(), Fixups: a.fixups.List(), Preflight: a.preflightStateLocked(), Rollback: a.rbStateLocked(),
@@ -497,11 +491,14 @@ func (a *application) vmwareOutputRoot() string {
 // (vmDiscoveryFolder): the folder already open for that server, else
 // <output folder>\<prefix>_<server>.
 func (a *application) vmwareDiscoveryFolderLocked(root, prefix, server string) string {
-	current := ""
+	current, folder := "", a.vmware.outputFolder
 	if a.vmware.inventory != nil {
 		current = a.vmware.inventory.Server
 	}
-	return vmDiscoveryFolder(root, prefix+"_"+safeName(server), server, current, a.vmware.outputFolder)
+	if w := a.vmware.waiting(); w != nil && w.inventory != nil && strings.EqualFold(w.inventory.Server, server) {
+		current, folder = w.inventory.Server, w.outputFolder
+	}
+	return vmDiscoveryFolder(root, prefix+"_"+safeName(server), server, current, folder)
 }
 
 // writeDiscoveryOutputs writes an inventory's reports into its one folder,
@@ -638,8 +635,8 @@ func (a *application) handleVMwareConnect(response http.ResponseWriter, request 
 	trusted := a.discoveryLastStore().Trusted(endpoint.Host)
 	a.mu.Lock()
 	sessionUser, sessionPassword, sessionThumbprint := "", "", ""
-	if strings.EqualFold(a.vmware.server, endpoint.Host) {
-		sessionUser, sessionPassword, sessionThumbprint = a.vmware.account, a.vmware.password, a.vmware.thumbprint
+	if session, ok := a.vmware.vsphereConn(); ok && strings.EqualFold(session.server, endpoint.Host) {
+		sessionUser, sessionPassword, sessionThumbprint = session.account, session.password, session.thumbprint
 	}
 	a.mu.Unlock()
 	fromRemembered := input.Password == "" && !(sessionPassword != "" && strings.EqualFold(sessionUser, user))
@@ -672,8 +669,9 @@ func (a *application) handleVMwareConnect(response http.ResponseWriter, request 
 func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thumbprint string, auto bool) (int, string) {
 	// Reading the server already open refreshes its session; reading
 	// another one replaces it, which waits while a migration plan copies.
+	// A Hyper-V host open beside it stays open (rule 91).
 	if status, message := a.startVMwareActionWith("connect", func() string {
-		if strings.EqualFold(a.vmware.server, endpoint.Host) && (a.vmware.inventory == nil || !strings.EqualFold(a.vmware.inventory.ServerType, hypervServerType)) {
+		if session, ok := a.vmware.vsphereConn(); !ok || strings.EqualFold(session.server, endpoint.Host) {
 			return ""
 		}
 		return a.vmSessionSwitchRefusalLocked("Reading " + endpoint.Host)
@@ -682,7 +680,15 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
-	same := strings.EqualFold(a.vmware.server, endpoint.Host)
+	// A sign-in the application makes by itself while the operator reviews
+	// a Hyper-V host reads into the waiting place and leaves the page as it
+	// is. Otherwise the vSphere connection becomes the one reviewed: the
+	// waiting one is brought forward, or the Hyper-V host moves aside.
+	intoWaiting := auto && a.vmware.activeConn().kind() == vmConnKindHyperV
+	if !intoWaiting {
+		a.vmware.bringForward(vmConnKindVSphere)
+	}
+	same := intoWaiting || strings.EqualFold(a.vmware.server, endpoint.Host)
 	if !same {
 		a.vmware.inventory, a.vmware.plan, a.vmware.reportPath, a.vmware.outputFolder, a.vmware.runbookPath, a.vmware.planCSVPath = nil, nil, "", "", "", ""
 		a.vmware.thumbprint = ""
@@ -707,8 +713,13 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 		if err != nil {
 			var certificate *vmCertificateError
 			a.mu.Lock()
-			if errors.As(err, &certificate) {
-				a.vmware.certificate = certificate
+			if !intoWaiting {
+				// A first sign-in that fails shows the Hyper-V host that
+				// moved aside for it again (the certificate question stays).
+				a.vmware.restoreWaitingIfEmpty()
+				if errors.As(err, &certificate) {
+					a.vmware.certificate = certificate
+				}
 			}
 			canceled := a.vmware.cancelRequested
 			a.mu.Unlock()
@@ -748,23 +759,40 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 		}
 		plan := a.loadVMwarePlan(inventory)
 		a.mu.Lock()
-		a.vmware.server, a.vmware.account, a.vmware.password = endpoint.Host, user, signIn
-		a.vmware.inventory = inventory
-		a.vmware.inventorySerial++
-		a.vmware.plan = &plan
-		a.vmware.thumbprint = thumbprint
-		a.vmware.runbookPath, a.vmware.planCSVPath = "", ""
+		kept := ""
 		if writeErr == nil {
-			a.vmware.outputFolder, a.vmware.reportPath = folder, report
-		} else {
-			a.vmware.outputFolder, a.vmware.reportPath = "", ""
+			kept = folder
 		}
-		kept := a.vmware.outputFolder
+		placedWaiting := intoWaiting && a.vmware.activeConn().kind() == vmConnKindHyperV
+		if placedWaiting {
+			// The Hyper-V host stays the one reviewed; vSphere waits beside
+			// it with its sign-in, so plans carry on (rule 91).
+			a.vmware.other = &vmConnection{server: endpoint.Host, account: user, password: signIn, thumbprint: thumbprint, inventory: inventory, plan: &plan, outputFolder: kept, reportPath: report}
+			if writeErr != nil {
+				a.vmware.other.reportPath = ""
+			}
+			// The tree shows the waiting connection: let the page redraw.
+			a.vmware.inventorySerial++
+		} else {
+			a.vmware.server, a.vmware.account, a.vmware.password = endpoint.Host, user, signIn
+			a.vmware.inventory = inventory
+			a.vmware.inventorySerial++
+			a.vmware.plan = &plan
+			a.vmware.thumbprint = thumbprint
+			a.vmware.runbookPath, a.vmware.planCSVPath = "", ""
+			if writeErr == nil {
+				a.vmware.outputFolder, a.vmware.reportPath = folder, report
+			} else {
+				a.vmware.outputFolder, a.vmware.reportPath = "", ""
+			}
+		}
 		a.mu.Unlock()
 		// The next start opens this inventory again, fills the server and
 		// user, and trusts the same certificate (never a password here).
 		last := a.discoveryLastStore()
-		if err := last.Note(endpoint.Host, user, kept, false, time.Now()); err != nil {
+		if placedWaiting {
+			// The order stays: the Hyper-V host opens first next time.
+		} else if err := last.Note(endpoint.Host, user, kept, false, time.Now()); err != nil {
 			a.vmwareLog("The last server could not be saved for the next start: %s", err.Error())
 		}
 		if thumbprint != "" {
@@ -829,7 +857,14 @@ func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, re
 	}
 	a.applySavedPreflight(inventory)
 	plan := a.loadVMwarePlan(inventory)
+	kind := vmConnKindVSphere
+	if strings.EqualFold(inventory.ServerType, hypervServerType) {
+		kind = vmConnKindHyperV
+	}
 	a.mu.Lock()
+	// A saved inventory replaces the connection of its own kind; the other
+	// kind stays open beside it (rule 91).
+	a.vmware.bringForward(kind)
 	a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint, a.vmware.certificate = inventory.Server, "", "", "", nil
 	a.vmware.inventory = inventory
 	a.vmware.inventorySerial++
@@ -996,17 +1031,54 @@ func (a *application) handleVMwareReset(response http.ResponseWriter, request *h
 	}
 	logs, next, guest, guestSerial, guestMessage, compare, compareSerial, compareFolder := a.vmware.logs, a.vmware.nextLog, a.vmware.guestResult, a.vmware.guestSerial, a.vmware.guestMessage, a.vmware.compare, a.vmware.compareSerial, a.vmware.compareFolder
 	serial := a.vmware.inventorySerial + 1
-	forgotten := a.vmware.server
-	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, inventorySerial: serial}
+	forgotten := vmConnServer(a.vmware.activeConn())
+	// Forget forgets the connection being reviewed; the one waiting beside
+	// it, if any, is shown instead (rule 91). Logs and results stay.
+	conns := a.vmware.vmConnFields
+	conns.forgetActive()
+	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, vmConnFields: conns}
+	if a.vmware.inventorySerial < serial {
+		a.vmware.inventorySerial = serial
+	}
+	if a.vmware.inventory != nil {
+		a.vmware.status = "connected"
+	}
 	// Forget also drops what the next start would open and the trust in
 	// this server's certificate. A remembered password is removed in
 	// Help > Settings, which lists it.
-	last := a.discoveryLastStore()
-	_ = last.Forget(forgotten)
-	if forgotten != "" {
-		_ = last.Forget("")
-	}
+	_ = a.discoveryLastStore().Forget(forgotten)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+}
+
+// handleVMwareSwitch shows the other open Discovery connection (rule 91):
+// the vCenter or ESXi connection and the Hyper-V host swap places without a
+// new read, and every sign-in stays held. Migration plans find their
+// inventory and sign-in in either place, so this runs beside a plan copy;
+// it waits only for a VMware step, which works on the connection shown.
+func (a *application) handleVMwareSwitch(response http.ResponseWriter, request *http.Request) {
+	if !a.requireAuthorization(response, request) {
+		return
+	}
+	var input struct {
+		Server string `json:"server"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vmware.action != "" {
+		writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": "Wait for the current step (" + vmActionName(a.vmware.action) + ") to finish: it works on the inventory shown."})
+		return
+	}
+	if !a.vmware.switchTo(strings.TrimSpace(input.Server)) {
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": strings.TrimSpace(input.Server) + " is not open in Discovery. Read it first."})
+		return
+	}
+	a.vmware.status = "connected"
+	a.vmware.message = "Showing " + vmConnServer(a.vmware.activeConn()) + "."
+	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "serial": a.vmware.inventorySerial})
 }
 
 // ---- Guest pre-flight and fix-up -----------------------------------------
@@ -1869,4 +1941,21 @@ func (a *application) reopenLastDiscovery() {
 	a.vmware.message = fmt.Sprintf("Opened the inventory of %s read on %s, the one open when the application last ran.", inventory.Server, inventory.CollectedAt.Local().Format("2006-01-02 15:04"))
 	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
 	a.mu.Unlock()
+	// The connection of the other kind that was open beside it waits
+	// beside it again (rule 91).
+	if also := last.Also; also != nil && also.Folder != "" && also.HyperV != last.HyperV {
+		other, err := readVMwareInventoryFolder(also.Folder)
+		if err != nil || !strings.EqualFold(other.Server, also.Server) || strings.EqualFold(other.ServerType, hypervServerType) != also.HyperV {
+			return
+		}
+		a.applySavedPreflight(other)
+		otherPlan := a.loadVMwarePlan(other)
+		a.mu.Lock()
+		if a.vmware.other == nil && a.vmware.inventory == inventory {
+			a.vmware.other = &vmConnection{server: other.Server, inventory: other, plan: &otherPlan, outputFolder: filepath.Clean(also.Folder),
+				reportPath: existingFile(filepath.Join(also.Folder, vmReadinessReport)), runbookPath: existingFile(filepath.Join(also.Folder, vmRunbookReport)), planCSVPath: existingFile(filepath.Join(also.Folder, vmPlanCSV))}
+			a.vmware.inventorySerial++
+		}
+		a.mu.Unlock()
+	}
 }

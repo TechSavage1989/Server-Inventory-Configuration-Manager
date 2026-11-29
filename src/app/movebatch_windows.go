@@ -100,11 +100,11 @@ func (a *application) mbReady(plan *mbPlan) string {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	inventory := a.vmware.inventory
-	if inventory == nil || !strings.EqualFold(inventory.Server, plan.Server) {
+	inventory := a.vmware.inventoryFor(plan.Server)
+	if inventory == nil {
 		return "Read the inventory of " + plan.Server + " in Discovery (VMware and Hyper-V) to let this plan copy." + a.vcRememberHint(plan.Server)
 	}
-	if !strings.EqualFold(inventory.ServerType, hypervServerType) && (a.vmware.password == "" || !strings.EqualFold(a.vmware.server, plan.Server)) {
+	if _, signedIn := a.vmware.vsphereSignIn(plan.Server); !strings.EqualFold(inventory.ServerType, hypervServerType) && !signedIn {
 		return "Sign in to " + plan.Server + " in Discovery again: the password is kept only while the application runs." + a.vcRememberHint(plan.Server)
 	}
 	if a.installing || a.closing {
@@ -120,8 +120,8 @@ func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine,
 	a := t.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	inventory := a.vmware.inventory
-	if inventory == nil || !strings.EqualFold(inventory.Server, plan.Server) {
+	inventory := a.vmware.inventoryFor(plan.Server)
+	if inventory == nil {
 		return nil, vmMachine{}, errors.New("the inventory of " + plan.Server + " is not open")
 	}
 	for _, m := range inventory.VMs {
@@ -204,24 +204,18 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	}
 	vm.CopyFolder = folder
 	a.mu.Lock()
-	server, user, password, thumbprint := a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
+	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	board, prefix := a.moveProgress(m, folder)
-	result, err := a.runMoveRound(ctx, inventory, m, vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
+	result, err := a.runMoveRound(ctx, inventory, m, connect,
 		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: plan.Settings.Quiesce, Cutover: cutover, EjectMedia: plan.Settings.EjectMedia,
 			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle,
 			Progress: func(disk string, p vmCopyProgress) { board(disk, p); progress(disk, p) }}, log)
 	a.copyTransfers().EndRunning(prefix, err, errors.Is(err, context.Canceled), err == nil && cutover)
 	if result != nil && result.ShutDown {
 		a.mu.Lock()
-		if a.vmware.inventory != nil {
-			for index := range a.vmware.inventory.VMs {
-				if a.vmware.inventory.VMs[index].ID == m.ID {
-					a.vmware.inventory.VMs[index].PowerState, a.vmware.inventory.VMs[index].ToolsRunning = "poweredOff", false
-				}
-			}
-			a.vmware.inventorySerial++
-		}
+		a.vmware.markVMPoweredOff(m.ID)
+		a.vmware.inventorySerial++
 		a.mu.Unlock()
 	}
 	return result, err
@@ -237,8 +231,9 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 		return t.remoteCreate(ctx, plan, vm, inventory, m, result, log)
 	}
 	a.mu.Lock()
-	switches, networks := vmMoveNetworkMap(inventory, a.vmware.plan)
-	server, user, password, thumbprint := a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
+	switches, networks := vmMoveNetworkMap(inventory, a.vmware.planFor(plan.Server))
+	signIn := a.vmware.connectFor(plan.Server)
+	server, user, password, thumbprint := signIn.Server, signIn.User, signIn.Password, signIn.Thumbprint
 	a.mu.Unlock()
 	switches, switchNotes := vmAutoSwitches(switches, m, vmHostSwitches())
 	for _, note := range switchNotes {
@@ -363,7 +358,8 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		waves := map[string]int{}
 		if inventory != nil {
 			info["server"], info["serverType"] = inventory.Server, inventory.ServerType
-			info["live"] = strings.EqualFold(inventory.ServerType, hypervServerType) || (a.vmware.password != "" && strings.EqualFold(a.vmware.server, inventory.Server))
+			_, signedIn := a.vmware.vsphereSignIn(inventory.Server)
+			info["live"] = strings.EqualFold(inventory.ServerType, hypervServerType) || signedIn
 			if a.vmware.plan != nil {
 				for _, p := range a.vmware.plan.VMs {
 					waves[p.ID] = p.Wave

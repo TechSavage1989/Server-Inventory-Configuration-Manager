@@ -95,11 +95,11 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 	}
 	a.mu.Lock()
 	runner := a.plans.runner
-	busy := a.vmware.action != "" || a.vmware.password != ""
-	open := ""
-	if a.vmware.inventory != nil {
-		open = a.vmware.inventory.Server
-	}
+	// Only the vSphere connection counts: a Hyper-V host open beside it
+	// (rule 91) stays open and the sign-in reads into the waiting place.
+	vsphere, _ := a.vmware.vsphereConn()
+	busy := a.vmware.action != "" || vsphere.password != ""
+	open := vmConnServer(vsphere)
 	a.mu.Unlock()
 	if runner == nil || busy {
 		return
@@ -153,6 +153,9 @@ func (a *application) vcRememberHint(server string) string {
 func (a *application) discoveryLastServer() (server, user string) {
 	if last := a.discoveryLastStore().Last(); last.Server != "" {
 		if last.HyperV {
+			if last.Also != nil && !last.Also.HyperV {
+				return last.Also.Server, last.Also.User
+			}
 			return "", ""
 		}
 		return last.Server, last.User

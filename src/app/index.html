@@ -601,6 +601,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-inv-twisty.leaf:before{display:none}.vm-inv-twisty:hover{background:#d3deee}
 .vm-inv-item[aria-expanded=true]>.vm-inv-row>.vm-inv-twisty:before{transform:rotate(90deg)}
 .vm-inv-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vm-inv-conn{margin-top:calc(6*var(--sp));padding-top:calc(4*var(--sp));border-top:1px solid #e3e9f0}
 .vm-inv-count{margin-left:auto;padding-left:calc(6*var(--sp));font-size:max(10.5px,calc(11*var(--fz)));font-weight:400;color:#6b7c91}
 .vm-inv-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-left:calc(6*var(--sp));background:#94a3b8}.vm-inv-count+.vm-inv-dot{margin-left:calc(4*var(--sp))}.vm-inv-label+.vm-inv-dot{margin-left:auto}
 .vm-inv-dot.ready{background:#1f9d55}.vm-inv-dot.review{background:#d9a33b}.vm-inv-dot.blocked{background:#d14343}.vm-inv-dot.skip{background:#94a3b8}
@@ -6163,6 +6164,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var t=byId('vmReadBarToggle');t.textContent=vmReadOpen?'Hide':'Change or read again';t.setAttribute('aria-expanded',open?'true':'false');
     if(inv){var hv=inv.serverType==='Hyper-V host',s=v.summary||{},when=s.collectedAt||inv.collectedAt;
       var txt=(hv?'Hyper-V host ':'')+inv.server+(v.account&&!hv?' as '+v.account:'')+(when?', read '+vmWhen(when):'')+'. Reports are saved in '+(byId('vmOutputRoot').value||'the output folder')+'.';
+      var also=vmArr(v.connections).filter(function(c){return !c.active&&c.server;}).map(function(c){return c.server+' ('+vmConnKindText(c)+(c.kind==='vsphere'&&c.signedIn?', signed in':'')+')';});
+      if(also.length){txt+=' Also open: '+also.join(', ')+'.';}
       byId('vmReadBarText').textContent=txt;}
   }
   function syncVmButtons(){
@@ -7146,11 +7149,31 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         if(limit<kids.length){var more=el('li','vm-inv-more'),b=el('button','vm-link','Show all '+formatCount(kids.length));b.type='button';b.addEventListener('click',function(e){e.stopPropagation();vmInvShowAll[n.id]=true;renderVmInvTree();});more.appendChild(b);ul.appendChild(more);}
       }
     }
-    var frag=document.createDocumentFragment();draw(frag,root,1);tree.appendChild(frag);
+    var frag=document.createDocumentFragment();draw(frag,root,1);
+    // The other open connection (a vCenter or ESXi beside a Hyper-V host,
+    // rule 91) sits beside the root; opening it shows it without a read.
+    vmArr((vmwareState()||{}).connections).forEach(function(c){
+      if(c.active||!c.server||query&&c.server.toLowerCase().indexOf(query)<0){return;}drawn++;
+      var li=el('li','vm-inv-item vm-inv-conn'),row=el('div','vm-inv-row');li.setAttribute('role','treeitem');li.setAttribute('aria-level','1');li.setAttribute('aria-selected','false');li.setAttribute('data-inv-id','conn:'+c.server);li.tabIndex=-1;
+      row.style.paddingLeft='4px';row.title='Show '+c.server+': already read, so nothing is read again'+(c.kind==='vsphere'&&c.signedIn?' and the sign-in stays held':'');
+      var tw=el('span','vm-inv-twisty');tw.setAttribute('aria-hidden','true');row.appendChild(tw);row.appendChild(vmIcon('root'));row.appendChild(el('span','vm-inv-label',c.server));
+      row.appendChild(el('span','vm-inv-count',vmConnKindText(c)));li.appendChild(row);li._conn=c;frag.appendChild(li);});
+    tree.appendChild(frag);
     if(query&&drawn===0){tree.appendChild(el('li','vm-inv-more','Nothing matches.'));}
     if(hidden){note.textContent='Showing the first '+formatCount(vmInvLimit)+' items. Type more of a name to narrow the tree.';}
     var focus=focusId&&vmInvItemById(focusId)||tree.querySelector('li[aria-selected="true"]')||tree.querySelector('li.vm-inv-item');
     if(focus){focus.tabIndex=0;}
+  }
+  // What kind of connection it is, for the tree and the read bar.
+  function vmConnKindText(c){return c.kind==='hyperv'?'Hyper-V':(c.serverType||'').indexOf('ESX')>=0?'ESXi':c.kind==='vsphere'?'vCenter':'';}
+  // Shows the other open connection. Nothing is read: both stay open.
+  var vmSwitching=false;
+  function vmSwitchConn(server){
+    if(vmSwitching){return;}vmSwitching=true;
+    request('POST','/api/vmware/switch',{server:server},function(err,data){vmSwitching=false;
+      if(err){notice(err,true);return;}
+      var v=vmwareState();if(v&&data&&data.serial){v.inventorySerial=data.serial;vmArr(v.connections).forEach(function(c){c.active=c.server===server;});}
+      loadVmInventory((data&&data.serial)||0);});
   }
   // Ids hold the datacenter and name joined by a NUL, which CSS selectors cannot match.
   function vmInvItemById(id){var list=byId('vmInvTree').querySelectorAll('li.vm-inv-item');for(var i=0;i<list.length;i++){if(list[i].getAttribute('data-inv-id')===id){return list[i];}}return null;}
@@ -7171,8 +7194,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(li){Array.prototype.forEach.call(tree.querySelectorAll('li[tabindex="0"]'),function(x){x.tabIndex=-1;});li.tabIndex=0;var row=li.firstChild,box=tree.getBoundingClientRect(),r=row.getBoundingClientRect();if(r.top<box.top||r.bottom>box.bottom){tree.scrollTop+=r.top-box.top-box.height/3;}}
   }
   function vmInvSetView(view){vmInvView=view;byId('vmInvTree').removeAttribute('data-focus');renderVmInvTree();var li=vmInvMarkSelected();if(!li){var first=byId('vmInvTree').querySelector('li.vm-inv-item');if(first){first.tabIndex=0;}}}
-  function vmInvToggle(li,open){var n=li._node;if(!n||!n.children.length){return;}vmInvOpen[n.id]=open===undefined?!vmInvOpen[n.id]:open;byId('vmInvTree').setAttribute('data-focus',n.id);renderVmInvTree();var again=vmInvItemById(n.id);if(again){again.focus();}}
+  function vmInvToggle(li,open){if(li._conn){return;}var n=li._node;if(!n||!n.children.length){return;}vmInvOpen[n.id]=open===undefined?!vmInvOpen[n.id]:open;byId('vmInvTree').setAttribute('data-focus',n.id);renderVmInvTree();var again=vmInvItemById(n.id);if(again){again.focus();}}
   function vmInvSelect(li,focus){
+    if(li._conn){Array.prototype.forEach.call(byId('vmInvTree').querySelectorAll('li[tabindex="0"]'),function(x){x.tabIndex=-1;});li.tabIndex=0;if(focus){li.focus();}return;}
     var n=li._node;if(!n){return;}
     Array.prototype.forEach.call(byId('vmInvTree').querySelectorAll('li[tabindex="0"]'),function(x){x.tabIndex=-1;});li.tabIndex=0;byId('vmInvTree').setAttribute('data-focus',n.id);
     if(focus){li.focus();}
@@ -7199,6 +7223,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(e.key==='End'){go(items[items.length-1]);}
     else if(e.key==='ArrowRight'){e.preventDefault();if(n&&n.children.length&&!open){vmInvToggle(li,true);}else if(open){go(items[i+1]);}}
     else if(e.key==='ArrowLeft'){e.preventDefault();if(open){vmInvToggle(li,false);}else{var up=li.parentNode&&li.parentNode.closest('li.vm-inv-item');if(up){go(up);}}}
+    else if((e.key==='Enter'||e.key===' ')&&li._conn){e.preventDefault();vmSwitchConn(li._conn.server);}
     else if(e.key==='Enter'){e.preventDefault();vmInvSelect(li,true);byId('vmDrawerTitle').focus();}
     else if(e.key===' '){e.preventDefault();vmInvSelect(li,true);}
   }
@@ -8542,7 +8567,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   });
   byId('vmInvSearch').addEventListener('input',function(){byId('vmInvTree').removeAttribute('data-focus');renderVmInvTree();});
   byId('vmInvSearch').addEventListener('keydown',function(e){if(e.key==='ArrowDown'){var first=byId('vmInvTree').querySelector('li.vm-inv-item');if(first){e.preventDefault();first.focus();}}});
-  byId('vmInvTree').addEventListener('click',function(e){var li=e.target.closest('li.vm-inv-item');if(!li){return;}if(e.target.closest('.vm-inv-twisty')){vmInvToggle(li);return;}vmInvSelect(li,true);});
+  byId('vmInvTree').addEventListener('click',function(e){var li=e.target.closest('li.vm-inv-item');if(!li){return;}if(li._conn){vmSwitchConn(li._conn.server);return;}if(e.target.closest('.vm-inv-twisty')){vmInvToggle(li);return;}vmInvSelect(li,true);});
   byId('vmInvTree').addEventListener('dblclick',function(e){var li=e.target.closest('li.vm-inv-item');if(li&&!e.target.closest('.vm-inv-twisty')){vmInvToggle(li);}});
   byId('vmInvTree').addEventListener('keydown',vmInvKeydown);
   byId('vmOpenReport').addEventListener('click',function(){openKind('vmwarereport');});

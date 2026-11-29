@@ -67,11 +67,13 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Type the password for " + user + ", or choose your current sign-in."})
 		return
 	}
-	// Reading the Hyper-V host already open refreshes it; anything else
-	// replaces the session, which waits while a migration plan copies.
+	// Reading the Hyper-V host already open refreshes it. A vCenter or
+	// ESXi connection stays open beside it (rule 91); reading another
+	// Hyper-V host replaces the one open, which waits while a migration
+	// plan copies.
 	if status, message := a.startVMwareActionWith("hyperv", func() string {
-		current := a.vmware.inventory
-		if current != nil && strings.EqualFold(current.ServerType, hypervServerType) && hypervSameHost(vmNonEmpty(host, a.computerName), current.Server) {
+		current, open := a.vmware.connOfKind(vmConnKindHyperV)
+		if !open || current.inventory == nil || hypervSameHost(vmNonEmpty(host, a.computerName), current.inventory.Server) {
 			return ""
 		}
 		return a.vmSessionSwitchRefusalLocked("Reading Hyper-V host " + vmNonEmpty(host, a.computerName))
@@ -116,6 +118,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		reportPath, writeErr := writeDiscoveryOutputs(folder, inventory)
 		plan := a.loadVMwarePlan(inventory)
 		a.mu.Lock()
+		a.vmware.bringForward(vmConnKindHyperV)
 		a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint, a.vmware.certificate = inventory.Server, user, "", "", nil
 		a.vmware.inventory = inventory
 		a.vmware.inventorySerial++

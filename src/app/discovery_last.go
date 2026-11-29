@@ -29,6 +29,17 @@ type discoveryLastFile struct {
 	// certificate the operator trusted for it. A changed certificate no
 	// longer matches and is shown for a new decision.
 	Trusted map[string]string `json:"trusted,omitempty"`
+	// Also is the connection of the other kind (vCenter or ESXi beside a
+	// Hyper-V host, rule 91) that was open beside the last one.
+	Also *discoveryLastConn `json:"also,omitempty"`
+}
+
+// discoveryLastConn is the other connection Discovery had open.
+type discoveryLastConn struct {
+	Server string `json:"server"`
+	User   string `json:"user,omitempty"`
+	Folder string `json:"folder,omitempty"`
+	HyperV bool   `json:"hyperV,omitempty"`
 }
 
 type discoveryLast struct {
@@ -92,6 +103,13 @@ func (d *discoveryLast) Note(server, user, folder string, hyperV bool, now time.
 	if folder == "" && strings.EqualFold(d.data.Server, server) && d.data.HyperV == hyperV {
 		folder = d.data.Folder
 	}
+	// A connection of the other kind stays beside this one (rule 91).
+	if d.data.Server != "" && d.data.HyperV != hyperV && !strings.EqualFold(d.data.Server, server) {
+		d.data.Also = &discoveryLastConn{Server: d.data.Server, User: d.data.User, Folder: d.data.Folder, HyperV: d.data.HyperV}
+	}
+	if d.data.Also != nil && (d.data.Also.HyperV == hyperV || strings.EqualFold(d.data.Also.Server, server)) {
+		d.data.Also = nil
+	}
 	d.data.Server, d.data.User, d.data.Folder, d.data.HyperV, d.data.Saved = server, user, folder, hyperV, now.UTC()
 	return d.saveLocked()
 }
@@ -127,11 +145,16 @@ func (d *discoveryLast) Last() discoveryLastFile {
 	defer d.mu.Unlock()
 	last := d.data
 	last.Trusted = nil
+	if d.data.Also != nil {
+		also := *d.data.Also
+		last.Also = &also
+	}
 	return last
 }
 
-// Forget removes the last server and the trust in its certificate (Forget
-// in Discovery). Other servers' trusted thumbprints stay.
+// Forget removes a server Discovery had open (the last one when server is
+// "") and the trust in its certificate (Forget in Discovery). Other
+// servers' trusted thumbprints stay.
 func (d *discoveryLast) Forget(server string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -139,8 +162,15 @@ func (d *discoveryLast) Forget(server string) error {
 		server = d.data.Server
 	}
 	delete(d.data.Trusted, vcRememberKey(server))
-	if server == "" || strings.EqualFold(d.data.Server, server) {
+	if d.data.Also != nil && strings.EqualFold(d.data.Also.Server, server) {
+		d.data.Also = nil
+	} else if server == "" || strings.EqualFold(d.data.Server, server) {
 		d.data.Server, d.data.User, d.data.Folder, d.data.HyperV, d.data.Saved = "", "", "", false, time.Time{}
+		// The connection that was open beside it is what opens next.
+		if also := d.data.Also; also != nil {
+			d.data.Server, d.data.User, d.data.Folder, d.data.HyperV = also.Server, also.User, also.Folder, also.HyperV
+			d.data.Also = nil
+		}
 	}
 	return d.saveLocked()
 }
