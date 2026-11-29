@@ -244,14 +244,38 @@ window.TOUR_STEPS = [
       "Discovery only reads; this opens the VM in Move VMs."
      ]
     ]
+   },
+   {
+    "name": "hyperv-utilization",
+    "label": "Live utilization",
+    "screen": "Discovery → VMware and Hyper-V",
+    "pins": [
+     [
+      "#vmInvTree li.vm-inv-conn",
+      "Both connections",
+      "A vCenter and a Hyper-V host or cluster stay open together; click the other one to show it without reading again."
+     ],
+     [
+      "#hvuData [data-hvu-tile=\"cpu\"]",
+      "Live tiles",
+      "CPU, memory, Cluster Shared Volumes, network and VMs for the cluster, a host or a VM, refreshed every few seconds with a short history. Each tile opens the table behind it."
+     ],
+     [
+      "#hvuHosts",
+      "Every host",
+      "Each host's CPU, memory, network and disk, with links to its page. Reading changes nothing and installs nothing on the hosts."
+     ]
+    ]
    }
   ],
   "say": [
    "Click from a host to a datastore to a VM and back (Escape goes back).",
-   "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change."
+   "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change.",
+   "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it."
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
+   "After a restart or an update the last server, user and inventory are open again, and a sign-in you chose to remember is used by itself.",
    "Untrusted certificates are shown with their SHA-256 thumbprint and trusted only for that exact thumbprint.",
    "Hyper-V is read through CIM/WMI only; the Hyper-V module is not needed."
   ]
@@ -415,7 +439,7 @@ window.TOUR_STEPS = [
      [
       "#nwFixUp",
       "Fix up automatically",
-      "Once Windows starts in each new VM, its IP settings, gateway and DNS are put back from vCenter, VMware Tools and the hidden adapters are removed and Windows is activated."
+      "Once Windows starts in each new VM, its IP settings, subnet mask, gateway and DNS are put back (recorded from vCenter, or from the old Hyper-V host for VMs moved from Hyper-V), the hidden old adapters and VMware Tools are removed and Windows is activated."
      ],
      [
       "#nwGaUser",
@@ -710,7 +734,8 @@ window.TOUR_STEPS = [
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
    "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
    "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
-   "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing."
+   "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing.",
+   "Saved plans in step 1 lists each plan you saved with what it does and when it was saved; open one to carry on, or delete an old one."
   ],
   "guard": [
    "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster.",

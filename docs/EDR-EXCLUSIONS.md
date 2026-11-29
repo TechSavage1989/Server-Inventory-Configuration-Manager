@@ -260,6 +260,15 @@ installed or started in the VM.
 | VMware Tools' file transfer (`InitiateFileTransferToGuest` / `FromGuest`, HTTPS to the ESXi host), the QEMU guest agent's file-read/file-write through the Proxmox VE API, or PowerShell Direct `Copy-Item` on the Hyper-V host | The VM, through its platform | **Files** in the console window; no program is started in the VM and an existing file is never replaced |
 | `mstsc.exe` with an `.rdp` file (Enhanced session, port 2179), `vmconnect.exe`, or a `vmrc://` link handled by VMware Remote Console | The computer running the application | Opens the platform's own console window when the operator chooses it |
 
+### Live Hyper-V utilization (Discovery, Utilization tab)
+
+The Utilization tab of a Hyper-V host, cluster or VM shows live CPU, memory,
+network, disk and storage figures. It only reads.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Watch-HyperVPerformance.ps1` (signed script, never Bypass, no encoded command), kept running while the tab is shown and ended two minutes after it is closed, when the application exits, or after 30 minutes | The computer running the application | Reads performance counters, `Win32_OperatingSystem`, `Win32_Volume`, the failover cluster's nodes and the read-only `GetSummaryInformation` method of `root\virtualization\v2` from each node through CIM (WinRM, then DCOM), every 10 seconds. Starts nothing on any host and changes nothing. |
+
 ### Migration plans (on a Hyper-V host)
 
 A **Migration plan** runs inside the console on the Hyper-V host and does

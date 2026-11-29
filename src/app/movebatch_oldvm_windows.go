@@ -27,10 +27,7 @@ var mbOldVMReading sync.Mutex
 func (a *application) vSphereOptionsFor(server string) (vmConnectOptions, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.vmware.password == "" || !strings.EqualFold(a.vmware.server, server) {
-		return vmConnectOptions{}, false
-	}
-	return vmConnectOptions{Server: a.vmware.server, User: a.vmware.account, Password: a.vmware.password, Thumbprint: a.vmware.thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}, true
+	return a.vmware.signInFor(server)
 }
 
 // runOldVMChecks reads due old VMs every minute while the application runs.

@@ -1,3 +1,17 @@
+## 3.3.11 release preparation — 2026-11-29
+
+Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.11 carries: Discovery opens where it was left (AGENTS.md rule 89: `Settings\discovery-last.json` with the last server, user, inventory folder and trusted thumbprints, never a password; the remembered sign-in is used for an empty password field and once per start for the server read last; **Remember this sign-in** on the Discovery screen), no test builds for now (rule 90: `testChannelOffered` false, a saved Test choice read as Stable, the option hidden), and the Build Hyper-V hosts Saved plans list (below). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.11; notes in `docs/release-notes/3.3.11.md`; the published-upgrade check starts from the published v3.3.10 executable (31,831,336 bytes, SHA-256 `1f649ca43db6be5a475cb37d804263add0a0cf7ef62ddcef8a8ab3d063d6d422`). The Windows test `TestDiscoveryReopensTheLastInventoryAndUsesTheRememberedSignIn` was written without a Windows machine and first ran in CI. Not field-validated: the automatic sign-in against a real vCenter after an update.
+
+## 3.3.10 published and verified — 2026-11-29
+
+Release v3.3.10, tag target `c804517` (#325, after batch #324, merge commit `02a3d3a`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46242326517): started 08:22 UTC, published 08:32 UTC, signed, the 3.3.9-to-3.3.10 upgrade passed, run finished 08:46 UTC. EXE 31,831,336 bytes, SHA-256 `1f649ca43db6be5a475cb37d804263add0a0cf7ef62ddcef8a8ab3d063d6d422`. Details in `docs/VALIDATION.md`.
+
+## Build Hyper-V hosts: saved plans list — 2026-11-29
+
+- Owner could not tell what the unlabelled list beside **Start an empty plan** was. It is now labelled **Saved plans**; each entry says what the plan does (joins or creates which cluster), its node count and when it was saved (`hvbuild_saved.go`, state `savedPlans`; the older `saved` names stay for rollback versions).
+- **Delete saved plan…** (`/api/hvbuild/delete`) follows the confirmation style (rule 55), refuses the open plan and any name not in the list, and moves the file to `HyperV-Build\Deleted\<name>-<time>.json`. No host is changed.
+- Checks: `TestHVBuildSavedPlanSaysWhatItIs`, `TestHVBuildDeleteNeedsTheExactPlanAndNeverTheOpenOne`, workspace check "saved plans are labelled". Not in 3.3.10; ships in the next release. The delete handler itself (Windows) is covered only through the untagged refusal rules and the page check.
+
 ## 3.3.10 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.10 carries #321: static IP settings (IPv4 address, mask, gateway, DNS) of VMs moved from Hyper-V are read from the host's `Msvm_GuestNetworkAdapterConfiguration` guest data, recorded before every copy round as `Guest-Capture-HyperV.json`, and the automatic fix-up runs for Hyper-V sources with `oldPlatform` Hyper-V (hidden Hyper-V adapters removed, no VMware Tools step) (AGENTS.md rule 88). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.10; notes in `docs/release-notes/3.3.10.md`; the published-upgrade check starts from the published v3.3.9 executable (31,821,608 bytes, SHA-256 `76a0fc780909ea1dcfc9738afc3e0a04a650c85003e62be514760abae33b7e3a`). Not field-validated: the guest data on a real host and a real Hyper-V-to-Hyper-V cutover with the fix-up.

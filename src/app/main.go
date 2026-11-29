@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.3.10"
-	collectorVersion   = "3.3.10"
+	appVersion         = "3.3.11"
+	collectorVersion   = "3.3.11"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -261,6 +261,7 @@ type application struct {
 	prodGuard *pgGuard
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
 	vcRemember              *vcRemember
+	discoveryLast           *discoveryLast
 	mu                      sync.Mutex
 	update                  updateRuntime
 	windowGeometry          windowGeometryRuntime
@@ -303,6 +304,9 @@ type application struct {
 	convert                 convertRuntime
 	convertSend             convertSendRuntime
 	hvRemote                hvRemoteRuntime
+	// hvPerf is the live utilization watch of a Hyper-V host or cluster
+	// (rule 92, hvperf.go).
+	hvPerf *hvPerfWatch
 	// consoles are the open VM consoles (console_windows.go, rule 68).
 	consoles *consoleManager
 	hvBuild  hvBuildRuntime
@@ -2497,10 +2501,12 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/cancel", a.handleVMwareCancel)
 	mux.HandleFunc("/api/vmware/open-inventory", a.handleVMwareOpenInventory)
 	mux.HandleFunc("/api/vmware/hyperv", a.handleVMwareHyperV)
+	mux.HandleFunc("/api/hvperf", a.handleHVPerf)
 	mux.HandleFunc("/api/vmware/inventory", a.handleVMwareInventory)
 	mux.HandleFunc("/api/vmware/plan", a.handleVMwarePlan)
 	mux.HandleFunc("/api/vmware/export-plan", a.handleVMwareExportPlan)
 	mux.HandleFunc("/api/vmware/reset", a.handleVMwareReset)
+	mux.HandleFunc("/api/vmware/switch", a.handleVMwareSwitch)
 	mux.HandleFunc("/api/vmware/prepare", a.handleVMwarePrepare)
 	mux.HandleFunc("/api/vmware/move", a.handleVMwareMove)
 	mux.HandleFunc("/api/plans", a.handlePlans)
