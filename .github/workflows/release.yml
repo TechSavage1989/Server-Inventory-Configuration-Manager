@@ -12,10 +12,15 @@ on:
         description: New version to publish
         required: true
         type: string
+      dry_run:
+        description: Build, sign and test the release from any branch without publishing it (to check this workflow)
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
-  group: executable-release
+  group: executable-release${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 # Azure Artifact Signing (the same account and certificate profile as Network
 # Toolkit). These names are not secret; the sign-in identifiers are the
@@ -28,7 +33,9 @@ env:
   SIGN_TOOL_VERSION: '0.9.1-beta.26552.4'
   SIGN_TIMESTAMP_URL: http://timestamp.acs.microsoft.com
 jobs:
-  publish:
+  build:
+    # Builds and signs once; the tests below run on these signed bytes, split
+    # across machines (AGENTS.md rule 85).
     runs-on: windows-latest
     timeout-minutes: 30
     # The "release" environment gives the OIDC token the subject
@@ -36,11 +43,12 @@ jobs:
     # credential matches exactly.
     environment: release
     permissions:
-      contents: write
+      contents: read
       id-token: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       test: ${{ steps.version.outputs.test }}
+      dryrun: ${{ steps.version.outputs.dryrun }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -65,6 +73,9 @@ jobs:
           # A test build publishes only from the test branch and a stable release
           # only from main, so neither channel can publish the other's code.
           $branch='${{ github.ref_name }}'
+          $dryRun='${{ inputs.dry_run }}' -eq 'true'
+          "dryrun=$($dryRun.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if($dryRun){Write-Output "Dry run from $branch`: nothing is published."; "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8; "test=$($isTest.ToString().ToLowerInvariant())" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8; exit 0}
           if($isTest -and $branch -ne 'test'){throw "Test builds publish only from the test branch, not $branch"}
           if(-not $isTest -and $branch -ne 'main'){throw "Stable releases publish only from main, not $branch"}
           "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -172,64 +183,104 @@ jobs:
         if: always() && steps.signing.outputs.enabled == 'true'
         shell: powershell
         run: az logout; az account clear; exit 0
-      - name: Validate executable
-        shell: powershell
-        run: .\scripts\Test-Binary.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
-      - name: Test updater
+      - name: Compile the Go test binary with the signed scripts
         shell: powershell
         run: |
-          go mod download
+          go test -c -o .\build\app.test.exe ./src/app
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          go test -v -timeout 30m ./... 2>&1 | Tee-Object .\build\go-test-results.txt
+          go vet ./...
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - name: Vet Go source
-        shell: powershell
-        run: go vet ./...
-      - name: Test renderer shutdown and modal-error negative control
-        shell: powershell
-        run: |
-          npm install --prefix .\build\ui-tools playwright@1.58.2
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          $env:NODE_PATH=(Resolve-Path .\build\ui-tools\node_modules).Path
-          node .\scripts\test_ui_shutdown.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_icon_render.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_workspace.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_report.cjs
-          if ($LASTEXITCODE -ne 0) { throw "Report browser validation failed" }
-          node .\scripts\test_report_copy_logic.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_report_copy.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - name: Test native replacement and visible health confirmation
-        shell: powershell
-        run: .\scripts\Test-UpdateInstall.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
-      - name: Build release assets
-        shell: powershell
-        run: .\scripts\Build-ReleaseManifest.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}' -OutputDirectory .\dist
       - name: Build the Linux replication agent
         shell: powershell
         run: |
           $version='${{ steps.version.outputs.version }}'
           $env:GOOS='linux';$env:GOARCH='amd64';$env:CGO_ENABLED='0'
-          go build -trimpath -ldflags "-s -w -X main.linuxAgentVersion=$version" -o .\dist\simm-agent-linux-amd64 ./src/app
+          go build -trimpath -ldflags "-s -w -X main.linuxAgentVersion=$version" -o .\build\simm-agent-linux-amd64 ./src/app
           if($LASTEXITCODE -ne 0){throw 'Linux agent build failed'}
           Remove-Item Env:GOOS,Env:GOARCH,Env:CGO_ENABLED
-          $bytes=[IO.File]::ReadAllBytes((Resolve-Path .\dist\simm-agent-linux-amd64))
+          $bytes=[IO.File]::ReadAllBytes((Resolve-Path .\build\simm-agent-linux-amd64))
           if($bytes.Length -lt 1MB -or $bytes[0] -ne 0x7F -or $bytes[1] -ne 0x45 -or $bytes[2] -ne 0x4C -or $bytes[3] -ne 0x46){throw 'The Linux agent is not an ELF executable'}
-          $hash=(Get-FileHash .\dist\simm-agent-linux-amd64 -Algorithm SHA256).Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText((Join-Path (Resolve-Path .\dist) 'simm-agent-linux-amd64.sha256.txt'),"$hash  simm-agent-linux-amd64`n",(New-Object Text.UTF8Encoding($false)))
-      - name: Publish complete new release
+          $hash=(Get-FileHash .\build\simm-agent-linux-amd64 -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path (Resolve-Path .\build) 'simm-agent-linux-amd64.sha256.txt'),"$hash  simm-agent-linux-amd64`n",(New-Object Text.UTF8Encoding($false)))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-build
+          path: |
+            build/Server-Inventory-Configuration-Manager.exe
+            build/app.test.exe
+            build/report-validation/
+            build/simm-agent-linux-amd64
+            build/simm-agent-linux-amd64.sha256.txt
+          retention-days: 7
+  tests:
+    # The whole Windows suite on the signed executable, split across machines.
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows-tests.yml
+    with:
+      artifact: release-build
+      version: ${{ needs.build.outputs.version }}
+  publish:
+    # A dry run builds the assets too, and stops before anything is published.
+    needs: [build, tests]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ needs.build.outputs.version }}
+      test: ${{ needs.build.outputs.test }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-build-browser-*
+          merge-multiple: true
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-build-go-*
+          merge-multiple: true
+          path: build
+      - name: Existing tags and releases are never overwritten
+        if: needs.build.outputs.dryrun != 'true'
         shell: powershell
         run: |
-          $version='${{ steps.version.outputs.version }}';$tag="v$version"
+          $tag='v${{ needs.build.outputs.version }}'
+          if(git tag --list $tag){throw 'Existing tags are never overwritten'}
+          $releases=@(gh release list --limit 100 --json tagName|ConvertFrom-Json)
+          if($LASTEXITCODE -ne 0){throw 'Release lookup failed'}
+          if(@($releases|Where-Object{$_.tagName -eq $tag}).Count){throw 'Existing releases are never overwritten'}
+      - name: Collect the Go test results of every shard
+        shell: powershell
+        run: |
+          $parts=@(Get-ChildItem .\build\go-test-results-*.txt | Sort-Object Name)
+          if($parts.Count -ne 4){throw "Expected the results of 4 Go test shards, found $($parts.Count)"}
+          $parts | ForEach-Object { Get-Content $_.FullName } | Out-File .\build\go-test-results.txt
+      - name: Build release assets
+        shell: powershell
+        run: |
+          .\scripts\Build-ReleaseManifest.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ needs.build.outputs.version }}' -OutputDirectory .\dist
+          Copy-Item .\build\simm-agent-linux-amd64,.\build\simm-agent-linux-amd64.sha256.txt .\dist\
+      - name: Publish complete new release
+        if: needs.build.outputs.dryrun != 'true'
+        shell: powershell
+        run: |
+          $version='${{ needs.build.outputs.version }}';$tag="v$version"
           $title="Server Inventory and Migration Manager $version";$pre=@()
-          if('${{ steps.version.outputs.test }}' -eq 'true'){$title+=' (test build)';$pre=@('--prerelease')}
+          if('${{ needs.build.outputs.test }}' -eq 'true'){$title+=' (test build)';$pre=@('--prerelease')}
           gh release create $tag .\dist\Server-Inventory-Configuration-Manager.exe .\dist\Server-Inventory-Configuration-Manager.exe.sha256.txt .\dist\update-manifest.json .\dist\Server-Inventory-Configuration-Manager.svg .\dist\Server-Inventory-Configuration-Manager.svg.sha256.txt .\dist\Server-Inventory-Configuration-Manager-Illustrator.svg .\dist\Server-Inventory-Configuration-Manager-Illustrator.svg.sha256.txt .\dist\Report-Preview.png .\dist\Report-Preview.png.sha256.txt .\dist\Application-Preview.png .\dist\Application-Preview.png.sha256.txt .\dist\simm-agent-linux-amd64 .\dist\simm-agent-linux-amd64.sha256.txt .\build\go-test-results.txt --draft --target '${{ github.sha }}' --title $title @pre --notes-file ".\docs\release-notes\$version.md"
           if($LASTEXITCODE -ne 0){throw 'Release create failed'}
-          if('${{ steps.version.outputs.test }}' -eq 'true'){
+          if('${{ needs.build.outputs.test }}' -eq 'true'){
             # A prerelease never becomes GitHub's latest release, so the stable
             # feed (releases/latest) keeps naming the newest stable build.
             gh release edit $tag --draft=false --prerelease --latest=false
@@ -238,8 +289,9 @@ jobs:
           }
           if($LASTEXITCODE -ne 0){throw 'Release publish failed'}
       - name: Verify public feed and downloads
+        if: needs.build.outputs.dryrun != 'true'
         shell: powershell
-        run: .\scripts\Verify-PublicRelease.ps1 -ExpectedVersion '${{ steps.version.outputs.version }}'
+        run: .\scripts\Verify-PublicRelease.ps1 -ExpectedVersion '${{ needs.build.outputs.version }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -254,11 +306,12 @@ jobs:
             build/report-values/
             build/report-performance/parity/
             build/workspace-validation/
+          if-no-files-found: ignore
   published-upgrade:
-    needs: publish
+    needs: [build, publish]
     # The published-upgrade check starts from the previous stable release; a
     # test build is checked by the Test-channel installs that opt in to it.
-    if: needs.publish.outputs.test != 'true'
+    if: needs.publish.outputs.test != 'true' && needs.build.outputs.dryrun != 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     permissions:
