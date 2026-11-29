@@ -272,7 +272,7 @@ while ($true) {
         if ($member -and $read.state -eq 'up' -and $member.state -ne 'up') { $read.state = $member.state }
         [void]$hosts.Add($read)
     }
-    $line = @{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); entry = $entryName; cluster = $clusterInfo.name; sample = $sample; volumes = $withVolumes; hosts = $hosts.ToArray(); warnings = $script:Warnings.ToArray() }
+    $line = @{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); entry = $entryName; entryHost = $entry.Name; cluster = $clusterInfo.name; sample = $sample; volumes = $withVolumes; hosts = $hosts.ToArray(); warnings = $script:Warnings.ToArray() }
     Write-Line ('SIMM-PERF ' + (ConvertTo-Json -InputObject $line -Depth 6 -Compress))
     $sample++
     if ($Once) { break }

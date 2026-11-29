@@ -1231,6 +1231,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/Up for 1 d 1 h, heartbeat ok/.test(await f.page.locator('#vmDrawerBody .hvs-facts').textContent()));
   await f.page.setViewportSize({width:1440,height:1000});await f.page.waitForTimeout(200);await f.page.locator('#vmDrawer').screenshot({path:shots+'/hyperv-summary-vm-1440.png'});
  }finally{await f.close();}});
+ await check('Hyper-V Summary: a host read by its address matches the live read, which names it by its computer name',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture(),ip='192.0.2.45';Object.assign(inv,{server:ip,serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',warnings:[]});
+  inv.hosts=[Object.assign(inv.hosts[0],{name:ip,datacenter:ip,cluster:'HVCL01',threads:48,memoryBytes:256*2**30})];
+  inv.clusters=[{name:'HVCL01',datacenter:ip,hosts:1,cpuCores:24,memoryBytes:256*2**30}];
+  inv.vms.forEach(x=>{x.host=ip;x.datacenter=ip;x.cluster='HVCL01';x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:ip,account:'',summary:Object.assign(vmwareSummaryFixture(),{server:ip,serverType:'Hyper-V host'}),inventorySerial:4});
+  await f.page.waitForFunction(ip=>document.querySelector('#vmDrawerTitle').textContent===ip,ip);
+  f.hvperf.view={status:'live',host:ip,entryHost:'HV-HOST02',interval:10,at:'2026-11-29T09:30:00Z',cluster:'HVCL01',warming:false,
+   hosts:[{name:'HV-HOST01',state:'up',error:'',logicalProcessors:48,cpuPercent:12,memoryTotal:256*2**30,memoryFree:200*2**30,netRxBps:1e6,netTxBps:1e6,netLinkBps:2.5e9},
+    {name:'HV-HOST02',state:'up',error:'',logicalProcessors:64,cpuPercent:37,memoryTotal:96*2**30,memoryFree:48*2**30,netRxBps:3e6,netTxBps:1e6,netLinkBps:2.5e9}],
+   vms:[],volumes:[{path:'C:\\',label:'',fileSystem:'NTFS',capacity:500*2**30,free:250*2**30,csv:false,host:'HV-HOST02'}],history:{}};
+  await f.page.waitForFunction(()=>/^37% of 64/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent),null,{timeout:8000});
+  const labels=await f.page.locator('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').allTextContents();
+  assert(!labels.some(t=>/Not in the live read/.test(t)),labels.join(' | '));
+  assert(/^50% of 96/.test(labels[1]),labels[1]);assert(/^250 GB of 500 GB|^250/.test(labels[3]),labels[3]);
+ }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   const inv=f.vm.inventory,vmA=inv.vms[0],vmB=inv.vms[1],pts=n=>Array.from({length:n},(_,i)=>15+i%6*6);
