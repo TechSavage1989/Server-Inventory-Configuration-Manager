@@ -219,6 +219,7 @@ async function fixture(browser,old=false){
    if(action==='hyperv'){Object.assign(v,{running:true,action:'hyperv',status:'connecting'});send(202,{ok:true});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
    if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
+   if(action==='guest-auto/identity'){send(200,{ok:true,notes:["The new VM kept the old VM's BIOS UUID {421C5E6F-0A1B-2C3D-4E5F-607182930010}."]});return;}
    if(action==='guest-auto/forget'){v.guestAuto={user:'',hasPassword:false,rememberOn:!!(v.guestAuto&&v.guestAuto.rememberOn)};send(200,{ok:true});return;}
    if(action==='preflight/run'){const p=v.preflight||{};v.preflight=Object.assign(p,{running:true,user:data.user||p.user||'',hasPassword:!!data.user||!!p.hasPassword,items:(data.items||[]).map(i=>({id:i.id,state:'waiting',summary:''})),message:'Checking.'});send(202,{ok:true});return;}
    if(action==='preflight/forget'){v.preflight=Object.assign(v.preflight||{},{user:'',hasPassword:false});send(200,{ok:true});return;}
@@ -2298,6 +2299,31 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Hardware identity: cutover keeps the old BIOS UUID, serial number and MAC addresses by default, and Prepare and fix up gives a moved VM the old identity',async()=>{const f=await fixture(browser);try{
+  const inv=vmwareInventoryFixture();inv.vms.forEach((v,i)=>{v.biosUuid='421c5e6f-0a1b-2c3d-4e5f-6071829300'+String(10+i);v.biosSerial='VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 00 '+String(10+i);});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,guestAuto:{user:'EXAMPLE\\admin',hasPassword:true}});
+  assert(await f.page.locator('#mpKeepIdentity').isChecked(),'new plans keep the old identity by default');
+  // Prepare and fix up: the identity box appears for PowerShell Direct and posts the chosen VMs.
+  await goTool(f,'environment');await goTool(f,'guest');
+  await f.page.locator('input[name="vmGuestMode"][value="direct"]').check();
+  await f.page.waitForFunction(()=>!document.querySelector('#vmGuestIdentityBox').classList.contains('hidden'));
+  await f.page.locator('#vmGuestIdentityBox summary').click();
+  assert((await f.page.locator('#vmGuestIdentityBox').textContent()).includes('two machines with one identity must never run at once'));
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmGuestVmPick option').length===3);
+  await f.page.locator('#vmGuestVmPick').selectOption('DC02');
+  await f.page.locator('#vmGuestIdVm').selectOption({label:'APP01'});
+  assert(!await f.page.locator('#vmGuestIdentity').isDisabled());
+  await f.page.locator('#vmGuestIdentity').click();
+  assert((await f.page.locator('#migrateDialog').textContent()).includes('vSphere is asked now that APP01 is powered off'));
+  await f.page.locator('#migrateConfirmInput').fill('DC02');await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmGuestIdentityMsg').textContent.includes('kept the old VM'));
+  const call=vmwareCalls(f,'guest-auto/identity').at(-1).body;
+  assert.equal(call.vm,'DC02');assert.equal(call.mode,'direct');assert.equal(call.confirm,'DC02');assert.equal(call.id,'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a');assert.equal(call.sourceId,inv.vms.find(v=>v.name==='APP01').id);
+  // This computer: no PowerShell Direct, so no identity box.
+  await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestIdentityBox').isHidden());
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('VMware Inside the VM: recording and checks need no confirmation; fix-ups need the typed computer name and send only the chosen items',async()=>{const f=await fixture(browser);try{

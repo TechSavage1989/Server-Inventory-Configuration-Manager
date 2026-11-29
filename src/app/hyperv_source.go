@@ -81,6 +81,8 @@ type hypervVMReport struct {
 	MemoryLimitMB      int64                  `json:"memoryLimitMB"`
 	Notes              string                 `json:"notes"`
 	ConfigurationRoot  string                 `json:"configurationRoot"`
+	BIOSGUID           string                 `json:"biosGuid"`
+	BIOSSerial         string                 `json:"biosSerial"`
 	GuestOS            string                 `json:"guestOs"`
 	GuestOSVersion     string                 `json:"guestOsVersion"`
 	GuestHostName      string                 `json:"guestHostName"`
@@ -319,6 +321,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 	for _, source := range report.VMs {
 		vm := vmMachine{
 			Name: vmNonEmpty(source.Name, source.ID), ID: source.ID, InstanceUUID: source.ID,
+			BIOSUUID: strings.Trim(source.BIOSGUID, "{}"), BIOSSerial: source.BIOSSerial,
 			Datacenter: hostName, Cluster: host.Cluster, Host: hostName,
 			PowerState: hypervPowerState(source.EnabledState), GuestOS: source.GuestOS, GuestOSRunning: source.GuestOS,
 			GuestHostName: source.GuestHostName, CPUs: source.CPUs, CoresPerSocket: 0, MemoryMB: source.MemoryMB,

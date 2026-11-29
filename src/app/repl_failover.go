@@ -263,6 +263,11 @@ func replFailoverPlan(request replFailoverRequest, folder, testFolder string) (*
 func replFailoverScript(plan *vmHyperVPlan, folder string, copies, children []string) string {
 	var s strings.Builder
 	if len(children) > 0 {
+		// A test VM runs beside its source, so it never gets the source's
+		// BIOS identity (vmidentity.go).
+		test := *plan
+		test.BIOSGUID, test.BIOSSerial = "", ""
+		plan = &test
 		s.WriteString("$ErrorActionPreference = 'Stop'\nImport-Module Hyper-V\n")
 		fmt.Fprintf(&s, "if (Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue) { throw ('A Hyper-V VM named ' + %s + ' already exists; nothing was changed.') }\n", vmPSQuote(plan.Name), vmPSQuote(plan.Name))
 		fmt.Fprintf(&s, "New-Item -ItemType Directory -Force -Path %s | Out-Null\n", vmPSQuote(filepath.Dir(children[0])))
