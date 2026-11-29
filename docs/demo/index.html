@@ -725,6 +725,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 @media(max-width:900px){.vm-two,.vm-guest-cards{grid-template-columns:1fr}}
 .cv-body{overflow:auto;min-height:0;flex:1 1 auto}
 .hb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.hb-where{margin:0}
+.nc-status{min-height:1.4em}.nc-device{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));margin-top:calc(8*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #e3e8f0;border-radius:9px;background:#fff}.nc-device-text{flex:1 1 260px;min-width:0;overflow-wrap:anywhere;font-size:max(10.5px,calc(12.5*var(--fz)))}.nc-device-text .hb-why{display:block}.nc-join-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));margin-top:calc(6*var(--sp))}.nc-join-row .nc-device-text{flex:1 1 220px}
 .hb-section{border:1px solid #dbe3ed;border-radius:10px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}#hbEditor>.hb-section+.hb-section{margin-top:max(6px,calc(10*var(--sp)))}.hb-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(4*var(--sp));font-size:max(10.5px,calc(13*var(--fz)))}.hb-section .migrate-help{margin-top:calc(4*var(--sp))}
 .hb-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center;margin-top:calc(8*var(--sp))}.hb-actions select{max-width:260px}.hb-actions #hbSaved{max-width:min(520px,100%)}.hb-saved-label{font-weight:600;font-size:max(10.5px,calc(13*var(--fz)));color:var(--muted,#5b6472);margin-left:calc(8*var(--sp))}
 .hb-grid{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(12*var(--sp));align-items:flex-start}.hb-grid .vm-field{flex:1 1 200px;min-width:0;max-width:340px}.hb-field input,.hb-field select,.hb-adapters input[type=text],.hb-vlan,.hb-section select{box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:calc(4*var(--sp)) calc(8*var(--sp));font:inherit;font-size:max(10.5px,calc(12.5*var(--fz)));min-height:calc(30*var(--fz));background:#fff;color:#1b2942;width:100%;max-width:520px}.hb-vlan{width:80px}
@@ -1750,6 +1751,25 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="vm-runs-on hb-where"><span class="vm-lead">Runs on this computer, your admin computer.</span> It reaches each new node over PowerShell remoting (WinRM, the channel Windows Admin Center and Server Manager use); nothing is installed on the nodes. The cluster steps run here with your own Windows account.</div>
           <div class="restore-status" id="hbStatus" role="status" aria-live="polite"></div>
           <div id="hbEditor"></div>
+          <div class="hb-section" id="ncPanel"><div class="hb-section-head"><strong>Switches and storage array</strong><span class="vm-step-where">Read only, optional</span></div>
+            <div class="migrate-help">Read the switch ports and the iSCSI array so the checks can compare each new node with the existing ones. Switches are only read: when a port is wrong, the check shows the exact commands to run yourself. Changes on the array are made only after you preview and approve them. Passwords are kept in Windows Credential Manager on this computer, never in a plan or file.</div>
+            <div class="hb-card" id="ncSwitchForm"><div class="hb-card-head"><strong>Switch</strong><span class="hb-from">SSH, read commands only</span></div>
+              <div class="hb-grid field-row"><label class="vm-field hb-field">Switch address<input id="ncSwHost" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="core-sw1.example.com or 10.0.0.2"></label><label class="vm-field hb-field">Operating system<select id="ncSwVendor"></select></label><label class="vm-field hb-field">Account<input id="ncSwUser" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label><label class="vm-field hb-field">Password<input id="ncSwPass" type="password" maxlength="256" autocomplete="new-password"></label></div>
+              <div class="hb-actions"><button class="secondary-button" id="ncSwConnect" type="button">Connect and read</button><span class="migrate-inline-status nc-status" id="ncSwStatus" role="status"></span></div>
+              <div class="restore-alert warning hidden" id="ncSwTrust" role="alert"><div id="ncSwTrustText"></div><div class="hb-actions"><button class="secondary-button" id="ncSwTrustButton" type="button">Trust this key and read</button></div></div>
+            </div>
+            <div class="hb-card" id="ncSanForm"><div class="hb-card-head"><strong>Storage array</strong><span class="hb-from">HTTPS management API</span></div>
+              <div class="hb-grid field-row"><label class="vm-field hb-field">Array address<input id="ncSanHost" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="me5-a.example.com"></label><label class="vm-field hb-field">Array<select id="ncSanVendor"></select></label><label class="vm-field hb-field">Account<input id="ncSanUser" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label><label class="vm-field hb-field">Password<input id="ncSanPass" type="password" maxlength="256" autocomplete="new-password"></label></div>
+              <div class="hb-actions"><button class="secondary-button" id="ncSanConnect" type="button">Connect and read</button><span class="migrate-inline-status nc-status" id="ncSanStatus" role="status"></span></div>
+              <div class="restore-alert warning hidden" id="ncSanTrust" role="alert"><div id="ncSanTrustText"></div><div class="hb-actions"><button class="secondary-button" id="ncSanTrustButton" type="button">Trust this certificate and read</button></div></div>
+            </div>
+            <div id="ncDevices"></div>
+            <div class="hb-card hidden" id="ncJoin"><div class="hb-card-head"><strong>Array access for the new nodes</strong><span class="hb-from">Preview, then approve</span></div>
+              <div class="migrate-help">Gives a new node the same access as the existing nodes, in the order the array needs: its host, then the volumes with the same LUN numbers, then the host group. Nothing changes until you approve the previewed steps.</div>
+              <div id="ncJoinRows"></div><div class="migrate-inline-status nc-status" id="ncJoinStatus" role="status"></div>
+            </div>
+            <details class="migrate-log-block"><summary>Connector messages</summary><div class="log-view migrate-log" id="ncLog" tabindex="0" aria-label="Connector messages"></div></details>
+          </div>
           <div class="hb-section" id="hbBuild"><div class="hb-section-head"><strong>6. Build, one step at a time</strong><span class="vm-step-where">Preview, check, approve</span></div>
             <div class="migrate-help">Run the steps in order. Check every step previews them all and changes nothing, so you see every change and anything that blocks one before you approve the first. Approve and apply makes exactly the previewed changes and nothing else; the next step to do is marked Next.</div>
             <div class="hb-actions"><button class="primary-button" id="hbSave" type="button">Save plan</button><button class="secondary-button" id="hbCheckAll" type="button">Check every step</button><button class="secondary-button danger-button hidden" id="hbStop" type="button">Stop</button><button class="secondary-button hidden" id="hbOpenReport" type="button">Open validation report</button><button class="secondary-button hidden" id="hbOpenFolder" type="button">Open build log folder</button></div>
@@ -2400,6 +2420,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 <script src="src/03-vmware.js"></script>
 <script src="src/04-dc.js"></script>
 <script src="src/04-migrate.js"></script>
+<script src="src/04-netconn.js"></script>
 <script src="src/04-sql.js"></script>
 <script src="src/05-runtime.js"></script>
 <script>
@@ -2739,7 +2760,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(id==='dcmove'){dcOpen();}
     if(id==='wizard'){nwOpen();}
     // A Build Hyper-V hosts editor marked stale (a new inventory) is drawn now, not at the next state poll.
-    if(id==='hvbuild'){var hbEd=byId('hbEditor');if(hbEd&&(hbEd.getAttribute('data-stale')||!hbEd.childNodes.length)){hbRenderEditor();}}
+    if(id==='hvbuild'){ncLoad();var hbEd=byId('hbEditor');if(hbEd&&(hbEd.getAttribute('data-stale')||!hbEd.childNodes.length)){hbRenderEditor();}}
   }
   function getCheckedValues(selector){ var nodes=document.querySelectorAll(selector+':checked'), out=[]; for(var i=0;i<nodes.length;i++){out.push(nodes[i].value);} return out; }
   function setCheckedValues(selector, values){ var lookup={}; for(var i=0;i<values.length;i++){lookup[values[i]]=true;} var nodes=document.querySelectorAll(selector); for(var j=0;j<nodes.length;j++){nodes[j].checked=!!lookup[nodes[j].value];} syncCategoryState(); }
@@ -3144,6 +3165,52 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var hbPlan=null,hbSerial=-1,hbInventoryKey='',hbDirty=false,hbForm={user:'',password:'',cloudKey:'',certKey:''},hbStepsKey='',hbLogKey='',hbOpenSteps={},hbCluster='';
   var hbWhereText={each:'On each node',first:'On the first node',here:'On this computer',restart:'On each node'};
   var hbRoleText={livemigration:'Live migration',cluster:'Cluster',storage:'Storage (SMB)'};
+  // Switch and storage array connectors (rule 97): read only; array joins
+  // only after a preview and approval. The password fields are cleared once
+  // sent; passwords live in Windows Credential Manager.
+  var ncState=null,ncBusy=false;
+  function ncFill(sel,list,ready){if(sel.options.length){return;}list.forEach(function(v){var o=document.createElement('option');o.value=v.id;o.textContent=v.label+(ready&&!v.ready?' (not yet)':'');if(ready&&!v.ready){o.disabled=true;}sel.appendChild(o);});}
+  function ncTime(t){var d=t?new Date(t):null;return d&&d.getFullYear()>2000?d.toLocaleString():'';}
+  function ncRender(st){if(!st){return;}ncState=st;ncFill(byId('ncSwVendor'),vmArr(st.switchVendors),false);ncFill(byId('ncSanVendor'),vmArr(st.arrayVendors),true);
+    var box=byId('ncDevices');box.textContent='';
+    vmArr(st.switches).forEach(function(sw){var row=el('div','nc-device');row.setAttribute('data-nc-switch',sw.host);var t=el('div','nc-device-text');t.appendChild(el('strong','',sw.host));t.appendChild(document.createTextNode(' · '+(sw.label||sw.vendor)+' · '+sw.user));
+      t.appendChild(el('span','hb-why'+(sw.error?' hb-warn':''),sw.error?('Not read: '+sw.error):(sw.readAt&&ncTime(sw.readAt)?(sw.ports+' ports, '+sw.macs+' MAC addresses, '+sw.lldp+' LLDP neighbours, read '+ncTime(sw.readAt)):'Read when the checks run')));row.appendChild(t);
+      row.appendChild(ncBtn('Read again',function(){ncPost('/api/netconn/read',{host:sw.host,vendor:sw.vendor,user:sw.user},'ncSwStatus');}));
+      row.appendChild(ncBtn('Forget',function(){ncPost('/api/netconn/forget',{host:sw.host},'ncSwStatus');}));box.appendChild(row);});
+    vmArr(st.arrays).forEach(function(a){var row=el('div','nc-device');row.setAttribute('data-nc-array',a.host);var t=el('div','nc-device-text');t.appendChild(el('strong','',a.host));t.appendChild(document.createTextNode(' · '+(a.label||a.vendor)+' · '+a.user));
+      t.appendChild(el('span','hb-why'+(a.error?' hb-warn':''),a.error?('Not read: '+a.error):(a.readAt&&ncTime(a.readAt)?((a.system?a.system+' ('+(a.model||'')+'), ':'')+a.hosts+' hosts, '+a.groups+' host groups, '+a.volumes+' volumes, read '+ncTime(a.readAt)):'Read when the checks run')));row.appendChild(t);
+      row.appendChild(ncBtn('Read again',function(){ncPost('/api/san/read',{host:a.host,vendor:a.vendor,user:a.user},'ncSanStatus');}));
+      row.appendChild(ncBtn('Forget',function(){ncPost('/api/san/forget',{host:a.host},'ncSanStatus');}));box.appendChild(row);});
+    ncRenderJoin();
+    var log=byId('ncLog');log.textContent=vmArr(st.log).join('\n');
+    ['ncSwConnect','ncSanConnect','ncSwTrustButton','ncSanTrustButton'].forEach(function(id){byId(id).disabled=ncBusy||!!st.busy;});}
+  function ncStatus(id,text,error){var n=byId(id);n.textContent=text||'';n.className='migrate-inline-status nc-status'+(error?' error':'');}
+  function ncBtn(text,click){var b=el('button','secondary-button',text);b.type='button';b.disabled=ncBusy;b.addEventListener('click',click);return b;}
+  function ncRenderJoin(){var card=byId('ncJoin'),rows=byId('ncJoinRows'),arrays=vmArr(ncState&&ncState.arrays),plan=(typeof hbPlan!=='undefined')?hbPlan:null,nodes=plan?vmArr(plan.nodes).filter(function(n){return trimText(n.name)&&!n.later;}):[];
+    var show=arrays.length&&nodes.length&&plan.storage&&plan.storage.kind==='iscsi';card.classList.toggle('hidden',!show);rows.textContent='';if(!show){return;}
+    arrays.forEach(function(a){nodes.forEach(function(n){var row=el('div','nc-join-row'),label=hbNodeLabel(n,plan.nodes.indexOf(n));row.appendChild(el('div','nc-device-text',label+' on '+a.host));
+      row.appendChild(ncBtn('Preview array steps',function(){ncPreview(a.host,n,label);}));rows.appendChild(row);});});}
+  function ncPreview(host,node,label){ncPost('/api/san/apply',{target:node.name+' on '+host},'ncJoinStatus',function(data){var p=data.preview;if(!p){return;}
+    if(!vmArr(p.steps).length){ncStatus('ncJoinStatus',label+' already has the same access on '+host+'. Nothing to change.',false);return;}
+    openMigrateDialog({title:'Change '+host+' for '+label,understand:'I understand these changes are made on the array '+host+' now',path:'/api/san/apply',field:'confirm',body:{target:node.name+' on '+host,hash:p.hash},expected:p.req.node,label:'Type the node\'s name to approve',button:'Approve and apply',
+      paragraphs:['These steps run on the array in this order, and nothing else. If the array changed since this preview, nothing runs and you preview again. Nothing is removed or unmapped.'],
+      list:vmArr(p.steps).map(function(x,i){return (i+1)+'. '+x.text+' ('+x.command+')';}),
+      after:function(d){ncStatus('ncJoinStatus','Done on '+host+': '+vmArr(d&&d.done).length+' step(s). Run the checks again to confirm.',false);if(d&&d.state){ncRender(d.state);}}});});}
+  function ncPost(path,body,statusId,done){if(ncBusy){return;}ncBusy=true;ncStatus(statusId,'Working…',false);if(ncState){ncRender(ncState);}
+    request('POST',path,body,function(err,data){ncBusy=false;data=data||{};if(data.state){ncRender(data.state);}
+      if(err){ncStatus(statusId,err,true);}else{ncStatus(statusId,data.preview?'':'Done.',false);}if(done){done(data,err);}});}
+  function ncLoad(){request('GET','/api/netconn/state',null,function(err,data){if(!err&&data&&data.state){ncRender(data.state);}});}
+  function ncConnect(kind,thumb){var sw=kind==='switch',pre=sw?'ncSw':'ncSan',host=trimText(byId(pre+'Host').value),user=trimText(byId(pre+'User').value),pass=byId(pre+'Pass').value;
+    if(!host){ncStatus(pre+'Status','Type the '+(sw?'switch':'array')+' address first.',true);return;}
+    var body={host:host,vendor:byId(pre+'Vendor').value,user:user,password:pass};if(thumb){body[sw?'hostKey':'thumbprint']=thumb;}
+    ncPost(sw?'/api/netconn/connect':'/api/san/connect',body,pre+'Status',function(data,err){var trust=byId(pre+'Trust');
+      if(data.trust){trust.classList.remove('hidden');byId(pre+'TrustText').textContent=(data.changed?'The '+(sw?'SSH host key':'certificate')+' of '+host+' CHANGED since you trusted it. Check with the '+(sw?'switch':'array')+'\'s console before trusting: ':'This computer does not know '+host+' yet. Check that this '+(sw?'SSH host key':'certificate thumbprint')+' is the '+(sw?'switch':'array')+'\'s own: ')+data.trust;trust.setAttribute('data-trust',data.trust);return;}
+      trust.classList.add('hidden');if(!err){byId(pre+'Pass').value='';}});}
+  byId('ncSwConnect').addEventListener('click',function(){ncConnect('switch');});
+  byId('ncSanConnect').addEventListener('click',function(){ncConnect('san');});
+  byId('ncSwTrustButton').addEventListener('click',function(){ncConnect('switch',byId('ncSwTrust').getAttribute('data-trust'));});
+  byId('ncSanTrustButton').addEventListener('click',function(){ncConnect('san',byId('ncSanTrust').getAttribute('data-trust'));});
+  ['ncSwPass','ncSanPass'].forEach(function(id){byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ncConnect(id==='ncSwPass'?'switch':'san');}});});
   function hbState(){var v=vmwareState();return (v&&v.hvBuild)||null;}
   function hbClone(value){return value?JSON.parse(JSON.stringify(value)):value;}
   function hbBlankPlan(){return {name:'Hyper-V',nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:'',enhancedSession:'on',numaSpanning:'on',powerPlan:'high',macBase:''},settingsHosts:[],sizing:[],notes:[],suggested:hbSettingKeys.slice()};}
@@ -3434,7 +3501,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // clicking a button of the editor: redrawing then would drop that click.
   function hbRenderSoon(){setTimeout(function(){var a=document.activeElement;if(a&&a.tagName==='BUTTON'&&byId('hbEditor').contains(a)){return;}hbRenderEditor();},0);}
   function hbOff(b,off){b.disabled=!!off;if(off){b.setAttribute('data-hb-off','1');}else{b.removeAttribute('data-hb-off');}return b;}
-  function hbRenderEditor(){byId('hbEditor').removeAttribute('data-stale');hbLiveParts=[];
+  function hbRenderEditor(){byId('hbEditor').removeAttribute('data-stale');hbLiveParts=[];if(ncState){ncRenderJoin();}
     var root=byId('hbEditor');root.textContent='';var v=vmwareState()||{},s=hbState()||{};
     // 1. Start
     var start=hbSection(root,'1. Start','On this computer','');

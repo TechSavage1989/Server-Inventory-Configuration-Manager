@@ -1,3 +1,7 @@
+## Switch and storage array connectors (checks 5 and 11) — 2026-11-29
+
+Owner's verification spec, capabilities 4 and 5. AGENTS.md rule 97: Build Hyper-V hosts' **Switches and storage array** panel reads switches over SSH (ProCurve, AOS-CX, IOS/IOS-XE, OS10, Junos; read commands only, exact fix commands shown) and Dell PowerVault ME4/ME5 over HTTPS; check 5 (switch ports per adapter) and check 11 (SAN host, group and mappings) plug into the check engine of rule 96. Array changes run only after a preview and approval, in the array's order (host, nickname, LUNs, group). Passwords in Windows Credential Manager. Tests: `netconn_switch_test.go`, `netconn_ssh_test.go`, `san_test.go`, `credman_windows_test.go`, workspace check "switches and the storage array". Not field-validated on real switches or arrays.
+
 ## 3.3.16 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51) and #360 (live vSphere task progress for Prepare and replication snapshots, rule 95). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`, `170bc6f`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
