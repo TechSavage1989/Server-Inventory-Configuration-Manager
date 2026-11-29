@@ -106,6 +106,7 @@ async function fixture(browser,old=false){
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
+ const backups={view:null,calls:[],reject:{}};
  const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
  const sqlCalls=[];
@@ -227,6 +228,11 @@ async function fixture(browser,old=false){
    send(404,{});return;
   }
   if(url.pathname==='/api/vcperf'){vcperf.calls.push({method:req.method,server:url.searchParams.get('server')});send(200,Object.assign({ok:true,host:url.searchParams.get('server'),account:'readonly@vsphere.local'},vcperf.view||{status:'starting'}));return;}
+  if(url.pathname.startsWith('/api/backups')){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};backups.calls.push({method:req.method,path:url.pathname,body:data});
+   if(req.method==='POST'&&backups.reject[url.pathname]){send(400,{ok:false,error:backups.reject[url.pathname]});return;}
+   if(url.pathname==='/api/backups/fix'){const v=backups.view;const row=v&&v.coverage.find(r=>r.vm.key===data.key);if(row){row.fixes=[];row.check.status='warn';v.fixNote='Added '+data.confirm+' to Gold servers.';}send(200,{ok:true});return;}
+   if(req.method==='POST'){send(200,{ok:true});return;}
+   send(200,backups.view||{ok:true,settings:{},signedIn:false,reading:false,counts:{vms:0},coverage:[],identity:[],firstRuns:[],fixing:false});return;}
   if(url.pathname==='/api/hvperf'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};hvperf.calls.push({method:req.method,host:url.searchParams.get('host')||data.host,body:data});
    if(req.method==='POST'){hvperf.account=data.user||'';send(200,{ok:true});return;}
    send(200,Object.assign({ok:true,host:url.searchParams.get('host'),account:hvperf.account},hvperf.view||{status:'starting'}));return;}
@@ -410,7 +416,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -3831,6 +3837,42 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(save.body.name,'DC01 to DC03');
   for(const c of f.dcCalls){assert(!JSON.stringify(c.body).match(/"password":"[^"]/),'no password is sent with the current sign-in');}
   assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
+ await check('Backups and identity: Acronis sign-in, coverage with expected and actual, the add-to-plan fix confirmed first, first-backup check and an identity map that explains duplicate records',async()=>{const f=await fixture(browser);try{
+  const vm={key:'rb-1',name:'APP01',newName:'APP01',cutoverAt:'2026-11-28T22:00:00Z',hostname:'app01.corp.example.com',ips:['10.0.0.11/24'],macs:['00:50:56:AA:BB:11'],biosSerial:'VMware-42 10 aa bb'};
+  const check=(id,status,expected,actual)=>({id,title:id==='backup.coverage'?'Backup coverage':'One record per machine',target:'APP01',status,expected,actual,evidence:['Acronis: APP01 (VMware VM) in Gold servers, last success 2026-11-28 23:00']});
+  f.backups.view={ok:true,settings:{server:'https://eu2-cloud.example.com',clientId:'client-1',kept:true},signedIn:true,reading:false,readAt:'2026-11-29T09:00:00Z',counts:{vms:1,resources:12,plans:3,rmmDevices:2},
+   coverage:[{vm,matches:[],sourceCover:[{resourceId:'r-vmw',resourceName:'APP01',via:'VMware VM',planId:'p-gold',planName:'Gold servers',enabled:true,lastSuccess:'2026-11-28T23:00:00Z'}],newCover:[],problems:['The new Hyper-V VM is in no enabled plan.'],fixes:[{id:'backup.addtoplan',planId:'p-gold',planName:'Gold servers',resourceId:'r-hv',resourceName:'APP01',text:'Add the Hyper-V VM APP01 to Gold servers, the plan its old VMware VM was in.'}],check:check('backup.coverage','fail','In an enabled plan with a backup after the cutover','In no enabled plan')}],
+   identity:[{vm,entries:[{source:'Acronis',name:'APP01',kind:'VMware VM',by:'name',role:'old',seen:'2026-11-28T23:00:00Z'},{source:'Acronis',name:'APP01',kind:'Hyper-V VM',by:'name',role:'new'},{source:'RMM',name:'APP01',kind:'device',by:'BIOS serial',role:'old',seen:'2026-11-28T21:00:00Z'},{source:'RMM',name:'APP01',kind:'device',by:'MAC',role:'new',seen:'2026-11-29T08:00:00Z'}],notes:['Acronis lists the VM twice: APP01 is the old VMware VM record, whose backups stopped at the cutover.'],check:check('identity.duplicates','warn','One record per machine','2 in Acronis, 2 in the RMM')}],
+   firstRuns:[{key:'rb-1',name:'APP01',cutoverAt:'2026-11-28T22:00:00Z',due:'2026-11-29T08:00:00Z'}],rmm:{file:'C:\\Exports\\devices.csv',importedAt:'2026-11-29T08:30:00Z',columns:['Device Name']},fixing:false};
+  await goTool(f,'backups');
+  await f.page.waitForSelector('[data-bk-item="rb-1"]');
+  assert.equal(await f.page.locator('#bkServer').inputValue(),'https://eu2-cloud.example.com');
+  assert.equal(await f.page.locator('#bkSecret').inputValue(),'','the secret is never sent to the page');
+  const item=f.page.locator('[data-bk-item="rb-1"]');
+  assert(/Fail/.test(await item.locator('.mp-chip').first().textContent()));
+  assert(/In an enabled plan/.test(await item.textContent())&&/In no enabled plan/.test(await item.textContent()),'expected and actual are shown');
+  assert(/Gold servers/.test(await item.locator('table').textContent()));
+  assert(/Checks 2026-11-29/.test(await item.locator('.bk-first').textContent()),'the first-backup check is scheduled');
+  assert.equal(await f.page.locator('#backupsBadge').textContent(),'1 unprotected');
+  // The fix asks first, then sends the plan, the resource and the confirmation.
+  await item.locator('[data-bk-fix]').click();
+  await f.page.locator('#migrateConfirmInput').fill('APP01');await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>!document.querySelector('[data-bk-fix]'));
+  const fix=f.backups.calls.find(c=>c.path==='/api/backups/fix');assert.deepEqual(fix.body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv',confirm:'APP01'});
+  await f.page.waitForFunction(()=>/Added APP01/.test(document.querySelector('#bkCoverage').textContent));
+  const id=f.page.locator('[data-bk-id="rb-1"]');
+  assert(/00:50:56:AA:BB:11/.test(await id.textContent())&&/255\.255\.255\.0/.test(await id.textContent()),'MACs and full masks are shown');
+  assert(/Old \(before the cutover\)/.test(await id.textContent())&&/New \(after the cutover\)/.test(await id.textContent()));
+  assert(/lists the VM twice/.test(await id.textContent()));
+  // Reading sends the typed secret once and clears it from the page.
+  await f.page.locator('#bkSecret').fill('s3cret');await f.page.locator('#bkRead').click();
+  await f.page.waitForFunction(()=>document.querySelector('#bkSecret').value==='');
+  const conn=f.backups.calls.find(c=>c.path==='/api/backups/connect');assert.equal(conn.body.secret,'s3cret');assert.equal(conn.body.keep,true);
+  // An RMM export is read from the chosen path.
+  await f.page.locator('#bkRmmPath').fill('C:\\Exports\\devices.csv');await f.page.locator('#bkRmmImport').click();
+  for(let i=0;i<50&&!f.backups.calls.find(c=>c.path==='/api/backups/rmm');i++){await f.page.waitForTimeout(50);}assert.equal(f.backups.calls.find(c=>c.path==='/api/backups/rmm').body.path,'C:\\Exports\\devices.csv');
+  await layoutAt(f,'Backups and identity');
  }finally{await f.close();}});
  await check('Roll back: every cutover is listed with its window, the dialog turns the new VM off first, warns about lost data, asks for a vCenter sign-in when needed, a domain controller needs its own tick, and every other way of moving has its steps',async()=>{const f=await fixture(browser);try{
   const planned=[{key:'stop',title:'Shut the new VM down'},{key:'check',title:'Check the new VM is off'},{key:'network',title:'Put the adapters back'},{key:'start',title:'Start the old VM'}];
