@@ -30,8 +30,9 @@ param(
 #         -Apply each script gets the SHA-256 of the list the operator
 #         approved (from -ApprovedPath) and changes nothing unless the list it
 #         computes again is the same; the first failure stops the run.
-#         -RestartAfter restarts each node whose approved restart step ran,
-#         with Restart-Computer, and waits for it to answer again.
+#         -RestartAfter restarts each node whose approved restart step ran
+#         (shutdown.exe sent inside its WinRM session) and counts it done
+#         only once its boot time, read over WinRM, is newer.
 # With -CredentialFromInput an account and any secret arrive as one JSON line
 # on standard input, never on a command line, and are used only for this run.
 # The result is written to -ResultPath as {"ok":..,"error":..,"result":..}.
@@ -275,6 +276,47 @@ $readTemplate = {
     ConvertTo-Json -InputObject $result -Depth 6 -Compress
 }
 
+# Restarts a node and confirms it over WinRM only: a new Windows server's
+# firewall blocks DCOM, which Restart-Computer -Wait uses to watch the boot
+# time, so that wait reported failures for restarts it never delivered. The
+# restart is sent inside the WinRM session and counts as done only once the
+# node's boot time (read through a WSMan CIM session) is newer than before.
+function Restart-NodeOverWinRM([string]$computer) {
+    $session = @{ ComputerName = $computer; ErrorAction = 'Stop' }
+    if ($credential) { $session.Credential = $credential; $session.Authentication = 'Default' }
+    $readBoot = {
+        $cim = New-CimSession @session -OperationTimeoutSec 30
+        try { [datetime](Get-CimInstance -CimSession $cim -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime }
+        finally { Remove-CimSession -CimSession $cim -ErrorAction SilentlyContinue }
+    }
+    try { $before = & $readBoot }
+    catch { return @{ ok = $false; error = ('The restart of ' + $computer + ' was not sent: its boot time could not be read over WinRM (' + $_.Exception.Message + '). Restart it yourself, then preview this step again.') } }
+    Write-Log ('Restarting ' + $computer + ' (running since ' + $before.ToString('yyyy-MM-dd HH:mm') + ') and waiting for it to answer over WinRM again.')
+    try {
+        $code = Invoke-Command @invoke -ComputerName $computer -ScriptBlock { & shutdown.exe /r /t 5 /d p:4:2 /c 'Server Inventory and Migration Manager: finishing the Hyper-V role install' 2>&1 | Out-Null; $LASTEXITCODE }
+        if ([int]($code | Select-Object -Last 1) -ne 0) { throw ('shutdown.exe answered ' + [string]($code | Select-Object -Last 1)) }
+    } catch {
+        return @{ ok = $false; error = ('The restart of ' + $computer + ' could not be sent (' + $_.Exception.Message + '). Restart it yourself, then preview this step again.') }
+    }
+    $started = Get-Date
+    $wentDown = $false
+    while (((Get-Date) - $started).TotalMinutes -lt 30) {
+        Start-Sleep -Seconds 10
+        try {
+            $boot = & $readBoot
+            if ($boot -gt $before.AddSeconds(1)) {
+                Write-Log ($computer + ' is back (started again at ' + $boot.ToString('yyyy-MM-dd HH:mm') + ').')
+                return @{ ok = $true; boot = $boot.ToString('o') }
+            }
+            if (-not $wentDown -and ((Get-Date) - $started).TotalMinutes -ge 10) {
+                return @{ ok = $false; error = ($computer + ' did not restart: it still answers and has been running since ' + $before.ToString('yyyy-MM-dd HH:mm') + '. Something on it refused or delayed the restart. Restart it yourself, then preview this step again.') }
+            }
+        } catch { if (-not $wentDown) { $wentDown = $true; Write-Log ($computer + ' went down for its restart.') } }
+    }
+    if ($wentDown) { return @{ ok = $false; error = ($computer + ' went down for its restart but did not answer over WinRM within 30 minutes. Look at its console: it may still be installing updates or waiting at a prompt. When it answers, choose Read nodes, then preview this step again.') } }
+    return @{ ok = $false; error = ($computer + ' did not restart within 30 minutes. Restart it yourself, then preview this step again.') }
+}
+
 $readCluster = {
     param([string]$Name)
     $ErrorActionPreference = 'Stop'
@@ -406,7 +448,7 @@ try {
     $runs = New-Object System.Collections.ArrayList
     $stopped = $false
     foreach ($computer in $targets) {
-        $run = @{ computer = $computer; ok = $false; error = ''; output = $null; restarted = $false; skipped = $false }
+        $run = @{ computer = $computer; ok = $false; error = ''; output = $null; restarted = $false; bootTime = ''; skipped = $false }
         if ($stopped) { $run.skipped = $true; [void]$runs.Add($run); continue }
         $hash = ''
         if ($approved.ContainsKey($computer)) { $hash = $approved[$computer] }
@@ -429,11 +471,9 @@ try {
                     $run.error = 'This computer is not restarted by the application. Restart it yourself.'
                     $stopped = $true
                 } else {
-                    Write-Log ('Restarting ' + $computer + ' and waiting for it to answer again.')
-                    $restart = @{ ComputerName = $computer; Force = $true; Wait = $true; For = 'WinRM'; Timeout = 1800; Delay = 10; ErrorAction = 'Stop' }
-                    if ($credential) { $restart.Credential = $credential }
-                    try { Restart-Computer @restart; $run.restarted = $true; Write-Log ($computer + ' is back.') }
-                    catch { $run.error = 'The restart of ' + $computer + ' did not finish: ' + $_.Exception.Message; $stopped = $true }
+                    $restartResult = Restart-NodeOverWinRM $computer
+                    if ($restartResult.ok) { $run.restarted = $true; $run.bootTime = $restartResult.boot }
+                    else { $run.error = $restartResult.error; $stopped = $true }
                 }
             }
         } catch {
