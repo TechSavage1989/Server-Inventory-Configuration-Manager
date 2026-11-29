@@ -294,8 +294,11 @@ type hvBuildPlan struct {
 	// Layouts are the ESXi hosts' network layouts as vCenter reported them
 	// (hvbuild_layout.go), kept so a host rebuilt with Windows after it left
 	// vCenter is matched and filled from the layout it had.
-	Layouts   []hvBuildESXiLayout `json:"layouts,omitempty"`
-	UpdatedAt time.Time           `json:"updatedAt"`
+	Layouts []hvBuildESXiLayout `json:"layouts,omitempty"`
+	// FirstBoot holds each node's hands-off first boot settings
+	// (hvbuild_firstboot.go), without any password or key.
+	FirstBoot []hvBuildFirstBoot `json:"firstBoot,omitempty"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 var (

@@ -226,6 +226,9 @@ type hvBuildRuntime struct {
 	// ambiguous lists read nodes whose adapters match more than one saved
 	// ESXi layout, for the operator to choose.
 	ambiguous map[string][]hvBuildLayoutMatch
+	// firstBoot holds answer ISO approvals, hash checks and controller
+	// sessions (hvbuild_firstboot_windows.go), in memory only.
+	firstBoot hvBuildFirstBootRuntime
 }
 
 type hvBuildStateResponse struct {
@@ -252,6 +255,7 @@ type hvBuildStateResponse struct {
 	LiveSerial  uint64                          `json:"liveSerial"`
 	SourceHosts []hvBuildSourceHost             `json:"sourceHosts"`
 	Ambiguous   map[string][]hvBuildLayoutMatch `json:"ambiguous,omitempty"`
+	FirstBoot   *hvBuildFirstBootState          `json:"firstBoot"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -268,6 +272,7 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	response.Here, _ = os.Hostname()
 	response.Live, response.LiveSerial, response.Ambiguous = r.live, r.liveSerial, r.ambiguous
 	response.SourceHosts = []hvBuildSourceHost{}
+	response.FirstBoot = a.hvBuildFirstBootStateLocked()
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
 		response.Steps = hvBuildSteps(*r.plan)
@@ -415,6 +420,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildNetworkMap(response, request)
 	case "layout":
 		a.handleHVBuildLayout(response, request)
+	case "firstboot/preview", "firstboot/build", "firstboot/isohash", "bmc/read", "bmc/apply", "bmc/forget":
+		a.handleHVBuildFirstBoot(response, request, strings.TrimPrefix(request.URL.Path, "/api/hvbuild/"))
 	default:
 		hvBuildFail(response, http.StatusNotFound, "Not found.")
 	}

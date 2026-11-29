@@ -204,6 +204,15 @@ account** or exit. If your EDR watches remote PowerShell, allow
 `wsmprovhost.exe` running the cmdlets above on new Hyper-V nodes while they
 are being built.
 
+### Build Hyper-V hosts: hands-off first boot (optional)
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `djoin.exe /provision` (from System32, no window) with the signed-in account, its data file in `%LOCALAPPDATA%\Server Inventory Configuration Manager\HyperV-Build\FirstBoot-Temp` deleted at once | Admin computer | Prepares the new node's computer account for an offline domain join, only when the answer ISO asks to join the domain |
+| Writes `SIMM-FirstBoot-<NAME>.iso` (a new file only) | Admin computer, the folder chosen | The answer ISO attached beside the Windows Server ISO |
+| HTTPS to the iDRAC or iLO (Redfish, Basic authentication): reads, `VirtualMedia.InsertMedia` (or a PATCH of the slot), one PATCH of the next boot to CD/DVD once, and only when chosen `ComputerSystem.Reset` with `On` or `GracefulRestart` | Admin computer to the server's controller | Attaches the ISOs and starts setup; never ejects media, never forces a reset |
+| Windows Setup runs `SetupComplete.cmd`, which runs `powershell.exe -ExecutionPolicy RemoteSigned -File %WINDIR%\Setup\Scripts\FirstBoot.ps1` once as SYSTEM | The new server, at the end of its own setup | Sets the management port's VLAN, address, gateway and DNS, Remote Desktop, WinRM and the iSCSI service; no hidden or encoded flags |
+
 ### Domain controller and SQL Server checks (optional, read only)
 
 The optional **SQL and DC checks** in readiness read a server from the

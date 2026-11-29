@@ -556,6 +556,7 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 	// waiting placeholder in.
 	hvBuildFoldPlaceholders(&plan)
 	plan.UpdatedAt = time.Now().UTC()
+	hvBuildCleanFirstBoots(&plan)
 	return plan, nil
 }
 
@@ -603,8 +604,10 @@ func hvBuildNameKey(name string) string {
 // the revision it was previewed with.
 func hvBuildRevision(plan hvBuildPlan) string {
 	plan.UpdatedAt = time.Time{}
-	// Layouts and computer names describe; they change no script.
+	// Layouts, computer names and first boot settings change no step's
+	// script.
 	plan.Layouts = nil
+	plan.FirstBoot = nil
 	nodes := append([]hvBuildNode{}, plan.Nodes...)
 	for index := range nodes {
 		nodes[index].Computer = ""
@@ -1233,15 +1236,30 @@ if ($existing) {
     $speeds = @($up | ForEach-Object { [uint64]$_.Speed } | Sort-Object -Unique)
     if ($ok -and $build -ge 14393 -and $speeds.Count -gt 1) { Block ('Switch Embedded Teaming needs adapters of one speed; ' + (($up | ForEach-Object { $_.Name + ' ' + $_.LinkSpeed }) -join ', ') + '. Choose matching ports in step 2.'); $ok = $false }
     if ($ok) {
-        $x = @{ name = $swName; refs = $refs; mgmt = %s; lb = %s; vlan = %d }
+        $x = @{ name = $swName; refs = $refs; mgmt = %s; lb = %s; untag = @(); vlan = %d }
         # The management VLAN is set in the same change that creates the
         # switch, so the node's address never sits untagged on it.
         $tagText = $(if ($x.mgmt -and $x.vlan -gt 0) { ' and tag its management adapter with VLAN ' + $x.vlan + ' at once' } else { '' })
+        # A hands-off first boot tags the management port itself so the node
+        # answers before it has a switch; that tag moves to the switch's
+        # management adapter in the same change. Any other VLAN ID set on a
+        # member adapter is reported and left alone.
+        $firstBoot = $null
+        $firstBootPath = Join-Path $env:WINDIR 'Setup\Scripts\SIMM-FirstBoot.json'
+        if (Test-Path -LiteralPath $firstBootPath) { try { $firstBoot = Get-Content -LiteralPath $firstBootPath -Raw | ConvertFrom-Json } catch { $firstBoot = $null } }
+        foreach ($adapterName in $wanted) {
+            $tag = Get-NetAdapterAdvancedProperty -Name $adapterName -RegistryKeyword 'VlanID' -ErrorAction SilentlyContinue
+            if (-not $tag -or [string]$tag.RegistryValue -eq '' -or [string]$tag.RegistryValue -eq '0') { continue }
+            $member = Get-NetAdapter -Name $adapterName -Physical -ErrorAction SilentlyContinue
+            if ($member -and $firstBoot -and [string]$firstBoot.vlanOnPort -eq [string]$member.MacAddress -and $x.mgmt -and $x.vlan -gt 0) { $x.untag += @([string]$member.MacAddress); $tagText += ' (the VLAN ID first boot set on ' + $adapterName + ' is cleared, because the management adapter carries it now)' }
+            else { Note ($adapterName + ' has VLAN ID ' + [string]$tag.RegistryValue + ' set on the adapter itself. A switch member should carry no VLAN ID of its own (VMs on other VLANs would not work); clear it in the adapter''s Advanced properties once the node is reached through the switch.') }
+        }
         if ($build -ge 14393) {
             Plan-Change ('Create the Switch Embedded Teaming switch ' + $swName + ' on ' + ($shown -join ', ') + ' (load balancing ' + $x.lb + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + ')' + $tagText) {
                 param($x)
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs) -EnableEmbeddedTeaming $true -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
                 if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
+                foreach ($m in @($x.untag)) { $port = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.MacAddress -eq $m } | Select-Object -First 1; if ($port) { Set-NetAdapterAdvancedProperty -Name $port.Name -RegistryKeyword 'VlanID' -RegistryValue '0' } }
                 Hyper-V\Set-VMSwitchTeam -Name $x.name -LoadBalancingAlgorithm $x.lb
             } $x
         } elseif ($wanted.Count -gt 1) {
@@ -1250,12 +1268,14 @@ if ($existing) {
                 New-NetLbfoTeam -Name ('Team-' + $x.name) -TeamMembers @(Resolve-Adapters $x.refs) -TeamingMode SwitchIndependent -LoadBalancingAlgorithm Dynamic -Confirm:$false | Out-Null
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName ('Team-' + $x.name) -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
                 if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
+                foreach ($m in @($x.untag)) { $port = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.MacAddress -eq $m } | Select-Object -First 1; if ($port) { Set-NetAdapterAdvancedProperty -Name $port.Name -RegistryKeyword 'VlanID' -RegistryValue '0' } }
             } $x
         } else {
             Plan-Change ('Create the switch ' + $swName + ' on ' + $shown[0] + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + $tagText) {
                 param($x)
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs)[0] -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
                 if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
+                foreach ($m in @($x.untag)) { $port = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.MacAddress -eq $m } | Select-Object -First 1; if ($port) { Set-NetAdapterAdvancedProperty -Name $port.Name -RegistryKeyword 'VlanID' -RegistryValue '0' } }
             } $x
         }
         if ($x.mgmt) {
