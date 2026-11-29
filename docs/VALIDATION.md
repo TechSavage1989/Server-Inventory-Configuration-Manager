@@ -1,3 +1,13 @@
+## 3.3.8 published and verified — 2026-11-29
+
+- [Release v3.3.8](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.8) ("Server Inventory and Migration Manager 3.3.8"), tag target commit `4183204`. Batch #311 (#307, #309, #312; merge commit `64d0cc2`) reached `main` after full CI, and #314 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46232000491) passed: publish job 06:06–06:34 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (Valid, timestamped); public feed and downloads verified. Release published 06:33 UTC.
+- The actual 3.3.7-to-3.3.8 upgrade (published signed 3.3.7 EXE through Download and Install, restart into 3.3.8, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, 06:34–06:46 UTC.
+- Stable EXE: 31,588,656 bytes; SHA-256 `271f7f160dea08ee0b8339319b1f0bdbcf64a3b1b6b6779226d35947f2efb616` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,754,368 bytes; SHA-256 `7f750e28f893820a48265354de375cf32b4213c52afb271d882e80ac9885df0a`. All 14 assets are published. No test build (test channel paused by the owner).
+- Content: Migration plan rows read each cut-over VMware VM's old VM again from vCenter and show its power state, name and adapters as they are now, dropping the cutover's stale notes; **Disconnect and rename the old VM now** finishes what the plan chose, records saved first and put on the rollback record (#307, rule 83). ESXi host management addresses come from the host's management VMkernel port instead of vCenter's address (#312).
+- README (Migration plans paragraph) and the demo (PRINT01's old VM, `checkOldVM` and `oldvm` actions) updated for 3.3.8 (rule 81); the tour was recaptured in #309.
+- Not field-validated: the old-VM reread against a real vCenter beyond the owner's EPICHyperspaceLocal report, and Disconnect and rename now on a real VM.
+
 ## 3.3.7 published and verified — 2026-11-29
 
 - [Release v3.3.7](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.7) ("Server Inventory and Migration Manager 3.3.7"), tag target commit `4fd7dd0`. Batch #306 (#304, #305; merge commit `5a0cf16`) reached `main` after full CI, and #308 published. Published as soon as ready (owner standing approval).
