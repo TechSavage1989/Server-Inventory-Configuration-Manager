@@ -930,6 +930,29 @@ window.TOUR_SHOTS = {
      65
     ]
    ]
+  },
+  "vmware-utilization": {
+   "screen": "Discovery → VMware and Hyper-V",
+   "sha256": "69296d3224af4a4fc29f84dfe6ed3457965a9106671783c70af982950e48d213",
+   "selectors": [
+    "#hvuData [data-hvu-tile=\"cpu\"]",
+    "#hvuHosts",
+    "#hvuStatus"
+   ],
+   "pins": [
+    [
+     40.9,
+     40.9
+    ],
+    [
+     40.9,
+     65
+    ],
+    [
+     40.9,
+     36.7
+    ]
+   ]
   }
  }
 };

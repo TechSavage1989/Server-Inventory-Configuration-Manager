@@ -63,6 +63,7 @@ R['restore-live']={go:async p=>{await tab(p,4);await quiet(p);await click(p,'#re
  for(const t of ['IIS sites, bindings and app pools','Website files with their permissions','Certificates with private keys']){await p.locator('#restoreCats label').filter({hasText:t}).locator('input').first().check();await sleep(400);}}};
 R['vmware-host']={go:async p=>{await tool(p,'environment');await openTree(p,'esx01.example.com');}};
 R['vmware-vm']={go:async p=>{await tool(p,'environment');await openTree(p,'APP01');}};
+R['vmware-utilization']={go:async p=>{await tool(p,'environment');await p.locator('#vmObjTab-utilization').click();await sleep(5000);await scrollTo(p,'#vmInv',true);}};
 R['hyperv-utilization']={go:async p=>{await tool(p,'environment');await p.evaluate(()=>{var h=document.querySelector('#vmHvRead'),t=document.querySelector('#vmReadBarToggle');if(h&&!h.offsetParent&&t&&t.offsetParent){t.click();}});await sleep(400);
  await p.fill('#vmHvHost','hv02.example.com');await click(p,'#vmHvRead');await sleep(6500);await p.locator('#vmObjTab-utilization').click();await sleep(11500);await scrollTo(p,'#vmInv',true);}};
 R['vmware-readiness']={go:async p=>{await tool(p,'environment');await p.locator('#vmObjTabs').getByText(/^VMs/).first().click();await sleep(900);await scrollTo(p,'#vmCountsTitle',true);}};

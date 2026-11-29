@@ -246,6 +246,28 @@ window.TOUR_STEPS = [
     ]
    },
    {
+    "name": "vmware-utilization",
+    "label": "VMware utilization",
+    "screen": "Discovery → VMware and Hyper-V",
+    "pins": [
+     [
+      "#hvuData [data-hvu-tile=\"cpu\"]",
+      "Live tiles",
+      "CPU, memory, datastores, network, disk and VMs for vCenter, a cluster, a host, a datastore or a VM, refreshed every 20 seconds with a short history. Each tile opens the table behind it."
+     ],
+     [
+      "#hvuHosts",
+      "Every host",
+      "Each ESXi host's CPU in percent and GHz, memory, network and disk, with links to its host and cluster pages."
+     ],
+     [
+      "#hvuStatus",
+      "Read only",
+      "Read through vSphere's own statistics with the Discovery sign-in; nothing is installed or changed."
+     ]
+    ]
+   },
+   {
     "name": "hyperv-utilization",
     "label": "Live utilization",
     "screen": "Discovery → VMware and Hyper-V",
@@ -271,6 +293,7 @@ window.TOUR_STEPS = [
   "say": [
    "Click from a host to a datastore to a VM and back (Escape goes back).",
    "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change.",
+   "Open the vCenter's Utilization tab, then a cluster, a datastore and a VM, each with its own live figures.",
    "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it."
   ],
   "guard": [
