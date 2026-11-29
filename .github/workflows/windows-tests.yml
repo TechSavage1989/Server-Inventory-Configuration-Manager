@@ -1,0 +1,148 @@
+name: Windows tests
+# The long Windows test suite, split across machines so it runs in parallel
+# (AGENTS.md rule 85). CI calls it with the unsigned build, the release with the
+# signed one, so every test still runs on the exact bytes that will ship.
+# The artifact holds build/Server-Inventory-Configuration-Manager.exe, the
+# compiled Go test binary build/app.test.exe and the report fixtures in
+# build/report-validation.
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Artifact with the executable, the Go test binary and the report fixtures
+        required: true
+        type: string
+      version:
+        description: Version the executable must report
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  go:
+    # scripts/ci_go_shards.py fills four shards longest first from
+    # scripts/ci-go-test-times.json; every test runs in exactly one of them.
+    name: go (${{ matrix.shard }}/4)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: build
+      - name: Go tests, shard ${{ matrix.shard }} of 4
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Continue'
+          $list=Join-Path $env:RUNNER_TEMP 'go-tests.txt'
+          & .\build\app.test.exe '-test.list=.' | Out-File $list -Encoding utf8
+          if($LASTEXITCODE -ne 0){throw 'Could not list the Go tests'}
+          $pattern=python .\scripts\ci_go_shards.py pick --list $list --shard '${{ matrix.shard }}/4' --show
+          if($LASTEXITCODE -ne 0 -or -not $pattern){throw 'Could not pick this shard''s tests'}
+          $results=Join-Path (Resolve-Path .\build).Path 'go-test-results-${{ matrix.shard }}.txt'
+          Push-Location .\src\app
+          try {
+            # Standard error is merged as text; a native error line must not end the step.
+            & ..\..\build\app.test.exe '-test.v' '-test.count=1' '-test.timeout=30m' "-test.run=$pattern" 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $results
+            $code=$LASTEXITCODE
+          } finally { Pop-Location }
+          if($code -ne 0){throw "Go tests failed with exit code $code"}
+          if(-not (Select-String -Path $results -Pattern '^PASS$' -Quiet)){throw 'The test binary did not report PASS'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.artifact }}-go-${{ matrix.shard }}
+          path: |
+            build/go-test-results-${{ matrix.shard }}.txt
+            build/shell-icon-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  browser:
+    # The workspace checks in Edge (split in three with SIMM_SHARD) and the
+    # report, icon and shutdown browser checks.
+    name: browser (${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [workspace-1, workspace-2, workspace-3, reports]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: build
+      - name: Install browser test tools
+        shell: powershell
+        run: |
+          npm install --prefix .\build\ui-tools playwright@1.58.2 --no-audit --no-fund
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Workspace checks in Edge
+        if: startsWith(matrix.part, 'workspace-')
+        shell: powershell
+        run: |
+          $env:NODE_PATH=(Resolve-Path .\build\ui-tools\node_modules).Path
+          $env:SIMM_SHARD=('${{ matrix.part }}' -replace '^workspace-','')+'/3'
+          node .\scripts\test_workspace.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Renderer shutdown, icon, report and VM report checks
+        if: matrix.part == 'reports'
+        shell: powershell
+        run: |
+          $env:NODE_PATH=(Resolve-Path .\build\ui-tools\node_modules).Path
+          node .\scripts\test_ui_shutdown.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          node .\scripts\test_icon_render.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          node .\scripts\test_report.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Report browser validation failed" }
+          node .\scripts\test_report_copy_logic.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          node .\scripts\test_report_copy.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $env:SIMM_REPORT_SAMPLES=(New-Item -ItemType Directory -Force .\build\vm-report-samples).FullName
+          Push-Location .\src\app
+          try { & ..\..\build\app.test.exe '-test.count=1' '-test.run=^TestWriteSampleReports$'; $code=$LASTEXITCODE } finally { Pop-Location }
+          if($code -ne 0){exit $code}
+          node .\scripts\test_vm_report.cjs $env:SIMM_REPORT_SAMPLES
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.artifact }}-browser-${{ matrix.part }}
+          path: |
+            build/ui-shutdown-regression.json
+            build/icon-render-regression.json
+            build/icon-header-validation.png
+            build/report-validation/
+            build/workspace-validation/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  native:
+    # The executable itself: metadata and identity, then a real install with a
+    # visible healthy start.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: build
+      - name: Validate executable
+        shell: powershell
+        run: .\scripts\Test-Binary.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ inputs.version }}'
+      - name: Test native install and visible healthy start
+        shell: powershell
+        run: .\scripts\Test-UpdateInstall.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ inputs.version }}'

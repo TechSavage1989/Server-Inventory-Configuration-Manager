@@ -50,6 +50,9 @@ type hvBuildNode struct {
 	// HostIPs maps each host network adapter (LiveMigration, Cluster...) to
 	// this node's address on it.
 	HostIPs map[string]string `json:"hostIps"`
+	// HostAdapters maps each host network adapter that has no switch to
+	// this node's physical adapter for it.
+	HostAdapters map[string]string `json:"hostAdapters,omitempty"`
 	// Storage lists the physical adapters dedicated to iSCSI on this node.
 	Storage []hvBuildNodeNIC `json:"storage"`
 	// SourceNICs lists, per switch, the physical adapters the same server
@@ -71,6 +74,22 @@ type hvBuildNode struct {
 	// Suggested lists the fields the page filled in by itself ("switch:X",
 	// "ip:X", "storage"); a field the operator changes leaves the list.
 	Suggested []string `json:"suggested,omitempty"`
+	// Initiator is the iSCSI initiator name (IQN) the node should have,
+	// or "" to keep the one Windows gave it. It is for matching a name
+	// already registered on the array (hvBuildIQNPattern).
+	Initiator string `json:"initiator,omitempty"`
+	// AdapterNames renames physical adapters, found by MAC address, before
+	// anything else in the network step; later steps find them by MAC.
+	AdapterNames []hvBuildAdapterName `json:"adapterNames,omitempty"`
+}
+
+// hvBuildAdapterName is one physical adapter to rename: the adapter with
+// MAC gets Name. From is its name when it was chosen (as Read nodes showed
+// it), which Switches and Storage may still use.
+type hvBuildAdapterName struct {
+	MAC  string `json:"mac"`
+	Name string `json:"name"`
+	From string `json:"from,omitempty"`
 }
 
 // hvBuildSourceNIC is one physical adapter as ESXi reported it.
@@ -108,8 +127,11 @@ type hvBuildSwitch struct {
 	Existing bool `json:"existing,omitempty"`
 }
 
-// hvBuildHostNIC is a host network adapter on a switch for one kind of
-// traffic, with an address per node.
+// hvBuildHostNIC is a host network adapter for one kind of traffic, with an
+// address per node. With a Switch it is a host adapter (vEthernet) on that
+// switch; with no Switch it is a physical adapter of its own on each node
+// (hvBuildNode.HostAdapters), which is how many clusters carry live
+// migration.
 type hvBuildHostNIC struct {
 	Name   string `json:"name"`
 	Switch string `json:"switch"`
@@ -156,6 +178,14 @@ type hvBuildStorage struct {
 	// Channel, as the LUNs reported them to ESXi.
 	Arrays []hvBuildArray `json:"arrays"`
 	Disks  []hvBuildDisk  `json:"disks"`
+	// LoadBalance is the MPIO global default load balancing policy, or ""
+	// to leave Windows' default (which lets the Microsoft DSM pick an
+	// ALUA-aware policy per LUN). Plans before 3.3.9 forced RR.
+	LoadBalance string `json:"loadBalance,omitempty"`
+	// AllPathsWithoutMPIO connects every initiator and portal pair even
+	// when MPIO is off; by default (false) only one path per target is
+	// connected then, so a LUN is never seen twice.
+	AllPathsWithoutMPIO bool `json:"allPathsWithoutMpio,omitempty"`
 }
 
 type hvBuildArray struct {
@@ -177,6 +207,11 @@ type hvBuildCluster struct {
 	// StorageTests includes the Storage tests in validation (they take the
 	// shared disks offline briefly; only on a new cluster).
 	StorageTests bool `json:"storageTests"`
+	// TestDisk is the UniqueId of a small spare LUN presented to every node
+	// that is not a cluster disk, CSV or witness. When set, validation also
+	// runs the Storage tests on that disk only, which is safe on a running
+	// cluster.
+	TestDisk string `json:"testDisk,omitempty"`
 }
 
 type hvBuildSettings struct {
@@ -188,6 +223,18 @@ type hvBuildSettings struct {
 	Performance string `json:"performance"`
 	VMPath      string `json:"vmPath"`
 	VHDPath     string `json:"vhdPath"`
+	// EnhancedSession and NumaSpanning are "on", "off" or "" (left as it
+	// is; plans saved before 3.3.8 have neither).
+	EnhancedSession string `json:"enhancedSession,omitempty"`
+	NumaSpanning    string `json:"numaSpanning,omitempty"`
+	// PowerPlan is "high" (the High performance power plan) or "" (left as
+	// it is).
+	PowerPlan string `json:"powerPlan,omitempty"`
+	// MACBase is the first four bytes (00-15-5D-0A) of a MAC address range
+	// per host, or "" to keep the range Hyper-V chose. Each host gets its
+	// own 256 addresses: the fifth byte is the host's place in the plan
+	// (hvBuildMACRange), so no two hosts of the plan hand out the same MAC.
+	MACBase string `json:"macBase,omitempty"`
 }
 
 // hvBuildSizing is a datastore and the Cluster Shared Volume it needs.
@@ -217,8 +264,12 @@ type hvBuildPlan struct {
 	Storage       hvBuildStorage   `json:"storage"`
 	Cluster       hvBuildCluster   `json:"cluster"`
 	Settings      hvBuildSettings  `json:"settings"`
-	Sizing        []hvBuildSizing  `json:"sizing"`
-	Notes         []string         `json:"notes"`
+	// SettingsHosts are hosts already running Hyper-V, outside the plan's
+	// nodes (current cluster members, other standalone hosts), that also
+	// get the host settings step. None is chosen for the operator.
+	SettingsHosts []string        `json:"settingsHosts,omitempty"`
+	Sizing        []hvBuildSizing `json:"sizing"`
+	Notes         []string        `json:"notes"`
 	// Reuse is true when the nodes are the ESXi hosts themselves, rebuilt
 	// one at a time (Plan and runbook's rolling scenario).
 	Reuse bool `json:"reuse,omitempty"`
@@ -601,7 +652,8 @@ func hvBuildSuggestFor(inventory *vmInventory, cluster string, reuse bool, order
 		memory += host.MemoryBytes
 	}
 	plan.Notes = append(plan.Notes, fmt.Sprintf("The %d ESXi hosts have %d cores and %s of memory in all. Plan and runbook sizes the new cluster against the VMs.", len(hosts), cores, vmFormatBytes(memory)))
-	plan.Settings = hvBuildSettings{MigrationAuth: "Kerberos", MaxMigrations: 2, MaxStorageMigrations: 2, Performance: "Compression"}
+	plan.Settings = hvBuildRecommendedSettings()
+	plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
 	if cluster != "" {
 		plan.Name = hvBuildCleanName(cluster)
 	} else {

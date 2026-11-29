@@ -433,3 +433,22 @@ func TestAPlanVMMidSyncShowsSyncingWhetherOrNotItIsOverdue(t *testing.T) {
 		t.Fatalf("idle current row = %+v", idle)
 	}
 }
+
+// An agent added by a server's second address matches its VM: the VM is not
+// listed again as Not configured.
+func TestAllServersMatchesAnAgentByAnyOfTheVMsAddresses(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	in := asTestInput(now)
+	in.Agents = append(in.Agents, replAgentRow{ID: "a6", Name: "192.0.2.77", Address: "192.0.2.77:44390", Live: replAgentLive{Reachable: true}})
+	in.Inventory.VMs = append(in.Inventory.VMs,
+		vmMachine{ID: "vm-40", Name: "BACKUP01", IPAddress: "198.51.100.40", PowerState: "poweredOn", NICs: []vmNIC{{IPAddresses: []string{"198.51.100.40/24"}}, {IPAddresses: []string{"192.0.2.77/24"}}}},
+		vmMachine{ID: "vm-41", Name: "192", PowerState: "poweredOn"})
+	rows, _ := asBuild(in)
+	byName := asByName(rows)
+	if _, listed := byName["BACKUP01"]; listed {
+		t.Fatalf("BACKUP01 is the agent at its second address: %+v", byName["BACKUP01"])
+	}
+	if _, listed := byName["192"]; !listed {
+		t.Fatal("an address has no short name, so a VM named 192 is not taken for the agent at 192.0.2.77")
+	}
+}

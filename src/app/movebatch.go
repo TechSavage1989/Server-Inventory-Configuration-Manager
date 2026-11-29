@@ -80,6 +80,15 @@ type mbSettings struct {
 	// otherwise a successful cutover renames it "MIGRATED - DO NOT POWER ON
 	// - <name>" and adds a note (movebatch_mark.go), which Roll back undoes.
 	KeepSourceName bool `json:"keepSourceName,omitempty"`
+	// NewIdentity lets Hyper-V give each new VM its own BIOS UUID and
+	// serial number; otherwise the cutover gives it the old VM's
+	// (vmidentity.go), so RMM, monitoring and remote access agents see the
+	// same machine. Test VMs always get new ones.
+	NewIdentity bool `json:"newIdentity,omitempty"`
+	// KeepTimeSync leaves Hyper-V's Time Synchronization service on for
+	// new VMs that are domain controllers; otherwise the cutover turns it
+	// off for them (vmtimesync.go). Other VMs always keep it.
+	KeepTimeSync bool `json:"keepTimeSync,omitempty"`
 	// FixUp fixes each new VM up once it has started (guest_autofix.go):
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.

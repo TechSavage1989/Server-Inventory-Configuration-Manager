@@ -708,10 +708,13 @@ window.TOUR_STEPS = [
   "say": [
    "Press Draft plan from VMware, type the node names and press Read nodes.",
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
-   "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it."
+   "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
+   "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
+   "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing."
   ],
   "guard": [
-   "Steps only add what is missing; they never remove or replace a switch, address, disk or cluster.",
+   "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster.",
+   "The MPIO policy is left at Windows' default unless you choose one. Storage validation runs only on a spare empty disk you pick.",
    "Apply needs a fresh preview of the same plan, checked by hash on each node.",
    "Disks are touched only while RAW, never the boot or system disk. The restart step never restarts this computer."
   ],
@@ -1227,7 +1230,7 @@ window.TOUR_STEPS = [
   "guard": [
    "No power buttons on purpose: forced power-off is not allowed anywhere in the app.",
    "Uses the app's existing sign-ins only; the console never asks for or keeps a platform password.",
-   "Hyper-V streams live over the host's own console connection (port 2179) at full resolution; if that port is closed it falls back to pictures and says why."
+   "Hyper-V streams live over the host's own console connection (port 2179) at full resolution, through Windows' own TLS; if the live connection cannot open it falls back to pictures, and the status line and What works here say why."
   ],
   "limits": [
    "Consoles, Copy out and paste are covered by synthetic tests; real vCenter, Hyper-V, Proxmox, Prism and HyperCore hosts are not yet validated."

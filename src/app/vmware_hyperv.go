@@ -36,9 +36,20 @@ type vmHyperVPlan struct {
 	Notes              string            `json:"notes,omitempty"`
 	// ClusterRole adds the new VM to its failover cluster as a highly
 	// available role; ClusterResult is the script's report of that step.
-	ClusterRole   bool     `json:"clusterRole,omitempty"`
-	ClusterResult string   `json:"clusterResult,omitempty"`
-	Warnings      []string `json:"warnings"`
+	ClusterRole   bool   `json:"clusterRole,omitempty"`
+	ClusterResult string `json:"clusterResult,omitempty"`
+	// BIOSGUID and BIOSSerial give the new VM the old VM's SMBIOS identity
+	// (vmidentity.go); IdentityResults are the script's reports of them.
+	BIOSGUID        string   `json:"biosGuid,omitempty"`
+	BIOSSerial      string   `json:"biosSerial,omitempty"`
+	IdentityResults []string `json:"identityResults,omitempty"`
+	// TimeSyncOff turns Hyper-V's Time Synchronization integration service
+	// off for a domain controller (vmtimesync.go); TimeSyncWhy says how it
+	// was recognised and TimeSyncResults are the script's reports.
+	TimeSyncOff     bool     `json:"timeSyncOff,omitempty"`
+	TimeSyncWhy     string   `json:"timeSyncWhy,omitempty"`
+	TimeSyncResults []string `json:"timeSyncResults,omitempty"`
+	Warnings        []string `json:"warnings"`
 	// Remote writes the script's reports as pipeline output, so they come
 	// back through PowerShell remoting (Invoke-Command) to the admin
 	// computer; [Console]::Out on a remote host reaches nobody.
@@ -58,6 +69,13 @@ type vmHyperVOptions struct {
 	Start   bool
 	// ClusterRole makes the new VM highly available in this host's cluster.
 	ClusterRole bool
+	// KeepIdentity gives the new VM the old VM's BIOS UUID and serial
+	// number, so RMM, monitoring and remote access agents see the same
+	// machine. Only for a production VM made at cutover, never a test VM.
+	KeepIdentity bool
+	// KeepTimeSync leaves Hyper-V's Time Synchronization service on even
+	// for a domain controller.
+	KeepTimeSync bool
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -137,13 +155,33 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 	}
 	for _, nic := range vm.NICs {
 		adapter := vmHyperVAdapter{Label: nic.Label, Switch: options.Switches[nic.Network], VLAN: vlans[nic.Network]}
-		if adapter.Switch == "" {
+		if nic.NotConnecting {
+			if adapter.Switch != "" {
+				plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s (%s) is set not to connect in VMware, so it is added disconnected; connect it to %s on Hyper-V if it is needed.", nic.Label, nic.Network, adapter.Switch))
+			}
+			adapter.Switch = ""
+		} else if adapter.Switch == "" {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s (%s) has no Hyper-V switch chosen; it is added disconnected.", nic.Label, nic.Network))
 		}
 		if options.KeepMAC && vmMACPattern.MatchString(nic.MAC) {
 			adapter.MAC = strings.ToUpper(strings.NewReplacer(":", "", "-", "").Replace(nic.MAC))
 		}
 		plan.Adapters = append(plan.Adapters, adapter)
+	}
+	if dc, why := rbDomainController(vm); dc && !options.KeepTimeSync {
+		plan.TimeSyncOff, plan.TimeSyncWhy = true, why
+	}
+	if options.KeepIdentity {
+		plan.BIOSGUID = vmBIOSGUIDText(vm.BIOSUUID)
+		plan.BIOSSerial = vmCleanBIOSSerial(vm.BIOSSerial)
+		switch {
+		case vm.BIOSUUID == "" && vm.BIOSSerial == "":
+			plan.Warnings = append(plan.Warnings, "The inventory has no BIOS UUID or serial number for this VM (it was read by an older version); the new VM gets new ones. Read the source again before the cutover to keep them.")
+		case plan.BIOSGUID == "":
+			plan.Warnings = append(plan.Warnings, "The old VM's BIOS UUID is not one Hyper-V can take; the new VM gets a new one.")
+		case plan.BIOSSerial == "":
+			plan.Warnings = append(plan.Warnings, "The old VM's BIOS serial number is not one Hyper-V can take (printable characters, at most 64); the new VM gets a new one.")
+		}
 	}
 	return plan, nil
 }
@@ -279,6 +317,8 @@ func (p *vmHyperVPlan) Script() string {
 	if p.Remote {
 		report, final = "Write-Output (%s)", "Write-Output $vm.Id.ToString()"
 	}
+	s.WriteString(p.identityScript(report))
+	s.WriteString(p.timeSyncScript(report))
 	if p.ClusterRole {
 		line("try { Import-Module FailoverClusters; Add-ClusterVirtualMachineRole -VMName $name -ErrorAction Stop | Out-Null; "+report+" } catch { "+report+" }", "'"+vmClusterRoleAdded+"'", "'"+vmClusterRoleFailed+" ' + $_.Exception.Message")
 	}

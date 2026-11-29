@@ -102,7 +102,11 @@ type hvBuildTemplateStorage struct {
 	Targets   hvStrings `json:"targets"`
 	MPIO      bool      `json:"mpio"`
 	FC        bool      `json:"fc"`
-	Arrays    []struct {
+	// LoadBalance is the host's MPIO global default load balancing policy
+	// as Get-MSDSMGlobalDefaultLoadBalancePolicy shows it ("None" when no
+	// default is set; "" when it was not read).
+	LoadBalance string `json:"loadBalance"`
+	Arrays      []struct {
 		Vendor  string `json:"vendor"`
 		Product string `json:"product"`
 	} `json:"arrays"`
@@ -122,6 +126,14 @@ type hvBuildTemplateHost struct {
 	VHDPath           string    `json:"vhdPath"`
 	UseAnyNetwork     bool      `json:"useAnyNetwork"`
 	MigrationNetworks hvStrings `json:"migrationNetworks"`
+	// EnhancedSession and NumaSpanning are "on", "off" or "" (not read, from
+	// a version before 3.3.8 or a Hyper-V without the setting).
+	EnhancedSession string `json:"enhancedSession"`
+	NumaSpanning    string `json:"numaSpanning"`
+	MACMin          string `json:"macMin"`
+	MACMax          string `json:"macMax"`
+	// PowerPlan is the active power plan's GUID.
+	PowerPlan string `json:"powerPlan"`
 }
 
 // hvBuildTemplate is what Read existing found on one Hyper-V host.
@@ -139,6 +151,26 @@ type hvBuildTemplate struct {
 	Host         *hvBuildTemplateHost    `json:"host"`
 	Cluster      string                  `json:"cluster"`
 	Warnings     hvStrings               `json:"warnings"`
+	// MACs and Addresses are the host's physical MAC addresses and IPv4
+	// addresses (3.3.8 and later), which match it to the ESXi host it was
+	// rebuilt from (hvBuildRebuiltFrom).
+	MACs      hvStrings `json:"macs"`
+	Addresses hvStrings `json:"addresses"`
+	// PhysicalNICs are the host's physical adapters that carry an IPv4
+	// address themselves (3.3.9 and later): live migration and cluster
+	// traffic often use one, with no host adapter on a switch.
+	PhysicalNICs []hvBuildTemplatePhysical `json:"physicalNics"`
+}
+
+// hvBuildTemplatePhysical is one physical adapter of an existing host that
+// has its own address.
+type hvBuildTemplatePhysical struct {
+	Name    string    `json:"name"`
+	IPs     hvStrings `json:"ips"`
+	SpeedMb int       `json:"speedMb"`
+	Gateway bool      `json:"gateway"`
+	// Switch is true when the adapter belongs to a virtual switch.
+	Switch bool `json:"switch"`
 }
 
 type hvBuildClusterNetwork struct {
@@ -175,8 +207,11 @@ type hvBuildClusterFacts struct {
 	WitnessPath      string                  `json:"witnessPath"`
 	Networks         []hvBuildClusterNetwork `json:"networks"`
 	MigrationExclude hvStrings               `json:"migrationExclude"`
-	CSVs             []hvBuildClusterCSV     `json:"csvs"`
-	VMs              int                     `json:"vms"`
+	// MigrationOrder is the cluster's live migration network order
+	// (network IDs, MigrationNetworkOrder), first choice first.
+	MigrationOrder hvStrings           `json:"migrationOrder"`
+	CSVs           []hvBuildClusterCSV `json:"csvs"`
+	VMs            int                 `json:"vms"`
 }
 
 // hvBuildExistingRead is one Read existing result.
@@ -205,6 +240,25 @@ type hvBuildExisting struct {
 	// addresses for new nodes can be suggested in the same subnets.
 	HostIPs map[string]string `json:"hostIps,omitempty"`
 	ReadAt  time.Time         `json:"readAt"`
+	// Adapters are the read node's physical adapter names by what they are
+	// used for, so new nodes' adapters can be named the same way.
+	Adapters []hvBuildExistingAdapter `json:"adapters,omitempty"`
+	// Initiator is the read node's iSCSI initiator name, for reference.
+	Initiator string `json:"initiator,omitempty"`
+	// LoadBalance is the read node's MPIO default policy ("None" when
+	// Windows' default is in place).
+	LoadBalance string `json:"loadBalance,omitempty"`
+}
+
+// hvBuildExistingAdapter is a physical adapter of the existing node: Role
+// is "switch:<name>" or "iscsi".
+type hvBuildExistingAdapter struct {
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	SpeedMb int    `json:"speedMb,omitempty"`
+	// IP is an iSCSI adapter's address with its prefix, so the new node's
+	// adapter in the same subnet takes its name.
+	IP string `json:"ip,omitempty"`
 }
 
 // hvBuildCleanSuggested keeps the keys of values the page filled in by
@@ -256,6 +310,54 @@ func hvBuildShort(name string) string {
 }
 
 // hvBuildSameNode reports whether a node is the given computer.
+// hvBuildRebuiltFrom reports whether a drafted node is the ESXi host the read
+// Hyper-V host was rebuilt from: a physical MAC address ESXi used, or the
+// management address ESXi had, is now the Hyper-V host's.
+func hvBuildRebuiltFrom(node hvBuildNode, t *hvBuildTemplate) bool {
+	return hvBuildRebuiltWhy(node, t) != ""
+}
+
+func hvBuildRebuiltWhy(node hvBuildNode, t *hvBuildTemplate) string {
+	if t == nil || node.ESXi == "" {
+		return ""
+	}
+	macs := map[string]bool{}
+	for _, mac := range t.MACs {
+		macs[hvBuildMACKey(mac)] = true
+	}
+	for _, list := range node.SourceNICs {
+		for _, nic := range list {
+			if mac := hvBuildMACKey(nic.MAC); mac != "" && macs[mac] {
+				return "network adapters"
+			}
+		}
+	}
+	if node.ManagementIP != "" {
+		ip := strings.SplitN(node.ManagementIP, "/", 2)[0]
+		for _, address := range t.Addresses {
+			if strings.SplitN(address, "/", 2)[0] == ip {
+				return "management address " + ip
+			}
+		}
+		for _, nic := range t.HostNICs {
+			for _, address := range nic.IPs {
+				if strings.SplitN(address, "/", 2)[0] == ip {
+					return "management address " + ip
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func hvBuildMACKey(mac string) string {
+	clean := strings.ToUpper(strings.NewReplacer(":", "", "-", "", ".", "").Replace(strings.TrimSpace(mac)))
+	if len(clean) != 12 {
+		return ""
+	}
+	return clean
+}
+
 func hvBuildSameNode(node hvBuildNode, computer string) bool {
 	short := hvBuildShort(computer)
 	if short == "" {
@@ -467,6 +569,88 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		nics = append(nics, hvBuildHostNIC{Name: nic.Name, Switch: nic.Switch, VLAN: vlan, Role: role})
 		templateIPs[nic.Name] = ip
 	}
+	// Physical adapters with their own address: many clusters carry live
+	// migration (and cluster traffic) on one, with no host adapter on a
+	// switch. The cluster network it is in says what it is for.
+	physicalOf := map[string]string{}
+	physicalSpeed := map[string]int{}
+	{
+		iscsi := map[string]bool{}
+		for _, adapter := range t.Storage.Adapters {
+			iscsi[strings.ToLower(adapter.Adapter)] = true
+		}
+		type candidate struct {
+			name, adapter, ip, role string
+			speed                   int
+			migration, hinted       bool
+		}
+		candidates := []candidate{}
+		taken := map[string]bool{}
+		for _, sw := range switches {
+			taken[strings.ToLower(sw.Name)] = true
+		}
+		for _, nic := range nics {
+			taken[strings.ToLower(nic.Name)] = true
+		}
+		for _, p := range t.PhysicalNICs {
+			ip := hvBuildIPv4(p.IPs)
+			subnet := hvBuildSubnetKey(ip)
+			if p.Gateway || p.Switch || subnet == "" || iscsi[strings.ToLower(p.Name)] || !hvBuildAdapterPattern.MatchString(p.Name) {
+				continue
+			}
+			item := candidate{adapter: p.Name, ip: ip, speed: p.SpeedMb}
+			if read.Cluster != nil {
+				var network *hvBuildClusterNetwork
+				for index := range clusterNets {
+					if hvBuildSubnetKey(clusterNets[index].Address+"/"+strconv.Itoa(hvBuildMaskBits(clusterNets[index].Mask))) == subnet {
+						network = &clusterNets[index]
+					}
+				}
+				// Role 1 is cluster communication only; 0 is not used by
+				// the cluster (iSCSI) and 3 also serves clients.
+				if network == nil || network.Role != 1 {
+					continue
+				}
+				item.name, item.migration = network.Name, network.Migration
+				item.hinted = network.Migration && (hvBuildRoleOf(network.Name) == "livemigration" || (len(read.Cluster.MigrationOrder) > 0 && read.Cluster.MigrationOrder[0] == network.ID))
+			} else {
+				item.migration = migrationSubnets[subnet] || hvBuildRoleOf(p.Name) == "livemigration"
+				item.hinted = item.migration
+				if !item.migration {
+					continue
+				}
+			}
+			if !hvBuildNamePattern.MatchString(item.name) || taken[strings.ToLower(item.name)] {
+				item.name = p.Name
+			}
+			if !hvBuildNamePattern.MatchString(item.name) || taken[strings.ToLower(item.name)] {
+				continue
+			}
+			taken[strings.ToLower(item.name)] = true
+			candidates = append(candidates, item)
+		}
+		anyHinted := false
+		for _, item := range candidates {
+			anyHinted = anyHinted || item.hinted
+		}
+		for _, item := range candidates {
+			role := "cluster"
+			if item.hinted || (item.migration && !anyHinted) {
+				role = "livemigration"
+				anyHinted = true
+			}
+			nics = append(nics, hvBuildHostNIC{Name: item.name, Role: role})
+			templateIPs[item.name] = item.ip
+			physicalOf[item.name] = item.adapter
+			physicalSpeed[item.name] = item.speed
+			notes = append(notes, fmt.Sprintf("%s carries %s on its physical adapter %s (%s), not on a virtual switch. Each new node needs an adapter of its own for %s with an address in that subnet.", t.Computer, hvBuildRoleNames()[role], item.adapter, ipMaskText(item.ip), item.name))
+		}
+		for _, network := range clusterNets {
+			if strings.TrimSpace(network.Address) == "" && network.Name != "" {
+				notes = append(notes, fmt.Sprintf("Cluster network %s has no address, so the cluster cannot use it and nothing is drafted for it. Give its adapters an address on every node, or turn off the adapters that are not used, so cluster validation does not warn about them.", network.Name))
+			}
+		}
+	}
 	nicMap := map[string]string{}
 	for _, old := range plan.HostNICs {
 		for _, nic := range nics {
@@ -490,16 +674,24 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			}
 		}
 		if nicMap[old.Name] == "" && len(plan.Nodes) > 0 {
-			notes = append(notes, fmt.Sprintf("The existing nodes have no %s adapter like the drafted %s, so it is left out.", hvBuildRoleNames()[old.Role], old.Name))
+			notes = append(notes, fmt.Sprintf("The existing nodes have no %s adapter like the drafted %s (neither a host adapter on a virtual switch nor a physical adapter in a cluster network), so it is left out.", hvBuildRoleNames()[old.Role], old.Name))
 		}
 	}
 	for index := range plan.Nodes {
 		node := &plan.Nodes[index]
 		ips := map[string]string{}
 		for name, ip := range node.HostIPs {
-			if target := nicMap[name]; target != "" && ip != "" {
-				ips[target] = ip
+			target := nicMap[name]
+			if target == "" || ip == "" {
+				continue
 			}
+			// An address drafted from VMware is kept only when it is in
+			// the subnet the existing nodes use for this adapter.
+			if theirs := templateIPs[target]; theirs != "" && hvBuildSubnetKey(theirs) != hvBuildSubnetKey(ip) {
+				notes = append(notes, fmt.Sprintf("%s: the address %s drafted for %s is not in the existing nodes' subnet (%s), so it is left out and a free address there is suggested.", hvBuildNodeLabel(*node, index), ipMaskText(ip), target, ipMaskText(theirs)))
+				continue
+			}
+			ips[target] = ip
 		}
 		node.HostIPs = ips
 	}
@@ -528,6 +720,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			}
 		}
 		plan.Storage.Kind, plan.Storage.Portals, plan.Storage.MPIO = "iscsi", portals, storage.MPIO
+		plan.Storage.LoadBalance = hvBuildAdoptLoadBalance(storage.LoadBalance, storage.MPIO, t.Computer, &notes)
 		if !storage.MPIO {
 			notes = append(notes, t.Computer+" uses iSCSI without Multipath I/O; the new nodes match it.")
 		}
@@ -536,6 +729,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		}
 	case storage.FC:
 		plan.Storage.Kind, plan.Storage.MPIO = "fc", storage.MPIO
+		plan.Storage.LoadBalance = hvBuildAdoptLoadBalance(storage.LoadBalance, storage.MPIO, t.Computer, &notes)
 		arrays := []hvBuildArray{}
 		for _, array := range storage.Arrays {
 			item := hvBuildArray{Vendor: strings.TrimSpace(array.Vendor), Product: strings.TrimSpace(array.Product)}
@@ -549,6 +743,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		notes = append(notes, "Zone each new node's Fibre Channel ports (WWPNs shown after Read nodes) to the same LUNs as "+t.Computer+".")
 	default:
 		plan.Storage.Kind, plan.Storage.MPIO, plan.Storage.Portals = "none", false, nil
+		plan.Storage.LoadBalance = ""
 		notes = append(notes, t.Computer+" uses no iSCSI or Fibre Channel storage; storage is left as it is.")
 	}
 	if plan.Storage.Portals == nil {
@@ -561,7 +756,14 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 
 	// Live migration and default folders.
 	if h := t.Host; h != nil {
-		settings := hvBuildSettings{MigrationAuth: "Kerberos", MaxMigrations: h.Max, MaxStorageMigrations: h.MaxStorage, Performance: h.Performance}
+		settings := hvBuildRecommendedSettings()
+		settings.MaxMigrations, settings.MaxStorageMigrations, settings.Performance = h.Max, h.MaxStorage, h.Performance
+		// NUMA spanning follows the host read, so every node of the cluster
+		// places memory the same way; the enhanced session mode policy and
+		// the power plan keep the recommended values.
+		if numa := hvBuildOnOff(h.NumaSpanning); numa != "" {
+			settings.NumaSpanning = numa
+		}
 		if strings.EqualFold(h.Auth, "CredSSP") {
 			settings.MigrationAuth = "CredSSP"
 		}
@@ -586,6 +788,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			settings.VHDPath = clean
 		}
 		plan.Settings = settings
+		plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
 	}
 
 	existing := &hvBuildExisting{Kind: read.Kind, Name: t.Computer, ReadFrom: vmNonEmpty(read.ReadFrom, t.Computer), Members: []hvBuildMember{}, CSVs: []hvBuildClusterCSV{}, ReadAt: read.At}
@@ -616,6 +819,11 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 				if hvBuildSameNode(node, item.Name) {
 					member = item.Name
 				}
+			}
+			if member == "" && hvBuildRebuiltFrom(node, t) {
+				member = t.Computer
+				notes = append(notes, fmt.Sprintf("%s was rebuilt as %s (same %s), which is already in cluster %s, so it is left out of the plan.", node.ESXi, t.Computer, hvBuildRebuiltWhy(node, t), c.Name))
+				continue
 			}
 			if member != "" {
 				notes = append(notes, fmt.Sprintf("%s is already a node of cluster %s, so it is left out of the plan.", vmNonEmpty(node.Name, node.ESXi), c.Name))
@@ -657,6 +865,12 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			if ip := templateIPs[nic.Name]; ip != "" {
 				host.HostIPs[nic.Name] = ip
 			}
+			if adapter := physicalOf[nic.Name]; adapter != "" {
+				if host.HostAdapters == nil {
+					host.HostAdapters = map[string]string{}
+				}
+				host.HostAdapters[nic.Name] = adapter
+			}
 		}
 		for _, adapter := range storage.Adapters {
 			if hvBuildAdapterPattern.MatchString(adapter.Adapter) {
@@ -686,6 +900,10 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 					taken = true
 				}
 			}
+			if !taken && hvBuildRebuiltFrom(node, t) {
+				taken = true
+				notes = append(notes, fmt.Sprintf("%s was rebuilt as %s (same %s), so the plan takes %s in instead of building it again.", node.ESXi, t.Computer, hvBuildRebuiltWhy(node, t), t.Computer))
+			}
 			if !taken && (node.Name != "" || node.ESXi != "") {
 				nodes = append(nodes, node)
 			}
@@ -711,6 +929,31 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 	for _, nic := range plan.HostNICs {
 		if ip := templateIPs[nic.Name]; ip != "" {
 			existing.HostIPs[nic.Name] = ip
+		}
+	}
+	existing.Initiator = storage.Initiator
+	existing.LoadBalance = storage.LoadBalance
+	for _, sw := range t.Switches {
+		for index, name := range sw.Adapters {
+			if !hvBuildAdapterPattern.MatchString(name) || len(existing.Adapters) >= 64 {
+				continue
+			}
+			speed := 0
+			if index < len(sw.SpeedsMb) {
+				speed = sw.SpeedsMb[index]
+			}
+			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: name, Role: "switch:" + sw.Name, SpeedMb: speed})
+		}
+	}
+	for _, nic := range plan.HostNICs {
+		if adapter := physicalOf[nic.Name]; adapter != "" && len(existing.Adapters) < 64 {
+			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: adapter, Role: "host:" + nic.Name, SpeedMb: physicalSpeed[nic.Name], IP: templateIPs[nic.Name]})
+		}
+	}
+	for _, adapter := range storage.Adapters {
+		if hvBuildAdapterPattern.MatchString(adapter.Adapter) && len(existing.Adapters) < 64 {
+			ip, _ := hvBuildCheckIPv4CIDR(adapter.IP)
+			existing.Adapters = append(existing.Adapters, hvBuildExistingAdapter{Name: adapter.Adapter, Role: "iscsi", IP: ip})
 		}
 	}
 	plan.Existing = existing
@@ -786,4 +1029,20 @@ func hvBuildNextNode(plan hvBuildPlan) int {
 		}
 	}
 	return -1
+}
+
+// hvBuildAdoptLoadBalance is the MPIO default policy new nodes get so they
+// match the host that was read: its explicit policy, or "" (Windows'
+// default, left alone) when it has none set.
+func hvBuildAdoptLoadBalance(read string, mpio bool, computer string, notes *[]string) string {
+	if !mpio {
+		return ""
+	}
+	policy := hvBuildLoadBalancePolicies[strings.ToUpper(strings.TrimSpace(read))]
+	if policy == "" || policy == "None" {
+		*notes = append(*notes, computer+" leaves the MPIO default load balancing policy to Windows, so the new nodes leave it too (the Microsoft DSM picks an ALUA-aware policy per disk).")
+		return ""
+	}
+	*notes = append(*notes, fmt.Sprintf("%s has the MPIO default load balancing policy %s; the new nodes get the same.", computer, policy))
+	return policy
 }

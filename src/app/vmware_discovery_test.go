@@ -349,3 +349,50 @@ func TestHostManagementAddressIsTheHostsOwnNotVCenters(t *testing.T) {
 		}
 	}
 }
+
+// A VMkernel port on a distributed switch is reported by ESXi only by its
+// port and port group keys; discovery must name the port group and give it
+// its VLAN, and list the distributed switch's port groups on the host.
+func TestDistributedVMkernelPortsGetTheirPortGroupAndVLAN(t *testing.T) {
+	host := mo.HostSystem{}
+	host.Summary.Runtime = &types.HostRuntimeInfo{}
+	host.Config = &types.HostConfigInfo{
+		VirtualNicManagerInfo: &types.HostVirtualNicManagerInfo{NetConfig: []types.VirtualNicManagerNetConfig{
+			{NicType: "management", CandidateVnic: []types.HostVirtualNic{{Device: "vmk0", Key: "key-vmk0"}}, SelectedVnic: []string{"key-vmk0"}},
+			{NicType: "vmotion", CandidateVnic: []types.HostVirtualNic{{Device: "vmk1", Key: "key-vmk1"}}, SelectedVnic: []string{"key-vmk1"}},
+		}},
+		Network: &types.HostNetworkInfo{
+			ProxySwitch: []types.HostProxySwitch{{DvsName: "DSwitch-Prod", Pnic: []string{"key-vim.host.PhysicalNic-vmnic2"}}},
+			Vnic: []types.HostVirtualNic{
+				{Device: "vmk0", Spec: types.HostVirtualNicSpec{DistributedVirtualPort: &types.DistributedVirtualSwitchPortConnection{PortKey: "10", PortgroupKey: "dvportgroup-11"}, Ip: &types.HostIpConfig{IpAddress: "192.0.2.21", SubnetMask: "255.255.255.0"}}},
+				{Device: "vmk1", Spec: types.HostVirtualNicSpec{DistributedVirtualPort: &types.DistributedVirtualSwitchPortConnection{PortKey: "20", PortgroupKey: "dvportgroup-12"}, Ip: &types.HostIpConfig{IpAddress: "10.10.0.21", SubnetMask: "255.255.255.0"}}},
+				{Device: "vmk2", Spec: types.HostVirtualNicSpec{DistributedVirtualPort: &types.DistributedVirtualSwitchPortConnection{PortKey: "30", PortgroupKey: "dvportgroup-99"}}},
+			},
+		},
+	}
+	details := vmHostDetailsFrom(host)
+	if details.VMkernel[0].Portgroup != "Distributed port 10" {
+		t.Fatalf("before the port groups are read the port shows its key: %+v", details.VMkernel[0])
+	}
+	vmResolveDistributedVMkernel(details, map[string]vmDistributedPortgroup{
+		"dvportgroup-11": {Name: "DPG-Management", VLAN: "None", Switch: "DSwitch-Prod"},
+		"dvportgroup-12": {Name: "DPG-vMotion", VLAN: "120", Switch: "DSwitch-Prod"},
+		"dvportgroup-13": {Name: "DPG-Servers", VLAN: "30", Switch: "DSwitch-Prod"},
+		"dvportgroup-20": {Name: "Other", VLAN: "5", Switch: "DSwitch-Other"},
+	})
+	if got := details.VMkernel[0]; got.Portgroup != "DPG-Management" || got.VLAN != "" {
+		t.Fatalf("management port: %+v", got)
+	}
+	if got := details.VMkernel[1]; got.Portgroup != "DPG-vMotion" || got.VLAN != "120" || !vmContains(got.Services, "vmotion") {
+		t.Fatalf("vMotion port: %+v", got)
+	}
+	if got := details.VMkernel[2]; got.Portgroup != "Distributed port 30" {
+		t.Fatalf("an unknown port group keeps the port: %+v", got)
+	}
+	if details.ManagementIP != "192.0.2.21" {
+		t.Fatalf("management address %q", details.ManagementIP)
+	}
+	if got := details.Switches[0].Portgroups; strings.Join(got, ",") != "DPG-Management,DPG-Servers,DPG-vMotion" {
+		t.Fatalf("distributed switch port groups %v", got)
+	}
+}

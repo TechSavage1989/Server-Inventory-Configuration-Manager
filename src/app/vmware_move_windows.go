@@ -60,9 +60,7 @@ func vmCreateHyperVVM(plan *vmHyperVPlan) (string, error) {
 	}
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, vmClusterRoleAdded) || strings.HasPrefix(line, vmClusterRoleFailed) {
-			plan.ClusterResult = line
-		}
+		plan.noteReport(line)
 	}
 	id := strings.TrimSpace(out[strings.LastIndexAny(out, "\r\n")+1:])
 	if !vmHyperVIDPattern.MatchString(id) {
@@ -92,7 +90,13 @@ func (a *application) handleVMwareMove(response http.ResponseWriter, request *ht
 		// KeepSourceName leaves the old VM's name and note unchanged
 		// (otherwise it is renamed MIGRATED - DO NOT POWER ON).
 		KeepSourceName bool `json:"keepSourceName"`
-		FixUp          bool `json:"fixUp"`
+		// NewIdentity lets Hyper-V choose the new VM's BIOS UUID and serial
+		// number instead of keeping the old VM's (vmidentity.go).
+		NewIdentity bool `json:"newIdentity"`
+		// KeepTimeSync leaves Hyper-V's Time Synchronization service on
+		// for a new VM that is a domain controller.
+		KeepTimeSync bool `json:"keepTimeSync"`
+		FixUp        bool `json:"fixUp"`
 		// EjectMedia: see vmReplicaOptions.EjectMedia.
 		EjectMedia bool `json:"ejectMedia"`
 	}
@@ -206,7 +210,7 @@ func (a *application) handleVMwareMove(response http.ResponseWriter, request *ht
 		password = ""
 		if err == nil && input.Action == "cutover" {
 			var hyperV *vmHyperVPlan
-			hyperV, err = vmHyperVPlanFor(vm, networks, vmHyperVOptions{Folder: vmFolder, Disks: result.Disks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster})
+			hyperV, err = vmHyperVPlanFor(vm, networks, vmHyperVOptions{Folder: vmFolder, Disks: result.Disks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity, KeepTimeSync: input.KeepTimeSync})
 			if err == nil {
 				result.HyperV = hyperV
 				for _, warning := range hyperV.Warnings {
@@ -219,7 +223,7 @@ func (a *application) handleVMwareMove(response http.ResponseWriter, request *ht
 			if err != nil {
 				err = errors.New("the disks are copied and the source VM is shut down, but the Hyper-V VM was not created: " + err.Error() + ". Start the source VM again to go back, or fix the cause and cut over again")
 			} else {
-				result.Notes = a.afterCutover(context.Background(), vm, result.HyperVID, "", input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect, records, "", log)
+				result.Notes = append(hyperV.CreationNotes(result.HyperVID, records), a.afterCutover(context.Background(), vm, result.HyperVID, "", input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect, records, "", log)...)
 			}
 		}
 		connect.Password = ""

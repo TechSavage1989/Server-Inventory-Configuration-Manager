@@ -33,6 +33,8 @@ type migrationProfileOptions struct {
 	EjectMedia       bool `json:"ejectMedia"`
 	DisconnectSource bool `json:"disconnectSource"`
 	FixUp            bool `json:"fixUp"`
+	NewIdentity      bool `json:"newIdentity,omitempty"`
+	KeepTimeSync     bool `json:"keepTimeSync,omitempty"`
 }
 
 type migrationProfile struct {
