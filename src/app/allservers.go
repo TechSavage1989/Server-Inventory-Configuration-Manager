@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -197,6 +198,10 @@ func asHostOf(address string) string {
 
 func asShortName(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
+	if net.ParseIP(name) != nil {
+		// An address has no short name: "10.0.0.5" is not "10".
+		return name
+	}
 	if index := strings.Index(name, "."); index > 0 {
 		name = name[:index]
 	}
@@ -404,6 +409,27 @@ func asVMSkipped(vm vmMachine) bool {
 	return false
 }
 
+// asKnownAddress reports whether any of the VM's guest addresses is already
+// listed. VMware Tools' primary address is only one of them: an agent added
+// by a server's second adapter (a backup or storage network) left the VM
+// listed again as Not configured.
+func asKnownAddress(known map[string]bool, vm vmMachine) bool {
+	addresses := []string{vm.IPAddress}
+	for _, nic := range vm.NICs {
+		addresses = append(addresses, nic.IPAddresses...)
+	}
+	for _, address := range addresses {
+		address = strings.ToLower(strings.TrimSpace(address))
+		if slash := strings.Index(address, "/"); slash > 0 {
+			address = address[:slash]
+		}
+		if address != "" && known[address] {
+			return true
+		}
+	}
+	return false
+}
+
 // asBuild makes the list and its summary.
 func asBuild(in asInput) ([]asRow, asSummary) {
 	if in.Now.IsZero() {
@@ -530,7 +556,7 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 			if inPlan[vm.ID] || moves[vm.ID] != nil || asVMSkipped(vm) || vmAlreadyMoved(vm) {
 				continue
 			}
-			if known[strings.ToLower(vm.Name)] || known[asShortName(vm.Name)] || (vm.GuestHostName != "" && (known[strings.ToLower(vm.GuestHostName)] || known[asShortName(vm.GuestHostName)])) || (vm.IPAddress != "" && known[strings.ToLower(vm.IPAddress)]) {
+			if known[strings.ToLower(vm.Name)] || known[asShortName(vm.Name)] || (vm.GuestHostName != "" && (known[strings.ToLower(vm.GuestHostName)] || known[asShortName(vm.GuestHostName)])) || asKnownAddress(known, vm) {
 				continue
 			}
 			host := vm.GuestHostName

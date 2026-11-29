@@ -146,7 +146,12 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 	}
 	for _, nic := range vm.NICs {
 		adapter := vmHyperVAdapter{Label: nic.Label, Switch: options.Switches[nic.Network], VLAN: vlans[nic.Network]}
-		if adapter.Switch == "" {
+		if nic.NotConnecting {
+			if adapter.Switch != "" {
+				plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s (%s) is set not to connect in VMware, so it is added disconnected; connect it to %s on Hyper-V if it is needed.", nic.Label, nic.Network, adapter.Switch))
+			}
+			adapter.Switch = ""
+		} else if adapter.Switch == "" {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("%s (%s) has no Hyper-V switch chosen; it is added disconnected.", nic.Label, nic.Network))
 		}
 		if options.KeepMAC && vmMACPattern.MatchString(nic.MAC) {

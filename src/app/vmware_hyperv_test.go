@@ -100,3 +100,23 @@ func TestHyperVScriptTurnsOnGuestServices(t *testing.T) {
 		t.Fatalf("the Guest Service Interface is not turned on inside the creation block:\n%s", script)
 	}
 }
+
+// An adapter set in VMware not to connect stays disconnected on Hyper-V, so
+// a spare adapter does not come back onto a network with its old address.
+func TestHyperVPlanLeavesAnAdapterVMwareDoesNotConnectDisconnected(t *testing.T) {
+	vm := vmMachine{Name: "APP02", Firmware: "efi", GuestID: "windows2019srvNext_64Guest", CPUs: 2, MemoryMB: 4096, Disks: []vmDisk{{Label: "Hard disk 1"}},
+		NICs: []vmNIC{{Label: "Network adapter 1", Network: "VM-Prod", Connected: true}, {Label: "Network adapter 2", Network: "VM-Prod", NotConnecting: true}}}
+	plan, err := vmHyperVPlanFor(vm, []vmNetwork{{Name: "VM-Prod", VLAN: "120"}}, vmHyperVOptions{Folder: `D:\Hyper-V`, Disks: []string{`D:\a.vhdx`}, Switches: map[string]string{"VM-Prod": "External"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Adapters[0].Switch != "External" || plan.Adapters[1].Switch != "" || plan.Adapters[1].VLAN != 120 {
+		t.Fatalf("adapters %+v", plan.Adapters)
+	}
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "set not to connect in VMware") {
+		t.Fatalf("warnings %v", plan.Warnings)
+	}
+	if script := plan.Script(); !strings.Contains(script, "-Name 'Network Adapter 2' -Passthru") {
+		t.Fatalf("adapter 2 is added without a switch:\n%s", script)
+	}
+}

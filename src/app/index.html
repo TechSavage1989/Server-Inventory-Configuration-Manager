@@ -8612,10 +8612,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var found=null;vmArr(vmInventory.vms).forEach(function(vm){var n=String(vm.name||'').toLowerCase();if(!found&&names.some(function(x){return x&&(n===x||n.split('.')[0]===x);})){found=vm;}});return found;
   }
   function fvVlanNumber(v){var t=trimText(v);return /^[0-9]{1,4}$/.test(t)&&Number(t)>=1&&Number(t)<=4094?Number(t):0;}
-  function fvSubnetOf(ip){var m=String(ip||'').match(/^(\d+)\.(\d+)\.(\d+)\.\d+$/);return m?m[1]+'.'+m[2]+'.'+m[3]:'';}
+  // fvSameSubnet says whether an IPv4 address is in the subnet of an
+  // inventory address ("192.168.120.11/23"; VMware Tools gives the prefix,
+  // a plain address counts as /24). Inventory addresses always carry their
+  // prefix, so the old /24-only text match never found a port group.
+  function fvIPv4Number(ip){var m=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip||'').replace(/^\s+|\s+$/g,''));if(!m||[m[1],m[2],m[3],m[4]].some(function(o){return +o>255;})){return -1;}return ((+m[1])*16777216)+((+m[2])*65536)+((+m[3])*256)+(+m[4]);}
+  function fvSameSubnet(ip,cidr){var parts=String(cidr||'').split('/'),a=fvIPv4Number(ip),b=fvIPv4Number(parts[0]);if(a<0||b<0){return false;}var p=parts.length>1?parseInt(parts[1],10):24;if(!(p>=8&&p<=32)){return false;}var size=Math.pow(2,32-p);return Math.floor(a/size)===Math.floor(b/size);}
   // fvNetworkOf finds where a production VM's network goes: the VMware port
   // group of the VM (Discovery), else the port group whose VMs share the
-  // source's /24 subnet (the address the agent reported), then the migration
+  // source's subnet (the address the agent reported), then the migration
   // plan's network map for the switch and VLAN, else the port group's VLAN
   // and a host switch of the same name (or the only external switch).
   function fvNetworkOf(c){
@@ -8623,8 +8628,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var vm=fvInventoryVm(c),network='',how='';
     if(vm){var nic=vmArr(vm.nics).filter(function(n){return n.network;})[0];if(nic){network=nic.network;how='VMware port group '+network+' of '+vm.name+' (Discovery)';}}
     if(!network&&c.machine){
-      vmArr(c.machine.addresses).some(function(ip){var net=fvSubnetOf(ip);if(!net){return false;}var count={};
-        vmArr(vmInventory.vms).forEach(function(v){vmArr(v.nics).forEach(function(n){if(n.network&&vmArr(n.ipAddresses).some(function(a){return fvSubnetOf(a)===net;})){count[n.network]=(count[n.network]||0)+1;}});});
+      vmArr(c.machine.addresses).some(function(ip){if(fvIPv4Number(ip)<0){return false;}var count={};
+        vmArr(vmInventory.vms).forEach(function(v){vmArr(v.nics).forEach(function(n){if(n.network&&vmArr(n.ipAddresses).some(function(a){return fvSameSubnet(ip,a);})){count[n.network]=(count[n.network]||0)+1;}});});
         var best='';Object.keys(count).forEach(function(k){if(!best||count[k]>count[best]){best=k;}});
         if(best){network=best;how='the subnet of '+ip+', which VMs on VMware port group '+best+' use';}return !!best;});
     }
