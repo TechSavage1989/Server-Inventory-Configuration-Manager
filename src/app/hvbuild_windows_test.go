@@ -128,11 +128,12 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 		if id == "validate" {
 			computer, target = "", ""
 		}
+		fileID := strings.ReplaceAll(id, ":", "-")
 		body, err := hvBuildScript(field, id, computer)
 		if err != nil {
 			t.Fatal(err)
 		}
-		path := filepath.Join(folder, "Field-"+id+".ps1")
+		path := filepath.Join(folder, "Field-"+fileID+".ps1")
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +144,7 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 		var result struct {
 			Runs []hvBuildRun `json:"runs"`
 		}
-		if err := hvRemoteParseResult(run("field-"+strings.ReplaceAll(id, ":", "-"), arguments, false), &result); err != nil {
+		if err := hvRemoteParseResult(run("field-"+fileID, arguments, false), &result); err != nil {
 			t.Fatal(err)
 		}
 		if len(result.Runs) != 1 || result.Runs[0].Output == nil {
