@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -155,11 +156,7 @@ func (a *application) handleConsoleOpen(response http.ResponseWriter, request *h
 			backend = rfb
 		}
 	case "hyperv":
-		var hv *consoleHyperVBackend
-		hv, caps, where, err = a.consoleOpenHyperV(target, frame)
-		if hv != nil {
-			backend = hv
-		}
+		backend, caps, where, err = a.consoleOpenHyperV(target, frame)
 	}
 	if err != nil {
 		var certificate *vmCertificateError
@@ -177,6 +174,9 @@ func (a *application) handleConsoleOpen(response http.ResponseWriter, request *h
 	}
 	if rfb != nil {
 		rfb.bind(s)
+	}
+	if live, ok := backend.(*consoleHVRDPBackend); ok {
+		live.bind(s)
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "session": s.view()})
 }
@@ -335,7 +335,7 @@ func (a *application) consoleStartHyperV(host, vmID, mode, user, password string
 	return &consoleHVProcess{command: command, stdin: stdin, out: bufio.NewReaderSize(stdout, 1<<20)}, nil
 }
 
-func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFrame) (*consoleHyperVBackend, consoleCaps, string, error) {
+func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFrame) (consoleBackend, consoleCaps, string, error) {
 	if !consoleGUIDPattern(strings.Trim(target.ID, "{}")) {
 		return nil, consoleCaps{}, "", errors.New("the Hyper-V VM ID is not a GUID")
 	}
@@ -351,6 +351,17 @@ func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFram
 	backend, info, err := newConsoleHyperVBackend(process, frame)
 	if err != nil {
 		return nil, consoleCaps{}, "", err
+	}
+	where := "Hyper-V host " + firstNonEmpty(info.Host, host, "this computer")
+	if local {
+		where = "this Hyper-V host"
+	}
+	// The host's own console connection streams the screen at full
+	// resolution; the WMI helper above only read the VM's details for it.
+	live, liveErr := a.consoleOpenHyperVLive(target, host, user, password, frame)
+	if liveErr == nil {
+		backend.Close()
+		return live, consoleHVRDPCaps(info, local), where, nil
 	}
 	// A second helper with its own connection carries keys and the pointer,
 	// so input never waits behind a picture. Without it the console still
@@ -379,11 +390,35 @@ func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFram
 		return more, nil
 	})
 	// A Hyper-V VM ID is a GUID, so it cannot point at another VM.
-	where := "Hyper-V host " + firstNonEmpty(info.Host, host, "this computer")
-	if local {
-		where = "this Hyper-V host"
+	caps := consoleHyperVCaps(info, local)
+	caps.Notes = append([]string{consoleHVSnapshotNote(liveErr)}, caps.Notes...)
+	return backend, caps, where, nil
+}
+
+// consoleOpenHyperVLive opens the host's console connection (TCP 2179) for
+// the VM, signed in with SSPI as this Windows account or the connected
+// remote host's account.
+func (a *application) consoleOpenHyperVLive(target consoleTarget, host, user, password string, frame *consoleFrame) (consoleBackend, error) {
+	name := host
+	if name == "" {
+		name = os.Getenv("COMPUTERNAME")
 	}
-	return backend, consoleHyperVCaps(info, local), where, nil
+	address := host
+	if address == "" {
+		address = "localhost"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	client, err := rdpConnect(ctx, rdpConfig{
+		Address: net.JoinHostPort(address, "2179"),
+		Blob:    strings.Trim(target.ID, "{}"),
+		SPN:     "Microsoft Virtual Console Service/" + name,
+		NewAuth: func(spn string) (rdpAuth, error) { return newRDPSSPIAuth(spn, user, password) },
+	}, frame)
+	if err != nil {
+		return nil, err
+	}
+	return newConsoleHVRDPBackend(client), nil
 }
 
 // handleConsoleFile copies one file into or out of the VM in the background.

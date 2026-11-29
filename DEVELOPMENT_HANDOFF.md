@@ -1,3 +1,18 @@
+## Feature tour captured from the demo — 2026-11-28
+
+- The owner found the tour wrong: step 02 "Document a server" showed All jobs and servers with pins on nothing, and the header said 3.3.4. Cause: the tour reused README images from `docs/images/` with hand-placed percentage pins and a hand-typed version, so each README recapture silently broke it, and the release checklist (rule 81) had no check for it.
+- Now `scripts/capture_tour.cjs` captures 28 shots from the demo into `docs/tour/shots/`, recording each shot's screen and computing pins from selectors; chapters live in `docs/tour/steps.js`; the version comes from `shots.js`. `scripts/check_tour.py` (CI quick) and `capture_tour.cjs --check` (CI ui) fail on a mismatched screen, stale shot, missing pin or wrong version. Every chapter's text was reviewed against 3.3.5 (SQL, domain controller and live server moves added to the matrix; Roll back now names the MIGRATED rename).
+- Fixed on the way: the demo's file share list never showed (action never cleared), and Roll back's planned steps now list renaming the old VM back from MIGRATED (`rbPlannedSteps`, `rbGuides`, the demo).
+
+## 3.3.5 published and verified — 2026-11-28
+
+- [Release v3.3.5](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.5) ("Server Inventory and Migration Manager 3.3.5"), tag and target commit `23c866f2cae08069b75d90f77c0cc551edac9875`. Batch #290 (#285, #288, #289, #291; merge commit `8fa2762`) reached `main` after full CI, and #292 published. Published as soon as ready (owner, "publis ASAP always"). The batch's first Windows run failed in `TestGuestRemoteRunsTheEngineThroughPowerShellRemoting` (the test still expected the rule #285 changed, with a minimal recording Status could not read); #291 fixed it.
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46188811767) passed: publish job 20:54–21:18 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (Valid, timestamped); public feed and downloads verified.
+- The actual 3.3.4-to-3.3.5 upgrade (published signed 3.3.4 EXE through Download and Install, restart into 3.3.5, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, 21:18–21:31 UTC.
+- Stable EXE: 31,357,232 bytes; SHA-256 `b2a3c74d25b4de56831c4b867e8cf137876d144937623870db93cfeb1672cd96` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,754,368 bytes; SHA-256 `0e7ecbb79a0fb7ca7b8641ff05b7c2c03a64f6d00eaf729c4c08b1da3f5cff28`. All 14 assets are published. No test build (test channel paused by the owner).
+- README and feature tour updated for 3.3.5 (rule 81); the demo was rebuilt with the release.
+- Not field-tested: the kept vCenter recording on a real cutover, and turning on the Guest Service Interface on a real Hyper-V host.
+
 ## 3.3.4 published and verified — 2026-11-28
 
 - [Release v3.3.4](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.4) ("Server Inventory and Migration Manager 3.3.4"), tag and target commit `33a9a0edb4fb5a05fcce13ed503d6a18c2396163`. Batch #284 (#278, #280, #283, #282; merge commit `8306c9b`) reached `main` after full CI, and #287 published. The owner asked to publish it as soon as its fixes merged and to publish every release as soon as it is ready ("publis ASAP always").
@@ -15,6 +30,10 @@
 - Stable EXE: 31,242,536 bytes; SHA-256 `9888925744e32f62987e35779ed4cb3ed24de1b865e7a647cd36d9c763cb1d26` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,750,272 bytes; SHA-256 `cdd93281f9ca3c5e3f32190fd3e3c87d02eedb1325e88f7d04611033bbe68687`. All 14 assets are published. No test build for this release (owner).
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
+
+## 3.3.6 release preparation — 2026-11-28
+
+Published as soon as ready (owner, "publis ASAP always"). 3.3.6 carries #294 (the Hyper-V console streams over the host's console connection on port 2179 at full resolution, CredSSP through Windows SSPI with the host key checked and empty credentials, with the picture console as a fallback) and #295 (the feature tour is captured from the browser demo with `scripts/capture_tour.cjs` and checked in CI; Roll back's steps name the MIGRATED rename; the demo's file share list fixed). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.6; notes in `docs/release-notes/3.3.6.md`; the published-upgrade check starts from 3.3.5.
 
 ## 3.3.5 release preparation — 2026-11-28
 

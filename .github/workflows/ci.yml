@@ -34,8 +34,10 @@ jobs:
           python3 scripts/check_layout.py
           python3 scripts/embed_report_renderer.py --check
           python3 scripts/verify_baseline.py
-      - name: Feature tour matches its captured screenshots
-        run: python3 scripts/check_tour.py
+      - name: Browser demo and feature tour match the interface
+        run: |
+          python3 scripts/build_demo.py --check
+          python3 scripts/check_tour.py
       - name: Go format, vet and Windows cross-build
         run: |
           go mod download
@@ -65,6 +67,10 @@ jobs:
           chrome=$(node -e "console.log(require('playwright').chromium.executablePath())")
           node scripts/test_workspace.cjs --executable "$chrome"
           node scripts/test_report_copy_logic.cjs
+      - name: Feature tour screenshots still show their screens
+        run: |
+          export NODE_PATH=$(realpath build/ui-tools/node_modules)
+          node scripts/capture_tour.cjs --check
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -178,7 +184,7 @@ jobs:
           # stderr, which 2>&1 turns into a terminating PowerShell error.
           go mod download
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          go test -v ./... 2>&1 | Tee-Object .\build\go-test-results.txt
+          go test -v -timeout 30m ./... 2>&1 | Tee-Object .\build\go-test-results.txt
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
       - name: Vet Go source
         shell: powershell

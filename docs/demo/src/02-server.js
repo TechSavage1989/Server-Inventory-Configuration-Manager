@@ -16,7 +16,7 @@ on('/api/start',function(q){
  var root=(o.outputRoot||S.defaultOutputRoot||'D:\\Reports').replace(/\\+$/,'');
  col={steps:steps,i:0,root:root,dir:root+'\\HV01_'+stampDir,cancel:false};
  Object.assign(S,{running:true,status:'running',phase:'Preparing collection',currentStep:'Preflight validation',progress:2,completedSteps:0,totalSteps:steps.length,warningCount:0,errorCount:0,startedAtUnixMs:now(),endedAtUnixMs:0,runId:X.uuid(),outputRoot:root,message:'Collecting the inventory of HV01. Nothing is changed on this server.',packagePath:col.dir});
- log('[INFO] Server Inventory and Migration Manager 3.3.0 collector started on HV01 as '+X.ACCOUNT+'.');
+ log('[INFO] Server Inventory and Migration Manager 3.3.5 collector started on HV01 as '+X.ACCOUNT+'.');
  log('[INFO] Output folder: '+col.dir);
  return ok();
 });
@@ -182,7 +182,7 @@ on(/^\/api\/migrate\/([a-z-]+)$/,function(q){
 });
 tickers.push(function(){
  var m=S.migrate;if(!mg||!m.running){return;}mg.t++;
- function finish(status,msg){m.running=false;m.status=status;m.message=msg;m.endedAtUnixMs=now();m.cancelRequested=false;mg=null;}
+ function finish(status,msg){m.running=false;m.action='';m.status=status;m.message=msg;m.endedAtUnixMs=now();m.cancelRequested=false;mg=null;}
  if(m.cancelRequested){m.plan.forEach(function(s){if(/copying|checking|sharing/.test(s.status)){s.status='canceled';}});mlog('[WARN] Stopped by the operator.');finish('canceled','Stopped. Run it again to continue where it left off.');return;}
  if(mg.kind==='discover'){if(mg.t<3){return;}var disc=discovery(m.source);m.discovery=disc;disc.shares.forEach(function(s){s._b=s.bytes;});mlog('[INFO] Found '+disc.shares.length+' shares ('+(disc.shares.length-1)+' to move).');finish('discovered','Found '+disc.shares.length+' shares on '+m.source+'.');return;}
  if(mg.kind==='precheck'){if(mg.t<3){return;}var by={};(m.discovery.shares||[]).forEach(function(s){by[s.name]=s;});var need={};
