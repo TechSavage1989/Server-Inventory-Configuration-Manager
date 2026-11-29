@@ -15,10 +15,11 @@ var defaultSettings={startAt:iso(now()-3*3600000),syncMinutes:15,concurrency:2,t
 function invVM(id){return X.findVM(id)||{};}
 function newVM(id,o){var src=invVM(id);return Object.assign({id:id,name:src.name||id,wave:0,state:'waiting',seeded:false,rounds:0,failures:0,copyFolder:defaultSettings.copyRoot+'\\'+(src.name||id),disks:[]},o||{});}
 function throttleText(t){if(!t||(!t.limitMbps&&!t.businessMbps)){return 'no limit';}return (t.limitMbps?t.limitMbps+' Mbps':'no limit')+(t.businessMbps?', '+t.businessMbps+' Mbps '+String(t.businessStart).padStart(2,'0')+':00 to '+String(t.businessEnd).padStart(2,'0')+':00 on weekdays':'');}
+function oldVMDone(at,n){n=n||'PRINT01';return {checked:iso(at),name:'MIGRATED - DO NOT POWER ON - '+n,powerState:'poweredOff',lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - '+n+'.'},{text:'Its network adapters are set to not connect.'}]};}
 function seedPlans(){
  var t=now();
  var p={id:'p'+(planSeq++),name:'Head Office',server:'vcenter.example.com',created:iso(t-26*3600000),paused:false,settings:clone(defaultSettings),vms:[
-  newVM('vm-1009',{wave:1,state:'done',seeded:true,rounds:9,lastSync:iso(t-20*3600000),lastEnded:iso(t-20*3600000),lastMode:'changed',lastVia:'vddk',lastRead:GB(1.2),lastWritten:GB(1.2),lastTracked:GB(1.2),lastSeconds:41,testedAt:iso(t-22*3600000),hyperVId:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51',cutOver:iso(t-20*3600000),disks:['PRINT01-disk0.vhdx']}),
+  newVM('vm-1009',{wave:1,state:'done',seeded:true,rounds:9,lastSync:iso(t-20*3600000),lastEnded:iso(t-20*3600000),lastMode:'changed',lastVia:'vddk',lastRead:GB(1.2),lastWritten:GB(1.2),lastTracked:GB(1.2),lastSeconds:41,testedAt:iso(t-22*3600000),hyperVId:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51',cutOver:iso(t-20*3600000),disks:['PRINT01-disk0.vhdx'],oldVM:oldVMDone(t-300000)}),
   newVM('vm-1001',{wave:2,state:'ready',seeded:true,rounds:31,lastSync:iso(t-6*MIN),lastEnded:iso(t-6*MIN),lastMode:'changed',lastVia:'vddk',lastRead:GB(0.6),lastWritten:GB(0.6),lastTracked:GB(0.6),lastSeconds:22,testedAt:iso(t-2*3600000)}),
   newVM('vm-1003',{wave:3,state:'ready',seeded:true,rounds:28,lastSync:iso(t-11*MIN),lastEnded:iso(t-11*MIN),lastMode:'changed',lastVia:'vddk',lastRead:GB(3.4),lastWritten:GB(3.4),lastTracked:GB(3.4),lastSeconds:57}),
   newVM('vm-1012',{wave:3,state:'waiting',seeded:false}),
@@ -62,6 +63,8 @@ on('/api/plans',function(q){var d=q.data;
   var at=d.at&&d.at!=='now'?Date.parse(d.at):now();pick().forEach(function(v){if(v.state!=='done'){v.cutoverAt=iso(at);}});return ok();}
  if(d.action==='cancelCutover'){pick().forEach(function(v){delete v.cutoverAt;});return ok();}
  if(d.action==='method'){pick().forEach(function(v){v.method=d.method||'';if(v.method==='offline'&&v.state==='failed'){v.state='waiting';v.error='';}});return ok();}
+ if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
+ if(d.action==='oldvm'){var ov=pick()[0];if(!ov||ov.state!=='done'){return bad('Choose one cut-over VM.');}ov.oldVM=oldVMDone(now(),ov.name);vlog('[INFO] Set the network adapters of '+ov.name+'\'s old VM to not connect and renamed it MIGRATED - DO NOT POWER ON - '+ov.name+'. Records were saved first, so Roll back puts them back.');return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
  if(d.action==='test'){var v=pick()[0];if(!v||v.state!=='ready'){return bad('Only a VM that is in sync can be tested.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='endTest'){var v2=pick()[0];if(!v2||!v2.test){return bad('That VM is not being tested.');}vlog('[INFO] Ended '+v2.test.name+': removed it and its differencing disks by ID. The copies were not touched.');delete v2.test;v2.state='ready';v2.testedAt=iso();return ok();}
