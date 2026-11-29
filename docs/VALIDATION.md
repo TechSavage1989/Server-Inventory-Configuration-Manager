@@ -1,3 +1,10 @@
+## 3.3.12 release preparation — 2026-11-29
+
+- Content: the live VMware Utilization tab (#334, rule 93). PR #334's full CI passed on `a3fd870` (Linux quick, ui 1 to 3, tour, disks, linuxagent; Windows build, source, four Go shards, three workspace parts, reports, native, restore, migration, sqlmig, vmguest). `TestVSphereUtilization*` runs against vcsim; the workspace check "VMware utilization" covers the page.
+- CI note: the first run of #334 failed Linux `ui (1/3)` on the Hyper-V check "a new reading moves nothing" (null box, the table not drawn yet); both utilization checks now wait for the table (`hvuBox`).
+- The published-upgrade check now starts from the published v3.3.11 EXE (SHA-256 `5cee54fb96c9c08467e40daa96fe57cef674aaceb3c302d92a5f8b4e75391a0e`).
+- Not field-validated: real vCenter and ESXi counters, statistics levels and read-only accounts, large estates, vSAN and vVols datastores.
+
 ## 3.3.11 published and verified — 2026-11-29
 
 - [Release v3.3.11](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.11) ("Server Inventory and Migration Manager 3.3.11"), tag target commit `5a362fc`. Batch #330 (#326, #327, #328, #329, #331; merge commit `81af71f`) reached `main` after its checks, and #332 published. Published as soon as ready (owner standing approval; the owner asked for the dashboard to be included).
