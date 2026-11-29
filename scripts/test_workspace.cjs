@@ -2,7 +2,7 @@
 const fs=require('fs'),http=require('http'),assert=require('assert'),crypto=require('crypto');
 assert.equal(crypto.createHash('sha256').update(fs.readFileSync('tests/fixtures/index-v3.2.9.html')).digest('hex'),'b7145c6b9d0a83949606d10d3671815ba7e43e5f894bca24df6430c8c1ced609','Published negative-control fixture changed');
 const {chromium}=require('playwright');
-const out='build/workspace-validation';fs.mkdirSync(out,{recursive:true});
+const out=process.env.SIMM_WORKSPACE_OUT||'build/workspace-validation';fs.mkdirSync(out,{recursive:true});
 const report={status:'running',checks:[]};
 const policy=fs.readFileSync('src/app/main.go','utf8').match(/applicationPageCSP\s*=\s*"([^"]+)"/)[1];
 const args=process.argv.slice(2),executable=args.includes('--executable')?args[args.indexOf('--executable')+1]:null;
@@ -469,7 +469,13 @@ async function openVm(f,id){await f.page.locator('#vmInvTree li[data-inv-id="vm:
 async function openTree(f,label){await f.page.locator('#vmInvTree li.vm-inv-item > .vm-inv-row').filter({has:f.page.locator('.vm-inv-label',{hasText:new RegExp('^'+label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$')})}).first().click();}
 async function treeLines(f){return f.page.locator('#vmInvTree li.vm-inv-item').evaluateAll(list=>list.map(li=>li.getAttribute('aria-level')+' '+li.querySelector('.vm-inv-label').textContent));}
 const readmeShot=async(f,name)=>{if(!process.env.SIMM_README_SHOTS){return;}const v=f.page.viewportSize();await f.page.setViewportSize({width:1440,height:1000});await f.page.evaluate(()=>document.activeElement&&document.activeElement.blur());await f.page.waitForTimeout(200);await f.page.screenshot({path:process.env.SIMM_README_SHOTS+'/'+name});await f.page.setViewportSize(v);};
-async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.env.SIMM_CHECK)){return;}await fn();report.checks.push({name,result:'passed'});console.log('PASS: '+name);}
+// SIMM_SHARD=i/n runs every n-th top-level check (CI splits the run across
+// machines); a check inside a check or a group always runs with its parent.
+const shardOf=/^(\d+)\/(\d+)$/.exec(process.env.SIMM_SHARD||'');let shardTop=0,shardDepth=0;
+function shardPicked(){if(!shardOf||shardDepth>0){return true;}return shardTop++%Number(shardOf[2])===Number(shardOf[1])-1;}
+async function inShard(fn){shardDepth++;try{await fn();}finally{shardDepth--;}}
+async function group(fn){if(shardPicked()){await inShard(fn);}}
+async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.env.SIMM_CHECK)){return;}if(!shardPicked()){return;}await inShard(fn);report.checks.push({name,result:'passed'});console.log('PASS: '+name);}
 (async()=>{const browser=await chromium.launch(executable?{executablePath:executable,headless:true,args:['--no-sandbox']}:{channel:'msedge',headless:true});try{
  await check('Published 3.2.9 reproduces unstyled cards and an inventory checkbox that cannot be deselected',async()=>{const f=await fixture(browser,true);try{
   assert.equal(await f.page.locator('.category-check').first().evaluate(e=>getComputedStyle(e).borderTopStyle),'none');
@@ -480,7 +486,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#logView').evaluate(e=>e.scrollTop=0);f.logs.push('[INFO] New message');await f.page.waitForTimeout(1100);assert(await f.page.locator('#logView').evaluate(e=>e.scrollTop>0));
   f.state.running=true;f.state.status='running';await f.page.waitForTimeout(1100);assert(await f.page.locator('#eventDays').isEnabled());
  }finally{await f.close();}});
- const f=await fixture(browser);try{
+ await group(async()=>{const f=await fixture(browser);try{
   await check('Selected cards have real borders, profile state and scope summary',async()=>{
    assert.equal(await f.page.locator('.category-check').first().evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
    assert.equal(await f.page.locator('#presetMaximum').getAttribute('aria-pressed'),'true');assert((await f.page.locator('#selectionSummary').textContent()).includes('34 inventory categories / 12'));
@@ -544,7 +550,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    f.state.running=false;f.state.status='success';await f.page.waitForTimeout(1100);await f.page.locator('#tabButtonCollection').click();assert((await f.page.locator('#aclExportTitle').textContent()).includes('incomplete'));
    f.state.runId='new-run';f.state.running=true;f.state.status='running';await f.page.waitForTimeout(1100);assert(!await f.page.locator('#aclExportPanel').isVisible());assert.deepEqual(f.dialogs,[]);
   });
- }finally{await f.close();}
+ }finally{await f.close();}});
  await check('Grouped categories show per-group counts, toggle whole groups and hide empty groups while searching',async()=>{const f=await fixture(browser);try{
   assert.equal(await f.page.locator('.category-group').count(),5);assert.equal(await f.page.locator('input[data-inventory]').count(),34);
   const platform=f.page.locator('.category-group[data-group=platform]');assert.equal(await platform.locator('[data-group-count]').textContent(),'8 of 8 selected');

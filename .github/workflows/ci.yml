@@ -1,25 +1,55 @@
 name: CI
 on:
   push:
-    branches: [main, test, fix/collection-responsiveness-3211]
+    branches: [main, test]
   pull_request:
-  # Run the full suite on any branch from the Actions tab (or the API), for a
-  # change into release/next that needs the Windows checks before the batch.
+  # Run the full suite on any branch from the Actions tab (or the API).
   workflow_dispatch:
 permissions:
   contents: read
-# Batched merges (AGENTS.md, "Batched merges"): fixes are pull requests into
-# release/next (or, for test-channel work, into test: AGENTS rule 61), which
-# get the quick Linux checks only; the one pull request
-# from release/next to main runs everything. A newer push to the same pull
-# request or branch cancels the run it replaces; pushes to main always finish.
+  actions: read
+# Fast CI (AGENTS.md rules 57 and 85). Every pull request, including those into
+# release/next, runs the whole suite, split across machines so it finishes in
+# about ten minutes. A source tree whose Windows suite already passed is not
+# tested on Windows again: `plan` fingerprints the tree without the files no
+# test reads (release/VERSION, the README and handoff, the tour, demo and
+# screenshots) and looks for the windows-passed-<fingerprint> marker that
+# `windows-finish` leaves after a full pass. So the batch pull request to main,
+# the push to main after it merges and the release/VERSION pull request reuse
+# the result instead of running the same tests again. A newer push to the same
+# pull request or branch cancels the run it replaces; pushes to main finish.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      fingerprint: ${{ steps.fingerprint.outputs.fingerprint }}
+      windows: ${{ steps.reuse.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fingerprint the files the Windows suite reads
+        id: fingerprint
+        run: echo "fingerprint=$(scripts/ci_fingerprint.sh)" >> "$GITHUB_OUTPUT"
+      - name: Reuse an earlier Windows pass of the same files
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
+        run: |
+          windows=true
+          if [ "${{ github.event_name }}" != workflow_dispatch ]; then
+            found=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=windows-passed-$FINGERPRINT&per_page=5" --jq '[.artifacts[]|select(.expired==false)]|length' || echo 0)
+            if [ "${found:-0}" -gt 0 ]; then windows=false; fi
+          fi
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          if [ "$windows" = false ]; then
+            echo "::notice title=Windows suite reused::These files (fingerprint $FINGERPRINT) already passed the full Windows suite; it is not run again."
+          fi
   quick:
-    # Fast checks for every pull request, including those into release/next:
-    # provenance and layout, gofmt, vet and a Windows cross-build, and the
+    # Provenance and layout, gofmt, vet and a Windows cross-build, and the
     # platform-independent Go tests.
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -28,12 +58,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.20.14'
-          cache: false
+          cache-dependency-path: go.sum
       - name: Layout, report renderer and baseline provenance
         run: |
           python3 scripts/check_layout.py
           python3 scripts/embed_report_renderer.py --check
           python3 scripts/verify_baseline.py
+          python3 -m unittest discover -s tests -p 'test_ci_go_shards.py'
       - name: Browser demo and feature tour match the interface
         run: |
           python3 scripts/build_demo.py --check
@@ -49,39 +80,126 @@ jobs:
       - name: Platform-independent Go tests
         run: go test -count=1 ./...
   ui:
-    # The workspace and report logic checks against the production HTML and
-    # CSP, in Linux Chromium (the Windows job repeats them in Edge). Pinned to
-    # 24.04: Playwright 1.58.2 cannot install Chromium on ubuntu-latest (26.04).
+    # The workspace checks against the production HTML and CSP in Linux
+    # Chromium, split in three with SIMM_SHARD (the Windows jobs repeat them in
+    # Edge). Pinned to 24.04: Playwright 1.58.2 cannot install Chromium on
+    # ubuntu-latest (26.04).
+    name: ui (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Workspace checks in Chromium
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.58.2-chromium-${{ runner.os }}
+      - name: Install browser test tools
         run: |
-          npm install --prefix build/ui-tools playwright@1.58.2
+          npm install --prefix build/ui-tools playwright@1.58.2 --no-audit --no-fund
           npx --prefix build/ui-tools playwright install --with-deps chromium
+      - name: Workspace checks in Chromium, part ${{ matrix.shard }} of 3
+        env:
+          SIMM_SHARD: ${{ matrix.shard }}/3
+        run: |
           export NODE_PATH=$(realpath build/ui-tools/node_modules)
           chrome=$(node -e "console.log(require('playwright').chromium.executablePath())")
           node scripts/test_workspace.cjs --executable "$chrome"
-          node scripts/test_report_copy_logic.cjs
+          if [ "${{ matrix.shard }}" = 1 ]; then node scripts/test_report_copy_logic.cjs; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-validation-linux-${{ matrix.shard }}
+          path: build/workspace-validation/
+          if-no-files-found: ignore
+          retention-days: 7
+  tour:
+    # The feature tour screenshots still show their screens (AGENTS.md rule 71).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.58.2-chromium-${{ runner.os }}
+      - name: Install browser test tools
+        run: |
+          npm install --prefix build/ui-tools playwright@1.58.2 --no-audit --no-fund
+          npx --prefix build/ui-tools playwright install --with-deps chromium
       - name: Feature tour screenshots still show their screens
         run: |
           export NODE_PATH=$(realpath build/ui-tools/node_modules)
           node scripts/capture_tour.cjs --check
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: workspace-validation-linux
-          path: build/workspace-validation/
-          if-no-files-found: ignore
-  windows:
-    # Skipped for pull requests into release/next; the batch pull request runs it.
-    if: ${{ !startsWith(github.base_ref, 'release/') && github.base_ref != 'test' }}
+
+  windows-build:
+    # Builds once for every Windows test job: the executable, the compiled Go
+    # test binary (the updater's malicious-download tests use the executable's
+    # actual bytes, so it is built first) and the report fixtures.
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.20.14'
+          cache: false
+      - name: Resolve source version
+        id: version
+        shell: powershell
+        run: |
+          $main=Get-Content .\src\app\main.go -Raw
+          $version=[regex]::Match($main,'appVersion\s*=\s*"(?<v>\d+\.\d+\.\d+(?:-test\.\d+)?)"').Groups['v'].Value
+          if(-not $version){throw 'Missing source version'}
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Generate real HTML and Word report fixtures
+        shell: powershell
+        run: .\scripts\Test-Report.ps1
+      - name: Compile active icon and Windows metadata resources
+        shell: powershell
+        run: python .\scripts\build_resources.py --version '${{ steps.version.outputs.version }}'
+      - name: Build portable Windows executable and the Go test binary
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory .\build -Force | Out-Null
+          go build -trimpath -ldflags "-s -w -H=windowsgui" -o .\build\Server-Inventory-Configuration-Manager.exe ./src/app
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          go test -c -o .\build\app.test.exe ./src/app
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            build/Server-Inventory-Configuration-Manager.exe
+            build/app.test.exe
+            build/report-validation/
+          retention-days: 3
+  windows-tests:
+    needs: [plan, windows-build]
+    if: needs.plan.outputs.windows == 'true'
+    uses: ./.github/workflows/windows-tests.yml
+    with:
+      artifact: windows-build
+      version: ${{ needs.windows-build.outputs.version }}
+  windows-source:
+    # Source, provenance and script checks that need Windows but not the build.
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -148,11 +266,9 @@ jobs:
       - name: Validate source
         shell: powershell
         run: .\scripts\Test-Source.ps1
-      - name: Build portable Windows executable
+      - name: Vet Go source
         shell: powershell
-        run: |
-          New-Item -ItemType Directory .\build -Force | Out-Null
-          go build -trimpath -ldflags "-s -w -H=windowsgui" -o .\build\Server-Inventory-Configuration-Manager.exe ./src/app
+        run: go vet ./...
       - name: Verify extracted source archive rebuild
         shell: powershell
         run: |
@@ -172,71 +288,59 @@ jobs:
             New-Item -ItemType Directory build -Force | Out-Null
             go build -trimpath -ldflags "-s -w -H=windowsgui" -o build/Server-Inventory-Configuration-Manager.exe ./src/app
             if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-            ./scripts/Test-Binary.ps1 -ExecutablePath build/Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
+            # An absolute path: Test-Binary resolves relative paths against the
+            # process folder, which Push-Location does not change.
+            ./scripts/Test-Binary.ps1 -ExecutablePath (Join-Path (Get-Location).Path 'build\Server-Inventory-Configuration-Manager.exe') -ExpectedVersion '${{ steps.version.outputs.version }}'
           } finally { Pop-Location }
-      - name: Validate executable
-        shell: powershell
-        run: .\scripts\Test-Binary.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
-      - name: Run updater tests and negative controls
-        shell: powershell
-        run: |
-          # Fetch test-only modules first: their "go: downloading" lines go to
-          # stderr, which 2>&1 turns into a terminating PowerShell error.
-          go mod download
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          go test -v -timeout 30m ./... 2>&1 | Tee-Object .\build\go-test-results.txt
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - name: Vet Go source
-        shell: powershell
-        run: go vet ./...
-      - name: Test renderer shutdown and modal-error negative control
-        shell: powershell
-        run: |
-          npm install --prefix .\build\ui-tools playwright@1.58.2
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          $env:NODE_PATH=(Resolve-Path .\build\ui-tools\node_modules).Path
-          node .\scripts\test_ui_shutdown.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_icon_render.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_workspace.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_report.cjs
-          if ($LASTEXITCODE -ne 0) { throw "Report browser validation failed" }
-          node .\scripts\test_report_copy_logic.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_report_copy.cjs
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          $env:SIMM_REPORT_SAMPLES=(New-Item -ItemType Directory -Force .\build\vm-report-samples).FullName
-          go test -count=1 -run TestWriteSampleReports ./src/app
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          node .\scripts\test_vm_report.cjs $env:SIMM_REPORT_SAMPLES
-          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-      - name: Test native install and visible healthy start
-        shell: powershell
-        run: .\scripts\Test-UpdateInstall.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
-      - name: Build release manifest
-        shell: powershell
-        run: .\scripts\Build-ReleaseManifest.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}' -OutputDirectory .\dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-validation
+          name: windows-source-validation
           path: |
-            build/go-test-results.txt
-            build/ui-shutdown-regression.json
-            build/icon-render-regression.json
-            build/icon-header-validation.png
-            build/shell-icon-*.png
-            build/report-validation/
             build/report-values/
             build/report-performance/parity/
-            build/workspace-validation/
             build/startup-helper-validation/
             build/startup-comparison/
             build/ServerInventory-3.2.11-Startup-Candidate-Diagnostic.zip
             build/acl-validation/
-            dist/
+          if-no-files-found: ignore
+          retention-days: 7
+  windows-finish:
+    # Release assets can be built from what the tests produced, and the
+    # fingerprint is marked as passed so the same files are not tested again.
+    needs: [plan, windows-build, windows-tests, windows-source, restore, migration, sqlmig, vmguest]
+    if: needs.plan.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+          path: build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows-build-browser-*
+          merge-multiple: true
+          path: build
+      - name: Build release manifest
+        shell: powershell
+        run: .\scripts\Build-ReleaseManifest.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ needs.windows-build.outputs.version }}' -OutputDirectory .\dist
+      - name: Mark these files as passed
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory .\build\passed -Force | Out-Null
+          "Full Windows suite passed for fingerprint ${{ needs.plan.outputs.fingerprint }} at commit ${{ github.sha }} in run ${{ github.run_id }}." | Set-Content .\build\passed\passed.txt -Encoding ASCII
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-passed-${{ needs.plan.outputs.fingerprint }}
+          path: build/passed/passed.txt
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: dist/
+          retention-days: 7
 
   disks:
     # Disk converter cross-checks: QEMU writes every input variant the readers
@@ -248,7 +352,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.20.14'
-          cache: false
+          cache-dependency-path: go.sum
       - name: Install qemu-img
         run: sudo apt-get update && sudo apt-get install -y qemu-utils
       - name: Disk format and converter tests against QEMU
@@ -268,7 +372,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.20.14'
-          cache: false
+          cache-dependency-path: go.sum
       - name: Install LVM and file system tools
         run: sudo apt-get update && sudo apt-get install -y lvm2 e2fsprogs fdisk
       - name: Build the Linux agent and its tests
@@ -287,8 +391,8 @@ jobs:
           if grep -q -- '--- SKIP' ../../build/linux-agent-tests.txt; then echo 'Linux agent tests were skipped'; exit 1; fi
 
   restore:
-    # Skipped for pull requests into release/next; the batch pull request runs it.
-    if: ${{ !startsWith(github.base_ref, 'release/') && github.base_ref != 'test' }}
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     # Real restore round trips: installs DHCP, DNS, IIS, NPS and Print Server on
     # the disposable runner, exports synthetic configuration the way the
     # collector does, changes it, and restores it with the embedded engine.
@@ -308,8 +412,8 @@ jobs:
             build/restore-validation/checks.txt
             build/restore-validation/scan.json
   migration:
-    # Skipped for pull requests into release/next; the batch pull request runs it.
-    if: ${{ !startsWith(github.base_ref, 'release/') && github.base_ref != 'test' }}
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     # Real file share migration round trip on the disposable runner (it is both
     # the old and the new server): discover, check, copy, copy again, cutover,
     # old-share read-only and undo.
@@ -329,8 +433,8 @@ jobs:
             build/migration-validation/*.json
             build/migration-validation/checks.txt
   sqlmig:
-    # Skipped for pull requests into release/next; the batch pull request runs it.
-    if: ${{ !startsWith(github.base_ref, 'release/') && github.base_ref != 'test' }}
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     # Real SQL Server database migration round trip between two LocalDB
     # instances on the runner: read, copy a login with its SID and password,
     # seed by log shipping, ship the log, test, cut over and roll back.
@@ -360,8 +464,8 @@ jobs:
           go test -v -count=1 -run 'TestSQL' ./src/app
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   vmguest:
-    # Skipped for pull requests into release/next; the batch pull request runs it.
-    if: ${{ !startsWith(github.base_ref, 'release/') && github.base_ref != 'test' }}
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     # Real guest fix-up round trip: a loopback adapter gets static settings,
     # they are recorded, cleared, put back and undone with the embedded engine.
     runs-on: windows-latest
