@@ -188,6 +188,11 @@ func (a *application) runMoveRound(ctx context.Context, inventory *vmInventory, 
 		}
 		return vmMoveRound(ctx, options, request, log)
 	}
+	if !request.Cutover {
+		// The same for a Hyper-V VM, from what its integration services
+		// report to the host.
+		a.saveVCenterCapture(vm, log)
+	}
 	order := []string{}
 	for _, disk := range vm.Disks {
 		if disk.RDM != "" {

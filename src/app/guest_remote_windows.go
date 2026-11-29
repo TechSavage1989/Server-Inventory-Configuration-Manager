@@ -59,7 +59,7 @@ func (a *application) guestTargetsRoot() string { return filepath.Join(a.guestWo
 // new hardware's settings, not the ones to put back.
 func (a *application) guestKeptCapture(names ...string) (string, string, string) {
 	var found []guestKeptFile
-	for _, file := range []string{"Guest-Capture.json", "Guest-Capture-vCenter.json"} {
+	for _, file := range []string{"Guest-Capture.json", "Guest-Capture-vCenter.json", "Guest-Capture-HyperV.json"} {
 		for _, name := range names {
 			if strings.TrimSpace(name) == "" {
 				continue
@@ -99,22 +99,23 @@ func (a *application) guestTargetStateLocked() *guestTargetState {
 	return state
 }
 
-// saveVCenterCapture keeps a recording of a VMware VM's network settings,
-// built from the inventory, for the fix-up after the cutover. It runs before
-// every copy round of Move VMs, while VMware Tools still answers; a failure
-// is only logged.
+// saveVCenterCapture keeps a recording of a VM's network settings, built
+// from the inventory (vCenter for a VMware VM, the Hyper-V host for a
+// Hyper-V VM), for the fix-up after the cutover. It runs before every copy
+// round, while the old VM still runs; a failure is only logged.
 func (a *application) saveVCenterCapture(vm vmMachine, log func(string)) {
+	from := "vCenter"
 	if vm.Source == vmSourceHyperV {
-		return
+		from = "the Hyper-V host"
 	}
 	capture, err := vmGuestCaptureFromInventory(vm, time.Now())
 	if err != nil {
 		if log != nil {
-			log("The VM's network settings were not recorded from vCenter: " + err.Error() + ".")
+			log("The VM's network settings were not recorded from " + from + ": " + err.Error() + ".")
 		}
 		return
 	}
-	path, err := a.writeGuestCapture(capture, "Guest-Capture-vCenter.json", vm.Name, capture.State.ComputerName)
+	path, err := a.writeGuestCapture(capture, guestCaptureFileFor(vm), vm.Name, capture.State.ComputerName)
 	if err != nil {
 		if log != nil {
 			log("The VM's network settings could not be saved: " + err.Error() + ".")
@@ -122,7 +123,7 @@ func (a *application) saveVCenterCapture(vm vmMachine, log func(string)) {
 		return
 	}
 	if log != nil {
-		log(fmt.Sprintf("Recorded %s's network settings from vCenter (%d adapter(s)) in %s, to put back after the cutover.", vm.Name, len(capture.State.Adapters), path))
+		log(fmt.Sprintf("Recorded %s's network settings from "+from+" (%d adapter(s)) in %s, to put back after the cutover.", vm.Name, len(capture.State.Adapters), path))
 	}
 }
 
@@ -291,7 +292,7 @@ func (a *application) handleGuestTarget(response http.ResponseWriter, request *h
 		}
 		capture, err := vmGuestCaptureFromInventory(*vm, time.Now())
 		if err == nil {
-			_, err = a.writeGuestCapture(capture, "Guest-Capture-vCenter.json", vm.Name, capture.State.ComputerName)
+			_, err = a.writeGuestCapture(capture, guestCaptureFileFor(*vm), vm.Name, capture.State.ComputerName)
 		}
 		if err != nil {
 			writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
