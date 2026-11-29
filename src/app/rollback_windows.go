@@ -579,6 +579,10 @@ func (a *application) markSourceAfterFixup(name string) {
 		a.rbRefresh()
 		note("done", "The old VM was renamed "+newName+" and given a note saying it was migrated. Roll back renames it back.")
 	}
+	if rec.Source.Kind == "vmware" {
+		// The plan row shows the old VM as it is now (movebatch_oldvm.go).
+		go a.recheckOldVMs(true)
+	}
 }
 
 // hypervMarkSource gives an old Hyper-V VM the MIGRATED name and note
