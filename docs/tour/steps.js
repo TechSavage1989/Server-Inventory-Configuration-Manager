@@ -273,9 +273,9 @@ window.TOUR_STEPS = [
     "screen": "Discovery → VMware and Hyper-V",
     "pins": [
      [
-      "#vmInvTree li.vm-inv-conn",
-      "Both connections",
-      "A vCenter and a Hyper-V host or cluster stay open together; click the other one to show it without reading again."
+      "#vmConnTabs [data-conn-server]:not([aria-selected=\"true\"])",
+      "One tab per connection",
+      "A vCenter and a Hyper-V host or cluster stay open together, each in its own tab with its own counts; click the other tab to show it without reading again."
      ],
      [
       "#hvuData [data-hvu-tile=\"cpu\"]",

@@ -104,14 +104,17 @@ type hvPerfHost struct {
 }
 
 type hvPerfSample struct {
-	At       time.Time    `json:"at"`
-	Entry    string       `json:"entry"`
-	Cluster  string       `json:"cluster"`
-	Sample   int          `json:"sample"`
-	Volumes  bool         `json:"volumes"`
-	Hosts    []hvPerfHost `json:"hosts"`
-	Warnings []string     `json:"warnings"`
-	Fatal    string       `json:"fatal"`
+	At    time.Time `json:"at"`
+	Entry string    `json:"entry"`
+	// EntryHost is the computer name the entry host answers to; a host
+	// typed by address is listed under it.
+	EntryHost string       `json:"entryHost"`
+	Cluster   string       `json:"cluster"`
+	Sample    int          `json:"sample"`
+	Volumes   bool         `json:"volumes"`
+	Hosts     []hvPerfHost `json:"hosts"`
+	Warnings  []string     `json:"warnings"`
+	Fatal     string       `json:"fatal"`
 	// Datastores are a vSphere sample's datastores, each listed once
 	// (vcperf.go); a Hyper-V sample lists volumes per host instead.
 	Datastores []hvPerfVolume `json:"datastores,omitempty"`
@@ -297,22 +300,25 @@ type hvPerfAccount struct {
 type hvPerfRunner func(ctx context.Context, host string, account hvPerfAccount, emit func(string)) error
 
 type hvPerfView struct {
-	OK       bool                 `json:"ok"`
-	Host     string               `json:"host"`
-	Status   string               `json:"status"`
-	Error    string               `json:"error"`
-	Account  string               `json:"account"`
-	Cluster  string               `json:"cluster"`
-	Interval int                  `json:"interval"`
-	At       *time.Time           `json:"at"`
-	Warming  bool                 `json:"warming"`
-	Totals   hvPerfTotals         `json:"totals"`
-	Hosts    []hvPerfHost         `json:"hosts"`
-	VMs      []hvPerfVM           `json:"vms"`
-	Volumes  []hvPerfVolume       `json:"volumes"`
-	Times    []int64              `json:"times"`
-	History  map[string][]float64 `json:"history"`
-	Warnings []string             `json:"warnings"`
+	OK      bool   `json:"ok"`
+	Host    string `json:"host"`
+	Status  string `json:"status"`
+	Error   string `json:"error"`
+	Account string `json:"account"`
+	Cluster string `json:"cluster"`
+	// EntryHost is Host's own computer name, which the hosts, VMs and
+	// volumes are listed under when Host was typed as an address.
+	EntryHost string               `json:"entryHost"`
+	Interval  int                  `json:"interval"`
+	At        *time.Time           `json:"at"`
+	Warming   bool                 `json:"warming"`
+	Totals    hvPerfTotals         `json:"totals"`
+	Hosts     []hvPerfHost         `json:"hosts"`
+	VMs       []hvPerfVM           `json:"vms"`
+	Volumes   []hvPerfVolume       `json:"volumes"`
+	Times     []int64              `json:"times"`
+	History   map[string][]float64 `json:"history"`
+	Warnings  []string             `json:"warnings"`
 }
 
 // hvPerfWatch is the one live watch of the application.
@@ -596,6 +602,7 @@ func (w *hvPerfWatch) viewLocked() hvPerfView {
 		sample.Hosts = append([]hvPerfHost{}, sample.Hosts...)
 		totals, vms, volumes := hvPerfSummarize(sample, w.volumes)
 		at := sample.At
+		view.EntryHost = sample.EntryHost
 		view.At, view.Cluster, view.Totals, view.VMs, view.Volumes = &at, sample.Cluster, totals, vms, volumes
 		view.Warming = len(w.times) == 0
 		for _, host := range sample.Hosts {

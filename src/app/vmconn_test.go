@@ -140,3 +140,25 @@ func TestDiscoveryRemembersAVCenterAndAHyperVServer(t *testing.T) {
 		t.Fatalf("forget the waiting one: %+v %+v", got, got.Also)
 	}
 }
+
+func TestEachConnectionCountsItsOwnReadiness(t *testing.T) {
+	inv := vmConnTestInventory("vc.example.com", "vCenter Server", "a", "b", "c", "d", "e")
+	set := func(i int, target, status string, findings ...vmFinding) {
+		inv.VMs[i].Readiness = append(inv.VMs[i].Readiness, vmReadiness{Target: target, Status: status, Findings: findings})
+	}
+	set(0, vmTargetHyperV, vmStatusReady)
+	set(1, vmTargetHyperV, vmStatusBlocked)
+	set(2, vmTargetHyperV, vmStatusReview, vmFinding{Code: "vmtools", Severity: vmSeverityWarning})
+	set(3, vmTargetHyperV, vmStatusSkip)
+	set(4, "scale", vmStatusReady) // no Hyper-V readiness: counted as review
+	plan := &vmPlan{Server: "vc.example.com", VMs: []vmPlanVM{{ID: "c", Acknowledged: []string{vmTargetHyperV + ":vmtools"}}}}
+	got := vmConnStateOf(vmConnection{server: "vc.example.com", inventory: inv, plan: plan}, true)
+	if got.Target != vmTargetHyperV || got.Ready != 2 || got.Blocked != 1 || got.Review != 1 || got.Skip != 1 {
+		t.Fatalf("counts %+v", got)
+	}
+	plan.Target = "scale"
+	got = vmConnStateOf(vmConnection{server: "vc.example.com", inventory: inv, plan: plan}, false)
+	if got.Target != "scale" || got.Ready != 1 || got.Review != 4 {
+		t.Fatalf("scale counts %+v", got)
+	}
+}

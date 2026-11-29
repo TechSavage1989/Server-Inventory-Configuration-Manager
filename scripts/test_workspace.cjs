@@ -498,10 +498,13 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
-// layoutAt runs apartControls at the three window sizes the owner uses
-// (1024x768, 1366x768 and 1920x1080 less the browser's chrome) and fails on
-// anything apart, touching or out of line; SIMM_SWEEP only lists it.
-async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const apart=await apartControls(f.page);
+// layoutAt runs apartControls at the window sizes the owner uses (1024x768,
+// 1366x768, 1920x1080, and the wide 2300 and 2560 px windows where a row of
+// seven host settings fits on one line) and fails on anything apart, touching
+// or out of line; SIMM_SWEEP only lists it. Field rows line up a frame or two
+// after a resize (alignFieldRow runs from a ResizeObserver), so it looks again
+// for up to 1.5 seconds before failing.
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);let apart=await apartControls(f.page);for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await apartControls(f.page);}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
@@ -1231,6 +1234,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/Up for 1 d 1 h, heartbeat ok/.test(await f.page.locator('#vmDrawerBody .hvs-facts').textContent()));
   await f.page.setViewportSize({width:1440,height:1000});await f.page.waitForTimeout(200);await f.page.locator('#vmDrawer').screenshot({path:shots+'/hyperv-summary-vm-1440.png'});
  }finally{await f.close();}});
+ await check('Hyper-V Summary: a host read by its address matches the live read, which names it by its computer name',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture(),ip='192.0.2.45';Object.assign(inv,{server:ip,serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',warnings:[]});
+  inv.hosts=[Object.assign(inv.hosts[0],{name:ip,datacenter:ip,cluster:'HVCL01',threads:48,memoryBytes:256*2**30})];
+  inv.clusters=[{name:'HVCL01',datacenter:ip,hosts:1,cpuCores:24,memoryBytes:256*2**30}];
+  inv.vms.forEach(x=>{x.host=ip;x.datacenter=ip;x.cluster='HVCL01';x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:ip,account:'',summary:Object.assign(vmwareSummaryFixture(),{server:ip,serverType:'Hyper-V host'}),inventorySerial:4});
+  await f.page.waitForFunction(ip=>document.querySelector('#vmDrawerTitle').textContent===ip,ip);
+  f.hvperf.view={status:'live',host:ip,entryHost:'HV-HOST02',interval:10,at:'2026-11-29T09:30:00Z',cluster:'HVCL01',warming:false,
+   hosts:[{name:'HV-HOST01',state:'up',error:'',logicalProcessors:48,cpuPercent:12,memoryTotal:256*2**30,memoryFree:200*2**30,netRxBps:1e6,netTxBps:1e6,netLinkBps:2.5e9},
+    {name:'HV-HOST02',state:'up',error:'',logicalProcessors:64,cpuPercent:37,memoryTotal:96*2**30,memoryFree:48*2**30,netRxBps:3e6,netTxBps:1e6,netLinkBps:2.5e9}],
+   vms:[],volumes:[{path:'C:\\',label:'',fileSystem:'NTFS',capacity:500*2**30,free:250*2**30,csv:false,host:'HV-HOST02'}],history:{}};
+  await f.page.waitForFunction(()=>/^37% of 64/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent),null,{timeout:8000});
+  const labels=await f.page.locator('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').allTextContents();
+  assert(!labels.some(t=>/Not in the live read/.test(t)),labels.join(' | '));
+  assert(/^50% of 96/.test(labels[1]),labels[1]);assert(/^250 GB of 500 GB|^250/.test(labels[3]),labels[3]);
+ }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   const inv=f.vm.inventory,vmA=inv.vms[0],vmB=inv.vms[1],pts=n=>Array.from({length:n},(_,i)=>15+i%6*6);
@@ -1295,22 +1316,55 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   Object.assign(f.state.vmware,{server:'hv01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hv01.example.com',serverType:'Hyper-V host'}),inventorySerial:2,
    connections:[{server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:true,vms:4,hosts:3},{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:false,vms:4,hosts:3}]});
   f.vm.other.conn.active=false;
-  const conn=f.page.locator('#vmInvTree li.vm-inv-conn');
-  await conn.waitFor();
-  assert.equal(await conn.locator('.vm-inv-label').textContent(),'vc01.example.com');assert.equal(await conn.locator('.vm-inv-count').textContent(),'vCenter');
+  // Each connection has its own tab with its own counts; the tree holds only
+  // the connection shown.
+  const tabs=f.page.locator('#vmConnTabs .vm-conn-tab');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===2);
+  assert.equal(await tabs.count(),2,'one tab per connection and no Add tab once both kinds are open');
+  assert.deepEqual(await tabs.evaluateAll(l=>l.map(t=>[t.getAttribute('data-conn-server'),t.getAttribute('aria-selected'),t.querySelector('.vm-conn-kind').textContent])),[['vc01.example.com','false','vCenter'],['hv01.example.com','true','Hyper-V']]);
+  assert(/3 hosts · 4 VMs/.test(await tabs.nth(0).locator('.vm-conn-sub').textContent()),'the waiting tab shows its own counts');
+  assert.equal(await f.page.locator('#vmInvTree li.vm-inv-conn').count(),0,'the other connection is no longer an item in the tree');
   assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'hv01.example.com');
-  assert(/Also open: vc01\.example\.com \(vCenter, signed in\)\./.test(await f.page.locator('#vmReadBarText').textContent()),'the read bar names the other connection');
+  assert(!/Also open/.test(await f.page.locator('#vmReadBarText').textContent()),'the tabs name the other connection, not the read bar');
+  // Change or read again opens only the shown connection's read section.
+  await f.page.locator('#vmReadBarToggle').click();
+  assert.equal(await f.page.locator('#vmReadPanels').getAttribute('data-kind'),'hyperv');
+  assert(await f.page.locator('#vmHvRead').isVisible()&&!(await f.page.locator('#vmConnect').isVisible()),'only the Hyper-V read is shown');
+  await f.page.locator('#vmReadBarToggle').click();
   const reads=f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length;
-  await conn.locator('.vm-inv-row').click();
+  await tabs.nth(0).click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='vc01.example.com');
   assert.deepEqual(vmwareCalls(f,'switch').map(c=>c.body),[{server:'vc01.example.com'}]);
   assert.equal(f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length,reads,'switching reads nothing');
-  await f.page.waitForFunction(()=>{const li=document.querySelector('#vmInvTree li.vm-inv-conn');return li&&li.querySelector('.vm-inv-label').textContent==='hv01.example.com';});
-  assert.equal(await conn.locator('.vm-inv-count').textContent(),'Hyper-V');
-  // Keyboard: Enter on the waiting item switches back.
-  await conn.focus();await f.page.keyboard.press('Enter');
+  await f.page.waitForFunction(()=>{const t=document.querySelector('#vmConnTabs [data-conn-server="vc01.example.com"]');return t&&t.getAttribute('aria-selected')==='true';});
+  // Keyboard: arrow to the Hyper-V tab and Enter switches back.
+  await f.page.locator('#vmConnTabs [aria-selected="true"]').focus();await f.page.keyboard.press('ArrowRight');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'hv01.example.com');
+  await f.page.keyboard.press('Enter');
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hv01.example.com');
   assert.equal(vmwareCalls(f,'switch').length,2);
+  await layoutAt(f,'connection tabs');
+ }finally{await f.close();}});
+ await check('Discovery offers an Add tab for the other kind of connection, with only its own read section',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3,ready:2,review:1,blocked:1}]});
+  await f.page.waitForFunction(()=>{const t=document.querySelector('#vmConnTabs [data-conn-server]');return t&&/blocked/.test(t.textContent);});
+  const vc=f.page.locator('#vmConnTabs [data-conn-server="vc01.example.com"]'),add=f.page.locator('#vmConnTabs [data-conn-add="hyperv"]');
+  assert.equal(await vc.getAttribute('aria-selected'),'true');
+  assert.equal(await vc.locator('.vm-conn-sub').textContent(),'3 hosts · 4 VMs · 2 ready · 1 review · 1 blocked');
+  assert.equal(await add.locator('.vm-conn-name').textContent(),'Add a Hyper-V host');
+  await add.click();
+  assert.equal(await add.getAttribute('aria-selected'),'true');
+  assert.equal(await f.page.locator('#vmReadPanels').getAttribute('data-kind'),'hyperv');
+  assert(await f.page.locator('#vmHvRead').isVisible(),'the Hyper-V read is shown');
+  assert(!(await f.page.locator('#vmConnect').isVisible()),'the vCenter read is not');
+  assert.equal(await f.page.locator('#vmHvTitle').textContent(),'Read a Hyper-V host');
+  assert(await f.page.locator('#vmReadBar').isHidden(),'the read bar of vc01 is out of the way while adding');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.id),'vmHvHost');
+  // Back to the vCenter tab closes the Hyper-V section again without a switch.
+  await vc.click();
+  assert(await f.page.locator('#vmReadPanels').isHidden());assert.equal(vmwareCalls(f,'switch').length,0);
+  await layoutAt(f,'connection tabs with an Add tab');
  }finally{await f.close();}});
  await check('VM console: opens from a VM page in the app\'s own window, sends keys, special keys, sticky modifiers, paste as typing and files, shows the VM clipboard, and asks to sign in when the session is missing',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await openVm(f,'vm-app01');
@@ -3240,8 +3294,20 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   assert.deepEqual(vmwareCalls(f,'prepare').map(c=>c.body),[{items:[{vmId:'vm-desk21',steps:{snapshots:false,shutdown:true,removeTpm:true,decrypt:true}}],confirm:'1 VM'}]);
   const started=new Date(Date.now()-125000).toISOString();
-  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Decrypting DESK21. vSphere rewrites every encrypted disk, so this takes about as long as copying them.',percent:42,startedAt:started,done:[],skipped:[]}];
-  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('42% decrypted'),null,{timeout:15000});
+  // Live progress (owner 2026-11-29: removing snapshots showed only
+  // "Running 1 s"): a moving bar until vSphere reports, then its percentage
+  // of the running task, with the elapsed time counting up by itself.
+  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Deleting 1 snapshot(s) of DESK21 and consolidating the disks. This can take a while.',percent:-1,startedAt:started,done:[],skipped:[]}];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('Waiting for vSphere to report how far it is.'),null,{timeout:15000});
+  assert(await f.page.locator('#nwBatch [data-prepare-live] .vm-bulk-bar.waiting').count()===1,'a moving bar until vSphere reports');
+  const liveBox=await f.page.locator('#nwBatch [data-prepare-live]').boundingBox();
+  f.state.vmware.prepareBatch=[Object.assign({},f.state.vmware.prepareBatch[0],{percent:37,task:'Deleting snapshots and consolidating'})];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch').textContent.includes('Deleting snapshots and consolidating: 37%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#nwBatch [data-prepare-live] .vm-bulk-bar').getAttribute('aria-valuenow'),'37');
+  const liveBox2=await f.page.locator('#nwBatch [data-prepare-live]').boundingBox();assert.equal(Math.round(liveBox2.height),Math.round(liveBox.height),'the figures arriving move nothing');
+  const tick1=await f.page.locator('#nwBatch [data-elapsed-since]').textContent();await f.page.waitForFunction(t=>document.querySelector('#nwBatch [data-elapsed-since]').textContent!==t,tick1,{timeout:5000});
+  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Decrypting DESK21. vSphere rewrites every encrypted disk, so this takes about as long as copying them.',percent:42,task:'Decrypting',startedAt:started,done:[],skipped:[]}];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('Decrypting: 42%'),null,{timeout:15000});
   assert((await f.page.locator('#nwBatch').textContent()).includes('Preparing on VMware: 0 of 1 done'));assert(await f.page.locator('#nwBatchStop').isVisible());assert(await f.page.locator('#nwDecrypt').isDisabled(),'no second batch while one runs');
   await f.page.screenshot({path:out+'/new-migration-decrypt-1440x1000.png'});
   const desk=f.vm.inventory.vms.find(v=>v.id==='vm-desk21');Object.assign(desk,{encrypted:false,vtpm:false,powerState:'poweredOff',disks:[Object.assign({},encDisk,{encrypted:false})]});desk.readiness[0]={target:'hyperv',status:'ready',generation:2,findings:[]};
@@ -3543,6 +3609,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{phase:'create'});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
   assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'creating shows a moving bar');
+  // Removing a round's snapshot shows vSphere's percentage, not a copy frozen at 100%.
+  f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:100,phase:'cleanup',stagePercent:-1,bytesRead:1000,elapsed:300}});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'a moving bar until vSphere reports');
+  f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{stagePercent:64});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot 64%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),0);
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400}});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Seeding 40%'),null,{timeout:15000});
   // Each row says how its last round read the disks, and why a full read happened.

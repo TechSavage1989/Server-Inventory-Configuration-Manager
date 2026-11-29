@@ -1,6 +1,6 @@
 // Written by scripts/capture_tour.cjs: the screen each tour screenshot shows and where its pins sit (percent of the image).
 window.TOUR_SHOTS = {
- "version": "3.3.15",
+ "version": "3.3.16",
  "width": 1440,
  "height": 900,
  "shots": {
@@ -212,24 +212,24 @@ window.TOUR_SHOTS = {
   },
   "hyperv-utilization": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "34b9a7d34cc7c3289b996a13d9af01b182b872f32e5aabcc1200cf3e979a39f1",
+   "sha256": "86be9eed77b243f1ac7283a2ce5109bf639f6db8edd3ddf520c939d75ce36041",
    "selectors": [
-    "#vmInvTree li.vm-inv-conn",
+    "#vmConnTabs [data-conn-server]:not([aria-selected=\"true\"])",
     "#hvuData [data-hvu-tile=\"cpu\"]",
     "#hvuHosts"
    ],
    "pins": [
     [
-     21.8,
-     56.6
+     21.7,
+     25.1
     ],
     [
      40.9,
-     40.9
+     71.1
     ],
     [
      40.9,
-     65
+     95.3
     ]
    ]
   },

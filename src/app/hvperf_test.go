@@ -203,3 +203,21 @@ func TestHyperVUtilizationWatchWaitsBeforeTryingAgainAfterAFailure(t *testing.T)
 	}
 	watch.Stop()
 }
+
+// A host read by address is listed in the live read under its own computer
+// name; the view says which name that is so the page can match the two
+// (3.3.14 showed "Not in the live read" for a host read as 192.168.120.45).
+func TestHyperVUtilizationNamesTheComputerAHostReadByAddressAnswersTo(t *testing.T) {
+	fake := &hvPerfFakeRun{}
+	watch := newHVPerfWatch(fake.run)
+	watch.Poll("192.0.2.45")
+	hvPerfWaitFor(t, "the watch to start", func() bool { fake.mu.Lock(); defer fake.mu.Unlock(); return fake.emit != nil })
+	sample := hvPerfTestSample(1)
+	sample.Entry, sample.EntryHost = "192.0.2.45", "HV-HOST01"
+	fake.send(hvPerfTestLine(t, sample))
+	hvPerfWaitFor(t, "the reading", func() bool { return watch.Poll("192.0.2.45").At != nil })
+	view := watch.Poll("192.0.2.45")
+	if view.Host != "192.0.2.45" || view.EntryHost != "HV-HOST01" {
+		t.Fatalf("host %q entry host %q", view.Host, view.EntryHost)
+	}
+}
