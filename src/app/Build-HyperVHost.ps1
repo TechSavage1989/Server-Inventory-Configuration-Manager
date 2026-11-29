@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('Read', 'ReadExisting', 'Run')][string]$Mode,
+    [Parameter(Mandatory = $true)][ValidateSet('Read', 'ReadExisting', 'Run', 'Verify')][string]$Mode,
     [Parameter(Mandatory = $true)][string]$ResultPath,
     [string]$Computers = '',
     [string]$StepPath = '',
@@ -30,8 +30,15 @@ param(
 #         -Apply each script gets the SHA-256 of the list the operator
 #         approved (from -ApprovedPath) and changes nothing unless the list it
 #         computes again is the same; the first failure stops the run.
-#         -RestartAfter restarts each node whose approved restart step ran,
-#         with Restart-Computer, and waits for it to answer again.
+#         -RestartAfter restarts each node whose approved restart step ran
+#         (shutdown.exe sent inside its WinRM session) and counts it done
+#         only once its boot time, read over WinRM, is newer.
+#   Verify waits (up to the minutes in the -StepPath file, JSON with address, cluster and minutes) for the node
+#         named first in -Computers to answer over WinRM again after its
+#         management address moved onto a virtual switch, then checks from
+#         the node that it holds that address, reaches its gateway, resolves
+#         its domain in DNS and reaches the cluster's addresses. It changes
+#         nothing.
 # With -CredentialFromInput an account and any secret arrive as one JSON line
 # on standard input, never on a command line, and are used only for this run.
 # The result is written to -ResultPath as {"ok":..,"error":..,"result":..}.
@@ -94,11 +101,18 @@ $readNode = {
         foreach ($adapter in @(Get-NetAdapter -Physical -ErrorAction Stop)) {
             $switchBound = $false
             try { $binding = Get-NetAdapterBinding -Name $adapter.Name -ComponentID vms_pp -ErrorAction Stop; $switchBound = [bool]$binding.Enabled } catch { }
-            $ips = @(Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' } | ForEach-Object { $_.IPAddress + '/' + $_.PrefixLength })
+            $all = @(Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue)
+            $ips = @($all | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and -not ([string]$_.IPAddress).StartsWith('169.254.') } | ForEach-Object { $_.IPAddress + '/' + $_.PrefixLength })
+            # How the port is reached now (read only): a DHCP lease, a
+            # self-assigned 169.254 address (no DHCP answer) or none.
+            $apipa = @($all | Where-Object { ([string]$_.IPAddress).StartsWith('169.254.') } | ForEach-Object { [string]$_.IPAddress })
+            $dhcp = [bool](@($all | Where-Object { [string]$_.PrefixOrigin -eq 'Dhcp' }).Count)
+            $dhcpServer = ''
+            if ($dhcp) { try { $dhcpServer = [string](Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter ('InterfaceIndex=' + [int]$adapter.ifIndex) -ErrorAction Stop).DHCPServer } catch { } }
             $gateway = [bool](Get-NetRoute -InterfaceIndex $adapter.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
             $vlan = 0
             try { $vlan = [int]$adapter.VlanID } catch { }
-            [void]$adapters.Add(@{ name = [string]$adapter.Name; description = [string]$adapter.InterfaceDescription; status = [string]$adapter.Status; mac = [string]$adapter.MacAddress; speedBits = [uint64]$adapter.Speed; ips = $ips; switchBound = $switchBound; gateway = $gateway; vlanId = $vlan })
+            [void]$adapters.Add(@{ name = [string]$adapter.Name; description = [string]$adapter.InterfaceDescription; status = [string]$adapter.Status; mac = [string]$adapter.MacAddress; speedBits = [uint64]$adapter.Speed; ips = $ips; apipa = $apipa; dhcp = $dhcp; dhcpServer = $dhcpServer; switchBound = $switchBound; gateway = $gateway; vlanId = $vlan })
         }
         $result.adapters = @($adapters)
     } catch { [void]$warnings.Add('Network adapters: ' + $_.Exception.Message) }
@@ -275,6 +289,78 @@ $readTemplate = {
     ConvertTo-Json -InputObject $result -Depth 6 -Compress
 }
 
+# Restarts a node and confirms it over WinRM only: a new Windows server's
+# firewall blocks DCOM, which Restart-Computer -Wait uses to watch the boot
+# time, so that wait reported failures for restarts it never delivered. The
+# restart is sent inside the WinRM session and counts as done only once the
+# node's boot time (read through a WSMan CIM session) is newer than before.
+function Restart-NodeOverWinRM([string]$computer) {
+    $session = @{ ComputerName = $computer; ErrorAction = 'Stop' }
+    if ($credential) { $session.Credential = $credential; $session.Authentication = 'Default' }
+    $readBoot = {
+        $cim = New-CimSession @session -OperationTimeoutSec 30
+        try { [datetime](Get-CimInstance -CimSession $cim -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime }
+        finally { Remove-CimSession -CimSession $cim -ErrorAction SilentlyContinue }
+    }
+    try { $before = & $readBoot }
+    catch { return @{ ok = $false; error = ('The restart of ' + $computer + ' was not sent: its boot time could not be read over WinRM (' + $_.Exception.Message + '). Restart it yourself, then preview this step again.') } }
+    Write-Log ('Restarting ' + $computer + ' (running since ' + $before.ToString('yyyy-MM-dd HH:mm') + ') and waiting for it to answer over WinRM again.')
+    try {
+        $code = Invoke-Command @invoke -ComputerName $computer -ScriptBlock { & shutdown.exe /r /t 5 /d p:4:2 /c 'Server Inventory and Migration Manager: finishing the Hyper-V role install' 2>&1 | Out-Null; $LASTEXITCODE }
+        if ([int]($code | Select-Object -Last 1) -ne 0) { throw ('shutdown.exe answered ' + [string]($code | Select-Object -Last 1)) }
+    } catch {
+        return @{ ok = $false; error = ('The restart of ' + $computer + ' could not be sent (' + $_.Exception.Message + '). Restart it yourself, then preview this step again.') }
+    }
+    $started = Get-Date
+    $wentDown = $false
+    while (((Get-Date) - $started).TotalMinutes -lt 30) {
+        Start-Sleep -Seconds 10
+        try {
+            $boot = & $readBoot
+            if ($boot -gt $before.AddSeconds(1)) {
+                Write-Log ($computer + ' is back (started again at ' + $boot.ToString('yyyy-MM-dd HH:mm') + ').')
+                return @{ ok = $true; boot = $boot.ToString('o') }
+            }
+            if (-not $wentDown -and ((Get-Date) - $started).TotalMinutes -ge 10) {
+                return @{ ok = $false; error = ($computer + ' did not restart: it still answers and has been running since ' + $before.ToString('yyyy-MM-dd HH:mm') + '. Something on it refused or delayed the restart. Restart it yourself, then preview this step again.') }
+            }
+        } catch { if (-not $wentDown) { $wentDown = $true; Write-Log ($computer + ' went down for its restart.') } }
+    }
+    if ($wentDown) { return @{ ok = $false; error = ($computer + ' went down for its restart but did not answer over WinRM within 30 minutes. Look at its console: it may still be installing updates or waiting at a prompt. When it answers, choose Read nodes, then preview this step again.') } }
+    return @{ ok = $false; error = ($computer + ' did not restart within 30 minutes. Restart it yourself, then preview this step again.') }
+}
+
+$verifyNode = {
+    param([string]$Address, [string[]]$ClusterAddresses)
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    $checks = New-Object System.Collections.ArrayList
+    $add = { param($name, $ok, $detail) [void]$checks.Add(@{ name = $name; ok = [bool]$ok; detail = [string]$detail }) }
+    if ($Address) {
+        $held = Get-NetIPAddress -IPAddress $Address -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($held) { & $add 'address' $true ($Address + ' is on ' + [string]$held.InterfaceAlias) } else { & $add 'address' $false ('No adapter holds ' + $Address) }
+    }
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1
+    if (-not $route) { & $add 'gateway' $false 'No default gateway' }
+    else {
+        $hop = [string]$route.NextHop
+        $ok = $false
+        try { $ok = [bool](Test-Connection -ComputerName $hop -Count 2 -Quiet -ErrorAction SilentlyContinue) } catch { }
+        if ($ok) { & $add 'gateway' $true ('Gateway ' + $hop + ' answers (' + [string]$route.InterfaceAlias + ')') } else { & $add 'gateway' $false ('Gateway ' + $hop + ' does not answer a ping (' + [string]$route.InterfaceAlias + ')') }
+    }
+    $domain = [string](Get-WmiObject -Class Win32_ComputerSystem).Domain
+    if ($domain -and $domain -ne 'WORKGROUP') {
+        try { $found = @([System.Net.Dns]::GetHostAddresses($domain)); & $add 'dns' $true ($domain + ' resolves to ' + (($found | Select-Object -First 3 | ForEach-Object { $_.IPAddressToString }) -join ', ')) }
+        catch { & $add 'dns' $false ($domain + ' does not resolve: ' + $_.Exception.Message) }
+    } else { & $add 'dns' $true 'Not in a domain; DNS not checked' }
+    foreach ($cluster in @($ClusterAddresses | Where-Object { $_ })) {
+        $ok = $false
+        try { $ok = [bool](Test-Connection -ComputerName $cluster -Count 2 -Quiet -ErrorAction SilentlyContinue) } catch { }
+        if ($ok) { & $add 'cluster' $true ('Cluster address ' + $cluster + ' answers') } else { & $add 'cluster' $false ('Cluster address ' + $cluster + ' does not answer a ping') }
+    }
+    ConvertTo-Json -InputObject @{ checks = @($checks) } -Depth 4 -Compress
+}
+
 $readCluster = {
     param([string]$Name)
     $ErrorActionPreference = 'Stop'
@@ -370,6 +456,45 @@ try {
         Write-Result $true '' @{ readFrom = $from; template = $template; cluster = $clusterFacts; clusterError = $clusterError }
         exit 0
     }
+    if ($Mode -eq 'Verify') {
+        if ($targets.Count -eq 0) { throw 'Name the node to check.' }
+        $computer = $targets[0]
+        $want = @{ address = ''; cluster = @(); minutes = 5 }
+        if ($StepPath) {
+            $parsed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($StepPath))
+            $want.address = [string]$parsed.address
+            $want.cluster = @($parsed.cluster | ForEach-Object { [string]$_ })
+            if ([int]$parsed.minutes -gt 0) { $want.minutes = [int]$parsed.minutes }
+        }
+        $started = Get-Date
+        $deadline = $started.AddMinutes($want.minutes)
+        $answer = $false
+        Write-Log ('Waiting for ' + $computer + ' to answer over WinRM.')
+        while ((Get-Date) -lt $deadline) {
+            try {
+                if (Test-Local $computer) { $answer = $true; break }
+                $probe = @{ ComputerName = $computer; ErrorAction = 'Stop' }
+                if ($credential) { $probe.Credential = $credential; $probe.Authentication = 'Default' }
+                Test-WSMan @probe | Out-Null
+                $answer = $true
+                break
+            } catch { Start-Sleep -Seconds 10 }
+        }
+        $waited = [int]((Get-Date) - $started).TotalSeconds
+        if (-not $answer) {
+            Write-Result $true '' @{ computer = $computer; reachable = $false; waited = $waited; checks = @() }
+            exit 0
+        }
+        Write-Log ($computer + ' answers again. Checking its address, gateway, DNS and cluster address.')
+        try {
+            if (Test-Local $computer) { $text = & $verifyNode $want.address $want.cluster } else { $text = Invoke-Command @invoke -ComputerName $computer -ScriptBlock $verifyNode -ArgumentList $want.address, $want.cluster }
+            $parsed = ConvertFrom-Json -InputObject ([string]($text | Select-Object -Last 1))
+            Write-Result $true '' @{ computer = $computer; reachable = $true; waited = $waited; checks = @($parsed.checks) }
+        } catch {
+            Write-Result $true '' @{ computer = $computer; reachable = $true; waited = $waited; checks = @(@{ name = 'session'; ok = $false; detail = ('WinRM answers but the checks could not run: ' + $_.Exception.Message) }) }
+        }
+        exit 0
+    }
     if ($Mode -eq 'Read') {
         $nodes = @{}
         foreach ($computer in $targets) {
@@ -406,7 +531,7 @@ try {
     $runs = New-Object System.Collections.ArrayList
     $stopped = $false
     foreach ($computer in $targets) {
-        $run = @{ computer = $computer; ok = $false; error = ''; output = $null; restarted = $false; skipped = $false }
+        $run = @{ computer = $computer; ok = $false; error = ''; output = $null; restarted = $false; bootTime = ''; skipped = $false }
         if ($stopped) { $run.skipped = $true; [void]$runs.Add($run); continue }
         $hash = ''
         if ($approved.ContainsKey($computer)) { $hash = $approved[$computer] }
@@ -416,10 +541,12 @@ try {
         if ($Apply) { Write-Log ('Applying on ' + $where + '.') } else { Write-Log ('Previewing on ' + $where + '.') }
         try {
             $block = [scriptblock]::Create($body)
+            # Progress lines (SIMM-STEP) are passed on as they arrive, so the
+            # application shows each change while it runs.
             if (Test-Local $computer) {
-                $output = & $block ([bool]$Apply) $hash $secrets
+                $output = & $block ([bool]$Apply) $hash $secrets | ForEach-Object -Process { $text = [string]$_; if ($text.StartsWith('SIMM-STEP ')) { Write-Line $text } else { $_ } }
             } else {
-                $output = Invoke-Command @invoke -ComputerName $computer -ScriptBlock $block -ArgumentList ([bool]$Apply), $hash, $null
+                $output = Invoke-Command @invoke -ComputerName $computer -ScriptBlock $block -ArgumentList ([bool]$Apply), $hash, $null | ForEach-Object -Process { $text = [string]$_; if ($text.StartsWith('SIMM-STEP ')) { Write-Line $text } else { $_ } }
             }
             $run.output = ConvertFrom-StepOutput $output
             $run.ok = $true
@@ -429,11 +556,9 @@ try {
                     $run.error = 'This computer is not restarted by the application. Restart it yourself.'
                     $stopped = $true
                 } else {
-                    Write-Log ('Restarting ' + $computer + ' and waiting for it to answer again.')
-                    $restart = @{ ComputerName = $computer; Force = $true; Wait = $true; For = 'WinRM'; Timeout = 1800; Delay = 10; ErrorAction = 'Stop' }
-                    if ($credential) { $restart.Credential = $credential }
-                    try { Restart-Computer @restart; $run.restarted = $true; Write-Log ($computer + ' is back.') }
-                    catch { $run.error = 'The restart of ' + $computer + ' did not finish: ' + $_.Exception.Message; $stopped = $true }
+                    $restartResult = Restart-NodeOverWinRM $computer
+                    if ($restartResult.ok) { $run.restarted = $true; $run.bootTime = $restartResult.boot }
+                    else { $run.error = $restartResult.error; $stopped = $true }
                 }
             }
         } catch {

@@ -81,6 +81,10 @@ type hvBuildNode struct {
 	// AdapterNames renames physical adapters, found by MAC address, before
 	// anything else in the network step; later steps find them by MAC.
 	AdapterNames []hvBuildAdapterName `json:"adapterNames,omitempty"`
+	// Computer is the Windows computer name Read nodes found when Name is
+	// an address or another name, so the node is shown by its name
+	// (hvBuildNodeLabel). It is a label only.
+	Computer string `json:"computer,omitempty"`
 }
 
 // hvBuildAdapterName is one physical adapter to rename: the adapter with
@@ -278,8 +282,12 @@ type hvBuildPlan struct {
 	// "disks").
 	Suggested []string `json:"suggested,omitempty"`
 	// Existing is the Hyper-V cluster or host the plan was matched to.
-	Existing  *hvBuildExisting `json:"existing,omitempty"`
-	UpdatedAt time.Time        `json:"updatedAt"`
+	Existing *hvBuildExisting `json:"existing,omitempty"`
+	// Layouts are the ESXi hosts' network layouts as vCenter reported them
+	// (hvbuild_layout.go), kept so a host rebuilt with Windows after it left
+	// vCenter is matched and filled from the layout it had.
+	Layouts   []hvBuildESXiLayout `json:"layouts,omitempty"`
+	UpdatedAt time.Time           `json:"updatedAt"`
 }
 
 var (
@@ -654,6 +662,7 @@ func hvBuildSuggestFor(inventory *vmInventory, cluster string, reuse bool, order
 	plan.Notes = append(plan.Notes, fmt.Sprintf("The %d ESXi hosts have %d cores and %s of memory in all. Plan and runbook sizes the new cluster against the VMs.", len(hosts), cores, vmFormatBytes(memory)))
 	plan.Settings = hvBuildRecommendedSettings()
 	plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
+	plan.Layouts, _ = hvBuildMergeLayouts(nil, hvBuildLayoutsFromInventory(inventory, cluster))
 	if cluster != "" {
 		plan.Name = hvBuildCleanName(cluster)
 	} else {

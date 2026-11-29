@@ -248,6 +248,10 @@ type hvBuildExisting struct {
 	// LoadBalance is the read node's MPIO default policy ("None" when
 	// Windows' default is in place).
 	LoadBalance string `json:"loadBalance,omitempty"`
+	// ManagementVLANs is the VLAN of the read node's management host
+	// adapter per switch ("" untagged), as Get-VMNetworkAdapterVlan
+	// -ManagementOS shows it, so new nodes are tagged the same way.
+	ManagementVLANs map[string]string `json:"managementVlans,omitempty"`
 }
 
 // hvBuildExistingAdapter is a physical adapter of the existing node: Role
@@ -933,6 +937,20 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 	}
 	existing.Initiator = storage.Initiator
 	existing.LoadBalance = storage.LoadBalance
+	existing.ManagementVLANs = map[string]string{}
+	for _, nic := range t.HostNICs {
+		if !nic.Gateway {
+			continue
+		}
+		for _, sw := range plan.Switches {
+			if strings.EqualFold(sw.Name, nic.Switch) && sw.ManagementOS {
+				vlan, err := hvBuildCheckVLAN(nic.VLAN, nic.Name)
+				if err == nil {
+					existing.ManagementVLANs[sw.Name] = vlan
+				}
+			}
+		}
+	}
 	for _, sw := range t.Switches {
 		for index, name := range sw.Adapters {
 			if !hvBuildAdapterPattern.MatchString(name) || len(existing.Adapters) >= 64 {
