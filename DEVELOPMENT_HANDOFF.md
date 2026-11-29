@@ -1,3 +1,11 @@
+## 3.3.14 release preparation — 2026-11-29
+
+Published as soon as ready (owner's standing approval). 3.3.14 carries #339 (the Hyper-V Summary with live usage bars, rule 94), #341 (fields line up in every row, rule 51) and #344 (Build Hyper-V hosts: the management VLAN is tagged in the same change that creates the switch, persistent iSCSI logins are counted per path, and a node restart over WinRM counts only once the boot time is newer; rule 43). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.14; notes in `docs/release-notes/3.3.14.md`; the published-upgrade check starts from the published v3.3.13 executable (32,104,232 bytes, SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`). The tour was recaptured and the demo rebuilt at 3.3.14. Not field-validated: the Hyper-V Summary's hardware and settings details on a real host and cluster, and #344's fixes on real nodes.
+
+## Hyper-V Summary with live usage bars — 2026-11-29
+
+Owner asked for a Hyper-V Summary like the ESXi host's. AGENTS.md rule 94: the Hyper-V read's top page, its cluster and its VMs show Hardware, Configuration, Capacity and usage (live bars from the read-only `/api/hvperf` watch), Related objects and Alarms and issues; `Read-HyperVHost.ps1` adds serial number, BIOS, last boot, management address and Hyper-V settings through CIM (`hypervHostDetails`). Tests: `TestHyperVHostSummaryDetails`, workspace check "Hyper-V Summary". Demo Hyper-V host carries the new details. Not field-validated on a real host.
+
 ## 3.3.12 published and verified — 2026-11-29
 
 Release v3.3.12, tag target `5abb83d` (#337, after batch #336, merge commit `9212486`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46290775385): published 17:48 UTC, signed, the 3.3.11-to-3.3.12 upgrade passed, run finished 17:59 UTC. EXE 32,083,752 bytes, SHA-256 `4ecb495615b81353219b86be2813ab86b3aeed4398002b729c04b059af6ce791`; the next release's published-upgrade check starts from this file. Linux agent 13,758,464 bytes; 14 assets. Details in `docs/VALIDATION.md`.

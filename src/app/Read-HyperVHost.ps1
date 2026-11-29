@@ -185,6 +185,48 @@ function Read-Host-Inventory {
     } catch {
         Add-Warning ('Host hardware details could not be read: ' + $_.Exception.Message)
     }
+    # Firmware, last boot and the management address, read only, as the
+    # Summary shows them for an ESXi host.
+    try {
+        $bios = Get-Cim -Namespace 'root\cimv2' -Class 'Win32_BIOS' | Select-Object -First 1
+        if ($bios) {
+            $hostInfo.serialNumber = ([string]$bios.SerialNumber).Trim()
+            $hostInfo.biosVendor = ([string]$bios.Manufacturer).Trim()
+            $hostInfo.biosVersion = ([string]$bios.SMBIOSBIOSVersion).Trim()
+            if ($bios.ReleaseDate -is [DateTime]) { $hostInfo.biosDate = $bios.ReleaseDate.ToString('yyyy-MM-dd') }
+        }
+    } catch { }
+    try { if ($os -and $os.LastBootUpTime -is [DateTime]) { $hostInfo.bootTime = $os.LastBootUpTime.ToUniversalTime().ToString('o') } } catch { }
+    try {
+        foreach ($nic in (Get-Cim -Namespace 'root\cimv2' -Class 'Win32_NetworkAdapterConfiguration' -Filter 'IPEnabled=True')) {
+            if (-not $nic.DefaultIPGateway) { continue }
+            $addresses = @($nic.IPAddress); $masks = @($nic.IPSubnet)
+            for ($i = 0; $i -lt $addresses.Count; $i++) {
+                if ([string]$addresses[$i] -match '^\d+\.\d+\.\d+\.\d+$') {
+                    $hostInfo.managementIp = [string]$addresses[$i]
+                    if ($i -lt $masks.Count) { $hostInfo.managementMask = [string]$masks[$i] }
+                    $hostInfo.defaultGateway = [string](@($nic.DefaultIPGateway)[0])
+                    $hostInfo.dnsServers = @($nic.DNSServerSearchOrder | ForEach-Object { [string]$_ })
+                    break
+                }
+            }
+            if ($hostInfo.managementIp) { break }
+        }
+    } catch { }
+    try {
+        $vsms = Get-OptionalCim -Class 'Msvm_VirtualSystemManagementServiceSettingData' | Select-Object -First 1
+        if ($vsms) {
+            $hostInfo.vmPath = [string]$vsms.DefaultExternalDataRoot
+            $hostInfo.vhdPath = [string]$vsms.DefaultVirtualHardDiskPath
+            if ($null -ne $vsms.EnhancedSessionModeEnabled) { $hostInfo.enhancedSession = [string][bool]$vsms.EnhancedSessionModeEnabled }
+            if ($null -ne $vsms.NumaSpanningEnabled) { $hostInfo.numaSpanning = [string][bool]$vsms.NumaSpanningEnabled }
+        }
+        $migration = Get-OptionalCim -Class 'Msvm_VirtualSystemMigrationServiceSettingData' | Select-Object -First 1
+        if ($migration) {
+            $hostInfo.liveMigration = [string][bool]$migration.EnableVirtualSystemMigration
+            $hostInfo.liveMigrationMax = [int]$migration.MaximumActiveVirtualSystemMigration
+        }
+    } catch { }
     try {
         $cluster = Get-Cim -Namespace 'root\MSCluster' -Class 'MSCluster_Cluster' | Select-Object -First 1
         if ($cluster) { $hostInfo.cluster = [string]$cluster.Name }

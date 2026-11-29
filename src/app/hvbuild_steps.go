@@ -864,6 +864,42 @@ function Set-StaticAddress { param($x)
     New-NetIPAddress -InterfaceAlias $x.alias -IPAddress $x.ip -PrefixLength $x.prefix | Out-Null
     Set-DnsClient -InterfaceAlias $x.alias -RegisterThisConnectionsAddress $false
 }
+# The host's management adapter on a switch, found by switch (Hyper-V names
+# it after the switch, but nothing here depends on that): the one named after
+# the switch, else the one that holds the default route, else the only one.
+# A switch just created may list it only after a few seconds.
+function Find-ManagementAdapter { param([string]$Switch, [int]$Seconds = 30)
+    $until = (Get-Date).AddSeconds($Seconds)
+    while ($true) {
+        $vnics = @(Hyper-V\Get-VMNetworkAdapter -ManagementOS -SwitchName $Switch -ErrorAction SilentlyContinue)
+        if ($vnics.Count -gt 0) {
+            $pick = $vnics | Where-Object { $_.Name -eq $Switch } | Select-Object -First 1
+            if (-not $pick) {
+                $routed = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.InterfaceAlias })
+                $pick = $vnics | Where-Object { $routed -contains ('vEthernet (' + $_.Name + ')') } | Select-Object -First 1
+            }
+            if (-not $pick -and $vnics.Count -eq 1) { $pick = $vnics[0] }
+            if ($pick) { return $pick }
+        }
+        if ((Get-Date) -ge $until) { return $null }
+        Start-Sleep -Seconds 2
+    }
+}
+# Tags the management adapter of a switch. On failure it says plainly what
+# state the node is in and the exact command that finishes it.
+function Set-ManagementVlan { param([string]$Switch, [int]$Vlan, [int]$Seconds = 30)
+    $vnic = Find-ManagementAdapter $Switch $Seconds
+    $name = $Switch
+    if ($vnic) { $name = [string]$vnic.Name }
+    $fix = "Hyper-V\Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName '" + $name.Replace("'", "''") + "' -Access -VlanId " + $Vlan
+    $why = ''
+    if (-not $vnic) { $why = 'no host network adapter appeared on the switch within ' + $Seconds + ' seconds' }
+    else {
+        try { Hyper-V\Set-VMNetworkAdapterVlan -VMNetworkAdapter $vnic -Access -VlanId $Vlan -ErrorAction Stop; return }
+        catch { $why = $_.Exception.Message }
+    }
+    throw ('The management adapter on ' + $Switch + ' was not tagged with VLAN ' + $Vlan + ' (' + $why + '), so the node''s address is on the switch untagged. Do not change the switch ports to tagged-only until it is tagged. Preview this step again to tag it, or run this at the node''s console: ' + $fix)
+}
 function Get-JumboValue { param([string]$Name)
     $property = Get-NetAdapterAdvancedProperty -Name $Name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue
     if (-not $property) { return -1 }
@@ -871,13 +907,26 @@ function Get-JumboValue { param([string]$Name)
 }
 `
 
+// hvBuildVLANNumber is a management switch's VLAN as a number for the
+// script (0 when untagged).
+func hvBuildVLANNumber(sw hvBuildSwitch) int {
+	if !sw.ManagementOS {
+		return 0
+	}
+	number, err := strconv.Atoi(strings.TrimSpace(sw.ManagementVLAN))
+	if err != nil || number < 1 || number > 4094 {
+		return 0
+	}
+	return number
+}
+
 // hvBuildEpilogue checks the approval and makes the changes in order,
 // stopping at the first failure, then writes the result as one JSON line.
 const hvBuildEpilogue = `
 $texts = @($plan | ForEach-Object { [string]$_.text })
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $hash = (($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes(($texts -join [string][char]10))) | ForEach-Object { $_.ToString('x2') }) -join '')
-$result = @{ computer = [string]$env:COMPUTERNAME; changes = $texts; notes = @($notes); blocks = @($blocks); hash = $hash; applied = @(); refused = ''; error = ''; restart = $false; report = ''; warnings = @() }
+$result = @{ computer = [string]$env:COMPUTERNAME; changes = $texts; notes = @($notes); blocks = @($blocks); hash = $hash; applied = @(); skipped = @(); refused = ''; error = ''; restart = $false; report = ''; warnings = @() }
 if ($Apply) {
     if ($blocks.Count -gt 0) {
         $result.refused = 'Nothing was changed: fix what is listed first.'
@@ -891,6 +940,8 @@ if ($Apply) {
                 [void]$applied.Add($item.text)
             } catch {
                 $result.error = $item.text + ': ' + $_.Exception.Message
+                # The changes after a failed one are not run, and say so.
+                $result.skipped = @($texts | Select-Object -Skip ($applied.Count + 1))
                 break
             }
         }
@@ -1078,23 +1129,29 @@ if ($existing) {
     $speeds = @($up | ForEach-Object { [uint64]$_.Speed } | Sort-Object -Unique)
     if ($ok -and $build -ge 14393 -and $speeds.Count -gt 1) { Block ('Switch Embedded Teaming needs adapters of one speed; ' + (($up | ForEach-Object { $_.Name + ' ' + $_.LinkSpeed }) -join ', ') + '. Choose matching ports in step 2.'); $ok = $false }
     if ($ok) {
-        $x = @{ name = $swName; refs = $refs; mgmt = %s; lb = %s }
+        $x = @{ name = $swName; refs = $refs; mgmt = %s; lb = %s; vlan = %d }
+        # The management VLAN is set in the same change that creates the
+        # switch, so the node's address never sits untagged on it.
+        $tagText = $(if ($x.mgmt -and $x.vlan -gt 0) { ' and tag its management adapter with VLAN ' + $x.vlan + ' at once' } else { '' })
         if ($build -ge 14393) {
-            Plan-Change ('Create the Switch Embedded Teaming switch ' + $swName + ' on ' + ($shown -join ', ') + ' (load balancing ' + $x.lb + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + ')') {
+            Plan-Change ('Create the Switch Embedded Teaming switch ' + $swName + ' on ' + ($shown -join ', ') + ' (load balancing ' + $x.lb + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + ')' + $tagText) {
                 param($x)
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs) -EnableEmbeddedTeaming $true -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
+                if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
                 Hyper-V\Set-VMSwitchTeam -Name $x.name -LoadBalancingAlgorithm $x.lb
             } $x
         } elseif ($wanted.Count -gt 1) {
-            Plan-Change ('Create the NIC team Team-' + $swName + ' on ' + ($shown -join ', ') + ' (switch independent, dynamic) and the switch ' + $swName + ' on it' + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
+            Plan-Change ('Create the NIC team Team-' + $swName + ' on ' + ($shown -join ', ') + ' (switch independent, dynamic) and the switch ' + $swName + ' on it' + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + $tagText) {
                 param($x)
                 New-NetLbfoTeam -Name ('Team-' + $x.name) -TeamMembers @(Resolve-Adapters $x.refs) -TeamingMode SwitchIndependent -LoadBalancingAlgorithm Dynamic -Confirm:$false | Out-Null
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName ('Team-' + $x.name) -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
+                if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
             } $x
         } else {
-            Plan-Change ('Create the switch ' + $swName + ' on ' + $shown[0] + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' })) {
+            Plan-Change ('Create the switch ' + $swName + ' on ' + $shown[0] + $(if ($x.mgmt) { ', the host keeps a network adapter on it' } else { '' }) + $tagText) {
                 param($x)
                 Hyper-V\New-VMSwitch -Name $x.name -NetAdapterName @(Resolve-Adapters $x.refs)[0] -AllowManagementOS $x.mgmt -MinimumBandwidthMode Weight | Out-Null
+                if ($x.mgmt -and $x.vlan -gt 0) { Set-ManagementVlan $x.name $x.vlan 30 }
             } $x
         }
         if ($x.mgmt) {
@@ -1103,12 +1160,22 @@ if ($existing) {
         }
     }
 }
-`, vmPSQuote(sw.Name), hvBuildAdapterRefs(node, adapters), psBool(sw.ManagementOS), vmPSQuote(sw.LoadBalancing))
+`, vmPSQuote(sw.Name), hvBuildAdapterRefs(node, adapters), psBool(sw.ManagementOS), vmPSQuote(sw.LoadBalancing), hvBuildVLANNumber(sw))
 		if sw.ManagementOS && sw.ManagementVLAN != "" {
 			fmt.Fprintf(&s, `
-$vlan = Hyper-V\Get-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName %[1]s -ErrorAction SilentlyContinue
-if (-not $vlan -or [int]$vlan.AccessVlanId -ne %[2]s) {
-    Plan-Change ('Tag the host''s management adapter on ' + %[1]s + ' with VLAN ' + %[2]s + ' (the switch ports must be trunks that carry it)') { param($x) Hyper-V\Set-VMNetworkAdapterVlan -ManagementOS -VMNetworkAdapterName $x.name -Access -VlanId $x.vlan } @{ name = %[1]s; vlan = %[2]s }
+if (-not $existing) {
+    Note ('After this change the node''s management traffic is tagged with VLAN ' + %[2]s + ': every port of ' + %[1]s + ' must carry VLAN ' + %[2]s + ' tagged, and a port the node reaches untagged now must be changed at the same time, or the node loses its connection during this step.')
+} else {
+    # The switch exists (made earlier, or by hand): find its management
+    # adapter by switch, never by an assumed name.
+    $mgmtVnic = Find-ManagementAdapter %[1]s 0
+    $vlan = $null
+    if ($mgmtVnic) { $vlan = Hyper-V\Get-VMNetworkAdapterVlan -VMNetworkAdapter $mgmtVnic -ErrorAction SilentlyContinue }
+    if (-not $mgmtVnic) { Note ('Switch ' + %[1]s + ' has no host network adapter, so there is no management adapter to tag with VLAN ' + %[2]s + '.') }
+    elseif (-not $vlan -or [string]$vlan.OperationMode -ne 'Access' -or [int]$vlan.AccessVlanId -ne %[2]s) {
+        Note ('After this change the node''s management traffic is tagged with VLAN ' + %[2]s + ': every port of ' + %[1]s + ' must carry VLAN ' + %[2]s + ' tagged, and a port the node reaches untagged now must be changed at the same time, or the node loses its connection during this step.')
+        Plan-Change ('Tag the host''s management adapter ' + $mgmtVnic.Name + ' on ' + %[1]s + ' with VLAN ' + %[2]s + ' (the switch ports must be trunks that carry it)') { param($x) Set-ManagementVlan $x.name $x.vlan 30 } @{ name = %[1]s; vlan = %[2]s }
+    }
 }
 `, vmPSQuote(sw.Name), sw.ManagementVLAN)
 		}

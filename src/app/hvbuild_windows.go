@@ -143,6 +143,8 @@ type hvBuildOutput struct {
 	Notes    hvStrings `json:"notes"`
 	Blocks   hvStrings `json:"blocks"`
 	Applied  hvStrings `json:"applied"`
+	// Skipped lists the changes not run because an earlier one failed.
+	Skipped  hvStrings `json:"skipped"`
 	Warnings hvStrings `json:"warnings"`
 	Hash     string    `json:"hash"`
 	Refused  string    `json:"refused"`
@@ -161,7 +163,9 @@ type hvBuildRun struct {
 	Error     string         `json:"error"`
 	Output    *hvBuildOutput `json:"output"`
 	Restarted bool           `json:"restarted"`
-	Skipped   bool           `json:"skipped"`
+	// BootTime is the node's new boot time, read over WinRM after a restart.
+	BootTime string `json:"bootTime,omitempty"`
+	Skipped  bool   `json:"skipped"`
 }
 
 type hvBuildStepResult struct {
@@ -942,8 +946,10 @@ func hvBuildSummarize(result *hvBuildStepResult) {
 			continue
 		}
 		output := run.Output
-		if output.Error != "" || output.Refused != "" {
-			result.Failed = true
+		if output.Error != "" || output.Refused != "" || run.Error != "" {
+			// A restart that was not confirmed (or any failure after the
+			// changes) is never Done.
+			result.Failed, result.Done = true, false
 		}
 		if len(output.Blocks) > 0 {
 			result.Approvable, result.Done = false, false
@@ -1105,6 +1111,20 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		// (read only) so its real initiator name and Copy button show.
 		if name := hvBuildISCSIStepNode(step.ID); apply && name != "" && result.Done && !result.Failed && runErr == nil {
 			message += " " + a.hvBuildRereadNode(ctx, computers, user, password)
+		}
+		// A restart that came back: read the nodes again so their facts
+		// (roles, pending restart) are current.
+		if apply && step.Where == hvWhereRestart && runErr == nil {
+			restarted := []string{}
+			for _, run := range result.Runs {
+				if run.Restarted {
+					restarted = append(restarted, run.Computer)
+				}
+			}
+			if len(restarted) > 0 {
+				a.hvBuildRereadNode(ctx, restarted, user, password)
+				message += " Read " + strings.Join(restarted, ", ") + " again after the restart."
+			}
 		}
 		a.mu.Lock()
 		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
