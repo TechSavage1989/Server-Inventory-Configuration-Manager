@@ -98,10 +98,12 @@ on('/api/vmware/hyperv',function(q){
  return J(202,{ok:true});
 });
 /* Two connections at once (rule 91): a vCenter and a Hyper-V host. The one
-   not shown waits in VM.other and the tree lists it; switching reads nothing. */
+   not shown waits in VM.other; each has its own tab with its own counts, and
+   switching reads nothing. */
 function park(){VM.other={inventory:VM.inventory,plan:VM.plan,summary:V.summary,server:V.server,account:V.account};}
-function connOf(inv,account,active,signed){var hv=inv.serverType==='Hyper-V host';return {server:inv.server,kind:hv?'hyperv':'vsphere',serverType:inv.serverType,product:inv.product,account:account||'',signedIn:!hv&&!!signed,active:active,vms:inv.vms.length,hosts:inv.hosts.length,collectedAt:inv.collectedAt};}
-function conns(){var list=[];if(VM.inventory){list.push(connOf(VM.inventory,V.account,true,true));}if(VM.other&&VM.other.inventory){list.push(connOf(VM.other.inventory,VM.other.account,false,true));}V.connections=list;}
+function connOf(inv,account,active,signed){var hv=inv.serverType==='Hyper-V host';return {server:inv.server,kind:hv?'hyperv':'vsphere',serverType:inv.serverType,product:inv.product,account:account||'',signedIn:!hv&&!!signed,active:active,vms:inv.vms.length,hosts:inv.hosts.length,collectedAt:inv.collectedAt,target:'hyperv',ready:0,review:0,blocked:0,skip:0};}
+function connCount(c,inv){inv.vms.forEach(function(v){var r=(v.readiness||[]).filter(function(x){return x.target===c.target;})[0],st=r?r.status:'review';c[{ready:'ready',blocked:'blocked',skip:'skip'}[st]||'review']++;});return c;}
+function conns(){var list=[];if(VM.inventory){list.push(connCount(connOf(VM.inventory,V.account,true,true),VM.inventory));}if(VM.other&&VM.other.inventory){list.push(connCount(connOf(VM.other.inventory,VM.other.account,false,true),VM.other.inventory));}V.connections=list;}
 X.vmConns=conns;
 on('/api/vmware/switch',function(q){
  if(V.running){return bad('Wait for '+V.action+' to finish.');}
