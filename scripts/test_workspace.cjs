@@ -1895,6 +1895,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('[data-hb-iqn="HV2.example.com"]').count(),0,'no Copy line for a name that does not exist yet');
   const apply='[data-hb-iscsi-apply="HV2.example.com"]';assert(await f.page.locator(apply).isDisabled(),'nothing can be approved before a preview');
   await f.page.locator('[data-hb-iscsi-start="HV2.example.com"]').click();
+  for(let i=0;i<50&&!vmwareCalls(f,'hvbuild/preview').length;i++){await f.page.waitForTimeout(100);}
   assert.deepEqual(vmwareCalls(f,'hvbuild/preview').at(-1).body,{step:'iscsiservice:HV2.example.com'},'the button previews the per-node step');
   assert.equal(vmwareCalls(f,'hvbuild/apply').length,0,'the button alone changes nothing');
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
