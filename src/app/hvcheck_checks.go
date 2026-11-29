@@ -227,7 +227,7 @@ func hvCheckIdentityRun(in *hvCheckInput) []hvCheckResult {
 		hw := strings.TrimSpace(id.Manufacturer + " " + id.Model)
 		cpu := fmt.Sprintf("%s, %d sockets, %d cores, %d logical", hvCheckEmpty(id.CPUModel, "-"), id.Sockets, id.Cores, id.Logical)
 		if ref != nil && !isRef && ref.Identity.CPUModel != "" && id.CPUModel != "" && ref.Identity.CPUModel != id.CPUModel {
-			out = append(out, hvCheckR(target, "Processor", hvCheckWarn, ref.Identity.CPUModel, id.CPUModel, hvFixGuidance, "Different processor models need processor compatibility mode on each VM for live migration (Set-VMProcessor -CompatibilityForMigrationEnabled $true, with the VM off)."))
+			out = append(out, hvCheckR(target, "Processor", hvCheckWarn, ref.Identity.CPUModel, id.CPUModel, hvFixGuidance, "Different processor models need processor compatibility mode on each VM for live migration (Hyper-V\\Set-VMProcessor -CompatibilityForMigrationEnabled $true, with the VM off)."))
 		} else {
 			out = append(out, hvCheckR(target, "Processor", hvCheckPass, cpu, cpu, "", hw))
 		}

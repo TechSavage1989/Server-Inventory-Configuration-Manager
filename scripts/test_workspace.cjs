@@ -223,6 +223,8 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/apply'){if(data.confirm!==hb.plan.name){send(400,{error:'Type the plan\'s name to approve.'});return;}Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/layout'){if(!hb.plan||!data.host){send(400,{error:'Choose the ESXi host.'});return;}const plan=JSON.parse(JSON.stringify(hb.plan));plan.layouts=(plan.layouts||[]).filter(l=>l.host!==data.host).concat([{host:data.host,managementIp:'192.0.2.53/24',nics:[{device:'vmnic2',mac:'00:15:5d:00:02:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']}],vmkernel:[{device:'vmk0',portgroup:'Management Network',switch:'vSwitch0',ip:'192.0.2.53/24',role:'management'}],savedAt:'2026-11-29T10:00:00Z',from:'inventory'}]);Object.assign(hb,{plan,serial:hb.serial+1});send(200,{ok:true,plan});return;}
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
+   if(action==='hvbuild/verify'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifying:true,verifyStep:data.step,serial:hb.serial+1});send(202,{ok:true});return;}
+   if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
    send(404,{});return;
   }
@@ -1947,6 +1949,50 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(vmwareCalls(f,'hvbuild/delete').at(-1).body,{name:'Old-lab',confirm:'Old-lab'});
   assert((await f.page.locator('#hbSaved option').allTextContents())[0].includes('Prod'),'the other plan stays');
   const after=await f.page.locator('#hbBlank').boundingBox();assert.equal(after.x,before.x);assert.equal(after.y,before.y,'the row stays where it was');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: built-in checks show expected, found and evidence, block a step, offer a Fix and compare the nodes',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
+  const hb=f.state.vmware.hvBuild,at=new Date().toISOString();
+  assert(await f.page.locator('[data-hb-verify="storage"]').isDisabled(),'Verify is off where no check applies');
+  hb.checkCatalog=[{id:'identity',number:1,title:'Computer identity',gates:[{step:'read',phase:'pre'},{step:'hostsettings',phase:'post'}]},{id:'iscsi-name',number:3,title:'iSCSI initiator',gates:[{step:'storage',phase:'pre'}]},{id:'disks',number:9,title:'Each SAN disk seen once',gates:[{step:'storage',phase:'post'}]}];
+  hb.checkFixes={iscsiservice:{id:'iscsiservice',title:'Start the iSCSI service on this node',kind:'step',step:'iscsiservice:%s'},timezone:{id:'timezone',title:'Use this time zone and preview Host settings',kind:'step',step:'hostsettings'},guidance:{id:'guidance',title:'What to do',kind:'guidance'}};
+  const r=(o)=>Object.assign({at,evidence:[]},o);
+  hb.checks={plan:'Prod',runs:{
+   storage:{key:'storage',step:'storage',phase:'pre',revision:hb.revision,at,worst:'fail',counts:{fail:1,pass:1},results:[r({id:'iscsi-name',number:3,title:'iSCSI initiator',target:'HV2',item:'iSCSI service',node:'HV2.example.com',status:'fail',expected:'Running, starts automatically',actual:'Stopped, Manual',fixId:'iscsiservice',evidence:['Windows Server installs MSiSCSI stopped and set to Manual.']}),r({id:'iscsi-name',number:3,title:'iSCSI initiator',target:'HV1',item:'iSCSI service',status:'pass',expected:'Running',actual:'Running, Auto'})]},
+   all:{key:'all',step:'all',phase:'verify',revision:hb.revision,at,worst:'fail',counts:{fail:1,warn:1,pass:3},results:[
+    r({id:'identity',number:1,title:'Computer identity',target:'HV1',item:'Time zone',status:'pass',expected:'Eastern Standard Time',actual:'Eastern Standard Time'}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV2',item:'Time zone',status:'warn',expected:'Eastern Standard Time',actual:'Pacific Standard Time',fixId:'timezone',evidence:['Cluster validation warns about different time zones.']}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV1',item:'Firmware',status:'pass',expected:'2.19.1',actual:'2.19.1'}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV2',item:'Firmware',status:'pass',expected:'2.19.1',actual:'2.19.1'}),
+    r({id:'disks',number:9,title:'Each SAN disk seen once',target:'HV2',item:'ARRAY LUN 4 TB',status:'fail',expected:'Seen once',actual:'Seen 2 times (disks 1, 2)',fixId:'guidance',evidence:['Windows shows one disk per path, so MPIO is not claiming it.']})]}}};
+  hb.serial++;
+  await f.page.waitForFunction(()=>/Blocked by a check/.test(document.querySelector('[data-hb-step="storage"]').textContent));
+  assert(await f.page.locator('[data-hb-verify="storage"]').isEnabled(),'a step with checks can be verified');assert(await f.page.locator('[data-hb-verify="roles"]').isDisabled());
+  const reason=await f.page.locator('[data-hb-reason="storage"]').textContent();assert(reason.includes('Stopped, Manual')&&reason.includes('Running, starts automatically'),'the row says what failed: '+reason);
+  const table=f.page.locator('[data-hb-checks="storage"]');await table.waitFor();
+  assert((await table.textContent()).includes('Windows Server installs MSiSCSI stopped'),'evidence of a failure is shown');
+  await table.locator('[data-hb-fix="iscsiservice"]').click();
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'iscsiservice:HV2.example.com','the fix previews the per-node step; nothing is applied');
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  // Verify everything and the comparison view.
+  const all=f.page.locator('[data-hb-checks="all"]');await all.waitFor();
+  assert.equal(await all.locator('tr[data-hb-status]').first().getAttribute('data-hb-status'),'fail','failures come first');
+  await f.page.locator('#hbCompareBox summary').click();
+  const cmp=await f.page.locator('#hbCompare').textContent();assert(cmp.includes('HV1')&&cmp.includes('HV2')&&cmp.includes('Pacific Standard Time')&&cmp.includes('Firmware'),'the nodes are compared side by side: '+cmp);
+  assert.equal(await f.page.locator('#hbCompare td.warn').count(),1,'the differing value is marked');
+  await layoutAt(f,'Build Hyper-V hosts verification');
+  await all.locator('[data-hb-fix="timezone"]').click();
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/preview').at(-1).body.step!=='hostsettings';i++){await f.page.waitForTimeout(100);}
+  const saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.equal(saved.settings.timeZone,'Eastern Standard Time','the time zone fix fills the plan from the existing node');
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'hostsettings');
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  await f.page.locator('#hbVerifyAll').click();
+  assert.deepEqual(vmwareCalls(f,'hvbuild/verify').at(-1).body,{step:'all'});
+  await f.page.waitForFunction(()=>document.querySelector('#hbVerifyAll').disabled&&!document.querySelector('#hbVerifyStop').disabled);
+  await f.page.locator('#hbVerifyStop').click();assert.equal(vmwareCalls(f,'hvbuild/verifystop').length,1);
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
