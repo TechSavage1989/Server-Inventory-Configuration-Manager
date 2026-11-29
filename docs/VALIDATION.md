@@ -1,3 +1,9 @@
+## 3.3.15 release preparation — 2026-11-29
+
+- Content: Build Hyper-V hosts for rebuilt ESXi hosts and joining nodes (#349, rule 43). Its full CI (24 checks) passed on `ae15c2c` before it was squashed into `release/next` (`b3b4f74`).
+- The published-upgrade check now starts from the published v3.3.14 EXE.
+- Not field-validated: MAC matching after a real rebuild, a real cluster join, duplicate login removal on Windows Server 2025, adapter matching on real NIC drivers, the compare step against nodes in another domain and the validation report markup on Windows Server 2016 to 2025.
+
 ## 3.3.14 release preparation — 2026-11-29
 
 - Content: the Hyper-V Summary (#339, rule 94), aligned field rows (#341, rule 51) and the Build Hyper-V hosts node fixes (#344, rule 43). Each pull request's full CI passed before it was squashed into `release/next` (#339 on `8929938`, #344 on its head before `236425c`).
