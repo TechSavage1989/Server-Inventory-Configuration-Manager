@@ -293,11 +293,44 @@ func vmPercent(part, whole int64) int {
 	return int(part * 100 / whole)
 }
 
+// vmHostManagementIP is the host's own management address: the first
+// VMkernel port tagged for management, else vmk0.
+func vmHostManagementIP(details *vmHostDetails) string {
+	for _, port := range details.VMkernel {
+		if port.IP != "" && vmContains(port.Services, "management") {
+			return port.IP
+		}
+	}
+	for _, port := range details.VMkernel {
+		if port.IP != "" && port.Device == "vmk0" {
+			return port.IP
+		}
+	}
+	return ""
+}
+
+// vmFixHostManagementIPs corrects inventories read by 3.3.7 and earlier,
+// which saved the vCenter Server's address as each host's management
+// address. Hosts whose VMkernel ports were read get the address of their
+// management port; an inventory without VMkernel ports keeps its value.
+func vmFixHostManagementIPs(inventory *vmInventory) {
+	for index := range inventory.Hosts {
+		details := inventory.Hosts[index].Details
+		if details == nil || len(details.VMkernel) == 0 {
+			continue
+		}
+		details.ManagementIP = vmHostManagementIP(details)
+	}
+}
+
 // vmHostDetailsFrom turns what vSphere reports about one host into the
 // discovery record. It has no network access, so it is unit tested directly.
 func vmHostDetailsFrom(host mo.HostSystem) *vmHostDetails {
 	details := &vmHostDetails{OverallStatus: string(host.Summary.OverallStatus), DNSServers: []string{}, SearchDomains: []string{}, NTPServers: []string{}, PhysicalNICs: []vmHostNIC{}, Switches: []vmHostSwitch{}, VMkernel: []vmHostVMkernel{}, StorageAdapters: []vmHostAdapter{}, LUNs: []vmHostLUN{}, Services: []vmHostService{}, Packages: []vmHostPackage{}, Alarms: []string{}, ConfigIssues: []string{}}
-	details.ManagementIP = host.Summary.ManagementServerIp
+	// Summary.ManagementServerIp is the vCenter Server that manages the
+	// host, not the host's own address (3.3.7 showed vCenter's address as
+	// every host's management address): the address comes from the
+	// management VMkernel port below.
 	if hardware := host.Hardware; hardware != nil {
 		info := hardware.SystemInfo
 		details.UUID, details.SerialNumber = info.Uuid, info.SerialNumber
@@ -452,11 +485,9 @@ func vmHostDetailsFrom(host mo.HostSystem) *vmHostDetails {
 			if ip := vnic.Spec.Ip; ip != nil {
 				item.IP, item.Mask, item.DHCP = ip.IpAddress, ip.SubnetMask, ip.Dhcp
 			}
-			if details.ManagementIP == "" && vmContains(item.Services, "management") {
-				details.ManagementIP = item.IP
-			}
 			details.VMkernel = append(details.VMkernel, item)
 		}
+		details.ManagementIP = vmHostManagementIP(details)
 	}
 	if storage := config.StorageDevice; storage != nil {
 		for _, base := range storage.HostBusAdapter {

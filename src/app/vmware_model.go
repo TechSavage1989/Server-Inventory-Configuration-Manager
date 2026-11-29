@@ -885,6 +885,7 @@ func vmPlural(count int, one, many string) string {
 
 // assessInventory fills every VM's readiness for every target.
 func assessInventory(inventory *vmInventory, now time.Time) {
+	vmFixHostManagementIPs(inventory)
 	for index := range inventory.VMs {
 		inventory.VMs[index].Readiness = nil
 		for _, target := range vmTargets {
