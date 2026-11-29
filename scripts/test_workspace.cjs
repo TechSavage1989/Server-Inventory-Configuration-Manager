@@ -105,6 +105,7 @@ async function fixture(browser,old=false){
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
+ const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
  const sqlCalls=[];
  const dcCalls=[];
@@ -223,6 +224,7 @@ async function fixture(browser,old=false){
    if(action==='receivers/pair'){if(!data.id){send(200,{ok:true,id:'0f'.repeat(16),check:'123 456',state:'pending'});return;}send(200,receiverPair.allowed?{ok:true,state:'allowed',code:'K7QMZ-2RT4X-9WBNP-H3VDA'}:{ok:true,state:'pending'});return;}
    send(404,{});return;
   }
+  if(url.pathname==='/api/vcperf'){vcperf.calls.push({method:req.method,server:url.searchParams.get('server')});send(200,Object.assign({ok:true,host:url.searchParams.get('server'),account:'readonly@vsphere.local'},vcperf.view||{status:'starting'}));return;}
   if(url.pathname==='/api/hvperf'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};hvperf.calls.push({method:req.method,host:url.searchParams.get('host')||data.host,body:data});
    if(req.method==='POST'){hvperf.account=data.user||'';send(200,{ok:true});return;}
    send(200,Object.assign({ok:true,host:url.searchParams.get('host'),account:hvperf.account},hvperf.view||{status:'starting'}));return;}
@@ -406,7 +408,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {hvperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);await context.close();await new Promise(r=>server.close(r));}};
+ return {hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -1150,6 +1152,61 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.hvperf.calls.filter(c=>c.method==='POST').map(c=>c.body),[{host:'hvcl01.example.com',user:'EXAMPLE\\monitor',password:'Synthetic-Pa55'}]);assert.equal(await f.page.locator('#hvuPassword').inputValue(),'');
   // Leaving the tab stops asking.
   await f.page.locator('#vmObjTab-summary').click();const n=f.hvperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.hvperf.calls.length,n,'nothing is polled while the tab is not shown');
+ }finally{await f.close();}});
+ await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  const inv=f.vm.inventory,vmA=inv.vms[0],vmB=inv.vms[1],pts=n=>Array.from({length:n},(_,i)=>15+i%6*6);
+  const host=(n,cpu,run)=>({name:n,state:'up',error:'',cluster:'Prod-Cluster',datacenter:'DC-East',cpuSource:'vSphere',logicalProcessors:64,cpuPercent:cpu,cpuUsedMhz:cpu*1024,cpuTotalMhz:102400,memoryTotal:512*2**30,memoryFree:300*2**30,netRxBps:12e6,netTxBps:3e6,netLinkBps:4e10,diskReadBps:8e6,diskWriteBps:4e6,ratesRead:true,vmsRunning:run,vmsTotal:run});
+  f.vcperf.view={status:'live',interval:20,at:'2026-11-29T09:30:00Z',warming:false,
+   totals:{cpuPercent:30,memoryUsed:636*2**30,memoryTotal:1536*2**30,netBps:45e6,processors:192,hostsUp:3,hosts:3,vmsRunning:2,vms:3,vcpusRunning:12},
+   hosts:[host('esx01.example.com',45,1),host('esx02.example.com',30,1),host('esx03.example.com',15,0)],
+   vms:[{id:vmA.id,name:vmA.name,host:'esx01.example.com',state:'running',vcpus:4,cpuPercent:72,memoryMB:16384,activeMB:4096,readyPercent:7.5,netBps:2e6,diskBps:9e6,uptimeSeconds:86400*3,heartbeat:'ok',ratesRead:true},
+    {id:vmB.id,name:vmB.name,host:'esx02.example.com',state:'running',vcpus:8,cpuPercent:20,memoryMB:32768,activeMB:8192,readyPercent:0.4,netBps:1e5,diskBps:1e6,uptimeSeconds:7200,heartbeat:'degraded',ratesRead:true},
+    {id:'vm-off',name:'OLD-OFF',host:'esx03.example.com',state:'off',vcpus:2}],
+   volumes:[{path:'DS-SSD-01',label:'DS-SSD-01',fileSystem:'VMFS',capacity:4*2**40,free:1.5*2**40,datacenter:'DC-East',hostNames:['esx01.example.com','esx02.example.com','esx03.example.com'],provisioned:3*2**40},
+    {path:'DS-NL-02',label:'DS-NL-02',fileSystem:'NFS',capacity:8*2**40,free:0.6*2**40,datacenter:'DC-East',hostNames:['esx02.example.com','esx03.example.com'],provisioned:9*2**40}],
+   times:pts(12),history:{'total:cpu':pts(12),'cluster:DC-EAST/PROD-CLUSTER:cpu':pts(12),'host:ESX01.EXAMPLE.COM:cpu':pts(12),['vm:'+vmA.id.toUpperCase()+':cpu']:pts(12),'ds:DC-EAST/DS-SSD-01:used':pts(12)},warnings:[]};
+  await f.page.locator('#vmObjTab-utilization').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hvuData .hvu-tile').length>=7);
+  assert(f.vcperf.calls.some(c=>c.method==='GET'&&c.server==='vc01.example.com'),'it asks for the vCenter open in Discovery');
+  assert.equal(f.hvperf.calls.length,0,'no Hyper-V read for a vCenter');
+  for(const [w,h] of [[1440,1000],[1008,690]]){await f.page.setViewportSize({width:w,height:h});await f.page.locator('#vmInv').evaluate(e=>e.scrollIntoView({block:'start'}));await f.page.screenshot({path:shots+'/vmware-utilization-'+w+'x'+h+'.png'});}
+  const status=await f.page.locator('#hvuStatus').textContent();assert(/Live · every 20 s/.test(status),status);assert(/readonly@vsphere\.local through vSphere/.test(status),status);
+  assert(await f.page.locator('#hvuAccount').isHidden(),'vSphere reads with the Discovery sign-in, so no account fields');
+  assert.equal(await f.page.locator('[data-hvu-tile="storage"] .hvu-tile-label').textContent(),'Datastores');
+  assert(/GHz of/.test(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-sub').textContent()));
+  assert(await f.page.locator('[data-hvu-tile="cpu"] .hvu-spark-line').count()===1,'the CPU tile draws its history');
+  assert.deepEqual(await f.page.locator('#hvuHosts tbody td:first-child').allTextContents(),['esx01.example.com','esx02.example.com','esx03.example.com']);
+  assert((await f.page.locator('#hvuHosts thead').textContent()).includes('Cluster'));
+  assert(/CPU ready/.test(await f.page.locator('#hvuVMs thead').textContent())&&/VMware Tools/.test(await f.page.locator('#hvuVMs thead').textContent()));
+  assert(await f.page.locator('#hvuVMs td.hvu-hot').count()===1,'high CPU ready stands out');
+  assert.equal(await f.page.locator('#hvuVolumes tbody tr').first().locator('td').first().textContent(),'DS-NL-02','the fullest datastore comes first');
+  // The disk tile sorts the VMs by disk use.
+  await f.page.locator('[data-hvu-tile="disk"]').click();assert(await f.page.locator('[data-hvu-sort="disk"].on').count()===1);
+  // The cluster page adds up its hosts and has its own history.
+  await f.page.locator('#hvuHosts tbody .vm-link',{hasText:'Prod-Cluster'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='Prod-Cluster');
+  await f.page.locator('#vmObjTab-utilization').click();await f.page.waitForFunction(()=>document.querySelector('[data-hvu-tile="hosts"]'));
+  assert.equal(await f.page.locator('[data-hvu-tile="hosts"] .hvu-tile-label').textContent(),'Cluster Prod-Cluster');
+  assert.equal(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-value').textContent(),'30%');
+  assert(await f.page.locator('[data-hvu-tile="cpu"] .hvu-spark-line').count()===1,'the cluster draws its own history');
+  // A datastore's page: its space, mounts and the VMs with disks there.
+  await f.page.locator('#hvuVolumes tbody .vm-link',{hasText:'DS-SSD-01'}).click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='DS-SSD-01');
+  await f.page.locator('#vmObjTab-utilization').click();await f.page.waitForFunction(()=>document.querySelector('[data-hvu-tile="hosts"]'));
+  assert.equal(await f.page.locator('[data-hvu-tile="storage"] .hvu-tile-value').textContent(),'63%');
+  assert.equal(await f.page.locator('[data-hvu-tile="hosts"] .hvu-tile-value').textContent(),'3 hosts');
+  assert(await f.page.locator('[data-hvu-tile="storage"] .hvu-spark-line').count()===1,'the datastore draws its space history');
+  // A VM page shows ready time, network and disk; its host opens the host's Utilization.
+  await f.page.locator('#hvuVMs tbody .vm-link',{hasText:vmA.name}).click();
+  await f.page.waitForFunction(n=>document.querySelector('#vmDrawerTitle').textContent===n,vmA.name);
+  await f.page.locator('#vmObjTab-utilization').click();await f.page.waitForFunction(()=>document.querySelector('[data-hvu-tile="disk"]'));
+  assert.equal(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-value').textContent(),'72%');assert(/7\.5% ready/.test(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-sub').textContent()));
+  await f.page.locator('[data-hvu-tile="host"]').click();await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx01.example.com');
+  await f.page.waitForFunction(()=>document.querySelector('#hvuVMs'));assert.equal(await f.page.locator('#hvuVMs tbody tr').count(),1);
+  const before=await f.page.locator('#hvuHosts').boundingBox();f.vcperf.view.at='2026-11-29T09:30:20Z';f.vcperf.view.hosts[0].cpuPercent=91;
+  await f.page.waitForFunction(()=>/91%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await f.page.locator('#hvuHosts').boundingBox(),before,'a new reading moves nothing');
+  await f.page.locator('#vmObjTab-summary').click();const n=f.vcperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.vcperf.calls.length,n,'nothing is polled while the tab is not shown');
  }finally{await f.close();}});
  await check('Discovery keeps a vCenter and a Hyper-V host open at once and switches between them without reading again',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);

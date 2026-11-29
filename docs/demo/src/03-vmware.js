@@ -153,6 +153,41 @@ on('/api/hvperf',function(q){
  return ok(perfView());
 });
 
+/* ---------- Live vSphere utilization (rule 93): synthetic, moving ---------- */
+var vperf={host:'',hist:{},times:[],walk:{}};
+function vwander(k,lo,hi,step){var v=vperf.walk[k];if(v===undefined){v=lo+(hi-lo)*Math.random();}v+=(Math.random()-0.5)*step;v=Math.max(lo,Math.min(hi,v));vperf.walk[k]=v;return v;}
+function vperfView(){var at=Math.floor(now()/20000)*20000;if(vperf.host!==VM.inventory.server||!vperf.times.length){vperf.host='';for(var i=30;i>0;i--){vperfSample(at-i*20000);}}return vperfSample(at);}
+function vperfSample(atMs){
+ var inv=VM.inventory,host=inv.server,U=function(x){return String(x).toUpperCase();};
+ if(vperf.host!==host){vperf={host:host,hist:{},times:[],walk:{}};}
+ var hosts=inv.hosts.map(function(h){var n=h.name,mem=h.memoryBytes||GB(512),mhz=(h.cpuMhz||2600)*((h.cores||(h.sockets||2)*16)),cpu=vwander(n+'c',10,72,8);
+  return {name:n,state:h.maintenance?'maintenance':'up',error:'',cluster:h.cluster||'',datacenter:h.datacenter||'',cpuSource:'vSphere',model:((h.vendor||'')+' '+(h.model||'')).trim(),osName:'VMware ESXi '+(h.version||'8.0.2'),
+   logicalProcessors:h.threads||(h.sockets||2)*32,cpuPercent:cpu,cpuTotalMhz:mhz,cpuUsedMhz:mhz*cpu/100,memoryTotal:mem,memoryFree:mem*(1-vwander(n+'m',30,65,2)/100),netRxBps:vwander(n+'r',2e6,80e6,8e6),netTxBps:vwander(n+'t',1e6,40e6,4e6),netLinkBps:4*10e9,
+   diskReadBps:vwander(n+'dr',2e6,120e6,1e7),diskWriteBps:vwander(n+'dw',1e6,60e6,6e6),ratesRead:true,vmsRunning:0,vmsTotal:0};});
+ var vms=inv.vms.filter(function(v){return !v.template;}).map(function(v){var on=v.powerState==='poweredOn',hh=hosts.filter(function(x){return x.name===v.host;})[0]||hosts[0];hh.vmsTotal++;if(on){hh.vmsRunning++;}
+  var mem=v.memoryMb||4096;return {id:v.id,name:v.name,host:hh.name,state:on?'running':'off',vcpus:v.cpus||2,cpuPercent:on?vwander(v.id+'c',1,85,12):0,memoryMB:on?mem*vwander(v.id+'m',0.6,1,0.05):0,activeMB:on?mem*vwander(v.id+'a',0.05,0.4,0.05):0,
+   readyPercent:on?vwander(v.id+'r',0.1,6,1):0,netBps:on?vwander(v.id+'n',1e4,8e6,1e6):0,diskBps:on?vwander(v.id+'d',1e5,30e6,3e6):0,ratesRead:on,uptimeSeconds:on?86400*5+Math.round(now()/1000)%86400:0,heartbeat:on?(v.toolsRunning===false?'noContact':'ok'):''};});
+ var vols=(inv.datastores||[]).map(function(d){return {path:d.name,label:d.name,fileSystem:d.type||'VMFS',capacity:d.capacityBytes,free:d.freeBytes,datacenter:d.datacenter||'',hostNames:(d.hosts||[]).slice(),provisioned:d.provisionedBytes||0,host:''};});
+ var t={processors:0,hostsUp:hosts.length,hosts:hosts.length,vmsRunning:0,vms:vms.length,vcpusRunning:0,memoryUsed:0,memoryTotal:0,netBps:0,netRxBps:0,netTxBps:0,netLinkBps:0,diskReadBps:0,diskWriteBps:0,storageCapacity:0,storageFree:0,storageKind:'volumes'},cpuW=0;
+ hosts.forEach(function(h){t.processors+=h.logicalProcessors;cpuW+=h.cpuPercent*h.logicalProcessors;t.memoryTotal+=h.memoryTotal;t.memoryUsed+=h.memoryTotal-h.memoryFree;t.netRxBps+=h.netRxBps;t.netTxBps+=h.netTxBps;t.netLinkBps+=h.netLinkBps;t.diskReadBps+=h.diskReadBps;t.diskWriteBps+=h.diskWriteBps;});
+ t.cpuPercent=t.processors?cpuW/t.processors:0;t.netBps=t.netRxBps+t.netTxBps;vms.forEach(function(v){if(v.state==='running'){t.vmsRunning++;t.vcpusRunning+=v.vcpus;}});vols.forEach(function(x){t.storageCapacity+=x.capacity;t.storageFree+=x.free;});
+ var at=new Date(atMs);
+ if(!vperf.times.length||vperf.times[vperf.times.length-1]!==at.getTime()){vperf.times.push(at.getTime());var add=function(k,v){(vperf.hist[k]=vperf.hist[k]||[]).push(v);};
+  var group=function(key,list){if(!list.length){return;}var c=0,w=0,mt=0,mu=0,net=0,disk=0;list.forEach(function(h){c+=h.cpuPercent*h.logicalProcessors;w+=h.logicalProcessors;mt+=h.memoryTotal;mu+=h.memoryTotal-h.memoryFree;net+=h.netRxBps+h.netTxBps;disk+=h.diskReadBps+h.diskWriteBps;});add(key+'cpu',w?c/w:0);add(key+'mem',mt?mu*100/mt:0);add(key+'net',net);add(key+'disk',disk);};
+  group('total:',hosts);hosts.forEach(function(h){group('host:'+U(h.name)+':',[h]);});
+  var cl={},dc={};hosts.forEach(function(h){if(h.cluster){(cl[h.datacenter+'/'+h.cluster]=cl[h.datacenter+'/'+h.cluster]||[]).push(h);}if(h.datacenter){(dc[h.datacenter]=dc[h.datacenter]||[]).push(h);}});
+  Object.keys(cl).forEach(function(k){group('cluster:'+U(k)+':',cl[k]);});Object.keys(dc).forEach(function(k){group('dc:'+U(k)+':',dc[k]);});
+  vms.forEach(function(v){if(v.state==='running'){add('vm:'+U(v.id)+':cpu',v.cpuPercent);add('vm:'+U(v.id)+':mem',v.memoryMB);}});
+  vols.forEach(function(x){if(x.capacity){add('ds:'+U(x.datacenter+'/'+x.path)+':used',(x.capacity-x.free)*100/x.capacity);}});
+  Object.keys(vperf.hist).forEach(function(k){while(vperf.hist[k].length<vperf.times.length){vperf.hist[k].unshift(-1);}});
+  if(vperf.times.length>90){vperf.times.shift();Object.keys(vperf.hist).forEach(function(k){vperf.hist[k]=vperf.hist[k].slice(-90);});}}
+ return {ok:true,host:host,status:'live',error:'',account:V.account||'readonly@vsphere.local',cluster:'',interval:20,at:at.toISOString(),warming:vperf.times.length<2,totals:t,hosts:hosts,vms:vms,volumes:vols,times:vperf.times,history:vperf.hist,warnings:[]};
+}
+on('/api/vcperf',function(){
+ if(!VM.inventory||VM.inventory.serverType==='Hyper-V host'){return bad('Open the vCenter or ESXi host in Discovery first.');}
+ return ok(vperfView());
+});
+
 /* ---------- Plan and runbook ---------- */
 on('/api/vmware/plan',function(q){
  var d=q.data;if(!d.plan){return bad('The plan is missing.');}
