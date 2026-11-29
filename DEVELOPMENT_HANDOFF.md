@@ -1,3 +1,7 @@
+## 3.3.17 release preparation — 2026-11-29
+
+Urgent fix, published as soon as ready (owner's standing approval), owner migrating live. 3.3.17 carries #368 (rule 96): migration plans run from an admin computer reconnect to their Hyper-V host by themselves after a restart (current sign-in or remembered account) or ask for the account on the plan and in All jobs and servers; failed plan VMs have Retry; vSphere task waits (WaitForUpdatesEx long polls) get 30 minutes instead of the 2-minute call limit that failed snapshots on a busy vCenter. The release preparation rides in the same pull request to save a CI cycle. The published-upgrade check starts from v3.3.16 (SHA-256 `3b7c7b1167a6c9903d2bb69cf915fe458598ffc39163ecb31c59554dd624a0d4`). Not field-validated: reconnecting to a real cluster after a restart and task waits on a starved vCenter.
+
 ## 3.3.16 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51) and #360 (live vSphere task progress for Prepare and replication snapshots, rule 95). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`, `170bc6f`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
