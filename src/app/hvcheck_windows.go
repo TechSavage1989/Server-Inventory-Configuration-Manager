@@ -316,3 +316,81 @@ func hvCheckFirstFailure(view *hvCheckRunView) string {
 	}
 	return ""
 }
+
+// handleHVCheckReport writes the verification report (HTML and Word) for the
+// cluster or one node into the plan's output folder and returns the ticket
+// note. It reads only the saved record.
+func (a *application) handleHVCheckReport(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Scope string `json:"scope"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	a.mu.Lock()
+	planPointer := a.hvBuild.plan
+	var record hvCheckRecord
+	if r := a.hvCheckRecordLocked(); r != nil {
+		record = *r
+	}
+	a.mu.Unlock()
+	if planPointer == nil {
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	plan := *planPointer
+	scope := strings.TrimSpace(input.Scope)
+	if scope != "" {
+		known := false
+		for _, name := range hvCheckReportScopes(plan, &record) {
+			known = known || strings.EqualFold(name, scope)
+		}
+		if !known {
+			hvBuildFail(response, http.StatusBadRequest, "That computer is not in this plan's checks.")
+			return
+		}
+	}
+	if len(record.Latest()) == 0 {
+		hvBuildFail(response, http.StatusBadRequest, "Verify first: there are no results to report yet.")
+		return
+	}
+	folder, err := a.hvBuildOutputFolder(plan)
+	if err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The output folder could not be made: "+err.Error())
+		return
+	}
+	now := time.Now()
+	name := "Verification-" + safeName(hvCheckEmpty(scope, "Cluster")) + "-" + now.Format("20060102-150405")
+	page, err := hvCheckReportHTML(plan, &record, scope, now)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(folder, name+".html"), []byte(page), 0600)
+	}
+	if err == nil {
+		err = hvCheckReportDocx(plan, &record, scope, now, filepath.Join(folder, name+".docx"))
+	}
+	if err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The report could not be written: "+err.Error())
+		return
+	}
+	a.mu.Lock()
+	a.hvBuild.verifyReport = filepath.Join(folder, name+".html")
+	a.hvBuild.serial++
+	a.mu.Unlock()
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "path": filepath.Join(folder, name+".html"), "note": hvCheckTicketNote(plan, &record, scope, now)})
+}
+
+// hvCheckRunbookVerification is the open Build Hyper-V hosts plan's latest
+// verification for the migration runbook, or nothing.
+func (a *application) hvCheckRunbookVerification() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	record := a.hvCheckRecordLocked()
+	if record == nil || a.hvBuild.plan == nil {
+		return nil
+	}
+	lines := hvCheckRunbookLines(*a.hvBuild.plan, record)
+	if len(lines) == 0 {
+		return nil
+	}
+	return append([]string{"Plan " + a.hvBuild.plan.Name + "."}, lines...)
+}

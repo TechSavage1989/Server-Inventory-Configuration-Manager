@@ -236,6 +236,9 @@ type hvBuildRuntime struct {
 	verifying    bool
 	verifyCancel context.CancelFunc
 	verifyStep   string
+	// verifyReport is the last verification report written (HTML; the
+	// Word file sits beside it).
+	verifyReport string
 }
 
 type hvBuildStateResponse struct {
@@ -269,6 +272,10 @@ type hvBuildStateResponse struct {
 	CheckFixes   map[string]hvCheckFix `json:"checkFixes"`
 	Verifying    bool                  `json:"verifying"`
 	VerifyStep   string                `json:"verifyStep,omitempty"`
+	// VerifyReport is the last verification report written; ReportScopes
+	// the computers a report can be limited to.
+	VerifyReport string   `json:"verifyReport,omitempty"`
+	ReportScopes []string `json:"reportScopes"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -287,6 +294,10 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	response.Checks = a.hvCheckRecordLocked()
 	response.CheckCatalog, response.CheckFixes = hvCheckCatalogView(), hvCheckFixes()
 	response.Verifying, response.VerifyStep = r.verifying, r.verifyStep
+	response.VerifyReport, response.ReportScopes = r.verifyReport, []string{}
+	if response.Checks != nil && r.plan != nil {
+		response.ReportScopes = hvCheckReportScopes(*r.plan, response.Checks)
+	}
 	response.SourceHosts = []hvBuildSourceHost{}
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
@@ -439,6 +450,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVCheckVerify(response, request)
 	case "verifystop":
 		a.handleHVCheckStop(response, request)
+	case "verifyreport":
+		a.handleHVCheckReport(response, request)
 	default:
 		hvBuildFail(response, http.StatusNotFound, "Not found.")
 	}
