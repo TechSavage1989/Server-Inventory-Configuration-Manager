@@ -1938,6 +1938,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(vmwareCalls(f,'hvbuild/apply').at(-1).body.step,'iscsidedupe:HV1.example.com');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Build Hyper-V hosts: a joining node matches the existing node\'s adapter settings and names its spare port the same way',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));const ex=hvBuildJoinOverride.existing;ex.adapters.push({name:'LM-2',role:'unused',speedMb:1000});ex.adapterSettings=[{name:'NIC1',jumbo:9014,mtu:9000,dhcp:false,hasIp:false,switch:true},{name:'LM-2',jumbo:9014,mtu:9000,dhcp:false,hasIp:false},{name:'Mgmt',jumbo:-1,dhcp:true,hasIp:true,gateway:true}];try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
+  await f.page.locator('#hbRead').click();Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'NIC3',status:'Up',mac:'00-15-5D-00-04-01',speedBits:1000000000,ips:[]});hb.facts={nodes:{'HV2.example.com':facts}};hb.serial++;
+  await f.page.waitForSelector('#hbAdapterNames [data-hb-adname="00-15-5D-00-04-01"]');
+  assert.equal(await f.page.locator('#hbAdapterNames [data-hb-adname="00-15-5D-00-04-01"]').inputValue(),'LM-2','a spare port takes the name of the existing node\'s spare port of the same speed');
+  assert(await f.page.locator('#hbMatchAdapters').isChecked(),'matching the existing node\'s adapter settings is on by default');
+  const list=await f.page.locator('#hbMatchList').textContent();assert(list.includes('LM-2: jumbo frames 9014, MTU 9000, DHCP off, no address'),list);
+  await f.page.locator('#hbMatchAdapters').uncheck();assert(await f.page.locator('#hbUnsaved').isVisible());
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  const plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.equal(plan.skipAdapterMatch,true,'the operator\'s choice is saved');
+  assert.deepEqual(plan.nodes[0].adapterNames.find(n=>n.mac==='00-15-5D-00-04-01'),{mac:'00-15-5D-00-04-01',name:'LM-2',from:'NIC3'});
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a fresh node with the iSCSI service stopped shows the name it will get and starts the service only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();

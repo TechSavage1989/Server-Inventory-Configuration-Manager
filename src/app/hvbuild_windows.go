@@ -1165,6 +1165,11 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if apply && step.ID == "validate" {
 			for _, run := range result.Runs {
 				if run.Output != nil && run.Output.Report != "" {
+					if data, err := os.ReadFile(run.Output.Report); err == nil {
+						if explained := hvBuildExplainValidation(string(data)); len(explained) > 0 {
+							run.Output.Warnings = append(hvBuildKeepSpecificWarnings(run.Output.Warnings), explained...)
+						}
+					}
 					if copied, err := a.hvBuildKeepReport(plan, run.Output.Report, "Cluster-Validation-"); err == nil {
 						result.ReportPath = copied
 					} else {

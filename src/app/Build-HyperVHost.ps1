@@ -201,6 +201,28 @@ $readTemplate = {
         }
         $result.physicalNics = @($own)
     } catch { [void]$warnings.Add('Physical adapter addresses: ' + $_.Exception.Message) }
+    # Every physical adapter's own settings (read only), so new nodes can
+    # match them by name: jumbo frames, MTU, DHCP and VLAN ID.
+    $result.adapterSettings = @()
+    try {
+        $settings = New-Object System.Collections.ArrayList
+        foreach ($adapter in $physical) {
+            $jumbo = -1
+            $p = Get-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue
+            if ($p) { try { $jumbo = [int]([string]$p.RegistryValue) } catch { } }
+            $vlanId = 0
+            $v = Get-NetAdapterAdvancedProperty -Name $adapter.Name -RegistryKeyword 'VlanID' -ErrorAction SilentlyContinue
+            if ($v) { try { $vlanId = [int]([string]$v.RegistryValue) } catch { } }
+            $ipInterface = Get-NetIPInterface -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            $mtu = 0; $dhcp = $false
+            if ($ipInterface) { $mtu = [int]$ipInterface.NlMtu; $dhcp = ([string]$ipInterface.Dhcp -eq 'Enabled') }
+            $hasIp = [bool](@(Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and -not ([string]$_.IPAddress).StartsWith('169.254.') }).Count)
+            $binding = Get-NetAdapterBinding -Name $adapter.Name -ComponentID vms_pp -ErrorAction SilentlyContinue
+            $gateway = [bool](Get-NetRoute -InterfaceIndex $adapter.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
+            [void]$settings.Add(@{ name = [string]$adapter.Name; mac = [string]$adapter.MacAddress; speedMb = [int]([uint64]$adapter.Speed / 1000000); jumbo = $jumbo; mtu = $mtu; dhcp = $dhcp; hasIp = $hasIp; vlan = $vlanId; switch = [bool]($binding -and $binding.Enabled); gateway = $gateway })
+        }
+        $result.adapterSettings = @($settings)
+    } catch { [void]$warnings.Add('Physical adapter settings: ' + $_.Exception.Message) }
     $jumboOf = { param($name) $p = Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue; if ($p) { return [int]([string]$p.RegistryValue) } ; return 0 }
     if (Get-Command -Module Hyper-V -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
         $result.hyperV = $true

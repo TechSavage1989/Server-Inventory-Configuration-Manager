@@ -283,6 +283,10 @@ type hvBuildPlan struct {
 	Suggested []string `json:"suggested,omitempty"`
 	// Existing is the Hyper-V cluster or host the plan was matched to.
 	Existing *hvBuildExisting `json:"existing,omitempty"`
+	// SkipAdapterMatch leaves the new nodes' adapters as Windows has them
+	// instead of matching the existing node's jumbo frame, VLAN ID and DHCP
+	// settings (hvbuild_match.go); off by default, so plans match.
+	SkipAdapterMatch bool `json:"skipAdapterMatch,omitempty"`
 	// Layouts are the ESXi hosts' network layouts as vCenter reported them
 	// (hvbuild_layout.go), kept so a host rebuilt with Windows after it left
 	// vCenter is matched and filled from the layout it had.

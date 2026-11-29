@@ -534,6 +534,7 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			}
 		}
 		existing.ManagementVLANs = vlans
+		existing.AdapterSettings = hvBuildCleanAdapterSettings(existing.AdapterSettings)
 	}
 	for index := range plan.Nodes {
 		computer := strings.TrimSpace(plan.Nodes[index].Computer)
@@ -725,6 +726,12 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		if plan.Cluster.TestDisk != "" {
 			validateDetail += " Then runs the Storage tests on the spare test disk only."
 		}
+		compareTitle, compareDetail := "Compare the nodes", "Reads every node's BIOS, processors, Windows update level and time zone and lists what differs, with the fix. Changes nothing."
+		if members := hvBuildMembers(plan); len(members) > 0 {
+			compareTitle = "Compare with existing nodes"
+			compareDetail = "Reads the BIOS, processors, Windows update level and time zone of " + strings.Join(members, ", ") + " and the new nodes and lists what differs, with the fix. Changes nothing."
+		}
+		add("compare", compareTitle, compareDetail, hvWhereHere, clusterMissing)
 		add("validate", "Validate the cluster", validateDetail, hvWhereHere, clusterMissing)
 		if clusterMissing == "" && plan.Cluster.Name == "" {
 			clusterMissing = "Type the cluster name."
@@ -1079,6 +1086,8 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		body = hvBuildStorageScript(plan, node)
 	case "disks":
 		body = hvBuildDisksScript(plan)
+	case "compare":
+		body = hvBuildCompareScript(full)
 	case "validate":
 		body = hvBuildValidateScript(plan)
 	case "cluster":
@@ -1327,6 +1336,7 @@ if ($value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $alias) 
 `)
 		}
 	}
+	s.WriteString(hvBuildMatchAdaptersScript(plan, node))
 	s.WriteString("}\n")
 	return s.String()
 }
