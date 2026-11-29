@@ -89,10 +89,29 @@ type hvBuildNodeFacts struct {
 	} `json:"hostNics"`
 	Disks     []hvBuildDiskFacts `json:"disks"`
 	Initiator string             `json:"initiator"`
-	WWPNs     hvStrings          `json:"wwpns"`
-	Portals   hvStrings          `json:"portals"`
-	Cluster   string             `json:"cluster"`
-	Warnings  hvStrings          `json:"warnings"`
+	// The iSCSI service and port as read (read only), and what they mean
+	// (hvBuildISCSIState): the state and, while the service has not run
+	// yet, the name Windows will give the node.
+	DNSHostName       string               `json:"dnsHostName"`
+	ISCSIService      *hvBuildISCSIService `json:"iscsiService"`
+	ISCSIPort         bool                 `json:"iscsiPort"`
+	ISCSIError        string               `json:"iscsiError"`
+	ISCSIState        string               `json:"iscsiState"`
+	ExpectedInitiator string               `json:"expectedInitiator"`
+	WWPNs             hvStrings            `json:"wwpns"`
+	Portals           hvStrings            `json:"portals"`
+	Cluster           string               `json:"cluster"`
+	Warnings          hvStrings            `json:"warnings"`
+}
+
+// noteISCSI fills in what the read iSCSI facts mean and adds a warning
+// when the name could not be read.
+func (f *hvBuildNodeFacts) noteISCSI() {
+	state, expected, warning := hvBuildISCSIState(hvBuildISCSIRead{Initiator: f.Initiator, Service: f.ISCSIService, PortFound: f.ISCSIPort, PortError: f.ISCSIError, DNSHostName: f.DNSHostName, Computer: f.Computer, Domain: f.Domain, PartOfDomain: f.PartOfDomain})
+	f.ISCSIState, f.ExpectedInitiator = state, expected
+	if warning != "" && state != hvBuildISCSIError {
+		f.Warnings = append(f.Warnings, warning)
+	}
 }
 
 type hvBuildNodeRead struct {
@@ -776,6 +795,12 @@ func (a *application) handleHVBuildRead(response http.ResponseWriter, request *h
 		a.mu.Lock()
 		if err == nil {
 			facts.At = time.Now()
+			for name, node := range facts.Nodes {
+				if node.Facts != nil {
+					node.Facts.noteISCSI()
+					facts.Nodes[name] = node
+				}
+			}
 			a.hvBuild.facts = facts
 			failed := []string{}
 			for name, node := range facts.Nodes {
@@ -1076,6 +1101,11 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if apply {
 			a.hvBuildRecord(plan, step, result)
 		}
+		// After the iSCSI service starts on a node, read that node again
+		// (read only) so its real initiator name and Copy button show.
+		if name := hvBuildISCSIStepNode(step.ID); apply && name != "" && result.Done && !result.Failed && runErr == nil {
+			message += " " + a.hvBuildRereadNode(ctx, computers, user, password)
+		}
 		a.mu.Lock()
 		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
 			if a.hvBuild.results == nil {
@@ -1096,6 +1126,42 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		a.finishVMwareAction(idle, message)
 	}()
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+}
+
+// hvBuildRereadNode reads the given nodes again and puts their facts into
+// the last read, keeping the other nodes' facts. It changes nothing.
+func (a *application) hvBuildRereadNode(ctx context.Context, computers []string, user, password string) string {
+	facts := &hvBuildFacts{}
+	if err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, "", facts); err != nil {
+		return "Reading " + strings.Join(computers, ", ") + " again failed: " + err.Error() + " Use Read nodes."
+	}
+	text := []string{}
+	a.mu.Lock()
+	// A new value, so a state response still being written keeps the old.
+	merged := &hvBuildFacts{Local: facts.Local, Nodes: map[string]hvBuildNodeRead{}}
+	if a.hvBuild.facts != nil {
+		merged.Local = a.hvBuild.facts.Local
+		for name, node := range a.hvBuild.facts.Nodes {
+			merged.Nodes[name] = node
+		}
+	}
+	for name, node := range facts.Nodes {
+		if node.Facts != nil {
+			node.Facts.noteISCSI()
+			if node.Facts.Initiator != "" {
+				text = append(text, name+"'s iSCSI initiator name is "+node.Facts.Initiator+".")
+			} else {
+				text = append(text, name+" still shows no iSCSI initiator name.")
+			}
+		} else {
+			text = append(text, "Reading "+name+" again failed: "+hvRemoteFriendlyError(node.Error))
+		}
+		merged.Nodes[name] = node
+	}
+	merged.At = time.Now()
+	a.hvBuild.facts = merged
+	a.mu.Unlock()
+	return strings.Join(text, " ")
 }
 
 // hvBuildRunStep runs one step's script on each computer in turn: a preview

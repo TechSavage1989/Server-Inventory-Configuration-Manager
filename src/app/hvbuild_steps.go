@@ -767,6 +767,9 @@ func hvBuildNetworkSummary(plan hvBuildPlan) string {
 
 // hvBuildStepByID returns a step of the plan.
 func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
+	if hvBuildISCSIStepNode(id) != "" {
+		return hvBuildISCSIStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -779,6 +782,13 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
 	if step.ID == "hostsettings" {
 		return hvBuildSettingsComputers(plan)
+	}
+	if name := hvBuildISCSIStepNode(step.ID); name != "" {
+		// The per-node iSCSI service step runs on that node only.
+		if node, found := hvBuildNodeByName(hvBuildActive(plan), name); found {
+			return []string{node.Name}
+		}
+		return []string{}
 	}
 	plan = hvBuildActive(plan)
 	if len(plan.Nodes) == 0 && step.Where != hvWhereHere {
@@ -909,6 +919,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 	}
 	full := plan
 	plan = hvBuildActive(plan)
+	if name := hvBuildISCSIStepNode(stepID); name != "" {
+		if !strings.EqualFold(name, computer) {
+			return "", fmt.Errorf("this step runs only on %s", name)
+		}
+		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIServiceScript() + hvBuildEpilogue, nil
+	}
 	var body string
 	switch stepID {
 	case "localtools":
