@@ -250,6 +250,9 @@ func (r *vcRemember) View() vcRememberView {
 			item := vcRememberListItem{Server: e.Server, User: e.User, Saved: e.Saved}
 			if vcRememberKey(e.Server) == vcRememberGuestKey {
 				item.Kind = "guest"
+			} else if hvRememberHost(e.Server) != "" {
+				// Server stays the key, so Forget removes this entry.
+				item.Kind = "hyperv"
 			}
 			view.Entries = append(view.Entries, item)
 		}
