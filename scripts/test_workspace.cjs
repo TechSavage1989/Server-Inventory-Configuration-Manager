@@ -1105,6 +1105,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmTableBody tr.vm-row').length===4);
  };
  const vmwareCalls=(f,action)=>f.vmwareCalls.filter(c=>c.action===action&&c.method==='POST');
+ // Each reading redraws the tables, so measure a table that is drawn, not one
+ // caught between two draws.
+ const hvuBox=async f=>{for(let i=0;i<20;i++){const b=await f.page.locator('#hvuHosts').boundingBox().catch(()=>null);if(b){return b;}await f.page.waitForTimeout(100);}return null;};
  await check('Hyper-V utilization: live tiles, sparklines, hosts, Cluster Shared Volumes and top VMs, every item clickable, polled only while shown',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   const inv=vmwareInventoryFixture();Object.assign(inv,{server:'hvcl01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter'});
@@ -1144,8 +1147,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#hvuVMs'));assert.equal(await f.page.locator('#hvuVMs tbody tr').count(),1);
   // The layout stays still between readings.
   await f.page.locator('#hvuHosts').waitFor({state:'visible'});
-  const before=await f.page.locator('#hvuHosts').boundingBox();f.hvperf.view.at='2026-11-29T09:30:10Z';f.hvperf.view.hosts[0].cpuPercent=88;
-  await f.page.waitForFunction(()=>/88%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await f.page.locator('#hvuHosts').boundingBox(),before,'a new reading moves nothing');
+  const before=await hvuBox(f);f.hvperf.view.at='2026-11-29T09:30:10Z';f.hvperf.view.hosts[0].cpuPercent=88;
+  await f.page.waitForFunction(()=>/88%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await hvuBox(f),before,'a new reading moves nothing');
   // Read as another account: posted once, the password leaves the page.
   await f.page.locator('#hvuAccount summary').click();await f.page.locator('#hvuSignInOther').check();await f.page.locator('#hvuUser').fill('EXAMPLE\\monitor');await f.page.locator('#hvuPassword').fill('Synthetic-Pa55');await f.page.locator('#hvuUseAccount').click();
   await f.page.waitForFunction(()=>/Reading as EXAMPLE/.test(document.querySelector('#hvuAccountWhy').textContent));
@@ -1204,8 +1207,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-value').textContent(),'72%');assert(/7\.5% ready/.test(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-sub').textContent()));
   await f.page.locator('[data-hvu-tile="host"]').click();await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx01.example.com');
   await f.page.waitForFunction(()=>document.querySelector('#hvuVMs'));assert.equal(await f.page.locator('#hvuVMs tbody tr').count(),1);
-  const before=await f.page.locator('#hvuHosts').boundingBox();f.vcperf.view.at='2026-11-29T09:30:20Z';f.vcperf.view.hosts[0].cpuPercent=91;
-  await f.page.waitForFunction(()=>/91%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await f.page.locator('#hvuHosts').boundingBox(),before,'a new reading moves nothing');
+  const before=await hvuBox(f);f.vcperf.view.at='2026-11-29T09:30:20Z';f.vcperf.view.hosts[0].cpuPercent=91;
+  await f.page.waitForFunction(()=>/91%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await hvuBox(f),before,'a new reading moves nothing');
   await f.page.locator('#vmObjTab-summary').click();const n=f.vcperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.vcperf.calls.length,n,'nothing is polled while the tab is not shown');
  }finally{await f.close();}});
  await check('Discovery keeps a vCenter and a Hyper-V host open at once and switches between them without reading again',async()=>{const f=await fixture(browser);try{
