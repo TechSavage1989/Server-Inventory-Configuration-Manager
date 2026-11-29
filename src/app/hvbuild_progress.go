@@ -19,7 +19,7 @@ const hvBuildLivePrefix = "SIMM-STEP "
 
 type hvBuildLiveItem struct {
 	Text    string    `json:"text"`
-	State   string    `json:"state"` // pending, running, done, failed
+	State   string    `json:"state"` // pending, running, done, failed, skipped
 	Started time.Time `json:"started,omitempty"`
 	Ended   time.Time `json:"ended,omitempty"`
 	Output  string    `json:"output,omitempty"`
@@ -93,6 +93,11 @@ func (l *hvBuildLive) Finish(computer, state, note string, now time.Time) {
 		r.Note = note
 	}
 	for index := range r.Items {
+		// After a failure the changes that never started are not run.
+		if state == "failed" && r.Items[index].State == "pending" {
+			r.Items[index].State = "skipped"
+			continue
+		}
 		if r.Items[index].State == "running" {
 			r.Items[index].State, r.Items[index].Ended = "failed", now
 			if r.Items[index].Error == "" {

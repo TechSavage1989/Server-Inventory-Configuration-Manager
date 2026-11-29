@@ -302,6 +302,9 @@ func TestHVBuildLiveProgressFollowsEachChange(t *testing.T) {
 	}
 	live.Finish("HV2", "failed", "The connection dropped.", now.Add(time.Minute))
 	item := live.Runs[0].Items[1]
+	if live.Runs[0].Items[0].State != "done" {
+		t.Fatal("a finished change stays done")
+	}
 	if item.State != "failed" || item.Error != "The connection dropped." || live.Runs[0].State != "failed" {
 		t.Fatalf("after finish = %+v", live.Runs[0])
 	}
