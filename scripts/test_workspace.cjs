@@ -88,6 +88,16 @@ const hvBuildStepCount=hvBuildFixture.steps.length;
 const hvBuildExistingRead={kind:'join',names:['HVCLU01'],readFrom:'HV-HOST01.example.com',at:'2026-11-27T10:00:00Z',template:{computer:'HV-HOST01',caption:'Windows Server 2022 Datacenter',build:20348,domain:'example.com',partOfDomain:true,hyperV:true,switches:[{name:'SETswitch',type:'External',embedded:true,adapters:['NIC1','NIC2'],speedsMb:[25000,25000]}],hostNics:[{name:'LM',switch:'SETswitch',vlan:30,ips:['10.0.30.11/24']}],storage:{portals:['10.0.40.5:3260'],mpio:true},warnings:[]},cluster:{name:'HVCLU01',nodes:[{name:'HV-HOST01',state:'Up'}],addresses:['192.0.2.30'],witnessType:'Disk',csvs:[{name:'Cluster Disk 1',freeBytes:1099511627776}],vms:5}};
 const hvBuildJoinPlan={schema:1,name:'Join HVCLU01',source:'vcenter.example.com',sourceCluster:'Prod',nodes:[{name:'HV2.example.com',esxi:'esx02.example.com',switches:{},hostIps:{},storage:[]},{name:'',esxi:'esx03.example.com',later:true,switches:{},hostIps:{},storage:[]}],switches:[{name:'SETswitch',from:['vSwitch0'],existing:true,managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500,uplinkSpeedsMb:[25000,25000]}],hostNics:[{name:'LM',switch:'SETswitch',vlan:'30',role:'livemigration'}],networks:[],storage:{kind:'iscsi',mpio:true,portals:['10.0.40.5:3260'],targetFilter:'',jumbo:false,arrays:null,disks:[]},cluster:{enabled:true,join:true,name:'HVCLU01',addresses:[],witness:'disk',witnessShare:'',cloudAccount:'',storageTests:false},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:''},sizing:[],notes:['HV-HOST01 is already in HVCLU01 and is not changed.'],existing:{kind:'join',name:'HVCLU01',readFrom:'HV-HOST01.example.com',members:[{name:'HV-HOST01',state:'Up'}],witness:'Disk witness',hostIps:{LM:'10.0.30.11/24'},readAt:'2026-11-27T10:00:00Z'}};
 const hvBuildNodeFacts={ok:true,facts:{computer:'HV2',caption:'Windows Server 2022 Datacenter',build:20348,productType:3,partOfDomain:true,domain:'example.com',cores:32,memoryBytes:274877906944,virtualization:true,features:{'Hyper-V':'Installed','Failover-Clustering':'Available'},adapters:[{name:'Embedded 1',status:'Up',mac:'00-15-5D-00-00-01',speedBits:1000000000,ips:['192.0.2.52/24'],gateway:true,vlanId:0},{name:'SLOT 1 Port 1',status:'Up',mac:'00-15-5D-00-01-01',speedBits:25000000000,ips:[]},{name:'SLOT 1 Port 2',status:'Up',mac:'00-15-5D-00-01-02',speedBits:25000000000,ips:[]},{name:'SLOT 3 Port 1',status:'Up',mac:'00-15-5D-00-03-01',speedBits:10000000000,ips:['10.0.40.22/24']}],switches:[],hostNics:[],disks:[],initiator:'iqn.1991-05.com.microsoft:hv2.example.com',warnings:[]}};
+// The field build of 2026-11-29 with example addresses: two iSCSI subnets,
+// two array controllers with a portal in each, and an existing node whose
+// MPIO policy and adapter names the joining node copies.
+let hvBuildJoinOverride=null;
+const hvBuildFieldPortals=['198.51.100.5:3260','198.51.100.6:3260','203.0.113.5:3260','203.0.113.6:3260'];
+const hvBuildFieldJoinPlan=Object.assign(JSON.parse(JSON.stringify(hvBuildJoinPlan)),{storage:{kind:'iscsi',mpio:true,loadBalance:'LQD',portals:hvBuildFieldPortals,targetFilter:'',jumbo:false,arrays:null,disks:[]}});
+Object.assign(hvBuildFieldJoinPlan.existing,{loadBalance:'LQD',initiator:'iqn.1991-05.com.microsoft:hv-host01.example.com',adapters:[{name:'NIC1',role:'switch:SETswitch',speedMb:25000},{name:'NIC2',role:'switch:SETswitch',speedMb:25000},{name:'iSCSI-A',role:'iscsi',ip:'198.51.100.11/24'},{name:'iSCSI-B',role:'iscsi',ip:'203.0.113.11/24'}]});
+const hvBuildFieldFacts=JSON.parse(JSON.stringify(hvBuildNodeFacts));
+hvBuildFieldFacts.facts.adapters=hvBuildFieldFacts.facts.adapters.filter(a=>a.name!=='SLOT 3 Port 1').concat([{name:'SLOT 3 Port 1',status:'Up',mac:'00-15-5D-00-03-01',speedBits:10000000000,ips:['198.51.100.22/24']},{name:'SLOT 3 Port 2',status:'Up',mac:'00-15-5D-00-03-02',speedBits:10000000000,ips:['203.0.113.22/24']}]);
+hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT',boot:true,system:true,partitions:4,uniqueId:'BOOT0'},{number:5,name:'EXAMPLE Array',sizeBytes:5368709120,style:'RAW',partitions:0,uniqueId:'600A0B80EXAMPLE05',bus:'iSCSI'}];
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
  const serverMoveCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
@@ -183,11 +193,12 @@ async function fixture(browser,old=false){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(vmwareReject[action]){send(400,{error:vmwareReject[action]});return;}
    const v=state.vmware,hb=v.hvBuild=v.hvBuild||{plan:null,revision:'',steps:[],results:{},saved:[],serial:0,here:'ADMIN01'};
-   if(action==='hvbuild/suggest'){send(200,{ok:true,plan:JSON.parse(JSON.stringify(data.existing?hvBuildJoinPlan:hvBuildFixture.plan))});return;}
+   if(action==='hvbuild/suggest'){send(200,{ok:true,plan:JSON.parse(JSON.stringify(data.existing?(hvBuildJoinOverride||hvBuildJoinPlan):hvBuildFixture.plan))});return;}
    if(action==='hvbuild/readexisting'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/save'){Object.assign(hb,{plan:data.plan,revision:hvBuildFixture.revision,steps:JSON.parse(JSON.stringify(hvBuildFixture.steps)),saved:[data.plan.name],serial:hb.serial+1});send(200,{ok:true,plan:data.plan});return;}
    if(action==='hvbuild/read'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/preview'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
+   if(action==='hvbuild/checkall'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/apply'){if(data.confirm!==hb.plan.name){send(400,{error:'Type the plan\'s name to approve.'});return;}Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
@@ -1666,6 +1677,97 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForTimeout(400);
   const after=vmwareCalls(f,'hvbuild/save').at(-1).body.plan.nodes[1];assert.equal(after.name,'HV3.example.com');assert(!after.later,'the converted host is ready');assert(after.suggested.includes('!later'));
   assert.equal(vmwareCalls(f,'hvbuild/read').length,reads+1,'and it is read');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: a joining node copies the MPIO policy, plans a session for every path, shows its initiator name and names its adapters by MAC',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
+  assert.equal(await f.page.locator('#hbLoadBalance').inputValue(),'LQD','the cluster\'s MPIO policy is copied');
+  assert((await f.page.locator('#hbLoadBalanceWhy').textContent()).includes('Copied from HV-HOST01.example.com'),'and the page says where it came from');
+  assert.equal(await f.page.locator('#hbOnePath').count(),0,'the one-path choice only shows while MPIO is off');
+  await f.page.locator('#hbRead').click();Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.facts={nodes:{'HV2.example.com':JSON.parse(JSON.stringify(hvBuildFieldFacts))}};hb.serial++;
+  const sessions=f.page.locator('[data-hb-sessions="HV2.example.com"]');await f.page.waitForFunction(()=>{const e=document.querySelector('[data-hb-sessions="HV2.example.com"]');return e&&e.textContent.includes('4 sessions per target');});
+  const st=await sessions.textContent();for(const pair of ['198.51.100.22 to 198.51.100.5','198.51.100.22 to 198.51.100.6','203.0.113.22 to 203.0.113.5','203.0.113.22 to 203.0.113.6']){assert(st.includes(pair),'the planned session '+pair+' is listed: '+st);}
+  assert(!st.includes('198.51.100.22 to 203.0.113.5'),'an adapter is not paired with the other subnet\'s portals');
+  const iqn=await f.page.locator('[data-hb-iqn="HV2.example.com"]').textContent();assert(iqn.includes('iqn.1991-05.com.microsoft:hv2.example.com')&&iqn.includes('give exactly this name access to the LUNs'),iqn);
+  assert.equal(await f.page.locator('[data-hb-nodomain]').count(),0,'a domain-joined node has no warning');
+  const named=async mac=>f.page.locator('#hbAdapterNames [data-hb-adname="'+mac+'"]').inputValue();
+  assert.equal(await named('00-15-5D-00-01-01'),'NIC1');assert.equal(await named('00-15-5D-00-01-02'),'NIC2','the switch ports take the existing node\'s names');
+  assert.equal(await named('00-15-5D-00-03-01'),'iSCSI-A');assert.equal(await named('00-15-5D-00-03-02'),'iSCSI-B','each iSCSI port takes the name of the existing port in its subnet');
+  assert.equal(await f.page.locator('#hbAdapterNames [data-hb-adname]').count(),4,'only chosen ports are named (not the 1 Gbps port)');
+  assert.equal(await f.page.locator('#hbAdapterNames .hb-names-node .hb-tag').textContent(),'Suggested');
+  assert((await f.page.locator('#hbAdapterNames').textContent()).includes('00-15-5D-00-03-02'),'each MAC address is shown for checking');
+  await f.page.locator('#hbAdapterNames [data-hb-adname="00-15-5D-00-03-02"]').fill('Storage B');
+  await f.page.locator('#hbTestDisk').selectOption('600A0B80EXAMPLE05');
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  const plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan,node=plan.nodes[0];
+  assert.deepEqual(node.adapterNames.find(n=>n.mac==='00-15-5D-00-03-02'),{mac:'00-15-5D-00-03-02',name:'Storage B',from:'SLOT 3 Port 2'});assert(node.suggested.includes('!names'),'a changed name is the operator\'s');
+  assert.equal(plan.storage.loadBalance,'LQD');assert.equal(plan.cluster.testDisk,'600A0B80EXAMPLE05');assert.deepEqual(node.switches.SETswitch,['SLOT 1 Port 1','SLOT 1 Port 2']);
+  // The rename was applied: a new read shows the new names, and the plan follows them.
+  const renamed=JSON.parse(JSON.stringify(hvBuildFieldFacts));renamed.facts.partOfDomain=false;renamed.facts.adapters.forEach(a=>{const n=node.adapterNames.find(x=>x.mac===a.mac);if(n){a.name=n.name;}});
+  hb.facts={nodes:{'HV2.example.com':renamed}};hb.serial++;
+  await f.page.waitForSelector('[data-hb-nodomain="HV2.example.com"]');assert((await f.page.locator('[data-hb-nodomain]').textContent()).includes('Joining changes this name'),'a node outside the domain is told to join first');
+  assert(await f.page.locator('[data-hb-ports="HV2.example.com|SETswitch"] [data-hb-port="NIC1"]').isChecked(),'the renamed port stays ticked for its switch');
+  assert.equal(await f.page.locator('#hbAdapterNames [data-hb-adname="00-15-5D-00-03-02"]').inputValue(),'','a port that has its name needs no rename');
+  assert((await sessions.textContent()).includes('4 sessions per target'),'the sessions are still planned');
+  await f.page.locator('#hbLoadBalance').selectOption('');assert((await f.page.locator('#hbLoadBalanceWhy').textContent()).includes('Left alone, Windows picks a policy for each disk'));
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{hvBuildJoinOverride=null;await f.close();}});
+ await check('Build Hyper-V hosts: a cluster with live migration on a physical adapter drafts that adapter and its address for the joining node',async()=>{const f=await fixture(browser);
+  const plan=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));plan.hostNics=[{name:'LiveMigration',switch:'',vlan:'',role:'livemigration'}];plan.existing.hostIps={LiveMigration:'10.0.111.11/23'};plan.existing.adapters.push({name:'LM-1',role:'host:LiveMigration',speedMb:25000,ip:'10.0.111.11/23'});
+  const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'SLOT 4 Port 1',status:'Up',mac:'00-15-5D-00-04-01',speedBits:25000000000,ips:['10.0.110.200/23']});hvBuildJoinOverride=plan;try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-hostad="LiveMigration"] select'));
+  const pick=f.page.locator('[data-hb-hostad="LiveMigration"] select');
+  assert.equal(await pick.isDisabled(),true,'an unread node offers no adapters yet');assert((await pick.locator('option').first().textContent()).includes('Read nodes first'));
+  await f.page.locator('#hbRead').click();Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.facts={nodes:{'HV2.example.com':facts}};hb.serial++;
+  await f.page.waitForFunction(()=>{const s=document.querySelector('[data-hb-hostad="LiveMigration"] select');return s&&s.value==='SLOT 4 Port 1';});
+  const options=await f.page.locator('[data-hb-hostad="LiveMigration"] select option').allTextContents();
+  assert(!options.some(o=>o.startsWith('SLOT 1 Port 1'))&&!options.some(o=>o.startsWith('SLOT 3 Port 1')),'ports of the switch and of iSCSI are not offered: '+options.join(' | '));
+  assert.equal(await f.page.locator('#hbAdapterNames [data-hb-adname="00-15-5D-00-04-01"]').inputValue(),'LM-1','the port takes the existing node\'s adapter name');
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  const saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan,node=saved.nodes[0];
+  assert.equal(saved.hostNics[0].switch,'');assert.equal(node.hostAdapters.LiveMigration,'SLOT 4 Port 1');
+  assert(/^10\.0\.11[01]\.\d+\/23$/.test(node.hostIps.LiveMigration)&&node.hostIps.LiveMigration!=='10.0.111.11/23',node.hostIps.LiveMigration+' is a free address in the existing live migration subnet');
+ }finally{hvBuildJoinOverride=null;await f.close();}});
+ await check('Build Hyper-V hosts: host settings start at recommended values with reasons, reach hosts already running Hyper-V, and Check every step changes nothing',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbBlank').click();await f.page.locator('#hbEnhancedSession').waitFor();
+  const field=id=>f.page.locator('label.hb-field',{has:f.page.locator(id)});
+  assert.equal(await f.page.locator('#hbEnhancedSession').inputValue(),'on','enhanced session mode is recommended on');
+  assert.equal(await field('#hbEnhancedSession').locator('.hb-tag').textContent(),'Suggested');
+  assert((await field('#hbEnhancedSession').locator('.hb-why').textContent()).includes('clipboard'),'the reason is shown under the value');
+  assert.equal(await f.page.locator('#hbPowerPlan').inputValue(),'high');assert.equal(await f.page.locator('#hbNumaSpanning').inputValue(),'on');
+  const box=await f.page.locator('#hbNumaSpanning').boundingBox();
+  await f.page.locator('#hbNumaSpanning').selectOption('off');assert.equal(await field('#hbNumaSpanning').locator('.hb-tag').textContent(),'Set by you');
+  const after=await f.page.locator('#hbNumaSpanning').boundingBox();assert.equal(Math.round(after.y),Math.round(box.y),'changing a value moves nothing');
+  await f.page.locator('#hbMacBase').fill('00-15-5D-0A');
+  await f.page.locator('#hbName').fill('Settings');await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  let saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
+  assert.equal(saved.settings.numaSpanning,'off');assert.equal(saved.settings.enhancedSession,'on');assert.equal(saved.settings.macBase,'00-15-5D-0A');
+  assert(saved.suggested.includes('!set:numaSpanning')&&saved.suggested.includes('set:enhancedSession'),'the operator\'s value is recorded as theirs, the rest stay suggestions');
+  // Join: the cluster's current node can take the settings, unticked until chosen.
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting'));
+  assert.equal(await f.page.locator('input[name="hbReuse"]').count(),3,'converted ESXi hosts, new servers or other servers');
+  await f.page.locator('#hbReuseOther').check();assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join the cluster');
+  await f.page.locator('#hbSuggest').click();await f.page.waitForSelector('[data-hb-sethost="HV-HOST01"]');
+  const draft=vmwareCalls(f,'hvbuild/suggest').at(-1).body;assert.equal(draft.noVmware,true,'other servers are drafted from the cluster alone');assert.equal(draft.reuse,false);
+  assert(!await f.page.locator('[data-hb-sethost="HV-HOST01"]').isChecked(),'no existing host is ticked for the operator');
+  await f.page.locator('[data-hb-sethost="HV-HOST01"]').check();await f.page.locator('#hbSettingsOther').fill('HV9.example.com');
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.deepEqual(saved.settingsHosts,['HV-HOST01','HV9.example.com']);
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbSteps li[data-hb-step]').length>0);
+  assert.equal(await f.page.locator('#hbSteps li.current').count(),1);assert.equal(await f.page.locator('#hbSteps li[data-hb-step]').first().getAttribute('class'),'hb-step current','the first step not done is Next');
+  await f.page.locator('#hbCheckAll').click();await f.page.waitForTimeout(300);assert.equal(vmwareCalls(f,'hvbuild/checkall').length,1,'Check every step previews them all');
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hyper-V host storage: the move offers Cluster Shared Volumes with free space, refuses one too small, and can make the VM highly available at the cutover',async()=>{const f=await fixture(browser);try{
@@ -3538,7 +3640,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    assert(await f.page.locator('.rp-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' replication panel overflow');
    await goTool(f,'hvbuild');await f.page.waitForSelector('#hbBlank');await f.page.locator('.hb-body').evaluate(e=>e.scrollTop=0);await inView('#hbBlank',24);
    if(!await f.page.locator('#hbName').count()){await f.page.locator('#hbBlank').click();}
-   for(const target of ['#hbName','#hbAddNode','#hbAddSwitch','#hbStorageKind','#hbSave','#hbSteps']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,12);}
+   await f.page.locator('#hbStorageKind').selectOption('iscsi');if(!await f.page.locator('#hbTestDisk').count()){await f.page.locator('#hbAddNode').click();}
+   for(const target of ['#hbName','#hbAddNode','#hbAddSwitch','#hbStorageKind','#hbLoadBalance','#hbPortals','#hbTestDisk','#hbSave','#hbSteps']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,12);}
    assert.deepEqual(await smallText(),[],label+' build Hyper-V hosts text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' build Hyper-V hosts overflow');
    assert(await f.page.locator('.hb-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' build Hyper-V hosts panel overflow');
    if(size.width===784&&!withUpdate){await f.page.locator('.hb-body').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:out+'/hvbuild-800x600.png'});}

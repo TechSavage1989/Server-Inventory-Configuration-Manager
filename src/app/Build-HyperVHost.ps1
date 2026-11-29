@@ -138,14 +138,35 @@ $readTemplate = {
         computer = [string]$env:COMPUTERNAME; dnsName = ''; caption = [string]$os.Caption; build = [int]$os.BuildNumber
         domain = [string]$system.Domain; partOfDomain = [bool]$system.PartOfDomain; hyperV = $false
         switches = @(); hostNics = @(); host = $null; cluster = ''; warnings = @()
-        storage = @{ initiator = ''; portals = @(); targets = @(); mpio = $false; fc = $false; arrays = @(); adapters = @() }
+        storage = @{ initiator = ''; portals = @(); targets = @(); mpio = $false; fc = $false; arrays = @(); adapters = @(); loadBalance = '' }
     }
     if ($system.PartOfDomain) { $result.dnsName = [string]$env:COMPUTERNAME + '.' + [string]$system.Domain }
     $clusterKey = Get-ItemProperty -LiteralPath 'HKLM:\Cluster' -Name ClusterName -ErrorAction SilentlyContinue
     if ($clusterKey) { $result.cluster = [string]$clusterKey.ClusterName }
     $physical = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
+    # The physical MAC addresses and IPv4 addresses tell the ESXi host this
+    # server was rebuilt from, whatever its new name.
+    $result.macs = @($physical | ForEach-Object { ([string]$_.MacAddress).ToUpper().Replace(':', '-') } | Where-Object { $_ })
+    $result.addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and [string]$_.IPAddress -ne '127.0.0.1' } | ForEach-Object { [string]$_.IPAddress })
     $byDescription = @{}
     foreach ($adapter in $physical) { $byDescription[[string]$adapter.InterfaceDescription] = $adapter }
+    # Physical adapters that carry an address themselves (read only): live
+    # migration and cluster traffic often use one instead of a host adapter
+    # on a virtual switch.
+    $result.physicalNics = @()
+    try {
+        $own = New-Object System.Collections.ArrayList
+        foreach ($adapter in $physical) {
+            $ips = @(Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' } | ForEach-Object { [string]$_.IPAddress + '/' + [string]$_.PrefixLength })
+            if ($ips.Count -eq 0) { continue }
+            $bound = $false
+            $binding = Get-NetAdapterBinding -Name $adapter.Name -ComponentID vms_pp -ErrorAction SilentlyContinue
+            if ($binding -and $binding.Enabled) { $bound = $true }
+            $gateway = [bool](Get-NetRoute -InterfaceIndex $adapter.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
+            [void]$own.Add(@{ name = [string]$adapter.Name; ips = $ips; speedMb = [int]([uint64]$adapter.Speed / 1000000); gateway = $gateway; switch = $bound })
+        }
+        $result.physicalNics = @($own)
+    } catch { [void]$warnings.Add('Physical adapter addresses: ' + $_.Exception.Message) }
     $jumboOf = { param($name) $p = Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue; if ($p) { return [int]([string]$p.RegistryValue) } ; return 0 }
     if (Get-Command -Module Hyper-V -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
         $result.hyperV = $true
@@ -195,6 +216,10 @@ $readTemplate = {
                 max = [int]$vmHost.MaximumVirtualMachineMigrations; maxStorage = [int]$vmHost.MaximumStorageMigrations; performance = $performance
                 vmPath = [string]$vmHost.VirtualMachinePath; vhdPath = [string]$vmHost.VirtualHardDiskPath; useAnyNetwork = [bool]$vmHost.UseAnyNetworkForMigration
                 migrationNetworks = @(Hyper-V\Get-VMMigrationNetwork -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Subnet })
+                enhancedSession = $(if (-not $vmHost.PSObject.Properties['EnableEnhancedSessionMode']) { '' } elseif ($vmHost.EnableEnhancedSessionMode) { 'on' } else { 'off' })
+                numaSpanning = $(if ($vmHost.NumaSpanningEnabled) { 'on' } else { 'off' })
+                macMin = [string]$vmHost.MacAddressMinimum; macMax = [string]$vmHost.MacAddressMaximum
+                powerPlan = $(try { $p = [string](& powercfg.exe /getactivescheme 2>$null); if ($p -match '([0-9a-fA-F-]{36})') { $Matches[1].ToLower() } else { '' } } catch { '' })
             }
         } catch { [void]$warnings.Add('Live migration settings: ' + $_.Exception.Message) }
     }
@@ -222,6 +247,10 @@ $readTemplate = {
     if ($result.storage.mpio -and (Get-Command Get-MSDSMSupportedHW -ErrorAction SilentlyContinue)) {
         try { $result.storage.arrays = @(Get-MSDSMSupportedHW -ErrorAction Stop | Where-Object { [string]$_.VendorId -ne 'Vendor 8' -and [string]$_.VendorId -ne 'MSFT2005' -and [string]$_.VendorId -ne 'MSFT2011' } | ForEach-Object { @{ vendor = ([string]$_.VendorId).Trim(); product = ([string]$_.ProductId).Trim() } }) } catch { }
     }
+    # The MPIO default policy (read only), so new nodes match this host.
+    if ($result.storage.mpio -and (Get-Command Get-MSDSMGlobalDefaultLoadBalancePolicy -ErrorAction SilentlyContinue)) {
+        try { $result.storage.loadBalance = [string](Get-MSDSMGlobalDefaultLoadBalancePolicy -ErrorAction Stop) } catch { }
+    }
     $result.warnings = @($warnings)
     ConvertTo-Json -InputObject $result -Depth 6 -Compress
 }
@@ -248,6 +277,8 @@ $readCluster = {
     } catch { }
     $type = Get-ClusterResourceType -Cluster $Name -Name 'Virtual Machine' -ErrorAction SilentlyContinue
     if ($type) { $result.migrationExclude = @(([string]($type | Get-ClusterParameter -Name MigrationExcludeNetworks).Value).Split(';') | Where-Object { $_ }) }
+    $result.migrationOrder = @()
+    if ($type) { try { $result.migrationOrder = @(([string]($type | Get-ClusterParameter -Name MigrationNetworkOrder -ErrorAction Stop).Value).Split(';') | Where-Object { $_ }) } catch { } }
     $result.networks = @(Get-ClusterNetwork -Cluster $Name | ForEach-Object { @{ id = [string]$_.Id; name = [string]$_.Name; address = [string]$_.Address; mask = [string]$_.AddressMask; role = [int]$_.Role; migration = (@($result.migrationExclude) -notcontains [string]$_.Id) } })
     $result.csvs = @(Get-ClusterSharedVolume -Cluster $Name -ErrorAction SilentlyContinue | ForEach-Object {
         $info = @($_.SharedVolumeInfo)[0]
