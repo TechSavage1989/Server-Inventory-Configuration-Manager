@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
-# Fast CI (AGENTS.md rules 57 and 83). Every pull request, including those into
+# Fast CI (AGENTS.md rules 57 and 85). Every pull request, including those into
 # release/next, runs the whole suite, split across machines so it finishes in
 # about ten minutes. A source tree whose Windows suite already passed is not
 # tested on Windows again: `plan` fingerprints the tree without the files no

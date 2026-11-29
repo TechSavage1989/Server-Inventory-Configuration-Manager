@@ -1,3 +1,13 @@
+## 3.3.7 published and verified — 2026-11-29
+
+- [Release v3.3.7](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.7) ("Server Inventory and Migration Manager 3.3.7"), tag target commit `4fd7dd0`. Batch #306 (#304, #305; merge commit `5a0cf16`) reached `main` after full CI, and #308 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46225074937) passed: publish job 04:31–04:58 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (Valid, timestamped); public feed and downloads verified. Release published 04:56 UTC.
+- The actual 3.3.6-to-3.3.7 upgrade (published signed 3.3.6 EXE through Download and Install, restart into 3.3.7, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, 04:58–05:10 UTC.
+- Stable EXE: 31,546,160 bytes; SHA-256 `2f789a0d313471b6209aecd14f634dee78bc7611d68933564bc5d5649bc73419` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,754,368 bytes; SHA-256 `91cc8ae39dd6609654f19e984f86cf181fc5e6fb54e4e5573f5ca59aa3211488`. All 14 assets are published. No test build (test channel paused by the owner).
+- Content (#304): the Hyper-V console signs in through Windows' own TLS (Schannel) first, because HV-HOST01 ended Go's TLS handshake with "internal error"; it sends the X.224 Connection Request and Confirm inside TLS after CredSSP; and when it falls back to pictures the status line and What works here give the reason (`consoleCaps.Fallback`), with firewall advice only when port 2179 did not answer. The owner confirmed on HV-HOST01 (05:02 UTC) that the console now streams live.
+- README and tour (console line) updated for 3.3.7 (rule 81) after 3.3.8 published; the demo needed no change.
+- Not field-validated beyond HV-HOST01: Kerberos SPN with NTLM fallback on other hosts, generation 1 VMs and resolution changes.
+
 ## 3.3.6 published and verified — 2026-11-29
 
 - [Release v3.3.6](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.6) ("Server Inventory and Migration Manager 3.3.6"), tag and target commit `44fc5597b8cac2c108fc864429584e76f52e2ba3`. Batch #300 (#294, #295, #298, #299, #301; merge commit `42b4f2c`) reached `main` after full CI, and #302 published. Published as soon as ready (owner, "publis ASAP always"). The batch's first Windows run ended with `panic: test timed out after 10m0s` and no failing test: the Windows package now runs past go test's default 10 minutes, so #301 gives the full Windows `go test` 30 minutes in `ci.yml` and `release.yml`.

@@ -1,4 +1,4 @@
-"""Split the Windows Go tests across CI machines (AGENTS.md rule 83).
+"""Split the Windows Go tests across CI machines (AGENTS.md rule 85).
 
   ci_go_shards.py pick --list tests.txt --shard 2/4
       prints the -test.run pattern for shard 2 of 4. tests.txt is the output of

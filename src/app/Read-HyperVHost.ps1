@@ -239,6 +239,8 @@ function Read-Host-Inventory {
                     $vm.secureBoot = [bool]$setting.SecureBootEnabled
                     $vm.notes = (@($setting.Notes) -join ' ')
                     $vm.configurationRoot = [string]$setting.ConfigurationDataRoot
+                    $vm.biosGuid = [string]$setting.BIOSGUID
+                    $vm.biosSerial = [string]$setting.BIOSSerialNumber
                 }
                 'Microsoft:Hyper-V:Snapshot:*' {
                     $created = ''

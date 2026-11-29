@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints a fingerprint of the committed files the Windows test suite reads
-# (AGENTS.md rule 83): the tree of HEAD without the files no Windows test reads.
+# (AGENTS.md rule 85): the tree of HEAD without the files no Windows test reads.
 # Two commits with the same fingerprint give the Windows suite the same input,
 # so CI runs it once per fingerprint. Add a path here only when no Windows job,
 # test or script reads it; when unsure, leave it in.

@@ -1,4 +1,4 @@
-"""The Windows Go test shards cover every test exactly once (AGENTS.md rule 83)."""
+"""The Windows Go test shards cover every test exactly once (AGENTS.md rule 85)."""
 import importlib.util
 import json
 import re

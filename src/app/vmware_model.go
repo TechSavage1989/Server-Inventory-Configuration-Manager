@@ -218,9 +218,15 @@ type vmGuestDisk struct {
 }
 
 type vmMachine struct {
-	Name            string `json:"name"`
-	ID              string `json:"id"`
-	InstanceUUID    string `json:"instanceUuid"`
+	Name         string `json:"name"`
+	ID           string `json:"id"`
+	InstanceUUID string `json:"instanceUuid"`
+	// BIOSUUID and BIOSSerial are the SMBIOS system UUID and serial number
+	// Windows inside the VM reports (vmidentity.go). A migration can give
+	// the new VM the same values so management agents keyed on them see
+	// the same machine.
+	BIOSUUID        string `json:"biosUuid,omitempty"`
+	BIOSSerial      string `json:"biosSerial,omitempty"`
 	Datacenter      string `json:"datacenter"`
 	Cluster         string `json:"cluster"`
 	Host            string `json:"host"`
@@ -879,6 +885,7 @@ func vmPlural(count int, one, many string) string {
 
 // assessInventory fills every VM's readiness for every target.
 func assessInventory(inventory *vmInventory, now time.Time) {
+	vmFixHostManagementIPs(inventory)
 	for index := range inventory.VMs {
 		inventory.VMs[index].Readiness = nil
 		for _, target := range vmTargets {

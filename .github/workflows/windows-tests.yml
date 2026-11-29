@@ -1,6 +1,6 @@
 name: Windows tests
 # The long Windows test suite, split across machines so it runs in parallel
-# (AGENTS.md rule 83). CI calls it with the unsigned build, the release with the
+# (AGENTS.md rule 85). CI calls it with the unsigned build, the release with the
 # signed one, so every test still runs on the exact bytes that will ship.
 # The artifact holds build/Server-Inventory-Configuration-Manager.exe, the
 # compiled Go test binary build/app.test.exe and the report fixtures in
