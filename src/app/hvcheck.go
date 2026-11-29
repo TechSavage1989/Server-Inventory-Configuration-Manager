@@ -1,6 +1,6 @@
 package main
 
-// Built-in verification for Build Hyper-V hosts (rule 95): every check an
+// Built-in verification for Build Hyper-V hosts (rule 96): every check an
 // engineer would otherwise type by hand is a read-only check with a result
 // of Pass, Warn or Fail, the value it expected, the value it found and the
 // evidence behind it, and, where one exists, a Fix the operator previews and
@@ -51,10 +51,16 @@ const (
 // hvCheckResult is one check's result for one target (a node, a disk, a
 // path, the cluster). Its JSON is the shape every check and connector uses.
 type hvCheckResult struct {
-	ID       string    `json:"id"`
-	Title    string    `json:"title,omitempty"`
-	Number   int       `json:"number,omitempty"`
-	Target   string    `json:"target"`
+	ID     string `json:"id"`
+	Title  string `json:"title,omitempty"`
+	Number int    `json:"number,omitempty"`
+	Target string `json:"target"`
+	// Item names what was checked on the target ("Time zone", "Path
+	// 10.0.20.11 to 10.0.20.50"), so the comparison view can line the
+	// same item up across computers.
+	Item string `json:"item,omitempty"`
+	// Node is the plan node a per-node Fix runs for (its step's %s).
+	Node     string    `json:"node,omitempty"`
 	Status   string    `json:"status"`
 	Expected string    `json:"expected"`
 	Actual   string    `json:"actual"`
@@ -84,7 +90,13 @@ type hvCheckInput struct {
 	Cluster *hvCheckCluster
 	Sources map[string]any
 	Errors  map[string]string
-	Now     time.Time
+	// BootBefore holds each computer's boot time read before a restart
+	// step, by the name in Nodes (check 17).
+	BootBefore map[string]string
+	// ValidationReport is the text of the latest cluster validation report
+	// (check 14).
+	ValidationReport string
+	Now              time.Time
 }
 
 // hvCheckDef is one check of the catalog.
@@ -342,4 +354,25 @@ func hvCheckLine(result hvCheckResult) string {
 		line += ", expected " + result.Expected
 	}
 	return line
+}
+
+// hvCheckCatalogEntry is one check as the page lists it.
+type hvCheckCatalogEntry struct {
+	ID     string        `json:"id"`
+	Number int           `json:"number"`
+	Title  string        `json:"title"`
+	Gates  []hvCheckGate `json:"gates"`
+}
+
+// hvCheckCatalogView lists every check for the page.
+func hvCheckCatalogView() []hvCheckCatalogEntry {
+	out := []hvCheckCatalogEntry{}
+	for _, def := range hvCheckCatalog() {
+		gates := def.Gates
+		if gates == nil {
+			gates = []hvCheckGate{}
+		}
+		out = append(out, hvCheckCatalogEntry{ID: def.ID, Number: def.Number, Title: def.Title, Gates: gates})
+	}
+	return out
 }

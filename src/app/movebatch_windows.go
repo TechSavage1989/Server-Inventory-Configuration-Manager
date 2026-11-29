@@ -43,6 +43,12 @@ func (a *application) startPlans() {
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }
 	runner.ready = a.mbReady
+	runner.wake = func(plan *mbPlan) {
+		if mbRemote(plan) {
+			a.notePlanHostWaiting(plan.Settings.RemoteHost)
+			a.connectPlanHostAgain(plan.Settings.RemoteHost, true)
+		}
+	}
 	runner.guard = a.prodGuard
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
 		_, m, err := (&mbHostTarget{a: a}).machine(plan, vm)
@@ -209,7 +215,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	board, prefix := a.moveProgress(m, folder)
 	result, err := a.runMoveRound(ctx, inventory, m, connect,
 		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: plan.Settings.Quiesce, Cutover: cutover, EjectMedia: plan.Settings.EjectMedia,
-			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle,
+			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle, Stage: vmStageFrom(ctx),
 			Progress: func(disk string, p vmCopyProgress) { board(disk, p); progress(disk, p) }}, log)
 	a.copyTransfers().EndRunning(prefix, err, errors.Is(err, context.Canceled), err == nil && cutover)
 	if result != nil && result.ShutDown {

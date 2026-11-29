@@ -572,6 +572,10 @@ type mbLive struct {
 	// Creating is set once a cutover's final copy is done and the new VM
 	// is being created (with its cluster role and the old VM's adapters).
 	Creating bool
+	// Stage and StagePercent are the round's last stage report (snapshot,
+	// copy, cleanup ...) and vSphere's percentage of its task (-1 none).
+	Stage        string
+	StagePercent int
 }
 
 type mbLiveView struct {
@@ -587,10 +591,14 @@ type mbLiveView struct {
 	// VerifyPercent) or create (making the new VM after a cutover).
 	Phase         string `json:"phase"`
 	VerifyPercent int    `json:"verifyPercent"`
+	// StagePercent is vSphere's percentage of the snapshot task while Phase
+	// is snapshot (taking the round's snapshot) or cleanup (removing it,
+	// which consolidates what changed meanwhile); -1 until it reports.
+	StagePercent int `json:"stagePercent"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
-	v := mbLiveView{Cutover: l.Cutover, Elapsed: int64(now.Sub(l.Started).Seconds())}
+	v := mbLiveView{Cutover: l.Cutover, Elapsed: int64(now.Sub(l.Started).Seconds()), StagePercent: -1}
 	chunks, done := 0, 0
 	for _, p := range l.Disks {
 		chunks += p.Chunks
@@ -619,6 +627,9 @@ func (l *mbLive) view(now time.Time) mbLiveView {
 	switch {
 	case l.Creating:
 		v.Phase = "create"
+		v.SecondsLeft = 0
+	case l.Stage == "snapshot" || l.Stage == "cleanup":
+		v.Phase, v.StagePercent = l.Stage, l.StagePercent
 		v.SecondsLeft = 0
 	case verifyDone > 0 || (verifyTotal > 0 && anyVerifying(l.Disks)):
 		v.Phase = "verify"
@@ -664,6 +675,10 @@ type mbRunner struct {
 	// ready reports whether the target can run work now (a live session
 	// for the plan's server); "" means yes.
 	ready func(plan *mbPlan) string
+	// wake is called by Sync now before the plan's ready reason is read,
+	// so a plan run against another Hyper-V host can connect to it again
+	// at once (connectPlanHostAgain). It must not lock the runner.
+	wake func(plan *mbPlan)
 	// guard is the production guard (copy caps, global bandwidth); locate
 	// names where a VM is read and written for its caps. Both may be nil.
 	guard  *pgGuard
@@ -911,6 +926,29 @@ func (r *mbRunner) WaitingServers() []string {
 	return list
 }
 
+// WaitingRemoteHosts lists, once each, the Hyper-V hosts of plans run from
+// an admin computer that are not paused, still have VMs to move and cannot
+// run now, so the application can connect to them again by itself.
+func (r *mbRunner) WaitingRemoteHosts() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	seen, list := map[string]bool{}, []string{}
+	for _, plan := range r.plans {
+		host := plan.Settings.RemoteHost
+		if host == "" || plan.Paused || seen[strings.ToLower(host)] || r.ready == nil || r.ready(plan) == "" {
+			continue
+		}
+		for _, vm := range plan.VMs {
+			if vm.State != mbDone {
+				seen[strings.ToLower(host)] = true
+				list = append(list, host)
+				break
+			}
+		}
+	}
+	return list
+}
+
 // mbSyncAnswer says what a Sync now press did: how many VMs were asked
 // for, why the others were not, and why the plan cannot copy right now.
 type mbSyncAnswer struct {
@@ -974,6 +1012,9 @@ func (r *mbRunner) SyncRequest(id string, ids []string) (mbSyncAnswer, error) {
 		answer.Queued++
 	}
 	answer.Paused = plan.Paused
+	if !plan.Paused && answer.Queued > 0 && r.wake != nil {
+		r.wake(plan)
+	}
 	if !plan.Paused && r.ready != nil {
 		answer.Waiting = r.ready(plan)
 	}
@@ -1280,6 +1321,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 		r.mu.Unlock()
 	}
+	stage := func(name, detail string) {
+		r.mu.Lock()
+		if live := r.live[key]; live != nil {
+			live.Stage, live.StagePercent = name, vmStagePercentOf(detail)
+		}
+		r.mu.Unlock()
+	}
+	ctx = vmWithStage(ctx, stage)
 	started := r.now()
 	var result *vmMoveResult
 	var err error
@@ -1295,7 +1344,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			// A cutover is never stopped half way by a pause: the guest may
 			// already be shut down.
 			log("Cutting over.")
-			result, err = r.target.Round(context.Background(), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithStage(context.Background(), stage), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil {
 				r.mu.Lock()
 				if live := r.live[key]; live != nil {

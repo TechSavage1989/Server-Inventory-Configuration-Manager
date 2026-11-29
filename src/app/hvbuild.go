@@ -243,6 +243,10 @@ type hvBuildSettings struct {
 	// own 256 addresses: the fifth byte is the host's place in the plan
 	// (hvBuildMACRange), so no two hosts of the plan hand out the same MAC.
 	MACBase string `json:"macBase,omitempty"`
+	// TimeZone is the Windows time zone ID every host should use (as
+	// tzutil /g shows it), or "" to leave each host's own. Verification
+	// fills it from the existing nodes when a node differs (rule 96).
+	TimeZone string `json:"timeZone,omitempty"`
 }
 
 // hvBuildSizing is a datastore and the Cluster Shared Volume it needs.

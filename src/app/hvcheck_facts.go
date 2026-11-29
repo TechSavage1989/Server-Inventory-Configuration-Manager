@@ -1,6 +1,6 @@
 package main
 
-// Facts the checks judge (rule 95). Build-HyperVHost.ps1's Check mode reads
+// Facts the checks judge (rule 96). Build-HyperVHost.ps1's Check mode reads
 // them from each computer over WinRM and writes them in this shape; nothing
 // it reads changes anything. Fields a computer cannot answer stay empty and
 // the reason is in Warnings, so a check can say "not read" instead of
@@ -135,6 +135,12 @@ type hvCheckSwitch struct {
 
 // hvCheckReach is the node's view of its management network.
 type hvCheckReach struct {
+	// Address is the address (with prefix) on the adapter holding the
+	// default route, Adapter its name; Expected is the management address
+	// the plan names and Held whether the node holds it.
+	Adapter     string             `json:"adapter"`
+	Expected    string             `json:"expected"`
+	Held        bool               `json:"held"`
 	Address     string             `json:"address"`
 	Gateway     string             `json:"gateway"`
 	GatewayOK   bool               `json:"gatewayOk"`

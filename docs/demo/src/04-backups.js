@@ -1,4 +1,4 @@
-/* Backups and identity (rule 95): two fictional migrated VMs, one covered
+/* Backups and identity (rule 98): two fictional migrated VMs, one covered
    by its plan after the cutover and one whose new Hyper-V VM is in no plan,
    with an add-to-plan fix and an identity map that explains the duplicate
    Acronis and RMM records. Fictional names and addresses only. */

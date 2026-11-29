@@ -382,7 +382,7 @@ func (a *application) startVMwareActionWith(action string, check func() string) 
 		refusal = "A file migration step is running. Wait for it to finish first."
 	case a.vmware.action != "":
 		refusal = "Another VMware step is running (" + vmActionName(a.vmware.action) + "). Wait for it to finish first."
-	case a.plans.copying != nil && !readOnly && !a.vmGuestBesidePlanLocked(action):
+	case a.plans.copying != nil && !readOnly && !a.vmGuestBesidePlanLocked(action) && !(action == "hvconnect" && a.hvRemote.info == nil):
 		refusal = vmPlanCopyText(a.plans.copying) + ". This step can run when that copy round ends (Migration plans shows its progress)."
 	case !read && a.convertBusyLocked():
 		refusal = "A disk conversion is running. Wait for it to finish first."
@@ -1743,14 +1743,38 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 	a.vmware.status = "preparing"
 	a.vmware.message = "Preparing " + name + "."
 	a.vmware.prepareError = ""
-	a.vmware.prepareBatch = nil
+	// One item, so the VM's page and the VM list show its live progress.
+	started := time.Now()
+	a.vmware.prepareBatch = []vmPrepareBatchItem{{ID: id, VM: name, Steps: input.Steps, State: "running", Percent: -1, StartedAt: &started, Done: []string{}, Skipped: []string{}}}
 	a.mu.Unlock()
 	a.vmwareLog("Preparing %s: %s.", name, strings.Join(vmPrepareStepNames(input.Steps), ", "))
 	go func() {
 		folder := filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Prepare")
-		result, err := prepareVSphereVM(context.Background(), vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}, id, name, input.Steps, folder, func(text string) { a.vmwareLog("%s", text) })
+		live := func(change func(*vmPrepareBatchItem)) {
+			a.mu.Lock()
+			for index := range a.vmware.prepareBatch {
+				if a.vmware.prepareBatch[index].ID == id && a.vmware.prepareBatch[index].State == "running" {
+					change(&a.vmware.prepareBatch[index])
+				}
+			}
+			a.mu.Unlock()
+		}
+		step, percent := a.prepareLiveReports(name, live)
+		result, err := prepareVSphereVMWith(context.Background(), vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}, id, name, input.Steps, folder, step, percent)
 		password = ""
+		ended := time.Now()
 		a.mu.Lock()
+		for index := range a.vmware.prepareBatch {
+			if entry := &a.vmware.prepareBatch[index]; entry.ID == id {
+				entry.EndedAt, entry.Step, entry.Percent, entry.Task = &ended, "", -1, ""
+				entry.Done, entry.Skipped = append([]string{}, result.Done...), append([]string{}, result.Skipped...)
+				if err != nil {
+					entry.State, entry.Error = "failed", err.Error()
+				} else {
+					entry.State = "done"
+				}
+			}
+		}
 		a.vmware.prepare = &result
 		a.vmware.prepareSerial++
 		if err != nil {
@@ -1769,6 +1793,25 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 		a.finishVMwareAction("connected", "Prepared "+name+".")
 	}()
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+}
+
+// prepareLiveReports gives a prepare's step and percent callbacks: each
+// logs and updates the running item through live. Percentages are logged
+// once per tenth so a long task leaves a trail without flooding the log.
+func (a *application) prepareLiveReports(vm string, live func(func(*vmPrepareBatchItem))) (func(string), func(string, int)) {
+	lastTask, lastLogged := "", -1
+	step := func(text string) {
+		a.vmwareLog("%s", text)
+		live(func(entry *vmPrepareBatchItem) { vmPrepareItemStep(entry, text) })
+	}
+	percent := func(task string, percent int) {
+		live(func(entry *vmPrepareBatchItem) { vmPrepareItemPercent(entry, task, percent) })
+		if task != lastTask || percent/10 != lastLogged/10 {
+			lastTask, lastLogged = task, percent
+			a.vmwareLog("%s: %s, %d%% done.", vm, strings.ToLower(task[:1])+task[1:], percent)
+		}
+	}
+	return step, percent
 }
 
 // applyPrepareResultLocked reflects what a prepare changed in the inventory
@@ -1824,17 +1867,8 @@ func (a *application) prepareVMwareBatch(response http.ResponseWriter, requests 
 				}
 				a.mu.Unlock()
 			}
-			lastLogged := -1
-			result, err := prepareVSphereVMWith(context.Background(), options, item.ID, item.VM, item.Steps, folder, func(text string) {
-				a.vmwareLog("%s", text)
-				live(func(entry *vmPrepareBatchItem) { entry.Step = text })
-			}, func(percent int) {
-				live(func(entry *vmPrepareBatchItem) { entry.Percent = percent })
-				if percent/10 != lastLogged/10 {
-					lastLogged = percent
-					a.vmwareLog("%s: decrypting, %d%% done.", item.VM, percent)
-				}
-			})
+			step, percent := a.prepareLiveReports(item.VM, live)
+			result, err := prepareVSphereVMWith(context.Background(), options, item.ID, item.VM, item.Steps, folder, step, percent)
 			for _, line := range append(append([]string{}, result.Done...), result.Skipped...) {
 				a.vmwareLog("%s: %s", item.VM, line)
 			}

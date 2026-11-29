@@ -1,6 +1,22 @@
 ## Backups and identity after a cutover — 2026-11-29
 
-New tool **Backups and identity** (AGENTS.md rule 95, owner's verification spec capabilities 6 and 7): Acronis Cyber Protect coverage of every migrated VM (old and new plans, last success, in-guest agents, disabled plans), one approved fix (add the new Hyper-V VM to its source's plan), a next-morning first-backup check, and a VM identity map against Acronis records and an RMM CSV export. The Acronis secret is kept in Windows Credential Manager only when ticked. Checks 61 to 63 plug into the shared check engine (`hvcheck.go`). Tests: `go test -run 'Acronis|Backup|RMM|Identity' ./src/app`, workspace check "Backups and identity". Not field-validated against a real Acronis tenant or RMM export.
+New tool **Backups and identity** (AGENTS.md rule 98, owner's verification spec capabilities 6 and 7): Acronis Cyber Protect coverage of every migrated VM (old and new plans, last success, in-guest agents, disabled plans), one approved fix (add the new Hyper-V VM to its source's plan), a next-morning first-backup check, and a VM identity map against Acronis records and an RMM CSV export. The Acronis secret is kept in Windows Credential Manager only when ticked. Checks 61 to 63 plug into the shared check engine (`hvcheck.go`). Tests: `go test -run 'Acronis|Backup|RMM|Identity' ./src/app`, workspace check "Backups and identity". Not field-validated against a real Acronis tenant or RMM export.
+
+## 3.3.17 release preparation — 2026-11-29
+
+Urgent fix, published as soon as ready (owner's standing approval), owner migrating live. 3.3.17 carries #368 (rule 96): migration plans run from an admin computer reconnect to their Hyper-V host by themselves after a restart (current sign-in or remembered account) or ask for the account on the plan and in All jobs and servers; failed plan VMs have Retry; vSphere task waits (WaitForUpdatesEx long polls) get 30 minutes instead of the 2-minute call limit that failed snapshots on a busy vCenter. The release preparation rides in the same pull request to save a CI cycle. The published-upgrade check starts from v3.3.16 (SHA-256 `3b7c7b1167a6c9903d2bb69cf915fe458598ffc39163ecb31c59554dd624a0d4`). Not field-validated: reconnecting to a real cluster after a restart and task waits on a starved vCenter.
+
+## 3.3.16 published and verified — 2026-11-29
+
+Release v3.3.16, tag target `02a9df8` (#364, after batch #363, merge commit `3c4c256`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46319851016): the build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native and publish all passed. The published upgrade from v3.3.15 passed at 23:11 UTC. Published 22:57 UTC. The EXE is 32,395,560 bytes, SHA-256 `3b7c7b1167a6c9903d2bb69cf915fe458598ffc39163ecb31c59554dd624a0d4`. It carries #355, #356, #357 and #360. Not field-validated: listed in its preparation entry. After the release, the README covers Discovery tabs, live vSphere task progress and the Shielded VM certificate copy, and `hyperv-utilization.png` and `vmware-utilization.png` were recaptured from the demo with the connection tabs.
+
+## 3.3.16 release preparation — 2026-11-29
+
+Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51) and #360 (live vSphere task progress for Prepare and replication snapshots, rule 95). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`, `170bc6f`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
+
+## 3.3.15 published and verified — 2026-11-29
+
+Release v3.3.15, tag target `3cf4a60` (#359, after batch #358, merge commit `856e72c`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46315353124): build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native, publish and the published upgrade from v3.3.14 all passed. Published 22:11 UTC. EXE 32,368,936 bytes, SHA-256 `59dc009a0c6829082438387fd0f2ee7a77e743fdb2d4e3518567ee3c65641899`. Carries #349, #351 and #354 (Shielded VM local certificates, rule 43). Not field-validated: as listed in its preparation entry, plus the certificate copy between real nodes.
 
 ## 3.3.15 release preparation — 2026-11-29
 

@@ -556,7 +556,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if err != nil {
 		return nil, err
 	}
-	info, err := task.WaitForResult(ctx)
+	info, err := vmTaskResultProgress(ctx, task, vmStagePercent(stage, "snapshot"))
 	if err != nil {
 		return nil, fmt.Errorf("could not take the replication snapshot: %w", err)
 	}
@@ -571,7 +571,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 		defer cancel()
 		stage("cleanup", "")
 		log("Removing the replication snapshot.")
-		if err := vmRemoveReplicaSnapshot(cleanup, client, snapshot); err != nil {
+		if err := vmRemoveReplicaSnapshotProgress(cleanup, client, snapshot, vmStagePercent(stage, "cleanup")); err != nil {
 			log("Could not remove the replication snapshot: " + err.Error() + ". Remove \"" + vmReplicaSnapshotName + "\" in vSphere.")
 		}
 	}()
@@ -749,12 +749,28 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 }
 
 func vmRemoveReplicaSnapshot(ctx context.Context, client *vim25.Client, snapshot types.ManagedObjectReference) error {
+	return vmRemoveReplicaSnapshotProgress(ctx, client, snapshot, nil)
+}
+
+// vmRemoveReplicaSnapshotProgress removes our snapshot and reports
+// vSphere's percentage of the removal (consolidating a large delta can take
+// a long time after a busy round).
+func vmRemoveReplicaSnapshotProgress(ctx context.Context, client *vim25.Client, snapshot types.ManagedObjectReference, report func(int)) error {
 	consolidate := true
 	response, err := methods.RemoveSnapshot_Task(ctx, client, &types.RemoveSnapshot_Task{This: snapshot, RemoveChildren: false, Consolidate: &consolidate})
 	if err != nil {
 		return err
 	}
-	return object.NewTask(client, response.Returnval).Wait(ctx)
+	return vmRunTaskProgress(ctx, object.NewTask(client, response.Returnval), nil, report)
+}
+
+// vmStagePercent turns vSphere's percentage of a round's snapshot task into
+// that stage's detail, so the Move progress panel shows it live.
+func vmStagePercent(stage func(string, string), key string) func(int) {
+	if stage == nil {
+		return nil
+	}
+	return func(percent int) { stage(key, vmStagePercentText(percent)) }
 }
 
 // vmSnapshotVolumes reads the datastores a VM's snapshot grows on (those of
