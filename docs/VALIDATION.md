@@ -4,6 +4,14 @@
 - The published-upgrade check now starts from the published v3.3.13 EXE (SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`).
 - Not field-validated: the Hyper-V Summary's BIOS, management address and Hyper-V settings on a real host, the live bars against Hyper-V Manager, and the VLAN, iSCSI and restart fixes on real nodes.
 
+## 3.3.13 published and verified — 2026-11-29
+
+- [Release v3.3.13](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.13) ("Server Inventory and Migration Manager 3.3.13"), tag target commit `f06fa99`. Batch #343 (#340, #342; merge commit `266b6d0`) reached `main` after its checks, and #345 published. Published as soon as ready (owner standing approval).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46305346153) passed: embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 20:19 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 20:23 UTC with 14 assets: EXE 32,104,232 bytes, SHA-256 `5e92be1eb04a25d64c8c3e028264f20431d0df59fe160ab635d4171b31e17966`; Linux agent 13,758,464 bytes.
+- The actual 3.3.12-to-3.3.13 upgrade (published signed 3.3.12 EXE through Download and Install, restart into 3.3.13, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 20:37 UTC.
+- CI note: #343 and #345 reused #342's Windows pass through the rule 85 fingerprint (identical tree); the release run tested the signed bytes in full. #340's full CI passed after two Windows file-name fixes in `hvbuild_windows_test.go` (step IDs with ':' used as file names).
+- Not field-validated: the iSCSI service start step and the expected initiator name on a real fresh Windows Server node.
+
 ## 3.3.12 published and verified — 2026-11-29
 
 - [Release v3.3.12](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.12) ("Server Inventory and Migration Manager 3.3.12"), tag target commit `5abb83d`. Batch #336 (#333, #334, #335; merge commit `9212486`) reached `main` after its checks, and #337 published. Published as soon as ready (owner standing approval).
