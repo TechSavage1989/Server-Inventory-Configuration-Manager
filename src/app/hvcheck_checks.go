@@ -1,6 +1,6 @@
 package main
 
-// The built-in checks (rule 95). Each judges facts the Check mode read
+// The built-in checks (rule 96). Each judges facts the Check mode read
 // (hvcheck_facts.go) against the plan and the existing nodes and never
 // changes anything. Checks 5 and 11 (switch ports, SAN view) come from the
 // switch and SAN connectors through check sources; the live migration test

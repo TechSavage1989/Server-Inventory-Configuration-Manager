@@ -1,6 +1,6 @@
 package main
 
-// Facts the checks judge (rule 95). Build-HyperVHost.ps1's Check mode reads
+// Facts the checks judge (rule 96). Build-HyperVHost.ps1's Check mode reads
 // them from each computer over WinRM and writes them in this shape; nothing
 // it reads changes anything. Fields a computer cannot answer stay empty and
 // the reason is in Warnings, so a check can say "not read" instead of

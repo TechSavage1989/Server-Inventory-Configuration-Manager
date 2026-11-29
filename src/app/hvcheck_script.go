@@ -1,6 +1,6 @@
 package main
 
-// The read-only check script (rule 95). hvCheckScript writes, for one
+// The read-only check script (rule 96). hvCheckScript writes, for one
 // computer, the PowerShell that Build-HyperVHost.ps1's Check mode runs on it
 // over WinRM: it reads the facts every check needs and writes them as one
 // JSON line in the hvCheckNode shape. It only reads (Get-*, CIM queries,

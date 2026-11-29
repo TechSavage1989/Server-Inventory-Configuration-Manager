@@ -1,6 +1,6 @@
 package main
 
-// Built-in verification for Build Hyper-V hosts (rule 95): every check an
+// Built-in verification for Build Hyper-V hosts (rule 96): every check an
 // engineer would otherwise type by hand is a read-only check with a result
 // of Pass, Warn or Fail, the value it expected, the value it found and the
 // evidence behind it, and, where one exists, a Fix the operator previews and
