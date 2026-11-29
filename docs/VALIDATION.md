@@ -1,3 +1,21 @@
+## 3.3.12 release preparation — 2026-11-29
+
+- Content: the live VMware Utilization tab (#334, rule 93). PR #334's full CI passed on `a3fd870` (Linux quick, ui 1 to 3, tour, disks, linuxagent; Windows build, source, four Go shards, three workspace parts, reports, native, restore, migration, sqlmig, vmguest). `TestVSphereUtilization*` runs against vcsim; the workspace check "VMware utilization" covers the page.
+- CI note: the first run of #334 failed Linux `ui (1/3)` on the Hyper-V check "a new reading moves nothing" (null box, the table not drawn yet); both utilization checks now wait for the table (`hvuBox`).
+- The published-upgrade check now starts from the published v3.3.11 EXE (SHA-256 `5cee54fb96c9c08467e40daa96fe57cef674aaceb3c302d92a5f8b4e75391a0e`).
+- Not field-validated: real vCenter and ESXi counters, statistics levels and read-only accounts, large estates, vSAN and vVols datastores.
+
+## 3.3.11 published and verified — 2026-11-29
+
+- [Release v3.3.11](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.11) ("Server Inventory and Migration Manager 3.3.11"), tag target commit `5a362fc`. Batch #330 (#326, #327, #328, #329, #331; merge commit `81af71f`) reached `main` after its checks, and #332 published. Published as soon as ready (owner standing approval; the owner asked for the dashboard to be included).
+- The [release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46257736895) passed: started 11:32 UTC, embedded scripts and EXE signed through Azure Artifact Signing over OIDC before the tests and checksum (build and sign finished 11:36 UTC), the whole Windows suite run on the signed build, public feed and downloads verified. Release published 11:41 UTC.
+- The actual 3.3.10-to-3.3.11 upgrade (published signed 3.3.10 EXE through Download and Install, restart into 3.3.11, native health, settings, shortcut, timers, cleanup and rollback) passed in the same run, which finished 11:55 UTC.
+- Stable EXE: 32,017,192 bytes; SHA-256 `5cee54fb96c9c08467e40daa96fe57cef674aaceb3c302d92a5f8b4e75391a0e` (matches the public feed). Linux agent `simm-agent-linux-amd64`: 13,758,464 bytes; SHA-256 `721b36491c208cbc324a3e9d751137667cb3fec646197aeb777120ca1cdf55fb`. All 14 assets are published. No test build (rule 90).
+- Content: Discovery opens where it was left and uses the remembered sign-in and trusted certificate (#326, rule 89), the test builds option hidden (rule 90), the Build Hyper-V hosts Saved plans list with Delete (#326), a vCenter or ESXi connection and a Hyper-V connection open at once (#327, rule 91) and the live Hyper-V Utilization tab (#328, rule 92).
+- CI notes: on the batch, Linux `ui (1/3)` failed twice on "a new reading moves nothing" because the Hyper-V utilization check measured the hosts table before it was drawn (the box was null); #331 makes the check wait for the table (test only). On #328, `windows-source` failed once in `scripts/Test-AclExports.ps1` ("Normal native child returns explicit success") and passed on its one re-run with no change; that script was not touched by the release and the cause is not yet found.
+- README, feature tour (29 screenshots at 3.3.11, `check_tour.py` passes) and browser demo (`build_demo.py --check` passes; handlers for `/api/hvperf`, `/api/vmware/switch`, saved plans and the last Discovery server) were updated in #326 to #328 (rule 81).
+- Not field-validated: the automatic sign-in against a real vCenter after an update, a real cluster's utilization counters, CSV free space across nodes and the DCOM fallback.
+
 ## 3.3.10 published and verified — 2026-11-29
 
 - [Release v3.3.10](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.3.10) ("Server Inventory and Migration Manager 3.3.10"), tag target commit `c804517`. Batch #324 (#321, #322, #323; merge commit `02a3d3a`) reached `main` after its checks, and #325 published. Published as soon as ready (owner standing approval).

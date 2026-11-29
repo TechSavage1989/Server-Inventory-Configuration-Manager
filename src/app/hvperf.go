@@ -41,6 +41,12 @@ type hvPerfVolume struct {
 	Free       float64 `json:"free"`
 	CSV        bool    `json:"csv"`
 	Host       string  `json:"host"`
+	// vSphere datastores (vcperf.go): the datacenter, the hosts that mount
+	// it and the space its VMs could grow into.
+	Datacenter   string   `json:"datacenter,omitempty"`
+	HostNames    []string `json:"hostNames,omitempty"`
+	Provisioned  float64  `json:"provisioned,omitempty"`
+	Inaccessible bool     `json:"inaccessible,omitempty"`
 }
 
 type hvPerfVM struct {
@@ -54,6 +60,13 @@ type hvPerfVM struct {
 	MemoryAvailablePercent float64 `json:"memoryAvailablePercent"`
 	UptimeSeconds          int64   `json:"uptimeSeconds"`
 	Heartbeat              string  `json:"heartbeat"`
+	// vSphere VMs (vcperf.go): active guest memory, CPU ready time and the
+	// VM's network and disk rates.
+	ActiveMB     float64 `json:"activeMB,omitempty"`
+	ReadyPercent float64 `json:"readyPercent,omitempty"`
+	NetBps       float64 `json:"netBps,omitempty"`
+	DiskBps      float64 `json:"diskBps,omitempty"`
+	RatesRead    bool    `json:"ratesRead,omitempty"`
 }
 
 type hvPerfHost struct {
@@ -78,6 +91,12 @@ type hvPerfHost struct {
 	VMs               []hvPerfVM      `json:"vms,omitempty"`
 	HyperVMissing     bool            `json:"hyperVMissing"`
 	VMError           string          `json:"vmError"`
+	// vSphere hosts (vcperf.go).
+	Cluster     string  `json:"cluster,omitempty"`
+	Datacenter  string  `json:"datacenter,omitempty"`
+	CPUUsedMhz  float64 `json:"cpuUsedMhz,omitempty"`
+	CPUTotalMhz float64 `json:"cpuTotalMhz,omitempty"`
+	RatesRead   bool    `json:"ratesRead,omitempty"`
 	// Filled by the watch for the page.
 	VMsRunning int     `json:"vmsRunning"`
 	VMsTotal   int     `json:"vmsTotal"`
@@ -93,6 +112,9 @@ type hvPerfSample struct {
 	Hosts    []hvPerfHost `json:"hosts"`
 	Warnings []string     `json:"warnings"`
 	Fatal    string       `json:"fatal"`
+	// Datastores are a vSphere sample's datastores, each listed once
+	// (vcperf.go); a Hyper-V sample lists volumes per host instead.
+	Datastores []hvPerfVolume `json:"datastores,omitempty"`
 }
 
 // parseHVPerfLine reads one "SIMM-PERF <json>" line; ok is false for any
@@ -184,7 +206,7 @@ func hvPerfSummarize(sample hvPerfSample, volumes []hvPerfVolume) (hvPerfTotals,
 				totals.VCPUsRunning += vm.VCPUs
 			}
 		}
-		if host.State != "up" && host.State != "paused" && host.State != "joining" {
+		if host.State != "up" && host.State != "paused" && host.State != "joining" && host.State != "maintenance" {
 			continue
 		}
 		if host.Error != "" {
@@ -297,6 +319,7 @@ type hvPerfView struct {
 type hvPerfWatch struct {
 	mu         sync.Mutex
 	run        hvPerfRunner
+	interval   time.Duration
 	now        func() time.Time
 	host       string
 	account    hvPerfAccount
@@ -313,7 +336,7 @@ type hvPerfWatch struct {
 }
 
 func newHVPerfWatch(run hvPerfRunner) *hvPerfWatch {
-	return &hvPerfWatch{run: run, now: time.Now, history: map[string][]float64{}}
+	return &hvPerfWatch{run: run, interval: hvPerfInterval, now: time.Now, history: map[string][]float64{}}
 }
 
 func hvPerfSameHost(a, b string) bool {
@@ -472,7 +495,7 @@ func (w *hvPerfWatch) consume(generation int, line string) {
 		for _, host := range sample.Hosts {
 			volumes = append(volumes, host.Volumes...)
 		}
-		w.volumes = volumes
+		w.volumes = append(volumes, sample.Datastores...)
 	}
 	totals, vms, _ := hvPerfSummarize(sample, w.volumes)
 	w.latest = &sample
@@ -499,12 +522,23 @@ func (w *hvPerfWatch) consume(generation int, line string) {
 		points[key+"net"] = host.NetRxBps + host.NetTxBps
 		points[key+"disk"] = host.DiskReadBps + host.DiskWriteBps
 	}
+	for key, group := range hvPerfGroups(sample.Hosts) {
+		points[key+"cpu"] = group.CPUPercent
+		points[key+"mem"] = hvPerfPercent(group.MemoryUsed, group.MemoryTotal)
+		points[key+"net"] = group.NetBps
+		points[key+"disk"] = group.DiskReadBps + group.DiskWriteBps
+	}
 	for _, vm := range vms {
 		if vm.State != "running" {
 			continue
 		}
-		points["vm:"+vm.ID+":cpu"] = vm.CPUPercent
-		points["vm:"+vm.ID+":mem"] = vm.MemoryMB
+		points["vm:"+strings.ToUpper(vm.ID)+":cpu"] = vm.CPUPercent
+		points["vm:"+strings.ToUpper(vm.ID)+":mem"] = vm.MemoryMB
+	}
+	for _, volume := range w.volumes {
+		if volume.Datacenter != "" && volume.Capacity > 0 {
+			points[hvPerfDatastoreKey(volume.Datacenter, volume.Path)+"used"] = hvPerfPercent(volume.Capacity-volume.Free, volume.Capacity)
+		}
 	}
 	w.addPointsLocked(sample.At, points)
 }
@@ -555,7 +589,7 @@ func (w *hvPerfWatch) addPointsLocked(at time.Time, points map[string]float64) {
 }
 
 func (w *hvPerfWatch) viewLocked() hvPerfView {
-	view := hvPerfView{OK: true, Host: w.host, Status: w.status, Error: w.err, Account: w.account.User, Interval: int(hvPerfInterval / time.Second),
+	view := hvPerfView{OK: true, Host: w.host, Status: w.status, Error: w.err, Account: w.account.User, Interval: int(w.interval / time.Second),
 		Hosts: []hvPerfHost{}, VMs: []hvPerfVM{}, Volumes: []hvPerfVolume{}, Times: []int64{}, History: map[string][]float64{}, Warnings: []string{}}
 	if w.latest != nil {
 		sample := *w.latest
@@ -583,4 +617,32 @@ func (w *hvPerfWatch) viewLocked() hvPerfView {
 		view.History[key] = append([]float64{}, series...)
 	}
 	return view
+}
+
+// hvPerfGroups adds up the hosts of each vSphere cluster ("cluster:<NAME>:")
+// and datacenter ("dc:<NAME>:") for their history; Hyper-V hosts carry
+// neither, so a Hyper-V sample has no groups.
+func hvPerfGroups(hosts []hvPerfHost) map[string]hvPerfTotals {
+	members := map[string][]hvPerfHost{}
+	for _, host := range hosts {
+		if host.Cluster != "" {
+			key := "cluster:" + strings.ToUpper(host.Datacenter+"/"+host.Cluster) + ":"
+			members[key] = append(members[key], host)
+		}
+		if host.Datacenter != "" {
+			key := "dc:" + strings.ToUpper(host.Datacenter) + ":"
+			members[key] = append(members[key], host)
+		}
+	}
+	out := map[string]hvPerfTotals{}
+	for key, list := range members {
+		totals, _, _ := hvPerfSummarize(hvPerfSample{Hosts: list}, nil)
+		out[key] = totals
+	}
+	return out
+}
+
+// hvPerfDatastoreKey is the history key prefix of a vSphere datastore.
+func hvPerfDatastoreKey(datacenter, name string) string {
+	return "ds:" + strings.ToUpper(datacenter+"/"+name) + ":"
 }

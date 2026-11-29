@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.3.11"
-	collectorVersion   = "3.3.11"
+	appVersion         = "3.3.12"
+	collectorVersion   = "3.3.12"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -307,6 +307,9 @@ type application struct {
 	// hvPerf is the live utilization watch of a Hyper-V host or cluster
 	// (rule 92, hvperf.go).
 	hvPerf *hvPerfWatch
+	// vcPerf is the live utilization watch of a vCenter or ESXi host
+	// (rule 93, vcperf.go).
+	vcPerf *hvPerfWatch
 	// consoles are the open VM consoles (console_windows.go, rule 68).
 	consoles *consoleManager
 	hvBuild  hvBuildRuntime
@@ -2502,6 +2505,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/open-inventory", a.handleVMwareOpenInventory)
 	mux.HandleFunc("/api/vmware/hyperv", a.handleVMwareHyperV)
 	mux.HandleFunc("/api/hvperf", a.handleHVPerf)
+	mux.HandleFunc("/api/vcperf", a.handleVCPerf)
 	mux.HandleFunc("/api/vmware/inventory", a.handleVMwareInventory)
 	mux.HandleFunc("/api/vmware/plan", a.handleVMwarePlan)
 	mux.HandleFunc("/api/vmware/export-plan", a.handleVMwareExportPlan)
