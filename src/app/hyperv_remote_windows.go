@@ -500,7 +500,7 @@ func (a *application) hvRemoteRound(ctx context.Context, hv hvRemoteRuntime, vm 
 		}
 		a.mu.Unlock()
 	}
-	request := vmMoveRequest{VMID: vm.ID, Name: vm.Name, Datacenter: vm.Datacenter, Quiesce: quiesce, Cutover: cutover, EjectMedia: eject, RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(options.Server)), "Move"), Stage: a.moveStage}
+	request := vmMoveRequest{VMID: vm.ID, Name: vm.Name, Datacenter: vm.Datacenter, Quiesce: quiesce, Cutover: cutover, EjectMedia: eject, RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(options.Server)), "Move"), Stage: vmChainStage(a.moveStage, vmStageFrom(ctx))}
 	progress, prefix := a.moveProgress(vm, shown)
 	request.Progress = progress
 	if extra != nil {
