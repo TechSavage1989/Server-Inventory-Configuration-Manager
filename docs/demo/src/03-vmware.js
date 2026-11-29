@@ -80,9 +80,10 @@ function hypervInventory(host){
   return m;});
  return {schema:1,server:host,serverType:'Hyper-V host',product:'Microsoft Windows Server 2022 Datacenter (Hyper-V)',collectedAt:iso().slice(0,19)+'Z',datacenters:[host],
   clusters:[{name:'HVCLU01',datacenter:host,hosts:1,ha:true,drs:false,cpuCores:48,memoryBytes:GB(384)}],
-  hosts:[{name:host,datacenter:host,cluster:'HVCLU01',vendor:'Example Systems',model:'R750',cpuModel:'Example Xeon Silver 4316',sockets:2,memoryBytes:GB(384),version:'10.0.20348',build:'20348',connectionState:'connected'}],
+  hosts:[{name:host,datacenter:host,cluster:'HVCLU01',vendor:'Example Systems',model:'R750',cpuModel:'Example Xeon Silver 4316',sockets:2,cores:32,threads:64,memoryBytes:GB(384),version:'Microsoft Windows Server 2022 Datacenter',build:'20348',connectionState:'connected',
+   details:{serialNumber:'EXS-48213',biosVendor:'Example Systems',biosVersion:'1.14.2',bootTime:'2026-11-02T05:40:00Z',managementIp:'10.20.0.21/24',domain:'example.com',hostName:host.split('.')[0],hyperV:{vmPath:'C:\\ClusterStorage\\Volume1\\Hyper-V',vhdPath:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Disks',enhancedSession:'On',numaSpanning:'On',liveMigration:'On',liveMigrationMax:2}}}],
   licenses:[],datastores:[{name:'CSV1',datacenter:host,type:'CSV',capacityBytes:GB(8192),freeBytes:GB(5017),provisionedBytes:GB(2600),accessible:true,shared:true,vmCount:5,hosts:[host]}],
-  networks:[{name:'SET-vSwitch0',datacenter:host,kind:'External',switch:'SET-vSwitch0',vlan:'',vmCount:5}],warnings:[],vms:vms};
+  networks:[{name:'SET-vSwitch0',datacenter:host,kind:'External',switch:'SET-vSwitch0',vlan:'',vmCount:5}],warnings:['This host is a member of failover cluster HVCLU01. Only its own VMs were read; read each cluster node to see every VM.'],vms:vms};
 }
 on('/api/vmware/hyperv',function(q){
  if(V.running){return bad('Wait for '+V.action+' to finish.');}
