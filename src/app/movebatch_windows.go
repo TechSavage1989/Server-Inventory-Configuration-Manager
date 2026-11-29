@@ -85,6 +85,7 @@ func (a *application) startPlans() {
 	a.plans.runner = runner
 	go runner.Loop(context.Background())
 	go a.runVCAutoSignIn()
+	go a.runOldVMChecks()
 }
 
 // mbReady says why a plan's work cannot run now, or "".
@@ -513,6 +514,19 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "oldvm":
+		// Disconnect and rename now: finish what the plan chose for a
+		// cut-over VM's old VM (movebatch_oldvm_windows.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if err = a.fixPlanOldVM(input.ID, input.VMIDs[0]); err != nil {
+			fail(http.StatusBadRequest, strings.ToUpper(err.Error()[:1])+err.Error()[1:]+".")
+			return
+		}
+	case "checkOldVM":
+		go a.recheckOldVMs(true)
 	case "test", "endTest":
 		if len(input.VMIDs) != 1 {
 			fail(http.StatusBadRequest, "Choose one VM.")

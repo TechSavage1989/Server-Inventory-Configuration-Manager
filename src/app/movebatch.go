@@ -160,6 +160,9 @@ type mbVM struct {
 	CutOver  time.Time `json:"cutOver,omitempty"`
 	// Notes are results worth keeping (cluster role, source adapters).
 	Notes []string `json:"notes,omitempty"`
+	// OldVM is the last reading of the old VM after the cutover
+	// (movebatch_oldvm.go); it replaces the cutover's notes about it.
+	OldVM *mbOldVM `json:"oldVM,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying

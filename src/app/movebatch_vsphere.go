@@ -116,3 +116,47 @@ func vmDisconnectSourceAdaptersRecord(parent context.Context, options vmConnectO
 	}
 	return len(changes), file, nil
 }
+
+// vmReadOldVMs reads what an old VM looks like now (movebatch_oldvm.go): its
+// name, power state and how many adapters still connect. It only reads. A
+// VM that is no longer in the inventory comes back Missing; other failures
+// end the read.
+func vmReadOldVMs(parent context.Context, options vmConnectOptions, ids []string, log func(string)) (map[string]vmOldVMRead, error) {
+	if log == nil {
+		log = func(string) {}
+	}
+	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
+	defer cancel()
+	vsphere, err := openVSphereSession(ctx, options, log)
+	if err != nil {
+		return nil, err
+	}
+	defer vsphere.logout()
+	out := map[string]vmOldVMRead{}
+	for _, id := range ids {
+		var machine mo.VirtualMachine
+		ref := types.ManagedObjectReference{Type: "VirtualMachine", Value: id}
+		if err := property.DefaultCollector(vsphere.client).RetrieveOne(ctx, ref, []string{"name", "runtime.powerState", "config.hardware.device"}, &machine); err != nil {
+			if vmIsNotFound(err) {
+				out[id] = vmOldVMRead{Missing: true}
+				continue
+			}
+			return out, fmt.Errorf("the old VM could not be read: %v", vmFriendlyConnectError(err, vsphere.host))
+		}
+		read := vmOldVMRead{Name: machine.Name, PowerState: string(machine.Runtime.PowerState)}
+		if machine.Config != nil {
+			for _, device := range machine.Config.Hardware.Device {
+				card, ok := device.(types.BaseVirtualEthernetCard)
+				if !ok {
+					continue
+				}
+				read.Adapters++
+				if c := card.GetVirtualEthernetCard().Connectable; c == nil || c.StartConnected || c.Connected {
+					read.Connecting++
+				}
+			}
+		}
+		out[id] = read
+	}
+	return out, nil
+}
