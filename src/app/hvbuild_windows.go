@@ -104,7 +104,10 @@ type hvBuildNodeFacts struct {
 	WWPNs             hvStrings            `json:"wwpns"`
 	Portals           hvStrings            `json:"portals"`
 	Cluster           string               `json:"cluster"`
-	Warnings          hvStrings            `json:"warnings"`
+	// ShieldedCerts and VTPMVMs: rule 43, Shielded VM local certificates.
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs"`
+	Warnings      hvStrings             `json:"warnings"`
 }
 
 // noteISCSI fills in what the read iSCSI facts mean and adds a warning
@@ -197,10 +200,13 @@ type hvBuildStepResult struct {
 }
 
 type hvBuildRuntime struct {
-	plan          *hvBuildPlan
-	user          string
-	password      string
-	cloudKey      string
+	plan     *hvBuildPlan
+	user     string
+	password string
+	cloudKey string
+	// certKey is the backup password of the Shielded VM local
+	// certificates step, in memory only.
+	certKey       string
 	facts         *hvBuildFacts
 	existing      *hvBuildExistingRead
 	results       map[string]*hvBuildStepResult
@@ -231,6 +237,7 @@ type hvBuildStateResponse struct {
 	Results  map[string]*hvBuildStepResult `json:"results"`
 	User     string                        `json:"user"`
 	HasKey   bool                          `json:"hasCloudKey"`
+	HasCert  bool                          `json:"hasCertKey"`
 	Saved    []string                      `json:"saved"`
 	Plans    []hvBuildSavedPlan            `json:"savedPlans"`
 	Message  string                        `json:"message"`
@@ -257,7 +264,7 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	if r.saved == nil {
 		a.hvBuildRefreshSavedLocked()
 	}
-	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
+	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", HasCert: r.certKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
 	response.Here, _ = os.Hostname()
 	response.Live, response.LiveSerial, response.Ambiguous = r.live, r.liveSerial, r.ambiguous
 	response.SourceHosts = []hvBuildSourceHost{}
@@ -423,7 +430,7 @@ func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, reques
 	}
 	a.mu.Lock()
 	planPointer := a.hvBuild.plan
-	user, password, cloudKey := a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey
+	user, password, keys := a.hvBuild.user, a.hvBuild.password, hvBuildKeys{cloud: a.hvBuild.cloudKey, cert: a.hvBuild.certKey}
 	a.mu.Unlock()
 	if planPointer == nil {
 		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
@@ -488,7 +495,7 @@ func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, reques
 			a.mu.Lock()
 			a.vmware.message = "Checking " + item.step.Title + ". Nothing is changed."
 			a.mu.Unlock()
-			result, _ := a.hvBuildRunStep(ctx, item.step, revision, item.computers, item.bodies, false, nil, user, password, cloudKey)
+			result, _ := a.hvBuildRunStep(ctx, item.step, revision, item.computers, item.bodies, false, nil, user, password, keys)
 			hvBuildSummarize(result)
 			switch {
 			case result.Failed || !result.Approvable && result.Changes > 0:
@@ -669,13 +676,15 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		User     string `json:"user"`
 		Password string `json:"password"`
 		CloudKey string `json:"cloudKey"`
+		CertKey  string `json:"certKey"`
 		Forget   bool   `json:"forget"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
 	}
 	user, password, key := strings.TrimSpace(input.User), input.Password, strings.TrimSpace(input.CloudKey)
-	input.Password, input.CloudKey = "", ""
+	certKey := input.CertKey
+	input.Password, input.CloudKey, input.CertKey = "", "", ""
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.vmwareBusyLocked() {
@@ -683,7 +692,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		return
 	}
 	if input.Forget {
-		a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey = "", "", ""
+		a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey, a.hvBuild.certKey = "", "", "", ""
 		a.hvBuild.serial++
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 		return
@@ -701,7 +710,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 			return
 		}
 		a.hvBuild.user, a.hvBuild.password = user, password
-	} else if input.User == "" && password == "" && key == "" {
+	} else if input.User == "" && password == "" && key == "" && certKey == "" {
 		a.hvBuild.user, a.hvBuild.password = "", ""
 	}
 	if key != "" {
@@ -711,6 +720,13 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 		}
 		a.hvBuild.cloudKey = key
 	}
+	if certKey != "" {
+		if len(certKey) < 8 || len(certKey) > 256 || strings.ContainsAny(certKey, "\x00\r\n") {
+			hvBuildFail(response, http.StatusBadRequest, "The backup password must be 8 to 256 characters on one line.")
+			return
+		}
+		a.hvBuild.certKey = certKey
+	}
 	a.hvBuild.serial++
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }
@@ -718,7 +734,7 @@ func (a *application) handleHVBuildAccount(response http.ResponseWriter, request
 // runHVBuild runs Build-HyperVHost.ps1 with the RemoteSigned execution
 // policy for this process only (the released script is signed), never
 // Bypass; runEngineProcess gives the process no window.
-func (a *application) runHVBuild(ctx context.Context, mode string, computers []string, stepBody string, approved map[string]string, apply, restart bool, user, password, cloudKey string, into interface{}) error {
+func (a *application) runHVBuild(ctx context.Context, mode string, computers []string, stepBody string, approved map[string]string, apply, restart bool, user, password string, secrets map[string]string, into interface{}) error {
 	runtimeRoot := filepath.Join(a.update.appDataRoot, "Runtime")
 	if err := os.MkdirAll(runtimeRoot, 0700); err != nil {
 		return err
@@ -755,14 +771,14 @@ func (a *application) runHVBuild(ctx context.Context, mode string, computers []s
 	if restart {
 		arguments = append(arguments, "-RestartAfter")
 	}
-	if user != "" || cloudKey != "" {
+	if user != "" || len(secrets) > 0 {
 		arguments = append(arguments, "-CredentialFromInput")
 	}
 	command := exec.CommandContext(ctx, a.powerShellPath, arguments...)
-	if user != "" || cloudKey != "" {
+	if user != "" || len(secrets) > 0 {
 		payload := map[string]any{"user": user, "password": password}
-		if cloudKey != "" {
-			payload["secrets"] = map[string]string{"cloudKey": cloudKey}
+		if len(secrets) > 0 {
+			payload["secrets"] = secrets
 		}
 		line, _ := json.Marshal(payload)
 		command.Stdin = bytes.NewReader(append(line, '\n'))
@@ -840,7 +856,7 @@ func (a *application) handleHVBuildRead(response http.ResponseWriter, request *h
 	go func() {
 		defer cancel()
 		facts := &hvBuildFacts{}
-		err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, "", facts)
+		err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, nil, facts)
 		message := ""
 		a.mu.Lock()
 		if err == nil {
@@ -947,7 +963,7 @@ func (a *application) handleHVBuildReadExisting(response http.ResponseWriter, re
 			Cluster      *hvBuildClusterFacts `json:"cluster"`
 			ClusterError string               `json:"clusterError"`
 		}
-		err := a.runHVBuild(ctx, "ReadExisting", names[:1], "", nil, false, false, user, password, "", &answer)
+		err := a.runHVBuild(ctx, "ReadExisting", names[:1], "", nil, false, false, user, password, nil, &answer)
 		message := ""
 		a.mu.Lock()
 		switch {
@@ -1039,7 +1055,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 	}
 	a.mu.Lock()
 	planPointer := a.hvBuild.plan
-	user, password, cloudKey := a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey
+	user, password, keys := a.hvBuild.user, a.hvBuild.password, hvBuildKeys{cloud: a.hvBuild.cloudKey, cert: a.hvBuild.certKey}
 	var previous *hvBuildStepResult
 	if a.hvBuild.results != nil {
 		previous = a.hvBuild.results[input.Step]
@@ -1147,7 +1163,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 	}
 	go func() {
 		defer cancel()
-		result, runErr := a.hvBuildRunStep(ctx, step, revision, computers, bodies, apply, approved, user, password, cloudKey)
+		result, runErr := a.hvBuildRunStep(ctx, step, revision, computers, bodies, apply, approved, user, password, keys)
 		if apply {
 			a.mu.Lock()
 			if live := a.hvBuild.live; live != nil {
@@ -1237,7 +1253,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		// by themselves (changing nothing), so "Waits for step N" and the
 		// next step's changes are current without a click.
 		if apply && !result.Failed && runErr == nil {
-			a.hvBuildFollowUp(ctx, plan, revision, step, user, password, cloudKey)
+			a.hvBuildFollowUp(ctx, plan, revision, step, user, password, keys)
 		}
 		a.finishVMwareAction(idle, message)
 	}()
@@ -1246,7 +1262,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 
 // hvBuildFollowUp previews the applied step and the next step of the plan
 // again, quietly, and keeps their results. It only previews.
-func (a *application) hvBuildFollowUp(ctx context.Context, plan hvBuildPlan, revision string, applied hvBuildStepInfo, user, password, cloudKey string) {
+func (a *application) hvBuildFollowUp(ctx context.Context, plan hvBuildPlan, revision string, applied hvBuildStepInfo, user, password string, keys hvBuildKeys) {
 	steps := hvBuildSteps(plan)
 	targets := []hvBuildStepInfo{}
 	for index, step := range steps {
@@ -1286,7 +1302,7 @@ func (a *application) hvBuildFollowUp(ctx context.Context, plan hvBuildPlan, rev
 		a.mu.Lock()
 		a.vmware.message = "Checking " + step.Title + " again. Nothing is changed."
 		a.mu.Unlock()
-		result, err := a.hvBuildRunStep(ctx, step, revision, computers, bodies, false, nil, user, password, cloudKey)
+		result, err := a.hvBuildRunStep(ctx, step, revision, computers, bodies, false, nil, user, password, keys)
 		if err != nil && errors.Is(err, context.Canceled) {
 			return
 		}
@@ -1361,7 +1377,7 @@ func (a *application) hvBuildVerifyAfterNetwork(ctx context.Context, plan hvBuil
 // the last read, keeping the other nodes' facts. It changes nothing.
 func (a *application) hvBuildRereadNode(ctx context.Context, computers []string, user, password string) string {
 	facts := &hvBuildFacts{}
-	if err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, "", facts); err != nil {
+	if err := a.runHVBuild(ctx, "Read", computers, "", nil, false, false, user, password, nil, facts); err != nil {
 		return "Reading " + strings.Join(computers, ", ") + " again failed: " + err.Error() + " Use Read nodes."
 	}
 	text := []string{}
@@ -1395,7 +1411,7 @@ func (a *application) hvBuildRereadNode(ctx context.Context, computers []string,
 
 // hvBuildRunStep runs one step's script on each computer in turn: a preview
 // on every computer, an apply stopping at the first failure.
-func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, revision string, computers []string, bodies map[string]string, apply bool, approved map[string]string, user, password, cloudKey string) (*hvBuildStepResult, error) {
+func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, revision string, computers []string, bodies map[string]string, apply bool, approved map[string]string, user, password string, keys hvBuildKeys) (*hvBuildStepResult, error) {
 	result := &hvBuildStepResult{Step: step.ID, Revision: revision, Mode: "preview", At: time.Now(), Runs: []hvBuildRun{}}
 	if apply {
 		result.Mode = "apply"
@@ -1447,16 +1463,21 @@ func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, 
 		if apply {
 			approvedOne = map[string]string{key: approved[key]}
 		}
-		runUser, runPassword, runKey := user, password, ""
+		runUser, runPassword := user, password
+		var runKeys map[string]string
 		if computer == hvBuildHere {
 			// Cluster steps run here with the signed-in account; only
-			// the cloud witness key reaches them.
+			// the cloud witness key and the certificate backup password
+			// reach them, each only its own step.
 			runUser, runPassword = "", ""
-			if step.ID == "quorum" {
-				runKey = cloudKey
+			if step.ID == "quorum" && keys.cloud != "" {
+				runKeys = map[string]string{"cloudKey": keys.cloud}
+			}
+			if step.ID == "svmcerts" && keys.cert != "" {
+				runKeys = map[string]string{"certKey": keys.cert}
 			}
 		}
-		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKey, &answer)
+		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
 		if err != nil {
 			runErr = err
 			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
@@ -1701,7 +1722,7 @@ func hvBuildCheckAllMessage(total, done, changes, blocked, skipped int, first st
 // to five minutes for WinRM and checks from the node. It changes nothing.
 func (a *application) runHVBuildVerify(ctx context.Context, computer, address string, cluster []string, user, password string, into *hvBuildVerifyResult) error {
 	want, _ := json.Marshal(map[string]any{"address": address, "cluster": cluster, "minutes": 5})
-	return a.runHVBuild(ctx, "Verify", []string{computer}, string(want), nil, false, false, user, password, "", into)
+	return a.runHVBuild(ctx, "Verify", []string{computer}, string(want), nil, false, false, user, password, nil, into)
 }
 
 // hvBuildFactsManagementIP is the read node's management address: the one

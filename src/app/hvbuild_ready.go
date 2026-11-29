@@ -64,6 +64,8 @@ func hvBuildDependsAmong(id string, has map[string]bool) []string {
 		return pick("localtools", "roles", "restart", "network", "storage", "disks")
 	case "cluster":
 		return pick("localtools", "roles", "restart", "network", "storage", "disks", "validate")
+	case "svmcerts":
+		return pick("localtools", "roles", "restart")
 	case "csv", "quorum", "clusternetworks":
 		return pick("localtools", "cluster")
 	}

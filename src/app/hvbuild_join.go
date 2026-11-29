@@ -163,6 +163,10 @@ type hvBuildTemplate struct {
 	// AdapterSettings are every physical adapter's jumbo frame, MTU, DHCP
 	// and VLAN settings (3.3.15 and later).
 	AdapterSettings []hvBuildAdapterSetting `json:"adapterSettings"`
+	// ShieldedCerts and VTPMVMs are the host's Shielded VM local
+	// certificates and its VMs with a virtual TPM (3.3.16 and later).
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs"`
 }
 
 // hvBuildTemplatePhysical is one physical adapter of an existing host that
@@ -258,6 +262,11 @@ type hvBuildExisting struct {
 	// AdapterSettings are the read node's physical adapters with their jumbo
 	// frame, MTU, DHCP and VLAN settings, which new nodes match by name.
 	AdapterSettings []hvBuildAdapterSetting `json:"adapterSettings,omitempty"`
+	// ShieldedCerts and VTPMVMs are the read node's Shielded VM local
+	// certificates and VMs with a virtual TPM, so the page can warn when a
+	// new node lacks them.
+	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts,omitempty"`
+	VTPMVMs       hvStrings             `json:"vtpmVMs,omitempty"`
 }
 
 // hvBuildExistingAdapter is a physical adapter of the existing node: Role
@@ -981,6 +990,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 		}
 	}
 	existing.AdapterSettings = hvBuildCleanAdapterSettings(t.AdapterSettings)
+	existing.ShieldedCerts, existing.VTPMVMs = hvBuildCleanShieldedCerts(t.ShieldedCerts), hvBuildCleanNames(t.VTPMVMs, 200)
 	for _, unused := range hvBuildUnusedAdapters(existing.AdapterSettings, existing.Adapters) {
 		if len(existing.Adapters) < 64 {
 			existing.Adapters = append(existing.Adapters, unused)

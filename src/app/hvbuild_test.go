@@ -176,7 +176,7 @@ func TestHVBuildStepsRunInOrderAndSayWhatIsMissing(t *testing.T) {
 			t.Fatalf("%s is missing %q in a complete plan", step.ID, step.Missing)
 		}
 	}
-	if strings.Join(ids, ",") != "localtools,roles,restart,network,storage,disks,compare,validate,cluster,csv,quorum,clusternetworks,hostsettings" {
+	if strings.Join(ids, ",") != "localtools,roles,restart,network,storage,disks,compare,validate,svmcerts,cluster,csv,quorum,clusternetworks,hostsettings" {
 		t.Fatalf("steps = %v", ids)
 	}
 	draft, _ := hvBuildSuggest(hvBuildTestInventory(), "Prod")

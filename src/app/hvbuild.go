@@ -216,6 +216,10 @@ type hvBuildCluster struct {
 	// runs the Storage tests on that disk only, which is safe on a running
 	// cluster.
 	TestDisk string `json:"testDisk,omitempty"`
+	// CertBackup is an optional folder on this computer for a backup of the
+	// Shielded VM local certificates (one PFX each, under a password typed
+	// for that step and never saved).
+	CertBackup string `json:"certBackup,omitempty"`
 }
 
 type hvBuildSettings struct {
