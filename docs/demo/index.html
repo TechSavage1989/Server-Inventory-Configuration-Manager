@@ -1026,7 +1026,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.3.14. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.3.15. Update checks begin after startup.</div>
         <ul class="update-notes hidden" id="updateNotes"></ul>
       </div>
       <div class="update-actions">
@@ -2204,7 +2204,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.3.14</strong> · Collector <strong>v3.3.14</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.3.15</strong> · Collector <strong>v3.3.15</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2340,8 +2340,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.3.14 · Collector v3.3.14</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.3.14.</div></div>
+    <div class="about-versions">Interface v3.3.15 · Collector v3.3.15</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.3.15.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -3128,7 +3128,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var hbStepsDirty=false;
   // A running step's clock ticks every second without a redraw.
   setInterval(function(){var n=document.querySelectorAll('#hbSteps [data-hb-since]');for(var i=0;i<n.length;i++){n[i].textContent=hbAgo(Date.now()-new Date(n[i].getAttribute('data-hb-since')).getTime());}},1000);
-  var hbPlan=null,hbSerial=-1,hbInventoryKey='',hbDirty=false,hbForm={user:'',password:'',cloudKey:''},hbStepsKey='',hbLogKey='',hbOpenSteps={},hbCluster='';
+  var hbPlan=null,hbSerial=-1,hbInventoryKey='',hbDirty=false,hbForm={user:'',password:'',cloudKey:'',certKey:''},hbStepsKey='',hbLogKey='',hbOpenSteps={},hbCluster='';
   var hbWhereText={each:'On each node',first:'On the first node',here:'On this computer',restart:'On each node'};
   var hbRoleText={livemigration:'Live migration',cluster:'Cluster',storage:'Storage (SMB)'};
   function hbState(){var v=vmwareState();return (v&&v.hvBuild)||null;}
@@ -3137,6 +3137,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hbFacts(name){var s=hbState(),nodes=s&&s.facts&&s.facts.nodes;if(!nodes||!name){return null;}for(var k in nodes){if(nodes.hasOwnProperty(k)&&migrateShortName(k).toLowerCase()===migrateShortName(name).toLowerCase()){return nodes[k];}}return null;}
   function hbTouch(){hbDirty=true;hbRunLive();hbSync();}
   function hbSection(parent,title,where,help){var box=el('div','hb-section'),head=el('div','hb-section-head');head.appendChild(el('strong','',title));if(where){head.appendChild(el('span','vm-step-where',where));}box.appendChild(head);if(help){box.appendChild(el('div','migrate-help',help));}parent.appendChild(box);return box;}
+  // Shielded VM local certificates (rule 43): which read computers lack a
+  // certificate another one has with its private key.
+  function hbSvmStatus(plan){var have={},owners={},names=[];
+    var ex=plan.existing;if(ex&&ex.readFrom&&ex.shieldedCerts){have[ex.readFrom]=vmArr(ex.shieldedCerts);}
+    vmArr(plan.nodes).forEach(function(n){if(n.later){return;}var r=hbFacts(n.name);if(r&&r.ok&&r.facts){have[hbLabelFor(n.name)]=vmArr(r.facts.shieldedCerts);}});
+    Object.keys(have).forEach(function(k){names.push(k);have[k].forEach(function(c){if(c.hasPrivateKey&&!owners[c.thumbprint]){owners[c.thumbprint]=k;}});});
+    var thumbs=Object.keys(owners),lacking=[];names.forEach(function(k){var miss=thumbs.filter(function(t){return !have[k].some(function(c){return c.thumbprint===t&&c.hasPrivateKey;});});if(miss.length){lacking.push(k+' lacks '+miss.length);}});
+    if(!names.length){return {lacking:[],text:'Read nodes to see each node\'s certificates.'};}
+    if(!thumbs.length){return {lacking:[],text:'No read computer has Shielded VM local certificates yet: none of its VMs has a virtual TPM.'};}
+    if(!lacking.length){return {lacking:[],text:'Every read computer has the same '+thumbs.length+' certificate(s) with their private keys.'};}
+    return {lacking:lacking,text:'Not on every node: '+lacking.join(', ')+'. VMs with a virtual TPM cannot start or live migrate there until you run Copy Shielded VM local certificates.'};}
   function hbInput(obj,key,label,options){options=options||{};var wrap=el('label','vm-field hb-field'),input=document.createElement('input');input.type=options.type||'text';input.maxLength=options.max||260;input.autocomplete='off';input.spellcheck=false;if(options.id){input.id=options.id;}if(options.placeholder){input.placeholder=options.placeholder;}
     var value=obj[key];input.value=options.list?vmArr(value).join(', '):(value===undefined||value===null?'':String(value));
     // ipMask fields show the full subnet mask and accept it typed either way;
@@ -3490,6 +3501,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           if(f.initiator){facts.appendChild(el('li','','iSCSI initiator name: '+f.initiator));}
           if(vmArr(f.wwpns).length){facts.appendChild(el('li','','Fibre Channel WWPNs: '+vmArr(f.wwpns).join(', ')));}
           if(f.cluster){facts.appendChild(el('li',join&&plan.cluster.name&&migrateShortName(f.cluster).toLowerCase()===migrateShortName(plan.cluster.name).toLowerCase()?'good':'','Already in cluster '+f.cluster+'.'));}
+          var svc=vmArr(f.shieldedCerts),vt=vmArr(f.vtpmVMs);var cli=el('li','','Shielded VM local certificates: '+(svc.length?svc.length+' ('+svc.map(function(c){return c.thumbprint.slice(0,8)+'\u2026'+(c.hasPrivateKey?'':' without its private key');}).join(', ')+')':'none')+'. VMs with a virtual TPM: '+(vt.length?vt.join(', '):'none')+'.');cli.setAttribute('data-hb-svm-node',f.computer||'');facts.appendChild(cli);
           vmArr(f.warnings).forEach(function(w){facts.appendChild(el('li','warning',w));});}
         list.appendChild(facts);}});
     nodes.appendChild(list);
@@ -3588,6 +3600,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var choices=[['','None: leave the Storage tests out']].concat(td.map(function(d){return [d.uniqueId,'Disk '+d.number+': '+(d.name||'disk')+', '+formatBytesShort(d.sizeBytes)+', empty'];}));if(cl.testDisk&&!td.some(function(d){return d.uniqueId===cl.testDisk;})){choices.push([cl.testDisk,'Disk '+cl.testDisk]);}
       var tg2=el('div','hb-grid');tg2.appendChild(hbSelect(cl,'testDisk','Test disk for storage validation (optional)',choices,{id:'hbTestDisk'}));cs.appendChild(tg2);
       cs.appendChild(el('div','hb-why','A small spare LUN presented to every node that is not a cluster disk, Cluster Shared Volume or witness. Validation then tests disk reservations on that disk only, so the cluster\'s disks and running VMs are not touched.'+(td.length||!tf?'':' '+(tr&&tr.ok?(tf.name+' sees no empty spare disk yet.'):'Read nodes to list the first node\'s empty disks.'))));}
+    if(multi||cl.join){var svm=hbSvmStatus(plan);var sv=el('div','hb-card');sv.setAttribute('data-hb-svm-card','');var svh=el('div','hb-card-head');svh.appendChild(el('strong','','Shielded VM local certificates'));sv.appendChild(svh);cs.appendChild(sv);
+      var sl=el('div','migrate-detail'+(svm.lacking.length?' warning':''),svm.text);sl.setAttribute('data-hb-svm','');sv.appendChild(sl);
+      var bg=el('div','hb-grid');var bf=hbInput(cl,'certBackup','Backup folder on this computer (optional)',{id:'hbCertBackup',max:260,placeholder:'Leave empty for no backup'});bg.appendChild(bf);
+      bg.appendChild(hbInput(hbForm,'certKey','Backup password ('+(s.hasCertKey?'held for this session':'kept in memory only')+')',{type:'password',max:256,id:'hbCertKey'}));sv.appendChild(bg);
+      var bfi=bf.querySelector('input');if(bfi){pathBrowse(bfi,{kind:'folder',title:'Choose the folder for the certificate backup.'});}
+      var ck=el('div','hb-actions');ck.appendChild(hbButton('Keep the password for this session','hbKeepCertKey',function(){var v=hbForm.certKey||'';if(v.length<8){hbStatus('Type a backup password of at least 8 characters first.',true);return;}vmPost('/api/hvbuild/account',{user:s.user||'',password:'',certKey:v},'hbSaveStatus',function(err){if(!err){hbForm.certKey='';hbStatus('The backup password is held in memory for the certificate step.',false);}});}));sv.appendChild(ck);
+      sv.appendChild(el('div','hb-why','A VM with a virtual TPM starts or live migrates only on a host that has the certificates of the host that made it, with their private keys. The step Copy Shielded VM local certificates copies them between every node in both directions; with a backup folder it also saves one password-protected PFX per certificate here.'));}
     hbRenderSettings(plan,cs);
     var pg2=el('div','hb-grid');pg2.appendChild(hbInput(se,'vhdPath','Default virtual hard disk folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V\\Virtual Hard Disks'}));pg2.appendChild(hbInput(se,'vmPath','Default VM folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V'}));cs.appendChild(pg2);
     var hbHost=function(){var n=vmArr(plan.nodes).filter(function(x){return !x.later&&trimText(x.name);})[0];return n?trimText(n.name):'';};
@@ -3724,8 +3743,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             if(result.mode==='apply'&&step.where==='restart'&&!r.restarted){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','warning','Not confirmed: '+t+'. The node did not report a new boot time.'));});}
             else if(result.mode==='apply'){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','good','Done: '+t));});}
             if(result.mode==='apply'){vmArr(o.skipped).forEach(function(t){ul.appendChild(el('li','warning','Not run (an earlier change failed): '+t));});}
-            else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length){ul.appendChild(el('li','good','Nothing to change.'));}}
-            vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
+            else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length&&!vmArr(o.met).length){ul.appendChild(el('li','good','Nothing to change.'));}}
+            vmArr(o.met).forEach(function(t){var m=el('li','good hb-met',t);m.setAttribute('data-hb-met','');ul.appendChild(m);});vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
             vmArr(o.notes).forEach(function(t){ul.appendChild(el('li','hb-note',t));});vmArr(o.warnings).forEach(function(t){ul.appendChild(el('li','warning',t));});
             if(step.id==='storage'&&r.computer&&r.computer!=='.'&&(vmArr(o.notes).some(function(t){return t.indexOf('Duplicate persistent logins')===0;})||(s.results&&s.results['iscsidedupe:'+r.computer]))){box.appendChild(hbDedupeBox(r.computer,s));}
             if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}

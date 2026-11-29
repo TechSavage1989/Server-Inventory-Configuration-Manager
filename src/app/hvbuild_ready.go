@@ -64,6 +64,8 @@ func hvBuildDependsAmong(id string, has map[string]bool) []string {
 		return pick("localtools", "roles", "restart", "network", "storage", "disks")
 	case "cluster":
 		return pick("localtools", "roles", "restart", "network", "storage", "disks", "validate")
+	case "svmcerts":
+		return pick("localtools", "roles", "restart")
 	case "csv", "quorum", "clusternetworks":
 		return pick("localtools", "cluster")
 	}
@@ -162,8 +164,11 @@ if ($readyJoin) {
         }
     } catch { Note ('The disks of cluster ' + $readyCluster + ' could not be read, so the new nodes are not checked for them: ' + $_.Exception.Message) }
 }
+if (-not (Test-Path variable:readySkip)) { $readySkip = @() }
 foreach ($want in $readyWants) {
     $node = $want.node; $label = $want.label
+    # A node already in the cluster has nothing to wait for here.
+    if (@($readySkip) -contains $node) { continue }
     try { $facts = ConvertFrom-Json -InputObject ([string](Invoke-Command -ComputerName $node -ScriptBlock $readCheck -ArgumentList $want -ErrorAction Stop | Select-Object -Last 1)) }
     catch { Block ($label + ' could not be checked before ' + $readyWhat + ': ' + $_.Exception.Message); continue }
     if ([string]$facts.clustering -ne 'Installed' -or [string]$facts.hyperv -ne 'Installed') {
