@@ -417,9 +417,7 @@ func hvRemoteCreatedID(lines []string, plan *vmHyperVPlan) (string, error) {
 	id := ""
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, vmClusterRoleAdded) || strings.HasPrefix(line, vmClusterRoleFailed) {
-			plan.ClusterResult = line
-		}
+		plan.noteReport(line)
 		if line != "" {
 			id = line
 		}

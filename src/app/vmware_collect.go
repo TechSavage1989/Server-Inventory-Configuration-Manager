@@ -582,6 +582,8 @@ func vmFromManagedObject(machine mo.VirtualMachine, datacenter string, hostNames
 		return vm
 	}
 	vm.InstanceUUID = config.InstanceUuid
+	vm.BIOSUUID = config.Uuid
+	vm.BIOSSerial = vmwareSerialFor(config.Uuid, vmExtraConfigValues(config.ExtraConfig))
 	vm.Template = config.Template
 	vm.GuestID = config.GuestId
 	vm.GuestOS = config.GuestFullName

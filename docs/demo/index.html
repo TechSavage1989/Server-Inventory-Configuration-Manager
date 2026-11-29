@@ -709,7 +709,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .hb-steps{list-style:none;margin:calc(8*var(--sp)) 0 0;padding:0;display:flex;flex-direction:column;gap:calc(8*var(--sp))}.hb-step{border:1px solid #e0e6ee;border-radius:9px;padding:calc(8*var(--sp)) calc(10*var(--sp));background:#fbfcfe}.hb-step-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp))}.hb-step-head strong{flex:1 1 220px;font-size:max(10.5px,calc(13*var(--fz)))}
 .hb-step-number{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e6eefb;color:#1d4ed8;font-weight:700;font-size:max(10.5px,calc(11.5*var(--fz)));flex:none}
 .hb-field-label{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.hb-tag{font-size:max(10.5px,calc(10.5*var(--fz)));font-weight:650;padding:0 calc(6*var(--sp));border-radius:999px;line-height:calc(16*var(--fz));white-space:nowrap}.hb-tag-sug{background:#e6eefb;color:#1d4ed8}.hb-tag-mine{background:#e9f6ee;color:#17663a}
-.hb-why{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;margin-top:2px;overflow-wrap:anywhere}.hb-step.current{border-color:#93b4ef;background:#f4f8ff}.hb-next-tag{font-size:max(10.5px,calc(10.5*var(--fz)));font-weight:700;padding:0 calc(6*var(--sp));border-radius:999px;background:#1d4ed8;color:#fff;line-height:calc(16*var(--fz))}.hb-settings-hosts{display:flex;flex-direction:column;gap:calc(6*var(--sp));margin-top:calc(8*var(--sp))}.hb-adapters-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}
+.hb-why{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;margin-top:2px;overflow-wrap:anywhere}.hb-why.hb-warn{color:#92400e}.hb-sessions,.hb-iqn{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp));margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));overflow-wrap:anywhere}.hb-sessions-list{color:#52647c}.hb-iqn{padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #c7d7f2;border-radius:6px;background:#f4f8ff}.hb-names-node{margin-top:calc(8*var(--sp))}.hb-name-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));margin-top:calc(6*var(--sp))}.hb-name-row .hb-port-text{flex:1 1 220px;min-width:0}.hb-name-row input[type=text]{flex:1 1 180px;min-width:0;max-width:320px}.hb-step.current{border-color:#93b4ef;background:#f4f8ff}.hb-next-tag{font-size:max(10.5px,calc(10.5*var(--fz)));font-weight:700;padding:0 calc(6*var(--sp));border-radius:999px;background:#1d4ed8;color:#fff;line-height:calc(16*var(--fz))}.hb-settings-hosts{display:flex;flex-direction:column;gap:calc(6*var(--sp));margin-top:calc(8*var(--sp))}.hb-adapters-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}
 .hb-ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:calc(4*var(--sp)) calc(12*var(--sp))}.hb-port{align-items:flex-start;padding:calc(4*var(--sp)) calc(6*var(--sp));border:1px solid #e3e8f0;border-radius:7px;background:#fff}.hb-port input{width:15px;height:15px;flex:none;margin:2px 0 0}.hb-port-text{display:flex;flex-direction:column;min-width:0}.hb-port-bits{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;overflow-wrap:anywhere}.hb-port-down{opacity:.75}
 .hb-read-line{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.hb-typed{margin-top:2px}.hb-typed>summary{cursor:pointer;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.hb-typed input{margin-top:calc(4*var(--sp))}
 .hb-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:calc(8*var(--sp));margin-top:calc(8*var(--sp))}.hb-mode{display:flex;gap:calc(8*var(--sp));align-items:flex-start;padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;cursor:pointer}.hb-mode input{width:15px;height:15px;flex:none;margin:2px 0 0}.hb-mode>span{display:flex;flex-direction:column;gap:2px;min-width:0}.hb-mode-desc{font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.hb-mode:has(input:checked){border-color:#1d4ed8;background:#f2f6fe}.hb-reuse{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
@@ -1471,6 +1471,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <p class="migrate-help">VMware Tools reports each adapter's addresses, gateway and DNS servers to vCenter. Move VMs records them by itself before every copy; this records them now. Nothing runs inside the VM. Services, disks, BitLocker and activation are read on the new VM instead.</p>
                 <div class="migrate-row"><label class="vm-field">VMware VM<select id="vmGuestVcVm"></select></label><button class="secondary-button" id="vmGuestVcenter" type="button">Record from vCenter</button></div>
               </details>
+              <details class="vm-guest-vcenter" id="vmGuestIdentityBox">
+                <summary>Give a moved VM the old VMware VM's hardware identity (RMM and remote access agents)</summary>
+                <p class="migrate-help">RMM, monitoring and remote access agents such as ScreenConnect usually know a machine by its BIOS UUID, serial number and MAC addresses. A new Hyper-V VM gets new ones, so it can show up as a second machine. This gives the VM chosen above the old VMware VM's values. Nothing runs inside either VM. The new VM must be shut down, and vSphere is asked first that the old VM is off: two machines with one identity must never run at once.</p>
+                <div class="migrate-row"><label class="vm-field">Old VMware VM<select id="vmGuestIdVm"></select></label><button class="secondary-button" id="vmGuestIdentity" type="button">Keep the old identity&hellip;</button></div>
+                <div class="migrate-detail" id="vmGuestIdentityMsg" aria-live="polite"></div>
+              </details>
             </section>
             <section class="migrate-section" aria-labelledby="vmGuestBeforeTitle">
               <h3 class="migrate-section-title" id="vmGuestBeforeTitle">Before cutover: record its settings (optional)</h3>
@@ -1768,6 +1774,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <label class="vm-field">Network for test VMs<select id="mpTestSwitch"><option value="">Disconnected (recommended)</option></select></label>
             <div class="mp-checks">
               <label><input type="checkbox" id="mpKeepMac" checked> Keep each adapter's MAC address</label>
+              <label><input type="checkbox" id="mpKeepIdentity" checked> Keep the old VM's BIOS UUID and serial number, so RMM, monitoring and remote access agents see the same machine (test VMs get new ones)</label>
               <label><input type="checkbox" id="mpStartVMs" checked> Start each new VM after its cutover</label>
               <label><input type="checkbox" id="mpCluster"> Make the new VMs highly available (the copied disks folder and the VM configuration folder must both be on a Cluster Shared Volume)</label>
               <label><input type="checkbox" id="mpQuiesce"> Application-consistent copies (VMware Tools quiesces the guest)</label>
@@ -3182,6 +3189,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     // Switch adapters, per read node: the switch it already has, the MAC
     // addresses ESXi used, else ports of the VMware uplinks' speed and count.
     var order=plan.switches.slice().sort(function(a,b){return (b.managementOs?1:0)-(a.managementOs?1:0);});
+    // A rename that was applied: the plan uses the new name from now on.
+    nodes.forEach(function(node){var f=hbReadOf(node);if(!f||!vmArr(node.adapterNames).length){return;}var keep=[];vmArr(node.adapterNames).forEach(function(e){var a=vmArr(f.adapters).filter(function(x){return hbMac(x.mac)===hbMac(e.mac);})[0];if(!a||a.name!==e.name){keep.push(e);return;}
+      for(var sw in node.switches){if(node.switches.hasOwnProperty(sw)){node.switches[sw]=vmArr(node.switches[sw]).map(function(x){return x===e.from?e.name:x;});}}vmArr(node.storage).forEach(function(x){if(x.adapter===e.from){x.adapter=e.name;}});count++;});node.adapterNames=keep;});
     nodes.forEach(function(node){var f=hbReadOf(node);if(!f){return;}node.switches=node.switches||{};var adapters=vmArr(f.adapters),taken={};
       plan.switches.forEach(function(sw){var k='switch:'+sw.name,cur=vmArr(node.switches[sw.name]);if(!hbCanFill(node,k,!cur.length)){cur.forEach(function(n){taken[n]=1;});}});
       if(!hbCanFill(node,'storage',!vmArr(node.storage).length)){vmArr(node.storage).forEach(function(s){if(s.adapter){taken[s.adapter]=1;}});}
@@ -3205,6 +3215,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         else if(vmArr(node.sourceIscsi).length){var free=adapters.filter(function(a){return !taken[a.name]&&!a.switchBound&&!a.gateway&&a.status==='Up';}).sort(function(a,b){return String(a.name).localeCompare(String(b.name));});vmArr(node.sourceIscsi).forEach(function(ip,i){if(free[i]){list.push({adapter:free[i].name,ip:ip});}});if(list.length){why='Free ports, with the iSCSI addresses '+(node.esxi||'the ESXi host')+' used.';}}
         if(list.length){node.storage=set(node,'storage',list,why,vmArr(node.storage));list.forEach(function(l){taken[l.adapter]=1;});}}
     });
+    // Adapter names: the existing node's names for ports with the same job
+    // (same switch, or the iSCSI subnet), paired by speed then by name.
+    if(existing&&vmArr(existing.adapters).length){active.forEach(function(node){var f=hbReadOf(node);if(!f||!hbCanFill(node,'names',!vmArr(node.adapterNames).length)){return;}var ports=hbChosenPorts(node,f),list=[],usedNames={};vmArr(f.adapters).forEach(function(a){usedNames[String(a.name).toLowerCase()]=hbMac(a.mac);});
+      var roles={};ports.forEach(function(p){(roles[p.role]=roles[p.role]||[]).push(p);});
+      Object.keys(roles).forEach(function(role){var mine=roles[role].slice().sort(function(x,y){return (hbSpeedMb(y.a)-hbSpeedMb(x.a))||String(x.a.name).localeCompare(String(y.a.name));}),theirs=vmArr(existing.adapters).filter(function(e){return e.role===role;}).sort(function(x,y){return ((y.speedMb||0)-(x.speedMb||0))||String(x.name).localeCompare(String(y.name));});
+        if(role==='iscsi'){mine.forEach(function(p){var ip='';vmArr(node.storage).forEach(function(x){if(x.adapter===p.a.name){ip=x.ip;}});var x=hbIpParse(ip),t=theirs.filter(function(e){var y=hbIpParse(e.ip);return x&&y&&x.net===y.net&&!e._used;})[0]||theirs.filter(function(e){return !e._used&&!e.ip;})[0];if(t){t._used=1;p.want=t.name;}});theirs.forEach(function(e){delete e._used;});}
+        else{mine.forEach(function(p,i){if(theirs[i]){p.want=theirs[i].name;}});}
+        mine.forEach(function(p){if(!p.want||p.want===p.a.name){return;}var holder=usedNames[String(p.want).toLowerCase()];if(holder&&holder!==hbMac(p.a.mac)&&!ports.some(function(q){return hbMac(q.a.mac)===holder&&q.want&&q.want!==q.a.name;})){return;}list.push({mac:hbMac(p.a.mac),name:p.want,from:p.a.name});});});
+      if(list.length){node.adapterNames=set(node,'names',list,'Named like '+existing.readFrom+'\'s ports with the same job (same switch or iSCSI subnet, fastest first). Check each MAC address against the server before you apply.',vmArr(node.adapterNames));}});}
     // Host adapter addresses: the next address after the known ones in the
     // subnet the existing nodes or the other nodes use.
     vmArr(plan.hostNics).forEach(function(nic){var fixed=[];nodes.forEach(function(n){var v=(n.hostIps||{})[nic.name];if(v&&!hbIsSug(n,'ip:'+nic.name)){fixed.push(v);}});var known=existing&&existing.hostIps?existing.hostIps[nic.name]:'';if(known){fixed.push(known);}var sample=fixed[0]||'';var earlier=[];
@@ -3237,14 +3256,39 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(node.later){box.appendChild(el('div','hb-why','Chosen when '+(node.esxi||'this host')+' is rebuilt with Windows and read.'));parent.appendChild(box);return;}
     if(!adapters.length){var line=el('div','hb-read-line');line.appendChild(el('span','',read&&!read.ok?(node.name||'This node')+' did not answer, so its ports are not listed.':(node.name?node.name+' has not been read yet; Read nodes lists its ports here and ticks the right ones.':'Type the node\'s name in step 2, then Read nodes.')));
       var rb=hbButton('Read nodes','',function(){hbReadNodes();});rb.setAttribute('data-hb-readnodes','1');hbOff(rb,!node.name);line.appendChild(rb);box.appendChild(line);box.appendChild(typed());parent.appendChild(box);return;}
-    var grid=el('div','hb-ports');adapters.forEach(function(a){var wrap=el('label','vm-check hb-port'),input=document.createElement('input');input.type='checkbox';input.checked=selected.indexOf(a.name)>=0;input.setAttribute('data-hb-port',a.name);
-      input.addEventListener('change',function(){var list=vmArr(node.switches[sw.name]).filter(function(x){return x!==a.name;});if(input.checked){list.push(a.name);}node.switches[sw.name]=list;hbMine(node,key);hbTouch();hbRenderEditor();});
+    var grid=el('div','hb-ports');adapters.forEach(function(a){var wrap=el('label','vm-check hb-port'),input=document.createElement('input');input.type='checkbox';var an=hbNameEntry(node,a.mac),aka=an?[a.name,an.name,an.from]:[a.name];input.checked=selected.some(function(x){return aka.indexOf(x)>=0;});input.setAttribute('data-hb-port',a.name);
+      input.addEventListener('change',function(){var list=vmArr(node.switches[sw.name]).filter(function(x){return aka.indexOf(x)<0;});if(input.checked){list.push(a.name);}node.switches[sw.name]=list;hbMine(node,key);hbTouch();hbRenderEditor();});
       var text=el('span','hb-port-text');text.appendChild(el('strong','',a.name));var bits=[];if(a.speedBits){bits.push(hbSpeedText(hbSpeedMb(a)));}bits.push(a.status==='Up'?'connected':(a.status?String(a.status).toLowerCase():'unknown'));if(a.mac){bits.push(hbMac(a.mac));}vmArr(a.ips).forEach(function(ip){bits.push(ipMaskText(ip));});if(a.vlanId>0){bits.push('VLAN '+a.vlanId);}if(a.gateway){bits.push('management address');}
       var other='';scan:for(var name in node.switches){if(node.switches.hasOwnProperty(name)&&name!==sw.name&&vmArr(node.switches[name]).indexOf(a.name)>=0){other=name;break scan;}}if(other){bits.push('chosen for '+other);}else if(a.switchBound){bits.push('in a virtual switch');}
       text.appendChild(el('span','hb-port-bits',bits.join(' · ')));wrap.appendChild(input);wrap.appendChild(text);if(a.status!=='Up'){wrap.classList.add('hb-port-down');}grid.appendChild(wrap);});
     box.appendChild(grid);var why=hbWhyLine(node,key);if(why){box.appendChild(why);}
     var hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);if(hints.length){box.appendChild(el('div','hb-why','Under ESXi: '+hints.map(function(h){return h.device+' '+hbMac(h.mac)+(h.speedMb?' ('+hbSpeedText(h.speedMb)+')':'');}).join(', ')+'.'));}
     parent.appendChild(box);}
+  // iSCSI paths of one node, as hvBuildISCSIPlan (hvbuild_storage.go) makes
+  // them: each adapter address with every portal in its subnet; a portal in
+  // no adapter's subnet is routed and paired with every address.
+  function hbIscsiPlan(st,node){var inits=[],pairs=[],notes=[],routed=[];vmArr(node.storage).forEach(function(n){var x=hbIpParse(n.ip);if(x&&/\//.test(String(n.ip))&&!inits.some(function(i){return i.n===x.n;})){inits.push(x);}});
+    vmArr(st.portals).forEach(function(p){var host=String(p).replace(/:\d+$/,''),x=hbIpParse(host+'/32'),m=/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host),n=m?(((+m[1])*256+(+m[2]))*256+(+m[3]))*256+(+m[4]):-1;
+      var same=inits.filter(function(i){return n>=0&&n-(n%i.size)===i.net;});if(!same.length&&inits.length){same=inits;routed.push(p);}same.forEach(function(i){pairs.push({initiator:hbIpText(i.n),portal:host});});});
+    if(routed.length){notes.push('The portal(s) '+routed.join(', ')+' are in no subnet of this node\'s iSCSI addresses, so they are reached through a router and paired with every iSCSI address.');}
+    if(!st.mpio&&pairs.length>1){if(st.allPathsWithoutMpio){notes.push('Multipath I/O is off but '+pairs.length+' paths per target are connected: turn on MPIO, or connect one path per target.');}else{pairs=pairs.slice(0,1);}}
+    return {pairs:pairs,notes:notes};}
+  // Adapter names by MAC address: every chosen port of a read node can get
+  // a name; the network step renames it first and later steps find it by
+  // MAC. A join suggests the existing node's names for the same job.
+  function hbChosenPorts(node,f){var out=[];vmArr(f&&f.adapters).forEach(function(a){var role='',nm=hbNameEntry(node,a.mac),names=[a.name];if(nm){names.push(nm.name);if(nm.from){names.push(nm.from);}}
+    for(var sw in node.switches){if(node.switches.hasOwnProperty(sw)&&vmArr(node.switches[sw]).some(function(x){return names.indexOf(x)>=0;})){role='switch:'+sw;}}vmArr(node.storage).forEach(function(x){if(names.indexOf(x.adapter)>=0){role='iscsi';}});if(role&&a.mac){out.push({a:a,role:role});}});return out;}
+  function hbNameEntry(node,mac){return vmArr(node.adapterNames).filter(function(n){return hbMac(n.mac)===hbMac(mac);})[0]||null;}
+  function hbSetAdapterName(node,a,name){var list=vmArr(node.adapterNames).filter(function(n){return hbMac(n.mac)!==hbMac(a.mac);});name=trimText(name);if(name&&name!==a.name){list.push({mac:hbMac(a.mac),name:name,from:a.name});}node.adapterNames=list;}
+  function hbRoleText(role){return role==='iscsi'?'iSCSI':role.replace(/^switch:/,'');}
+  function hbNamePicker(parent,plan){var any=false,box=el('div','hb-card hb-names');box.id='hbAdapterNames';var head=el('div','hb-card-head');head.appendChild(el('strong','','Adapter names'));box.appendChild(head);
+    box.appendChild(el('div','migrate-help','Optional. A named port is renamed first, found by its MAC address, so every node can use the same names. Check each MAC address against the server\'s ports; empty keeps the name Windows gave it.'));
+    plan.nodes.forEach(function(node){if(node.later){return;}var f=hbReadOf(node),ports=hbChosenPorts(node,f);if(!ports.length){return;}any=true;var sub=el('div','hb-names-node');var sh=el('div','hb-card-head');sh.appendChild(el('span','hb-adapters-label',node.name));var tg=hbTag(node,'names');if(tg){sh.appendChild(tg);}sub.appendChild(sh);
+      ports.forEach(function(p){var entry=hbNameEntry(node,p.a.mac),row=el('label','hb-name-row'),input=document.createElement('input');input.type='text';input.maxLength=128;input.spellcheck=false;input.autocomplete='off';input.value=entry?entry.name:'';input.placeholder=p.a.name;input.setAttribute('data-hb-adname',hbMac(p.a.mac));input.setAttribute('aria-label','Name for '+p.a.name+' ('+hbMac(p.a.mac)+') on '+node.name);
+        input.addEventListener('input',function(){hbSetAdapterName(node,p.a,input.value);hbMine(node,'names');hbTouch();});
+        var text=el('span','hb-port-text');text.appendChild(el('strong','',p.a.name));text.appendChild(el('span','hb-port-bits selectable',[hbMac(p.a.mac),p.a.speedBits?hbSpeedText(hbSpeedMb(p.a)):'',hbRoleText(p.role)].filter(function(x){return x;}).join(' · ')));row.appendChild(text);row.appendChild(input);sub.appendChild(row);});
+      var why=hbWhyLine(node,'names');if(why){sub.appendChild(why);}box.appendChild(sub);});
+    if(any){parent.appendChild(box);}}
   function hbReadNodes(){var go=function(){vmPost('/api/hvbuild/read',{},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Reading the nodes.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
   function hbReadExisting(){var name=trimText(hbExistingName);if(!name){hbStatus(hbMode==='join'?'Type the cluster\'s name, or one of its nodes, first.':'Type the Hyper-V host\'s name first.',true);return;}vmPost('/api/hvbuild/readexisting',{name:name,kind:hbMode},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Reading '+name+'.');}});}
   function hbExistingSummary(read){var box=el('div','hb-card hb-existing');box.id='hbExisting';var t=read.template||{},c=read.cluster;
@@ -3359,6 +3403,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       plan.nodes.forEach(function(node){hbAdapterPicker(card,node,sw);});
       if(plan.switches.length>1){var rm=el('div','hb-actions');rm.appendChild(hbButton('Remove switch','',function(){plan.switches.splice(index,1);plan.nodes.forEach(function(n){delete n.switches[sw.name];});hbTouch();hbRenderEditor();}));card.appendChild(rm);}
       net.appendChild(card);});
+    hbNamePicker(net,plan);
     var srow=el('div','hb-actions');srow.appendChild(hbButton('Add switch','hbAddSwitch',function(){var name='SET-'+(plan.switches.length+1);plan.switches.push({name:name,from:[],managementOs:false,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500});plan.nodes.forEach(function(n){n.switches[name]=[];});hbTouch();hbRenderEditor();}));net.appendChild(srow);
     net.appendChild(el('div','vm-subhead','Host adapters for cluster and live migration traffic'));
     net.appendChild(el('div','migrate-help','Each gets an address per node, a VLAN if the network is tagged, and is kept out of DNS. VMware\'s vMotion port becomes the live migration adapter.'));
@@ -3378,16 +3423,26 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var st=plan.storage;st.portals=vmArr(st.portals);st.disks=vmArr(st.disks);st.arrays=vmArr(st.arrays);
     var sto=hbSection(root,'4. Storage','On each node','The same SAN the ESXi hosts use, connected to the Hyper-V nodes. Present the LUNs to the nodes on the array first: give it the iSCSI initiator names or zone the Fibre Channel WWPNs that Read nodes shows.');
     var sg=el('div','hb-grid');sg.appendChild(hbSelect(st,'kind','Storage',[['none','None, or set up outside this tool'],['iscsi','iSCSI SAN'],['fc','Fibre Channel SAN']],{id:'hbStorageKind',change:function(){if(st.kind!=='none'){st.mpio=true;}hbRenderEditor();}}));sto.appendChild(sg);
-    if(st.kind!=='none'){sto.appendChild(hbCheck(st,'mpio','Multipath I/O (MPIO), round robin'));}
+    if(st.kind!=='none'){sto.appendChild(hbCheck(st,'mpio','Multipath I/O (MPIO)',function(){hbRenderEditor();}));
+      if(st.mpio){var lg=el('div','hb-grid');lg.appendChild(hbSelect(st,'loadBalance','MPIO default load balancing policy',[['','Leave Windows\' default (recommended)'],['RR','Round robin on every path (RR)'],['LQD','Least queue depth (LQD)'],['LB','Least blocks (LB)'],['FOO','Fail over only (FOO)'],['None','Clear a default set earlier (None)']],{id:'hbLoadBalance'}));sto.appendChild(lg);
+        var lbx=plan.existing,lbw=el('div','hb-why',(lbx&&plan.cluster.join?(st.loadBalance?'Copied from '+lbx.readFrom+', which has '+st.loadBalance+'. ':lbx.readFrom+' leaves Windows\' default, so the new nodes leave it too. '):'')+'Left alone, Windows picks a policy for each disk. On arrays with two controllers (ALUA) that keeps I/O on the controller that owns the LUN; round robin on every path also uses the slower paths through the other controller.');lbw.id='hbLoadBalanceWhy';sto.appendChild(lbw);}
+      else if(st.kind==='iscsi'){var op={one:!st.allPathsWithoutMpio};var oc=hbCheck(op,'one','Connect one path per target while MPIO is off (several paths without MPIO show each LUN more than once, which can corrupt data)',function(){st.allPathsWithoutMpio=!op.one;hbTouch();hbRenderEditor();});oc.querySelector('input').id='hbOnePath';sto.appendChild(oc);}}
     if(st.kind==='iscsi'){var pg=el('div','hb-grid');pg.appendChild(hbInput(st,'portals','Target portals (address:port)',{list:true,max:600,placeholder:'address:3260, address:3260',id:'hbPortals'}));pg.appendChild(hbInput(st,'targetFilter','Only targets whose name contains (optional)',{max:200}));sto.appendChild(pg);sto.appendChild(hbCheck(st,'jumbo','Jumbo frames on the iSCSI adapters'));
-      sto.appendChild(el('div','migrate-help','iSCSI adapters: physical adapters kept out of the virtual switches, one address each. With two, every target is connected once from each for multipath.'));
+      sto.appendChild(el('div','migrate-help','iSCSI adapters: physical adapters kept out of the virtual switches, one address each. Every adapter is connected to every portal in its own subnet, so each controller is reached on each path.'));
       plan.nodes.forEach(function(node,ni){if(node.later){return;}var card=el('div','hb-card');var ch=el('div','hb-card-head');ch.appendChild(el('strong','',node.name||'Node '+(ni+1)));var tg=hbTag(node,'storage');if(tg){ch.appendChild(tg);}card.appendChild(ch);
         var read=hbFacts(node.name),adapters=read&&read.ok&&read.facts?vmArr(read.facts.adapters):[],mine=function(){hbMine(node,'storage');};
         node.storage.forEach(function(nic,i){var g=el('div','hb-grid');if(adapters.length){g.appendChild(hbSelect(nic,'adapter','Adapter',[['','Choose']].concat(adapters.map(function(a){return [a.name,hbAdapterLabel(a)];})),{change:mine}));}else{g.appendChild(hbInput(nic,'adapter','Adapter',{max:128,placeholder:'Port name',input:mine}));}
           g.appendChild(hbInput(nic,'ip','Address',{max:40,ipMask:true,placeholder:'address / subnet mask',input:mine}));g.appendChild(hbButton('Remove','',function(){node.storage.splice(i,1);mine();hbTouch();hbRenderEditor();}));card.appendChild(g);});
         var sw3=hbWhyLine(node,'storage');if(sw3){card.appendChild(sw3);}
         if(!node.storage.length&&vmArr(node.sourceIscsi).length){card.appendChild(el('div','hb-why','Under ESXi: '+vmArr(node.sourceIscsi).join(', ')+'.'));}
-        var r=el('div','hb-actions');r.appendChild(hbButton('Add iSCSI adapter','',function(){node.storage.push({adapter:'',ip:''});mine();hbTouch();hbRenderEditor();}));card.appendChild(r);sto.appendChild(card);});}
+        var r=el('div','hb-actions');r.appendChild(hbButton('Add iSCSI adapter','',function(){node.storage.push({adapter:'',ip:''});mine();hbTouch();hbRenderEditor();}));card.appendChild(r);
+        var ip2=hbIscsiPlan(st,node),sl=el('div','hb-sessions');sl.setAttribute('data-hb-sessions',node.name||'');sl.appendChild(el('strong','',ip2.pairs.length?ip2.pairs.length+' session'+(ip2.pairs.length===1?'':'s')+' per target':'1 session per target'));sl.appendChild(el('span','hb-sessions-list selectable',ip2.pairs.length?ip2.pairs.map(function(x){return x.initiator+' to '+x.portal;}).join(' · '):'Windows chooses the path until this node\'s iSCSI adapters have addresses.'));card.appendChild(sl);
+        ip2.notes.forEach(function(t){card.appendChild(el('div','hb-why',t));});
+        var nf=read&&read.ok?read.facts:null;
+        if(nf&&nf.initiator){var iq=el('div','hb-iqn');iq.setAttribute('data-hb-iqn',node.name||'');iq.appendChild(el('span','','iSCSI initiator name: '));iq.appendChild(el('strong','selectable',node.initiator||nf.initiator));iq.appendChild(el('span','','. On the array, give exactly this name access to the LUNs.'));var cb=hbButton('Copy','',function(){copyText(node.initiator||nf.initiator);});iq.appendChild(cb);card.appendChild(iq);}
+        if(nf&&!nf.partOfDomain&&(plan.cluster.enabled||plan.nodes.length>1)){var dj=el('div','hb-why hb-warn','Not joined to the domain yet. Joining changes this name, so join first, read the node again and register the name it shows then. The storage step waits for that.');dj.setAttribute('data-hb-nodomain',node.name||'');card.appendChild(dj);}
+        var ig=el('div','hb-grid');ig.appendChild(hbInput(node,'initiator','Use this initiator name instead (optional)',{max:223,placeholder:nf&&nf.initiator?nf.initiator:'iqn.yyyy-mm.domain:name'}));card.appendChild(ig);card.appendChild(el('div','hb-why','Only to match a name already registered on the array. Empty keeps the name Windows gave the node.'));
+        sto.appendChild(card);});}
     if(st.kind==='fc'&&st.arrays.length){sto.appendChild(el('div','migrate-detail','Microsoft MPIO will claim: '+st.arrays.map(function(a){return a.vendor+' '+a.product;}).join(', ')+' (as the LUNs reported themselves to ESXi). Install the array vendor\'s DSM instead if it requires one.'));}
     var sizing=vmArr(plan.sizing);if(sizing.length){sto.appendChild(el('div','vm-subhead','Cluster Shared Volumes the datastores need'));var sw2=el('div','vm-table-wrap'),st2=el('table','vm-table');st2.id='hbSizing';var h2=el('tr','');['Datastore','Type','VMware size','In use','LUN of at least','Suggested label',''].forEach(function(h){h2.appendChild(el('th','',h));});var th2=el('thead','');th2.appendChild(h2);st2.appendChild(th2);var b2=el('tbody','');
       sizing.forEach(function(z){var tr=el('tr','');[z.datastore,z.type,formatBytesShort(z.capacityBytes),formatBytesShort(z.usedBytes),formatBytesShort(z.suggestedBytes),z.label,z.note||''].forEach(function(t){tr.appendChild(el('td','',t));});b2.appendChild(tr);});st2.appendChild(b2);sw2.appendChild(st2);sto.appendChild(sw2);}
@@ -3415,6 +3470,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(cl.witness==='cloud'){var cw=el('div','hb-grid');cw.appendChild(hbInput(cl,'cloudAccount','Azure storage account',{max:24}));cw.appendChild(hbInput(hbForm,'cloudKey','Access key ('+(s.hasCloudKey?'held for this session':'kept in memory only')+')',{type:'password',max:512}));cs.appendChild(cw);
         var kr=el('div','hb-actions');kr.appendChild(hbButton('Keep the key for this session','hbKeepKey',function(){if(!trimText(hbForm.cloudKey)){hbStatus('Type the access key first.',true);return;}vmPost('/api/hvbuild/account',{user:s.user||'',password:'',cloudKey:trimText(hbForm.cloudKey)},'hbSaveStatus',function(err){if(!err){hbForm.cloudKey='';hbStatus('The access key is held in memory for the quorum step.',false);}});}));cs.appendChild(kr);}
       cs.appendChild(hbCheck(cl,'storageTests','Include the Storage tests in validation (they take the new shared disks offline briefly; left out once the cluster exists)'));}
+    if(multi||cl.join){var tf=hbActiveFirst(plan),tr=tf&&hbFacts(tf.name),td=tr&&tr.ok&&tr.facts?vmArr(tr.facts.disks).filter(function(d){return !d.boot&&!d.system&&!d.clustered&&(d.style==='RAW'||!d.partitions)&&d.uniqueId&&!vmArr(st.disks).some(function(x){return x.uniqueId===d.uniqueId;});}):[];
+      var choices=[['','None: leave the Storage tests out']].concat(td.map(function(d){return [d.uniqueId,'Disk '+d.number+': '+(d.name||'disk')+', '+formatBytesShort(d.sizeBytes)+', empty'];}));if(cl.testDisk&&!td.some(function(d){return d.uniqueId===cl.testDisk;})){choices.push([cl.testDisk,'Disk '+cl.testDisk]);}
+      var tg2=el('div','hb-grid');tg2.appendChild(hbSelect(cl,'testDisk','Test disk for storage validation (optional)',choices,{id:'hbTestDisk'}));cs.appendChild(tg2);
+      cs.appendChild(el('div','hb-why','A small spare LUN presented to every node that is not a cluster disk, Cluster Shared Volume or witness. Validation then tests disk reservations on that disk only, so the cluster\'s disks and running VMs are not touched.'+(td.length||!tf?'':' '+(tr&&tr.ok?(tf.name+' sees no empty spare disk yet.'):'Read nodes to list the first node\'s empty disks.'))));}
     hbRenderSettings(plan,cs);
     var pg2=el('div','hb-grid');pg2.appendChild(hbInput(se,'vhdPath','Default virtual hard disk folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V\\Virtual Hard Disks'}));pg2.appendChild(hbInput(se,'vmPath','Default VM folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V'}));cs.appendChild(pg2);
     var hbHost=function(){var n=vmArr(plan.nodes).filter(function(x){return !x.later&&trimText(x.name);})[0];return n?trimText(n.name):'';};
@@ -3474,6 +3533,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var ok=!!(result&&result.mode==='preview'&&result.approvable&&result.revision===s.revision&&!hbDirty);
       var ap=hbButton('Approve and apply\u2026','',function(){hbApply(step,result,s);},'primary-button');ap.setAttribute('data-hb-apply',step.id);ap.disabled=locked||!ok;row.appendChild(ap);
       if(result&&result.reportPath){row.appendChild(hbButton('Open validation report','',function(){request('POST','/api/open',{kind:'hvbuildreport'},function(err){if(err){notice(err,true);}});}));}
+      if(result&&result.storageReportPath){row.appendChild(hbButton('Open storage test report','',function(){request('POST','/api/open',{kind:'hvbuildstoragereport'},function(err){if(err){notice(err,true);}});}));}
       li.appendChild(row);
       if(result){var det=document.createElement('details');det.className='hb-result';det.open=!!hbOpenSteps[step.id];det.addEventListener('toggle',function(){hbOpenSteps[step.id]=det.open;});var sum=document.createElement('summary');sum.textContent=(result.mode==='preview'?'Preview':'Applied')+' '+new Date(result.at).toLocaleTimeString();det.appendChild(sum);
         vmArr(result.runs).forEach(function(r){var box=el('div','hb-run');box.appendChild(el('strong','',r.computer||('this computer'+(s.here?' ('+s.here+')':''))));var ul=el('ul','vm-findings');
@@ -3484,6 +3544,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length){ul.appendChild(el('li','good','Nothing to change.'));}}
             vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
             vmArr(o.notes).forEach(function(t){ul.appendChild(el('li','hb-note',t));});vmArr(o.warnings).forEach(function(t){ul.appendChild(el('li','warning',t));});
+            if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}
             if(o.restart&&step.where!=='here'){ul.appendChild(el('li','warning','Waits for a restart: run Restart nodes that need it.'));}}
           if(r.restarted){ul.appendChild(el('li','good','Restarted and answering again.'));}
           box.appendChild(ul);det.appendChild(box);});li.appendChild(det);}
@@ -5743,10 +5804,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var a=migrateDialogAction;if(!a||!migrateDialogMatches()||migrateBusy){return;}
     var body={};if(a.body){for(var k in a.body){if(a.body.hasOwnProperty(k)){body[k]=a.body[k];}}}body[a.field]=cfmStyle()==='typed'?trimText(byId('migrateConfirmInput').value):String(a.expected);
     migrateBusy=true;byId('migrateConfirmButton').disabled=true;byId('migrateDialogCancel').disabled=true;byId('migrateConfirmInput').disabled=true;byId('migrateConfirmTick').disabled=true;byId('migrateDialogError').classList.add('hidden');
-    request('POST',a.path,body,function(err){
+    request('POST',a.path,body,function(err,data){
       migrateBusy=false;byId('migrateDialogCancel').disabled=false;byId('migrateConfirmInput').disabled=false;byId('migrateConfirmTick').disabled=false;
       if(err){if(!byId('migrateDialog').open){migrateDialogAction=null;notice(a.title+': '+err,true);return;}var box=byId('migrateDialogError');box.textContent=err;box.classList.remove('hidden');byId('migrateConfirmButton').disabled=!migrateDialogMatches();return;}
-      var after=a.after;closeMigrateDialog();if(after){after();}
+      var after=a.after;closeMigrateDialog();if(after){after(data);}
     });
   }
   function migrateShortName(name){return String(name||'').split('.')[0];}
@@ -6112,7 +6173,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     byId('vmPlanDirtyNote').textContent=vmPlanDirty?'Unsaved changes.':'';
     var gl=vmGuestLocked(),gf=vmGuestLocked((vmGuestForm||{}).mode||'local');
     ['vmGuestCapture','vmGuestStatus'].forEach(function(id){byId(id).disabled=gl||(vmGuestNeedsAdmin()&&!admin);});byId('vmGuestLoad').disabled=locked;
-    byId('vmGuestUse').disabled=gf;byId('vmGuestForget').disabled=gf;byId('vmGuestVcenter').disabled=locked||!byId('vmGuestVcVm').value;
+    byId('vmGuestUse').disabled=gf;byId('vmGuestForget').disabled=gf;byId('vmGuestVcenter').disabled=locked||!byId('vmGuestVcVm').value;byId('vmGuestIdentity').disabled=locked||!trimText(byId('vmGuestVmName').value);
     syncVmGuestButtons();
     syncVmDiskButtons();
     byId('vmCompareBefore').disabled=locked;byId('vmCompareAfter').disabled=locked;byId('vmCompareUseLast').disabled=locked;
@@ -7201,7 +7262,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // connect, then the new VM fixed up through PowerShell Direct once it
   // starts, with the guest administrator account typed once and held in
   // memory. vmAfterCutover adds the choices to a move form and returns them.
-  var vmFixKey='',vmAfterForm={disconnect:true,markSource:true,fixUp:true,start:true},vmGaForm={user:'',password:''};
+  var vmFixKey='',vmAfterForm={disconnect:true,markSource:true,fixUp:true,start:true,identity:true},vmGaForm={user:'',password:''};
   function vmSwitchFor(network,hostSwitches){var map=vmArr(vmPlan&&vmPlan.networks).filter(function(m){return m.source===network;})[0],name=map&&trimText(map.targetName);if(name){return {name:name,auto:false};}
     var list=vmArr(hostSwitches),same=list.filter(function(x){return String(x).toLowerCase()===String(network||'').toLowerCase();})[0];if(same){return {name:same,auto:true};}if(list.length===1){return {name:list[0],auto:true};}return null;}
   function vmGuestAutoPanel(box,prefix){
@@ -7361,7 +7422,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function vmAfterCutover(box,vm,form){
     form=form||vmAfterForm;var hv=vm.source==='hyperv',checks={};
     box.appendChild(el('div','vm-subhead','After the cutover'));
-    var opts=[['start','Start the new Hyper-V VM',form.start]];
+    var opts=[['start','Start the new Hyper-V VM',form.start],['identity','Give the new VM the old VM\'s BIOS UUID and serial number, so RMM, monitoring and remote access agents (ScreenConnect and the like) see the same machine instead of a new one (test VMs always get new ones)',form.identity!==false]];
     if(!hv){opts.push(['disconnect','Set the old VMware VM\'s network adapters to not connect (recorded first), so its address is never used twice',form.disconnect]);
       opts.push(['markSource','Rename the old VMware VM "'+vmMigratedName(vm.name)+'" and add a note saying where it moved (Roll back renames it back)',form.markSource]);
       opts.push(['fixUp','Fix the new VM up automatically once Windows starts: put back the static IP settings, gateway and DNS recorded from vCenter, remove VMware Tools and the hidden VMware adapters, bring data disks online and activate Windows',form.fixUp]);}
@@ -7376,8 +7437,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       else if(fix){text='Nothing is installed in the old or the new VM: the settings were recorded from vCenter, and the fix-up runs through PowerShell Direct from the Hyper-V host.';}
       note.textContent=text;note.className='migrate-detail'+(warn?' warning':'');note.classList.toggle('hidden',!text);}
     sync();
-    return {start:function(){return checks.start.checked;},disconnect:function(){return !!(checks.disconnect&&checks.disconnect.checked);},keepName:function(){return !(checks.markSource&&checks.markSource.checked);},fixUp:function(){return !!(checks.fixUp&&checks.fixUp.checked);},
-      steps:function(){var l=[];if(checks.disconnect&&checks.disconnect.checked){l.push('set the old VM\'s network adapters to not connect');}if(checks.markSource&&checks.markSource.checked){l.push('rename the old VM '+vmMigratedName(vm.name)+' and add a note');}if(checks.fixUp&&checks.fixUp.checked&&checks.start.checked){l.push('once Windows starts, put the IP settings back and fix it up (VMware Tools, hidden adapters, disks, activation)');}return l;}};
+    return {start:function(){return checks.start.checked;},newIdentity:function(){return !checks.identity.checked;},disconnect:function(){return !!(checks.disconnect&&checks.disconnect.checked);},keepName:function(){return !(checks.markSource&&checks.markSource.checked);},fixUp:function(){return !!(checks.fixUp&&checks.fixUp.checked);},
+      steps:function(){var l=[];if(checks.identity.checked){l.push('give the new VM the old VM\'s BIOS UUID and serial number');}if(checks.disconnect&&checks.disconnect.checked){l.push('set the old VM\'s network adapters to not connect');}if(checks.markSource&&checks.markSource.checked){l.push('rename the old VM '+vmMigratedName(vm.name)+' and add a note');}if(checks.fixUp&&checks.fixUp.checked&&checks.start.checked){l.push('once Windows starts, put the IP settings back and fix it up (VMware Tools, hidden adapters, disks, activation)');}return l;}};
   }
   // vmFixWaitHint explains what PowerShell Direct answered while the
   // fix-up waits for Windows in the new VM (Invoke-GuestRemote.ps1).
@@ -7464,7 +7525,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       space.textContent=(vm.usedBytes?vm.name+' holds about '+formatBytesShort(vm.usedBytes)+' of data. ':'')+(vol?formatBytesShort(vol.freeBytes)+' is free on '+vol.path+'.'+(short?' Not enough: choose a larger volume before copying.':''):'Free space is checked when the copy starts.');
       if(copy){copy.disabled=vmLocked()||notHost||short;}}
     folder.addEventListener('input',function(){kept.copy=folder.value;syncSpace();});vmFolder.addEventListener('input',function(){kept.vm=vmFolder.value;});
-    var checks={},options=(hv?[['keepMac','Keep the source VM\'s MAC addresses',false]]:[['quiesce','Quiesce the guest for each copy (VMware Tools, VSS in Windows)',!!vm.toolsRunning],['keepMac','Keep the VMware MAC addresses',false]]);
+    var checks={},options=(hv?[['keepMac','Keep the source VM\'s MAC addresses',true]]:[['quiesce','Quiesce the guest for each copy (VMware Tools, VSS in Windows)',!!vm.toolsRunning],['keepMac','Keep the VMware MAC addresses',true]]);
     if(!hv&&vmArr(vm.mediaImages).length){options.push(['ejectMedia','Eject CD/DVD and floppy images before copying: the drives are set to a client device, not connected (the ISO path is recorded first), so a missing ISO cannot stop the copy ('+vmArr(vm.mediaImages).join(', ')+')',true]);}
     if(store&&store.clustered){options.push(['cluster','Make it highly available in the failover cluster at the cutover (the copied disks folder and the VM configuration folder must both be on a Cluster Shared Volume)',kept.cluster]);}
     options.forEach(function(c){var label=el('label','vm-check'),input=document.createElement('input');input.type='checkbox';input.checked=c[2];input.setAttribute('data-vm-move',c[0]);checks[c[0]]=input;label.appendChild(input);label.appendChild(el('span','',c[1]));section.appendChild(label);});
@@ -7472,7 +7533,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(autoSw.length){section.appendChild(el('div','migrate-detail','Networks: '+autoSw.join(', ')+' (the same name, or the host\'s only switch; name another in the plan\'s network map to change it). VLANs come from the VMware port groups.'));}
     if(unmapped.length){section.appendChild(el('div','migrate-detail warning','No Hyper-V switch is named for '+unmapped.join(', ')+' in the plan\'s network map; those adapters are added disconnected.'));}
     var after=vmAfterCutover(section,vm);
-    var body=function(action){return {vmId:vm.id,action:action,copyFolder:trimText(folder.value),vmFolder:trimText(vmFolder.value),quiesce:!!(checks.quiesce&&checks.quiesce.checked),keepMac:checks.keepMac.checked,start:after.start(),cluster:!!(checks.cluster&&checks.cluster.checked),disconnectSource:after.disconnect(),keepSourceName:after.keepName(),fixUp:after.fixUp()};};var bodyNoMedia=body;body=function(action){var b=bodyNoMedia(action);if(checks.ejectMedia){b.ejectMedia=checks.ejectMedia.checked;}return b;};
+    var body=function(action){return {vmId:vm.id,action:action,copyFolder:trimText(folder.value),vmFolder:trimText(vmFolder.value),quiesce:!!(checks.quiesce&&checks.quiesce.checked),keepMac:checks.keepMac.checked,start:after.start(),newIdentity:after.newIdentity(),cluster:!!(checks.cluster&&checks.cluster.checked),disconnectSource:after.disconnect(),keepSourceName:after.keepName(),fixUp:after.fixUp()};};var bodyNoMedia=body;body=function(action){var b=bodyNoMedia(action);if(checks.ejectMedia){b.ejectMedia=checks.ejectMedia.checked;}return b;};
     if(checks.cluster){checks.cluster.addEventListener('change',function(){kept.cluster=checks.cluster.checked;});}
     var row=el('div','vm-move-actions'),copy=el('button','secondary-button',last&&!last.cutover?'Copy changes\u2026':'Copy disks\u2026'),cut=el('button','secondary-button','Cut over\u2026');
     copy.type='button';copy.id='vmMoveCopy';copy.disabled=vmLocked()||notHost;cut.type='button';cut.id='vmMoveCutover';cut.disabled=vmLocked()||notHost;syncSpace();
@@ -7499,7 +7560,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // failover cluster (hyperv_remote*.go). Copies are written onto the node's
   // storage through its administrative share, or through a receiver started
   // on the node; the cutover creates the VM there. Nothing is installed.
-  var vmHvrSerial=-1,vmHvrForm={where:'',host:'',user:'',node:'',folder:'',vmFolder:'',path:'share',address:'',thumbprint:'',code:'',keepMac:false,start:true,disconnect:true,markSource:true,fixUp:true,cluster:false,quiesce:null};
+  var vmHvrSerial=-1,vmHvrForm={where:'',host:'',user:'',node:'',folder:'',vmFolder:'',path:'share',address:'',thumbprint:'',code:'',keepMac:true,identity:true,start:true,disconnect:true,markSource:true,fixUp:true,cluster:false,quiesce:null};
   var vmHvrWorks='vCenter Server or ESXi 6.5, 6.7, 7.0 or 8.0 (ESXi with a vSphere license: the free ESXi Hypervisor\'s API is read-only) to Hyper-V on Windows Server 2012 R2, 2016, 2019, 2022 or 2025, or Hyper-V Server 2012 R2 to 2019: a standalone host, or a failover cluster with Cluster Shared Volumes. A virtual TPM needs Windows Server 2016 or later.';
   function vmHvrWhere(){var v=vmwareState()||{};if(vmHvrForm.where){return vmHvrForm.where;}return (v.hvRemote&&v.hvRemote.connected)||v.hyperVHere===false?'remote':'here';}
   function vmHvrInput(key,label,options){options=options||{};var wrap=el('label','vm-field'),input=document.createElement('input');input.type=options.type||'text';input.maxLength=options.max||260;input.autocomplete='off';input.spellcheck=false;input.setAttribute('data-hvr',key);if(options.placeholder){input.placeholder=options.placeholder;}
@@ -7573,7 +7634,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var off=vmLocked()||!v.canPrepare;copy.disabled=off||short;cut.disabled=off;}
     syncSpace();
     var target=function(){return (trimText(folder.value)||folder.placeholder)+' on '+(vmHvrForm.node||info.computer);};
-    var body=function(action){return {vmId:vm.id,action:action,node:vmHvrForm.node||info.computer,copyFolder:trimText(folder.value),vmFolder:trimText(vmFolder.value),path:vmHvrForm.path,address:trimText(vmHvrForm.address),thumbprint:vmThumbHex(vmHvrForm.thumbprint),code:trimText(vmHvrForm.code),quiesce:!!(checks.quiesce&&checks.quiesce.checked),keepMac:checks.keepMac.checked,start:after.start(),cluster:!!(checks.cluster&&checks.cluster.checked),disconnectSource:after.disconnect(),keepSourceName:after.keepName(),fixUp:after.fixUp()};};var bodyNoMedia=body;body=function(action){var b=bodyNoMedia(action);if(checks.ejectMedia){b.ejectMedia=checks.ejectMedia.checked;}return b;};
+    var body=function(action){return {vmId:vm.id,action:action,node:vmHvrForm.node||info.computer,copyFolder:trimText(folder.value),vmFolder:trimText(vmFolder.value),path:vmHvrForm.path,address:trimText(vmHvrForm.address),thumbprint:vmThumbHex(vmHvrForm.thumbprint),code:trimText(vmHvrForm.code),quiesce:!!(checks.quiesce&&checks.quiesce.checked),keepMac:checks.keepMac.checked,start:after.start(),newIdentity:after.newIdentity(),cluster:!!(checks.cluster&&checks.cluster.checked),disconnectSource:after.disconnect(),keepSourceName:after.keepName(),fixUp:after.fixUp()};};var bodyNoMedia=body;body=function(action){var b=bodyNoMedia(action);if(checks.ejectMedia){b.ejectMedia=checks.ejectMedia.checked;}return b;};
     var sent=function(){vmHvrForm.code='';};
     copy.addEventListener('click',function(){
       openMigrateDialog({title:'Copy '+vm.name,path:'/api/hvremote/move',understand:'I understand '+vm.name+' gets a temporary snapshot in vSphere while it copies',field:'confirm',body:body('copy'),expected:vm.name,label:"Type the VM's name to confirm",button:'Copy disks',
@@ -8211,6 +8272,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var vc=byId('vmGuestVcVm'),keep=vc.value,vms=vmInventory&&vmInventory.serverType!=='Hyper-V host'?vmArr(vmInventory.vms).filter(function(m){return !m.template&&m.source!=='hyperv';}):[];
     if(vc.getAttribute('data-serial')!==String(v.inventorySerial||0)){vc.setAttribute('data-serial',String(v.inventorySerial||0));vc.textContent='';vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(vmArr(m.nics).some(function(n){return n.guestKnown;})?'':' (VMware Tools did not report its network)');vc.appendChild(o);});if(keep){vc.value=keep;}}
     byId('vmGuestVcenterBox').classList.toggle('hidden',!vms.length);
+    var idSel=byId('vmGuestIdVm'),idKeep=idSel.value;
+    var idKey=String(v.inventorySerial||0)+':'+vms.length;if(idSel.getAttribute('data-serial')!==idKey){idSel.setAttribute('data-serial',idKey);idSel.textContent='';var none=document.createElement('option');none.value='';none.textContent='The VM with the same name';idSel.appendChild(none);vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(m.biosUuid?'':' (read vCenter again first)');idSel.appendChild(o);});if(idKeep){idSel.value=idKeep;}}
+    byId('vmGuestIdentityBox').classList.toggle('hidden',!vms.length||!(f.mode==='direct'||f.mode==='hostdirect'));
   }
   // The machine's account: the current sign-in reaches it over PowerShell
   // remoting; PowerShell Direct signs in to Windows inside the VM and always
@@ -8259,6 +8323,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('vmGuestUse').addEventListener('click',vmGuestUse);
   byId('vmGuestForget').addEventListener('click',function(){vmPost('/api/vmware/guest-target/forget',{},'vmGuestMessage',function(err){if(!err){vmGuestFormTouched=false;vmGuest=null;renderVmGuest();}});});
   byId('vmGuestVcVm').addEventListener('change',function(){syncVmButtons();});
+  byId('vmGuestVmName').addEventListener('input',function(){syncVmButtons();});
+  byId('vmGuestIdentity').addEventListener('click',function(){
+    var f=vmGuestForm||{},name=trimText(byId('vmGuestVmName').value),srcId=byId('vmGuestIdVm').value,src=srcId?vmArr(vmInventory&&vmInventory.vms).filter(function(m){return m.id===srcId;})[0]:null,c=vmGuestVMs.list.filter(function(x){return x.name===name;})[0]||{};if(!name){return;}
+    var srcName=src?src.name:name;
+    openMigrateDialog({title:'Keep '+srcName+'\'s identity',path:'/api/vmware/guest-auto/identity',field:'confirm',expected:name,label:"Type the VM's name to confirm",button:'Keep the old identity',
+      understand:'I understand '+name+' gets the BIOS UUID, serial number and MAC addresses of the old VMware VM '+srcName+', which must stay off',
+      body:{vm:name,id:c.id||'',mode:f.mode,host:byId('vmGuestHost').value,sourceId:srcId},
+      paragraphs:['Agents that know a machine by its hardware (RMM, monitoring, ScreenConnect and the like) then see '+name+' as the same machine as '+srcName+'. Nothing runs inside either VM.'],
+      list:['vSphere is asked now that '+srcName+' is powered off; nothing changes if it is running','the Hyper-V VM '+name+' must be shut down; it gets '+srcName+'\'s BIOS UUID and serial number','its adapters named Network Adapter 1, 2 and so on get '+srcName+'\'s MAC addresses in the same order','start '+name+' again afterwards in Hyper-V Manager or Failover Cluster Manager'],
+      after:function(data){var notes=vmArr(data&&data.notes);vmSetStatus('vmGuestIdentityMsg',notes.length?notes.join(' '):'Nothing needed changing.',notes.some(function(n){return /was not given/.test(n);}));}});
+  });
   byId('vmGuestVcenter').addEventListener('click',function(){var id=byId('vmGuestVcVm').value;if(!id){return;}vmPost('/api/vmware/guest-target/vcenter',{vmId:id},'vmGuestMessage',function(err,data){if(!err){vmSetStatus('vmGuestMessage',data.message||'Recorded.',false);}});});
   function renderVmGuest(){
     var g=vmGuest,state=g&&g.State,capture=g&&g.Capture;
@@ -9645,7 +9720,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // selection carried over, and says so.
   var nwStepNames=['What','Where','How','When','Review','Status'];
   var nw={step:0,reached:0,source:'',picks:{},methods:{},vddkFolder:'',vddkMsg:'',vddkBusy:false,filter:'',target:'',copyRoot:'',vmFolder:'',cluster:false,node:'',hvHost:'',hvUser:'',net:{},method:'',
-    opts:{syncMinutes:60,concurrency:2,quiesce:false,keepMac:true,startVms:true,disconnectSource:true,markSource:true,ejectMedia:true,fixUp:true,testSwitch:'',bizMbps:'0',offMbps:'0',bizStart:8,bizEnd:18,waveConc:0},
+    opts:{syncMinutes:60,concurrency:2,quiesce:false,keepMac:true,keepIdentity:true,startVms:true,disconnectSource:true,markSource:true,ejectMedia:true,fixUp:true,testSwitch:'',bizMbps:'0',offMbps:'0',bizStart:8,bizEnd:18,waveConc:0},
     startMode:'now',startAt:'',waveMode:'',waves:{},cut:{},name:'',confirm:'',planId:'',busy:false,error:'',filled:'',statusFilter:'',statusKind:'',
     srv:{picks:{},folder:'',interval:15,rpo:'30',services:'',compress:true,shutdown:true,fullRead:false,live:false,limit:'0',biz:'0',bizStart:0,bizEnd:0,confirm:'',agents:[],hosts:'',user:'',watch:false,instError:'',action:'sync',cutAt:''}};
   var nwSwitches=null,nwSwitchesAsked=false,nwLastPoll=0,nwSig='',nwStatusSig='',nwRowsChosen={};
@@ -10239,6 +10314,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var o=nw.opts,isVMware=nwInvType()==='vmware';
     box.appendChild(nwHeading('Options for a migration plan'));
     box.appendChild(nwCheck('nwKeepMac','Keep each adapter\'s MAC address',o.keepMac,function(on){o.keepMac=on;}));
+    box.appendChild(nwCheck('nwKeepIdentity','Give the new VM the old VM\'s BIOS UUID and serial number, so RMM, monitoring and remote access agents (ScreenConnect and the like) see the same machine instead of a new one (test VMs always get new ones)',o.keepIdentity,function(on){o.keepIdentity=on;}));
     box.appendChild(nwCheck('nwStartVms','Start each new VM after its cutover',o.startVms,function(on){o.startVms=on;}));
     if(isVMware){var withMedia=nwPickedVMs().filter(function(v){return vmArr(v.mediaImages).length>0;});
       if(withMedia.length){box.appendChild(nwCheck('nwEject','Eject the CD/DVD and floppy images of '+vmPlural(withMedia.length,'VM')+' ('+withMedia.map(function(v){return v.name+': '+vmArr(v.mediaImages).map(vmMediaShort).join(', ');}).join('; ')+') before copying: the drives are set to a client device, not connected, and each ISO path is recorded first. vSphere cannot copy a running VM whose drive names an ISO that no longer exists.',o.ejectMedia,function(on){o.ejectMedia=on;}));}
@@ -10347,7 +10423,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     row('What',vmPlural(picked.length,'VM')+' from '+(vmInventory&&vmInventory.server||'')+': '+picked.slice(0,12).map(function(vm){return vm.name;}).join(', ')+(picked.length>12?' and '+(picked.length-12)+' more':'')+' (about '+formatBytesShort(nwUsedBytes())+')',0);
     row('Where',(nwRemote()?'Hyper-V host '+(nw.node||'')+(nwHvr()&&nwHvr().info.cluster?' in cluster '+nwHvr().info.cluster:'')+', run from this computer ('+vmComputer()+')':'This Hyper-V host ('+vmComputer()+')')+(nw.cluster?', highly available in its cluster':'')+'. Disks in '+(nw.copyRoot||'the host\'s default folder')+'; VMs in '+(nw.vmFolder||'the host\'s default folder')+'.',1);
     row('Networks',nwNetworks().map(function(n){var mm=nwMap(n);return n.name+' to '+(mm.sw===null?'?':(mm.sw||'not connected'))+(mm.vlan?' VLAN '+mm.vlan:'');}).join('; ')||'None',1);
-    row('How',(m?m.name:'')+': sync every '+mpDuration(o.syncMinutes*60)+', '+o.concurrency+' at once'+(Number(o.bizMbps)||Number(o.offMbps)?', bandwidth limited':'')+(o.keepMac?', MAC addresses kept':'')+(o.startVms?', new VMs started':'')+(o.ejectMedia&&nwInvType()==='vmware'&&nwPickedVMs().some(function(v){return vmArr(v.mediaImages).length>0;})?', CD/DVD images ejected before copying':'')+(o.disconnectSource&&nwInvType()==='vmware'?', old adapters disconnected after cutover':'')+(o.markSource&&nwInvType()==='vmware'?', old VM renamed MIGRATED after cutover':'')+(o.fixUp&&o.startVms&&nwInvType()==='vmware'?', IP settings put back automatically':'')+(nwOfflineVMs().length?', '+vmPlural(nwOfflineVMs().length,'VM')+' copied at cutover while shut down ('+nwOfflineVMs().map(function(vm){return vm.name;}).join(', ')+')':'')+'.',2);
+    row('How',(m?m.name:'')+': sync every '+mpDuration(o.syncMinutes*60)+', '+o.concurrency+' at once'+(Number(o.bizMbps)||Number(o.offMbps)?', bandwidth limited':'')+(o.keepMac?', MAC addresses kept':'')+(o.keepIdentity?', BIOS UUID and serial number kept':'')+(o.startVms?', new VMs started':'')+(o.ejectMedia&&nwInvType()==='vmware'&&nwPickedVMs().some(function(v){return vmArr(v.mediaImages).length>0;})?', CD/DVD images ejected before copying':'')+(o.disconnectSource&&nwInvType()==='vmware'?', old adapters disconnected after cutover':'')+(o.markSource&&nwInvType()==='vmware'?', old VM renamed MIGRATED after cutover':'')+(o.fixUp&&o.startVms&&nwInvType()==='vmware'?', IP settings put back automatically':'')+(nwOfflineVMs().length?', '+vmPlural(nwOfflineVMs().length,'VM')+' copied at cutover while shut down ('+nwOfflineVMs().map(function(vm){return vm.name;}).join(', ')+')':'')+'.',2);
     var waves=nwWaveList();
     row('When','First copies '+(nw.startMode==='at'?'at '+nw.startAt.replace('T',' '):'now')+'. '+waves.map(function(w){var c=nw.cut[w]||{};return 'Wave '+w+' ('+nwPickedVMs().filter(function(vm){return nwWaveOf(vm.id)===w;}).length+'): '+(c.mode==='at'?'cut over at '+c.at.replace('T',' '):'cut over when you press Cut over');}).join('; ')+'.',3);
     box.appendChild(dl);
@@ -10453,7 +10529,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       vmPlan.vms=vmArr(vmPlan.vms);
       picked.forEach(function(vm){var w=nwWaveOf(vm.id),e=vmPlanEntry(vm.id);if(!e){e={id:vm.id,name:vm.name,wave:0,hold:false,exclude:false,notes:''};vmPlan.vms.push(e);}if(e.wave!==w||e.hold||e.exclude){e.wave=w;e.hold=false;e.exclude=false;e.manual=true;}});
     }
-    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:nwInvType()==='vmware'&&o.startVms&&o.fixUp,
+    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,newIdentity:!o.keepIdentity,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:nwInvType()==='vmware'&&o.startVms&&o.fixUp,
       throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd}};
     if(o.waveConc>0){var wseen={};settings.waves=[];picked.forEach(function(vm){var w=nwWaveOf(vm.id);if(!wseen[w]){wseen[w]=true;settings.waves.push({wave:w,concurrency:Math.min(o.waveConc,o.concurrency),throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}});}});}
     if(nw.startMode==='at'){settings.startAt=new Date(nw.startAt).toISOString();}
@@ -11061,7 +11137,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function profilesLoad(done){profilesAsked=true;request('GET','/api/profiles',null,function(err,data){if(!err){profiles=vmArr(data&&data.profiles);}if(done){done(err);}});}
   function profileFromSettings(s,netmap){var t=s.throttle||{};return {copyRoot:s.copyRoot||'',vmFolder:s.vmFolder||'',testSwitch:s.testSwitch||'',syncMinutes:Number(s.syncMinutes)||60,concurrency:Number(s.concurrency)||2,
     throttle:{businessMbps:Number(t.businessMbps)||0,limitMbps:Number(t.limitMbps)||0,businessStart:Number(t.businessStart)||0,businessEnd:Number(t.businessEnd)||0},
-    options:{keepMac:!!s.keepMac,startVms:!!s.startVms,cluster:!!s.cluster,quiesce:!!s.quiesce,ejectMedia:!!s.ejectMedia,disconnectSource:!!s.disconnectSource,fixUp:!!s.fixUp},networkMap:netmap||[]};}
+    options:{keepMac:!!s.keepMac,startVms:!!s.startVms,cluster:!!s.cluster,quiesce:!!s.quiesce,ejectMedia:!!s.ejectMedia,disconnectSource:!!s.disconnectSource,fixUp:!!s.fixUp,newIdentity:!!s.newIdentity},networkMap:netmap||[]};}
   function profileSummary(p){var bits=[];if(p.copyRoot){bits.push('copies in '+p.copyRoot);}bits.push('sync every '+mpDuration(p.syncMinutes*60));bits.push(p.concurrency+' at once');var t=p.throttle||{};if(t.businessMbps||t.limitMbps){bits.push('bandwidth '+(t.businessMbps?t.businessMbps+' Mbps '+t.businessStart+':00 to '+t.businessEnd+':00':'')+(t.limitMbps?(t.businessMbps?', ':'')+t.limitMbps+' Mbps otherwise':''));}if(vmArr(p.networkMap).length){bits.push(vmPlural(p.networkMap.length,'network')+' mapped');}return bits.join(' · ');}
   // profileBar(id, current, use): current() gives the settings shown now as
   // a profile (without a name); use(profile) fills the screen from one.
@@ -11092,15 +11168,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     return box;
   }
   function mpNetmapFromPlan(){return vmArr(vmPlan&&vmPlan.networks).filter(function(n){return n.targetName||n.targetVlan;}).map(function(n){return {source:n.source,sourceVlan:n.sourceVlan||'',targetName:n.targetName||'',targetVlan:n.targetVlan||''};});}
-  function mpUseProfile(p){var s={syncMinutes:p.syncMinutes,concurrency:p.concurrency,copyRoot:p.copyRoot,vmFolder:p.vmFolder,testSwitch:p.testSwitch,throttle:p.throttle};var o=p.options||{};['keepMac','startVms','cluster','quiesce','ejectMedia','disconnectSource','fixUp'].forEach(function(k){s[k]=!!o[k];});
+  function mpUseProfile(p){var s={syncMinutes:p.syncMinutes,concurrency:p.concurrency,copyRoot:p.copyRoot,vmFolder:p.vmFolder,testSwitch:p.testSwitch,throttle:p.throttle};var o=p.options||{};['keepMac','startVms','cluster','quiesce','ejectMedia','disconnectSource','fixUp','newIdentity'].forEach(function(k){s[k]=!!o[k];});
     var name=byId('mpName').value;mpFillForm({name:name,settings:s,vms:[]});byId('mpName').value=name;}
   function nwUseProfile(p){var o=p.options||{};nw.copyRoot=p.copyRoot||'';nw.vmFolder=p.vmFolder||'';nw.cluster=!!o.cluster;
-    var t=p.throttle||{};nw.opts=Object.assign({},nw.opts,{syncMinutes:p.syncMinutes,concurrency:p.concurrency,testSwitch:p.testSwitch||'',keepMac:!!o.keepMac,startVms:!!o.startVms,quiesce:!!o.quiesce,ejectMedia:!!o.ejectMedia,disconnectSource:!!o.disconnectSource,fixUp:!!o.fixUp,bizMbps:String(t.businessMbps||0),offMbps:String(t.limitMbps||0),bizStart:t.businessStart||0,bizEnd:t.businessEnd||0});
+    var t=p.throttle||{};nw.opts=Object.assign({},nw.opts,{syncMinutes:p.syncMinutes,concurrency:p.concurrency,testSwitch:p.testSwitch||'',keepMac:!!o.keepMac,startVms:!!o.startVms,quiesce:!!o.quiesce,ejectMedia:!!o.ejectMedia,disconnectSource:!!o.disconnectSource,fixUp:!!o.fixUp,keepIdentity:!o.newIdentity,bizMbps:String(t.businessMbps||0),offMbps:String(t.limitMbps||0),bizStart:t.businessStart||0,bizEnd:t.businessEnd||0});
     vmArr(p.networkMap).forEach(function(m){nw.net[m.source]={sw:m.targetName||'',vlan:m.targetVlan||''};});nw.profile=p.name;}
   function nwProfileCurrent(){var o=nw.opts,map=[];nwNetworks().forEach(function(n){var m=nwMap(n);if(m.sw!==null){map.push({source:n.name,sourceVlan:n.vlan||'',targetName:m.sw||'',targetVlan:m.vlan||''});}});
-    return profileFromSettings({copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,syncMinutes:o.syncMinutes,concurrency:o.concurrency,keepMac:o.keepMac,startVms:o.startVms,cluster:nw.cluster,quiesce:o.quiesce,ejectMedia:o.ejectMedia,disconnectSource:o.disconnectSource,fixUp:o.fixUp,throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd}},map);}
+    return profileFromSettings({copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,syncMinutes:o.syncMinutes,concurrency:o.concurrency,keepMac:o.keepMac,startVms:o.startVms,cluster:nw.cluster,quiesce:o.quiesce,ejectMedia:o.ejectMedia,disconnectSource:o.disconnectSource,fixUp:o.fixUp,newIdentity:!o.keepIdentity,throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd}},map);}
   function mpSettingsFromForm(){
-    var s={syncMinutes:Number(byId('mpSync').value),concurrency:Number(byId('mpConcurrency').value),copyRoot:trimText(byId('mpCopyRoot').value),vmFolder:trimText(byId('mpVMFolder').value),testSwitch:byId('mpTestSwitch').value,keepMac:byId('mpKeepMac').checked,startVms:byId('mpStartVMs').checked,cluster:byId('mpCluster').checked,quiesce:byId('mpQuiesce').checked,disconnectSource:byId('mpDisconnect').checked,keepSourceName:!byId('mpMarkSource').checked,ejectMedia:byId('mpEject').checked,fixUp:byId('mpFixUp').checked,
+    var s={syncMinutes:Number(byId('mpSync').value),concurrency:Number(byId('mpConcurrency').value),copyRoot:trimText(byId('mpCopyRoot').value),vmFolder:trimText(byId('mpVMFolder').value),testSwitch:byId('mpTestSwitch').value,keepMac:byId('mpKeepMac').checked,newIdentity:!byId('mpKeepIdentity').checked,startVms:byId('mpStartVMs').checked,cluster:byId('mpCluster').checked,quiesce:byId('mpQuiesce').checked,disconnectSource:byId('mpDisconnect').checked,keepSourceName:!byId('mpMarkSource').checked,ejectMedia:byId('mpEject').checked,fixUp:byId('mpFixUp').checked,
       throttle:{businessMbps:Number(trimText(byId('mpBizMbps').value)||0),limitMbps:Number(trimText(byId('mpOffMbps').value)||0),businessStart:Number(byId('mpBizStart').value),businessEnd:Number(byId('mpBizEnd').value)},
       waves:mpWaveLimitsFromForm()};
     if(byId('mpStartMode').value==='at'&&byId('mpStartAt').value){s.startAt=new Date(byId('mpStartAt').value).toISOString();}
@@ -11111,7 +11187,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function mpFillForm(p){
     var s=(p&&p.settings)||{};byId('mpName').value=p?p.name:'';
     byId('mpSync').value=String(s.syncMinutes||60);byId('mpConcurrency').value=String(s.concurrency||2);byId('mpCopyRoot').value=s.copyRoot||'';byId('mpVMFolder').value=s.vmFolder||'';byId('mpTestSwitch').value=s.testSwitch||'';
-    byId('mpKeepMac').checked=p?!!s.keepMac:true;byId('mpStartVMs').checked=p?!!s.startVms:true;byId('mpCluster').checked=!!s.cluster;byId('mpQuiesce').checked=!!s.quiesce;byId('mpDisconnect').checked=p?!!s.disconnectSource:true;byId('mpMarkSource').checked=!s.keepSourceName;byId('mpEject').checked=p?!!s.ejectMedia:true;byId('mpFixUp').checked=p?!!s.fixUp:true;var gaHost=byId('mpGaHost');gaHost.textContent='';vmGuestAutoPanel(gaHost,'mpGa');var ph=byId('mpProfileHost');ph.textContent='';if(!p||!p.id){ph.appendChild(profileBar('mpProfile',function(){return profileFromSettings(mpSettingsFromForm(),mpNetmapFromPlan());},mpUseProfile));}
+    byId('mpKeepMac').checked=p?!!s.keepMac:true;byId('mpKeepIdentity').checked=!s.newIdentity;byId('mpStartVMs').checked=p?!!s.startVms:true;byId('mpCluster').checked=!!s.cluster;byId('mpQuiesce').checked=!!s.quiesce;byId('mpDisconnect').checked=p?!!s.disconnectSource:true;byId('mpMarkSource').checked=!s.keepSourceName;byId('mpEject').checked=p?!!s.ejectMedia:true;byId('mpFixUp').checked=p?!!s.fixUp:true;var gaHost=byId('mpGaHost');gaHost.textContent='';vmGuestAutoPanel(gaHost,'mpGa');var ph=byId('mpProfileHost');ph.textContent='';if(!p||!p.id){ph.appendChild(profileBar('mpProfile',function(){return profileFromSettings(mpSettingsFromForm(),mpNetmapFromPlan());},mpUseProfile));}
     mpRenderWaveLimits(vmArr(s.waves));byId('mpWaveLimits').open=vmArr(s.waves).length>0;
     var g=pgSettings();byId('mpGlobalNote').textContent=g&&g.bandwidth&&(g.bandwidth.limitMbps||g.bandwidth.businessMbps)?'This computer\'s own limit also applies to every plan (Help > Settings): '+pgDescribe(g.bandwidth)+'. Copies use the lower of the two.':'This computer has no bandwidth limit of its own (Help > Settings); only the plan\'s limit applies.';
     var t=s.throttle||{};byId('mpBizMbps').value=String(t.businessMbps||0);byId('mpOffMbps').value=String(t.limitMbps||0);byId('mpBizStart').value=String(p?t.businessStart||0:8);byId('mpBizEnd').value=String(p?t.businessEnd||0:18);
