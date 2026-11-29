@@ -250,6 +250,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 		DisconnectSource bool `json:"disconnectSource"`
 		KeepSourceName   bool `json:"keepSourceName"`
 		NewIdentity      bool `json:"newIdentity"`
+		KeepTimeSync     bool `json:"keepTimeSync"`
 		FixUp            bool `json:"fixUp"`
 		EjectMedia       bool `json:"ejectMedia"`
 		// Path is "share" (write over the node's administrative share) or
@@ -373,7 +374,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 			localDisks[index] = strings.TrimRight(copyLocal, `\`) + `\` + vmReplicaFileName(vm.Name, index)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity, KeepTimeSync: input.KeepTimeSync}
 	draft, err := vmHyperVPlanFor(vm, networks, options)
 	if err != nil {
 		fail(http.StatusBadRequest, err.Error())
@@ -422,7 +423,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 				result.Host = node
 				identity := []string{}
 				if result.HyperV != nil {
-					identity = result.HyperV.IdentityNotes()
+					identity = result.HyperV.CreationNotes(result.HyperVID, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"))
 				}
 				result.Notes = append(identity, a.afterCutover(context.Background(), vm, result.HyperVID, node, input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect,
 					filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"), "", log)...)

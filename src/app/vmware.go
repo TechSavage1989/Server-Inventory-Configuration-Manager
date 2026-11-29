@@ -1537,6 +1537,8 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return a.vmware.runbookPath, false, true
 	case "hvbuildreport":
 		return a.hvBuild.report, false, true
+	case "hvbuildstoragereport":
+		return a.hvBuild.storageReport, false, true
 	case "hvbuildfolder":
 		return a.hvBuild.folder, true, true
 	case "replrunbook":

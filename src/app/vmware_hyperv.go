@@ -43,6 +43,12 @@ type vmHyperVPlan struct {
 	BIOSGUID        string   `json:"biosGuid,omitempty"`
 	BIOSSerial      string   `json:"biosSerial,omitempty"`
 	IdentityResults []string `json:"identityResults,omitempty"`
+	// TimeSyncOff turns Hyper-V's Time Synchronization integration service
+	// off for a domain controller (vmtimesync.go); TimeSyncWhy says how it
+	// was recognised and TimeSyncResults are the script's reports.
+	TimeSyncOff     bool     `json:"timeSyncOff,omitempty"`
+	TimeSyncWhy     string   `json:"timeSyncWhy,omitempty"`
+	TimeSyncResults []string `json:"timeSyncResults,omitempty"`
 	Warnings        []string `json:"warnings"`
 	// Remote writes the script's reports as pipeline output, so they come
 	// back through PowerShell remoting (Invoke-Command) to the admin
@@ -67,6 +73,9 @@ type vmHyperVOptions struct {
 	// number, so RMM, monitoring and remote access agents see the same
 	// machine. Only for a production VM made at cutover, never a test VM.
 	KeepIdentity bool
+	// KeepTimeSync leaves Hyper-V's Time Synchronization service on even
+	// for a domain controller.
+	KeepTimeSync bool
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -158,6 +167,9 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 			adapter.MAC = strings.ToUpper(strings.NewReplacer(":", "", "-", "").Replace(nic.MAC))
 		}
 		plan.Adapters = append(plan.Adapters, adapter)
+	}
+	if dc, why := rbDomainController(vm); dc && !options.KeepTimeSync {
+		plan.TimeSyncOff, plan.TimeSyncWhy = true, why
 	}
 	if options.KeepIdentity {
 		plan.BIOSGUID = vmBIOSGUIDText(vm.BIOSUUID)
@@ -306,6 +318,7 @@ func (p *vmHyperVPlan) Script() string {
 		report, final = "Write-Output (%s)", "Write-Output $vm.Id.ToString()"
 	}
 	s.WriteString(p.identityScript(report))
+	s.WriteString(p.timeSyncScript(report))
 	if p.ClusterRole {
 		line("try { Import-Module FailoverClusters; Add-ClusterVirtualMachineRole -VMName $name -ErrorAction Stop | Out-Null; "+report+" } catch { "+report+" }", "'"+vmClusterRoleAdded+"'", "'"+vmClusterRoleFailed+" ' + $_.Exception.Message")
 	}
