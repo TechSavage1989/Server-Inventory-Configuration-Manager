@@ -213,7 +213,7 @@ func hvBuildStorageVariants(t *testing.T) map[string]hvBuildPlan {
 		}
 		return plan
 	}
-	plans := map[string]hvBuildPlan{"new": hvBuildTestPlan(t), "field": hvBuildFieldPlan(t)}
+	plans := map[string]hvBuildPlan{"new": hvBuildTestPlan(t), "field": hvBuildFieldPlan(t), "physical": hvBuildPhysicalLMPlan(t)}
 	join := hvBuildFieldPlan(t)
 	join.Nodes = append([]hvBuildNode(nil), join.Nodes[:1]...)
 	join.Nodes[0].Initiator = "iqn.2000-01.com.example:node1"

@@ -330,6 +330,42 @@ func hvBuildFieldPlan(t *testing.T) hvBuildPlan {
 	return plan
 }
 
+// hvBuildPhysicalLMPlan is the field plan with live migration on a physical
+// adapter of its own on each node.
+func hvBuildPhysicalLMPlan(t *testing.T) hvBuildPlan {
+	t.Helper()
+	plan := hvBuildFieldPlan(t)
+	plan.HostNICs = append(plan.HostNICs, hvBuildHostNIC{Name: "LM-Physical", Role: "livemigration"})
+	for index := range plan.Nodes {
+		plan.Nodes[index].HostAdapters = map[string]string{"LM-Physical": "SLOT 4 Port 1"}
+		plan.Nodes[index].HostIPs["LM-Physical"] = "192.0.2." + strconv.Itoa(121+index) + "/25"
+	}
+	plan, err := hvBuildCheckPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plan
+}
+
+func TestHVBuildPhysicalHostAdapterOnlyGetsItsAddress(t *testing.T) {
+	plan := hvBuildPhysicalLMPlan(t)
+	script, err := hvBuildScript(plan, "network", "HV1.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Resolve-AdapterName 'SLOT 4 Port 1'", "'192.0.2.121' + ' / 255.255.255.128 (/25)", "for ' + 'LM-Physical'"} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("the network script lacks %q", want)
+		}
+	}
+	bad := plan
+	bad.HostNICs = append([]hvBuildHostNIC{}, plan.HostNICs...)
+	bad.HostNICs[len(bad.HostNICs)-1].VLAN = "30"
+	if _, err := hvBuildCheckPlan(bad); err == nil || !strings.Contains(err.Error(), "takes no VLAN") {
+		t.Fatalf("a VLAN on a physical host adapter must be refused: %v", err)
+	}
+}
+
 func hvBuildCount(text, part string) int { return strings.Count(text, part) }
 
 func TestHVBuildLeavesTheMPIOPolicyUnlessThePlanSetsIt(t *testing.T) {

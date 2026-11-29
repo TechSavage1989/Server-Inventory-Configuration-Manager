@@ -155,6 +155,7 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 		return plan, errors.New("a Hyper-V host needs at least one virtual switch")
 	}
 	nicNames := map[string]bool{}
+	physicalNICs := map[string]bool{}
 	for index := range plan.HostNICs {
 		nic := &plan.HostNICs[index]
 		nic.Name = strings.TrimSpace(nic.Name)
@@ -165,7 +166,13 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			return plan, fmt.Errorf("the name %s is used twice; each switch and host adapter needs its own name", nic.Name)
 		}
 		nicNames[strings.ToLower(nic.Name)] = true
-		if !switchNames[strings.ToLower(nic.Switch)] {
+		nic.Switch = strings.TrimSpace(nic.Switch)
+		if nic.Switch == "" {
+			physicalNICs[strings.ToLower(nic.Name)] = true
+			if strings.TrimSpace(nic.VLAN) != "" {
+				return plan, fmt.Errorf("host adapter %s is a physical adapter, so it takes no VLAN here: set the VLAN on its switch port", nic.Name)
+			}
+		} else if !switchNames[strings.ToLower(nic.Switch)] {
 			return plan, fmt.Errorf("host adapter %s is on a switch the plan does not have", nic.Name)
 		}
 		if nic.Role != "livemigration" && nic.Role != "cluster" && nic.Role != "storage" {
@@ -214,6 +221,25 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			clean[name] = list
 		}
 		node.Switches = clean
+		hostAdapters := map[string]string{}
+		for name, adapter := range node.HostAdapters {
+			adapter = strings.TrimSpace(adapter)
+			if !physicalNICs[strings.ToLower(name)] || adapter == "" {
+				continue
+			}
+			if !hvBuildAdapterPattern.MatchString(adapter) {
+				return plan, fmt.Errorf("adapter name %q on %s is not valid", adapter, hvBuildNodeLabel(*node, index))
+			}
+			if owner, ok := used[strings.ToLower(adapter)]; ok {
+				return plan, fmt.Errorf("adapter %s on %s is chosen for both %s and %s", adapter, hvBuildNodeLabel(*node, index), owner, name)
+			}
+			used[strings.ToLower(adapter)] = name
+			hostAdapters[name] = adapter
+		}
+		node.HostAdapters = nil
+		if len(hostAdapters) > 0 {
+			node.HostAdapters = hostAdapters
+		}
 		ips := map[string]string{}
 		for name, value := range node.HostIPs {
 			if !nicNames[strings.ToLower(name)] || strings.TrimSpace(value) == "" {
@@ -580,6 +606,9 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 				}
 			}
 			for _, nic := range plan.HostNICs {
+				if networkMissing == "" && nic.Switch == "" && node.HostAdapters[nic.Name] == "" {
+					networkMissing = fmt.Sprintf("Choose %s's physical adapter for %s.", hvBuildNodeLabel(node, index), nic.Name)
+				}
 				if networkMissing == "" && node.HostIPs[nic.Name] == "" {
 					networkMissing = fmt.Sprintf("Type %s's address on %s.", hvBuildNodeLabel(node, index), nic.Name)
 				}
@@ -1083,6 +1112,22 @@ foreach ($ref in %s) {
 		address, prefix := ip, "24"
 		if slash := strings.Index(ip, "/"); slash > 0 {
 			address, prefix = ip[:slash], ip[slash+1:]
+		}
+		if nic.Switch == "" {
+			// A physical adapter of its own: only its address is set.
+			wanted, mac := hvBuildAdapterRef(node, node.HostAdapters[nic.Name])
+			fmt.Fprintf(&s, `
+$adapterName = Resolve-AdapterName %[1]s %[5]s
+$adapter = Get-NetAdapter -Name $adapterName -Physical -ErrorAction SilentlyContinue
+if (-not $adapter) { Block ('There is no physical adapter named ' + %[1]s + ' for ' + %[6]s + '.') }
+else {
+    $binding = Get-NetAdapterBinding -Name $adapterName -ComponentID vms_pp -ErrorAction SilentlyContinue
+    if ($binding -and $binding.Enabled) { Block ($adapterName + ' belongs to a virtual switch; ' + %[6]s + ' needs an adapter of its own.') }
+    elseif (-not (Test-HasAddress $adapterName %[2]s)) { Plan-Change ('Give ' + $adapterName + ' the address ' + %[2]s + ' / %[4]s (/%[3]s) for ' + %[6]s + ' (' + %[7]s + '), not registered in DNS') { param($x) Set-StaticAddress $x } @{ alias = $adapterName; ip = %[2]s; prefix = %[3]s } }
+    if ([string]$adapter.Status -ne 'Up') { Note ($adapterName + ' has no link (' + [string]$adapter.Status + '); check its cable and switch port.') }
+}
+`, vmPSQuote(wanted), vmPSQuote(address), prefix, hvBuildMaskOf(prefix), vmPSQuote(mac), vmPSQuote(nic.Name), vmPSQuote(hvBuildRoleNames()[nic.Role]))
+			continue
 		}
 		jumbo := false
 		for _, sw := range plan.Switches {

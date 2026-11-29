@@ -150,6 +150,23 @@ $readTemplate = {
     $result.addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and [string]$_.IPAddress -ne '127.0.0.1' } | ForEach-Object { [string]$_.IPAddress })
     $byDescription = @{}
     foreach ($adapter in $physical) { $byDescription[[string]$adapter.InterfaceDescription] = $adapter }
+    # Physical adapters that carry an address themselves (read only): live
+    # migration and cluster traffic often use one instead of a host adapter
+    # on a virtual switch.
+    $result.physicalNics = @()
+    try {
+        $own = New-Object System.Collections.ArrayList
+        foreach ($adapter in $physical) {
+            $ips = @(Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' } | ForEach-Object { [string]$_.IPAddress + '/' + [string]$_.PrefixLength })
+            if ($ips.Count -eq 0) { continue }
+            $bound = $false
+            $binding = Get-NetAdapterBinding -Name $adapter.Name -ComponentID vms_pp -ErrorAction SilentlyContinue
+            if ($binding -and $binding.Enabled) { $bound = $true }
+            $gateway = [bool](Get-NetRoute -InterfaceIndex $adapter.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
+            [void]$own.Add(@{ name = [string]$adapter.Name; ips = $ips; speedMb = [int]([uint64]$adapter.Speed / 1000000); gateway = $gateway; switch = $bound })
+        }
+        $result.physicalNics = @($own)
+    } catch { [void]$warnings.Add('Physical adapter addresses: ' + $_.Exception.Message) }
     $jumboOf = { param($name) $p = Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue; if ($p) { return [int]([string]$p.RegistryValue) } ; return 0 }
     if (Get-Command -Module Hyper-V -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
         $result.hyperV = $true
@@ -260,6 +277,8 @@ $readCluster = {
     } catch { }
     $type = Get-ClusterResourceType -Cluster $Name -Name 'Virtual Machine' -ErrorAction SilentlyContinue
     if ($type) { $result.migrationExclude = @(([string]($type | Get-ClusterParameter -Name MigrationExcludeNetworks).Value).Split(';') | Where-Object { $_ }) }
+    $result.migrationOrder = @()
+    if ($type) { try { $result.migrationOrder = @(([string]($type | Get-ClusterParameter -Name MigrationNetworkOrder -ErrorAction Stop).Value).Split(';') | Where-Object { $_ }) } catch { } }
     $result.networks = @(Get-ClusterNetwork -Cluster $Name | ForEach-Object { @{ id = [string]$_.Id; name = [string]$_.Name; address = [string]$_.Address; mask = [string]$_.AddressMask; role = [int]$_.Role; migration = (@($result.migrationExclude) -notcontains [string]$_.Id) } })
     $result.csvs = @(Get-ClusterSharedVolume -Cluster $Name -ErrorAction SilentlyContinue | ForEach-Object {
         $info = @($_.SharedVolumeInfo)[0]

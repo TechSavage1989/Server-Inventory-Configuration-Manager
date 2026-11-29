@@ -1716,6 +1716,26 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#hbLoadBalance').selectOption('');assert((await f.page.locator('#hbLoadBalanceWhy').textContent()).includes('Left alone, Windows picks a policy for each disk'));
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
+ await check('Build Hyper-V hosts: a cluster with live migration on a physical adapter drafts that adapter and its address for the joining node',async()=>{const f=await fixture(browser);
+  const plan=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));plan.hostNics=[{name:'LiveMigration',switch:'',vlan:'',role:'livemigration'}];plan.existing.hostIps={LiveMigration:'10.0.111.11/23'};plan.existing.adapters.push({name:'LM-1',role:'host:LiveMigration',speedMb:25000,ip:'10.0.111.11/23'});
+  const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'SLOT 4 Port 1',status:'Up',mac:'00-15-5D-00-04-01',speedBits:25000000000,ips:['10.0.110.200/23']});hvBuildJoinOverride=plan;try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-hostad="LiveMigration"] select'));
+  const pick=f.page.locator('[data-hb-hostad="LiveMigration"] select');
+  assert.equal(await pick.isDisabled(),true,'an unread node offers no adapters yet');assert((await pick.locator('option').first().textContent()).includes('Read nodes first'));
+  await f.page.locator('#hbRead').click();Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.facts={nodes:{'HV2.example.com':facts}};hb.serial++;
+  await f.page.waitForFunction(()=>{const s=document.querySelector('[data-hb-hostad="LiveMigration"] select');return s&&s.value==='SLOT 4 Port 1';});
+  const options=await f.page.locator('[data-hb-hostad="LiveMigration"] select option').allTextContents();
+  assert(!options.some(o=>o.startsWith('SLOT 1 Port 1'))&&!options.some(o=>o.startsWith('SLOT 3 Port 1')),'ports of the switch and of iSCSI are not offered: '+options.join(' | '));
+  assert.equal(await f.page.locator('#hbAdapterNames [data-hb-adname="00-15-5D-00-04-01"]').inputValue(),'LM-1','the port takes the existing node\'s adapter name');
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  const saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan,node=saved.nodes[0];
+  assert.equal(saved.hostNics[0].switch,'');assert.equal(node.hostAdapters.LiveMigration,'SLOT 4 Port 1');
+  assert(/^10\.0\.11[01]\.\d+\/23$/.test(node.hostIps.LiveMigration)&&node.hostIps.LiveMigration!=='10.0.111.11/23',node.hostIps.LiveMigration+' is a free address in the existing live migration subnet');
+ }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: host settings start at recommended values with reasons, reach hosts already running Hyper-V, and Check every step changes nothing',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   await f.page.locator('#hbBlank').click();await f.page.locator('#hbEnhancedSession').waitFor();

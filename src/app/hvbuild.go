@@ -50,6 +50,9 @@ type hvBuildNode struct {
 	// HostIPs maps each host network adapter (LiveMigration, Cluster...) to
 	// this node's address on it.
 	HostIPs map[string]string `json:"hostIps"`
+	// HostAdapters maps each host network adapter that has no switch to
+	// this node's physical adapter for it.
+	HostAdapters map[string]string `json:"hostAdapters,omitempty"`
 	// Storage lists the physical adapters dedicated to iSCSI on this node.
 	Storage []hvBuildNodeNIC `json:"storage"`
 	// SourceNICs lists, per switch, the physical adapters the same server
@@ -124,8 +127,11 @@ type hvBuildSwitch struct {
 	Existing bool `json:"existing,omitempty"`
 }
 
-// hvBuildHostNIC is a host network adapter on a switch for one kind of
-// traffic, with an address per node.
+// hvBuildHostNIC is a host network adapter for one kind of traffic, with an
+// address per node. With a Switch it is a host adapter (vEthernet) on that
+// switch; with no Switch it is a physical adapter of its own on each node
+// (hvBuildNode.HostAdapters), which is how many clusters carry live
+// migration.
 type hvBuildHostNIC struct {
 	Name   string `json:"name"`
 	Switch string `json:"switch"`
