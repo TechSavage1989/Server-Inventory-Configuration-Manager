@@ -119,6 +119,40 @@ on('/api/vmware/reset',function(){if(V.running){return bad('Wait for the running
 on('/api/vmware/cancel',function(){V.cancelRequested=true;return J(202,{ok:true});});
 on('/api/vmware/remember',function(q){var r=VM.remember;if(q.method==='POST'){if(typeof q.data.enabled==='boolean'){r.enabled=q.data.enabled;if(!r.enabled){r.entries=[];}}if(q.data.forget){r.entries=r.entries.filter(function(e){return e.server!==q.data.forget;});}}return ok({remember:r});});
 
+/* ---------- Live Hyper-V utilization (rule 92): synthetic, moving ---------- */
+var perf={host:'',hist:{},times:[],account:'',walk:{}};
+function wander(k,lo,hi,step){var v=perf.walk[k];if(v===undefined){v=lo+(hi-lo)*Math.random();}v+=(Math.random()-0.5)*step;v=Math.max(lo,Math.min(hi,v));perf.walk[k]=v;return v;}
+function perfView(){
+ var inv=VM.inventory,at=Math.floor(now()/10000)*10000;
+ if(perf.host!==inv.server||!perf.times.length){perf.host='';for(var i=30;i>0;i--){perfSample(at-i*10000);}}
+ return perfSample(at);
+}
+function perfSample(atMs){
+ var inv=VM.inventory,host=inv.server,short=function(n){return String(n).split('.')[0].toUpperCase();};
+ if(perf.host!==host){perf={host:host,hist:{},times:[],account:perf.account,walk:{}};}
+ var hosts=inv.hosts.map(function(h){var n=short(h.name),mem=h.memoryBytes||GB(384);return {name:n,state:'up',error:'',model:h.model||'',osName:'Microsoft Windows Server 2025 Datacenter',logicalProcessors:(h.sockets||2)*24,cpuSource:'hypervisor',
+  cpuPercent:wander(n+'c',8,70,9),memoryTotal:mem,memoryFree:mem*(1-wander(n+'m',35,60,2)/100),netRxBps:wander(n+'r',2e6,60e6,8e6),netTxBps:wander(n+'t',1e6,30e6,4e6),netLinkBps:2*25e9,diskReadBps:wander(n+'dr',1e6,90e6,1e7),diskWriteBps:wander(n+'dw',1e6,40e6,6e6),vmsRunning:0,vmsTotal:0};});
+ var vms=inv.vms.filter(function(v){return !v.template;}).map(function(v){var on=v.powerState==='poweredOn',h=short(v.host||hosts[0].name),hh=hosts.filter(function(x){return x.name===h;})[0]||hosts[0];hh.vmsTotal++;if(on){hh.vmsRunning++;}
+  return {id:String(v.id).toUpperCase(),name:v.name,host:hh.name,state:on?'running':'off',vcpus:v.cpus||2,cpuPercent:on?wander(v.id+'c',1,85,12):0,memoryMB:on?(v.memoryMb||4096):0,memoryAvailablePercent:on?wander(v.id+'m',15,70,3):0,uptimeSeconds:on?86400*3+Math.round(now()/1000)%86400:0,heartbeat:on?'ok':''};});
+ var t={processors:0,hostsUp:hosts.length,hosts:hosts.length,vmsRunning:0,vms:vms.length,vcpusRunning:0,memoryUsed:0,memoryTotal:0,netBps:0,netRxBps:0,netTxBps:0,netLinkBps:0,diskReadBps:0,diskWriteBps:0},cpuW=0;
+ hosts.forEach(function(h){t.processors+=h.logicalProcessors;cpuW+=h.cpuPercent*h.logicalProcessors;t.memoryTotal+=h.memoryTotal;t.memoryUsed+=h.memoryTotal-h.memoryFree;t.netRxBps+=h.netRxBps;t.netTxBps+=h.netTxBps;t.netLinkBps+=h.netLinkBps;t.diskReadBps+=h.diskReadBps;t.diskWriteBps+=h.diskWriteBps;});
+ t.cpuPercent=t.processors?cpuW/t.processors:0;t.netBps=t.netRxBps+t.netTxBps;vms.forEach(function(v){if(v.state==='running'){t.vmsRunning++;t.vcpusRunning+=v.vcpus;}});
+ var vols=(inv.datastores||[]).map(function(d){return {path:'C:\\ClusterStorage\\'+d.name,label:d.name,fileSystem:'CSVFS',capacity:d.capacityBytes,free:d.freeBytes,csv:true,host:hosts[0].name};});
+ t.storageCapacity=0;t.storageFree=0;vols.forEach(function(x){t.storageCapacity+=x.capacity;t.storageFree+=x.free;});t.storageKind='csv';
+ var at=new Date(atMs);
+ if(!perf.times.length||perf.times[perf.times.length-1]!==at.getTime()){perf.times.push(at.getTime());var add=function(k,v){(perf.hist[k]=perf.hist[k]||[]).push(v);};
+  add('total:cpu',t.cpuPercent);add('total:mem',t.memoryUsed*100/t.memoryTotal);add('total:net',t.netBps);add('total:disk',t.diskReadBps+t.diskWriteBps);
+  hosts.forEach(function(h){var k='host:'+h.name+':';add(k+'cpu',h.cpuPercent);add(k+'mem',(h.memoryTotal-h.memoryFree)*100/h.memoryTotal);add(k+'net',h.netRxBps+h.netTxBps);add(k+'disk',h.diskReadBps+h.diskWriteBps);});
+  vms.forEach(function(v){if(v.state==='running'){add('vm:'+v.id+':cpu',v.cpuPercent);add('vm:'+v.id+':mem',v.memoryMB);}});
+  if(perf.times.length>90){perf.times.shift();Object.keys(perf.hist).forEach(function(k){perf.hist[k]=perf.hist[k].slice(-90);});}}
+ return {ok:true,host:host,status:'live',error:'',account:perf.account,cluster:(inv.clusters[0]||{}).name||'',interval:10,at:at.toISOString(),warming:perf.times.length<2,totals:t,hosts:hosts,vms:vms,volumes:vols,times:perf.times,history:perf.hist,warnings:[]};
+}
+on('/api/hvperf',function(q){
+ if(q.method==='POST'){perf.account=q.data.user||'';return ok();}
+ if(!VM.inventory||VM.inventory.serverType!=='Hyper-V host'){return ok({host:'',status:'starting'});}
+ return ok(perfView());
+});
+
 /* ---------- Plan and runbook ---------- */
 on('/api/vmware/plan',function(q){
  var d=q.data;if(!d.plan){return bad('The plan is missing.');}

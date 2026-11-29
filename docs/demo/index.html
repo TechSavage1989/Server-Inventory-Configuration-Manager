@@ -601,6 +601,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-inv-twisty.leaf:before{display:none}.vm-inv-twisty:hover{background:#d3deee}
 .vm-inv-item[aria-expanded=true]>.vm-inv-row>.vm-inv-twisty:before{transform:rotate(90deg)}
 .vm-inv-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hvu-status{min-height:calc(18*var(--fz));margin-bottom:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}.hvu-status.error{color:#a12a1f}
+.hvu-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:calc(10*var(--sp));margin-bottom:calc(12*var(--sp))}
+.hvu-tile{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px solid #d5dde8;border-radius:10px;background:#fff;color:#273449;font:inherit;text-align:left;cursor:pointer}
+.hvu-tile:hover:not(:disabled){border-color:#7aa0cf;background:#f7faff}.hvu-tile:disabled{cursor:default;color:#273449}.hvu-wait .hvu-tile{opacity:.7}
+.hvu-tile-label{font-size:max(10.5px,calc(12*var(--fz)));color:#5d6d82}.hvu-tile-value{font-size:max(14px,calc(22*var(--fz)));line-height:1.2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvu-tile-sub{font-size:max(10.5px,calc(11*var(--fz)));color:#6b7c91;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvu-spark{display:block;width:100%;height:28px;margin-top:calc(6*var(--sp))}.hvu-meter .hvu-spark{display:inline-block;width:72px;height:20px;margin:0 0 0 8px;vertical-align:middle}
+.hvu-spark-line{fill:none;stroke:#2f6fb7;stroke-width:1.6;vector-effect:non-scaling-stroke}.hvu-spark-none{fill:none;stroke:#c9d3df;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.hvu-meter{display:flex;align-items:center;gap:8px;white-space:nowrap}.hvu-two{display:flex;flex-direction:column}.hvu-bar{display:inline-block;width:70px;flex:0 0 70px;margin-top:0}.hvu-meter-text{min-width:3.2em}
+.hvu-table td.hvu-num,.hvu-table td:first-child{white-space:nowrap}.hvu-sort{font-weight:600}.hvu-warn{margin-bottom:calc(6*var(--sp))}
+.hvu-account{margin-top:calc(12*var(--sp))}.hvu-account summary{cursor:pointer;color:#516178}.hvu-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:calc(6*var(--sp))}.hvu-fields input{width:200px}.hvu-why{min-height:calc(16*var(--fz));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}
 .vm-inv-conn{margin-top:calc(6*var(--sp));padding-top:calc(4*var(--sp));border-top:1px solid #e3e9f0}
 .vm-inv-count{margin-left:auto;padding-left:calc(6*var(--sp));font-size:max(10.5px,calc(11*var(--fz)));font-weight:400;color:#6b7c91}
 .vm-inv-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-left:calc(6*var(--sp));background:#94a3b8}.vm-inv-count+.vm-inv-dot{margin-left:calc(4*var(--sp))}.vm-inv-label+.vm-inv-dot{margin-left:auto}
@@ -6154,8 +6165,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(!plan){return r;}
     var hyperV=!!(v.summary&&v.summary.serverType==='Hyper-V host'),cur=vmHostKey(v.server||'');
     var typed=vmHostKey(byId('vmServer').value),hvTyped=vmHostKey(byId('vmHvHost').value)||vmHostKey(vmComputer()||'');
-    r.keep=true;r.vc=hyperV||!typed||typed!==cur;r.hv=!hyperV||hvTyped!==cur;r.tone='info';
-    r.why={text:vmPlanCopyText(plan)+' and uses the session open here. You can still read '+(v.server||'the same server')+' again to refresh it, browse everything below, write reports and use This server. Reading another vCenter or Hyper-V host, opening a saved inventory and Forget would replace that session, so they are available again when this copy round ends.',label:'Open Migration plans',open:function(){showTool('plans');}};
+    // Only a read that replaces the connection of its own kind waits (rule
+    // 91): a Hyper-V host can be read beside the vCenter a plan copies with.
+    var kinds={};vmArr(v.connections).forEach(function(c){kinds[c.kind]=vmHostKey(c.server||'');});
+    if(!v.connections){kinds[hyperV?'hyperv':'vsphere']=cur;}
+    r.keep=true;r.vc=!!kinds.vsphere&&(!typed||typed!==kinds.vsphere);r.hv=!!kinds.hyperv&&hvTyped!==kinds.hyperv;r.tone='info';
+    var srv=vmArr(plan.servers)[0]||v.server;
+    r.why={text:vmPlanCopyText(plan)+' and uses the session to '+(srv||'that server')+'. You can still read '+(srv||'the same server')+' again to refresh it, browse everything below, write reports and use This server. Reading another vCenter or ESXi host, opening a saved inventory and Forget would replace that session, so they are available again when this copy round ends. A Hyper-V host can be read beside it.',label:'Open Migration plans',open:function(){showTool('plans');}};
     return r;
   }
   // Once an inventory is open, the read sections fold into one line so the
@@ -6662,6 +6678,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var scope=vmScope(ref,data);
     if(ref.kind==='vm'){
       add('summary','Summary',function(b){renderVmSummaryTab(b,data);});
+      if(vmIsHyperV()){add('utilization','Utilization',function(b){renderHvUtilization(b,ref,data);});}
       add('readiness','Readiness',function(b){renderVmReadinessTab(b,data);});
       add('configure','Configure',function(b){renderVmConfigureTab(b,data);});
       add('datastores',w.datastores,function(b){renderVmStorageTab(b,data);},vmArr(data.disks).length);
@@ -6676,6 +6693,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       return tabs;
     }
     add('summary','Summary',function(b){vmSummaryFor(b,ref,data,scope);});
+    if(vmIsHyperV()&&(ref.kind==='root'||ref.kind==='cluster'||ref.kind==='host'||ref.kind==='datacenter')){add('utilization','Utilization',function(b){renderHvUtilization(b,ref,data);});}
     if(ref.kind==='host'&&!vmIsHyperV()){
       add('monitor','Monitor',function(b){renderVmHostMonitor(b,data);});
       add('configure','Configure',function(b){vmHostConfigure(b,data);});
@@ -6770,6 +6788,159 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     parent.appendChild(b);return b;
   }
   function vmStats(parent){var s=el('div','vm-stats');parent.appendChild(s);return s;}
+  // Live utilization of a Hyper-V host or cluster (rule 92): the backend
+  // keeps one read-only CIM watch running while this tab asks every few
+  // seconds; nothing is changed on any host. The panel is built once and
+  // kept, so a redraw of the page never loses what was typed or sorted.
+  var hvu={panel:null,status:null,data:null,account:null,sign:null,view:null,viewHost:'',scope:{kind:'root'},timer:0,busy:false,sort:'cpu',dir:-1,allVMs:false,posting:false};
+  var hvuEvery=5000;
+  function hvuShort(n){return String(n||'').split('.')[0].toUpperCase();}
+  function hvuPct(n){return Math.max(0,Math.min(100,Math.round(Number(n)||0)));}
+  function hvuBits(bytesPerSec){var n=(Number(bytesPerSec)||0)*8,u=['bps','Kbps','Mbps','Gbps','Tbps'],i=0;while(n>=1000&&i<u.length-1){n/=1000;i++;}return (i===0?Math.round(n):n>=100?n.toFixed(0):n.toFixed(1))+' '+u[i];}
+  function hvuRate(bytesPerSec){return formatBytesShort(Math.round(Number(bytesPerSec)||0))+'/s';}
+  function hvuUptime(s){s=Number(s)||0;if(s<=0){return '';}var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+' d '+h+' h':h?h+' h '+m+' min':m+' min';}
+  function hvuClock(t){if(!t){return '';}var d=new Date(t);if(isNaN(d.getTime())||d.getFullYear()<2000){return '';}return d.toLocaleTimeString();}
+  function hvuInvHost(name){var s=hvuShort(name),hit=null;vmArr(vmInventory&&vmInventory.hosts).forEach(function(h){if(!hit&&hvuShort(h.name)===s){hit=h;}});return hit;}
+  function hvuInvVM(v){var id=String(v.id||'').toUpperCase(),byName=null,hit=null;vmArr(vmInventory&&vmInventory.vms).forEach(function(x){if(!hit&&id&&String(x.id||'').toUpperCase()===id){hit=x;}if(!byName&&x.name===v.name){byName=x;}});return hit||byName;}
+  function hvuHostCell(name){var h=hvuInvHost(name);return h?vmHostLink(h.datacenter,h.name):document.createTextNode(name);}
+  function hvuVMCell(v){var x=hvuInvVM(v);return x?vmVmLink(x):document.createTextNode(v.name||v.id);}
+  // A sparkline of one series; -1 is a missing reading and breaks the line.
+  function hvuSpark(series,max,label){
+    var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),w=120,h=28;svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('class','hvu-spark');svg.setAttribute('role','img');
+    var pts=vmArr(series),top=max||0;if(!top){pts.forEach(function(p){if(p>top){top=p;}});}if(!top){top=1;}
+    var n=Math.max(pts.length,2),path='',pen=false,last=-1;
+    pts.forEach(function(p,i){if(p<0){pen=false;return;}var x=(i*(w-2)/(n-1)+1).toFixed(1),y=(h-2-Math.min(p,top)*(h-4)/top).toFixed(1);path+=(pen?'L':'M')+x+' '+y;pen=true;last=p;});
+    var line=document.createElementNS(ns,'path');line.setAttribute('d',path||'M1 '+(h-2)+'L'+(w-1)+' '+(h-2));line.setAttribute('class',path?'hvu-spark-line':'hvu-spark-none');svg.appendChild(line);
+    svg.setAttribute('aria-label',(label||'History')+(path?', last '+formatCount(pts.length)+' readings':', no readings yet'));return svg;
+  }
+  function hvuBar(percent){var p=hvuPct(percent),bar=el('span','vm-bar-meter hvu-bar'+(p>=90?' full':p>=75?' warn':'')),fill=el('span','');fill.style.width=p+'%';bar.appendChild(fill);return bar;}
+  function hvuTile(parent,o){
+    var b=el('button','hvu-tile');b.type='button';b.setAttribute('data-hvu-tile',o.id);b.title=o.title||'';
+    b.appendChild(el('span','hvu-tile-label',o.label));b.appendChild(el('strong','hvu-tile-value',o.value));b.appendChild(el('span','hvu-tile-sub',o.sub||' '));
+    if(o.series){b.appendChild(hvuSpark(o.series,o.max,o.label));}else{b.appendChild(el('span','hvu-spark hvu-spark-empty'));}
+    if(o.go){b.addEventListener('click',o.go);}else{b.disabled=true;}parent.appendChild(b);return b;
+  }
+  // Scrolls to a table of this page and sorts it when asked.
+  function hvuGo(id,sort){return function(){if(sort){hvu.sort=sort;hvu.dir=-1;hvuDraw();}var t=byId(id);if(t){t.scrollIntoView({block:'start'});var f=t.querySelector('button,a');if(f){f.focus();}}};}
+  function hvuScopeHosts(v){var s=hvu.scope;if(s.kind==='host'){var want=hvuShort(s.name);return vmArr(v.hosts).filter(function(h){return hvuShort(h.name)===want;});}return vmArr(v.hosts);}
+  function hvuScopeVMs(v,hosts){var names={};hosts.forEach(function(h){names[hvuShort(h.name)]=true;});return vmArr(v.vms).filter(function(x){return names[hvuShort(x.host)];});}
+  function hvuScopeVolumes(v,hosts){var s=hvu.scope;if(s.kind!=='host'){return vmArr(v.volumes);}var want=hvuShort(s.name);return vmArr(v.volumes).filter(function(x){return x.csv||hvuShort(x.host)===want;});}
+  function renderHvUtilization(box,ref,data){
+    if(!hvu.panel){hvuBuild();}
+    var name=ref.kind==='host'?(data.host&&data.host.name):ref.kind==='vm'?data.name:'';
+    hvu.scope={kind:ref.kind==='vm'||ref.kind==='host'?ref.kind:'all',name:name,id:ref.kind==='vm'?String(data.id||'').toUpperCase():''};
+    box.appendChild(hvu.panel);hvu.allVMs=false;hvuDraw();hvuStart();
+  }
+  function hvuBuild(){
+    var p=el('div','hvu');p.id='hvuPanel';hvu.status=el('div','hvu-status');hvu.status.id='hvuStatus';hvu.status.setAttribute('aria-live','polite');hvu.data=el('div','hvu-data');hvu.data.id='hvuData';
+    var acct=document.createElement('details');acct.className='hvu-account';acct.id='hvuAccount';keepOpen(acct,'hvuAccount');var sum=document.createElement('summary');sum.textContent='Read as';acct.appendChild(sum);
+    var fields=el('div','hvu-fields'),user=document.createElement('input'),pass=document.createElement('input'),use=el('button','secondary-button','Use this account'),why=el('div','hvu-why');
+    user.type='text';user.id='hvuUser';user.placeholder='DOMAIN\\user';user.autocomplete='off';user.setAttribute('aria-label','User name');pass.type='password';pass.id='hvuPassword';pass.placeholder='Password';pass.autocomplete='off';pass.setAttribute('aria-label','Password');use.type='button';use.id='hvuUseAccount';why.id='hvuAccountWhy';
+    fields.appendChild(user);fields.appendChild(pass);fields.appendChild(use);
+    hvu.sign=signInChoice({key:'hvperf',idPrefix:'hvu',label:'Read utilization as',held:function(){return !!(hvu.view&&hvu.view.account);},fields:[fields],clear:function(){user.value='';pass.value='';},focus:function(){return user;},onCurrent:function(){hvuAccount('','');}});
+    acct.appendChild(hvu.sign.el);acct.appendChild(fields);acct.appendChild(why);
+    function go(){var u=trimText(user.value),pw=pass.value;if(!u||!pw){why.textContent='Type the user name and password, or choose your current sign-in.';return;}pass.value='';hvuAccount(u,pw);}
+    use.addEventListener('click',go);pass.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});
+    p.appendChild(hvu.status);p.appendChild(hvu.data);p.appendChild(acct);hvu.panel=p;hvu.account=acct;
+  }
+  function hvuAccount(user,password){
+    var host=vmInventory&&vmInventory.server,why=byId('hvuAccountWhy');if(!host||hvu.posting){return;}hvu.posting=true;why.textContent='';
+    request('POST','/api/hvperf',{host:host,user:user,password:password},function(err){hvu.posting=false;password='';
+      if(err){why.textContent=err;return;}why.textContent=user?'Reading as '+user+'.':'Reading with your current sign-in.';hvu.view=null;hvuDraw();hvuPoll();});
+  }
+  function hvuStart(){if(!hvu.timer){hvu.timer=setInterval(hvuPoll,hvuEvery);}hvuPoll();}
+  function hvuShown(){return hvu.panel&&document.body.contains(hvu.panel)&&hvu.panel.offsetParent!==null;}
+  function hvuPoll(){
+    if(!hvuShown()||!vmIsHyperV()){if(hvu.timer){clearInterval(hvu.timer);hvu.timer=0;}return;}
+    if(hvu.busy){return;}var host=vmInventory.server;hvu.busy=true;
+    request('GET','/api/hvperf?host='+encodeURIComponent(host),null,function(err,data){hvu.busy=false;
+      if(err){hvu.view={ok:false,host:host,status:'failed',error:err};}else if(data){hvu.view=data;}hvu.viewHost=host;if(hvuShown()){hvuDraw();}});
+  }
+  function hvuStatusText(v){
+    if(!v){return 'Starting to read utilization…';}
+    var bits=[];
+    if(v.status==='failed'){return 'Could not read utilization: '+(v.error||'no answer')+'. Trying again in 30 seconds.';}
+    if(v.status==='starting'||!v.at){bits.push('Connecting to '+(v.host||'the host')+'…');}
+    else{bits.push(v.warming?'Live, first reading in progress':'Live');bits.push('every '+(v.interval||10)+' s');var c=hvuClock(v.at);if(c){bits.push('updated '+c);}}
+    bits.push('read as '+(v.account||'your current sign-in'));bits.push('read only');
+    return bits.join(' · ');
+  }
+  function hvuDraw(){
+    if(!hvu.panel){return;}
+    var v=hvu.view&&hvu.viewHost===(vmInventory&&vmInventory.server)?hvu.view:null;
+    hvu.status.textContent=hvuStatusText(v);hvu.status.classList.toggle('error',!!(v&&v.status==='failed'));
+    if(hvu.sign){hvu.sign.refresh();}
+    var box=hvu.data,scroll=null;box.textContent='';
+    if(!v||!v.at){box.appendChild(hvuSkeleton());return;}
+    var hist=v.history||{};
+    if(hvu.scope.kind==='vm'){hvuDrawVM(box,v,hist);return;}
+    var hosts=hvuScopeHosts(v),vms=hvuScopeVMs(v,hosts),vols=hvuScopeVolumes(v,hosts),one=hvu.scope.kind==='host',h0=hosts[0];
+    if(one&&!h0){box.appendChild(el('div','vm-tree-facts',(hvu.scope.name||'This host')+' is not in the utilization read of '+v.host+'.'));return;}
+    var t=v.totals||{},tiles=el('div','hvu-tiles');box.appendChild(tiles);
+    var cpu=one?h0.cpuPercent:t.cpuPercent,memT=one?h0.memoryTotal:t.memoryTotal,memU=one?h0.memoryTotal-h0.memoryFree:t.memoryUsed,net=one?(h0.netRxBps||0)+(h0.netTxBps||0):t.netBps,link=one?h0.netLinkBps:t.netLinkBps;
+    var key=one?'host:'+hvuShort(h0.name)+':':'total:',run=vms.filter(function(x){return x.state==='running';}).length;
+    var storCap=0,storFree=0,csvs=0;vols.forEach(function(x){storCap+=x.capacity||0;storFree+=x.free||0;if(x.csv){csvs++;}});
+    hvuTile(tiles,{id:'cpu',label:'CPU',value:hvuPct(cpu)+'%',sub:formatCount(one?h0.logicalProcessors:t.processors)+' logical processors',series:hist[key+'cpu'],max:100,title:'Show the VMs using the most CPU',go:hvuGo('hvuVMs','cpu')});
+    hvuTile(tiles,{id:'memory',label:'Memory',value:vmPercent(memU,memT)+'%',sub:formatBytesShort(memU)+' of '+formatBytesShort(memT),series:hist[key+'mem'],max:100,title:'Show the VMs using the most memory',go:hvuGo('hvuVMs','mem')});
+    hvuTile(tiles,{id:'storage',label:csvs?'Cluster Shared Volumes':'Storage',value:storCap?vmPercent(storCap-storFree,storCap)+'% used':'—',sub:storCap?formatBytesShort(storFree)+' free of '+formatBytesShort(storCap):'Not read yet',title:'Show the volumes',go:vols.length?hvuGo('hvuVolumes'):null});
+    hvuTile(tiles,{id:'network',label:'Network',value:hvuBits(net),sub:link?'of '+hvuBits(link/8)+' links':'Received and sent',series:hist[key+'net'],title:one?'Show this host':'Show the hosts by network use',go:hvuGo('hvuHosts','net')});
+    hvuTile(tiles,{id:'vms',label:'Virtual machines',value:formatCount(run)+' running',sub:formatCount(vms.length)+' in all',title:'Show the virtual machines',go:hvuGo('hvuVMs','cpu')});
+    if(!one){hvuTile(tiles,{id:'hosts',label:v.cluster?'Cluster '+v.cluster:'Hosts',value:formatCount(t.hostsUp)+' of '+formatCount(t.hosts)+' up',sub:formatCount(t.vcpusRunning)+' vCPUs running',title:'Show the hosts',go:hvuGo('hvuHosts')});}
+    vmArr(v.warnings).forEach(function(w){box.appendChild(errLine(w,'vm-note hvu-warn','hvuw:'+w));});
+    hosts.forEach(function(h){if(h.error){box.appendChild(errLine(h.name+': '+h.error,'vm-note hvu-warn','hvuh:'+h.name));}else if(h.hyperVMissing){box.appendChild(el('div','vm-note hvu-warn',h.name+': Hyper-V is not installed, so it runs no VMs.'));}else if(h.vmError){box.appendChild(errLine(h.name+': the VMs could not be read: '+h.vmError,'vm-note hvu-warn','hvuv:'+h.name));}});
+    hvuHostsTable(box,hosts,hist);hvuVolumesTable(box,vols);hvuVMsTable(box,vms,hist,!one&&hosts.length>1);
+  }
+  function hvuSkeleton(){var s=el('div','hvu-tiles hvu-wait');['CPU','Memory','Storage','Network','Virtual machines'].forEach(function(l){hvuTile(s,{id:'wait-'+l,label:l,value:'—',sub:'Reading…'});});return s;}
+  function hvuSection(box,id,title,sub){var s=vmDrawerSection(box,title,sub);s.id=id;return s;}
+  function hvuSortHead(tr,label,key){var th=el('th',''),b=el('button','vm-link hvu-sort'+(hvu.sort===key?' on':''),label+(hvu.sort===key?(hvu.dir<0?' ▾':' ▴'):''));b.type='button';b.setAttribute('data-hvu-sort',key);th.setAttribute('aria-sort',hvu.sort===key?(hvu.dir<0?'descending':'ascending'):'none');
+    b.addEventListener('click',function(){if(hvu.sort===key){hvu.dir=-hvu.dir;}else{hvu.sort=key;hvu.dir=key==='name'?1:-1;}hvuDraw();var again=hvu.data.querySelector('[data-hvu-sort="'+key+'"]');if(again){again.focus();}});th.appendChild(b);tr.appendChild(th);}
+  function hvuTable(section,heads){var wrap=el('div','vm-table-wrap'),t=el('table','vm-table hvu-table'),hr=el('tr','');heads(hr);var thead=document.createElement('thead');thead.appendChild(hr);t.appendChild(thead);var tb=document.createElement('tbody');t.appendChild(tb);wrap.appendChild(t);section.appendChild(wrap);return tb;}
+  function hvuCell(tr,content,cls){var td=el('td',cls||'');if(content&&content.nodeType){td.appendChild(content);}else{td.textContent=content==null?'':String(content);}tr.appendChild(td);return td;}
+  function hvuTwo(a,b){var w=el('span','hvu-two');w.appendChild(el('span','',a));w.appendChild(el('span','',b));return w;}
+  function hvuMeter(pct,text,series,max){var w=el('span','hvu-meter');w.appendChild(hvuBar(pct));w.appendChild(el('span','hvu-meter-text',text));if(series){w.appendChild(hvuSpark(series,max,text));}return w;}
+  function hvuHostsTable(box,hosts,hist){
+    var s=hvuSection(box,'hvuHosts','Hosts',formatCount(hosts.length));
+    var list=hosts.slice();if(hvu.sort==='net'){list.sort(function(a,b){return ((b.netRxBps||0)+(b.netTxBps||0))-((a.netRxBps||0)+(a.netTxBps||0));});}
+    var tb=hvuTable(s,function(tr){['Host','State','CPU','Memory','Network','Disk','VMs'].forEach(function(h){tr.appendChild(el('th','',h));});});
+    list.forEach(function(h){var tr=el('tr',''),k='host:'+hvuShort(h.name)+':',memU=(h.memoryTotal||0)-(h.memoryFree||0);hvuCell(tr,hvuHostCell(h.name));
+      hvuCell(tr,h.error?'Not answering':h.state==='up'?'Up':h.state);
+      if(h.error){hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');tb.appendChild(tr);return;}
+      hvuCell(tr,hvuMeter(h.cpuPercent,hvuPct(h.cpuPercent)+'%',hist[k+'cpu'],100));
+      hvuCell(tr,hvuMeter(vmPercent(memU,h.memoryTotal),formatBytesShort(memU)+' of '+formatBytesShort(h.memoryTotal)));
+      hvuCell(tr,hvuTwo('↓ '+hvuBits(h.netRxBps)+' in','↑ '+hvuBits(h.netTxBps)+' out'),'hvu-num');
+      hvuCell(tr,hvuTwo(hvuRate(h.diskReadBps)+' read',hvuRate(h.diskWriteBps)+' written'),'hvu-num');
+      hvuCell(tr,hvuTwo(formatCount(h.vmsRunning||0)+' running',formatCount(h.vmsTotal||0)+' in all'),'hvu-num');tb.appendChild(tr);});
+  }
+  function hvuVolumesTable(box,vols){
+    if(!vols.length){return;}var s=hvuSection(box,'hvuVolumes',vols.some(function(x){return x.csv;})?'Cluster Shared Volumes and volumes':'Volumes',formatCount(vols.length));
+    var tb=hvuTable(s,function(tr){['Volume','Kind','Used','Free','Capacity'].forEach(function(h){tr.appendChild(el('th','',h));});});
+    vols.forEach(function(x){var tr=el('tr',''),used=(x.capacity||0)-(x.free||0);hvuCell(tr,x.label&&x.label!==x.path?x.path+' ('+x.label+')':x.path,'selectable');
+      hvuCell(tr,x.csv?'Cluster Shared Volume':(x.fileSystem||'Volume')+(x.host?' on '+x.host:''));
+      hvuCell(tr,hvuMeter(vmPercent(used,x.capacity),vmPercent(used,x.capacity)+'%'));hvuCell(tr,formatBytesShort(x.free),'hvu-num');hvuCell(tr,formatBytesShort(x.capacity),'hvu-num');tb.appendChild(tr);});
+  }
+  function hvuVMsTable(box,vms,hist,showHost){
+    var sorters={name:function(v){return String(v.name||'').toLowerCase();},cpu:function(v){return v.state==='running'?v.cpuPercent||0:-1;},mem:function(v){return v.state==='running'?v.memoryMB||0:-1;},vcpus:function(v){return v.vcpus||0;},state:function(v){return v.state||'';},uptime:function(v){return v.uptimeSeconds||0;}};
+    var by=sorters[hvu.sort]||sorters.cpu,dir=sorters[hvu.sort]?hvu.dir:-1,list=vms.slice().sort(function(a,b){var x=by(a),y=by(b);return x<y?-dir:x>y?dir:String(a.name).localeCompare(String(b.name));});
+    var limit=hvu.allVMs?list.length:15,s=hvuSection(box,'hvuVMs','Virtual machines',list.length>limit?'Top '+limit+' of '+formatCount(list.length):formatCount(list.length));
+    var tb=hvuTable(s,function(tr){hvuSortHead(tr,'VM','name');if(showHost){tr.appendChild(el('th','','Host'));}hvuSortHead(tr,'State','state');hvuSortHead(tr,'vCPUs','vcpus');hvuSortHead(tr,'CPU','cpu');hvuSortHead(tr,'Memory','mem');hvuSortHead(tr,'Up for','uptime');tr.appendChild(el('th','','Heartbeat'));});
+    list.slice(0,limit).forEach(function(v){var tr=el('tr',v.state==='running'?'':'off'),on=v.state==='running';hvuCell(tr,hvuVMCell(v));if(showHost){hvuCell(tr,hvuHostCell(v.host));}
+      hvuCell(tr,vmPowerWord(v.state));hvuCell(tr,formatCount(v.vcpus||0),'hvu-num');
+      hvuCell(tr,on?hvuMeter(v.cpuPercent,hvuPct(v.cpuPercent)+'%',hist['vm:'+String(v.id).toUpperCase()+':cpu'],100):'');
+      hvuCell(tr,on?formatBytesShort((v.memoryMB||0)*1048576)+(v.memoryAvailablePercent?', '+hvuPct(v.memoryAvailablePercent)+'% free inside':''):'','hvu-num');
+      hvuCell(tr,on?hvuUptime(v.uptimeSeconds):'','hvu-num');hvuCell(tr,on?vmHeartbeatWord(v.heartbeat):'');tb.appendChild(tr);});
+    if(list.length>limit){var more=el('button','vm-link','Show all '+formatCount(list.length));more.type='button';more.id='hvuAllVMs';more.addEventListener('click',function(){hvu.allVMs=true;hvuDraw();});s.appendChild(more);}
+  }
+  function vmPowerWord(state){return {running:'Running',off:'Off',saved:'Saved',paused:'Paused',starting:'Starting',saving:'Saving',stopping:'Stopping',pausing:'Pausing',resuming:'Resuming'}[state]||'Other';}
+  function vmHeartbeatWord(h){return {ok:'OK',noContact:'No contact',lostCommunication:'Lost contact',error:'Error',disabled:'Turned off',degraded:'Degraded'}[h]||h||'';}
+  function hvuDrawVM(box,v,hist){
+    var id=hvu.scope.id,name=hvu.scope.name,vm=null;vmArr(v.vms).forEach(function(x){if(!vm&&id&&String(x.id).toUpperCase()===id){vm=x;}});if(!vm){vmArr(v.vms).forEach(function(x){if(!vm&&x.name===name){vm=x;}});}
+    if(!vm){box.appendChild(el('div','vm-tree-facts',name+' is not in the utilization read of '+v.host+'.'));return;}
+    var on=vm.state==='running',k='vm:'+String(vm.id).toUpperCase()+':',tiles=el('div','hvu-tiles');box.appendChild(tiles);
+    hvuTile(tiles,{id:'cpu',label:'CPU',value:on?hvuPct(vm.cpuPercent)+'%':'—',sub:formatCount(vm.vcpus||0)+' vCPUs',series:hist[k+'cpu'],max:100});
+    hvuTile(tiles,{id:'memory',label:'Memory assigned',value:on?formatBytesShort((vm.memoryMB||0)*1048576):'—',sub:on&&vm.memoryAvailablePercent?hvuPct(vm.memoryAvailablePercent)+'% free inside Windows':' ',series:hist[k+'mem']});
+    hvuTile(tiles,{id:'state',label:'State',value:vmPowerWord(vm.state),sub:on?'Up for '+hvuUptime(vm.uptimeSeconds):' '});
+    hvuTile(tiles,{id:'host',label:'Host',value:hvuShort(vm.host),sub:on?'Heartbeat: '+(vmHeartbeatWord(vm.heartbeat)||'unknown'):' ',title:'Show the host',go:hvuInvHost(vm.host)?function(){var h=hvuInvHost(vm.host),rel=vmRelations(),n=rel.hostBy[vmKey(h.datacenter,h.name)]||rel.hostBy['*'+h.name];if(n){vmOpenDrawer({kind:'host',key:n.key},{focus:true,tab:'utilization'});}}:null});
+  }
   // vmIpList lists a VM's addresses once each: the guest's primary address
   // (no prefix) is replaced by the adapter's address/prefix for the same
   // address, so 192.168.120.11 and 192.168.120.11/23 show as one line.
@@ -7164,7 +7335,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(c.active||!c.server||query&&c.server.toLowerCase().indexOf(query)<0){return;}drawn++;
       var li=el('li','vm-inv-item vm-inv-conn'),row=el('div','vm-inv-row');li.setAttribute('role','treeitem');li.setAttribute('aria-level','1');li.setAttribute('aria-selected','false');li.setAttribute('data-inv-id','conn:'+c.server);li.tabIndex=-1;
       row.style.paddingLeft='4px';row.title='Show '+c.server+': already read, so nothing is read again'+(c.kind==='vsphere'&&c.signedIn?' and the sign-in stays held':'');
-      var tw=el('span','vm-inv-twisty');tw.setAttribute('aria-hidden','true');row.appendChild(tw);row.appendChild(vmIcon('root'));row.appendChild(el('span','vm-inv-label',c.server));
+      var tw=el('span','vm-inv-twisty leaf');tw.setAttribute('aria-hidden','true');row.appendChild(tw);row.appendChild(vmIcon('root'));row.appendChild(el('span','vm-inv-label',c.server));
       row.appendChild(el('span','vm-inv-count',vmConnKindText(c)));li.appendChild(row);li._conn=c;frag.appendChild(li);});
     tree.appendChild(frag);
     if(query&&drawn===0){tree.appendChild(el('li','vm-inv-more','Nothing matches.'));}
@@ -7872,7 +8043,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     pass.placeholder=known?'Password (remembered)':'Password';
   }
   function connectVmware(thumbprint){
-    if(vmLocked()){return;}
+    // Discovery reads run beside other work (rule 66); the buttons say what waits.
+    var rs=vmDiscoveryReadState(vmwareState()||{});if(rs.busy||rs.vc){return;}
     var server=trimText(byId('vmServer').value),user=trimText(byId('vmUser').value),password=byId('vmPassword').value,v=vmwareState()||{};
     if(!server){vmSetStatus('vmConnectStatus','Type the vCenter or ESXi host name.',true);byId('vmServer').focus();return;}
     if(!user){vmSetStatus('vmConnectStatus','Type a user name, for example readonly@vsphere.local or root.',true);byId('vmUser').focus();return;}
@@ -7883,7 +8055,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     vmPost('/api/vmware/connect',body,'vmConnectStatus',function(err){if(!err){byId('vmPassword').value='';vmMarkRunning('connect','connecting','Connecting to '+server+' as '+user+'.');}});
   }
   function readHyperV(){
-    if(vmLocked()){return;}
+    var rs=vmDiscoveryReadState(vmwareState()||{});if(rs.busy||rs.hv){return;}
     var host=trimText(byId('vmHvHost').value),user=trimText(byId('vmHvUser').value),password=byId('vmHvPassword').value;
     if(user&&!password){vmSetStatus('vmHvStatus','Type the password for '+user+', or choose your current sign-in.',true);byId('vmHvPassword').focus();return;}
     var label=host||'this computer';

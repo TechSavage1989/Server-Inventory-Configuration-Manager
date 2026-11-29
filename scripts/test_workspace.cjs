@@ -104,6 +104,7 @@ async function fixture(browser,old=false){
  const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
+ const hvperf={view:null,calls:[],account:''};
  const rollbackCalls=[];
  const sqlCalls=[];
  const dcCalls=[];
@@ -222,6 +223,9 @@ async function fixture(browser,old=false){
    if(action==='receivers/pair'){if(!data.id){send(200,{ok:true,id:'0f'.repeat(16),check:'123 456',state:'pending'});return;}send(200,receiverPair.allowed?{ok:true,state:'allowed',code:'K7QMZ-2RT4X-9WBNP-H3VDA'}:{ok:true,state:'pending'});return;}
    send(404,{});return;
   }
+  if(url.pathname==='/api/hvperf'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};hvperf.calls.push({method:req.method,host:url.searchParams.get('host')||data.host,body:data});
+   if(req.method==='POST'){hvperf.account=data.user||'';send(200,{ok:true});return;}
+   send(200,Object.assign({ok:true,host:url.searchParams.get('host'),account:hvperf.account},hvperf.view||{status:'starting'}));return;}
   if(url.pathname.startsWith('/api/vmware/')){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{},action=url.pathname.slice(12);vmwareCalls.push({action,method:req.method,body:data,token:req.headers['x-app-token']});
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
@@ -402,7 +406,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);await context.close();await new Promise(r=>server.close(r));}};
+ return {hvperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -1099,6 +1103,53 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmTableBody tr.vm-row').length===4);
  };
  const vmwareCalls=(f,action)=>f.vmwareCalls.filter(c=>c.action===action&&c.method==='POST');
+ await check('Hyper-V utilization: live tiles, sparklines, hosts, Cluster Shared Volumes and top VMs, every item clickable, polled only while shown',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture();Object.assign(inv,{server:'hvcl01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter'});
+  inv.hosts=inv.hosts.slice(0,2);inv.hosts[0].name='HV-A.example.com';inv.hosts[1].name='HV-B.example.com';inv.hosts.forEach(h=>{h.cluster=inv.clusters[0]&&inv.clusters[0].name;});
+  inv.vms.forEach((x,i)=>{x.host=inv.hosts[i%2].name;x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:'hvcl01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hvcl01.example.com',serverType:'Hyper-V host'}),inventorySerial:3});
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hvcl01.example.com');
+  const pts=n=>Array.from({length:n},(_,i)=>20+i%7*5);
+  const vmA=inv.vms[0],vmB=inv.vms[1];
+  f.hvperf.view={status:'live',interval:10,at:'2026-11-29T09:30:00Z',cluster:'HVCL01',warming:false,
+   totals:{cpuPercent:37,memoryUsed:200*2**30,memoryTotal:512*2**30,netBps:25e6,netLinkBps:5e9,processors:96,hostsUp:2,hosts:2,vmsRunning:1,vms:2,vcpusRunning:8},
+   hosts:[{name:'HV-A',state:'up',error:'',logicalProcessors:48,cpuPercent:52,memoryTotal:256*2**30,memoryFree:100*2**30,netRxBps:20e6,netTxBps:2e6,netLinkBps:2.5e9,diskReadBps:5e6,diskWriteBps:1e6,vmsRunning:1,vmsTotal:1},
+    {name:'HV-B',state:'up',error:'',logicalProcessors:48,cpuPercent:22,memoryTotal:256*2**30,memoryFree:212*2**30,netRxBps:2e6,netTxBps:1e6,netLinkBps:2.5e9,diskReadBps:1e6,diskWriteBps:1e6,vmsRunning:0,vmsTotal:1}],
+   vms:[{id:String(vmA.id).toUpperCase(),name:vmA.name,host:'HV-A',state:'running',vcpus:8,cpuPercent:61,memoryMB:16384,memoryAvailablePercent:40,uptimeSeconds:90000,heartbeat:'ok'},{id:String(vmB.id).toUpperCase(),name:vmB.name,host:'HV-B',state:'off',vcpus:4}],
+   volumes:[{path:'C:\\ClusterStorage\\HV-CSV01',label:'HV-CSV01',fileSystem:'CSVFS',capacity:4*2**40,free:1.5*2**40,csv:true,host:'HV-A'}],
+   times:pts(12),history:{'total:cpu':pts(12),'total:mem':pts(12),'total:net':pts(12).map(x=>x*1e5),'host:HV-A:cpu':pts(12),['vm:'+String(vmA.id).toUpperCase()+':cpu']:pts(12)},warnings:[]};
+  await f.page.locator('#vmObjTab-utilization').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hvuData .hvu-tile').length>=6);
+  assert(f.hvperf.calls.some(c=>c.method==='GET'&&c.host==='hvcl01.example.com'),'it asks for the connected host');
+  for(const [w,h] of [[1440,1000],[1008,690]]){await f.page.setViewportSize({width:w,height:h});await f.page.locator('#vmInv').evaluate(e=>e.scrollIntoView({block:'start'}));await f.page.screenshot({path:shots+'/hyperv-utilization-'+w+'x'+h+'.png'});}
+  assert(/Live · every 10 s/.test(await f.page.locator('#hvuStatus').textContent()));assert(/read only/.test(await f.page.locator('#hvuStatus').textContent()));
+  assert.equal(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-value').textContent(),'37%');
+  assert.equal(await f.page.locator('[data-hvu-tile="storage"] .hvu-tile-label').textContent(),'Cluster Shared Volumes');
+  assert(await f.page.locator('[data-hvu-tile="cpu"] .hvu-spark-line').count()===1,'the CPU tile draws its history');
+  assert.deepEqual(await f.page.locator('#hvuHosts tbody td:first-child').allTextContents(),['HV-A.example.com','HV-B.example.com'],'hosts link to their pages under their inventory names');
+  assert((await f.page.locator('#hvuVolumes').textContent()).includes('HV-CSV01'));
+  assert.equal(await f.page.locator('#hvuVMs tbody tr').first().locator('td').first().textContent(),vmA.name,'the busiest VM comes first');
+  // Clicking the memory tile sorts the VMs by memory; a VM name opens its page with its own history.
+  await f.page.locator('[data-hvu-tile="memory"]').click();assert(await f.page.locator('[data-hvu-sort="mem"].on').count()===1);
+  await f.page.locator('#hvuVMs tbody .vm-link',{hasText:vmA.name}).click();
+  await f.page.waitForFunction(n=>document.querySelector('#vmDrawerTitle').textContent===n,vmA.name);
+  await f.page.locator('#vmObjTab-utilization').click();await f.page.waitForFunction(()=>document.querySelector('[data-hvu-tile="cpu"] .hvu-tile-value'));
+  assert.equal(await f.page.locator('[data-hvu-tile="cpu"] .hvu-tile-value').textContent(),'61%');
+  // A host link opens the host, whose Utilization lists only its own VMs.
+  await f.page.locator('[data-hvu-tile="host"]').click();await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='HV-A.example.com');
+  await f.page.waitForFunction(()=>document.querySelector('#hvuVMs'));assert.equal(await f.page.locator('#hvuVMs tbody tr').count(),1);
+  // The layout stays still between readings.
+  const before=await f.page.locator('#hvuHosts').boundingBox();f.hvperf.view.at='2026-11-29T09:30:10Z';f.hvperf.view.hosts[0].cpuPercent=88;
+  await f.page.waitForFunction(()=>/88%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await f.page.locator('#hvuHosts').boundingBox(),before,'a new reading moves nothing');
+  // Read as another account: posted once, the password leaves the page.
+  await f.page.locator('#hvuAccount summary').click();await f.page.locator('#hvuSignInOther').check();await f.page.locator('#hvuUser').fill('EXAMPLE\\monitor');await f.page.locator('#hvuPassword').fill('Synthetic-Pa55');await f.page.locator('#hvuUseAccount').click();
+  await f.page.waitForFunction(()=>/Reading as EXAMPLE/.test(document.querySelector('#hvuAccountWhy').textContent));
+  assert.deepEqual(f.hvperf.calls.filter(c=>c.method==='POST').map(c=>c.body),[{host:'hvcl01.example.com',user:'EXAMPLE\\monitor',password:'Synthetic-Pa55'}]);assert.equal(await f.page.locator('#hvuPassword').inputValue(),'');
+  // Leaving the tab stops asking.
+  await f.page.locator('#vmObjTab-summary').click();const n=f.hvperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.hvperf.calls.length,n,'nothing is polled while the tab is not shown');
+ }finally{await f.close();}});
  await check('Discovery keeps a vCenter and a Hyper-V host open at once and switches between them without reading again',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   // A Hyper-V host read beside it: vCenter waits in the tree.
@@ -1261,7 +1312,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#vmServer').inputValue(),'','a Hyper-V host is not offered as a vCenter server');assert.equal(await f.page.locator('#vmUser').inputValue(),'');
   await openVm(f,'vm-app01');const detail=await f.page.locator('#vmDetail').textContent();
   assert(detail.includes('Generation 2')&&detail.includes('responding, version 10.0.20348')&&detail.includes('Integration services'),detail);assert(!(await f.page.locator('#vmDetail dt').allTextContents()).includes('VMware Tools'),'no VMware wording for a Hyper-V VM');
-  assert.deepEqual(await f.page.locator('#vmObjTabs .vm-obj-tab').evaluateAll(t=>t.map(x=>x.firstChild.textContent)),['Summary','Readiness','Configure','Storage','Networks','Checkpoints']);
+  assert.deepEqual(await f.page.locator('#vmObjTabs .vm-obj-tab').evaluateAll(t=>t.map(x=>x.firstChild.textContent)),['Summary','Utilization','Readiness','Configure','Storage','Networks','Checkpoints']);
   await f.page.locator('#vmObjTab-datastores').click();await f.page.locator('#vmDetail button.vm-link',{hasText:'Convert'}).click();
   assert.equal(await f.page.locator('[data-tool="convert"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#tabConvert').isVisible());assert.equal(await f.page.locator('#cvSource').inputValue(),'\\\\hv01.example.com\\D$\\VMs\\APP01\\APP01.vhdx');
   await f.page.waitForFunction(()=>!document.querySelector('#cvInfo').classList.contains('hidden'));assert.equal(f.convertCalls.filter(c=>c.action==='inspect').at(-1).body.path,'\\\\hv01.example.com\\D$\\VMs\\APP01\\APP01.vhdx');
@@ -2358,7 +2409,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await openReads(f);await f.page.locator('#vmServer').fill('vc01.example.com');await f.page.locator('#vmUser').fill('readonly@vsphere.local');
   assert(await f.page.locator('#vmConnect').isEnabled(),'reading the same vCenter again stays available');
   await f.page.locator('#vmServer').fill('vc02.example.com');assert(await f.page.locator('#vmConnect').isDisabled(),'reading another vCenter waits for the copy');
-  assert(await f.page.locator('#vmHvRead').isDisabled()&&await f.page.locator('#vmOpenInventory').isDisabled()&&await f.page.locator('#vmReset').isDisabled(),'reads that replace the session wait');
+  assert(await f.page.locator('#vmOpenInventory').isDisabled()&&await f.page.locator('#vmReset').isDisabled(),'reads that replace the session wait');
+  assert(await f.page.locator('#vmHvRead').isEnabled(),'a Hyper-V host can be read beside the vCenter the plan copies with (rule 91)');
   assert(await f.page.locator('#vmOutputRoot').isEnabled(),'the save folder can still be changed');
   await f.page.locator('#vmReadNoticeOpen').click();await f.page.waitForFunction(()=>!document.querySelector('#tabPlans').classList.contains('hidden'));
   await goTool(f,'server');assert(await f.page.locator('#startButton').isEnabled(),'This server can collect while a plan copies');assert(await f.page.locator('#configLockNotice').isHidden());
