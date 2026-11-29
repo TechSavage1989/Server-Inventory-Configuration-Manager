@@ -14,8 +14,9 @@ param(
 # management channel that Windows Admin Center and SCVMM use; nothing is
 # copied to, installed as a service on or scheduled on the nodes.
 #   Read  reads each node (Windows version, domain, roles, adapters, switches,
-#         disks, iSCSI and Fibre Channel names, cluster membership) and this
-#         computer. It changes nothing.
+#         disks, iSCSI and Fibre Channel names, the iSCSI service and the name it
+#         will give the node, cluster membership) and this computer. It
+#         changes nothing: it never starts or reconfigures a service.
 #   ReadExisting reads the existing Hyper-V host or failover cluster named
 #         first in -Computers (a cluster through one of its nodes): its
 #         switches, host adapters, storage connections, live migration
@@ -115,12 +116,31 @@ $readNode = {
     try {
         $result.disks = @(Get-Disk | ForEach-Object { @{ number = [int]$_.Number; name = [string]$_.FriendlyName; serial = [string]$_.SerialNumber; uniqueId = [string]$_.UniqueId; sizeBytes = [uint64]$_.Size; style = [string]$_.PartitionStyle; boot = [bool]$_.IsBoot; system = [bool]$_.IsSystem; clustered = [bool]$_.IsClustered; offline = [bool]$_.IsOffline; bus = [string]$_.BusType; partitions = [int]$_.NumberOfPartitions } })
     } catch { [void]$warnings.Add('Disks: ' + $_.Exception.Message) }
+    # The iSCSI initiator name exists only once the Microsoft iSCSI
+    # Initiator service has run. A fresh server has it stopped and set to
+    # Manual: report the service and the name Windows will use instead of
+    # starting it (Read nodes changes nothing).
+    $result.dnsHostName = [string]$system.DNSHostName
+    $result.iscsiService = @{ present = $false; status = ''; startType = '' }
+    try {
+        $iscsiService = Get-WmiObject -Class Win32_Service -Filter "Name='MSiSCSI'"
+        if ($iscsiService) {
+            $startType = [string]$iscsiService.StartMode
+            if ($startType -eq 'Auto') { $startType = 'Automatic' }
+            $result.iscsiService = @{ present = $true; status = [string]$iscsiService.State; startType = $startType }
+        }
+    } catch { [void]$warnings.Add('iSCSI service: ' + $_.Exception.Message) }
+    $result.iscsiPort = $false
+    $result.iscsiError = ''
     try {
         foreach ($port in @(Get-InitiatorPort -ErrorAction Stop)) {
-            if ([string]$port.ConnectionType -eq 'iSCSI') { $result.initiator = [string]$port.NodeAddress }
+            if ([string]$port.ConnectionType -eq 'iSCSI') { $result.iscsiPort = $true; $result.initiator = [string]$port.NodeAddress }
             if ([string]$port.ConnectionType -eq 'Fibre Channel') { $result.wwpns += [string]$port.PortAddress }
         }
-    } catch { }
+    } catch {
+        $result.iscsiError = [string]$_.Exception.Message
+        [void]$warnings.Add('iSCSI and Fibre Channel ports: ' + $_.Exception.Message)
+    }
     try { $result.portals = @(Get-IscsiTargetPortal -ErrorAction Stop | ForEach-Object { [string]$_.TargetPortalAddress + ':' + [string]$_.TargetPortalPortNumber }) } catch { }
     $clusterKey = Get-ItemProperty -LiteralPath 'HKLM:\Cluster' -Name ClusterName -ErrorAction SilentlyContinue
     if ($clusterKey) { $result.cluster = [string]$clusterKey.ClusterName }
@@ -228,7 +248,7 @@ $readTemplate = {
             if ([string]$port.ConnectionType -eq 'iSCSI') { $result.storage.initiator = [string]$port.NodeAddress }
             if ([string]$port.ConnectionType -eq 'Fibre Channel') { $result.storage.fc = $true }
         }
-    } catch { }
+    } catch { [void]$warnings.Add('iSCSI and Fibre Channel ports: ' + $_.Exception.Message) }
     try { $result.storage.portals = @(Get-IscsiTargetPortal -ErrorAction Stop | ForEach-Object { [string]$_.TargetPortalAddress + ':' + [string]$_.TargetPortalPortNumber }) } catch { }
     try { $result.storage.targets = @(Get-IscsiTarget -ErrorAction Stop | Where-Object { $_.IsConnected } | ForEach-Object { [string]$_.NodeAddress }) } catch { }
     try {

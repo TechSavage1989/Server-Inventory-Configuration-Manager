@@ -55,6 +55,23 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 	if facts.Local.Computer == "" || facts.Local.Account == "" {
 		t.Fatalf("local facts %+v", facts.Local)
 	}
+	// The read reports the iSCSI service and, while it has not made the
+	// name, the name Windows will use; it never starts the service.
+	node.Facts.noteISCSI()
+	if node.Facts.ISCSIService == nil {
+		t.Fatalf("the read has no iSCSI service facts: %+v", node.Facts)
+	}
+	switch node.Facts.ISCSIState {
+	case hvBuildISCSINamed:
+		if node.Facts.Initiator == "" || node.Facts.ExpectedInitiator != "" {
+			t.Fatalf("named state %+v", node.Facts)
+		}
+	case hvBuildISCSIStopped:
+		if !strings.HasPrefix(node.Facts.ExpectedInitiator, hvBuildMicrosoftIQNPrefix) || node.Facts.ExpectedInitiator != strings.ToLower(node.Facts.ExpectedInitiator) {
+			t.Fatalf("expected initiator %q", node.Facts.ExpectedInitiator)
+		}
+	}
+	t.Logf("iSCSI: service %+v, port %v, state %q, name %q, expected %q, error %q", *node.Facts.ISCSIService, node.Facts.ISCSIPort, node.Facts.ISCSIState, node.Facts.Initiator, node.Facts.ExpectedInitiator, node.Facts.ISCSIError)
 	t.Logf("read %s: %s, %d adapters, %d disks, features %v", node.Facts.Computer, node.Facts.Caption, len(node.Facts.Adapters), len(node.Facts.Disks), node.Facts.Features)
 
 	plan := hvBuildPlan{Name: "Runner build", Nodes: []hvBuildNode{{Name: here}}, Switches: []hvBuildSwitch{{Name: "SET-Test", ManagementOS: true}}, Storage: hvBuildStorage{Kind: "iscsi", MPIO: true, Portals: []string{"192.0.2.5:3260"}}}
@@ -106,7 +123,7 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"network", "storage", "validate"} {
+	for _, id := range []string{"network", "storage", "validate", hvBuildISCSIStepPrefix + here} {
 		computer, target := here, here
 		if id == "validate" {
 			computer, target = "", ""
@@ -135,6 +152,9 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 		out := result.Runs[0].Output
 		if out.Hash != hvBuildChangeHash(out.Changes) {
 			t.Fatalf("%s: PowerShell's change hash differs from Go's for %q", id, out.Changes)
+		}
+		if strings.HasPrefix(id, hvBuildISCSIStepPrefix) && (len(out.Changes) > 1 || (len(out.Changes) == 1 && out.Changes[0] != hvBuildISCSIStartText)) {
+			t.Fatalf("the iSCSI service step lists %q", out.Changes)
 		}
 		if len(out.Applied) != 0 || out.Error != "" {
 			t.Fatalf("%s: a preview changed something or failed: %+v", id, out)

@@ -202,7 +202,10 @@ func hvBuildStorageScript(plan hvBuildPlan, node hvBuildNode) string {
 		fmt.Fprintf(&s, `
 $service = Get-WmiObject -Class Win32_Service -Filter "Name='MSiSCSI'"
 if (-not $service) { Block 'The Microsoft iSCSI Initiator service is missing.' }
-elseif ($service.StartMode -ne 'Auto' -or $service.State -ne 'Running') {
+elseif ($service.State -eq 'Running') {
+    Note 'The Microsoft iSCSI Initiator service is already running.'
+    if ($service.StartMode -ne 'Auto') { Plan-Change 'Set the Microsoft iSCSI Initiator service to start automatically (it is already running), so the iSCSI sessions come back after a restart' { Set-Service -Name MSiSCSI -StartupType Automatic } }
+} else {
     Plan-Change 'Start the Microsoft iSCSI Initiator service and start it automatically' { Set-Service -Name MSiSCSI -StartupType Automatic; Start-Service -Name MSiSCSI }
 }
 $running = $service -and $service.State -eq 'Running'

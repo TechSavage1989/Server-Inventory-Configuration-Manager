@@ -1877,6 +1877,52 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#hbLoadBalance').selectOption('');assert((await f.page.locator('#hbLoadBalanceWhy').textContent()).includes('Left alone, Windows picks a policy for each disk'));
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
+ await check('Build Hyper-V hosts: a fresh node with the iSCSI service stopped shows the name it will get and starts the service only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
+  await f.page.locator('#hbRead').click();Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  const fresh=JSON.parse(JSON.stringify(hvBuildFieldFacts));Object.assign(fresh.facts,{initiator:'',iscsiPort:false,iscsiError:'',iscsiService:{present:true,status:'Stopped',startType:'Manual'},iscsiState:'stopped',expectedInitiator:'iqn.1991-05.com.microsoft:hv2.example.com'});
+  hb.facts={nodes:{'HV2.example.com':fresh}};hb.serial++;
+  const box='[data-hb-iqn-missing="HV2.example.com"]';await f.page.waitForSelector(box);
+  const text=await f.page.locator(box).textContent();
+  assert(text.includes('not available yet')&&text.includes('service on this node is stopped (start type Manual)'),'the card says why the name is missing: '+text);
+  assert.equal(await f.page.locator('[data-hb-iqn-expected="HV2.example.com"]').textContent(),'iqn.1991-05.com.microsoft:hv2.example.com');
+  assert(text.includes('expected, not confirmed')&&text.includes('follows the new name'),'the name is labelled as expected');
+  assert(!text.includes('give exactly this name access'),'the expected name is never offered for registering on the array');
+  assert.equal(await f.page.locator('[data-hb-iqn="HV2.example.com"]').count(),0,'no Copy line for a name that does not exist yet');
+  const apply='[data-hb-iscsi-apply="HV2.example.com"]';assert(await f.page.locator(apply).isDisabled(),'nothing can be approved before a preview');
+  await f.page.locator('[data-hb-iscsi-start="HV2.example.com"]').click();
+  assert.deepEqual(vmwareCalls(f,'hvbuild/preview').at(-1).body,{step:'iscsiservice:HV2.example.com'},'the button previews the per-node step');
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0,'the button alone changes nothing');
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  hb.results={'iscsiservice:HV2.example.com':{step:'iscsiservice:HV2.example.com',revision:hb.revision,mode:'preview',at:new Date().toISOString(),changes:1,approvable:true,runs:[{computer:'HV2.example.com',ok:true,output:{computer:'HV2',changes:['Start the Microsoft iSCSI Initiator service and set it to start automatically'],notes:[],blocks:[],hash:'c'.repeat(64)}}]}};hb.serial++;
+  await f.page.waitForFunction(s=>!document.querySelector(s).disabled,apply);
+  assert.equal(await f.page.locator('[data-hb-iscsi-preview="HV2.example.com"]').textContent(),'Preview: HV2.example.com: Start the Microsoft iSCSI Initiator service and set it to start automatically. Approve to make this change.');
+  await f.page.locator(apply).click();await f.page.locator('#migrateDialog[open]').waitFor();
+  const items=await f.page.locator('#migrateDialog li').allTextContents();assert.deepEqual(items,['HV2.example.com: Start the Microsoft iSCSI Initiator service and set it to start automatically'],'the approval lists exactly one change on one node');
+  await f.page.locator('#migrateConfirmInput').fill(hb.plan.name);await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>document.querySelector('#hvbuildBadge').textContent==='Working');
+  assert.deepEqual(vmwareCalls(f,'hvbuild/apply').at(-1).body,{step:'iscsiservice:HV2.example.com',confirm:hb.plan.name});
+  // The node is read again after the start: the real name and Copy appear.
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.facts={nodes:{'HV2.example.com':JSON.parse(JSON.stringify(hvBuildFieldFacts))}};hb.serial++;
+  await f.page.waitForSelector('[data-hb-iqn="HV2.example.com"]');
+  const real=await f.page.locator('[data-hb-iqn="HV2.example.com"]').textContent();assert(real.includes('iqn.1991-05.com.microsoft:hv2.example.com')&&real.includes('give exactly this name access to the LUNs'),real);
+  assert.equal(await f.page.locator('[data-hb-iqn="HV2.example.com"] button',{hasText:'Copy'}).count(),1,'the real name has its Copy button');
+  assert.equal(await f.page.locator(box).count(),0);
+  // Get-InitiatorPort failing, and a running service with no port, are explained too.
+  const failed=JSON.parse(JSON.stringify(hvBuildFieldFacts));Object.assign(failed.facts,{initiator:'',iscsiPort:false,iscsiError:'Access is denied.',iscsiService:{present:true,status:'Running',startType:'Automatic'},iscsiState:'error',expectedInitiator:''});
+  hb.facts={nodes:{'HV2.example.com':failed}};hb.serial++;
+  await f.page.waitForFunction(s=>{const e=document.querySelector(s);return e&&e.getAttribute('data-hb-iscsi-state')==='error';},box);
+  const err=await f.page.locator(box).textContent();assert(err.includes('could not be read')&&err.includes('Access is denied.'),err);
+  assert.equal(await f.page.locator('[data-hb-iscsi-start]').count(),0,'a running service gets no start button');
+  Object.assign(failed.facts,{iscsiError:'',iscsiState:'noport'});hb.facts={nodes:{'HV2.example.com':failed}};hb.serial++;
+  await f.page.waitForFunction(s=>{const e=document.querySelector(s);return e&&e.getAttribute('data-hb-iscsi-state')==='noport';},box);
+  assert((await f.page.locator(box).textContent()).includes('service is running, but Windows reports no iSCSI initiator port'));
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a cluster with live migration on a physical adapter drafts that adapter and its address for the joining node',async()=>{const f=await fixture(browser);
   const plan=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));plan.hostNics=[{name:'LiveMigration',switch:'',vlan:'',role:'livemigration'}];plan.existing.hostIps={LiveMigration:'10.0.111.11/23'};plan.existing.adapters.push({name:'LM-1',role:'host:LiveMigration',speedMb:25000,ip:'10.0.111.11/23'});
   const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'SLOT 4 Port 1',status:'Up',mac:'00-15-5D-00-04-01',speedBits:25000000000,ips:['10.0.110.200/23']});hvBuildJoinOverride=plan;try{
