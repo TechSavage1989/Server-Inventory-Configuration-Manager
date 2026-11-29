@@ -28,10 +28,12 @@ type vmPrepareBatchItem struct {
 	VM    string         `json:"vm"`
 	Steps vmPrepareSteps `json:"steps"`
 	State string         `json:"state"` // waiting, running, done, failed, stopped
-	// Step is what the running VM is doing now and Percent vSphere's
-	// progress of a decrypt (-1 when there is none), for live progress.
+	// Step is what the running VM is doing now, Percent vSphere's own
+	// progress of the task running for it (-1 when none has reported) and
+	// Task what that task does (vmPrepareTask*), for live progress.
 	Step      string     `json:"step,omitempty"`
 	Percent   int        `json:"percent"`
+	Task      string     `json:"task,omitempty"`
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	EndedAt   *time.Time `json:"endedAt,omitempty"`
 	Done      []string   `json:"done"`
@@ -122,7 +124,7 @@ func vmPrepareBatchRun(ctx context.Context, items []vmPrepareBatchItem, prepare 
 			return prepare(items[index])
 		}()
 		ended := time.Now()
-		items[index].EndedAt, items[index].Step, items[index].Percent = &ended, "", -1
+		items[index].EndedAt, items[index].Step, items[index].Percent, items[index].Task = &ended, "", -1, ""
 		items[index].Done = append([]string{}, result.Done...)
 		items[index].Skipped = append([]string{}, result.Skipped...)
 		if err != nil {
@@ -170,4 +172,15 @@ func vmApplyPrepareResult(inventory *vmInventory, id string, result vmPrepareRes
 		}
 	}
 	return true
+}
+
+// vmPrepareItemStep and vmPrepareItemPercent apply a prepare's live
+// progress to its running item: a new step clears the last task's
+// percentage, so a bar never shows a finished task's figure for the next.
+func vmPrepareItemStep(item *vmPrepareBatchItem, text string) {
+	item.Step, item.Percent, item.Task = text, -1, ""
+}
+
+func vmPrepareItemPercent(item *vmPrepareBatchItem, task string, percent int) {
+	item.Task, item.Percent = task, percent
 }

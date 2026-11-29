@@ -225,9 +225,10 @@ on('/api/vmware/prepare',function(q){
  var d=q.data,items=d.items||[{vmId:d.vmId,steps:d.steps||{}}];
  var list=items.map(function(it){var vm=findVM(it.vmId);return {vm:vm,steps:prepareSteps(vm,it.steps||{})};}).filter(function(x){return x.vm;});
  if(!list.length){return bad('Choose a VM.');}
- V.prepareBatch=d.items?list.map(function(x){return {id:x.vm.id,vm:x.vm.name,state:'waiting',done:[],skipped:[],step:'',percent:0};}):null;
- var seq=[];list.forEach(function(x,i){x.steps.forEach(function(st,j){seq.push({at:j===0&&i===0?0:1,msg:x.vm.name+': '+st[0]+'.',log:x.vm.name+': '+st[0]+'.',fn:function(){var b=V.prepareBatch&&V.prepareBatch[i];if(b){b.state='running';b.step=st[0];b.startedAt=b.startedAt||iso();}}});
-   seq.push({at:/Decrypt/.test(st[0])?4:2,fn:function(){st[2]();var b=V.prepareBatch&&V.prepareBatch[i];if(b){b.done.push(st[1]);b.percent=100;if(j===x.steps.length-1){b.state='done';b.step='';b.endedAt=iso();}}}});});
+ V.prepareBatch=d.items?list.map(function(x){return {id:x.vm.id,vm:x.vm.name,state:'waiting',done:[],skipped:[],step:'',percent:-1};}):null;
+ var seq=[];list.forEach(function(x,i){x.steps.forEach(function(st,j){seq.push({at:j===0&&i===0?0:1,msg:x.vm.name+': '+st[0]+'.',log:x.vm.name+': '+st[0]+'.',fn:function(){var b=V.prepareBatch&&V.prepareBatch[i];if(b){b.state='running';b.step=st[0];b.percent=-1;b.task='';b.startedAt=b.startedAt||iso();}}});
+   var task=/snapshot/i.test(st[0])?'Deleting snapshots and consolidating':(/TPM/.test(st[0])?'Removing the virtual TPM':(/Decrypt/.test(st[0])?'Decrypting':''));if(task){seq.push({at:1,fn:function(){var b=V.prepareBatch&&V.prepareBatch[i];if(b&&b.state==='running'){b.task=task;b.percent=45;}}});}
+   seq.push({at:/Decrypt/.test(st[0])?4:2,fn:function(){st[2]();var b=V.prepareBatch&&V.prepareBatch[i];if(b){b.done.push(st[1]);b.percent=-1;b.task='';if(j===x.steps.length-1){b.state='done';b.step='';b.endedAt=iso();}}}});});
   seq.push({at:0,fn:function(){clearFindings(x.vm);}});});
  begin('prepare','preparing',list.length>1?'Preparing '+list.length+' VMs one after another.':'Preparing '+list[0].vm.name+'.',seq,function(){
   if(!d.items){V.prepare={vm:list[0].vm.name,done:list[0].steps.map(function(s){return s[1];}),skipped:[]};V.prepareSerial++;}
