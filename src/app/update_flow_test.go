@@ -496,6 +496,11 @@ func TestNativeRollbackRestorationAndTampering(t *testing.T) {
 // choosing Stable again offers the stable build.
 func TestTestChannelOffersTestBuildsOnlyAfterOptIn(t *testing.T) {
 	a := testApp(t)
+	// Stable only until further notice: the opt-in is refused.
+	if err := a.setUpdateChannel(updateChannelTest); err == nil || a.updateSnapshot().Channel != updateChannelStable || a.updateSnapshot().TestChannelOffered {
+		t.Fatalf("the Test channel could be chosen while no test builds are offered: %v", err)
+	}
+	offerTestChannel(t)
 	stableVersion := feedVersion()
 	stable, _ := json.Marshal(testManifest(stableVersion))
 	// A test build on the Stable channel is offered the stable build even

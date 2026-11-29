@@ -1,3 +1,11 @@
+## 3.3.11 release preparation — 2026-11-29
+
+Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.11 carries: Discovery opens where it was left (AGENTS.md rule 89: `Settings\discovery-last.json` with the last server, user, inventory folder and trusted thumbprints, never a password; the remembered sign-in is used for an empty password field and once per start for the server read last; **Remember this sign-in** on the Discovery screen), no test builds for now (rule 90: `testChannelOffered` false, a saved Test choice read as Stable, the option hidden), and the Build Hyper-V hosts Saved plans list (below). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.11; notes in `docs/release-notes/3.3.11.md`; the published-upgrade check starts from the published v3.3.10 executable (31,831,336 bytes, SHA-256 `1f649ca43db6be5a475cb37d804263add0a0cf7ef62ddcef8a8ab3d063d6d422`). The Windows test `TestDiscoveryReopensTheLastInventoryAndUsesTheRememberedSignIn` was written without a Windows machine and first ran in CI. Not field-validated: the automatic sign-in against a real vCenter after an update.
+
+## 3.3.10 published and verified — 2026-11-29
+
+Release v3.3.10, tag target `c804517` (#325, after batch #324, merge commit `02a3d3a`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46242326517): started 08:22 UTC, published 08:32 UTC, signed, the 3.3.9-to-3.3.10 upgrade passed, run finished 08:46 UTC. EXE 31,831,336 bytes, SHA-256 `1f649ca43db6be5a475cb37d804263add0a0cf7ef62ddcef8a8ab3d063d6d422`. Details in `docs/VALIDATION.md`.
+
 ## Build Hyper-V hosts: saved plans list — 2026-11-29
 
 - Owner could not tell what the unlabelled list beside **Start an empty plan** was. It is now labelled **Saved plans**; each entry says what the plan does (joins or creates which cluster), its node count and when it was saved (`hvbuild_saved.go`, state `savedPlans`; the older `saved` names stay for rollback versions).

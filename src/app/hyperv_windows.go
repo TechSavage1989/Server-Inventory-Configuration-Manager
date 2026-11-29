@@ -126,7 +126,9 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		} else {
 			a.vmware.outputFolder, a.vmware.reportPath = "", ""
 		}
+		kept := a.vmware.outputFolder
 		a.mu.Unlock()
+		_ = a.discoveryLastStore().Note(inventory.Server, "", kept, true, time.Now())
 		message := fmt.Sprintf("Read %d VM(s) from Hyper-V host %s.", len(inventory.VMs), inventory.Server)
 		if writeErr != nil {
 			message += " The report files could not be written: " + writeErr.Error()

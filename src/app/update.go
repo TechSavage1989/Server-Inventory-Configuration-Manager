@@ -88,10 +88,13 @@ type updateStateResponse struct {
 	LastCheckUnixMs  int64    `json:"lastCheckUnixMs"`
 	Notice           string   `json:"notice,omitempty"`
 	InstallFailed    bool     `json:"installFailed,omitempty"`
-	Channel          string   `json:"channel"`               // stable or test
-	TestVersion      string   `json:"testVersion,omitempty"` // newest test build seen (Test channel)
-	StableVersion    string   `json:"stableVersion,omitempty"`
-	ToStable         bool     `json:"toStable,omitempty"` // the offer returns a test build to stable
+	Channel          string   `json:"channel"` // stable or test
+	// TestChannelOffered is false while no test builds are offered: the
+	// page then hides the Test option.
+	TestChannelOffered bool   `json:"testChannelOffered"`
+	TestVersion        string `json:"testVersion,omitempty"` // newest test build seen (Test channel)
+	StableVersion      string `json:"stableVersion,omitempty"`
+	ToStable           bool   `json:"toStable,omitempty"` // the offer returns a test build to stable
 }
 
 type updateRuntime struct {
@@ -228,6 +231,7 @@ func (a *application) updateSnapshot() updateStateResponse {
 	defer a.update.mu.Unlock()
 	state := a.update.state
 	state.Notes = append([]string(nil), state.Notes...)
+	state.TestChannelOffered = testChannelOffered
 	return state
 }
 
@@ -797,6 +801,9 @@ func (a *application) fetchTestManifest(cache *updateCache) (*updateManifest, ti
 func (a *application) setUpdateChannel(channel string) error {
 	if !validUpdateChannel(channel) {
 		return errors.New("Choose the Stable or Test update channel.")
+	}
+	if channel == updateChannelTest && !testChannelOffered {
+		return errors.New("Test builds are not offered at this time. Only stable releases are checked and offered.")
 	}
 	a.mu.Lock()
 	installing := a.installing

@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.3.10"
-	collectorVersion   = "3.3.10"
+	appVersion         = "3.3.11"
+	collectorVersion   = "3.3.11"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -261,6 +261,7 @@ type application struct {
 	prodGuard *pgGuard
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
 	vcRemember              *vcRemember
+	discoveryLast           *discoveryLast
 	mu                      sync.Mutex
 	update                  updateRuntime
 	windowGeometry          windowGeometryRuntime

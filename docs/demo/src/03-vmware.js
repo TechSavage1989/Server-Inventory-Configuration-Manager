@@ -17,7 +17,7 @@ S.vmware={running:false,action:'',status:'connected',message:'Read 16 VM(s) on 4
  preflight:{running:false,user:'',hasPassword:false,items:[],message:''},rollback:{running:'',serial:0,records:[]},compareSerial:0,compareError:'',prepare:null,prepareSerial:0,prepareError:'',prepareBatch:null,canPrepare:true,hyperVHere:true,
  move:null,moveSerial:0,moveError:'',moveStatus:null,moveCopyRoot:COPYROOT,hostStorage:{known:true,vhdPath:COPYROOT,vmPath:VMROOT,clustered:true,volumes:[{path:'C:\\ClusterStorage\\Volume1',freeBytes:GB(5017),totalBytes:GB(8192),csv:true},{path:'C:\\ClusterStorage\\Volume2',freeBytes:GB(6246),totalBytes:GB(8192),csv:true}]},
  hvRemote:{connected:false,serial:0},hvBuild:{plan:null,revision:'',steps:[],results:{},saved:[],serial:0,here:X.COMPUTER},transfers:[],target:{platform:'',server:'',user:'',node:'',connected:false,inventory:null,certificate:null,mediaPath:'',iso:'',isoName:'',receivers:{},created:{},message:'',failed:false,serial:0},
- send:null,sendSerial:0,sendError:'',receiver:{running:false,port:44380,sessions:0,firewall:false,defaultFolder:'D:\\Migration\\Received'},cancelRequested:false,planCopy:null,logs:[],startedAtUnixMs:0,endedAtUnixMs:0};
+ send:null,sendSerial:0,sendError:'',receiver:{running:false,port:44380,sessions:0,firewall:false,defaultFolder:'D:\\Migration\\Received'},cancelRequested:false,planCopy:null,logs:[],startedAtUnixMs:0,endedAtUnixMs:0,lastServer:'vcenter.example.com',lastUser:'EXAMPLE\\svc-migrate',remember:VM.remember};
 var V=S.vmware;
 function vlog(t){V.logs.push({text:stamp()+' '+t});if(V.logs.length>400){V.logs.splice(0,V.logs.length-400);}}
 X.vlog=vlog;
@@ -51,8 +51,9 @@ on('/api/vmware/inventory',function(){return J(200,VM.inventory?invResponse():{o
 on('/api/vmware/connect',function(q){
  if(V.running&&V.action!=='connect'){return bad('Wait for '+V.action+' to finish.');}
  var server=String(q.data.server||'vcenter.example.com').trim()||'vcenter.example.com',user=q.data.user||'EXAMPLE\\svc-migrate';
- if(!q.data.password&&!q.data.remembered){return bad('Type the password.');}
- V.server=server;V.account=user;V.certificate=null;
+ var known=VM.remember.enabled&&VM.remember.entries.some(function(e){return !e.kind&&String(e.server).toLowerCase()===server.toLowerCase()&&String(e.user).toLowerCase()===String(user).toLowerCase();});
+ if(!q.data.password&&!q.data.remembered&&!known){return bad('Type the password for '+user+'.');}
+ V.server=server;V.account=user;V.certificate=null;V.lastServer=server;V.lastUser=user;
  if(VM.remember.enabled||q.data.remember){VM.remember.enabled=true;VM.remember.entries=VM.remember.entries.filter(function(e){return e.server!==server;}).concat([{server:server,user:user}]);}
  begin('connect','connecting','Connecting to '+server+' as '+user+'.',[
   {at:1,log:'Signed in to '+server+' (VMware vCenter Server 8.0.2). The certificate is trusted by Windows.',msg:'Reading hosts, clusters and licences.'},

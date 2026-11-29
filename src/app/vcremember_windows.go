@@ -74,6 +74,7 @@ const vcAutoSignInEvery = 5 * time.Minute
 func (a *application) runVCAutoSignIn() {
 	tried := map[string]time.Time{}
 	a.loadRememberedGuest()
+	a.reopenLastDiscovery()
 	time.Sleep(5 * time.Second)
 	for {
 		a.mu.Lock()
@@ -103,7 +104,12 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 	if runner == nil || busy {
 		return
 	}
-	for _, server := range runner.WaitingServers() {
+	// Plans that wait come first; then the server Discovery read last,
+	// once per start, so its tools work without typing the password again.
+	lastServer, _ := a.discoveryLastServer()
+	_, lastTried := tried["last:"+strings.ToLower(lastServer)]
+	waiting := runner.WaitingServers()
+	for _, server := range discoveryAutoServers(waiting, lastServer, lastTried) {
 		if open != "" && !strings.EqualFold(open, server) {
 			return
 		}
@@ -120,8 +126,9 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 			continue
 		}
 		tried[strings.ToLower(server)] = now
-		if status, _ := a.startVMwareConnect(endpoint, user, password, thumbprint, true); status == 0 {
-			a.vmwareLog("Signing in to %s with the remembered sign-in, so migration plans can carry on.", server)
+		thumbprint = discoveryThumbprint("", "", a.discoveryLastStore().Trusted(server), thumbprint)
+		if status, _ := a.startVMwareConnect(endpoint, user, password, thumbprint, true); status == 0 && strings.EqualFold(server, lastServer) {
+			tried["last:"+strings.ToLower(lastServer)] = now
 		}
 		return
 	}
@@ -138,4 +145,26 @@ func (a *application) vcRememberHint(server string) string {
 		return " The remembered sign-in is used as soon as " + server + " answers."
 	}
 	return ""
+}
+
+// discoveryLastServer is the vCenter or ESXi host Discovery fills in and
+// signs in to again: the one read last, or, for an installation that was
+// updated from a version without that record, the only remembered one.
+func (a *application) discoveryLastServer() (server, user string) {
+	if last := a.discoveryLastStore().Last(); last.Server != "" {
+		if last.HyperV {
+			return "", ""
+		}
+		return last.Server, last.User
+	}
+	only := []vcRememberListItem{}
+	for _, entry := range a.vcRememberStore().View().Entries {
+		if entry.Kind == "" {
+			only = append(only, entry)
+		}
+	}
+	if len(only) == 1 {
+		return only[0].Server, only[0].User
+	}
+	return "", ""
 }

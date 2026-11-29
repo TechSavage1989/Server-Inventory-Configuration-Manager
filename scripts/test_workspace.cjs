@@ -2260,6 +2260,46 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#mpName').inputValue(),'Wave 2: General servers');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Discovery fills the last server and user after a restart, reads with the remembered sign-in without the password, and offers Remember this sign-in',async()=>{const f=await fixture(browser);try{
+  // Nothing remembered: the last server and user come back, the password is asked for, and ticking Remember sends it.
+  Object.assign(f.state.vmware,{server:'',account:'',lastServer:'vc01.example.com',lastUser:'reader@vsphere.local',remember:{enabled:false,entries:[]}});
+  await goTool(f,'environment');
+  await f.page.waitForFunction(()=>document.querySelector('#vmServer').value==='vc01.example.com'&&document.querySelector('#vmUser').value==='reader@vsphere.local');
+  assert.equal(await f.page.locator('#vmPassword').getAttribute('placeholder'),'Password');
+  const box=f.page.locator('#vmRemember');assert(await box.isVisible()&&!(await box.isChecked())&&!(await box.isDisabled()),'Remember this sign-in is offered, unticked');
+  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember').textContent()));
+  assert(!/never saved/.test(await f.page.locator('#vmConnectTitle').locator('xpath=..').textContent()),'the screen no longer says the password is never saved');
+  await f.page.locator('#vmConnect').click();
+  await f.page.waitForFunction(()=>/Type the password for reader@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
+  assert(!f.vmwareCalls.some(c=>c.action==='connect'),'nothing is sent without a password or a remembered sign-in');
+  const before=await f.page.locator('#vmConnect').boundingBox();
+  await box.check();const after=await f.page.locator('#vmConnect').boundingBox();assert.deepEqual(after,before,'ticking moves nothing');
+  await f.page.locator('#vmPassword').fill('synthetic-Pass-1');await f.page.locator('#vmConnect').click();
+  await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(150);
+  let call=f.vmwareCalls.filter(c=>c.action==='connect').pop();
+  assert.deepEqual(call.body,{server:'vc01.example.com',user:'reader@vsphere.local',password:'synthetic-Pass-1',remember:true});
+  assert.equal(await f.page.locator('#vmPassword').inputValue(),'','the password leaves the page');
+ }finally{await f.close();}
+ const g=await fixture(browser);try{
+  // Remembered: the box shows it is on, the password field says so, and Read works with it empty.
+  Object.assign(g.state.vmware,{server:'',account:'',lastServer:'vc01.example.com',lastUser:'Reader@vsphere.local',remember:{enabled:true,entries:[{kind:'guest',server:'guest-administrator',user:'.\\Administrator'},{server:'VC01.example.com',user:'reader@vsphere.local',saved:'2026-11-29T07:57:00Z'}]}});
+  await goTool(g,'environment');
+  await g.page.waitForFunction(()=>document.querySelector('#vmPassword').placeholder==='Password (remembered)');
+  assert(await g.page.locator('#vmRemember').isChecked()&&await g.page.locator('#vmRemember').isDisabled(),'on in Settings shows ticked here');
+  await g.page.locator('#vmConnect').click();await g.page.waitForTimeout(150);
+  const call=g.vmwareCalls.filter(c=>c.action==='connect').pop();
+  assert.deepEqual(call.body,{server:'vc01.example.com',user:'Reader@vsphere.local',password:''},'the remembered sign-in reads without typing the password');
+  // Another user is not the remembered one.
+  g.state.vmware.running=false;g.state.vmware.action='';g.state.vmware.status='idle';g.state.vmware.server='';g.state.vmware.account='';
+  await g.page.waitForFunction(()=>!document.querySelector('#vmUser').disabled);
+  await g.page.locator('#vmUser').fill('other@vsphere.local');
+  await g.page.waitForFunction(()=>document.querySelector('#vmPassword').placeholder==='Password');
+  const n=g.vmwareCalls.filter(c=>c.action==='connect').length;await g.page.locator('#vmConnect').click();
+  await g.page.waitForFunction(()=>/Type the password for other@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
+  assert.equal(g.vmwareCalls.filter(c=>c.action==='connect').length,n);
+  assert(/trusted for this server on this computer/.test(await g.page.locator('#vmCert').textContent()),'a trusted certificate is said to be kept');
+  assert.deepEqual(g.dialogs,[]);
+ }finally{await g.close();}});
  await check('VMware and Hyper-V discovery saves its reports in a chosen folder, shared with This server, with Browse',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   const field=f.page.locator('#vmOutputRoot');
@@ -3244,6 +3284,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('Help > Settings opts in to the Test update channel: Stable by default, ticking offers the test build, unticking goes back to Stable',async()=>{const f=await fixture(browser);try{
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
+  // While no test builds are offered the option is not shown at all.
+  assert(await f.page.locator('#updateChannelSettings').isHidden(),'the Test channel option is hidden while test builds are not offered');
+  f.state.update={...f.state.update,testChannelOffered:true};await f.page.waitForFunction(()=>!document.querySelector('#updateChannelSettings').classList.contains('hidden'));
   assert(!(await f.page.locator('#updateTestChannel').isChecked()),'Stable is the default');
   assert(/stable release is offered in its place/.test(await f.page.locator('#updateChannelSettings').textContent()),'the setting explains returning to stable');
   await f.page.locator('#updateTestChannel').check();

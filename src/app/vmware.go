@@ -112,13 +112,19 @@ type vmwareStateResponse struct {
 	PrepareError  string               `json:"prepareError"`
 	PrepareBatch  []vmPrepareBatchItem `json:"prepareBatch"`
 	CanPrepare    bool                 `json:"canPrepare"`
-	HyperVHere    bool                 `json:"hyperVHere"`
-	Move          *vmMoveResult        `json:"move"`
-	MoveSerial    uint64               `json:"moveSerial"`
-	MoveError     string               `json:"moveError"`
-	MoveStatus    *vmMoveStatus        `json:"moveStatus"`
-	MoveCopyRoot  string               `json:"moveCopyRoot"`
-	HostStorage   *vmHostStorage       `json:"hostStorage"`
+	// LastServer and LastUser are the server Discovery read last and its
+	// user name (kept across restarts, never a password); Remember is the
+	// remembered sign-ins as the page may see them (servers and users).
+	LastServer   string         `json:"lastServer"`
+	LastUser     string         `json:"lastUser"`
+	Remember     vcRememberView `json:"remember"`
+	HyperVHere   bool           `json:"hyperVHere"`
+	Move         *vmMoveResult  `json:"move"`
+	MoveSerial   uint64         `json:"moveSerial"`
+	MoveError    string         `json:"moveError"`
+	MoveStatus   *vmMoveStatus  `json:"moveStatus"`
+	MoveCopyRoot string         `json:"moveCopyRoot"`
+	HostStorage  *vmHostStorage `json:"hostStorage"`
 	// HVRemote is the remote Hyper-V host or cluster Move VMs is connected
 	// to from this computer (never its password).
 	HVRemote *hvRemoteStateResponse `json:"hvRemote"`
@@ -298,6 +304,8 @@ func (a *application) vmwareSnapshotLocked() vmwareStateResponse {
 		Logs:            append([]logEntry{}, a.vmware.logs...),
 		StartedAtUnixMs: millis(a.vmware.startedAt), EndedAtUnixMs: millis(a.vmware.endedAt),
 	}
+	response.LastServer, response.LastUser = a.discoveryLastServer()
+	response.Remember = a.vcRememberStore().View()
 	if a.transfers != nil {
 		// The board has its own lock; it never takes a.mu.
 		response.Transfers = a.transfers.List()
@@ -623,19 +631,27 @@ func (a *application) handleVMwareConnect(response http.ResponseWriter, request 
 			return
 		}
 	}
+	// An empty password field uses the session's password, else the
+	// remembered sign-in of the same user; an empty thumbprint uses the one
+	// the operator trusted for this server earlier.
+	rememberedUser, rememberedPassword, rememberedThumbprint, _ := a.vcRememberStore().Get(endpoint.Host)
+	trusted := a.discoveryLastStore().Trusted(endpoint.Host)
 	a.mu.Lock()
-	password := input.Password
-	input.Password = ""
-	if password == "" && strings.EqualFold(a.vmware.server, endpoint.Host) && strings.EqualFold(a.vmware.account, user) {
-		password = a.vmware.password
-	}
-	if thumbprint == "" && strings.EqualFold(a.vmware.server, endpoint.Host) {
-		thumbprint = a.vmware.thumbprint
+	sessionUser, sessionPassword, sessionThumbprint := "", "", ""
+	if strings.EqualFold(a.vmware.server, endpoint.Host) {
+		sessionUser, sessionPassword, sessionThumbprint = a.vmware.account, a.vmware.password, a.vmware.thumbprint
 	}
 	a.mu.Unlock()
+	fromRemembered := input.Password == "" && !(sessionPassword != "" && strings.EqualFold(sessionUser, user))
+	password := discoveryPassword(input.Password, user, sessionUser, sessionPassword, rememberedUser, rememberedPassword)
+	input.Password, rememberedPassword = "", ""
+	thumbprint = discoveryThumbprint(thumbprint, sessionThumbprint, trusted, rememberedThumbprint)
 	if password == "" {
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Type the password for " + user + "."})
 		return
+	}
+	if fromRemembered {
+		a.vmwareLog("Using the remembered sign-in of %s for %s.", user, endpoint.Host)
 	}
 	if input.Remember {
 		if err := a.vcRememberStore().SetEnabled(true); err != nil {
@@ -679,7 +695,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 	a.vmware.status = "connecting"
 	a.vmware.message = "Connecting to " + endpoint.Host + " as " + user + "."
 	if auto {
-		a.vmware.message = "Signing in to " + endpoint.Host + " as " + user + " with the remembered sign-in, so migration plans can carry on."
+		a.vmware.message = "Signing in to " + endpoint.Host + " as " + user + " with the remembered sign-in."
 	}
 	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
 	a.mu.Unlock()
@@ -743,7 +759,17 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 		} else {
 			a.vmware.outputFolder, a.vmware.reportPath = "", ""
 		}
+		kept := a.vmware.outputFolder
 		a.mu.Unlock()
+		// The next start opens this inventory again, fills the server and
+		// user, and trusts the same certificate (never a password here).
+		last := a.discoveryLastStore()
+		if err := last.Note(endpoint.Host, user, kept, false, time.Now()); err != nil {
+			a.vmwareLog("The last server could not be saved for the next start: %s", err.Error())
+		}
+		if thumbprint != "" {
+			_ = last.Trust(endpoint.Host, thumbprint)
+		}
 		summary := summarizeInventory(inventory)
 		message := fmt.Sprintf("Read %d VM(s) on %d host(s) from %s.", summary.VMs, summary.Hosts, inventory.Server)
 		if writeErr != nil {
@@ -813,6 +839,7 @@ func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, re
 	a.vmware.runbookPath = existingFile(filepath.Join(selected, vmRunbookReport))
 	a.vmware.planCSVPath = existingFile(filepath.Join(selected, vmPlanCSV))
 	a.mu.Unlock()
+	_ = a.discoveryLastStore().Note(inventory.Server, "", filepath.Clean(selected), strings.EqualFold(inventory.ServerType, hypervServerType), time.Now())
 	message := fmt.Sprintf("Opened the inventory of %s read on %s.", inventory.Server, inventory.CollectedAt.Local().Format("2006-01-02 15:04"))
 	a.vmwareLog("%s", message)
 	a.finishVMwareAction("connected", message)
@@ -969,7 +996,16 @@ func (a *application) handleVMwareReset(response http.ResponseWriter, request *h
 	}
 	logs, next, guest, guestSerial, guestMessage, compare, compareSerial, compareFolder := a.vmware.logs, a.vmware.nextLog, a.vmware.guestResult, a.vmware.guestSerial, a.vmware.guestMessage, a.vmware.compare, a.vmware.compareSerial, a.vmware.compareFolder
 	serial := a.vmware.inventorySerial + 1
+	forgotten := a.vmware.server
 	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, inventorySerial: serial}
+	// Forget also drops what the next start would open and the trust in
+	// this server's certificate. A remembered password is removed in
+	// Help > Settings, which lists it.
+	last := a.discoveryLastStore()
+	_ = last.Forget(forgotten)
+	if forgotten != "" {
+		_ = last.Forget("")
+	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -1777,4 +1813,60 @@ func (a *application) moveProgress(vm vmMachine, target string) (func(string, vm
 	return func(disk string, p vmCopyProgress) {
 		board.Report(vmTransfer{ID: prefix + disk, Kind: "move", Label: vm.Name + ": " + disk, Source: vm.Name + " (" + disk + ")", Target: target}, p)
 	}, prefix
+}
+
+// discoveryLastStore is what Discovery opens with after a restart: the last
+// server, its user and inventory folder, and trusted thumbprints.
+func (a *application) discoveryLastStore() *discoveryLast {
+	vcRememberInit.Lock()
+	defer vcRememberInit.Unlock()
+	if a.discoveryLast == nil {
+		a.discoveryLast = newDiscoveryLast(filepath.Join(a.update.settingsDir, "discovery-last.json"))
+	}
+	return a.discoveryLast
+}
+
+// reopenLastDiscovery opens the inventory Discovery read last, once, when
+// the application starts and nothing else is open. It only reads the saved
+// files: signing in again is the remembered sign-in's job.
+func (a *application) reopenLastDiscovery() {
+	last := a.discoveryLastStore().Last()
+	if last.Server == "" || last.Folder == "" {
+		return
+	}
+	// A migration plan waiting for another server keeps the place free, so
+	// its remembered sign-in can open that server instead.
+	a.mu.Lock()
+	runner := a.plans.runner
+	a.mu.Unlock()
+	if runner != nil {
+		for _, server := range runner.WaitingServers() {
+			if !strings.EqualFold(server, last.Server) {
+				return
+			}
+		}
+	}
+	inventory, err := readVMwareInventoryFolder(last.Folder)
+	if err != nil || !strings.EqualFold(inventory.Server, last.Server) {
+		return
+	}
+	a.applySavedPreflight(inventory)
+	plan := a.loadVMwarePlan(inventory)
+	a.mu.Lock()
+	if a.vmware.inventory != nil || a.vmware.server != "" || a.vmware.action != "" || a.plans.copying != nil || a.closing || a.installing {
+		a.mu.Unlock()
+		return
+	}
+	a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint, a.vmware.certificate = inventory.Server, "", "", "", nil
+	a.vmware.inventory = inventory
+	a.vmware.inventorySerial++
+	a.vmware.plan = &plan
+	a.vmware.outputFolder = filepath.Clean(last.Folder)
+	a.vmware.reportPath = existingFile(filepath.Join(last.Folder, vmReadinessReport))
+	a.vmware.runbookPath = existingFile(filepath.Join(last.Folder, vmRunbookReport))
+	a.vmware.planCSVPath = existingFile(filepath.Join(last.Folder, vmPlanCSV))
+	a.vmware.status = "connected"
+	a.vmware.message = fmt.Sprintf("Opened the inventory of %s read on %s, the one open when the application last ran.", inventory.Server, inventory.CollectedAt.Local().Format("2006-01-02 15:04"))
+	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	a.mu.Unlock()
 }

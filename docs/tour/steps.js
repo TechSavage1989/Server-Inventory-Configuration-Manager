@@ -252,6 +252,7 @@ window.TOUR_STEPS = [
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
+   "After a restart or an update the last server, user and inventory are open again, and a sign-in you chose to remember is used by itself.",
    "Untrusted certificates are shown with their SHA-256 thumbprint and trusted only for that exact thumbprint.",
    "Hyper-V is read through CIM/WMI only; the Hyper-V module is not needed."
   ]
