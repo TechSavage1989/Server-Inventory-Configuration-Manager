@@ -184,7 +184,7 @@ func hvBuildRenameScript(node hvBuildNode) string {
 foreach ($r in @(%s)) {
     $adapter = Find-AdapterByMac $r.mac
     if (-not $adapter) { Block ('No physical adapter has the MAC address ' + $r.mac + ' (to be named ' + $r.name + '). Read nodes again and check the adapter names.'); continue }
-    if ([string]$adapter.Name -eq $r.name) { Note ('The adapter ' + $r.mac + ' is already named ' + $r.name + '.'); continue }
+    if ([string]$adapter.Name -eq $r.name) { Met ('The adapter ' + $r.mac + ' is already named ' + $r.name + '.'); continue }
     $other = Get-NetAdapter -Name $r.name -ErrorAction SilentlyContinue
     if ($other) { Block ('Another adapter (' + [string]$other.InterfaceDescription + ') is already named ' + $r.name + '. Choose another name for ' + $r.mac + ', or rename that adapter first.'); continue }
     Plan-Change ('Rename the adapter ' + [string]$adapter.Name + ' (' + $r.mac + ') to ' + $r.name) { param($x) $a = Find-AdapterByMac $x.mac; Rename-NetAdapter -Name $a.Name -NewName $x.name } @{ mac = $r.mac; name = $r.name }

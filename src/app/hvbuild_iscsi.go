@@ -142,7 +142,7 @@ func hvBuildISCSIServiceScript() string {
 	return fmt.Sprintf(`
 $service = Get-WmiObject -Class Win32_Service -Filter "Name='MSiSCSI'"
 if (-not $service) { Block 'The Microsoft iSCSI Initiator service (MSiSCSI) is not on this node.' }
-elseif ($service.State -eq 'Running' -and $service.StartMode -eq 'Auto') { Note 'The Microsoft iSCSI Initiator service is already running and starts automatically. Nothing to change.' }
+elseif ($service.State -eq 'Running' -and $service.StartMode -eq 'Auto') { Met 'The Microsoft iSCSI Initiator service is already running and starts automatically. Nothing to change.' }
 else {
     if ($service.StartMode -eq 'Disabled') { Note 'The service is disabled now; this sets it to start automatically.' }
     Plan-Change %s { Set-Service -Name MSiSCSI -StartupType Automatic; Start-Service -Name MSiSCSI }

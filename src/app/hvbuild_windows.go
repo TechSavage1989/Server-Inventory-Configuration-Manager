@@ -145,6 +145,7 @@ type hvBuildOutput struct {
 	Changes  hvStrings `json:"changes"`
 	Notes    hvStrings `json:"notes"`
 	Blocks   hvStrings `json:"blocks"`
+	Met      hvStrings `json:"met"`
 	Applied  hvStrings `json:"applied"`
 	// Skipped lists the changes not run because an earlier one failed.
 	Skipped  hvStrings `json:"skipped"`
