@@ -384,7 +384,11 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 	}
 	// The fix-up's own status (a.fixups, saved) says how it went; a note
 	// here would stay on the plan row after it finished.
-	log("Fixing up " + vm.Name + " once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	if vm.Source == vmSourceHyperV {
+		log("Fixing up " + vm.Name + " once Windows has started (IP settings, hidden adapters, disks, activation).")
+	} else {
+		log("Fixing up " + vm.Name + " once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).")
+	}
 	return notes
 }
 

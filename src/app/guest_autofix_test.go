@@ -74,13 +74,17 @@ func TestGuestAutoFixWanted(t *testing.T) {
 	if ok, _ := guestAutoFixWanted(vmware, true, `.\Administrator`); !ok {
 		t.Fatal("a started VMware VM with an account is fixed up")
 	}
+	// A VM moved from Hyper-V gets new adapters too, so it is fixed up.
+	if ok, why := guestAutoFixWanted(vmMachine{Name: "HV01", Source: vmSourceHyperV}, true, `.\Administrator`); !ok {
+		t.Fatalf("a started Hyper-V VM with an account is fixed up: %s", why)
+	}
 	for _, c := range []struct {
 		vm      vmMachine
 		started bool
 		user    string
 		why     string
 	}{
-		{vmMachine{Name: "HV01", Source: vmSourceHyperV}, true, "x", "Hyper-V"},
+		{vmMachine{Name: "HV01", Source: vmSourceHyperV}, false, "x", "left off"},
 		{vmware, false, "x", "left off"},
 		{vmware, true, " ", "account"},
 	} {

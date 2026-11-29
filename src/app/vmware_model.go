@@ -810,6 +810,10 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 			// automatic fix-up puts them back on the new adapters
 			// (guest_autofix.go), with the old VM's adapters disconnected.
 			add(vmSeverityInfo, "static-ip", "Static IP configuration on "+vmPlural(len(statics), "adapter", "adapters")+" ("+strings.Join(addresses, "; ")+"). Recorded from vCenter on every copy and put back on the new adapters automatically after the cutover.", "Enter the guest administrator account once in Move VMs or the migration plan. The old VM's adapters are set to not connect first, so the address is never used twice.")
+		} else if target == vmTargetHyperV && hyperV && os.Family == "windows" {
+			// A move from Hyper-V records them from the host's guest data on
+			// every copy and the same fix-up puts them back.
+			add(vmSeverityInfo, "static-ip", "Static IP configuration on "+vmPlural(len(statics), "adapter", "adapters")+" ("+strings.Join(addresses, "; ")+"). Recorded from the Hyper-V host on every copy and put back on the new adapters automatically after the cutover.", "Enter the guest administrator account once in Move VMs or the migration plan. The old VM is shut down at the cutover; keep it off so the address is never used twice.")
 		} else {
 			add(vmSeverityWarning, "static-ip", "Static IP configuration on "+vmPlural(len(statics), "adapter", "adapters")+" ("+strings.Join(addresses, "; ")+"). The new "+map[bool]string{true: "server", false: "VM"}[profile.Kind == vmKindPhysical]+" gets new network adapters, which start without these settings.", "Run the guest pre-flight inside the VM before cutover, then the fix-up after cutover to put the settings back. Disconnect the old VM's adapters so the address is not used twice.")
 		}
