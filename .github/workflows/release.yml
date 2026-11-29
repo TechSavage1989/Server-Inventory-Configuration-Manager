@@ -222,8 +222,8 @@ jobs:
       artifact: release-build
       version: ${{ needs.build.outputs.version }}
   publish:
+    # A dry run builds the assets too, and stops before anything is published.
     needs: [build, tests]
-    if: needs.build.outputs.dryrun != 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -252,6 +252,7 @@ jobs:
           merge-multiple: true
           path: build
       - name: Existing tags and releases are never overwritten
+        if: needs.build.outputs.dryrun != 'true'
         shell: powershell
         run: |
           $tag='v${{ needs.build.outputs.version }}'
@@ -271,6 +272,7 @@ jobs:
           .\scripts\Build-ReleaseManifest.ps1 -ExecutablePath .\build\Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ needs.build.outputs.version }}' -OutputDirectory .\dist
           Copy-Item .\build\simm-agent-linux-amd64,.\build\simm-agent-linux-amd64.sha256.txt .\dist\
       - name: Publish complete new release
+        if: needs.build.outputs.dryrun != 'true'
         shell: powershell
         run: |
           $version='${{ needs.build.outputs.version }}';$tag="v$version"
@@ -287,6 +289,7 @@ jobs:
           }
           if($LASTEXITCODE -ne 0){throw 'Release publish failed'}
       - name: Verify public feed and downloads
+        if: needs.build.outputs.dryrun != 'true'
         shell: powershell
         run: .\scripts\Verify-PublicRelease.ps1 -ExpectedVersion '${{ needs.build.outputs.version }}'
       - uses: actions/upload-artifact@v4
@@ -305,10 +308,10 @@ jobs:
             build/workspace-validation/
           if-no-files-found: ignore
   published-upgrade:
-    needs: publish
+    needs: [build, publish]
     # The published-upgrade check starts from the previous stable release; a
     # test build is checked by the Test-channel installs that opt in to it.
-    if: needs.publish.outputs.test != 'true'
+    if: needs.publish.outputs.test != 'true' && needs.build.outputs.dryrun != 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     permissions:
