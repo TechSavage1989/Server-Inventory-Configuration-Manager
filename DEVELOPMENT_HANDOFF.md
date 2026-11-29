@@ -1,3 +1,7 @@
+## 3.3.16 published and verified — 2026-11-29
+
+Release v3.3.16, tag target `02a9df8` (#364, after batch #363, merge commit `3c4c256`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46319851016): the build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native and publish all passed. The published upgrade from v3.3.15 passed at 23:11 UTC. Published 22:57 UTC. The EXE is 32,395,560 bytes, SHA-256 `3b7c7b1167a6c9903d2bb69cf915fe458598ffc39163ecb31c59554dd624a0d4`. It carries #355, #356, #357 and #360. Not field-validated: listed in its preparation entry. After the release, the README covers Discovery tabs, live vSphere task progress and the Shielded VM certificate copy, and `hyperv-utilization.png` and `vmware-utilization.png` were recaptured from the demo with the connection tabs.
+
 ## 3.3.16 release preparation — 2026-11-29
 
 Published as soon as ready (owner's standing approval). 3.3.16 carries #355 (the Hyper-V Summary's live bars match a host read by its address to the live read, rule 94), #357 (a Discovery tab per open connection with its own counts, rule 91) #356 (the field-alignment check also runs at 2300 and 2560 px, rule 51) and #360 (live vSphere task progress for Prepare and replication snapshots, rule 95). Each passed its full CI before it was squashed into `release/next` (`129f770`, `08df827`, `2a854a8`, `170bc6f`). The published-upgrade check starts from v3.3.15. Not field-validated: the live bars for a real Hyper-V host read by address.
