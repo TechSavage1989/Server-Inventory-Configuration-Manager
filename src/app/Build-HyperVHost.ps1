@@ -144,6 +144,10 @@ $readTemplate = {
     $clusterKey = Get-ItemProperty -LiteralPath 'HKLM:\Cluster' -Name ClusterName -ErrorAction SilentlyContinue
     if ($clusterKey) { $result.cluster = [string]$clusterKey.ClusterName }
     $physical = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)
+    # The physical MAC addresses and IPv4 addresses tell the ESXi host this
+    # server was rebuilt from, whatever its new name.
+    $result.macs = @($physical | ForEach-Object { ([string]$_.MacAddress).ToUpper().Replace(':', '-') } | Where-Object { $_ })
+    $result.addresses = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and [string]$_.IPAddress -ne '127.0.0.1' } | ForEach-Object { [string]$_.IPAddress })
     $byDescription = @{}
     foreach ($adapter in $physical) { $byDescription[[string]$adapter.InterfaceDescription] = $adapter }
     $jumboOf = { param($name) $p = Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue; if ($p) { return [int]([string]$p.RegistryValue) } ; return 0 }
@@ -195,6 +199,10 @@ $readTemplate = {
                 max = [int]$vmHost.MaximumVirtualMachineMigrations; maxStorage = [int]$vmHost.MaximumStorageMigrations; performance = $performance
                 vmPath = [string]$vmHost.VirtualMachinePath; vhdPath = [string]$vmHost.VirtualHardDiskPath; useAnyNetwork = [bool]$vmHost.UseAnyNetworkForMigration
                 migrationNetworks = @(Hyper-V\Get-VMMigrationNetwork -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Subnet })
+                enhancedSession = $(if (-not $vmHost.PSObject.Properties['EnableEnhancedSessionMode']) { '' } elseif ($vmHost.EnableEnhancedSessionMode) { 'on' } else { 'off' })
+                numaSpanning = $(if ($vmHost.NumaSpanningEnabled) { 'on' } else { 'off' })
+                macMin = [string]$vmHost.MacAddressMinimum; macMax = [string]$vmHost.MacAddressMaximum
+                powerPlan = $(try { $p = [string](& powercfg.exe /getactivescheme 2>$null); if ($p -match '([0-9a-fA-F-]{36})') { $Matches[1].ToLower() } else { '' } } catch { '' })
             }
         } catch { [void]$warnings.Add('Live migration settings: ' + $_.Exception.Message) }
     }

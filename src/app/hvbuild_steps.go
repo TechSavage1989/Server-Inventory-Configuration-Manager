@@ -415,6 +415,9 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 		}
 		*path = clean
 	}
+	if err := hvBuildCheckSettings(&plan); err != nil {
+		return plan, err
+	}
 	if plan.Notes == nil {
 		plan.Notes = []string{}
 	}
@@ -605,7 +608,13 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 			add("clusternetworks", "Cluster networks", "Names the cluster networks after the host adapters, sets their roles and keeps live migration on its own network.", hvWhereHere, clusterMissing)
 		}
 	}
-	add("hostsettings", "Live migration and default folders", fmt.Sprintf("%s authentication, %d at a time, %s.", plan.Settings.MigrationAuth, plan.Settings.MaxMigrations, plan.Settings.Performance), hvWhereEach, nodesMissing)
+	settingsMissing := nodesMissing
+	if len(hvBuildSettingsComputers(plan)) > 0 && len(full.SettingsHosts) > 0 {
+		// Existing hosts take the settings even while the plan's own nodes
+		// still wait for names or for their turn.
+		settingsMissing = ""
+	}
+	add("hostsettings", "Host settings", hvBuildSettingsSummary(plan), hvWhereEach, settingsMissing)
 	return steps
 }
 
@@ -658,6 +667,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 
 // hvBuildStepComputers lists where a step runs: node names, or hvBuildHere.
 func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
+	if step.ID == "hostsettings" {
+		return hvBuildSettingsComputers(plan)
+	}
 	plan = hvBuildActive(plan)
 	if len(plan.Nodes) == 0 && step.Where != hvWhereHere {
 		return []string{}
@@ -777,6 +789,7 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 	if step.Missing != "" {
 		return "", errors.New(step.Missing)
 	}
+	full := plan
 	plan = hvBuildActive(plan)
 	var body string
 	switch stepID {
@@ -811,7 +824,14 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 	case "clusternetworks":
 		body = hvBuildClusterNetworksScript(plan)
 	case "hostsettings":
-		body = hvBuildHostSettingsScript(plan)
+		known := false
+		for _, name := range hvBuildSettingsComputers(full) {
+			known = known || hvBuildShort(name) == hvBuildShort(computer)
+		}
+		if !known {
+			return "", fmt.Errorf("%s does not take this plan's host settings", computer)
+		}
+		body = hvBuildHostSettingsScript(full, computer)
 	default:
 		return "", errors.New("that step is not part of this plan")
 	}
@@ -911,8 +931,14 @@ if ($existing) {
         $binding = Get-NetAdapterBinding -Name $adapterName -ComponentID vms_pp -ErrorAction SilentlyContinue
         if ($binding -and $binding.Enabled) { Block ($adapterName + ' already belongs to another virtual switch.'); $ok = $false }
         if (Get-NetLbfoTeamMember -Name $adapterName -ErrorAction SilentlyContinue) { Block ($adapterName + ' is a member of a NIC team.'); $ok = $false }
-        if ([string]$adapter.Status -ne 'Up') { Note ($adapterName + ' is ' + [string]$adapter.Status + '.') }
+        if ([string]$adapter.Status -ne 'Up') { Note ($adapterName + ' is ' + [string]$adapter.Status + ' (no link): check its cable and switch port.') }
     }
+    # Cabling: a switch on adapters with no link would cut the node off
+    # (or carry nothing), and SET teams only adapters of one speed.
+    $up = @($wanted | ForEach-Object { Get-NetAdapter -Name $_ -Physical -ErrorAction SilentlyContinue } | Where-Object { [string]$_.Status -eq 'Up' })
+    if ($ok -and $wanted.Count -gt 0 -and $up.Count -eq 0) { Block ('None of ' + ($wanted -join ', ') + ' has a link. Connect the cables (or choose the connected ports in step 2), then preview again.'); $ok = $false }
+    $speeds = @($up | ForEach-Object { [uint64]$_.Speed } | Sort-Object -Unique)
+    if ($ok -and $build -ge 14393 -and $speeds.Count -gt 1) { Block ('Switch Embedded Teaming needs adapters of one speed; ' + (($up | ForEach-Object { $_.Name + ' ' + $_.LinkSpeed }) -join ', ') + '. Choose matching ports in step 2.'); $ok = $false }
     if ($ok) {
         $x = @{ name = $swName; adapters = $wanted; mgmt = %s; lb = %s }
         if ($build -ge 14393) {
@@ -1015,6 +1041,7 @@ elseif ($service.StartMode -ne 'Auto' -or $service.State -ne 'Running') {
 $iqn = @(Get-InitiatorPort -ErrorAction SilentlyContinue | Where-Object { [string]$_.ConnectionType -eq 'iSCSI' } | ForEach-Object { $_.NodeAddress })
 if ($iqn.Count -gt 0) { Note ('This node''s iSCSI initiator name is ' + ($iqn -join ', ') + '. The array must give it access to the LUNs.') }
 $initiators = New-Object System.Collections.ArrayList
+$pending = $false
 `)
 		for _, nic := range node.Storage {
 			address, prefix := nic.IP, "24"
@@ -1028,7 +1055,7 @@ if (-not $adapter) { Block ('There is no physical adapter named ' + $adapterName
 else {
     $binding = Get-NetAdapterBinding -Name $adapterName -ComponentID vms_pp -ErrorAction SilentlyContinue
     if ($binding -and $binding.Enabled) { Block ($adapterName + ' belongs to a virtual switch; iSCSI needs its own adapters.') }
-    if (-not (Test-HasAddress $adapterName %[2]s)) { Plan-Change ('Give ' + $adapterName + ' the address ' + %[2]s + ' / %[4]s (/%[3]s) for iSCSI, not registered in DNS') { param($x) Set-StaticAddress $x } @{ alias = $adapterName; ip = %[2]s; prefix = %[3]s } }
+    if (-not (Test-HasAddress $adapterName %[2]s)) { $pending = $true; Plan-Change ('Give ' + $adapterName + ' the address ' + %[2]s + ' / %[4]s (/%[3]s) for iSCSI, not registered in DNS') { param($x) Set-StaticAddress $x } @{ alias = $adapterName; ip = %[2]s; prefix = %[3]s } }
 `, vmPSQuote(nic.Adapter), vmPSQuote(address), prefix, hvBuildMaskOf(prefix))
 			if storage.Jumbo {
 				s.WriteString(`    $value = Get-JumboValue $adapterName
@@ -1046,6 +1073,16 @@ else {
 $portals = @(%[1]s)
 $filter = %[2]s
 $multipath = %[3]s
+# Each portal must answer on its port from this node before anything is
+# connected (a TCP connect, nothing sent).
+$tcpOpen = { param($a, $p) $c = New-Object System.Net.Sockets.TcpClient; try { $r = $c.BeginConnect($a, $p, $null, $null); [bool]($r.AsyncWaitHandle.WaitOne(3000) -and $c.Connected) } catch { $false } finally { $c.Close() } }
+$answered = 0
+foreach ($portal in $portals) {
+    if (& $tcpOpen $portal.address $portal.port) { $answered++; continue }
+    if ($pending) { Note ('The iSCSI portal ' + $portal.address + ':' + $portal.port + ' does not answer from this node yet; preview again once its iSCSI addresses are set.') }
+    else { Note ('The iSCSI portal ' + $portal.address + ':' + $portal.port + ' does not answer from this node: check the cabling, the VLAN on the switch ports and the array''s portal address.') }
+}
+if ($portals.Count -gt 0 -and $answered -eq 0 -and -not $pending) { Block 'No iSCSI portal answers from this node. Check the cabling, the switch port VLANs and the iSCSI addresses, then preview again.' }
 $known = @()
 $running = $service -and $service.State -eq 'Running'
 if ($running) { $known = @(Get-IscsiTargetPortal -ErrorAction SilentlyContinue) }
@@ -1438,8 +1475,11 @@ if ($networks.Count -gt 0 -and $migrationIds.Count -gt 0) {
 	return s.String()
 }
 
-func hvBuildHostSettingsScript(plan hvBuildPlan) string {
+func hvBuildHostSettingsScript(plan hvBuildPlan, computer string) string {
 	var s strings.Builder
+	// Live migration networks come from the plan's own nodes; an existing
+	// host outside them keeps its own.
+	_, isNode := hvBuildNodeByName(hvBuildActive(plan), computer)
 	settings := plan.Settings
 	subnets := []string{}
 	for _, nic := range plan.HostNICs {
@@ -1466,7 +1506,7 @@ if ($vmHost.PSObject.Properties['VirtualMachineMigrationPerformanceOption'] -and
 	if settings.MigrationAuth == "Kerberos" {
 		s.WriteString("Note 'Kerberos live migration outside the cluster needs constrained delegation for each node in Active Directory (Microsoft Virtual System Migration Service and cifs). Moves inside a failover cluster do not.'\n")
 	}
-	if !plan.Cluster.Enabled && len(subnets) > 0 {
+	if !plan.Cluster.Enabled && isNode && len(subnets) > 0 {
 		fmt.Fprintf(&s, `
 $subnets = %s
 if ($vmHost.UseAnyNetworkForMigration) { Plan-Change 'Live migrate only over the chosen networks' { Hyper-V\Set-VMHost -UseAnyNetworkForMigration $false } }
@@ -1487,6 +1527,7 @@ if (-not (Test-Path -LiteralPath $folder -PathType Container)) { Plan-Change ('C
 if ([string]$vmHost.%[2]s -ne $folder) { Plan-Change ('Make ' + $folder + ' the default %[4]s folder') { param($p) Hyper-V\Set-VMHost -%[3]s $p } $folder }
 `, vmPSQuote(folder.path), folder.property, folder.flag, folder.what)
 	}
+	s.WriteString(hvBuildMoreSettingsScript(plan, computer))
 	s.WriteString("}\n")
 	return s.String()
 }

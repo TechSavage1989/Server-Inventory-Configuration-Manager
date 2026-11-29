@@ -122,6 +122,14 @@ type hvBuildTemplateHost struct {
 	VHDPath           string    `json:"vhdPath"`
 	UseAnyNetwork     bool      `json:"useAnyNetwork"`
 	MigrationNetworks hvStrings `json:"migrationNetworks"`
+	// EnhancedSession and NumaSpanning are "on", "off" or "" (not read, from
+	// a version before 3.3.8 or a Hyper-V without the setting).
+	EnhancedSession string `json:"enhancedSession"`
+	NumaSpanning    string `json:"numaSpanning"`
+	MACMin          string `json:"macMin"`
+	MACMax          string `json:"macMax"`
+	// PowerPlan is the active power plan's GUID.
+	PowerPlan string `json:"powerPlan"`
 }
 
 // hvBuildTemplate is what Read existing found on one Hyper-V host.
@@ -139,6 +147,11 @@ type hvBuildTemplate struct {
 	Host         *hvBuildTemplateHost    `json:"host"`
 	Cluster      string                  `json:"cluster"`
 	Warnings     hvStrings               `json:"warnings"`
+	// MACs and Addresses are the host's physical MAC addresses and IPv4
+	// addresses (3.3.8 and later), which match it to the ESXi host it was
+	// rebuilt from (hvBuildRebuiltFrom).
+	MACs      hvStrings `json:"macs"`
+	Addresses hvStrings `json:"addresses"`
 }
 
 type hvBuildClusterNetwork struct {
@@ -256,6 +269,54 @@ func hvBuildShort(name string) string {
 }
 
 // hvBuildSameNode reports whether a node is the given computer.
+// hvBuildRebuiltFrom reports whether a drafted node is the ESXi host the read
+// Hyper-V host was rebuilt from: a physical MAC address ESXi used, or the
+// management address ESXi had, is now the Hyper-V host's.
+func hvBuildRebuiltFrom(node hvBuildNode, t *hvBuildTemplate) bool {
+	return hvBuildRebuiltWhy(node, t) != ""
+}
+
+func hvBuildRebuiltWhy(node hvBuildNode, t *hvBuildTemplate) string {
+	if t == nil || node.ESXi == "" {
+		return ""
+	}
+	macs := map[string]bool{}
+	for _, mac := range t.MACs {
+		macs[hvBuildMACKey(mac)] = true
+	}
+	for _, list := range node.SourceNICs {
+		for _, nic := range list {
+			if mac := hvBuildMACKey(nic.MAC); mac != "" && macs[mac] {
+				return "network adapters"
+			}
+		}
+	}
+	if node.ManagementIP != "" {
+		ip := strings.SplitN(node.ManagementIP, "/", 2)[0]
+		for _, address := range t.Addresses {
+			if strings.SplitN(address, "/", 2)[0] == ip {
+				return "management address " + ip
+			}
+		}
+		for _, nic := range t.HostNICs {
+			for _, address := range nic.IPs {
+				if strings.SplitN(address, "/", 2)[0] == ip {
+					return "management address " + ip
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func hvBuildMACKey(mac string) string {
+	clean := strings.ToUpper(strings.NewReplacer(":", "", "-", "", ".", "").Replace(strings.TrimSpace(mac)))
+	if len(clean) != 12 {
+		return ""
+	}
+	return clean
+}
+
 func hvBuildSameNode(node hvBuildNode, computer string) bool {
 	short := hvBuildShort(computer)
 	if short == "" {
@@ -561,7 +622,14 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 
 	// Live migration and default folders.
 	if h := t.Host; h != nil {
-		settings := hvBuildSettings{MigrationAuth: "Kerberos", MaxMigrations: h.Max, MaxStorageMigrations: h.MaxStorage, Performance: h.Performance}
+		settings := hvBuildRecommendedSettings()
+		settings.MaxMigrations, settings.MaxStorageMigrations, settings.Performance = h.Max, h.MaxStorage, h.Performance
+		// NUMA spanning follows the host read, so every node of the cluster
+		// places memory the same way; the enhanced session mode policy and
+		// the power plan keep the recommended values.
+		if numa := hvBuildOnOff(h.NumaSpanning); numa != "" {
+			settings.NumaSpanning = numa
+		}
 		if strings.EqualFold(h.Auth, "CredSSP") {
 			settings.MigrationAuth = "CredSSP"
 		}
@@ -586,6 +654,7 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 			settings.VHDPath = clean
 		}
 		plan.Settings = settings
+		plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
 	}
 
 	existing := &hvBuildExisting{Kind: read.Kind, Name: t.Computer, ReadFrom: vmNonEmpty(read.ReadFrom, t.Computer), Members: []hvBuildMember{}, CSVs: []hvBuildClusterCSV{}, ReadAt: read.At}
@@ -616,6 +685,11 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 				if hvBuildSameNode(node, item.Name) {
 					member = item.Name
 				}
+			}
+			if member == "" && hvBuildRebuiltFrom(node, t) {
+				member = t.Computer
+				notes = append(notes, fmt.Sprintf("%s was rebuilt as %s (same %s), which is already in cluster %s, so it is left out of the plan.", node.ESXi, t.Computer, hvBuildRebuiltWhy(node, t), c.Name))
+				continue
 			}
 			if member != "" {
 				notes = append(notes, fmt.Sprintf("%s is already a node of cluster %s, so it is left out of the plan.", vmNonEmpty(node.Name, node.ESXi), c.Name))
@@ -685,6 +759,10 @@ func hvBuildAdopt(base *hvBuildPlan, read hvBuildExistingRead) (hvBuildPlan, err
 				if hvBuildSameNode(node, item.Name) {
 					taken = true
 				}
+			}
+			if !taken && hvBuildRebuiltFrom(node, t) {
+				taken = true
+				notes = append(notes, fmt.Sprintf("%s was rebuilt as %s (same %s), so the plan takes %s in instead of building it again.", node.ESXi, t.Computer, hvBuildRebuiltWhy(node, t), t.Computer))
 			}
 			if !taken && (node.Name != "" || node.ESXi != "") {
 				nodes = append(nodes, node)

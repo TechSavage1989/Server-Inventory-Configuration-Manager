@@ -188,6 +188,18 @@ type hvBuildSettings struct {
 	Performance string `json:"performance"`
 	VMPath      string `json:"vmPath"`
 	VHDPath     string `json:"vhdPath"`
+	// EnhancedSession and NumaSpanning are "on", "off" or "" (left as it
+	// is; plans saved before 3.3.8 have neither).
+	EnhancedSession string `json:"enhancedSession,omitempty"`
+	NumaSpanning    string `json:"numaSpanning,omitempty"`
+	// PowerPlan is "high" (the High performance power plan) or "" (left as
+	// it is).
+	PowerPlan string `json:"powerPlan,omitempty"`
+	// MACBase is the first four bytes (00-15-5D-0A) of a MAC address range
+	// per host, or "" to keep the range Hyper-V chose. Each host gets its
+	// own 256 addresses: the fifth byte is the host's place in the plan
+	// (hvBuildMACRange), so no two hosts of the plan hand out the same MAC.
+	MACBase string `json:"macBase,omitempty"`
 }
 
 // hvBuildSizing is a datastore and the Cluster Shared Volume it needs.
@@ -217,8 +229,12 @@ type hvBuildPlan struct {
 	Storage       hvBuildStorage   `json:"storage"`
 	Cluster       hvBuildCluster   `json:"cluster"`
 	Settings      hvBuildSettings  `json:"settings"`
-	Sizing        []hvBuildSizing  `json:"sizing"`
-	Notes         []string         `json:"notes"`
+	// SettingsHosts are hosts already running Hyper-V, outside the plan's
+	// nodes (current cluster members, other standalone hosts), that also
+	// get the host settings step. None is chosen for the operator.
+	SettingsHosts []string        `json:"settingsHosts,omitempty"`
+	Sizing        []hvBuildSizing `json:"sizing"`
+	Notes         []string        `json:"notes"`
 	// Reuse is true when the nodes are the ESXi hosts themselves, rebuilt
 	// one at a time (Plan and runbook's rolling scenario).
 	Reuse bool `json:"reuse,omitempty"`
@@ -601,7 +617,8 @@ func hvBuildSuggestFor(inventory *vmInventory, cluster string, reuse bool, order
 		memory += host.MemoryBytes
 	}
 	plan.Notes = append(plan.Notes, fmt.Sprintf("The %d ESXi hosts have %d cores and %s of memory in all. Plan and runbook sizes the new cluster against the VMs.", len(hosts), cores, vmFormatBytes(memory)))
-	plan.Settings = hvBuildSettings{MigrationAuth: "Kerberos", MaxMigrations: 2, MaxStorageMigrations: 2, Performance: "Compression"}
+	plan.Settings = hvBuildRecommendedSettings()
+	plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
 	if cluster != "" {
 		plan.Name = hvBuildCleanName(cluster)
 	} else {

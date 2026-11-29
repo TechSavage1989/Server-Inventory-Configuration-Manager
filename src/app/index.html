@@ -709,7 +709,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .hb-steps{list-style:none;margin:calc(8*var(--sp)) 0 0;padding:0;display:flex;flex-direction:column;gap:calc(8*var(--sp))}.hb-step{border:1px solid #e0e6ee;border-radius:9px;padding:calc(8*var(--sp)) calc(10*var(--sp));background:#fbfcfe}.hb-step-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp))}.hb-step-head strong{flex:1 1 220px;font-size:max(10.5px,calc(13*var(--fz)))}
 .hb-step-number{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e6eefb;color:#1d4ed8;font-weight:700;font-size:max(10.5px,calc(11.5*var(--fz)));flex:none}
 .hb-field-label{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.hb-tag{font-size:max(10.5px,calc(10.5*var(--fz)));font-weight:650;padding:0 calc(6*var(--sp));border-radius:999px;line-height:calc(16*var(--fz));white-space:nowrap}.hb-tag-sug{background:#e6eefb;color:#1d4ed8}.hb-tag-mine{background:#e9f6ee;color:#17663a}
-.hb-why{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;margin-top:2px;overflow-wrap:anywhere}.hb-adapters-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}
+.hb-why{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;margin-top:2px;overflow-wrap:anywhere}.hb-step.current{border-color:#93b4ef;background:#f4f8ff}.hb-next-tag{font-size:max(10.5px,calc(10.5*var(--fz)));font-weight:700;padding:0 calc(6*var(--sp));border-radius:999px;background:#1d4ed8;color:#fff;line-height:calc(16*var(--fz))}.hb-settings-hosts{display:flex;flex-direction:column;gap:calc(6*var(--sp));margin-top:calc(8*var(--sp))}.hb-adapters-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}
 .hb-ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:calc(4*var(--sp)) calc(12*var(--sp))}.hb-port{align-items:flex-start;padding:calc(4*var(--sp)) calc(6*var(--sp));border:1px solid #e3e8f0;border-radius:7px;background:#fff}.hb-port input{width:15px;height:15px;flex:none;margin:2px 0 0}.hb-port-text{display:flex;flex-direction:column;min-width:0}.hb-port-bits{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c;overflow-wrap:anywhere}.hb-port-down{opacity:.75}
 .hb-read-line{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.hb-typed{margin-top:2px}.hb-typed>summary{cursor:pointer;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.hb-typed input{margin-top:calc(4*var(--sp))}
 .hb-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:calc(8*var(--sp));margin-top:calc(8*var(--sp))}.hb-mode{display:flex;gap:calc(8*var(--sp));align-items:flex-start;padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;cursor:pointer}.hb-mode input{width:15px;height:15px;flex:none;margin:2px 0 0}.hb-mode>span{display:flex;flex-direction:column;gap:2px;min-width:0}.hb-mode-desc{font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.hb-mode:has(input:checked){border-color:#1d4ed8;background:#f2f6fe}.hb-reuse{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
@@ -1717,8 +1717,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="restore-status" id="hbStatus" role="status" aria-live="polite"></div>
           <div id="hbEditor"></div>
           <div class="hb-section" id="hbBuild"><div class="hb-section-head"><strong>6. Build, one step at a time</strong><span class="vm-step-where">Preview, check, approve</span></div>
-            <div class="migrate-help">Run the steps in order. Preview lists what a step would change on each computer; Approve and apply makes exactly those changes and nothing else. Preview again afterwards: a finished step lists nothing to change.</div>
-            <div class="hb-actions"><button class="primary-button" id="hbSave" type="button">Save plan</button><button class="secondary-button danger-button hidden" id="hbStop" type="button">Stop</button><button class="secondary-button hidden" id="hbOpenReport" type="button">Open validation report</button><button class="secondary-button hidden" id="hbOpenFolder" type="button">Open build log folder</button></div>
+            <div class="migrate-help">Run the steps in order. Check every step previews them all and changes nothing, so you see every change and anything that blocks one before you approve the first. Approve and apply makes exactly the previewed changes and nothing else; the next step to do is marked Next.</div>
+            <div class="hb-actions"><button class="primary-button" id="hbSave" type="button">Save plan</button><button class="secondary-button" id="hbCheckAll" type="button">Check every step</button><button class="secondary-button danger-button hidden" id="hbStop" type="button">Stop</button><button class="secondary-button hidden" id="hbOpenReport" type="button">Open validation report</button><button class="secondary-button hidden" id="hbOpenFolder" type="button">Open build log folder</button></div>
             <div class="migrate-inline-status" id="hbSaveStatus"></div>
             <ol class="hb-steps" id="hbSteps"></ol>
           </div>
@@ -3097,7 +3097,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var hbRoleText={livemigration:'Live migration',cluster:'Cluster',storage:'Storage (SMB)'};
   function hbState(){var v=vmwareState();return (v&&v.hvBuild)||null;}
   function hbClone(value){return value?JSON.parse(JSON.stringify(value)):value;}
-  function hbBlankPlan(){return {name:'Hyper-V',nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:''},sizing:[],notes:[]};}
+  function hbBlankPlan(){return {name:'Hyper-V',nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:'',enhancedSession:'on',numaSpanning:'on',powerPlan:'high',macBase:''},settingsHosts:[],sizing:[],notes:[],suggested:hbSettingKeys.slice()};}
   function hbFacts(name){var s=hbState(),nodes=s&&s.facts&&s.facts.nodes;if(!nodes||!name){return null;}for(var k in nodes){if(nodes.hasOwnProperty(k)&&migrateShortName(k).toLowerCase()===migrateShortName(name).toLowerCase()){return nodes[k];}}return null;}
   function hbTouch(){hbDirty=true;hbSync();}
   function hbSection(parent,title,where,help){var box=el('div','hb-section'),head=el('div','hb-section-head');head.appendChild(el('strong','',title));if(where){head.appendChild(el('span','vm-step-where',where));}box.appendChild(head);if(help){box.appendChild(el('div','migrate-help',help));}parent.appendChild(box);return box;}
@@ -3135,7 +3135,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // holds the page's own suggestion (its key is in .suggested). A field the
   // operator changes gets '!key' and is never filled again. Reasons live in
   // a non-enumerable _why so they never reach the saved plan.
-  var hbMode='',hbExistingName='',hbReuseNodes=true;
+  var hbMode='',hbExistingName='',hbReuseNodes=true,hbSource='reuse';
+  // Host settings (2026-11-29): each key is a suggestion until the operator
+  // changes it, with the reason shown under the value.
+  var hbSettingKeys=['set:migrationAuth','set:performance','set:maxMigrations','set:maxStorageMigrations','set:enhancedSession','set:numaSpanning','set:powerPlan'];
+  var hbSettingWhy={'set:migrationAuth':'Kerberos works from any admin computer and inside the cluster; CredSSP only works while you are signed in on the source host.',
+    'set:performance':'Compression uses spare processor time to send less over the network. SMB is faster only with RDMA adapters of 10 Gbps or more.',
+    'set:maxMigrations':'Two at a time is Hyper-V\'s default; more rarely finishes sooner and can fill the live migration network.',
+    'set:maxStorageMigrations':'Two at a time keeps storage moves from slowing the VMs that stay on the same disks.',
+    'set:enhancedSession':'Lets Virtual Machine Connection and this application\'s console share the clipboard, drives and screen size with Windows VMs. Windows Server leaves it off.',
+    'set:numaSpanning':'On lets a VM use more memory than one processor socket holds and start on a busy node after a failover. Off only for workloads tuned to one NUMA node; keep every node the same.',
+    'set:powerPlan':'Microsoft\'s guidance for Hyper-V hosts: Balanced parks processor cores and adds latency for VMs. Set the firmware power profile to OS control or maximum performance too.'};
   function hbSugList(o){o.suggested=vmArr(o.suggested);return o.suggested;}
   function hbIsSug(o,k){return hbSugList(o).indexOf(k)>=0;}
   function hbIsMine(o,k){return hbSugList(o).indexOf('!'+k)>=0;}
@@ -3261,7 +3271,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var start=hbSection(root,'1. Start','On this computer','');
     if(!hbMode){hbMode=hbPlan&&hbPlan.cluster&&hbPlan.cluster.join?'join':(hbPlan&&hbPlan.existing?'takein':'new');}
     var modes=el('div','hb-modes');modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label','What are you building?');
-    [['new','A new cluster or hosts from the VMware data','One node per ESXi host, set up the way VMware is.'],['join','Add hosts to an existing Hyper-V cluster','Read the cluster; new nodes match its switches, VLANs, storage and live migration, and join it.'],['takein','A new cluster with Hyper-V hosts I already have','Read a host; the cluster takes it in as it is and the other nodes match it.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbRenderEditor();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
+    [['new','Build the first Hyper-V host, or a new cluster','From the VMware data (one node per ESXi host, set up the way VMware is), or typed in.'],['join','Add hosts to my Hyper-V cluster','Read the cluster; the new hosts (converted ESXi hosts or other servers) match its switches, VLANs, storage and host settings, and join it.'],['takein','Make a cluster from a Hyper-V host I already have','Read the host; the cluster takes it in as it is and the other nodes match it.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbRenderEditor();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
     start.appendChild(modes);
     var existing=s.existing&&s.existing.kind===hbMode?s.existing:null;
     if(hbMode!=='new'){var er=el('div','hb-grid');if(!hbExistingName&&existing){hbExistingName=vmArr(existing.names).join(', ');}
@@ -3274,9 +3284,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(vmInventory){var pick=document.createElement('select');pick.id='hbSourceCluster';var all=document.createElement('option');all.value='';all.textContent='All ESXi hosts in '+(vmInventory.server||'the inventory');pick.appendChild(all);
       clusters.forEach(function(c){var o=document.createElement('option');o.value=c.name;o.textContent='VMware cluster '+c.name+' ('+(c.hosts||0)+' hosts)';pick.appendChild(o);});if(!hbCluster&&clusters.length){hbCluster=clusters[0].name;}pick.value=hbCluster;pick.addEventListener('change',function(){hbCluster=pick.value;});
       var wrap=el('label','vm-field hb-field');wrap.appendChild(el('span','',hbMode==='new'?'Replace':'ESXi hosts to convert and add'));wrap.appendChild(pick);start.appendChild(wrap);
-      if(hbMode!=='new'){var rr=el('div','hb-modes hb-reuse');[[true,'They are rebuilt with Windows one at a time on the same hardware'],[false,'They move to new servers']].forEach(function(c){var lab=el('label','vm-check'),r=document.createElement('input');r.type='radio';r.name='hbReuse';r.checked=hbReuseNodes===c[0];r.id=c[0]?'hbReuseYes':'hbReuseNo';r.addEventListener('change',function(){if(r.checked){hbReuseNodes=c[0];}});lab.appendChild(r);lab.appendChild(el('span','',c[1]));rr.appendChild(lab);});start.appendChild(rr);}
+      if(hbMode!=='new'){var rr=el('div','hb-modes hb-reuse');rr.setAttribute('role','radiogroup');rr.setAttribute('aria-label','Where do the new hosts come from?');rr.appendChild(el('span','hb-field-label','Where do the new hosts come from?'));[['reuse','ESXi hosts rebuilt with Windows on the same hardware, one at a time'],['newhw','New servers that replace the ESXi hosts'],['other','Other servers, not from VMware (type their names)']].forEach(function(c){var lab=el('label','vm-check'),r=document.createElement('input');r.type='radio';r.name='hbReuse';r.checked=hbSource===c[0];r.id={reuse:'hbReuseYes',newhw:'hbReuseNo',other:'hbReuseOther'}[c[0]];r.addEventListener('change',function(){if(r.checked){hbSource=c[0];hbReuseNodes=c[0]==='reuse';hbRenderEditor();}});lab.appendChild(r);lab.appendChild(el('span','',c[1]));rr.appendChild(lab);});start.appendChild(rr);}
       var label=hbMode==='join'?(existing&&existing.cluster?'Draft plan to join '+existing.cluster.name:'Draft plan to join the cluster'):(hbMode==='takein'?'Draft plan with these hosts':(vmPlanRolling()?'Draft plan from VMware (reuse the hosts)':'Draft plan from VMware'));
-      var sb=hbButton(label,'hbSuggest',function(){hbSuggest();},'primary-button');hbOff(sb,!ready);row.appendChild(sb);
+      if(hbMode!=='new'&&hbSource==='other'){label=hbMode==='join'?'Draft plan to join the cluster':'Draft plan with these hosts';}
+      var sb=hbButton(label,'hbSuggest',function(){if(hbMode!=='new'&&hbSource==='other'){hbSuggest(false,true);}else{hbSuggest();}},'primary-button');hbOff(sb,!ready);row.appendChild(sb);
       if(hbMode==='new'&&vmPlanRolling()){start.appendChild(el('div','migrate-help hb-reuse-note','Plan and runbook says the ESXi hosts are being rebuilt one at a time, so each node is drafted from the host it replaces: its name, its vMotion address and the adapters it used, matched by MAC address. Every value stays editable. Build each node after its stage has emptied it.'));}}
     else{start.appendChild(el('div','migrate-detail','No VMware inventory is open. Read vCenter or ESXi, or open a saved inventory, in Discovery to draft the nodes from it.'));row.appendChild(hbButton('Go to Discovery: VMware and Hyper-V','hbDiscover',function(){showTool('environment');}));
       if(hbMode!=='new'){var nb=hbButton(hbMode==='join'?'Plan from the cluster alone':'Plan from these hosts alone','hbSuggestAlone',function(){hbSuggest(false,true);},'primary-button');hbOff(nb,!existing);row.appendChild(nb);}}
@@ -3396,13 +3407,35 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(cl.witness==='cloud'){var cw=el('div','hb-grid');cw.appendChild(hbInput(cl,'cloudAccount','Azure storage account',{max:24}));cw.appendChild(hbInput(hbForm,'cloudKey','Access key ('+(s.hasCloudKey?'held for this session':'kept in memory only')+')',{type:'password',max:512}));cs.appendChild(cw);
         var kr=el('div','hb-actions');kr.appendChild(hbButton('Keep the key for this session','hbKeepKey',function(){if(!trimText(hbForm.cloudKey)){hbStatus('Type the access key first.',true);return;}vmPost('/api/hvbuild/account',{user:s.user||'',password:'',cloudKey:trimText(hbForm.cloudKey)},'hbSaveStatus',function(err){if(!err){hbForm.cloudKey='';hbStatus('The access key is held in memory for the quorum step.',false);}});}));cs.appendChild(kr);}
       cs.appendChild(hbCheck(cl,'storageTests','Include the Storage tests in validation (they take the new shared disks offline briefly; left out once the cluster exists)'));}
-    var mg=el('div','hb-grid');mg.appendChild(hbSelect(se,'migrationAuth','Live migration authentication',[['Kerberos','Kerberos'],['CredSSP','CredSSP']]));mg.appendChild(hbSelect(se,'performance','Live migration traffic',[['Compression','Compression'],['SMB','SMB (with RDMA)'],['TCPIP','TCP/IP']]));
-    mg.appendChild(hbSelect(se,'maxMigrations','Simultaneous live migrations',[1,2,3,4,6,8].map(function(n){return [String(n),String(n)];}),{number:true}));mg.appendChild(hbSelect(se,'maxStorageMigrations','Simultaneous storage migrations',[1,2,3,4].map(function(n){return [String(n),String(n)];}),{number:true}));cs.appendChild(mg);
+    hbRenderSettings(plan,cs);
     var pg2=el('div','hb-grid');pg2.appendChild(hbInput(se,'vhdPath','Default virtual hard disk folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V\\Virtual Hard Disks'}));pg2.appendChild(hbInput(se,'vmPath','Default VM folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V'}));cs.appendChild(pg2);
     var hbHost=function(){var n=vmArr(plan.nodes).filter(function(x){return !x.later&&trimText(x.name);})[0];return n?trimText(n.name):'';};
     Array.prototype.forEach.call(pg2.querySelectorAll('input'),function(input){pathBrowse(input,{remote:hbHost,noHost:'Type the first node\'s name in step 1 first.',title:'Choose the default folder on the nodes.'});});
     var hbBrowseNote=el('div','vm-note','These are paths on the nodes. Browse host opens the first node\'s drives through its administrative shares (C$, D$) with your Windows account; a folder on a Cluster Shared Volume is the same on every node.');hbBrowseNote.id='hbBrowseNote';cs.appendChild(hbBrowseNote);
   }
+  // hbRenderSettings draws the host settings: every value has a recommended
+  // default with its reason (hbSettingWhy) until the operator changes it.
+  function hbRenderSettings(plan,cs){var se=plan.settings,ex=plan.existing;
+    hbSettingKeys.forEach(function(k){if(hbIsSug(plan,k)){var why=hbSettingWhy[k]||'';if(ex&&/migrationAuth|performance|maxMigrations|maxStorageMigrations|numaSpanning/.test(k)){why='Matches '+(ex.name||'the existing Hyper-V')+'. '+why;}hbWhy(plan,k,why);}});
+    var on=[['on','On'],['off','Off'],['','Leave as it is']];
+    var mg=el('div','hb-grid');mg.id='hbSettings';
+    mg.appendChild(hbSelect(se,'migrationAuth','Live migration authentication',[['Kerberos','Kerberos'],['CredSSP','CredSSP']],{sug:{o:plan,k:'set:migrationAuth'}}));
+    mg.appendChild(hbSelect(se,'performance','Live migration traffic',[['Compression','Compression'],['SMB','SMB (with RDMA)'],['TCPIP','TCP/IP']],{sug:{o:plan,k:'set:performance'}}));
+    mg.appendChild(hbSelect(se,'maxMigrations','Simultaneous live migrations',[1,2,3,4,6,8,12,16].map(function(n){return [String(n),String(n)];}),{number:true,sug:{o:plan,k:'set:maxMigrations'}}));
+    mg.appendChild(hbSelect(se,'maxStorageMigrations','Simultaneous storage migrations',[1,2,3,4,6,8].map(function(n){return [String(n),String(n)];}),{number:true,sug:{o:plan,k:'set:maxStorageMigrations'}}));
+    mg.appendChild(hbSelect(se,'enhancedSession','Enhanced session mode policy',on,{id:'hbEnhancedSession',sug:{o:plan,k:'set:enhancedSession'}}));
+    mg.appendChild(hbSelect(se,'numaSpanning','NUMA spanning',on,{id:'hbNumaSpanning',sug:{o:plan,k:'set:numaSpanning'}}));
+    mg.appendChild(hbSelect(se,'powerPlan','Power plan',[['high','High performance'],['','Leave as it is']],{id:'hbPowerPlan',sug:{o:plan,k:'set:powerPlan'}}));
+    var mac=hbInput(se,'macBase','MAC address range per host (optional)',{id:'hbMacBase',max:11,placeholder:'00-15-5D-0A'});mac.appendChild(el('div','hb-why hb-why-fixed','Four bytes: each host then hands out its own 256 addresses (01 for node 1, 02 for node 2), and VMs keep the ones they have. Left empty, hosts keep the range Hyper-V picked from their address, which hosts whose addresses end alike can share.'));mg.appendChild(mac);
+    cs.appendChild(mg);
+    // Hosts already running Hyper-V that take the settings too (none ticked).
+    var members=ex?vmArr(ex.members).map(function(m){return m.name;}):[];plan.settingsHosts=vmArr(plan.settingsHosts);
+    var box=el('div','hb-settings-hosts');box.id='hbSettingsHosts';box.appendChild(el('span','hb-field-label','Also give these settings to hosts already running Hyper-V'));
+    var picks=el('div','hb-modes');members.forEach(function(name){var lab=el('label','vm-check'),c=document.createElement('input');c.type='checkbox';c.setAttribute('data-hb-sethost',name);c.checked=plan.settingsHosts.some(function(h){return h.toLowerCase()===name.toLowerCase();});c.addEventListener('change',function(){var l=plan.settingsHosts.filter(function(h){return h.toLowerCase()!==name.toLowerCase();});if(c.checked){l.push(name);}plan.settingsHosts=l;hbTouch();});lab.appendChild(c);lab.appendChild(el('span','',name+(ex&&ex.kind==='join'?' (in '+(ex.name||'the cluster')+')':'')));picks.appendChild(lab);});
+    if(members.length){box.appendChild(picks);}
+    var others={v:plan.settingsHosts.filter(function(h){return members.every(function(m){return m.toLowerCase()!==h.toLowerCase();});}).join(', ')};
+    box.appendChild(hbInput(others,'v','Other Hyper-V hosts (separate several with commas)',{id:'hbSettingsOther',max:600,placeholder:'HV-HOST09.example.com',input:function(raw){var typed=raw.split(/[,;\s]+/).filter(function(x){return x;});plan.settingsHosts=plan.settingsHosts.filter(function(h){return members.some(function(m){return m.toLowerCase()===h.toLowerCase();});}).concat(typed);}}));
+    cs.appendChild(box);}
   function hbActiveFirst(plan){return vmArr(plan.nodes).filter(function(n){return !n.later;})[0]||null;}
   function hbSuggest(reuse,alone){var s=hbState()||{},ex=hbMode!=='new'&&s.existing&&s.existing.kind===hbMode;
     if(ex){if(reuse===undefined){reuse=hbReuseNodes;}var what=hbMode==='join'?'to join '+((s.existing.cluster||{}).name||'the cluster'):'with '+vmArr(s.existing.names).join(', ');
@@ -3423,9 +3456,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hbRenderSteps(s){
     var list=byId('hbSteps');list.textContent='';
     if(!s.plan){list.appendChild(el('li','hb-empty','Draft, open or start a plan above.'));return;}
-    var locked=vmLocked();
+    var locked=vmLocked(),next=-1;
+    vmArr(s.steps).forEach(function(step,index){var r=s.results&&s.results[step.id];if(next<0&&hbStepChip(step,r,s)[0]!=='Done'){next=index;}});
     vmArr(s.steps).forEach(function(step,index){var result=s.results&&s.results[step.id],chip=hbStepChip(step,result,s);
-      var li=el('li','hb-step');li.setAttribute('data-hb-step',step.id);var head=el('div','hb-step-head');head.appendChild(el('span','hb-step-number',String(index+1)));var title=el('strong','',step.title);title.appendChild(el('span','vm-step-where',hbWhereText[step.where]||''));head.appendChild(title);head.appendChild(el('span','run-chip '+chip[1],chip[0]));li.appendChild(head);
+      var li=el('li','hb-step'+(index===next?' current':''));li.setAttribute('data-hb-step',step.id);var head=el('div','hb-step-head');head.appendChild(el('span','hb-step-number',String(index+1)));var title=el('strong','',step.title);title.appendChild(el('span','vm-step-where',hbWhereText[step.where]||''));head.appendChild(title);var nx=el('span','hb-next-tag','Next');if(index!==next){nx.style.visibility='hidden';}head.appendChild(nx);head.appendChild(el('span','run-chip '+chip[1],chip[0]));li.appendChild(head);
       li.appendChild(el('div','migrate-help',step.detail));
       if(step.missing){li.appendChild(el('div','migrate-detail warning',step.missing));}
       var row=el('div','hb-actions'),pv=hbButton('Preview','',function(){hbPreview(step.id);});pv.setAttribute('data-hb-preview',step.id);pv.disabled=locked||!!step.missing;row.appendChild(pv);
@@ -3449,7 +3483,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function hbSync(){
     var s=hbState()||{},v=vmwareState()||{},locked=vmLocked(),running=!!(v.running&&v.action==='hvbuild');
-    byId('hbSave').disabled=locked||!hbPlan;byId('hbSave').textContent=hbDirty?'Save plan (changed)':'Save plan';
+    byId('hbSave').disabled=locked||!hbPlan;byId('hbCheckAll').disabled=locked||!s.plan;byId('hbSave').textContent=hbDirty?'Save plan (changed)':'Save plan';
     byId('hbStop').classList.toggle('hidden',!running||!!v.cancelRequested);
     byId('hbOpenReport').classList.toggle('hidden',!s.report);byId('hbOpenFolder').classList.toggle('hidden',!s.folder);
     var editor=byId('hbEditor').querySelectorAll('button');for(var i=0;i<editor.length;i++){editor[i].disabled=locked||editor[i].hasAttribute('data-hb-off');}
@@ -3469,6 +3503,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     hbSync();
   }
   byId('hbSave').addEventListener('click',function(){hbSave();});
+  byId('hbCheckAll').addEventListener('click',function(){var go=function(){vmPost('/api/hvbuild/checkall',{},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Checking every step. Nothing is changed.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}});
   byId('hbStop').addEventListener('click',function(){request('POST','/api/vmware/cancel',{},function(err){if(err){notice(err,true);}});});
   byId('hbOpenReport').addEventListener('click',function(){request('POST','/api/open',{kind:'hvbuildreport'},function(err){if(err){notice(err,true);}});});
   byId('hbOpenFolder').addEventListener('click',function(){request('POST','/api/open',{kind:'hvbuildfolder'},function(err){if(err){notice(err,true);}});});

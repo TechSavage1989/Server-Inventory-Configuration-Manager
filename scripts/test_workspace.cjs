@@ -188,6 +188,7 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/save'){Object.assign(hb,{plan:data.plan,revision:hvBuildFixture.revision,steps:JSON.parse(JSON.stringify(hvBuildFixture.steps)),saved:[data.plan.name],serial:hb.serial+1});send(200,{ok:true,plan:data.plan});return;}
    if(action==='hvbuild/read'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/preview'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
+   if(action==='hvbuild/checkall'){Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/apply'){if(data.confirm!==hb.plan.name){send(400,{error:'Type the plan\'s name to approve.'});return;}Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
@@ -1659,6 +1660,40 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForTimeout(400);
   const after=vmwareCalls(f,'hvbuild/save').at(-1).body.plan.nodes[1];assert.equal(after.name,'HV3.example.com');assert(!after.later,'the converted host is ready');assert(after.suggested.includes('!later'));
   assert.equal(vmwareCalls(f,'hvbuild/read').length,reads+1,'and it is read');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: host settings start at recommended values with reasons, reach hosts already running Hyper-V, and Check every step changes nothing',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbBlank').click();await f.page.locator('#hbEnhancedSession').waitFor();
+  const field=id=>f.page.locator('label.hb-field',{has:f.page.locator(id)});
+  assert.equal(await f.page.locator('#hbEnhancedSession').inputValue(),'on','enhanced session mode is recommended on');
+  assert.equal(await field('#hbEnhancedSession').locator('.hb-tag').textContent(),'Suggested');
+  assert((await field('#hbEnhancedSession').locator('.hb-why').textContent()).includes('clipboard'),'the reason is shown under the value');
+  assert.equal(await f.page.locator('#hbPowerPlan').inputValue(),'high');assert.equal(await f.page.locator('#hbNumaSpanning').inputValue(),'on');
+  const box=await f.page.locator('#hbNumaSpanning').boundingBox();
+  await f.page.locator('#hbNumaSpanning').selectOption('off');assert.equal(await field('#hbNumaSpanning').locator('.hb-tag').textContent(),'Set by you');
+  const after=await f.page.locator('#hbNumaSpanning').boundingBox();assert.equal(Math.round(after.y),Math.round(box.y),'changing a value moves nothing');
+  await f.page.locator('#hbMacBase').fill('00-15-5D-0A');
+  await f.page.locator('#hbName').fill('Settings');await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  let saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
+  assert.equal(saved.settings.numaSpanning,'off');assert.equal(saved.settings.enhancedSession,'on');assert.equal(saved.settings.macBase,'00-15-5D-0A');
+  assert(saved.suggested.includes('!set:numaSpanning')&&saved.suggested.includes('set:enhancedSession'),'the operator\'s value is recorded as theirs, the rest stay suggestions');
+  // Join: the cluster's current node can take the settings, unticked until chosen.
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting'));
+  assert.equal(await f.page.locator('input[name="hbReuse"]').count(),3,'converted ESXi hosts, new servers or other servers');
+  await f.page.locator('#hbReuseOther').check();assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join the cluster');
+  await f.page.locator('#hbSuggest').click();await f.page.waitForSelector('[data-hb-sethost="HV-HOST01"]');
+  const draft=vmwareCalls(f,'hvbuild/suggest').at(-1).body;assert.equal(draft.noVmware,true,'other servers are drafted from the cluster alone');assert.equal(draft.reuse,false);
+  assert(!await f.page.locator('[data-hb-sethost="HV-HOST01"]').isChecked(),'no existing host is ticked for the operator');
+  await f.page.locator('[data-hb-sethost="HV-HOST01"]').check();await f.page.locator('#hbSettingsOther').fill('HV9.example.com');
+  await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.deepEqual(saved.settingsHosts,['HV-HOST01','HV9.example.com']);
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbSteps li[data-hb-step]').length>0);
+  assert.equal(await f.page.locator('#hbSteps li.current').count(),1);assert.equal(await f.page.locator('#hbSteps li[data-hb-step]').first().getAttribute('class'),'hb-step current','the first step not done is Next');
+  await f.page.locator('#hbCheckAll').click();await f.page.waitForTimeout(300);assert.equal(vmwareCalls(f,'hvbuild/checkall').length,1,'Check every step previews them all');
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hyper-V host storage: the move offers Cluster Shared Volumes with free space, refuses one too small, and can make the VM highly available at the cutover',async()=>{const f=await fixture(browser);try{

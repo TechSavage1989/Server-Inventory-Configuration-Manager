@@ -273,11 +273,129 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildStep(response, request, false)
 	case "apply":
 		a.handleHVBuildStep(response, request, true)
+	case "checkall":
+		a.handleHVBuildCheckAll(response, request)
 	case "networkmap":
 		a.handleHVBuildNetworkMap(response, request)
 	default:
 		hvBuildFail(response, http.StatusNotFound, "Not found.")
 	}
+}
+
+// handleHVBuildCheckAll previews every step of the plan in order, changing
+// nothing, so the operator sees all that each step would change or what
+// blocks it before approving the first one. A step whose earlier steps are
+// not applied yet may report that it waits for them.
+func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, request *http.Request) {
+	if !decodeVMwareRequest(response, request, nil) {
+		return
+	}
+	a.mu.Lock()
+	planPointer := a.hvBuild.plan
+	user, password, cloudKey := a.hvBuild.user, a.hvBuild.password, a.hvBuild.cloudKey
+	a.mu.Unlock()
+	if planPointer == nil {
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	plan := *planPointer
+	revision := hvBuildRevision(plan)
+	type job struct {
+		step      hvBuildStepInfo
+		computers []string
+		bodies    map[string]string
+		problem   string
+	}
+	jobs := []job{}
+	for _, step := range hvBuildSteps(plan) {
+		item := job{step: step, bodies: map[string]string{}}
+		if step.Missing != "" {
+			item.problem = step.Missing
+			jobs = append(jobs, item)
+			continue
+		}
+		item.computers = hvBuildStepComputers(plan, step)
+		for _, computer := range item.computers {
+			if computer != hvBuildHere && hvBuildLocalNode(computer) && !isAdministrator() {
+				item.problem = computer + " is this computer: run the application as administrator to check it."
+			}
+			body, err := hvBuildScript(plan, step.ID, computer)
+			if err != nil {
+				item.problem = err.Error()
+			}
+			item.bodies[computer] = body
+		}
+		jobs = append(jobs, item)
+	}
+	if status, message := a.startVMwareAction("hvbuild"); status != 0 {
+		hvBuildFail(response, status, message)
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	idle := a.vmwareIdleStatus()
+	a.mu.Lock()
+	a.vmware.cancel = cancel
+	a.vmware.status = "hvbuilding"
+	a.vmware.message = "Checking every step. Nothing is changed."
+	a.mu.Unlock()
+	a.vmwareLog("Checking every step of %s. Nothing is changed.", plan.Name)
+	go func() {
+		defer cancel()
+		done, changes, blocked, skipped := 0, 0, 0, 0
+		first := ""
+		for _, item := range jobs {
+			if ctx.Err() != nil {
+				break
+			}
+			if item.problem != "" {
+				skipped++
+				if first == "" {
+					first = item.step.Title + ": " + item.problem
+				}
+				continue
+			}
+			a.mu.Lock()
+			a.vmware.message = "Checking " + item.step.Title + ". Nothing is changed."
+			a.mu.Unlock()
+			result, _ := a.hvBuildRunStep(ctx, item.step, revision, item.computers, item.bodies, false, nil, user, password, cloudKey)
+			hvBuildSummarize(result)
+			switch {
+			case result.Failed || !result.Approvable && result.Changes > 0:
+				blocked++
+			case result.Changes > 0:
+				changes++
+			case hvBuildResultBlocked(result):
+				blocked++
+			default:
+				done++
+			}
+			if first == "" && (result.Failed || result.Changes > 0 || hvBuildResultBlocked(result)) {
+				first = hvBuildResultMessage(item.step, result)
+			}
+			a.mu.Lock()
+			if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
+				if a.hvBuild.results == nil {
+					a.hvBuild.results = map[string]*hvBuildStepResult{}
+				}
+				a.hvBuild.results[item.step.ID] = result
+				a.hvBuild.serial++
+			}
+			a.mu.Unlock()
+		}
+		message := hvBuildCheckAllMessage(len(jobs), done, changes, blocked, skipped, first)
+		if ctx.Err() != nil {
+			message = "Stopped. Nothing was changed."
+		}
+		a.mu.Lock()
+		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
+			a.hvBuild.message, a.hvBuild.failed = message, false
+			a.hvBuild.serial++
+		}
+		a.mu.Unlock()
+		a.vmwareLog("%s", message)
+		a.finishVMwareAction(idle, message)
+	}()
+	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
 }
 
 func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request *http.Request) {
@@ -851,59 +969,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 	a.vmwareLog("%s %s on %s.", action, step.Title, hvBuildWhereText(computers))
 	go func() {
 		defer cancel()
-		result := &hvBuildStepResult{Step: step.ID, Revision: revision, Mode: "preview", At: time.Now(), Runs: []hvBuildRun{}}
-		if apply {
-			result.Mode = "apply"
-		}
-		stopped := false
-		var runErr error
-		for _, computer := range computers {
-			if stopped {
-				result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Skipped: true})
-				continue
-			}
-			var answer struct {
-				Runs []hvBuildRun `json:"runs"`
-			}
-			target := []string{}
-			if computer != hvBuildHere {
-				target = []string{computer}
-			}
-			key := computer
-			if key == hvBuildHere {
-				key = "."
-			}
-			var approvedOne map[string]string
-			if apply {
-				approvedOne = map[string]string{key: approved[key]}
-			}
-			runUser, runPassword, runKey := user, password, ""
-			if computer == hvBuildHere {
-				// Cluster steps run here with the signed-in account; only
-				// the cloud witness key reaches them.
-				runUser, runPassword = "", ""
-				if step.ID == "quorum" {
-					runKey = cloudKey
-				}
-			}
-			err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKey, &answer)
-			if err != nil {
-				runErr = err
-				result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
-				stopped = true
-				continue
-			}
-			for _, run := range answer.Runs {
-				run.Computer = computer
-				if run.Error != "" {
-					run.Error = hvRemoteFriendlyError(run.Error)
-				}
-				result.Runs = append(result.Runs, run)
-				if !run.OK || run.Error != "" || (run.Output != nil && (run.Output.Error != "" || run.Output.Refused != "")) {
-					stopped = apply
-				}
-			}
-		}
+		result, runErr := a.hvBuildRunStep(ctx, step, revision, computers, bodies, apply, approved, user, password, cloudKey)
 		hvBuildSummarize(result)
 		message := hvBuildResultMessage(step, result)
 		if errors.Is(runErr, context.Canceled) {
@@ -940,6 +1006,65 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		a.finishVMwareAction(idle, message)
 	}()
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+}
+
+// hvBuildRunStep runs one step's script on each computer in turn: a preview
+// on every computer, an apply stopping at the first failure.
+func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, revision string, computers []string, bodies map[string]string, apply bool, approved map[string]string, user, password, cloudKey string) (*hvBuildStepResult, error) {
+	result := &hvBuildStepResult{Step: step.ID, Revision: revision, Mode: "preview", At: time.Now(), Runs: []hvBuildRun{}}
+	if apply {
+		result.Mode = "apply"
+	}
+	stopped := false
+	var runErr error
+	for _, computer := range computers {
+		if stopped {
+			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Skipped: true})
+			continue
+		}
+		var answer struct {
+			Runs []hvBuildRun `json:"runs"`
+		}
+		target := []string{}
+		if computer != hvBuildHere {
+			target = []string{computer}
+		}
+		key := computer
+		if key == hvBuildHere {
+			key = "."
+		}
+		var approvedOne map[string]string
+		if apply {
+			approvedOne = map[string]string{key: approved[key]}
+		}
+		runUser, runPassword, runKey := user, password, ""
+		if computer == hvBuildHere {
+			// Cluster steps run here with the signed-in account; only
+			// the cloud witness key reaches them.
+			runUser, runPassword = "", ""
+			if step.ID == "quorum" {
+				runKey = cloudKey
+			}
+		}
+		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKey, &answer)
+		if err != nil {
+			runErr = err
+			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
+			stopped = true
+			continue
+		}
+		for _, run := range answer.Runs {
+			run.Computer = computer
+			if run.Error != "" {
+				run.Error = hvRemoteFriendlyError(run.Error)
+			}
+			result.Runs = append(result.Runs, run)
+			if !run.OK || run.Error != "" || (run.Output != nil && (run.Output.Error != "" || run.Output.Refused != "")) {
+				stopped = apply
+			}
+		}
+	}
+	return result, runErr
 }
 
 func hvBuildWhereText(computers []string) string {
@@ -1117,4 +1242,30 @@ func (a *application) handleHVBuildNetworkMap(response http.ResponseWriter, requ
 		result["warning"] = "The network map is in use but could not be saved for next time: " + saveErr.Error()
 	}
 	writeJSON(response, http.StatusOK, result)
+}
+
+// hvBuildResultBlocked reports whether a preview found something that
+// blocks its step.
+func hvBuildResultBlocked(result *hvBuildStepResult) bool {
+	for _, run := range result.Runs {
+		if run.Error != "" || run.Output != nil && (len(run.Output.Blocks) > 0 || run.Output.Error != "" || run.Output.Refused != "") {
+			return true
+		}
+	}
+	return false
+}
+
+// hvBuildCheckAllMessage sums up Check every step, naming where to start.
+func hvBuildCheckAllMessage(total, done, changes, blocked, skipped int, first string) string {
+	text := fmt.Sprintf("Checked %d steps, nothing changed: %d done, %d with changes to review, %d blocked", total, done, changes, blocked)
+	if skipped > 0 {
+		text += fmt.Sprintf(", %d not ready to check", skipped)
+	}
+	text += "."
+	if first != "" {
+		text += " Start with " + first
+	} else {
+		text += " Every step is done."
+	}
+	return text
 }
