@@ -43,6 +43,12 @@ func (a *application) startPlans() {
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }
 	runner.ready = a.mbReady
+	runner.wake = func(plan *mbPlan) {
+		if mbRemote(plan) {
+			a.notePlanHostWaiting(plan.Settings.RemoteHost)
+			a.connectPlanHostAgain(plan.Settings.RemoteHost, true)
+		}
+	}
 	runner.guard = a.prodGuard
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
 		_, m, err := (&mbHostTarget{a: a}).machine(plan, vm)

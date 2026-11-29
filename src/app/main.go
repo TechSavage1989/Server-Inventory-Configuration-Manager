@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.3.16"
-	collectorVersion   = "3.3.16"
+	appVersion         = "3.3.17"
+	collectorVersion   = "3.3.17"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -304,6 +304,14 @@ type application struct {
 	convert                 convertRuntime
 	convertSend             convertSendRuntime
 	hvRemote                hvRemoteRuntime
+	// hvAuto is what connecting plans' Hyper-V hosts again by themselves
+	// did, per host (lower case); hvRemoteLast keeps each host's last
+	// account name (hvremote_auto.go).
+	hvAuto       map[string]hvAutoTry
+	hvRemoteLast *hvRemoteLast
+	// hvWaitHosts are the Hyper-V hosts waiting plans need, refreshed by
+	// connectWaitingPlanHosts.
+	hvWaitHosts []string
 	// hvPerf is the live utilization watch of a Hyper-V host or cluster
 	// (rule 92, hvperf.go).
 	hvPerf *hvPerfWatch
