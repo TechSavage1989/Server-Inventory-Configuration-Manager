@@ -1112,6 +1112,20 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if name := hvBuildISCSIStepNode(step.ID); apply && name != "" && result.Done && !result.Failed && runErr == nil {
 			message += " " + a.hvBuildRereadNode(ctx, computers, user, password)
 		}
+		// A restart that came back: read the nodes again so their facts
+		// (roles, pending restart) are current.
+		if apply && step.Where == hvWhereRestart && runErr == nil {
+			restarted := []string{}
+			for _, run := range result.Runs {
+				if run.Restarted {
+					restarted = append(restarted, run.Computer)
+				}
+			}
+			if len(restarted) > 0 {
+				a.hvBuildRereadNode(ctx, restarted, user, password)
+				message += " Read " + strings.Join(restarted, ", ") + " again after the restart."
+			}
+		}
 		a.mu.Lock()
 		if a.hvBuild.plan != nil && hvBuildRevision(*a.hvBuild.plan) == revision {
 			if a.hvBuild.results == nil {
