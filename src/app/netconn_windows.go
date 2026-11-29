@@ -96,5 +96,11 @@ func (a *application) handleNetconn(response http.ResponseWriter, request *http.
 		}
 		defer a.endCriticalOperation()
 	}
-	writeJSON(response, http.StatusOK, a.connectors().serve(request.Context(), path, req))
+	answer := a.connectors().serve(request.Context(), path, req)
+	status := http.StatusOK
+	if !answer.OK {
+		// The page reads the trust fingerprint or thumbprint from the body.
+		status = http.StatusBadRequest
+	}
+	writeJSON(response, status, answer)
 }
