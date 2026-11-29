@@ -156,6 +156,18 @@ $readNode = {
         [void]$warnings.Add('iSCSI and Fibre Channel ports: ' + $_.Exception.Message)
     }
     try { $result.portals = @(Get-IscsiTargetPortal -ErrorAction Stop | ForEach-Object { [string]$_.TargetPortalAddress + ':' + [string]$_.TargetPortalPortNumber }) } catch { }
+    # Shielded VM local certificates (the UntrustedGuardian keys every
+    # virtual TPM is protected with) and the VMs with a virtual TPM, read
+    # only: a vTPM VM can run only where these certificates are.
+    $result.shieldedCerts = @()
+    try {
+        $svmStore = 'Cert:\LocalMachine\Shielded VM Local Certificates'
+        if (Test-Path -LiteralPath $svmStore) { $result.shieldedCerts = @(Get-ChildItem -LiteralPath $svmStore | ForEach-Object { @{ thumbprint = [string]$_.Thumbprint; subject = [string]$_.Subject; hasPrivateKey = [bool]$_.HasPrivateKey; notAfter = $_.NotAfter.ToString('yyyy-MM-dd') } }) }
+    } catch { [void]$warnings.Add('Shielded VM local certificates: ' + $_.Exception.Message) }
+    $result.vtpmVMs = @()
+    if (Get-Command -Module Hyper-V -Name Get-VMSecurity -ErrorAction SilentlyContinue) {
+        try { $result.vtpmVMs = @(Hyper-V\Get-VM | Where-Object { $security = Hyper-V\Get-VMSecurity -VM $_ -ErrorAction SilentlyContinue; $security -and $security.TpmEnabled } | ForEach-Object { [string]$_.Name }) } catch { [void]$warnings.Add('VMs with a virtual TPM: ' + $_.Exception.Message) }
+    }
     $clusterKey = Get-ItemProperty -LiteralPath 'HKLM:\Cluster' -Name ClusterName -ErrorAction SilentlyContinue
     if ($clusterKey) { $result.cluster = [string]$clusterKey.ClusterName }
     $result.warnings = @($warnings)
@@ -223,6 +235,18 @@ $readTemplate = {
         }
         $result.adapterSettings = @($settings)
     } catch { [void]$warnings.Add('Physical adapter settings: ' + $_.Exception.Message) }
+    # Shielded VM local certificates (the UntrustedGuardian keys every
+    # virtual TPM is protected with) and the VMs with a virtual TPM, read
+    # only: a vTPM VM can run only where these certificates are.
+    $result.shieldedCerts = @()
+    try {
+        $svmStore = 'Cert:\LocalMachine\Shielded VM Local Certificates'
+        if (Test-Path -LiteralPath $svmStore) { $result.shieldedCerts = @(Get-ChildItem -LiteralPath $svmStore | ForEach-Object { @{ thumbprint = [string]$_.Thumbprint; subject = [string]$_.Subject; hasPrivateKey = [bool]$_.HasPrivateKey; notAfter = $_.NotAfter.ToString('yyyy-MM-dd') } }) }
+    } catch { [void]$warnings.Add('Shielded VM local certificates: ' + $_.Exception.Message) }
+    $result.vtpmVMs = @()
+    if (Get-Command -Module Hyper-V -Name Get-VMSecurity -ErrorAction SilentlyContinue) {
+        try { $result.vtpmVMs = @(Hyper-V\Get-VM | Where-Object { $security = Hyper-V\Get-VMSecurity -VM $_ -ErrorAction SilentlyContinue; $security -and $security.TpmEnabled } | ForEach-Object { [string]$_.Name }) } catch { [void]$warnings.Add('VMs with a virtual TPM: ' + $_.Exception.Message) }
+    }
     $jumboOf = { param($name) $p = Get-NetAdapterAdvancedProperty -Name $name -RegistryKeyword '*JumboPacket' -ErrorAction SilentlyContinue; if ($p) { return [int]([string]$p.RegistryValue) } ; return 0 }
     if (Get-Command -Module Hyper-V -Name Get-VMSwitch -ErrorAction SilentlyContinue) {
         $result.hyperV = $true

@@ -456,6 +456,14 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			return plan, errors.New("the test disk is also chosen as a Cluster Shared Volume, witness or volume: choose a spare disk that nothing else uses")
 		}
 	}
+	cluster.CertBackup = strings.TrimSpace(cluster.CertBackup)
+	if cluster.CertBackup != "" {
+		clean, err := cleanOutputRootChoice(cluster.CertBackup)
+		if err != nil {
+			return plan, errors.New("the certificate backup folder: " + err.Error())
+		}
+		cluster.CertBackup = clean
+	}
 	cluster.CloudAccount = strings.ToLower(strings.TrimSpace(cluster.CloudAccount))
 	if cluster.CloudAccount != "" && !hvBuildAccountPattern.MatchString(cluster.CloudAccount) {
 		return plan, errors.New("the Azure storage account name is 3 to 24 lowercase letters and digits")
@@ -733,6 +741,7 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		}
 		add("compare", compareTitle, compareDetail, hvWhereHere, clusterMissing)
 		add("validate", "Validate the cluster", validateDetail, hvWhereHere, clusterMissing)
+		add("svmcerts", "Copy Shielded VM local certificates", "Copies the certificates that protect VMs with a virtual TPM between "+strings.Join(hvBuildSVMComputers(plan), ", ")+", in both directions, so those VMs can start and live migrate on every node. The private keys travel only inside the encrypted WinRM sessions; no file is left on any computer.", hvWhereHere, clusterMissing)
 		if clusterMissing == "" && plan.Cluster.Name == "" {
 			clusterMissing = "Type the cluster name."
 		}
@@ -1093,6 +1102,8 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		body = hvBuildCompareScript(full)
 	case "validate":
 		body = hvBuildValidateScript(plan)
+	case "svmcerts":
+		body = hvBuildSVMCertScript(plan)
 	case "cluster":
 		body = hvBuildClusterScript(plan)
 	case "csv":
@@ -1484,7 +1495,7 @@ foreach ($node in $nodes) {
     elseif ($other) { $memberOf[$node] = [string]$other.Name }
 }
 `, vmPSQuote(plan.Cluster.Name), psList(hvBuildNodeNames(plan)), psList(plan.Cluster.Addresses))
-	return hvBuildClusterHeader() + members + ready + fmt.Sprintf(`
+	return hvBuildClusterHeader() + members + ready + hvBuildSVMJoinWarning(plan) + fmt.Sprintf(`
 if (-not $exists -and -not %[1]s) { Note ('Your account must be allowed to create the computer object ' + $clusterName + ' in Active Directory, or it must be prestaged and disabled.') }
 if ($exists) {
     Note ('Cluster ' + $clusterName + ' exists with nodes ' + ($members -join ', ') + '.')
