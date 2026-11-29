@@ -771,6 +771,8 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 			if writeErr != nil {
 				a.vmware.other.reportPath = ""
 			}
+			// The tree shows the waiting connection: let the page redraw.
+			a.vmware.inventorySerial++
 		} else {
 			a.vmware.server, a.vmware.account, a.vmware.password = endpoint.Host, user, signIn
 			a.vmware.inventory = inventory

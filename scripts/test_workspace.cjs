@@ -229,6 +229,7 @@ async function fixture(browser,old=false){
    const v=state.vmware;
    if(action==='inventory'){send(200,vm.inventory?{ok:true,serial:v.inventorySerial,inventory:vm.inventory,plan:vm.plan,sizing:vm.sizing,attention:vm.attention||[]}:{ok:true,inventory:null});return;}
    if(action==='hyperv'){Object.assign(v,{running:true,action:'hyperv',status:'connecting'});send(202,{ok:true});return;}
+   if(action==='switch'){const o=vm.other;if(!o||o.inventory.server!==data.server){send(400,{ok:false,error:data.server+' is not open in Discovery.'});return;}vm.other={inventory:vm.inventory,plan:vm.plan,conn:(v.connections||[]).find(c=>c.active)};vm.inventory=o.inventory;vm.plan=o.plan;v.inventorySerial++;v.server=o.inventory.server;v.connections=[Object.assign({},o.conn,{active:true}),Object.assign({},vm.other.conn,{active:false})];send(200,{ok:true,serial:v.inventorySerial});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
    if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
    if(action==='guest-auto/identity'){send(200,{ok:true,notes:["The new VM kept the old VM's BIOS UUID {421C5E6F-0A1B-2C3D-4E5F-607182930010}."]});return;}
@@ -1098,6 +1099,32 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmTableBody tr.vm-row').length===4);
  };
  const vmwareCalls=(f,action)=>f.vmwareCalls.filter(c=>c.action===action&&c.method==='POST');
+ await check('Discovery keeps a vCenter and a Hyper-V host open at once and switches between them without reading again',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  // A Hyper-V host read beside it: vCenter waits in the tree.
+  const hv=vmwareInventoryFixture();Object.assign(hv,{server:'hv01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2022 Datacenter'});
+  f.vm.other={inventory:f.vm.inventory,plan:f.vm.plan,conn:{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,vms:4,hosts:3}};
+  f.vm.inventory=hv;
+  Object.assign(f.state.vmware,{server:'hv01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hv01.example.com',serverType:'Hyper-V host'}),inventorySerial:2,
+   connections:[{server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:true,vms:4,hosts:3},{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:false,vms:4,hosts:3}]});
+  f.vm.other.conn.active=false;
+  const conn=f.page.locator('#vmInvTree li.vm-inv-conn');
+  await conn.waitFor();
+  assert.equal(await conn.locator('.vm-inv-label').textContent(),'vc01.example.com');assert.equal(await conn.locator('.vm-inv-count').textContent(),'vCenter');
+  assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'hv01.example.com');
+  assert(/Also open: vc01\.example\.com \(vCenter, signed in\)\./.test(await f.page.locator('#vmReadBarText').textContent()),'the read bar names the other connection');
+  const reads=f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length;
+  await conn.locator('.vm-inv-row').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='vc01.example.com');
+  assert.deepEqual(vmwareCalls(f,'switch').map(c=>c.body),[{server:'vc01.example.com'}]);
+  assert.equal(f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length,reads,'switching reads nothing');
+  await f.page.waitForFunction(()=>{const li=document.querySelector('#vmInvTree li.vm-inv-conn');return li&&li.querySelector('.vm-inv-label').textContent==='hv01.example.com';});
+  assert.equal(await conn.locator('.vm-inv-count').textContent(),'Hyper-V');
+  // Keyboard: Enter on the waiting item switches back.
+  await conn.focus();await f.page.keyboard.press('Enter');
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hv01.example.com');
+  assert.equal(vmwareCalls(f,'switch').length,2);
+ }finally{await f.close();}});
  await check('VM console: opens from a VM page in the app\'s own window, sends keys, special keys, sticky modifiers, paste as typing and files, shows the VM clipboard, and asks to sign in when the session is missing',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await openVm(f,'vm-app01');
   f.consoleOpt.needSignIn='vmware';await f.page.locator('#vmConsoleButton').click();
