@@ -164,7 +164,7 @@ type hvBuildTemplate struct {
 	// and VLAN settings (3.3.15 and later).
 	AdapterSettings []hvBuildAdapterSetting `json:"adapterSettings"`
 	// ShieldedCerts and VTPMVMs are the host's Shielded VM local
-	// certificates and its VMs with a virtual TPM (3.3.16 and later).
+	// certificates and its VMs with a virtual TPM (3.3.15 and later).
 	ShieldedCerts []hvBuildShieldedCert `json:"shieldedCerts"`
 	VTPMVMs       hvStrings             `json:"vtpmVMs"`
 }
