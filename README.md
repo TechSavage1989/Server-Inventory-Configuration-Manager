@@ -237,14 +237,14 @@ Every migration and replication tool lives in one **Migration and replication** 
 
 Open the console of a source, replicated, test or migrated VM without leaving the application: **Console** on a VM's page, a migration plan row, an **All jobs and servers** row, New migration's platform list or **Start VMs from copies**. Every platform opens in the same window, with tabs for up to eight consoles:
 
-- **VMware** (vCenter or ESXi), **Proxmox VE**, **Nutanix AHV** and **Scale HyperCore** through each platform's own console, and **Hyper-V** through its screen and keyboard interfaces, which work before the VM has a network.
+- **VMware** (vCenter or ESXi), **Proxmox VE**, **Nutanix AHV** and **Scale HyperCore** through each platform's own console, and **Hyper-V** through the host's own console connection (port 2179, the one Virtual Machine Connection uses), streamed live at the VM's full resolution and working before the VM has a network. It signs in with your current sign-in or the connected host's account, checks the host's key and never sends a password to the host.
 - **Ctrl+Alt+Del**, a **Keys** menu (Win+R, Alt+Tab, Ctrl+Shift+Esc, F8, F12 and more) and sticky **Ctrl**, **Alt** and **Win** for keys Windows keeps for itself.
 - **Paste as typing** types text one key at a time, so passwords and commands go into sign-in, setup and recovery screens. The text is not saved or logged. **Ctrl+V** on the console types your clipboard the same way; **Ctrl+Shift+V** sends a plain Ctrl+V to the VM.
 - **Copy out** gets text out of the VM on every platform: **Select an area** (or **Whole screen**) and Windows on your computer reads the text on the screen, or save the text to a file in the VM (**Type the save command** types `Get-Clipboard` into PowerShell there) and **Read the file** through VMware Tools, the QEMU guest agent or PowerShell Direct. **Copy to this computer** puts it on your clipboard. Hyper-V Enhanced session copies and pastes both ways; the other platforms' web consoles do not pass the VM's clipboard out.
 - **Files** copies one file in or out through VMware Tools, the QEMU guest agent (Proxmox VE) or PowerShell Direct (on the Hyper-V host). An existing file is never replaced.
 - **What works here** says what each platform supports and why. The platform's own console (VMware Remote Console, Virtual Machine Connection, Hyper-V Enhanced session) opens from the toolbar when you want clipboard and drive sharing.
 
-Nothing is installed in the VM, and the console uses the connections you already made in the application. It has no power buttons. A Hyper-V console sends half-size pictures while the screen moves (up to 25 a second) and a full-size one once it is still, and the status line shows the picture rate. It has not yet been tried against every platform in the field; report anything that does not work.
+Nothing is installed in the VM, and the console uses the connections you already made in the application. It has no power buttons. When port 2179 cannot be reached, the Hyper-V console falls back to pictures read through the host's management interface (half size while the screen moves, full size once it is still) and **What works here** says why. It has not yet been tried against every platform in the field; report anything that does not work.
 
 ## Restore configuration
 

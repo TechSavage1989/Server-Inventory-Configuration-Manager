@@ -1226,7 +1226,8 @@ window.TOUR_STEPS = [
   ],
   "guard": [
    "No power buttons on purpose: forced power-off is not allowed anywhere in the app.",
-   "Uses the app's existing sign-ins only; the console never asks for or keeps a platform password."
+   "Uses the app's existing sign-ins only; the console never asks for or keeps a platform password.",
+   "Hyper-V streams live over the host's own console connection (port 2179) at full resolution; if that port is closed it falls back to pictures and says why."
   ],
   "limits": [
    "Consoles, Copy out and paste are covered by synthetic tests; real vCenter, Hyper-V, Proxmox, Prism and HyperCore hosts are not yet validated."
