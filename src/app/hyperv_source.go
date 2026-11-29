@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -52,6 +53,22 @@ type hypervHostReport struct {
 	OSVersion   string               `json:"osVersion"`
 	OSBuild     string               `json:"osBuild"`
 	Volumes     []hypervVolumeReport `json:"volumes"`
+	// Read only, for the host's Summary (Read-HyperVHost.ps1).
+	SerialNumber     string   `json:"serialNumber"`
+	BIOSVendor       string   `json:"biosVendor"`
+	BIOSVersion      string   `json:"biosVersion"`
+	BIOSDate         string   `json:"biosDate"`
+	BootTime         string   `json:"bootTime"`
+	ManagementIP     string   `json:"managementIp"`
+	ManagementMask   string   `json:"managementMask"`
+	DefaultGateway   string   `json:"defaultGateway"`
+	DNSServers       []string `json:"dnsServers"`
+	VMPath           string   `json:"vmPath"`
+	VHDPath          string   `json:"vhdPath"`
+	EnhancedSession  string   `json:"enhancedSession"`
+	NUMASpanning     string   `json:"numaSpanning"`
+	LiveMigration    string   `json:"liveMigration"`
+	LiveMigrationMax int      `json:"liveMigrationMax"`
 }
 
 type hypervVolumeReport struct {
@@ -274,6 +291,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 		Name: hostName, Datacenter: hostName, Cluster: host.Cluster, Vendor: host.Vendor, Model: host.Model, CPUModel: host.CPUModel,
 		Sockets: host.Sockets, Cores: host.Cores, Threads: host.Threads, CPUMhz: host.CPUMhz, MemoryBytes: host.MemoryBytes,
 		Version: vmNonEmpty(host.OSName, "Windows"), Build: host.OSBuild, ConnectionState: "connected", PowerState: "poweredOn", VMCount: len(report.VMs),
+		Details: hypervHostDetails(host),
 	}}
 
 	datastores := map[string]*vmDatastore{}
@@ -507,4 +525,52 @@ func hypervNoteGuestSettings(entry *vmNIC, nic hypervNICReport) {
 			entry.DNSServers = append(entry.DNSServers, ip.String())
 		}
 	}
+}
+
+// hypervHostDetails gives a Hyper-V host the same Summary facts an ESXi host
+// has: firmware, last boot, the management address (address/prefix, shown
+// with its dotted mask) and the host's Hyper-V settings.
+func hypervHostDetails(host hypervHostReport) *vmHostDetails {
+	details := &vmHostDetails{
+		SerialNumber: strings.TrimSpace(host.SerialNumber), BIOSVendor: strings.TrimSpace(host.BIOSVendor), BIOSVersion: strings.TrimSpace(host.BIOSVersion), BIOSDate: host.BIOSDate,
+		BootTime: host.BootTime, HostName: host.DNSName, Domain: host.Domain, DefaultGateway: host.DefaultGateway, DNSServers: host.DNSServers,
+	}
+	if ip := strings.TrimSpace(host.ManagementIP); ip != "" {
+		details.ManagementIP = ip
+		if prefix, ok := hypervMaskPrefix(host.ManagementMask); ok {
+			details.ManagementIP = ip + "/" + strconv.Itoa(prefix)
+		}
+	}
+	settings := &vmHostHyperV{VMPath: host.VMPath, VHDPath: host.VHDPath, EnhancedSession: hypervOnOff(host.EnhancedSession), NUMASpanning: hypervOnOff(host.NUMASpanning), LiveMigration: hypervOnOff(host.LiveMigration), LiveMigrationMax: host.LiveMigrationMax}
+	if *settings != (vmHostHyperV{}) {
+		details.HyperV = settings
+	}
+	if details.SerialNumber == "" && details.BIOSVersion == "" && details.BootTime == "" && details.ManagementIP == "" && details.HyperV == nil {
+		return nil
+	}
+	return details
+}
+
+func hypervOnOff(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "true":
+		return "On"
+	case "false":
+		return "Off"
+	}
+	return ""
+}
+
+// hypervMaskPrefix turns a dotted IPv4 mask into its prefix length; a mask
+// whose bits are not contiguous is refused.
+func hypervMaskPrefix(mask string) (int, bool) {
+	ip := net.ParseIP(strings.TrimSpace(mask)).To4()
+	if ip == nil {
+		return 0, false
+	}
+	ones, bits := net.IPMask(ip).Size()
+	if bits == 0 {
+		return 0, false
+	}
+	return ones, true
 }

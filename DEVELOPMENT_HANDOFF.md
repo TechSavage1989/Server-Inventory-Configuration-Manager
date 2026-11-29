@@ -1,3 +1,7 @@
+## Hyper-V Summary with live usage bars — 2026-11-29
+
+Owner asked for a Hyper-V Summary like the ESXi host's. AGENTS.md rule 94: the Hyper-V read's top page, its cluster and its VMs show Hardware, Configuration, Capacity and usage (live bars from the read-only `/api/hvperf` watch), Related objects and Alarms and issues; `Read-HyperVHost.ps1` adds serial number, BIOS, last boot, management address and Hyper-V settings through CIM (`hypervHostDetails`). Tests: `TestHyperVHostSummaryDetails`, workspace check "Hyper-V Summary". Demo Hyper-V host carries the new details. Not field-validated on a real host.
+
 ## 3.3.12 published and verified — 2026-11-29
 
 Release v3.3.12, tag target `5abb83d` (#337, after batch #336, merge commit `9212486`). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46290775385): published 17:48 UTC, signed, the 3.3.11-to-3.3.12 upgrade passed, run finished 17:59 UTC. EXE 32,083,752 bytes, SHA-256 `4ecb495615b81353219b86be2813ab86b3aeed4398002b729c04b059af6ce791`; the next release's published-upgrade check starts from this file. Linux agent 13,758,464 bytes; 14 assets. Details in `docs/VALIDATION.md`.
