@@ -143,7 +143,7 @@ func TestBuildHyperVHostEngineOnThisComputer(t *testing.T) {
 		var result struct {
 			Runs []hvBuildRun `json:"runs"`
 		}
-		if err := hvRemoteParseResult(run("field-"+id, arguments, false), &result); err != nil {
+		if err := hvRemoteParseResult(run("field-"+strings.ReplaceAll(id, ":", "-"), arguments, false), &result); err != nil {
 			t.Fatal(err)
 		}
 		if len(result.Runs) != 1 || result.Runs[0].Output == nil {
