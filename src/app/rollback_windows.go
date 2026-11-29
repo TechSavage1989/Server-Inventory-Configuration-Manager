@@ -119,11 +119,13 @@ func (a *application) recordCutover(rec rbRecord, log func(string)) {
 // recordVMCutover records a cutover to Hyper-V (this host when node is "").
 func (a *application) recordVMCutover(vm vmMachine, hyperVID, node, plan, adapterRecord, nameRecord string, keepName bool) {
 	a.mu.Lock()
-	server := ""
-	if a.vmware.inventory != nil {
+	server, migration := "", a.vmware.plan
+	if inventory := a.vmware.inventoryHolding(vm.ID); inventory != nil {
+		server, migration = inventory.Server, a.vmware.planFor(inventory.Server)
+	} else if a.vmware.inventory != nil {
 		server = a.vmware.inventory.Server
 	}
-	rolling := rbRollingHostFor(a.vmware.plan, vm)
+	rolling := rbRollingHostFor(migration, vm)
 	a.mu.Unlock()
 	kind := "vmware"
 	if vm.Source == vmSourceHyperV {
@@ -272,7 +274,7 @@ func (a *application) rbReady(rec rbRecord, options rbOptions) string {
 		}
 	}
 	if rec.Source.Kind == "vmware" && (options.Reconnect && rec.Source.AdapterRecord != "" || options.Start || rec.Source.NameRecord != "" && (options.Reconnect || options.Start)) {
-		if !strings.EqualFold(a.vmware.server, rec.Source.Server) || a.vmware.password == "" {
+		if _, signedIn := a.vmware.vsphereSignIn(rec.Source.Server); !signedIn {
 			return "Sign in to " + rec.Source.Server + " again (the password is kept only while this application runs), so the old VM can be started."
 		}
 	}
@@ -378,10 +380,11 @@ func (o *rbWindowsOps) vsphere(rec *rbRecord) (vmConnectOptions, error) {
 	a := o.a
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !strings.EqualFold(a.vmware.server, rec.Source.Server) || a.vmware.password == "" {
+	options, ok := a.vmware.signInFor(rec.Source.Server)
+	if !ok {
 		return vmConnectOptions{}, errors.New("sign in to " + rec.Source.Server + " again first")
 	}
-	return vmConnectOptions{Server: a.vmware.server, User: a.vmware.account, Password: a.vmware.password, Thumbprint: a.vmware.thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}, nil
+	return options, nil
 }
 
 func (o *rbWindowsOps) ReconnectSource(ctx context.Context, rec *rbRecord, log func(string)) (int, error) {
@@ -502,12 +505,14 @@ func (a *application) recordCopiesCutover(failover replFailover, job string) {
 // Proxmox VE.
 func (a *application) recordPlatformCutover(vm vmMachine, created vmTargetRecord) {
 	a.mu.Lock()
-	server := ""
-	if a.vmware.inventory != nil {
+	server, migration := "", a.vmware.plan
+	if inventory := a.vmware.inventoryHolding(vm.ID); inventory != nil {
+		server, migration = inventory.Server, a.vmware.planFor(inventory.Server)
+	} else if a.vmware.inventory != nil {
 		server = a.vmware.inventory.Server
 	}
 	host := a.vmware.target.connection.Server
-	rolling := rbRollingHostFor(a.vmware.plan, vm)
+	rolling := rbRollingHostFor(migration, vm)
 	a.mu.Unlock()
 	kind := "vmware"
 	if vm.Source == vmSourceHyperV {
@@ -526,7 +531,8 @@ func (a *application) markSourceAfterFixup(name string) {
 	name = strings.TrimSpace(name)
 	a.mu.Lock()
 	store := a.rbStoreLocked()
-	server, user, password, thumbprint := a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
+	signIn, _ := a.vmware.vsphereConn()
+	server, user, password, thumbprint := signIn.server, signIn.account, signIn.password, signIn.thumbprint
 	a.mu.Unlock()
 	list, err := store.List()
 	if err != nil {

@@ -21,14 +21,14 @@ import (
 // mbRemoteReadyLocked says why a remote plan cannot run now, or "".
 // Caller holds a.mu.
 func (a *application) mbRemoteReadyLocked(plan *mbPlan) string {
-	inventory := a.vmware.inventory
-	if inventory == nil || !strings.EqualFold(inventory.Server, plan.Server) {
+	inventory := a.vmware.inventoryFor(plan.Server)
+	if inventory == nil {
 		return "Read the inventory of " + plan.Server + " in Discovery (VMware and Hyper-V) to let this plan copy." + a.vcRememberHint(plan.Server)
 	}
 	if strings.EqualFold(inventory.ServerType, hypervServerType) {
 		return "A plan run against another Hyper-V host moves VMware VMs only."
 	}
-	if a.vmware.password == "" || !strings.EqualFold(a.vmware.server, plan.Server) {
+	if _, signedIn := a.vmware.vsphereSignIn(plan.Server); !signedIn {
 		return "Sign in to " + plan.Server + " in Discovery again: the password is kept only while the application runs." + a.vcRememberHint(plan.Server)
 	}
 	if a.hvRemote.info == nil || !strings.EqualFold(a.hvRemote.host, plan.Settings.RemoteHost) {
@@ -117,7 +117,7 @@ func (t *mbHostTarget) remoteCheck(plan *mbPlan, vm *mbVM, m vmMachine) error {
 		return err
 	}
 	t.a.mu.Lock()
-	inventory := t.a.vmware.inventory
+	inventory := t.a.vmware.inventoryFor(plan.Server)
 	t.a.mu.Unlock()
 	_, _, _, err = t.remoteDraft(plan, inventory, m, hv.info, vmLocal, t.remoteDisks(m, copyLocal), nil)
 	return err
@@ -147,7 +147,7 @@ func (t *mbHostTarget) remoteRound(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	}
 	vm.CopyFolder = copyLocal
 	a.mu.Lock()
-	connect := vmConnectOptions{Server: a.vmware.server, User: a.vmware.account, Password: a.vmware.password, Thumbprint: a.vmware.thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
+	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	result, err := a.hvRemoteRound(ctx, hv, m, node, copyLocal, copyAdmin, cutover, plan.Settings.Quiesce && !cutover, plan.Settings.EjectMedia, need, false, vmReceiverLink{}, nil, copyLocal+" on "+node, connect, throttle, progress, log)
 	connect.Password = ""
@@ -155,14 +155,8 @@ func (t *mbHostTarget) remoteRound(ctx context.Context, plan *mbPlan, vm *mbVM, 
 		result.Host = node
 		if result.ShutDown {
 			a.mu.Lock()
-			if a.vmware.inventory != nil {
-				for index := range a.vmware.inventory.VMs {
-					if a.vmware.inventory.VMs[index].ID == m.ID {
-						a.vmware.inventory.VMs[index].PowerState, a.vmware.inventory.VMs[index].ToolsRunning = "poweredOff", false
-					}
-				}
-				a.vmware.inventorySerial++
-			}
+			a.vmware.markVMPoweredOff(m.ID)
+			a.vmware.inventorySerial++
 			a.mu.Unlock()
 		}
 	}
@@ -195,7 +189,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 		notes = append(notes, result.HyperV.CreationNotes(result.HyperVID, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
 	}
 	a.mu.Lock()
-	connect := vmConnectOptions{Server: a.vmware.server, User: a.vmware.account, Password: a.vmware.password, Thumbprint: a.vmware.thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
+	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	notes = append(notes, "Created on "+node+".")
 	notes = append(notes, a.afterCutover(ctx, m, result.HyperVID, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect,

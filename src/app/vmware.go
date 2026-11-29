@@ -30,21 +30,12 @@ const (
 )
 
 type vmwareRuntime struct {
-	action          string
-	status          string
-	message         string
-	server          string
-	account         string
-	password        string
-	thumbprint      string
-	certificate     *vmCertificateError
-	inventory       *vmInventory
-	inventorySerial uint64
-	outputFolder    string
-	reportPath      string
-	runbookPath     string
-	planCSVPath     string
-	plan            *vmPlan
+	action  string
+	status  string
+	message string
+	// vmConnFields holds the Discovery connection being reviewed and
+	// the one of the other kind waiting beside it (rule 91, vmconn.go).
+	vmConnFields
 	guestResult     json.RawMessage
 	guestSerial     uint64
 	guestMessage    string
@@ -969,7 +960,7 @@ func (a *application) handleVMwareReset(response http.ResponseWriter, request *h
 	}
 	logs, next, guest, guestSerial, guestMessage, compare, compareSerial, compareFolder := a.vmware.logs, a.vmware.nextLog, a.vmware.guestResult, a.vmware.guestSerial, a.vmware.guestMessage, a.vmware.compare, a.vmware.compareSerial, a.vmware.compareFolder
 	serial := a.vmware.inventorySerial + 1
-	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, inventorySerial: serial}
+	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, vmConnFields: vmConnFields{inventorySerial: serial}}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }
 
