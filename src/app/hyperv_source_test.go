@@ -187,3 +187,23 @@ func TestHyperVPathHelpers(t *testing.T) {
 		t.Fatalf("volume %q", got)
 	}
 }
+
+func TestHyperVHostSummaryDetails(t *testing.T) {
+	details := hypervHostDetails(hypervHostReport{
+		SerialNumber: " SVC1234 ", BIOSVendor: "Example Inc.", BIOSVersion: "2.19.1", BootTime: "2026-11-20T06:00:00Z",
+		ManagementIP: "192.0.2.21", ManagementMask: "255.255.254.0", Domain: "example.com", DNSName: "HV-A",
+		VMPath: `C:\ClusterStorage\HV-CSV01`, EnhancedSession: "False", NUMASpanning: "True", LiveMigration: "True", LiveMigrationMax: 2,
+	})
+	if details == nil || details.SerialNumber != "SVC1234" || details.ManagementIP != "192.0.2.21/23" || details.Domain != "example.com" {
+		t.Fatalf("details = %+v", details)
+	}
+	if details.HyperV == nil || details.HyperV.EnhancedSession != "Off" || details.HyperV.NUMASpanning != "On" || details.HyperV.LiveMigration != "On" || details.HyperV.LiveMigrationMax != 2 {
+		t.Fatalf("Hyper-V settings = %+v", details.HyperV)
+	}
+	if got := hypervHostDetails(hypervHostReport{ManagementIP: "192.0.2.21", ManagementMask: "255.0.255.0"}); got == nil || got.ManagementIP != "192.0.2.21" {
+		t.Fatalf("a mask that is not contiguous keeps the plain address: %+v", got)
+	}
+	if hypervHostDetails(hypervHostReport{Name: "HV-A"}) != nil {
+		t.Fatal("an older read without these facts adds no details")
+	}
+}

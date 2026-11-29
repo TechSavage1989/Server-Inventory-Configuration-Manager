@@ -182,6 +182,18 @@ type vmHostDetails struct {
 	Packages          []vmHostPackage  `json:"packages"`
 	Alarms            []string         `json:"alarms"`
 	ConfigIssues      []string         `json:"configIssues"`
+	// Hyper-V hosts only (hyperv_source.go).
+	HyperV *vmHostHyperV `json:"hyperV,omitempty"`
+}
+
+// vmHostHyperV is a Hyper-V host's own settings, read only.
+type vmHostHyperV struct {
+	VMPath           string `json:"vmPath,omitempty"`
+	VHDPath          string `json:"vhdPath,omitempty"`
+	EnhancedSession  string `json:"enhancedSession,omitempty"`
+	NUMASpanning     string `json:"numaSpanning,omitempty"`
+	LiveMigration    string `json:"liveMigration,omitempty"`
+	LiveMigrationMax int    `json:"liveMigrationMax,omitempty"`
 }
 
 // vmHostProperties are the HostSystem properties the inventory reads.
