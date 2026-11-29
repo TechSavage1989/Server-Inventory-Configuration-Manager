@@ -1,3 +1,7 @@
+## 3.3.9 release preparation — 2026-11-29
+
+Published as soon as ready (owner's standing approval, "publish ASAP always"). 3.3.9 carries #313 (Build Hyper-V hosts: storage paths, MPIO policy, initiator names, adapter names by MAC, a storage test disk, host settings, Check every step and safer joins; and turning off Hyper-V time synchronization for domain controllers at cutover, AGENTS.md rule 85) and #310 (the new VM keeps the old VM's BIOS UUID, serial number and MAC addresses, rule 84). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.9; notes in `docs/release-notes/3.3.9.md`; the published-upgrade check starts from the published v3.3.8 executable (31,588,656 bytes, SHA-256 `271f7f160dea08ee0b8339319b1f0bdbcf64a3b1b6b6779226d35947f2efb616`). The tour was recaptured and the demo rebuilt. No test build (test channel paused by the owner).
+
 ## Build Hyper-V hosts: storage paths, MPIO policy, initiator names, adapter names — 2026-11-29
 
 - Field finding (2026-11-29, Windows Server 2025 nodes, a two-controller ALUA iSCSI array on two iSCSI subnets, one existing cluster node and new nodes joining): the storage step forced the MPIO policy to round robin although the array's own default was right, connected targets without naming the source address so some paths were missing, and never showed the node's initiator name, so a node whose name was not in the array's host group saw no disks with no hint why.
