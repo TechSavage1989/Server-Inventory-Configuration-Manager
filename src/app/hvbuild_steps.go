@@ -38,6 +38,9 @@ type hvBuildStepInfo struct {
 	Where  string `json:"where"`
 	// Missing says what the plan still needs before the step can run.
 	Missing string `json:"missing"`
+	// Depends lists the earlier steps this one needs applied first; the
+	// page shows "Waits for step N" while one of them is not done.
+	Depends []string `json:"depends,omitempty"`
 }
 
 // hvBuildCheckIPv4CIDR checks "10.0.0.11/24".
@@ -524,7 +527,26 @@ func hvBuildCheckPlan(plan hvBuildPlan) (hvBuildPlan, error) {
 			existing.Initiator = ""
 		}
 		existing.LoadBalance = hvBuildLoadBalancePolicies[strings.ToUpper(existing.LoadBalance)]
+		vlans := map[string]string{}
+		for name, vlan := range existing.ManagementVLANs {
+			if clean, err := hvBuildCheckVLAN(vlan, name); err == nil && switchNames[strings.ToLower(name)] {
+				vlans[name] = clean
+			}
+		}
+		existing.ManagementVLANs = vlans
+		existing.AdapterSettings = hvBuildCleanAdapterSettings(existing.AdapterSettings)
 	}
+	for index := range plan.Nodes {
+		computer := strings.TrimSpace(plan.Nodes[index].Computer)
+		if !hvRemoteNodePattern.MatchString(computer) {
+			computer = ""
+		}
+		plan.Nodes[index].Computer = computer
+	}
+	plan.Layouts = hvBuildCleanLayouts(plan.Layouts)
+	// A ready node that names the ESXi host it replaces takes that host's
+	// waiting placeholder in.
+	hvBuildFoldPlaceholders(&plan)
 	plan.UpdatedAt = time.Now().UTC()
 	return plan, nil
 }
@@ -537,16 +559,49 @@ var hvBuildLoadBalancePolicies = map[string]string{"NONE": "None", "FOO": "FOO",
 var hvBuildIQNPattern = regexp.MustCompile(`(?i)^(iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[a-z0-9.:_-]{1,200})?|eui\.[0-9a-f]{16})$`)
 
 func hvBuildNodeLabel(node hvBuildNode, index int) string {
-	if node.Name != "" {
-		return node.Name
+	if node.Name == "" {
+		return fmt.Sprintf("node %d", index+1)
 	}
-	return fmt.Sprintf("node %d", index+1)
+	// Once read, a node shows by its Windows name, with the ESXi host it
+	// replaces and the name or address it was typed as:
+	// "HV-HOST02 (was VMHOST002, 192.168.120.33)".
+	base, extras := node.Name, []string{}
+	if node.Computer != "" && hvBuildNameKey(node.Computer) != hvBuildNameKey(node.Name) {
+		base = node.Computer
+	}
+	if node.ESXi != "" && !node.Later && hvBuildNameKey(node.ESXi) != hvBuildNameKey(base) {
+		extras = append(extras, "was "+node.ESXi)
+	}
+	if base != node.Name {
+		extras = append(extras, node.Name)
+	}
+	if len(extras) == 0 {
+		return base
+	}
+	return base + " (" + strings.Join(extras, ", ") + ")"
+}
+
+// hvBuildNameKey compares computer names by their first label and
+// addresses whole (hvBuildShort would make every 192.168.x.y "192").
+func hvBuildNameKey(name string) string {
+	name = strings.TrimSpace(name)
+	if net.ParseIP(name) != nil {
+		return name
+	}
+	return hvBuildShort(name)
 }
 
 // hvBuildRevision identifies a plan's content: an approval is only valid for
 // the revision it was previewed with.
 func hvBuildRevision(plan hvBuildPlan) string {
 	plan.UpdatedAt = time.Time{}
+	// Layouts and computer names describe; they change no script.
+	plan.Layouts = nil
+	nodes := append([]hvBuildNode{}, plan.Nodes...)
+	for index := range nodes {
+		nodes[index].Computer = ""
+	}
+	plan.Nodes = nodes
 	data, _ := json.Marshal(plan)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -671,6 +726,12 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		if plan.Cluster.TestDisk != "" {
 			validateDetail += " Then runs the Storage tests on the spare test disk only."
 		}
+		compareTitle, compareDetail := "Compare the nodes", "Reads every node's BIOS, processors, Windows update level and time zone and lists what differs, with the fix. Changes nothing."
+		if members := hvBuildMembers(plan); len(members) > 0 {
+			compareTitle = "Compare with existing nodes"
+			compareDetail = "Reads the BIOS, processors, Windows update level and time zone of " + strings.Join(members, ", ") + " and the new nodes and lists what differs, with the fix. Changes nothing."
+		}
+		add("compare", compareTitle, compareDetail, hvWhereHere, clusterMissing)
 		add("validate", "Validate the cluster", validateDetail, hvWhereHere, clusterMissing)
 		if clusterMissing == "" && plan.Cluster.Name == "" {
 			clusterMissing = "Type the cluster name."
@@ -725,6 +786,13 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		settingsMissing = ""
 	}
 	add("hostsettings", "Host settings", hvBuildSettingsSummary(plan), hvWhereEach, settingsMissing)
+	has := map[string]bool{}
+	for _, step := range steps {
+		has[step.ID] = true
+	}
+	for index := range steps {
+		steps[index].Depends = hvBuildDependsAmong(steps[index].ID, has)
+	}
 	return steps
 }
 
@@ -770,6 +838,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 	if hvBuildISCSIStepNode(id) != "" {
 		return hvBuildISCSIStep(plan, id)
 	}
+	if hvBuildISCSIDedupeNode(id) != "" {
+		return hvBuildISCSIDedupeStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -783,8 +854,8 @@ func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
 	if step.ID == "hostsettings" {
 		return hvBuildSettingsComputers(plan)
 	}
-	if name := hvBuildISCSIStepNode(step.ID); name != "" {
-		// The per-node iSCSI service step runs on that node only.
+	if name := hvBuildISCSIStepNode(step.ID) + hvBuildISCSIDedupeNode(step.ID); name != "" {
+		// The per-node iSCSI steps run on that node only.
 		if node, found := hvBuildNodeByName(hvBuildActive(plan), name); found {
 			return []string{node.Name}
 		}
@@ -934,16 +1005,27 @@ if ($Apply) {
         $result.refused = 'Nothing was changed: what this step would change is no longer what you approved. Preview it again.'
     } else {
         $applied = New-Object System.Collections.ArrayList
+        $index = 0
         foreach ($item in $plan) {
+            # Progress lines (SIMM-STEP) reach the application while the step
+            # runs; they never change what is approved or applied.
+            Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'running' } -Compress))
+            $before = [bool]$state.restart
             try {
-                & $item.do $item.arg | Out-Null
+                $out = @(& $item.do $item.arg)
+                $text = ''
+                try { $text = (($out | Where-Object { $_ -ne $null } | Out-String -Width 160).Trim()) } catch { }
+                if ($text.Length -gt 1500) { $text = $text.Substring(0, 1500) + ' ...' }
                 [void]$applied.Add($item.text)
+                Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'done'; output = $text; restart = ([bool]$state.restart -and -not $before) } -Compress))
             } catch {
                 $result.error = $item.text + ': ' + $_.Exception.Message
+                Write-Output ('SIMM-STEP ' + (ConvertTo-Json -InputObject @{ i = $index; state = 'failed'; error = [string]$_.Exception.Message } -Compress))
                 # The changes after a failed one are not run, and say so.
                 $result.skipped = @($texts | Select-Object -Skip ($applied.Count + 1))
                 break
             }
+            $index++
         }
         $result.applied = @($applied)
         # Checks after a run with no failure; they change nothing.
@@ -976,6 +1058,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		}
 		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIServiceScript() + hvBuildEpilogue, nil
 	}
+	if name := hvBuildISCSIDedupeNode(stepID); name != "" {
+		if !strings.EqualFold(name, computer) {
+			return "", fmt.Errorf("this step runs only on %s", name)
+		}
+		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIDedupeScript() + hvBuildEpilogue, nil
+	}
 	var body string
 	switch stepID {
 	case "localtools":
@@ -998,6 +1086,8 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		body = hvBuildStorageScript(plan, node)
 	case "disks":
 		body = hvBuildDisksScript(plan)
+	case "compare":
+		body = hvBuildCompareScript(full)
 	case "validate":
 		body = hvBuildValidateScript(plan)
 	case "cluster":
@@ -1156,7 +1246,7 @@ if ($existing) {
         }
         if ($x.mgmt) {
             $holds = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $wanted -contains $_.InterfaceAlias -and $_.PrefixOrigin -ne 'WellKnown' })
-            if ($holds.Count -gt 0) { Note ('Hyper-V moves this node''s address ' + (($holds | ForEach-Object { $_.IPAddress }) -join ', ') + ' to vEthernet (' + $swName + '); the connection pauses for a few seconds.') }
+            if ($holds.Count -gt 0) { Note ('Hyper-V moves this node''s address ' + (($holds | ForEach-Object { $_.IPAddress }) -join ', ') + ' to vEthernet (' + $swName + '): the remote session drops for a few seconds (longer if the management VLAN changes too). Afterwards the application waits for this node to answer over WinRM again and checks its address, gateway, DNS and the cluster''s address.') }
         }
     }
 }
@@ -1246,6 +1336,7 @@ if ($value -lt 9000) { Plan-Change ('Turn on jumbo frames (9014) on ' + $alias) 
 `)
 		}
 	}
+	s.WriteString(hvBuildMatchAdaptersScript(plan, node))
 	s.WriteString("}\n")
 	return s.String()
 }
@@ -1308,7 +1399,7 @@ func hvBuildNodeNames(plan hvBuildPlan) []string {
 }
 
 func hvBuildValidateScript(plan hvBuildPlan) string {
-	return hvBuildClusterHeader() + fmt.Sprintf(`
+	return hvBuildClusterHeader() + hvBuildReadyScript(plan, "validation") + fmt.Sprintf(`
 $nodes = %[1]s
 $include = @('Inventory', 'Network', 'System Configuration', 'Hyper-V Configuration')
 $exists = $null
@@ -1365,7 +1456,11 @@ elseif ($testDisk) {
 }
 
 func hvBuildClusterScript(plan hvBuildPlan) string {
-	return hvBuildClusterHeader() + fmt.Sprintf(`
+	ready := hvBuildReadyScript(plan, "creating the cluster")
+	if plan.Cluster.Join {
+		ready = hvBuildReadyScript(plan, "joining "+vmNonEmpty(plan.Cluster.Name, "the cluster"))
+	}
+	return hvBuildClusterHeader() + ready + fmt.Sprintf(`
 $clusterName = %[1]s
 $nodes = %[2]s
 $addresses = %[3]s
