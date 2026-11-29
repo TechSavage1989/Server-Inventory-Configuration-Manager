@@ -278,6 +278,8 @@ type hvBuildStateResponse struct {
 	// the computers a report can be limited to.
 	VerifyReport string   `json:"verifyReport,omitempty"`
 	ReportScopes []string `json:"reportScopes"`
+	// WatchText says what the watch after the build does now.
+	WatchText string `json:"watchText,omitempty"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -299,6 +301,7 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	response.VerifyReport, response.ReportScopes = r.verifyReport, []string{}
 	if response.Checks != nil && r.plan != nil {
 		response.ReportScopes = hvCheckReportScopes(*r.plan, response.Checks)
+		response.WatchText = hvCheckWatchText(response.Checks.Watch, time.Now())
 	}
 	response.SourceHosts = []hvBuildSourceHost{}
 	if r.plan != nil {
@@ -452,6 +455,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVCheckVerify(response, request)
 	case "verifystop":
 		a.handleHVCheckStop(response, request)
+	case "watch":
+		a.handleHVCheckWatch(response, request)
 	case "verifyreport":
 		a.handleHVCheckReport(response, request)
 	default:

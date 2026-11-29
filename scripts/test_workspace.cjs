@@ -208,6 +208,7 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
    if(action==='hvbuild/verify'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifying:true,verifyStep:data.step,serial:hb.serial+1});send(202,{ok:true});return;}
    if(action==='hvbuild/verifyreport'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifyReport:'C:\\Out\\Verification-'+(data.scope||'Cluster')+'.html',serial:hb.serial+1});send(200,{ok:true,path:hb.verifyReport,note:'Verification of '+(data.scope||'cluster')+'\n- Result: 3 passed, 1 failed\n- Failed on HV2: ARRAY LUN 4 TB, found Seen 2 times'});return;}
+   if(action==='hvbuild/watch'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}hb.checks=hb.checks||{plan:hb.plan.name,runs:{}};if(data.days){const now=Date.now();hb.checks.watch={started:new Date(now).toISOString(),until:new Date(now+data.days*864e5).toISOString(),minutes:data.minutes};hb.watchText='Checking every '+data.minutes+' minutes until later, while this plan is open in the application.';}else{delete hb.checks.watch;hb.watchText='';}hb.serial++;send(200,{ok:true});return;}
    if(action==='hvbuild/testfix'){if(!data.hash){send(200,{preview:{steps:['Map LUN 4 to HV2 on ARRAY'],hash:'h1',req:{node:'HV2'}}});return;}send(200,{ok:true,message:'Applied.'});return;}
    if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
@@ -2005,6 +2006,16 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<50&&vmwareCalls(f,'hvbuild/preview').at(-1).body.step!=='updates:HV2';i++){await f.page.waitForTimeout(100);}
   assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'updates:HV2');assert.equal(vmwareCalls(f,'hvbuild/save').at(-1).body.plan.settings.updatePackage,'D:\\Updates\\windows-kb.msu');
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  // The watch after the build: off, then every hour for 7 days, then the newly failing item.
+  assert(await f.page.locator('#hbWatchSave').isDisabled(),'nothing to stop while the watch is off');
+  await f.page.locator('#hbWatchDays').selectOption('7');await f.page.locator('#hbWatchMinutes').selectOption('60');
+  await f.page.locator('#hbWatchSave').click();assert.deepEqual(vmwareCalls(f,'hvbuild/watch').at(-1).body,{days:7,minutes:60});
+  await f.page.waitForFunction(()=>/Checking every 60 minutes/.test(document.querySelector('#hbWatchStatus').textContent)&&document.querySelector('#hbWatchSave').textContent==='Change the watch');
+  hb.checks.watch.new=['Fail: HV2 Network adapters: ISCSI-A.'];hb.watchText+=' New since the run before: Fail: HV2 Network adapters: ISCSI-A.';hb.checks.runs.watch={key:'watch',step:'watch',phase:'post',revision:hb.revision,at,worst:'fail',counts:{fail:1},results:[r({id:'adapters',number:4,title:'Network adapters',target:'HV2',item:'ISCSI-A',status:'fail',expected:'Up',actual:'Disconnected'})]};hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbWatchStatus').classList.contains('hb-warn')&&!!document.querySelector('#hbWatchRun [data-hb-checks="watch"]'));
+  await layoutAt(f,'Build Hyper-V hosts watch');
+  await f.page.locator('#hbWatchDays').selectOption('0');assert.equal(await f.page.locator('#hbWatchSave').textContent(),'Stop watching');
+  await f.page.locator('#hbWatchSave').click();assert.deepEqual(vmwareCalls(f,'hvbuild/watch').at(-1).body,{days:0,minutes:60});
   // The live migration test: a running VM role, a plan node, preview, approve, and check 16's result.
   assert(await f.page.locator('#hbLmPreview').isDisabled()||!(hb.plan.cluster&&hb.plan.cluster.enabled),'no test before the cluster\'s VMs are known');
   hb.plan.cluster=Object.assign({},hb.plan.cluster,{enabled:true,name:'HVCL01'});hb.checks.clusterVMs=[{name:'APP01',type:'VirtualMachine',state:'Online',owner:'HV1'},{name:'OLD01',type:'VirtualMachine',state:'Offline',owner:'HV1'}];hb.serial++;

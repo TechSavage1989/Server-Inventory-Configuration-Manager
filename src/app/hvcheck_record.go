@@ -43,6 +43,8 @@ type hvCheckRecord struct {
 	// ClusterVMs lists the cluster's VM roles from the last cluster read,
 	// for the live migration test (check 16).
 	ClusterVMs []hvCheckClusterGroup `json:"clusterVMs,omitempty"`
+	// Watch is the schedule of the watch after the build, if any.
+	Watch *hvCheckWatch `json:"watch,omitempty"`
 	// History lists every run's time, key and counts, newest last, at most
 	// hvCheckHistoryLimit.
 	History []hvCheckHistoryEntry `json:"history,omitempty"`

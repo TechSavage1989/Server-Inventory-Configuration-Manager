@@ -46,6 +46,9 @@ const (
 const (
 	hvCheckStepRead = "read"
 	hvCheckStepAll  = "all"
+	// hvCheckStepWatch is the watch after the build: checks gated there
+	// run again on a schedule (hvcheck_watch.go).
+	hvCheckStepWatch = "watch"
 )
 
 // hvCheckResult is one check's result for one target (a node, a disk, a

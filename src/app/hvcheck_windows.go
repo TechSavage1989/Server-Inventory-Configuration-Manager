@@ -414,3 +414,88 @@ func (a *application) hvCheckRunbookVerification() []string {
 	}
 	return append([]string{"Plan " + a.hvBuild.plan.Name + "."}, lines...)
 }
+
+// handleHVCheckWatch starts (days and minutes) or stops (days 0) the watch
+// after the build. It changes nothing on any computer.
+func (a *application) handleHVCheckWatch(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Days    int `json:"days"`
+		Minutes int `json:"minutes"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	watch, err := hvCheckNewWatch(input.Days, input.Minutes, time.Now())
+	if err != nil {
+		hvBuildFail(response, http.StatusBadRequest, err.Error()+".")
+		return
+	}
+	a.mu.Lock()
+	record := a.hvCheckRecordLocked()
+	if record == nil {
+		a.mu.Unlock()
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	record.Watch = watch
+	copyOf := *record
+	a.hvBuild.serial++
+	a.mu.Unlock()
+	a.hvCheckSave(&copyOf)
+	if watch == nil {
+		a.vmwareLog("Stopped the watch after the build of %s.", copyOf.Plan)
+	} else {
+		a.vmwareLog("Watching %s every %d minutes until %s.", copyOf.Plan, watch.Minutes, watch.Until.Local().Format("2006-01-02 15:04"))
+	}
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+}
+
+// runHVCheckWatch runs the watch's checks when they are due, while the
+// application is open with the plan, and never beside a verification or an
+// apply.
+func (a *application) runHVCheckWatch() {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		a.mu.Lock()
+		record := a.hvCheckRecordLocked()
+		planPointer := a.hvBuild.plan
+		due := record != nil && planPointer != nil && record.Watch.Due(time.Now()) && !a.hvBuild.verifying && a.hvBuild.live == nil
+		var plan hvBuildPlan
+		var user, password string
+		if due {
+			plan, user, password = *planPointer, a.hvBuild.user, a.hvBuild.password
+			a.hvBuild.verifying, a.hvBuild.verifyStep = true, hvCheckStepWatch
+			a.hvBuild.serial++
+		}
+		a.mu.Unlock()
+		if !due {
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		a.mu.Lock()
+		a.hvBuild.verifyCancel = cancel
+		a.mu.Unlock()
+		view := a.hvCheckRunNow(ctx, plan, hvCheckStepWatch, hvCheckPost, user, password)
+		cancel()
+		var previous *hvCheckRunView
+		a.mu.Lock()
+		if r := a.hvCheckRecordLocked(); r != nil && strings.EqualFold(r.Plan, plan.Name) {
+			previous = r.Runs[hvCheckStepWatch]
+			if r.Watch != nil {
+				r.Watch.Last = time.Now()
+				r.Watch.New = hvCheckNewFailures(previous, view)
+			}
+		}
+		a.hvBuild.verifying, a.hvBuild.verifyCancel, a.hvBuild.verifyStep = false, nil, ""
+		a.hvBuild.serial++
+		a.mu.Unlock()
+		if view == nil {
+			view = hvCheckNewRun(hvCheckStepWatch, hvCheckPost, hvBuildRevision(plan), time.Now(), nil)
+		}
+		a.hvCheckKeep(plan, view)
+		for _, line := range hvCheckNewFailures(previous, view) {
+			a.vmwareLog("Watch after the build of %s found a new failure: %s", plan.Name, line)
+		}
+	}
+}
