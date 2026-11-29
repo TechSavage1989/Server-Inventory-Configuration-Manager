@@ -244,7 +244,7 @@ Open the console of a source, replicated, test or migrated VM without leaving th
 - **Files** copies one file in or out through VMware Tools, the QEMU guest agent (Proxmox VE) or PowerShell Direct (on the Hyper-V host). An existing file is never replaced.
 - **What works here** says what each platform supports and why. The platform's own console (VMware Remote Console, Virtual Machine Connection, Hyper-V Enhanced session) opens from the toolbar when you want clipboard and drive sharing.
 
-Nothing is installed in the VM, and the console uses the connections you already made in the application. It has no power buttons. When port 2179 cannot be reached, the Hyper-V console falls back to pictures read through the host's management interface (half size while the screen moves, full size once it is still) and **What works here** says why. It has not yet been tried against every platform in the field; report anything that does not work.
+Nothing is installed in the VM, and the console uses the connections you already made in the application. It has no power buttons. It signs in through Windows' own TLS, so hosts that refuse other TLS clients still stream. When the live connection cannot open, the Hyper-V console falls back to pictures read through the host's management interface (half size while the screen moves, full size once it is still); the status line says so and **What works here** gives the reason, with firewall advice only when port 2179 did not answer. It has not yet been tried against every platform in the field; report anything that does not work.
 
 ## Restore configuration
 
