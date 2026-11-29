@@ -1,3 +1,11 @@
+## 3.3.16 release preparation — 2026-11-29
+
+- Content: Hyper-V Summary live bars for a host read by its address (#355, rule 94), squashed as `129f770`.
+- Content: a Discovery tab per open connection (#357, rule 91), squashed as `08df827`.
+- Content: the field-alignment check at 2300 and 2560 px (#356, rule 51), squashed as `2a854a8`.
+- The published-upgrade check now starts from the published v3.3.15 EXE (SHA-256 HASH315).
+- Not field-validated: the live bars for a real Hyper-V host read by address.
+
 ## 3.3.15 release preparation — 2026-11-29
 
 - Content: Build Hyper-V hosts for rebuilt ESXi hosts and joining nodes (#349, rule 43). Its full CI (24 checks) passed on `ae15c2c` before it was squashed into `release/next` (`b3b4f74`).
