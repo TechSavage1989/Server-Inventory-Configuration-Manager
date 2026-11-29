@@ -66,7 +66,7 @@ func TestHostDetailsFromReadsHardwareNetworkAndStorage(t *testing.T) {
 	ssd, local := true, false
 	boot := time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 	host := mo.HostSystem{
-		Summary: types.HostListSummary{OverallStatus: types.ManagedEntityStatusYellow, Hardware: &types.HostHardwareSummary{CpuMhz: 2000, NumCpuCores: 10, MemorySize: 64 << 30},
+		Summary: types.HostListSummary{OverallStatus: types.ManagedEntityStatusYellow, ManagementServerIp: "192.0.2.35", Hardware: &types.HostHardwareSummary{CpuMhz: 2000, NumCpuCores: 10, MemorySize: 64 << 30},
 			QuickStats: types.HostListSummaryQuickStats{OverallCpuUsage: 5000, OverallMemoryUsage: 32 << 10}},
 		Hardware: &types.HostHardwareInfo{SystemInfo: types.HostSystemInfo{Uuid: "4c4c4544-0000-0000-0000-000000000001", OtherIdentifyingInfo: []types.HostSystemIdentificationInfo{
 			{IdentifierValue: "SVC1234", IdentifierType: &types.ElementDescription{Key: "ServiceTag"}},
@@ -330,6 +330,22 @@ func TestRelationsLinkVMsToHostsDatastoresAndNetworks(t *testing.T) {
 	for _, want := range []string{`id="` + esx01.Anchor + `"`, `href="#` + datastore.Anchor + `"`, `href="#` + app.Anchor + `"`, `id="` + app.Anchor + `"`, "Virtual machines on this host (3)", "VM disks on this datastore", "Disks not on a datastore in this inventory", "local-esx09", "Networks and their VMs"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("discovery report is missing %q", want)
+		}
+	}
+}
+
+func TestHostManagementAddressIsTheHostsOwnNotVCenters(t *testing.T) {
+	// 3.3.7 saved vCenter's address (Summary.ManagementServerIp) as every
+	// host's management address; opening such an inventory corrects it.
+	inventory := vmInventory{Hosts: []vmHost{
+		{Name: "192.0.2.33", Details: &vmHostDetails{ManagementIP: "192.0.2.35", VMkernel: []vmHostVMkernel{{Device: "vmk1", IP: "10.10.0.33", Services: []string{"vmotion"}}, {Device: "vmk0", IP: "192.0.2.33", Services: []string{"management"}}}}},
+		{Name: "192.0.2.34", Details: &vmHostDetails{ManagementIP: "192.0.2.35", VMkernel: []vmHostVMkernel{{Device: "vmk0", IP: "192.0.2.34", Services: []string{}}}}},
+		{Name: "old", Details: &vmHostDetails{ManagementIP: "192.0.2.40"}},
+	}}
+	assessInventory(&inventory, time.Now())
+	for index, want := range []string{"192.0.2.33", "192.0.2.34", "192.0.2.40"} {
+		if got := inventory.Hosts[index].Details.ManagementIP; got != want {
+			t.Fatalf("host %d management address = %s, want %s", index, got, want)
 		}
 	}
 }
