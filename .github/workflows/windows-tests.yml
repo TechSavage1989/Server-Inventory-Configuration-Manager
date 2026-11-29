@@ -40,7 +40,7 @@ jobs:
         run: |
           $ErrorActionPreference='Continue'
           $list=Join-Path $env:RUNNER_TEMP 'go-tests.txt'
-          & .\build\app.test.exe -test.list . | Out-File $list -Encoding utf8
+          & .\build\app.test.exe '-test.list=.' | Out-File $list -Encoding utf8
           if($LASTEXITCODE -ne 0){throw 'Could not list the Go tests'}
           $pattern=python .\scripts\ci_go_shards.py pick --list $list --shard '${{ matrix.shard }}/4' --show
           if($LASTEXITCODE -ne 0 -or -not $pattern){throw 'Could not pick this shard''s tests'}
@@ -48,7 +48,7 @@ jobs:
           Push-Location .\src\app
           try {
             # Standard error is merged as text; a native error line must not end the step.
-            & ..\..\build\app.test.exe -test.v -test.count=1 -test.timeout=30m "-test.run=$pattern" 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $results
+            & ..\..\build\app.test.exe '-test.v' '-test.count=1' '-test.timeout=30m' "-test.run=$pattern" 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $results
             $code=$LASTEXITCODE
           } finally { Pop-Location }
           if($code -ne 0){throw "Go tests failed with exit code $code"}
@@ -112,7 +112,7 @@ jobs:
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           $env:SIMM_REPORT_SAMPLES=(New-Item -ItemType Directory -Force .\build\vm-report-samples).FullName
           Push-Location .\src\app
-          try { & ..\..\build\app.test.exe -test.count=1 -test.run '^TestWriteSampleReports$'; $code=$LASTEXITCODE } finally { Pop-Location }
+          try { & ..\..\build\app.test.exe '-test.count=1' '-test.run=^TestWriteSampleReports$'; $code=$LASTEXITCODE } finally { Pop-Location }
           if($code -ne 0){exit $code}
           node .\scripts\test_vm_report.cjs $env:SIMM_REPORT_SAMPLES
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
