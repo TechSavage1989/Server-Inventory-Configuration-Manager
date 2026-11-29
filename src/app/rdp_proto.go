@@ -141,10 +141,62 @@ func rdpPreconnectionPDU(blob string) []byte {
 // --- TPKT and X.224 data (MS-RDPBCGR 2.2.1.1) --------------------------------
 
 // rdpProtocolHybrid is CredSSP over TLS, the only security port 2179 offers.
-// The Hyper-V console endpoint takes no X.224 security negotiation: after the
-// pre-connection PDU the client starts TLS at once (Virtual Machine Connection
-// does the same; mstsc needs "negotiate security layer:i:0" for it).
-const rdpProtocolHybrid = 2
+// The Hyper-V console endpoint takes no X.224 security negotiation before
+// TLS: after the pre-connection PDU the client starts TLS and CredSSP at
+// once (mstsc needs "negotiate security layer:i:0" for it). Once CredSSP has
+// finished, the client sends the X.224 Connection Request inside TLS and
+// waits for the Connection Confirm before MCS, as FreeRDP's vmconnect mode
+// does (libfreerdp/core/rdp.c, NLA_STATE_POST_NEGO).
+const (
+	rdpProtocolSSL    = 1
+	rdpProtocolHybrid = 2
+)
+
+// rdpConnectionRequest is the X.224 Connection Request with an RDP
+// Negotiation Request for the given protocols (MS-RDPBCGR 2.2.1.1).
+func rdpConnectionRequest(protocols uint32) []byte {
+	tpdu := []byte{14, 0xE0, 0, 0, 0, 0, 0, 1, 0, 8, 0}
+	tpdu = binary.LittleEndian.AppendUint32(tpdu, protocols)
+	return rdpTPKT(tpdu)
+}
+
+// rdpParseConnectionConfirm reads the X.224 Connection Confirm (the TPDU
+// rdpReadPDU returned) and gives the protocol the server selected.
+func rdpParseConnectionConfirm(tpdu []byte) (uint32, error) {
+	if len(tpdu) < 7 || tpdu[1]&0xF0 != 0xD0 {
+		return 0, errors.New("the host did not confirm the console connection (no X.224 Connection Confirm)")
+	}
+	neg := tpdu[7:]
+	if len(neg) < 8 {
+		return rdpProtocolHybrid, nil
+	}
+	value := binary.LittleEndian.Uint32(neg[4:8])
+	switch neg[0] {
+	case 2:
+		return value, nil
+	case 3:
+		return 0, fmt.Errorf("the host refused the console connection: %s", rdpNegFailureText(value))
+	}
+	return 0, fmt.Errorf("the host answered the console connection with an unknown negotiation message (type %d)", neg[0])
+}
+
+func rdpNegFailureText(code uint32) string {
+	switch code {
+	case 1:
+		return "it requires TLS (SSL_REQUIRED_BY_SERVER)"
+	case 2:
+		return "it does not allow TLS (SSL_NOT_ALLOWED_BY_SERVER)"
+	case 3:
+		return "it has no certificate for TLS (SSL_CERT_NOT_ON_SERVER)"
+	case 4:
+		return "the requested security is not supported (INCONSISTENT_FLAGS)"
+	case 5:
+		return "it requires Network Level Authentication (HYBRID_REQUIRED_BY_SERVER)"
+	case 6:
+		return "it requires TLS with user authentication (SSL_WITH_USER_AUTH_REQUIRED_BY_SERVER)"
+	}
+	return fmt.Sprintf("failure code %d", code)
+}
 
 // rdpTPKT wraps an X.224 TPDU.
 func rdpTPKT(payload []byte) []byte {

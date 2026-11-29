@@ -113,11 +113,16 @@ func rdpSubjectPublicKey(state tls.ConnectionState) ([]byte, error) {
 	if len(state.PeerCertificates) == 0 {
 		return nil, errors.New("the Hyper-V host sent no certificate")
 	}
+	return rdpPublicKeyOf(state.PeerCertificates[0].RawSubjectPublicKeyInfo)
+}
+
+// rdpPublicKeyOf takes the public key bits out of a SubjectPublicKeyInfo.
+func rdpPublicKeyOf(spki []byte) ([]byte, error) {
 	var info struct {
 		Algorithm asn1.RawValue
 		PublicKey asn1.BitString
 	}
-	if _, err := asn1.Unmarshal(state.PeerCertificates[0].RawSubjectPublicKeyInfo, &info); err != nil {
+	if _, err := asn1.Unmarshal(spki, &info); err != nil {
 		return nil, errors.New("the Hyper-V host's certificate was not understood")
 	}
 	return info.PublicKey.Bytes, nil

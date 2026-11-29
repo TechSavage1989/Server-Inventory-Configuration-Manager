@@ -365,7 +365,10 @@ type consoleClipboardSender interface {
 type consoleCaps struct {
 	Display string `json:"display"`
 	// Rate says how fast snapshot pictures arrive ("" until measured).
-	Rate         string   `json:"rate,omitempty"`
+	Rate string `json:"rate,omitempty"`
+	// Fallback says why a Hyper-V console shows snapshots instead of the
+	// host's live console stream.
+	Fallback     string   `json:"fallback,omitempty"`
 	Keyboard     bool     `json:"keyboard"`
 	Mouse        bool     `json:"mouse"`
 	MouseWhy     string   `json:"mouseWhy,omitempty"`
