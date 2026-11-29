@@ -135,6 +135,12 @@ type hvCheckSwitch struct {
 
 // hvCheckReach is the node's view of its management network.
 type hvCheckReach struct {
+	// Address is the address (with prefix) on the adapter holding the
+	// default route, Adapter its name; Expected is the management address
+	// the plan names and Held whether the node holds it.
+	Adapter     string             `json:"adapter"`
+	Expected    string             `json:"expected"`
+	Held        bool               `json:"held"`
 	Address     string             `json:"address"`
 	Gateway     string             `json:"gateway"`
 	GatewayOK   bool               `json:"gatewayOk"`
