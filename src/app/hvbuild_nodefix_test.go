@@ -121,3 +121,45 @@ func TestHVBuildRestartsOverWinRMAndConfirmsTheBootTime(t *testing.T) {
 		}
 	}
 }
+
+func TestHVBuildRemovesOnlyExtraPersistentLoginsAfterApproval(t *testing.T) {
+	plan := hvBuildTestPlan(t)
+	name := plan.Nodes[0].Name
+	step, ok := hvBuildStepByID(plan, hvBuildISCSIDedupePrefix+name)
+	if !ok || step.Missing != "" || !strings.Contains(step.Title, name) {
+		t.Fatalf("step = %+v %v", step, ok)
+	}
+	if computers := hvBuildStepComputers(plan, step); len(computers) != 1 || computers[0] != name {
+		t.Fatalf("the step runs on that node only: %v", computers)
+	}
+	if _, err := hvBuildScript(plan, step.ID, plan.Nodes[1].Name); err == nil {
+		t.Fatal("the step must refuse another node")
+	}
+	script, err := hvBuildScript(plan, step.ID, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Group-Object -Property { [string]$_['key'] }",
+		"Select-Object -Skip 1",
+		"if ($now.Count -le 1) { throw",
+		"'RemovePersistentTarget'",
+		"one per path. Nothing to remove.",
+		"Block ('The persistent iSCSI logins could not be read",
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("dedupe script misses %q", want)
+		}
+	}
+	// It is never one of the plan's ordinary steps.
+	for _, s := range hvBuildSteps(plan) {
+		if strings.HasPrefix(s.ID, hvBuildISCSIDedupePrefix) {
+			t.Fatal("the removal step must not be in the step list")
+		}
+	}
+	fc := plan
+	fc.Storage.Kind = "fc"
+	if step, _ := hvBuildStepByID(fc, hvBuildISCSIDedupePrefix+name); step.Missing == "" {
+		t.Fatal("Fibre Channel plans have no iSCSI logins to remove")
+	}
+}

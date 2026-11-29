@@ -3655,6 +3655,19 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(state==='noport'){box.appendChild(el('div','hb-iqn-text hb-warn','iSCSI initiator name: not found. The Microsoft iSCSI Initiator service is running, but Windows reports no iSCSI initiator port on this node. Read nodes again in a moment; if it stays empty, open iSCSI Initiator (iscsicpl.exe) on the node.'));}
     else{box.appendChild(el('div','hb-iqn-text','iSCSI initiator name: not read. Read nodes again to see it.'));}
     card.appendChild(box);}
+  // Paths with more than one persistent iSCSI login: a separate per-node
+  // step, previewed and approved, removes the extra ones and keeps one.
+  function hbDedupeBox(name,s){
+    var id='iscsidedupe:'+name,res=s.results&&s.results[id],box=el('div','hb-dedupe');box.setAttribute('data-hb-dedupe',name);
+    var row=el('div','hb-actions'),pv=hbButton('Check duplicate logins to remove','',function(){hbPreview(id);});pv.setAttribute('data-hb-dedupe-preview',name);pv.disabled=vmLocked();row.appendChild(pv);
+    var ok=!!(res&&res.mode==='preview'&&res.approvable&&res.revision===s.revision&&!hbDirty);
+    var ap=hbButton('Remove duplicate persistent logins (keep one per path)…','',function(){hbApply({id:id,title:'Remove duplicate persistent logins on '+hbLabelFor(name)},res,s);},'primary-button');ap.setAttribute('data-hb-dedupe-apply',name);if(!ok){ap.disabled=true;}row.appendChild(ap);box.appendChild(row);
+    if(res){var t=el('table','vm-table hb-dedupe-table'),hd=el('tr');['Change','Result'].forEach(function(h){hd.appendChild(el('th','',h));});t.appendChild(hd);var any=false;
+      vmArr(res.runs).forEach(function(r){var o=r.output||{};if(r.error){box.appendChild(el('div','hb-why hb-warn',r.error));}if(o.error){box.appendChild(el('div','hb-why hb-warn','Failed: '+o.error));}vmArr(o.notes).forEach(function(n){box.appendChild(el('div','hb-why',n));});
+        var list=res.mode==='apply'?vmArr(o.applied):vmArr(o.changes);list.forEach(function(c){any=true;var tr=el('tr');tr.appendChild(el('td','selectable',c));tr.appendChild(el('td','',res.mode==='apply'?'Removed':'Will be removed after you approve'));t.appendChild(tr);});});
+      if(any){box.appendChild(t);}}
+    else{box.appendChild(el('div','hb-why','Nothing is removed until you check and approve. The last login of a path is never removed.'));}
+    return box;}
   function hbPreview(id){var go=function(){vmPost('/api/hvbuild/preview',{step:id},'hbSaveStatus',function(err){if(!err){hbOpenSteps[id]=true;vmMarkRunning('hvbuild','hvbuilding','Previewing.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
   function hbApply(step,result,s){
     var items=[];vmArr(result.runs).forEach(function(r){var where=r.computer==='.'||!r.computer?'this computer':hbLabelFor(r.computer);vmArr(r.output&&r.output.changes).forEach(function(c){items.push(where+': '+c);});});
@@ -3694,6 +3707,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length){ul.appendChild(el('li','good','Nothing to change.'));}}
             vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
             vmArr(o.notes).forEach(function(t){ul.appendChild(el('li','hb-note',t));});vmArr(o.warnings).forEach(function(t){ul.appendChild(el('li','warning',t));});
+            if(step.id==='storage'&&r.computer&&r.computer!=='.'&&(vmArr(o.notes).some(function(t){return t.indexOf('Duplicate persistent logins')===0;})||(s.results&&s.results['iscsidedupe:'+r.computer]))){box.appendChild(hbDedupeBox(r.computer,s));}
             if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}
             if(o.restart&&step.where!=='here'){ul.appendChild(el('li','warning','Waits for a restart: run Restart nodes that need it.'));}}
           if(r.restarted){ul.appendChild(el('li','good','Restarted and answering over WinRM again'+(r.bootTime?' (started at '+new Date(r.bootTime).toLocaleTimeString()+')':'')+'.'));}

@@ -1251,7 +1251,7 @@ func (a *application) hvBuildFollowUp(ctx context.Context, plan hvBuildPlan, rev
 			}
 		}
 	}
-	if hvBuildISCSIStepNode(applied.ID) != "" {
+	if hvBuildISCSIStepNode(applied.ID)+hvBuildISCSIDedupeNode(applied.ID) != "" {
 		// The per-node iSCSI service step: the storage step is next.
 		for _, step := range steps {
 			if step.ID == "storage" {

@@ -831,6 +831,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 	if hvBuildISCSIStepNode(id) != "" {
 		return hvBuildISCSIStep(plan, id)
 	}
+	if hvBuildISCSIDedupeNode(id) != "" {
+		return hvBuildISCSIDedupeStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -844,8 +847,8 @@ func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
 	if step.ID == "hostsettings" {
 		return hvBuildSettingsComputers(plan)
 	}
-	if name := hvBuildISCSIStepNode(step.ID); name != "" {
-		// The per-node iSCSI service step runs on that node only.
+	if name := hvBuildISCSIStepNode(step.ID) + hvBuildISCSIDedupeNode(step.ID); name != "" {
+		// The per-node iSCSI steps run on that node only.
 		if node, found := hvBuildNodeByName(hvBuildActive(plan), name); found {
 			return []string{node.Name}
 		}
@@ -1047,6 +1050,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 			return "", fmt.Errorf("this step runs only on %s", name)
 		}
 		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIServiceScript() + hvBuildEpilogue, nil
+	}
+	if name := hvBuildISCSIDedupeNode(stepID); name != "" {
+		if !strings.EqualFold(name, computer) {
+			return "", fmt.Errorf("this step runs only on %s", name)
+		}
+		return hvBuildPrelude + hvBuildStoragePrelude + hvBuildISCSIDedupeScript() + hvBuildEpilogue, nil
 	}
 	var body string
 	switch stepID {
