@@ -288,7 +288,9 @@ jobs:
             New-Item -ItemType Directory build -Force | Out-Null
             go build -trimpath -ldflags "-s -w -H=windowsgui" -o build/Server-Inventory-Configuration-Manager.exe ./src/app
             if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-            ./scripts/Test-Binary.ps1 -ExecutablePath build/Server-Inventory-Configuration-Manager.exe -ExpectedVersion '${{ steps.version.outputs.version }}'
+            # An absolute path: Test-Binary resolves relative paths against the
+            # process folder, which Push-Location does not change.
+            ./scripts/Test-Binary.ps1 -ExecutablePath (Join-Path (Get-Location).Path 'build\Server-Inventory-Configuration-Manager.exe') -ExpectedVersion '${{ steps.version.outputs.version }}'
           } finally { Pop-Location }
       - uses: actions/upload-artifact@v4
         if: always()
