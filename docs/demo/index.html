@@ -3570,7 +3570,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hbPreview(id){var go=function(){vmPost('/api/hvbuild/preview',{step:id},'hbSaveStatus',function(err){if(!err){hbOpenSteps[id]=true;vmMarkRunning('hvbuild','hvbuilding','Previewing.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
   function hbApply(step,result,s){
     var items=[];vmArr(result.runs).forEach(function(r){var where=r.computer||'this computer';vmArr(r.output&&r.output.changes).forEach(function(c){items.push(where+': '+c);});});
-    var alert='';if(step.id==='network'){alert='Creating a switch on a node\'s management adapter moves its address to the switch: the connection to the node pauses for a few seconds.';}else if(step.id==='restart'){alert='Each node restarts in turn and is waited for before the next one. Running VMs on a node stop with it.';}else if(step.id==='disks'){alert='Only empty disks are touched: each is checked again right before it is initialized.';}else if(step.id==='validate'&&s.plan&&s.plan.cluster&&s.plan.cluster.storageTests){alert='The Storage tests take the shared disks offline briefly. Run them only before VMs use these disks.';}
+    var alert='';if(step.id==='network'){alert='Creating a switch on a node\'s management adapter moves its address to the switch: the connection to the node pauses for a few seconds.';}else if(step.id==='restart'){alert='Each node restarts in turn and is waited for over WinRM before the next one; a restart counts as done only once the node reports a new boot time. Running VMs on a node stop with it.';}else if(step.id==='disks'){alert='Only empty disks are touched: each is checked again right before it is initialized.';}else if(step.id==='validate'&&s.plan&&s.plan.cluster&&s.plan.cluster.storageTests){alert='The Storage tests take the shared disks offline briefly. Run them only before VMs use these disks.';}
     openMigrateDialog({title:'Apply: '+step.title,understand:'I understand these changes are made on the listed computers now',path:'/api/hvbuild/apply',field:'confirm',body:{step:step.id},expected:s.plan.name,label:'Type the plan\'s name to approve',button:'Apply',paragraphs:['These changes are made, in this order, and nothing else. A computer whose list no longer matches changes nothing.'],list:items,alert:alert,after:function(){hbOpenSteps[step.id]=true;vmMarkRunning('hvbuild','hvbuilding','Applying '+step.title+'.');}});}
   function hbRenderSteps(s){
     var list=byId('hbSteps');list.textContent='';
@@ -3592,13 +3592,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           if(r.skipped){ul.appendChild(el('li','warning','Not run: an earlier computer stopped the step.'));}
           if(r.error){ul.appendChild(el('li','blocker',r.error));}
           var o=r.output;if(o){
-            if(result.mode==='apply'){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','good','Done: '+t));});}
+            if(result.mode==='apply'&&step.where==='restart'&&!r.restarted){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','warning','Not confirmed: '+t+'. The node did not report a new boot time.'));});}
+            else if(result.mode==='apply'){vmArr(o.applied).forEach(function(t){ul.appendChild(el('li','good','Done: '+t));});}
+            if(result.mode==='apply'){vmArr(o.skipped).forEach(function(t){ul.appendChild(el('li','warning','Not run (an earlier change failed): '+t));});}
             else{vmArr(o.changes).forEach(function(t){ul.appendChild(el('li','','Will '+t.charAt(0).toLowerCase()+t.slice(1)));});if(!vmArr(o.changes).length&&!vmArr(o.blocks).length){ul.appendChild(el('li','good','Nothing to change.'));}}
             vmArr(o.blocks).forEach(function(t){ul.appendChild(el('li','blocker',t));});if(o.error){ul.appendChild(el('li','blocker','Failed: '+o.error));}if(o.refused){ul.appendChild(el('li','blocker',o.refused));}
             vmArr(o.notes).forEach(function(t){ul.appendChild(el('li','hb-note',t));});vmArr(o.warnings).forEach(function(t){ul.appendChild(el('li','warning',t));});
             if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}
             if(o.restart&&step.where!=='here'){ul.appendChild(el('li','warning','Waits for a restart: run Restart nodes that need it.'));}}
-          if(r.restarted){ul.appendChild(el('li','good','Restarted and answering again.'));}
+          if(r.restarted){ul.appendChild(el('li','good','Restarted and answering over WinRM again'+(r.bootTime?' (started at '+new Date(r.bootTime).toLocaleTimeString()+')':'')+'.'));}
           box.appendChild(ul);det.appendChild(box);});li.appendChild(det);}
       list.appendChild(li);});
   }
