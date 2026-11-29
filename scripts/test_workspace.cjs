@@ -3294,8 +3294,20 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   assert.deepEqual(vmwareCalls(f,'prepare').map(c=>c.body),[{items:[{vmId:'vm-desk21',steps:{snapshots:false,shutdown:true,removeTpm:true,decrypt:true}}],confirm:'1 VM'}]);
   const started=new Date(Date.now()-125000).toISOString();
-  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Decrypting DESK21. vSphere rewrites every encrypted disk, so this takes about as long as copying them.',percent:42,startedAt:started,done:[],skipped:[]}];
-  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('42% decrypted'),null,{timeout:15000});
+  // Live progress (owner 2026-11-29: removing snapshots showed only
+  // "Running 1 s"): a moving bar until vSphere reports, then its percentage
+  // of the running task, with the elapsed time counting up by itself.
+  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Deleting 1 snapshot(s) of DESK21 and consolidating the disks. This can take a while.',percent:-1,startedAt:started,done:[],skipped:[]}];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('Waiting for vSphere to report how far it is.'),null,{timeout:15000});
+  assert(await f.page.locator('#nwBatch [data-prepare-live] .vm-bulk-bar.waiting').count()===1,'a moving bar until vSphere reports');
+  const liveBox=await f.page.locator('#nwBatch [data-prepare-live]').boundingBox();
+  f.state.vmware.prepareBatch=[Object.assign({},f.state.vmware.prepareBatch[0],{percent:37,task:'Deleting snapshots and consolidating'})];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch').textContent.includes('Deleting snapshots and consolidating: 37%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#nwBatch [data-prepare-live] .vm-bulk-bar').getAttribute('aria-valuenow'),'37');
+  const liveBox2=await f.page.locator('#nwBatch [data-prepare-live]').boundingBox();assert.equal(Math.round(liveBox2.height),Math.round(liveBox.height),'the figures arriving move nothing');
+  const tick1=await f.page.locator('#nwBatch [data-elapsed-since]').textContent();await f.page.waitForFunction(t=>document.querySelector('#nwBatch [data-elapsed-since]').textContent!==t,tick1,{timeout:5000});
+  f.state.vmware.prepareBatch=[{id:'vm-desk21',vm:'DESK21',steps:{decrypt:true},state:'running',step:'Decrypting DESK21. vSphere rewrites every encrypted disk, so this takes about as long as copying them.',percent:42,task:'Decrypting',startedAt:started,done:[],skipped:[]}];
+  await f.page.waitForFunction(()=>document.querySelector('#nwBatch')&&document.querySelector('#nwBatch').textContent.includes('Decrypting: 42%'),null,{timeout:15000});
   assert((await f.page.locator('#nwBatch').textContent()).includes('Preparing on VMware: 0 of 1 done'));assert(await f.page.locator('#nwBatchStop').isVisible());assert(await f.page.locator('#nwDecrypt').isDisabled(),'no second batch while one runs');
   await f.page.screenshot({path:out+'/new-migration-decrypt-1440x1000.png'});
   const desk=f.vm.inventory.vms.find(v=>v.id==='vm-desk21');Object.assign(desk,{encrypted:false,vtpm:false,powerState:'poweredOff',disks:[Object.assign({},encDisk,{encrypted:false})]});desk.readiness[0]={target:'hyperv',status:'ready',generation:2,findings:[]};
@@ -3597,6 +3609,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{phase:'create'});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
   assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'creating shows a moving bar');
+  // Removing a round's snapshot shows vSphere's percentage, not a copy frozen at 100%.
+  f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:100,phase:'cleanup',stagePercent:-1,bytesRead:1000,elapsed:300}});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'a moving bar until vSphere reports');
+  f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{stagePercent:64});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot 64%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),0);
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400}});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Seeding 40%'),null,{timeout:15000});
   // Each row says how its last round read the disks, and why a full read happened.

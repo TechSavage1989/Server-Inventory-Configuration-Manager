@@ -533,7 +533,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-bulk{display:flex;flex-direction:column;gap:calc(6*var(--sp));margin-top:calc(8*var(--sp))}.vm-bulk:empty{display:none}.vm-bulk-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.vm-bulk-row select{height:calc(30*var(--fz));max-width:260px;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(6*var(--sp));font:inherit;font-size:max(10.5px,calc(12*var(--fz)));background:#fff}.vm-bulk-row .secondary-button{padding:calc(5*var(--sp)) calc(10*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.vm-bulk-count{min-width:9.5em;font-size:max(10.5px,calc(12.5*var(--fz)));color:#1b2942;margin-right:calc(4*var(--sp))}
 .pf-panel{border:1px solid #d5dfec;border-radius:9px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#f8fbff;margin-top:calc(8*var(--sp))}.pf-title{display:block;font-size:max(10.5px,calc(12.5*var(--fz)))}.pf-checks{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(16*var(--sp));margin:calc(6*var(--sp)) 0}.pf-table-wrap{overflow-x:auto;max-height:340px;overflow-y:auto;margin:calc(6*var(--sp)) 0}.pf-table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12.5*var(--fz)))}.pf-table th{text-align:left;font-weight:600;color:#52647c;padding:calc(4*var(--sp)) calc(6*var(--sp));border-bottom:1px solid #dbe3ed;white-space:nowrap}.pf-table td{padding:calc(4*var(--sp)) calc(6*var(--sp));border-bottom:1px solid #eef2f7;vertical-align:top}.pf-table input[type=text]{width:100%;min-width:140px;box-sizing:border-box}.pf-table select{max-width:100%}.pf-last{color:#344256;min-width:180px}.pf-last.running{color:#1d4ed8;font-weight:600}.pf-last.failed{color:#b42318}.pf-account{margin:calc(6*var(--sp)) 0}.pf-details>summary{cursor:pointer;font-weight:600;font-size:max(10.5px,calc(13*var(--fz)));padding:calc(6*var(--sp)) 0}
 .nw-enc{display:block;font-size:max(10.5px,calc(11*var(--fz)));color:#475569}.nw-enc.need{color:#9a3412;font-weight:600}.nw-batch{margin:calc(10*var(--sp)) 0}.nw-batch-list{list-style:none;margin:calc(8*var(--sp)) 0 0;padding:0;display:grid;gap:calc(6*var(--sp))}.nw-batch-item{border-top:1px solid #e3e9f2;padding-top:calc(6*var(--sp))}.nw-batch-head{display:flex;gap:calc(10*var(--sp));align-items:baseline;flex-wrap:wrap}.nw-batch-state{font-size:max(10.5px,calc(11*var(--fz)));font-weight:700;color:#475569}.nw-batch-item.running .nw-batch-state{color:#1d4ed8}.nw-batch-item.done .nw-batch-state{color:#15803d}.nw-batch-item.failed .nw-batch-state,.nw-batch-error{color:#b91c1c}.nw-batch-error{font-size:max(10.5px,calc(12*var(--fz)))}
-.vm-bulk-panel{border:1px solid #d5dfec;border-radius:9px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#f8fbff}.vm-bulk-panel>strong{display:block;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-bulk-panel .primary-button,.vm-bulk-panel .secondary-button{margin-top:calc(8*var(--sp))}.vm-bulk-skip td{color:#6a7a8f}.vm-bulk-batch:empty{display:none}.vm-bulk-batch{margin-top:calc(8*var(--sp))}.vm-bulk-bar{height:6px;border-radius:3px;background:#e3e9f2;margin-top:calc(6*var(--sp));overflow:hidden}.vm-bulk-bar span{display:block;height:100%;background:#2563eb}
+.vm-bulk-panel{border:1px solid #d5dfec;border-radius:9px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#f8fbff}.vm-bulk-panel>strong{display:block;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-bulk-panel .primary-button,.vm-bulk-panel .secondary-button{margin-top:calc(8*var(--sp))}.vm-bulk-skip td{color:#6a7a8f}.vm-bulk-batch:empty{display:none}.vm-bulk-batch{margin-top:calc(8*var(--sp))}.vm-bulk-bar{height:6px;border-radius:3px;background:#e3e9f2;margin-top:calc(6*var(--sp));overflow:hidden}.vm-bulk-bar span{display:block;height:100%;background:#2563eb;transition:width .4s ease}.vm-bulk-bar.waiting span{width:30%!important;animation:vmBarWait 1.6s ease-in-out infinite;transition:none}@keyframes vmBarWait{from{margin-left:-30%}to{margin-left:100%}}@media (prefers-reduced-motion:reduce){.vm-bulk-bar.waiting span{animation:none;margin-left:0}}.vm-task-live{margin-top:calc(4*var(--sp))}.vm-task-live .vm-note{display:block;min-height:1.3em}
 .vm-inline-check{margin-top:0;font-size:max(10.5px,calc(12*var(--fz)))}.vm-why{font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;min-width:160px}
 .vm-wave-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:calc(10*var(--sp));margin-top:calc(10*var(--sp))}
 .vm-wave-card{border:1px solid #d5dfec;border-radius:10px;background:#fff;padding:calc(10*var(--sp));display:flex;flex-direction:column;gap:calc(6*var(--sp));min-width:0}.vm-wave-card.drop{border-color:#2563eb;box-shadow:0 0 0 2px #bcd3fb;background:#f5f9ff}
@@ -6338,7 +6338,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(v.hvRemote&&v.hvRemote.serial!==vmHvrSerial){vmHvrSerial=v.hvRemote.serial;renderVmDetail();}
     var fixKey=JSON.stringify([v.guestAuto||{},vmArr(v.fixups).map(function(f){return [f.vm,f.state,f.message,vmArr(f.steps).length,f.waitUntil,f.lastTry,f.lastTryAt,f.state==='waiting'?Math.floor(Date.now()/60000):0];})]);if(fixKey!==vmFixKey){vmFixKey=fixKey;renderVmDetail();}
     renderVmDiskCopy(state,v);renderVmRoles();renderVmMedia(v);renderVmMoveIntro();pfUpdate();
-    var batchKey=JSON.stringify(v.prepareBatch||null),lockKey=vmLocked()+'|'+vmPlanLocked()+'|'+(v.canPrepare?1:0);if(batchKey!==vmBulkPollKey){vmBulkPollKey=batchKey;renderVmBulkBatch(v);}if(lockKey!==vmBulkLockKey){vmBulkLockKey=lockKey;renderVmBulk();}
+    var batchKey=JSON.stringify(v.prepareBatch||null),lockKey=vmLocked()+'|'+vmPlanLocked()+'|'+(v.canPrepare?1:0);if(batchKey!==vmBulkPollKey){vmBulkPollKey=batchKey;renderVmBulkBatch(v);vmFillPrepareSlots(v);}if(lockKey!==vmBulkLockKey){vmBulkLockKey=lockKey;renderVmBulk();}
     byId('vmGuestHere').textContent=vmComputer()?'This computer: '+vmComputer()+'.':'';
     var guestMessage=byId('vmGuestMessage');guestMessage.textContent=v.guestMessage||'';guestMessage.className='migrate-inline-status'+(v.guestError?' error':'');
     renderVmGuestTarget();
@@ -6573,7 +6573,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var head=el('div','xfer-card-top');head.appendChild(el('strong','',(s.action==='cutover'?'Cutting over ':'Copying ')+s.vm));
     head.appendChild(el('span','rp-chip '+({done:'good',failed:'danger',stopped:'warning'}[s.state]||''),{running:'Running',done:'Finished',failed:'Failed',stopped:'Stopped'}[s.state]||s.state||''));box.appendChild(head);
     var stages=vmArr(s.stages),at=stages.indexOf(s.stage),copyAt=stages.indexOf('copy');
-    var ol=el('ol','vm-move-steps');stages.forEach(function(key,i){var cls=s.state==='done'||i<at?'done':(i===at?({running:'current',failed:'failed',stopped:'stopped'}[s.state]||''):'');var li=el('li',cls,vmMoveStageNames[key]||key);li.setAttribute('data-move-stage',key);if(i===at&&s.detail&&s.state==='running'){li.appendChild(el('span','vm-note',': '+s.detail));}ol.appendChild(li);});box.appendChild(ol);
+    var ol=el('ol','vm-move-steps');stages.forEach(function(key,i){var cls=s.state==='done'||i<at?'done':(i===at?({running:'current',failed:'failed',stopped:'stopped'}[s.state]||''):'');var li=el('li',cls,vmMoveStageNames[key]||key);li.setAttribute('data-move-stage',key);if(i===at&&s.detail&&s.state==='running'){li.appendChild(el('span','vm-note',': '+s.detail));var sm=/^vSphere reports (\d+)%$/.exec(s.detail);if(sm){var sb=el('div','vm-bulk-bar'),sf=el('span','');sf.style.width=sm[1]+'%';sb.appendChild(sf);sb.setAttribute('role','progressbar');sb.setAttribute('aria-valuenow',sm[1]);sb.setAttribute('aria-valuemin','0');sb.setAttribute('aria-valuemax','100');li.appendChild(sb);}}ol.appendChild(li);});box.appendChild(ol);
     var started=Date.parse(s.started)||0,list=vmTransfersOf(v,'move','move-'+s.vmId+'|').filter(function(t){return (Date.parse(t.started)||0)>=started-2000;});
     var m=/\((\d+) of (\d+)\)/.exec(s.detail||''),index=m?Number(m[1]):0,count=m?Number(m[2]):0,cur=list.filter(function(t){return t.state==='running';})[0]||null,pct=null;
     if(s.state==='done'){pct=100;}else if(count){pct=((index-1)+(cur?Number(cur.percent)||0:(at>copyAt?100:0))/100)/count*100;}else if(cur){pct=Number(cur.percent)||0;}else if(at>copyAt&&copyAt>=0){pct=100;}
@@ -8178,7 +8178,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         after:function(){vmMarkRunning('move','moving','Cutting '+vm.name+' over to Hyper-V.');}});
     });
     row.appendChild(copy);row.appendChild(cut);section.appendChild(row);
-    section.appendChild(vmMoveProgressBox(vm));
+    section.appendChild(vmMoveProgressBox(vm));section.appendChild(vmPrepareLiveSlot(vm));
     vmFixupStatus(section,vm.name);
     section.appendChild(rbSlot(vm.name));section.appendChild(vmLogButton(vm.name));
     var xfer=el('div','vm-transfers hidden');xfer.id='vmMoveTransfers';xfer.setAttribute('data-prefix','move-'+vm.id+'|');section.appendChild(xfer);
@@ -8275,7 +8275,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         paragraphs:['In this order:'],list:['read the Hyper-V host again (a VM named '+vm.name+' there, or the node being down, stops here with nothing shut down)','shut the guest down (never a hard power-off)','copy the last changes and verify every disk','create the Hyper-V VM '+vm.name+' on '+(vmHvrForm.node||info.computer)+(ha?', make it highly available in '+info.cluster:'')+(after.start()?' and start it':' (left off)')].concat(after.steps()),
         after:function(){sent();vmMarkRunning('hvmove','moving','Cutting '+vm.name+' over to Hyper-V.');}});});
     row.appendChild(copy);row.appendChild(cut);s4.appendChild(row);
-    s4.appendChild(vmMoveProgressBox(vm));
+    s4.appendChild(vmMoveProgressBox(vm));s4.appendChild(vmPrepareLiveSlot(vm));
     vmFixupStatus(s4,vm.name);
     s4.appendChild(rbSlot(vm.name));s4.appendChild(vmLogButton(vm.name));
     var xfer=el('div','vm-transfers hidden');xfer.id='vmMoveTransfers';xfer.setAttribute('data-prefix','move-'+vm.id+'|');s4.appendChild(xfer);
@@ -8394,7 +8394,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     });
     copy.disabled=copy.disabled||!receiver||!(v.canPrepare||hv);cut.disabled=cut.disabled||!receiver||!(v.canPrepare||hv);
     row.appendChild(copy);row.appendChild(cut);mv.appendChild(row);
-    mv.appendChild(vmMoveProgressBox(vm));
+    mv.appendChild(vmMoveProgressBox(vm));mv.appendChild(vmPrepareLiveSlot(vm));
     mv.appendChild(rbSlot(vm.name));mv.appendChild(vmLogButton(vm.name));
     var xfer=el('div','vm-transfers hidden');xfer.id='vmMoveTransfers';xfer.setAttribute('data-prefix','move-'+vm.id+'|');mv.appendChild(xfer);
     box.appendChild(section);renderVmMoveTransfers(v);
@@ -8424,6 +8424,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(vm.encrypted&&!diskLocked){section.appendChild(el('div','migrate-help','Only this VM\'s own files are encrypted (for its virtual TPM); its disks are plain and copy as they are, so it does not need decrypting. Save the BitLocker keys and suspend BitLocker before the cutover instead (Prepare and fix up).'));}
     steps.forEach(function(step){var label=el('label','vm-check'),input=document.createElement('input');input.type='checkbox';input.checked=step.on;input.setAttribute('data-vm-prepare',step.key);boxes[step.key]=input;label.appendChild(input);label.appendChild(el('span','',step.label));section.appendChild(label);});
     var button=el('button','secondary-button','Prepare VM\u2026');button.type='button';button.id='vmPrepareButton';button.disabled=vmLocked();
+    var slot=vmPrepareLiveSlot(vm);
     button.addEventListener('click',function(){
       var chosen={},names=[];steps.forEach(function(step){chosen[step.key]=boxes[step.key].checked;if(chosen[step.key]){names.push(step.label);}});
       if(!names.length){vmSetStatus('vmwareMessage','Choose at least one step.',true);return;}
@@ -8434,7 +8435,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       openMigrateDialog({title:'Prepare '+vm.name,understand:'I understand '+vm.name+' is changed in vSphere now',path:'/api/vmware/prepare',field:'confirm',body:{vmId:vm.id,steps:chosen},expected:vm.name,label:"Type the VM's name to confirm",button:'Prepare VM',alert:alert,paragraphs:paragraphs,list:names,
         after:function(){vmMarkRunning('prepare','preparing','Preparing '+vm.name+'.');}});
     });
-    section.appendChild(button);box.appendChild(section);
+    section.appendChild(button);section.appendChild(slot);box.appendChild(section);
   }
   function selectVmRow(row,focus){if(!row||!row.getAttribute('data-vm-id')){return;}vmOpenDrawer({kind:'vm',id:row.getAttribute('data-vm-id')},{focus:!!focus});}
   function setVmFilter(filter){vmFilter=filter;Array.prototype.forEach.call(document.querySelectorAll('[data-vmfilter]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vmfilter')===filter?'true':'false');});renderVmTable();}
@@ -8832,15 +8833,46 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     box.appendChild(panel);
   }
   var vmBatchStateLabels={waiting:'Waiting',running:'Running',done:'Done',failed:'Failed',stopped:'Not started'};
+  // Live progress of one running Prepare on VMware item: what it does now,
+  // a bar with vSphere's own percentage of the running task (deleting
+  // snapshots, consolidating, removing the TPM, decrypting; a moving bar
+  // until vSphere's first figure) and the task's name. The rows are always
+  // there while it runs, so nothing moves as the figures arrive.
+  function vmPrepareLive(item){
+    var box=el('div','vm-task-live');box.setAttribute('data-prepare-live',item.id||'');
+    box.appendChild(el('div','vm-note',item.step||'Starting.'));
+    var known=item.percent>=0,b=el('div','vm-bulk-bar'+(known?'':' waiting')),f=el('span','');f.style.width=(known?item.percent:0)+'%';b.appendChild(f);
+    b.setAttribute('role','progressbar');b.setAttribute('aria-valuemin','0');b.setAttribute('aria-valuemax','100');if(known){b.setAttribute('aria-valuenow',String(item.percent));}
+    var text=known?(item.task||'Working')+': '+item.percent+'% (as vSphere reports it)':'Waiting for vSphere to report how far it is.';
+    b.title=text;box.appendChild(b);box.appendChild(el('div','vm-note',text));return box;
+  }
+  // Elapsed time that counts up every second without a redraw: a span with
+  // data-elapsed-since (an ISO time) shows how long ago that was.
+  // Seconds stay visible under an hour, so the count visibly moves.
+  function vmElapsedText(since){var sec=Math.max(1,Math.round((Date.now()-new Date(since).getTime())/1000));if(sec<60){return sec+' s';}if(sec<3600){return Math.floor(sec/60)+' min '+(sec%60)+' s';}return mpDuration(sec);}
+  function vmElapsedSpan(since){var sp=el('span','vm-note',vmElapsedText(since));sp.setAttribute('data-elapsed-since',since);return sp;}
+  // A VM's page shows its running Prepare live in each slot (the Prepare
+  // section and beside the Move progress, where Consolidate disks runs).
+  function vmPrepareLiveSlot(vm){var b=el('div','vm-prepare-slot');b.setAttribute('data-prepare-live-for',vm.id);vmFillPrepareSlot(b,vmwareState()||{});return b;}
+  function vmFillPrepareSlot(b,v){
+    b.textContent='';var id=b.getAttribute('data-prepare-live-for'),item=vmArr(v&&v.prepareBatch).filter(function(i){return i.id===id&&i.state==='running';})[0];if(!item){return;}
+    var head=el('div','nw-batch-head');head.appendChild(el('strong','','Preparing on VMware'));head.appendChild(el('span','nw-batch-state','Running'));if(item.startedAt){head.appendChild(vmElapsedSpan(item.startedAt));}
+    b.appendChild(head);b.appendChild(vmPrepareLive(item));
+  }
+  function vmFillPrepareSlots(v){var n=document.querySelectorAll('[data-prepare-live-for]');for(var i=0;i<n.length;i++){vmFillPrepareSlot(n[i],v);}}
+  setInterval(function(){var n=document.querySelectorAll('[data-elapsed-since]');for(var i=0;i<n.length;i++){var t=n[i].getAttribute('data-elapsed-since');if(new Date(t).getTime()){n[i].textContent=vmElapsedText(t);}}},1000);
   function renderVmBulkBatch(v){
     var box=byId('vmListBatch');box.textContent='';var list=vmArr(v&&v.prepareBatch);if(!list.length||!vmInventory){return;}
     var done=list.filter(function(i){return i.state==='done';}).length,failed=list.filter(function(i){return i.state==='failed';}).length;
     var panel=el('div','vm-bulk-panel');panel.id='vmBulkBatch';panel.appendChild(el('strong','','Prepare on VMware: '+done+' of '+list.length+' done'+(failed?', '+failed+' failed':'')));
-    var bar=el('div','vm-bulk-bar');var fill=el('span','');fill.style.width=Math.round((done+failed)*100/list.length)+'%';bar.appendChild(fill);panel.appendChild(bar);
+    var whole=0;list.forEach(function(i){whole+=i.state==='running'?(i.percent>0?i.percent/100:0):(i.state==='waiting'?0:1);});
+    var bar=el('div','vm-bulk-bar');var fill=el('span','');fill.style.width=Math.round(whole*100/list.length)+'%';bar.appendChild(fill);panel.appendChild(bar);
     var ul=el('ul','vm-findings');
     list.forEach(function(item){var cls={done:'good',failed:'warning'}[item.state]||'';var text=item.vm+': '+(vmBatchStateLabels[item.state]||item.state);
       if(item.state==='done'||item.state==='failed'){var bits=vmArr(item.done).concat(vmArr(item.skipped));if(bits.length){text+='. '+bits.join(' ');}}
-      if(item.error){text+='. '+item.error;}var li=el('li',cls,text);li.setAttribute('data-batch-vm',item.id);ul.appendChild(li);});
+      if(item.error){text+='. '+item.error;}var li=el('li',cls,text);li.setAttribute('data-batch-vm',item.id);
+      if(item.state==='running'){if(item.startedAt){li.appendChild(document.createTextNode(' '));li.appendChild(vmElapsedSpan(item.startedAt));}li.appendChild(vmPrepareLive(item));}
+      ul.appendChild(li);});
     panel.appendChild(ul);box.appendChild(panel);
   }
   function vmBulkToPlans(ids){
@@ -11206,12 +11238,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var li=el('li','nw-batch-item '+item.state);li.setAttribute('data-batch-vm',item.id);
       var head=el('div','nw-batch-head');head.appendChild(el('strong','',item.vm));head.appendChild(el('span','nw-batch-state',vmBatchStateLabels[item.state]||item.state));
       var start=item.startedAt?new Date(item.startedAt).getTime():0,end=item.endedAt?new Date(item.endedAt).getTime():Date.now();
-      if(start&&end>=start){head.appendChild(el('span','vm-note',mpDuration(Math.max(1,Math.round((end-start)/1000)))));}
+      if(item.state==='running'&&start){head.appendChild(vmElapsedSpan(item.startedAt));}
+      else if(start&&end>=start){head.appendChild(el('span','vm-note',mpDuration(Math.max(1,Math.round((end-start)/1000)))));}
       li.appendChild(head);
-      if(item.state==='running'){
-        if(item.step){li.appendChild(el('div','vm-note',item.step));}
-        if(item.percent>=0){var b=el('div','vm-bulk-bar'),f=el('span','');f.style.width=item.percent+'%';b.appendChild(f);b.title=item.percent+'% decrypted';li.appendChild(b);li.appendChild(el('div','vm-note',item.percent+'% decrypted'));}
-      }
+      if(item.state==='running'){li.appendChild(vmPrepareLive(item));}
       var bits=vmArr(item.done).concat(vmArr(item.skipped));if(bits.length&&(item.state==='done'||item.state==='failed')){li.appendChild(el('div','vm-note',bits.join(' ')));}
       if(item.error){li.appendChild(el('div','nw-batch-error',item.error));}
       ul.appendChild(li);
@@ -11702,6 +11732,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(ph==='shutdown'){text='Cutting over: shutting the guest down';pct=0;busy=true;}
     else if(ph==='verify'){pct=l.verifyPercent||0;text='Cutting over: verifying the copy '+pct+'%';bits.push('Reading the new disks back to check every block');}
     else if(ph==='create'){text='Cutting over: creating the new VM';pct=100;busy=true;bits.push('Final copy verified');}
+    else if(ph==='snapshot'||ph==='cleanup'){var sp=typeof l.stagePercent==='number'?l.stagePercent:-1;busy=sp<0;pct=sp<0?0:sp;
+      text=(l.cutover?'Cutting over: ':'')+(ph==='snapshot'?'taking the replication snapshot':'removing the replication snapshot')+(sp<0?'':' '+sp+'%');
+      bits.push(sp<0?'Waiting for vSphere to report how far it is':'As vSphere reports it');if(ph==='cleanup'){bits.push('vSphere merges what changed during the copy into the disks');}}
     else{text=(l.cutover?'Cutting over: final copy':(seeded?'Syncing':'Seeding'))+' '+pct+'%';bits.push(formatBytesShort(l.bytesRead)+' read');if(l.bytesPerSecond){bits.push(formatBytesShort(l.bytesPerSecond)+'/s');}if(l.secondsLeft){bits.push(mpDuration(l.secondsLeft)+' left');}}
     if(ph!=='copy'&&elapsed){bits.push(elapsed);}
     return {text:text,pct:pct,busy:busy,bits:bits};}

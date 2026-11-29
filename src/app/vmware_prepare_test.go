@@ -91,9 +91,20 @@ func TestPrepareVSphereVMAgainstSimulator(t *testing.T) {
 		t.Fatalf("TPM removal on a running VM must be refused: %v", err)
 	}
 	vmPrepareShutdownTimeout = time.Minute
-	result, err := prepareVSphereVM(ctx, options, vm.Reference().Value, name, vmPrepareSteps{Snapshots: true, Shutdown: true, RemoveTPM: true, Decrypt: true}, folder, nil)
+	tasks := map[string]bool{}
+	result, err := prepareVSphereVMWith(ctx, options, vm.Reference().Value, name, vmPrepareSteps{Snapshots: true, Shutdown: true, RemoveTPM: true, Decrypt: true}, folder, nil, func(task string, percent int) {
+		if percent < 0 || percent > 100 {
+			t.Errorf("%s: percent out of range: %d", task, percent)
+		}
+		tasks[task] = true
+	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Deleting snapshots and removing the virtual TPM report live progress
+	// (owner 2026-11-29: snapshot removal showed only "Running 1 s").
+	if !tasks[vmPrepareTaskSnapshots] || !tasks[vmPrepareTaskTPM] || len(tasks) != 2 {
+		t.Fatalf("live progress should name each long task: %v", tasks)
 	}
 	if result.Snapshots != 0 || result.VTPM || result.Encrypted || result.PowerState != "poweredOff" {
 		t.Fatalf("%+v", result)
@@ -104,5 +115,17 @@ func TestPrepareVSphereVMAgainstSimulator(t *testing.T) {
 	record, err := os.ReadFile(result.RecordPath)
 	if err != nil || !strings.Contains(string(record), `"vtpm": true`) || !strings.Contains(string(record), `"snapshots": 1`) {
 		t.Fatalf("the settings before the change were not saved: %s %v", record, err)
+	}
+}
+
+func TestPrepareItemProgressStartsAgainForEachStep(t *testing.T) {
+	item := vmPrepareBatchItem{Percent: -1}
+	vmPrepareItemPercent(&item, vmPrepareTaskSnapshots, 60)
+	if item.Task != vmPrepareTaskSnapshots || item.Percent != 60 {
+		t.Fatalf("%+v", item)
+	}
+	vmPrepareItemStep(&item, "Shutting down APP01 through VMware Tools.")
+	if item.Task != "" || item.Percent != -1 || item.Step == "" {
+		t.Fatalf("a new step must not keep the last task's percentage: %+v", item)
 	}
 }
