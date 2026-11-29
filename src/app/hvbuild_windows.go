@@ -172,6 +172,7 @@ type hvBuildRuntime struct {
 	existing      *hvBuildExistingRead
 	results       map[string]*hvBuildStepResult
 	saved         []string
+	savedPlans    []hvBuildSavedPlan
 	message       string
 	failed        bool
 	folder        string
@@ -190,6 +191,7 @@ type hvBuildStateResponse struct {
 	User     string                        `json:"user"`
 	HasKey   bool                          `json:"hasCloudKey"`
 	Saved    []string                      `json:"saved"`
+	Plans    []hvBuildSavedPlan            `json:"savedPlans"`
 	Message  string                        `json:"message"`
 	Failed   bool                          `json:"failed"`
 	Folder   string                        `json:"folder"`
@@ -206,9 +208,9 @@ func (a *application) hvBuildRoot() string {
 func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	r := &a.hvBuild
 	if r.saved == nil {
-		r.saved = a.hvBuildSavedNames()
+		a.hvBuildRefreshSavedLocked()
 	}
-	response := &hvBuildStateResponse{Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
+	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
 	response.Here, _ = os.Hostname()
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
@@ -233,6 +235,75 @@ func (a *application) hvBuildSavedNames() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// hvBuildSavedPlans reads each saved plan's name, kind and save time for
+// the Saved plans picker.
+func (a *application) hvBuildSavedPlans() []hvBuildSavedPlan {
+	plans := []hvBuildSavedPlan{}
+	for _, file := range a.hvBuildSavedNames() {
+		path := filepath.Join(a.hvBuildRoot(), file+".json")
+		var savedAt time.Time
+		if info, err := os.Stat(path); err == nil {
+			savedAt = info.ModTime()
+		}
+		var plan hvBuildPlan
+		data, err := os.ReadFile(path)
+		if err != nil || json.Unmarshal(data, &plan) != nil {
+			plans = append(plans, hvBuildSavedPlan{File: file, Name: file, SavedAt: savedAt, Problem: "This file could not be read as a plan."})
+			continue
+		}
+		plans = append(plans, hvBuildSavedPlanFor(file, plan, savedAt))
+	}
+	return plans
+}
+
+// Caller holds a.mu.
+func (a *application) hvBuildRefreshSavedLocked() {
+	a.hvBuild.saved = a.hvBuildSavedNames()
+	a.hvBuild.savedPlans = a.hvBuildSavedPlans()
+}
+
+// handleHVBuildDelete removes one saved plan from the list. The file is
+// moved to HyperV-Build\Deleted, never erased, and nothing on any host
+// changes: a plan is only the saved choices.
+func (a *application) handleHVBuildDelete(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Name    string `json:"name"`
+		Confirm string `json:"confirm"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.vmwareBusyLocked() {
+		hvBuildFail(response, http.StatusConflict, a.vmwareBusyTextLocked()+" Wait for it to finish first.")
+		return
+	}
+	openPlan := ""
+	if a.hvBuild.plan != nil {
+		openPlan = safeName(a.hvBuild.plan.Name)
+	}
+	file := strings.TrimSpace(input.Name)
+	if refusal := hvBuildDeleteRefusal(file, input.Confirm, a.hvBuildSavedNames(), openPlan); refusal != "" {
+		hvBuildFail(response, http.StatusBadRequest, refusal)
+		return
+	}
+	kept := filepath.Join(a.hvBuildRoot(), "Deleted")
+	if err := os.MkdirAll(kept, 0700); err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The plan could not be deleted: "+err.Error())
+		return
+	}
+	target := filepath.Join(kept, file+"-"+time.Now().Format("20060102-150405")+".json")
+	if err := os.Rename(filepath.Join(a.hvBuildRoot(), file+".json"), target); err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The plan could not be deleted: "+err.Error())
+		return
+	}
+	a.hvBuildRefreshSavedLocked()
+	a.hvBuild.message, a.hvBuild.failed = "Deleted the saved plan "+file+". Nothing on any host changed.", false
+	a.hvBuild.serial++
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (a *application) hvBuildPlanPath(name string) string {
@@ -269,6 +340,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildSave(response, request)
 	case "open":
 		a.handleHVBuildOpen(response, request)
+	case "delete":
+		a.handleHVBuildDelete(response, request)
 	case "account":
 		a.handleHVBuildAccount(response, request)
 	case "read":
@@ -490,7 +563,7 @@ func (a *application) handleHVBuildSave(response http.ResponseWriter, request *h
 	a.mu.Unlock()
 	saveErr := a.saveHVBuildPlan(plan)
 	a.mu.Lock()
-	a.hvBuild.saved = a.hvBuildSavedNames()
+	a.hvBuildRefreshSavedLocked()
 	a.mu.Unlock()
 	result := map[string]any{"ok": true, "plan": plan, "revision": hvBuildRevision(plan), "steps": hvBuildSteps(plan)}
 	if saveErr != nil {
