@@ -1148,6 +1148,10 @@ function Invoke-AutoFixup {
     if ($plan -and $plan.auto) { foreach ($name in @($want.Keys)) { if ($null -ne $plan.auto.$name) { $want[$name] = [bool]$plan.auto.$name } } }
     $map = @()
     if ($plan -and $plan.adapters) { $map = @($plan.adapters) }
+    # The platform the VM came from: VMware unless the plan names another.
+    $oldPlatform = 'VMware'
+    $ghostPattern = 'vmxnet|VMware|E1000|82574L|PRO/1000'
+    if ($plan -and $plan.auto -and [string]$plan.auto.oldPlatform -eq 'Hyper-V') { $oldPlatform = 'Hyper-V'; $ghostPattern = 'Hyper-V Network Adapter|21140-Based PCI Fast Ethernet' }
     $steps = New-Object System.Collections.ArrayList
     $step = { param($Name, $Status, $Message) [void]$steps.Add([pscustomobject]@{ Step = $Name; Status = $Status; Message = $Message }); Write-GuestLog ($Name + ': ' + $Message) $(if ($Status -eq 'failed') { 'ERROR' } elseif ($Status -eq 'warning') { 'WARN' } else { 'INFO' }) }
     $restart = $false
@@ -1158,10 +1162,10 @@ function Invoke-AutoFixup {
     # addresses are free for the new adapters.
     if ($want.ghosts) {
         try {
-            $old = @(Get-GhostAdapters | Where-Object { $_.Description -match 'vmxnet|VMware|E1000|82574L|PRO/1000' })
+            $old = @(Get-GhostAdapters | Where-Object { $_.Description -match $ghostPattern })
             foreach ($ghost in $old) { [SicmNetDevices]::Remove([string]$ghost.InstanceId) }
-            if ($old.Count) { & $step 'Hidden adapters' 'done' ('Removed ' + $old.Count + ' hidden VMware adapter(s): ' + (@($old | ForEach-Object { $_.Description }) -join ', ') + '.') }
-            else { & $step 'Hidden adapters' 'skipped' 'No hidden VMware adapters were found.' }
+            if ($old.Count) { & $step 'Hidden adapters' 'done' ('Removed ' + $old.Count + ' hidden ' + $oldPlatform + ' adapter(s): ' + (@($old | ForEach-Object { $_.Description }) -join ', ') + '.') }
+            else { & $step 'Hidden adapters' 'skipped' ('No hidden ' + $oldPlatform + ' adapters were found.') }
         } catch { & $step 'Hidden adapters' 'warning' ('The hidden adapters could not be removed: ' + $_.Exception.Message) }
     }
 
@@ -1172,7 +1176,7 @@ function Invoke-AutoFixup {
         if ($capture) { $static = @($capture.State.Adapters | Where-Object { $_.Static }) }
         if (-not $capture) {
             $networkOk = $false
-            & $step 'IP settings' 'failed' 'No recording of the old VM''s network settings was found. Read vCenter again and copy once more, or put the settings back in Prepare and fix up.'
+            & $step 'IP settings' 'failed' $(if ($oldPlatform -eq 'Hyper-V') { 'No recording of the old VM''s network settings was found. Read the old Hyper-V host again while the VM runs and copy once more, or put the settings back in Prepare and fix up.' } else { 'No recording of the old VM''s network settings was found. Read vCenter again and copy once more, or put the settings back in Prepare and fix up.' })
         } elseif ($static.Count -eq 0) {
             & $step 'IP settings' 'skipped' 'Every recorded adapter used DHCP, so the new adapters keep DHCP.'
         } else {
