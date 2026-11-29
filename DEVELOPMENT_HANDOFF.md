@@ -40,6 +40,10 @@
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
 
+## 3.3.8 release preparation — 2026-11-29
+
+Published as soon as ready (owner: "release with the next release, release as soon as possible"). 3.3.8 carries #307: on 3.3.6 EPICHyperspaceLocal's plan row still said the old VM was not powered off, renamed or disconnected after vCenter showed it off and named MIGRATED - DO NOT POWER ON, because those notes were written once at cutover. Each cut-over VMware VM of a plan is now read again from vCenter (`vmReadOldVMs`, read only) while a session to the plan's server is held, the reading replaces the cutover's old-VM notes (`mbVM.OldVM`), and **Disconnect and rename the old VM now** finishes what is still missing with records on the rollback record (rule 83). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.8; notes in `docs/release-notes/3.3.8.md`; the published-upgrade check starts from 3.3.7.
+
 ## 3.3.7 release preparation — 2026-11-29
 
 Published as soon as ready (owner, "publish ASAP always"). 3.3.7 carries #304: on 3.3.6 the Hyper-V console fell back to snapshots on HV-HOST01 because the host ended Go's TLS handshake on port 2179 with "internal error". The console now uses Schannel (`rdpSchannelTLS`) with Go's TLS as the backup, sends the X.224 Connection Request inside TLS after CredSSP (as FreeRDP's vmconnect mode does), and shows the fallback reason (`consoleCaps.Fallback`) in the status line. `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.7; notes in `docs/release-notes/3.3.7.md`; the published-upgrade check starts from 3.3.6.
