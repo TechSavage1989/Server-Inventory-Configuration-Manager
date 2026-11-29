@@ -40,6 +40,10 @@
 - README, feature tour and demo updated for 3.3.3 (#276, rule 81).
 - Not field-tested: a live server move between two real servers; promotion, role transfer, demotion and the address swap on a real domain; the PowerCLI-shadowed Get-VM fix on the owner's Hyper-V host; Hyper-V console key presses and mouse buttons on a real host.
 
+## 3.3.7 release preparation — 2026-11-29
+
+Published as soon as ready (owner, "publish ASAP always"). 3.3.7 carries #304: on 3.3.6 the Hyper-V console fell back to snapshots on HV-HOST01 because the host ended Go's TLS handshake on port 2179 with "internal error". The console now uses Schannel (`rdpSchannelTLS`) with Go's TLS as the backup, sends the X.224 Connection Request inside TLS after CredSSP (as FreeRDP's vmconnect mode does), and shows the fallback reason (`consoleCaps.Fallback`) in the status line. `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.7; notes in `docs/release-notes/3.3.7.md`; the published-upgrade check starts from 3.3.6.
+
 ## 3.3.6 release preparation — 2026-11-28
 
 Published as soon as ready (owner, "publis ASAP always"). 3.3.6 carries #294 (the Hyper-V console streams over the host's console connection on port 2179 at full resolution, CredSSP through Windows SSPI with the host key checked and empty credentials, with the picture console as a fallback) and #295 (the feature tour is captured from the browser demo with `scripts/capture_tour.cjs` and checked in CI; Roll back's steps name the MIGRATED rename; the demo's file share list fixed). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.6; notes in `docs/release-notes/3.3.6.md`; the published-upgrade check starts from 3.3.5.
