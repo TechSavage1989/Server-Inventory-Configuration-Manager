@@ -65,7 +65,7 @@ R['vmware-host']={go:async p=>{await tool(p,'environment');await openTree(p,'esx
 R['vmware-vm']={go:async p=>{await tool(p,'environment');await openTree(p,'APP01');}};
 R['vmware-utilization']={go:async p=>{await tool(p,'environment');await p.locator('#vmObjTab-utilization').click();await sleep(5000);await scrollTo(p,'#vmInv',true);}};
 R['hyperv-utilization']={go:async p=>{await tool(p,'environment');await p.evaluate(()=>{var h=document.querySelector('#vmHvRead'),t=document.querySelector('#vmConnTabs [data-conn-add="hyperv"]');if(h&&!h.offsetParent&&t){t.click();}});await sleep(400);
- await p.fill('#vmHvHost','hv02.example.com');await click(p,'#vmHvRead');await sleep(6500);await p.locator('#vmObjTab-utilization').click();await sleep(11500);await scrollTo(p,'#vmInv',true);}};
+ await p.fill('#vmHvHost','hv02.example.com');await click(p,'#vmHvRead');await sleep(6500);await p.locator('#vmObjTab-utilization').click();await sleep(11500);await scrollTo(p,'#vmConnTabs',true);}};
 R['vmware-readiness']={go:async p=>{await tool(p,'environment');await p.locator('#vmObjTabs').getByText(/^VMs/).first().click();await sleep(900);await scrollTo(p,'#vmCountsTitle',true);}};
 R['vmware-report']={doc:'demo/files/VMware-Readiness-Report.html',screen:'Readiness report (HTML, also Word and PDF)',go:async p=>{}};
 R['new-migration']={go:async p=>{await tool(p,'wizard');await p.locator('[data-nw-source="vms"]').click();await sleep(1000);
