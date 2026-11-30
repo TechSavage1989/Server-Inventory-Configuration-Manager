@@ -294,13 +294,23 @@ func hvRemoteTestScript(hyperV *vmHyperVPlan, folder string, copies, children []
 // hvRemoteEndTestScript removes the test VM by its recorded ID and name and
 // its test disks; with no recorded ID it removes no VM (never by name).
 func hvRemoteEndTestScript(test *mbTest) string {
-	script := ""
-	if test.VMID == "" {
-		script = fmt.Sprintf("Import-Module Hyper-V\nif (Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue) { throw ('A VM named ' + %s + ' exists but this application did not record its ID; remove it in Hyper-V Manager, then end the test again.') }\n", vmPSQuote(test.Name), vmPSQuote(test.Name))
+	return mbEndTestScript(test)
+}
+
+func (t *mbHostTarget) remoteTestScript(ctx context.Context, plan *mbPlan, script string) ([]string, error) {
+	hv, err := t.remoteHV(plan)
+	if err != nil {
+		return nil, err
 	}
-	script += replFailoverEndScript(replFailover{VMID: test.VMID, Name: test.Name, Copies: test.Copies, Children: test.Children}, test.Folder)
-	if test.VMID == "" {
-		script = strings.Replace(script, "$vm = Hyper-V\\Get-VM -Id ''", "$vm = $null", 1)
+	node, err := hvRemoteNodeFor(hv.info, plan.Settings.Node)
+	if err != nil {
+		return nil, err
 	}
-	return script
+	var out struct {
+		Lines []string `json:"lines"`
+	}
+	if err := t.a.runHVRemote(ctx, node, hv.user, hv.password, "Create", script, &out); err != nil {
+		return nil, err
+	}
+	return out.Lines, nil
 }

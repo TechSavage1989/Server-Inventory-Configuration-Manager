@@ -400,6 +400,13 @@ func TestAllServersRowsOfferTheSourceNewAndTestVMConsoles(t *testing.T) {
 	if len(consoles) != 1 || consoles[0].Target.Platform != "hyperv" || consoles[0].Target.Host != "vc1" {
 		t.Fatalf("Hyper-V source console %+v", consoles)
 	}
+	// A test VM whose ID was not recorded (its creation stopped part way)
+	// still gets its console button: the page reads it through the plan.
+	plans[0].VMs[0].Test = &mbTest{Name: "APP01-TEST", Error: "the test VM was not made"}
+	consoles = asConsolesFor(asRow{Kind: asKindPlan, Plan: "p1", VM: "vm-1", State: asTesting}, asInput{Inventory: inventory, Plans: plans})
+	if len(consoles) != 3 || consoles[2].FindPlan != "p1" || consoles[2].FindVM != "vm-1" || consoles[2].Target.Host != "node2" || consoles[2].Error == "" {
+		t.Fatalf("test VM without an ID %+v", consoles)
+	}
 }
 
 // A seeded VM whose round is running shows Syncing with its progress,

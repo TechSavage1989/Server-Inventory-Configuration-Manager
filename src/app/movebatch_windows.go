@@ -332,15 +332,7 @@ func (t *mbHostTarget) EndTest(ctx context.Context, plan *mbPlan, vm *mbVM, log 
 		return t.remoteEndTest(ctx, plan, vm, log)
 	}
 	test := vm.Test
-	script := ""
-	if test.VMID == "" {
-		// The VM's ID is unknown: never remove a VM by name.
-		script = fmt.Sprintf("Import-Module Hyper-V\nif (Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue) { throw ('A VM named ' + %s + ' exists but this application did not record its ID; remove it in Hyper-V Manager, then end the test again.') }\n", vmPSQuote(test.Name), vmPSQuote(test.Name))
-	}
-	script += replFailoverEndScript(replFailover{VMID: test.VMID, Name: test.Name, Copies: test.Copies, Children: test.Children}, test.Folder)
-	if test.VMID == "" {
-		script = strings.Replace(script, "$vm = Hyper-V\\Get-VM -Id ''", "$vm = $null", 1)
-	}
+	script := mbEndTestScript(test)
 	log("Removing the test VM " + test.Name + " and its test disks.")
 	if _, err := vmRunPowerShell(script); err != nil {
 		return errors.New("the test VM was not removed: " + err.Error())
@@ -537,6 +529,36 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 	case "checkOldVM":
 		go a.recheckOldVMs(true)
+	case "findTest":
+		// Look for a test VM whose ID was not recorded (read only), so its
+		// console opens and End test removes it by ID.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		var found, state string
+		found, state, err = runner.FindTest(ctx, input.ID, input.VMIDs[0])
+		cancel()
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "vmId": found, "state": state})
+			return
+		}
+	case "startTestVM":
+		// Start the plan's own test VM when its creation stopped before
+		// Start-VM; checked by ID and name.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		var state string
+		state, err = runner.StartTestVM(ctx, input.ID, input.VMIDs[0])
+		cancel()
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "state": state})
+			return
+		}
 	case "test", "endTest":
 		if len(input.VMIDs) != 1 {
 			fail(http.StatusBadRequest, "Choose one VM.")
@@ -591,4 +613,41 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		return
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+}
+
+// FindTest reads the test VM on this host or the plan's node (read only,
+// mbFindTestScript).
+func (t *mbHostTarget) FindTest(ctx context.Context, plan *mbPlan, vm *mbVM) (string, string, error) {
+	if vm.Test == nil || vm.Test.Name == "" || (vm.Test.VMID == "" && len(vm.Test.Children) == 0) {
+		return "", "", nil
+	}
+	lines, err := t.testScript(ctx, plan, mbFindTestScript(vm.Test, mbTestRoot(plan, vm.Test)))
+	if err != nil {
+		return "", "", err
+	}
+	id, state := mbFoundTest(lines)
+	return id, state, nil
+}
+
+// StartTestVM starts the recorded test VM when it is off.
+func (t *mbHostTarget) StartTestVM(ctx context.Context, plan *mbPlan, vm *mbVM) (string, error) {
+	lines, err := t.testScript(ctx, plan, mbStartTestScript(vm.Test))
+	if err != nil {
+		return "", err
+	}
+	_, state := mbFoundTest(lines)
+	return state, nil
+}
+
+// testScript runs a test script on this host, or on the plan's node through
+// the remote connection.
+func (t *mbHostTarget) testScript(ctx context.Context, plan *mbPlan, script string) ([]string, error) {
+	if mbRemote(plan) {
+		return t.remoteTestScript(ctx, plan, script)
+	}
+	out, err := vmRunPowerShell(script)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(out, "\n"), nil
 }

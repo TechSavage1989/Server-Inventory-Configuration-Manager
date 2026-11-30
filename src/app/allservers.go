@@ -1088,6 +1088,11 @@ func asFailoverRequest(row asRow, job replJobView, copies []replCopyInfo, testSw
 type asConsole struct {
 	Label  string        `json:"label"`
 	Target consoleTarget `json:"target"`
+	// FindPlan and FindVM mark a plan's test VM: the page reads it through
+	// the plan first (its ID may not be recorded yet, or it may be off).
+	FindPlan string `json:"findPlan,omitempty"`
+	FindVM   string `json:"findVm,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // asConsolesFor lists the consoles of a row: the source VM from the open
@@ -1123,8 +1128,9 @@ func asConsolesFor(row asRow, in asInput) []asConsole {
 				if vm.HyperVID != "" {
 					list = append(list, asConsole{Label: "New VM", Target: consoleTarget{Platform: "hyperv", ID: vm.HyperVID, Name: vm.Name, Host: host}})
 				}
-				if vm.Test != nil && vm.Test.VMID != "" {
-					list = append(list, asConsole{Label: "Test VM", Target: consoleTarget{Platform: "hyperv", ID: vm.Test.VMID, Name: vm.Test.Name, Host: host}})
+				if vm.Test != nil {
+					list = append(list, asConsole{Label: "Test VM", Target: consoleTarget{Platform: "hyperv", ID: vm.Test.VMID, Name: vm.Test.Name, Host: host},
+						FindPlan: plan.ID, FindVM: vm.ID, Error: vm.Test.Error})
 				}
 			}
 		}

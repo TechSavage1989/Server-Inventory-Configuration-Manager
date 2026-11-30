@@ -5527,7 +5527,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // o.text (a string or paragraphs) and o.button say what will happen.
   var cfmPending=null;
   function cfmAsk(o,fn){
-    if(cfmStyle()!=='prompt'){fn();return;}
+    if(cfmStyle()!=='prompt'&&!o.force){fn();return;}
     cfmPending=fn;byId('cfmDialogTitle').textContent=o.title||'Are you sure?';
     var box=byId('cfmDialogText');box.textContent='';(typeof o.text==='string'?[o.text]:(o.text||[])).forEach(function(p){if(p){box.appendChild(el('p','',p));}});
     // names: every server or VM the action changes, so nothing hidden by a
@@ -10726,7 +10726,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     tr.appendChild(el('td','',rpTime(r.nextSync)?mpTime(r.nextSync):''));
     var wv=el('td');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
     var op=el('td'),b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);op.appendChild(b);
-    if(vmArr(r.consoles).length){var cbs=el('div','console-buttons');vmArr(r.consoles).forEach(function(c){cbs.appendChild(consoleButton(c.target,c.label+' console'));});op.appendChild(cbs);}
+    if(vmArr(r.consoles).length){var cbs=el('div','console-buttons');vmArr(r.consoles).forEach(function(c){cbs.appendChild(c.findPlan?testConsoleButton(c.findPlan,c.findVm,{name:c.target.name,error:c.error||''},c.target.host):consoleButton(c.target,c.label+' console'));});op.appendChild(cbs);}
     if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});op.appendChild(rt);}
     if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){op.appendChild(vmLogButton(r.name));}
     tr.appendChild(op);
@@ -12588,7 +12588,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else{td.appendChild(el('span','mp-chip '+({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||''),label));}
     if(!v.live&&(v.held||v.waiting)){var hd=el('div','mp-held',v.held||v.waiting);td.appendChild(hd);if(v.held){var po=el('button','link-button','Production protection settings');po.type='button';po.setAttribute('data-pg-open','1');hd.appendChild(document.createTextNode(' '));hd.appendChild(po);}}
     if(v.method==='offline'&&v.state!=='done'){var on=el('div','vm-note','Copied at its cutover, while shut down: vSphere cannot read it while it runs, so it is off for its whole copy. ');if(v.state!=='cutting'){var lv=el('button','link-button','Copy it while it runs instead');lv.type='button';lv.setAttribute('data-mp-live',v.id);lv.title='Needs VDDK for a VM with a virtual TPM';on.appendChild(lv);}td.appendChild(on);}
-    if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (not finished: end the test to clean up)')+'. Syncs wait until the test ends.'));}
+    if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}
     if(v.error){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;
       var help=errorHelp(v.error,{fixes:fx});if(help){td.appendChild(help);}
@@ -12613,7 +12613,36 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var src=vmInventory&&vmArr(vmInventory.vms).filter(function(x){return x.id===v.id;})[0];
     if(src&&v.state!=='done'&&!consoleVmWhy(src)){box.appendChild(consoleButton(consoleTargetOf(src),'Source console'));}
     if(v.hyperVId){box.appendChild(consoleButton({platform:'hyperv',id:v.hyperVId,name:v.name,host:host},'New VM console'));}
-    if(v.test&&v.test.vmId){box.appendChild(consoleButton({platform:'hyperv',id:v.test.vmId,name:v.test.name,host:host},'Test VM console'));}
+    if(v.test){box.appendChild(testConsoleButton(owner&&owner.id,v.id,v.test,host));}
+  }
+  // testConsoleButton opens a plan's test VM on the node the plan uses. It
+  // reads the VM first (findTest, read only): a test whose ID was not
+  // recorded is looked for, and a test VM that is off (its creation stopped
+  // before it started) is offered Start before its console opens.
+  function testConsoleButton(planId,vmId,test,host){
+    var b=el('button','secondary-button console-button','Test VM console');b.type='button';
+    b.title='Open the console of the test VM '+test.name+' on '+(host||'this host')+' in this application.';
+    b.addEventListener('click',function(e){
+      e.stopPropagation();if(b.disabled){return;}b.disabled=true;var was=b.textContent;b.textContent='Reading the test VM…';
+      var done=function(){b.disabled=false;b.textContent=was;};
+      var open=function(id){openConsole({platform:'hyperv',id:id,name:test.name,host:host});};
+      request('POST','/api/plans',{action:'findTest',id:planId,vmIds:[vmId]},function(err,data){
+        done();
+        if(err){notice('The test VM '+test.name+' could not be read on '+(host||'this host')+': '+err,true);return;}
+        var id=data&&data.vmId,state=String(data&&data.state||'');
+        if(!id){notice('No test VM '+test.name+' made by this test was found on '+(host||'this host')+(test.error?' (making it stopped: '+test.error+')':'')+'. End test removes its test disks, then Test makes it again.',true);return;}
+        if(typeof mpLoad==='function'){mpLoad();}
+        if(state&&state.toLowerCase()!=='running'){
+          cfmAsk({title:'Start the test VM '+test.name,text:['The test VM '+test.name+' on '+(host||'this host')+' is '+state+': making it stopped before it was started. Start it now and open its console? Its network stays as the test made it, '+'disconnected unless the plan has a test switch.'],button:'Start and open console',force:true},function(){
+            b.disabled=true;b.textContent='Starting the test VM…';
+            request('POST','/api/plans',{action:'startTestVM',id:planId,vmIds:[vmId]},function(err2){done();if(err2){notice(err2,true);return;}open(id);if(typeof mpLoad==='function'){mpLoad();}});
+          });
+          return;
+        }
+        open(id);
+      });
+    });
+    return b;
   }
   function mpMatches(v,f){if(!f||f==='total'){return true;}if(f==='scheduled'){return !!mpTime(v.cutoverAt)&&v.state!=='done';}if(f==='copying'){return v.state==='copying'||v.state==='cutting';}return v.state===f;}
   function renderMpDetail(p){
