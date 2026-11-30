@@ -1,6 +1,6 @@
 package main
 
-// Dry run (AGENTS.md rule 110): before New migration starts a plan, it
+// Dry run (AGENTS.md rule 122): before New migration starts a plan, it
 // estimates how long the first copies, the syncs and each cutover take,
 // how much data crosses the network, and whether the copy folder and the
 // source datastores have the room, without reading or moving any data. It

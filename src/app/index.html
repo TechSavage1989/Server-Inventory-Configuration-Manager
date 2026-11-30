@@ -12234,7 +12234,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function nwCx(){if(!nw.cx){nw.cx=cxNew();}return nw.cx;}
   function nwDryBody(){var o=nw.opts,methods={};nwOfflineVMs().forEach(function(vm){methods[vm.id]='offline';});var hvr=nwRemote()?nwHvr():null;
     return {server:vmInventory&&vmInventory.server||'',vmIds:nwPickedVMs().map(function(vm){return vm.id;}),methods:methods,syncMinutes:o.syncMinutes,concurrency:o.concurrency,throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd},copyRoot:trimText(nw.copyRoot),remoteHost:hvr?hvr.host:'',node:nw.node||'',fixUp:!!(o.fixUp&&o.startVms)};}
-  // Cutover actions (AGENTS.md rule 109): per VM a new address, gateway and
+  // Cutover actions (AGENTS.md rule 119): per VM a new address, gateway and
   // DNS servers, services to restart and one command in the guest after the
   // fix-up; for the plan the DNS records that move with a new address and
   // scripts before and after each cutover. The editor is shared by New
@@ -12371,7 +12371,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     });
   }
   function cxRunPost(vm,done){request('POST','/api/cutover',{action:'runPost',vm:vm},function(err){if(err){notice(err,true);}if(done){done();}});}
-  // Dry run (AGENTS.md rule 110): estimates time, bandwidth and space for the
+  // Dry run (AGENTS.md rule 122): estimates time, bandwidth and space for the
   // chosen VMs from measured rounds where there are any. Moves nothing.
   function drPanel(box,o){
     var d=o.state,wrap=el('div','dr-panel');wrap.id=o.id;
@@ -13493,7 +13493,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     });
     if(!rows.childNodes.length){var tr=el('tr'),td=el('td','vm-note','No VMs in this view.');td.colSpan=7;tr.appendChild(td);rows.appendChild(tr);}
   }
-  // The plan's cutover actions (rule 109): drawn again only for another plan
+  // The plan's cutover actions (rule 119): drawn again only for another plan
   // or when its saved actions change, so typing is never lost to a poll.
   var mpCx={id:'',sig:'',c:null};
   function mpCxVMs(p){return vmArr(p.vms).filter(function(v){return v.state!=='done';}).map(function(v){return mpInvVM(v.id)||{id:v.id,name:v.name,nics:[]};});}

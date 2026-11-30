@@ -4,7 +4,7 @@ param(
 )
 
 # Moves DNS records at a migration plan's cutover (cutover_actions.go,
-# AGENTS.md rule 109). It reaches one Windows DNS server through
+# AGENTS.md rule 119). It reaches one Windows DNS server through
 # Invoke-Command -ComputerName (WinRM) with the Windows account running this
 # application, and only uses the DnsServer module there:
 #   Read   reads the A records of each name and the PTR records of each old

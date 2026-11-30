@@ -45,7 +45,7 @@ function planView(p){
   return o;});
  return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
 }
-// Cutover actions (rule 109): each cut-over VM of a plan with actions shows
+// Cutover actions (rule 119): each cut-over VM of a plan with actions shows
 // them done; the demo's DNS server answers with the A and PTR changes.
 function cutoverList(){var out=[];PLANS.forEach(function(p){var a=p.settings.cutoverActions;if(!a){return;}p.vms.forEach(function(v){if(v.state!=='done'){return;}var mine=(a.vms||[]).filter(function(x){return x.vmId===v.id;})[0]||{},steps=[];
   if(a.preScript){steps.push({key:'pre',title:'Before cutover: '+a.preScript.split('\\').pop(),state:'done'});}
@@ -59,7 +59,7 @@ on('/api/cutover',function(q){var d=q.data||{};
  if(d.action==='applyDNS'||d.action==='runPost'){return ok();}
  if(d.action==='previewVM'){return ok({preview:{key:d.vm,vm:d.vm,changes:[],notes:['The DNS server already holds the new records.']}});}
  return bad('Unknown action.');});
-// Dry run (rule 110): an estimate from the fictional inventory, assuming
+// Dry run (rule 122): an estimate from the fictional inventory, assuming
 // 100 MB/s per copy and 3% change a day. Nothing moves.
 on('/api/plans/dryrun',function(q){var d=q.data||{},rate=104857600,conc=Math.max(1,d.concurrency||2),vms=[],lanes=[],seed=0,day=0,longest=0,need=0;for(var i=0;i<conc;i++){lanes.push(0);}
  (d.vmIds||[]).forEach(function(id){var m=invVM(id);if(!m.name){return;}var used=m.usedBytes||GB(40),off=(d.methods||{})[id]==='offline',secs=Math.round(used/rate),change=Math.round(used*0.03),cut=off?secs+480:Math.round(change*(d.syncMinutes||60)/1440/rate)+Math.round(used/(300*1048576))+480;
