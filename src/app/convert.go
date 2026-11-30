@@ -150,7 +150,7 @@ const (
 	ofnExplorer              = 0x80000
 	ofnDontAddToRecent       = 0x02000000
 	convertFixupDialogFilter = "VHD and VHDX disks (*.vhdx;*.vhd)\x00*.vhdx;*.vhd\x00\x00"
-	convertDialogFilter      = "Virtual disks (*.vmdk;*.vhd;*.vhdx;*.avhd;*.avhdx;*.qcow2;*.img;*.raw)\x00*.vmdk;*.vhd;*.vhdx;*.avhd;*.avhdx;*.qcow2;*.qcow;*.img;*.raw;*.bin\x00All files (*.*)\x00*.*\x00\x00"
+	convertDialogFilter      = "Virtual disks (*.vmdk;*.vhd;*.vhdx;*.avhd;*.avhdx;*.qcow2;*.vdi;*.img;*.raw)\x00*.vmdk;*.vhd;*.vhdx;*.avhd;*.avhdx;*.qcow2;*.qcow;*.vdi;*.img;*.raw;*.bin\x00All files (*.*)\x00*.*\x00\x00"
 )
 
 func chooseFile(title, filter, initialDir string) (string, bool, error) {
