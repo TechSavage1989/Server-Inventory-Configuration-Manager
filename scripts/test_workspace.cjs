@@ -101,7 +101,7 @@ hvBuildFieldFacts.facts.adapters=hvBuildFieldFacts.facts.adapters.filter(a=>a.na
 hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT',boot:true,system:true,partitions:4,uniqueId:'BOOT0'},{number:5,name:'EXAMPLE Array',sizeBytes:5368709120,style:'RAW',partitions:0,uniqueId:'600A0B80EXAMPLE05',bus:'iSCSI'}];
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
- const serverMoveCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
+ const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
  const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
@@ -420,6 +420,13 @@ async function fixture(browser,old=false){
    if(data.action==='delete'){const i=profiles.findIndex(p=>p.name===data.name);if(i<0){send(404,{ok:false,error:'Those defaults no longer exist.'});return;}profiles.splice(i,1);send(200,{ok:true,profiles});return;}
    send(400,{ok:false,error:'Unknown action.'});return;
   }
+  if(url.pathname==='/api/plans/dryrun'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);cxCalls.push({path:'dryrun',body:data});const G=1073741824;
+   send(200,{ok:true,dryRun:{vms:data.vmIds.map((id,i)=>({id,name:id.replace('vm-','').toUpperCase(),usedBytes:(i+1)*100*G,changePerDay:3*G,changeMeasured:false,seedSeconds:(i+1)*1100,syncBytes:G/16,syncSeconds:12,cutoverSeconds:900,copyNeed:(i+1)*106*G})),rate:104857600,rateMeasured:false,rateFrom:0,limitMbps:0,concurrency:data.concurrency,seedBytes:300*G,seedSeconds:2200,syncBytesPerDay:6*G,syncMbps:0.6,longestCutover:900,copyFolder:data.copyRoot,copyNeed:320*G,copyFree:1024*G,copyOk:true,datastores:[{name:'DS-SSD-01',free:900*G,growth:30*G,reserve:100*G,ok:true}],assumptions:['No earlier copies to measure: 100 MB/s per copy assumed.'],warnings:[]}});return;}
+  if(url.pathname==='/api/cutover'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};cxCalls.push({path:'cutover',body:data});
+   if(data.action==='preview'){send(200,{ok:true,previews:data.vms.map(v=>({key:v.vmId,vm:v.name,fqdn:v.name.toLowerCase()+'.example.com',old:'10.0.20.15',new:v.address.split('/')[0],hash:'h-'+v.vmId,changes:[{op:'add',type:'A',zone:'example.com',name:v.name.toLowerCase(),data:v.address.split('/')[0]},{op:'remove',type:'A',zone:'example.com',name:v.name.toLowerCase(),data:'10.0.20.15'}],notes:[]}))});return;}
+   if(data.action==='previewVM'){send(200,{ok:true,preview:{key:'vm-app01',vm:data.vm,hash:'h-now',changes:[{op:'add',type:'A',zone:'example.com',name:'app01',data:'10.0.30.15'}]}});return;}
+   if(data.action==='applyDNS'){if(data.confirm!==data.vm||data.hash!=='h-now'){send(400,{ok:false,error:'Confirm the DNS changes.'});return;}send(200,{ok:true});return;}
+   send(200,{ok:true});return;}
   if(url.pathname==='/api/plans'){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};planCalls.push({method:req.method,body:data,token:req.headers['x-app-token']});
    if(req.method==='GET'){send(200,Object.assign({ok:true,sweeping:false,blocked:'',hyperVHere:true,testing:false,waves:{},switches:[{name:'Isolated',type:'Private'}]},plans));return;}
@@ -482,7 +489,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {pointCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {cxCalls,pointCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -587,13 +594,58 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
+// crampedControls finds controls with too little room (2026-11-30, owner:
+// the Connect and sync button sat against the Connect as choice above it,
+// and the panel's title ran into its text): controls stacked with less
+// than 6 px between them (4 px inside one table cell), a control less than 4 px from the inside edge of
+// the bordered box that holds it, and a title or bold lead-in that runs
+// into the text after it on the same line with no space.
+function crampedControls(page){return page.evaluate(()=>{
+ const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
+ const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}for(let p=e;p&&p!==root;p=p.parentElement){const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.opacity==='0'){return false;}}return true;};
+ const clip=e=>{const r=e.getBoundingClientRect();let L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T,full:r};};
+ const skip='.toggle,.path-pick,.path-row,.tool-nav,.nw-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
+ const ctl='button,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])';
+ const option=e=>e.matches('label')&&!!e.querySelector('input[type=checkbox],input[type=radio]');
+ // A control, or the label of a tick box or radio (the whole label is the control).
+ const items=[...root.querySelectorAll(ctl+',label')].filter(e=>(e.matches(ctl)?!e.closest('label')||!option(e.closest('label')):option(e)&&!e.querySelector(ctl))&&vis(e)&&!e.closest(skip)&&!e.matches('[data-tsort-button],.link-button')).map(e=>({e,r:clip(e)})).filter(b=>b.r.width>4&&b.r.height>4);
+ // 1. Stacked with less than 6 px between them (a list of tick boxes or radios may sit closer).
+ for(const a of items){for(const b of items){if(a===b||a.e.contains(b.e)||b.e.contains(a.e)){continue;}
+  const ox=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left);if(ox<4){continue;}
+  const gap=b.r.top-a.r.bottom,cell=a.e.closest('td,th');if(gap<-1||gap>=(cell&&cell===b.e.closest('td,th')?4:6)){continue;}
+  if(option(a.e)&&option(b.e)){continue;}
+  if(a.e.closest('td,th')&&a.e.closest('td,th')!==b.e.closest('td,th')){continue;}
+  bad.push(name(b.e)+' is '+Math.max(0,Math.round(gap))+' px below '+name(a.e));
+ }}
+ // 2. Less than 4 px from the inside edge of the bordered box that holds it.
+ const boxed=e=>{const cs=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none')&&cs.borderTopColor!==cs.backgroundColor;};
+ for(const it of items){if(it.e.matches(ctl)&&it.e.closest('label')||it.e.closest('table')){continue;}
+  let box=it.e.parentElement;while(box&&box!==root&&!boxed(box)){box=box.parentElement;}if(!box||box===root||box.matches('td,th,table,fieldset.seg')||box.closest(skip)){continue;}
+  const cs=getComputedStyle(box),q=box.getBoundingClientRect(),r=it.r.full;
+  const inner={left:q.left+parseFloat(cs.borderLeftWidth),right:q.right-parseFloat(cs.borderRightWidth),top:q.top+parseFloat(cs.borderTopWidth),bottom:q.bottom-parseFloat(cs.borderBottomWidth)};
+  const d={left:r.left-inner.left,right:inner.right-r.right,top:r.top-inner.top,bottom:inner.bottom-r.bottom};
+  // Only sides the box draws itself (a box scrolled past or wider than its content does not count).
+  if(box.scrollHeight>box.clientHeight+2){d.top=d.bottom=99;}if(box.scrollWidth>box.clientWidth+2){d.left=d.right=99;}
+  const near=Object.keys(d).filter(k=>d[k]>-1&&d[k]<4);
+  if(near.length){bad.push(name(it.e)+' is '+near.map(k=>Math.max(0,Math.round(d[k]))+' px from the '+k).join(', ')+' edge of '+name(box).replace(/ ".*$/,''));}
+ }
+ // 3. A title or bold lead-in that runs into the text after it.
+ for(const t of root.querySelectorAll('strong,b,h3,h4,h5,[class*="title"]')){
+  if(!vis(t)||t.closest(skip+',button,label,summary,a,th')){continue;}const n=t.nextSibling;if(!n||n.nodeType!==1){continue;}
+  if(!vis(n)||getComputedStyle(n).display.indexOf('inline')<0&&getComputedStyle(t).display.indexOf('inline')<0){continue;}
+  if(/^\s/.test(n.textContent)||/\s$/.test(t.textContent)){continue;}const a=t.getClientRects(),b=n.getClientRects();if(!a.length||!b.length){continue;}const A=a[a.length-1],B=b[0];
+  if(Math.abs((A.top+A.bottom)/2-(B.top+B.bottom)/2)<A.height/2&&B.left-A.right<2&&B.left>=A.right-1){bad.push(name(t)+' runs into '+name(n));}
+ }
+ return [...new Set(bad)];
+});}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
 // 1366x768, 1920x1080, and the wide 2300 and 2560 px windows where a row of
 // seven host settings fits on one line) and fails on anything apart, touching
 // or out of line; SIMM_SWEEP only lists it. Field rows line up a frame or two
 // after a resize (alignFieldRow runs from a ResizeObserver), so it looks again
 // for up to 1.5 seconds before failing.
-async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);let apart=await apartControls(f.page);for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await apartControls(f.page);}
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const both=async()=>[...await apartControls(f.page),...await crampedControls(f.page)];let apart=await both();for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await both();}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
@@ -800,12 +852,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
   // and the steps of a way that continues in its own tool.
-  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
+  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED nw',label,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close on New migration '+label+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-sql01"]').check();await screens('What');
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await screens('Where');
@@ -3785,6 +3837,48 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
  }finally{await f.close();}});
+ await check('Cutover actions and dry run: New migration takes a new address, DNS records previewed and approved, services, a command and scripts, estimates time and space in Review, and Migration plans shows each VM\'s actions with DNS waiting for approval',async()=>{const f=await fixture(browser);try{f.state.ui={schema:1,confirmStyle:'tick'};
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.vm.inventory.vms.forEach(v=>{v.snapshots=[];});
+  const app=f.vm.inventory.vms.find(v=>v.id==='vm-app01');app.guestHostName='app01.example.com';app.nics=app.nics||[];if(app.nics[0]){app.nics[0].dnsServers=['10.0.20.5'];}
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:false,volumes:[{path:'D:\\',freeBytes:1099511627776,totalBytes:2199023255552,csv:false}]}});
+  await f.page.keyboard.press('Alt+5');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
+  await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();
+  await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await f.page.locator('#nwNext').click();
+  assert(await f.page.locator('#nwCutover').isVisible()&&!(await f.page.locator('#nwCutover').evaluate(d=>d.open)),'cutover actions are offered, folded');
+  await f.page.locator('#nwCutover summary').click();
+  await f.page.locator('#nwCxAddr0').fill('10.0.30.15 255.255.255.0');await f.page.locator('#nwCxGw0').fill('10.0.30.1');await f.page.locator('#nwCxSvc0').fill('W3SVC, AppService');await f.page.locator('#nwCxCmd0').fill('ipconfig /registerdns');
+  await f.page.locator('#nwCxDnsOn').check();
+  if(app.nics[0]){assert.equal(await f.page.locator('#nwCxDnsServer').inputValue(),'10.0.20.5','the DNS server comes from the VM');assert((await f.page.locator('label:has(#nwCxDnsServer)').textContent()).includes('Suggested'));}
+  await f.page.locator('#nwCxDnsServer').fill('dc01.example.com');assert((await f.page.locator('label:has(#nwCxDnsServer)').textContent()).includes('Set by you'),'a changed value says so');
+  await f.page.locator('#nwCxDnsAuto').selectOption('auto');
+  await f.page.locator('#nwCxDnsPreview').click();await f.page.waitForSelector('[data-cx-approve]');
+  assert((await f.page.locator('#nwCxDnsPreviews').textContent()).includes('Add A app01.example.com'),'the preview lists each change');
+  await f.page.locator('[data-cx-approve]').check();await f.page.screenshot({path:out+'/new-migration-cutover-actions-1440x1000.png',fullPage:true});await layoutAt(f,'New migration cutover actions');
+  const pre=f.page.locator('#nwCxPre');assert(await f.page.locator('#nwCutover .path-pick-button').first().isVisible(),'script paths have Browse');
+  await f.page.locator('#nwCutover .path-pick-button').first().click();for(let i=0;i<50&&!f.pickCalls.length;i++){await f.page.waitForTimeout(50);}assert.equal(f.pickCalls.at(-1).filter,'script');
+  await f.page.waitForFunction(()=>document.querySelector('#nwCxPre').value!=='');await pre.fill('C:\\Scripts\\before.ps1');
+  await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
+  {const t=await f.page.locator('.nw-checks').textContent();assert(t.includes('Cutover actions:')&&t.includes('DNS records on dc01.example.com'),t);}
+  await f.page.locator('#nwDryRunRun').click();await f.page.waitForSelector('.dr-tile');
+  {const t=await f.page.locator('#nwDryRun').textContent();assert(t.includes('Nothing was copied or changed')&&t.includes('assumed'),t);}
+  assert.equal(f.cxCalls.find(c=>c.path==='dryrun').body.vmIds[0],'vm-app01');
+  await f.page.screenshot({path:out+'/new-migration-dryrun-1440x1000.png'});
+  await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
+  for(let i=0;i<100&&!f.planCalls.some(c=>c.body.action==='create');i++){await f.page.waitForTimeout(50);}
+  const cx=f.planCalls.find(c=>c.body.action==='create').body.settings.cutoverActions;
+  assert.equal(cx.vms[0].address,'10.0.30.15/24');assert.deepEqual(cx.vms[0].services,['W3SVC','AppService']);assert.equal(cx.vms[0].command,'ipconfig /registerdns');
+  assert.equal(cx.dns.server,'dc01.example.com');assert.equal(cx.dns.auto,true);assert.equal(cx.dns.approved['vm-app01'],'h-vm-app01');assert.equal(cx.preScript,'C:\\Scripts\\before.ps1');
+  // Migration plans: the row shows each step and DNS waiting for approval.
+  const p=f.plans.plans[0];p.vms[0]=Object.assign(p.vms[0],{state:'done',seeded:true,cutOver:'2026-11-30T10:00:00Z'});
+  f.plans.cutovers=[{vm:'APP01',vmId:'vm-app01',started:'2026-11-30T10:00:00Z',steps:[{key:'pre',title:'Before cutover: before.ps1',state:'done'},{key:'dns',title:'DNS records on dc01.example.com',state:'waiting',message:'The DNS server changed since you approved it.'}]}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]');
+  assert((await f.page.locator('#mpRows [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
+  await f.page.locator('#mpRows [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
+  assert((await f.page.locator('#migrateDialogText').textContent()).includes('Add A app01.example.com'));await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.cxCalls.some(c=>c.body.action==='applyDNS');i++){await f.page.waitForTimeout(50);}
+  const ap=f.cxCalls.find(c=>c.body.action==='applyDNS').body;assert.equal(ap.vm,'APP01');assert.equal(ap.hash,'h-now');assert.equal(ap.confirm,'APP01');
+  await layoutAt(f,'cutover actions');
+ }finally{await f.close();}});
  await check('New migration: a VM with a physical-mode RDM can be ticked, and Review leaves the RDM out with a pass-through disk or sends the VM to the agent',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
   const base={label:'Hard disk 1',controller:'SCSI 0',bus:0,unit:0,capacityBytes:107374182400,datastore:'DS-SSD-01',provisioning:'thin',mode:'persistent',rdm:''};
@@ -4131,6 +4225,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Remote wave',plan:'p1',vm:'vm-app01',state:'failed',stateText:'Failed',reason:'The last round failed: something odd happened.',percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave']}];
   f.state.vmware.hvRemote={connected:false,serial:4,waiting:[{host,text:blocked}]};
   await goTool(f,'servers');await f.page.waitForSelector('#asHvConnect:not(.hidden)');
+  // Room around the box's controls (2026-11-30, owner: Connect and sync sat against the choice above it and the title ran into its text).
+  await layoutAt(f,'All jobs and servers waiting for a Hyper-V host');
+  assert(await f.page.locator('#asHvConnect').evaluate(b=>{const t=b.querySelector('strong').getBoundingClientRect(),n=b.querySelector('[data-hv-wait-text]').getBoundingClientRect(),go=b.querySelector('button.primary-button').getBoundingClientRect(),ch=b.querySelector('.sign-in-choice').getBoundingClientRect();return n.top>=t.bottom-1&&go.top-ch.bottom>=8;}),'the title sits above its text and Connect and sync has room below the Connect as choice');
   await f.page.locator('[data-as-retry="plan:p1|vm-app01"]').click();await f.page.waitForTimeout(300);
   assert.deepEqual(f.serverCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>c.body.keys),[['plan:p1|vm-app01']]);
  }finally{await f.close();}});

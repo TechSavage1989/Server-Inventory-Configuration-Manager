@@ -52,6 +52,12 @@ func (a *application) startPlans() {
 		}
 	}
 	runner.guard = a.prodGuard
+	runner.hooks = &cxPlanHooks{a: a}
+	if a.update.appDataRoot != "" {
+		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
+			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
+		}
+	}
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
 		_, m, err := (&mbHostTarget{a: a}).machine(plan, vm)
 		if err != nil {
@@ -278,6 +284,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 		notes = append(notes, hyperV.ClusterResult)
 	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
+	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
 	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
 	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
@@ -389,7 +396,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 		testing := a.plans.testing
 		a.mu.Unlock()
-		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing}
+		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing, "cutovers": a.cutovers.List()}
 		if loadErr != "" {
 			state["error"] = "The saved plans could not be read: " + loadErr
 		}
@@ -411,6 +418,8 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Method is the one the "method" action sets.
 		Methods map[string]string `json:"methods"`
 		Method  string            `json:"method"`
+		// CutoverActions are the ones the "cutoverActions" action sets.
+		CutoverActions *cxSettings `json:"cutoverActions"`
 		// RDMs gives a VM's physical RDM choice on create (mbVM.RDM and
 		// PassThrough); RDM and PassThrough are what the "rdm" action sets.
 		RDMs        map[string]mbRDMChoice `json:"rdms"`
@@ -587,6 +596,11 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "cutoverActions":
+		if input.CutoverActions == nil {
+			input.CutoverActions = &cxSettings{}
+		}
+		err = runner.SetCutoverActions(input.ID, input.CutoverActions)
 	case "verify", "stopVerify":
 		// Read the VM's copies back against their records and write a pass
 		// or fail report (movebatch_verify.go); nothing is changed.

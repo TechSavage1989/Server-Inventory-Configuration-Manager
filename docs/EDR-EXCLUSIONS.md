@@ -315,6 +315,18 @@ service and no program on the source VMs or hosts.
 | `New-VM`, `Add-VMHardDiskDrive`, `Add-VMNetworkAdapter`, optionally `Add-ClusterVirtualMachineRole` | Hyper-V host | Cutover, now or at the time the operator scheduled |
 | A vSphere reconfigure of the old VM's network adapters (not connected), with a JSON record saved first | vCenter/ESXi | Only when **After cutover, set the old VMware VM's adapters to not connect** is ticked |
 
+### Cutover actions (Migration plans, optional)
+
+Set per plan in New migration's How screen or in Migration plans. Nothing is
+installed in the new VM or on the DNS server.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Update-CutoverDns.ps1 -Mode Read\|Apply` (signed script, never Bypass, no encoded command), input as one JSON line on standard input | The computer running the migration plan | Reads and, once approved, changes DNS records at a cutover |
+| `Invoke-Command -ComputerName` over WinRM running the DnsServer module (`Get-`/`Add-DnsServerResourceRecordA`, `Add-DnsServerResourceRecordPtr`, `Remove-DnsServerResourceRecord` for the listed records only) | The Windows DNS server named in the plan | Moves the VM's A record and the PTR records of its old and new address; the old records are saved first so Roll back puts them back |
+| `Restart-Service`/`Start-Service` and one `cmd.exe /d /c <command>` inside the PowerShell Direct session the fix-up already uses | The new VM | Restarts the listed services in order and runs the operator's one command after the fix-up |
+| The operator's own script: `powershell.exe -ExecutionPolicy RemoteSigned -File <script.ps1>`, `cmd.exe /d /c call <script.cmd>` or `<program.exe>`, with `SIMM_*` environment variables | The computer running the migration plan | Runs before each cutover (a failure stops that cutover) and after each cutover and its fix-up. Sign or exclude these scripts according to your own policy |
+
 ### Roll back after a cutover
 
 **Roll back** changes only the two VMs of one cutover, after checking each one's ID and name. It installs nothing, starts no service or task and deletes nothing.
