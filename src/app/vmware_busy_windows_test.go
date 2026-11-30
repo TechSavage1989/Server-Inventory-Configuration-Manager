@@ -27,11 +27,22 @@ func TestPlanCopyKeepsDiscoveryReadsAndCollectionsAvailable(t *testing.T) {
 	if code, text := a.startVMwareActionWith("connect", switchAway); code == 0 || !strings.Contains(text, "Wave 1") || !strings.Contains(text, "read vc01.example.com again") {
 		t.Fatal("a read of another server was not refused with the reason:", code, text)
 	}
-	for _, action := range []string{"move", "prepare", "hvconnect"} {
+	for _, action := range []string{"move", "prepare"} {
 		if code, text := a.startVMwareAction(action); code == 0 || !strings.Contains(text, "Migration plan \"Wave 1\" is copying 4 VMs") {
 			t.Fatal(action+" ran during a plan copy:", code, text)
 		}
 	}
+	// A plan waiting for its Hyper-V host may connect it during another
+	// plan's copy (rule 96), but never replace a connection already held.
+	if code, text := a.startVMwareAction("hvconnect"); code != 0 {
+		t.Fatal("connecting a Hyper-V host no plan holds was refused during a plan copy:", text)
+	}
+	a.finishVMwareAction("connected", "")
+	a.hvRemote.info = &hvRemoteInfo{}
+	if code, text := a.startVMwareAction("hvconnect"); code == 0 || !strings.Contains(text, "Migration plan \"Wave 1\" is copying 4 VMs") {
+		t.Fatal("hvconnect replaced a held Hyper-V connection during a plan copy:", code, text)
+	}
+	a.hvRemote.info = nil
 	if a.vmwareBlocksCollectionLocked() {
 		t.Fatal("a plan copy blocks a collection")
 	}

@@ -32,7 +32,7 @@ func (a *application) mbRemoteReadyLocked(plan *mbPlan) string {
 		return "Sign in to " + plan.Server + " in Discovery again: the password is kept only while the application runs." + a.vcRememberHint(plan.Server)
 	}
 	if a.hvRemote.info == nil || !strings.EqualFold(a.hvRemote.host, plan.Settings.RemoteHost) {
-		return "Connect to " + plan.Settings.RemoteHost + " in New migration or Move VMs again: the Hyper-V account is kept only while the application runs."
+		return a.hvRemoteWaitLocked(plan.Settings.RemoteHost)
 	}
 	if a.installing || a.closing {
 		return "The application is closing or installing an update."
@@ -47,7 +47,7 @@ func (t *mbHostTarget) remoteHV(plan *mbPlan) (hvRemoteRuntime, error) {
 	defer a.mu.Unlock()
 	hv := a.hvRemote
 	if hv.info == nil || !strings.EqualFold(hv.host, plan.Settings.RemoteHost) {
-		return hvRemoteRuntime{}, errors.New("connect to " + plan.Settings.RemoteHost + " again: the Hyper-V account is kept only while the application runs")
+		return hvRemoteRuntime{}, errors.New("the connection to the Hyper-V host " + plan.Settings.RemoteHost + " is gone (it is kept only while the application runs); it connects again by itself, or connect on the plan's row")
 	}
 	return hv, nil
 }

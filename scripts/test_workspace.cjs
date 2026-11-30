@@ -206,6 +206,8 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/apply'){if(data.confirm!==hb.plan.name){send(400,{error:'Type the plan\'s name to approve.'});return;}Object.assign(v,{running:true,action:'hvbuild',status:'hvbuilding'});send(202,{ok:true});return;}
    if(action==='hvbuild/layout'){if(!hb.plan||!data.host){send(400,{error:'Choose the ESXi host.'});return;}const plan=JSON.parse(JSON.stringify(hb.plan));plan.layouts=(plan.layouts||[]).filter(l=>l.host!==data.host).concat([{host:data.host,managementIp:'192.0.2.53/24',nics:[{device:'vmnic2',mac:'00:15:5d:00:02:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']}],vmkernel:[{device:'vmk0',portgroup:'Management Network',switch:'vSwitch0',ip:'192.0.2.53/24',role:'management'}],savedAt:'2026-11-29T10:00:00Z',from:'inventory'}]);Object.assign(hb,{plan,serial:hb.serial+1});send(200,{ok:true,plan});return;}
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
+   if(action==='hvbuild/verify'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifying:true,verifyStep:data.step,serial:hb.serial+1});send(202,{ok:true});return;}
+   if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
    if(action==='hvbuild/firstboot/preview'){const fb={node:data.node,computerName:'HV1',mac:'00-15-5D-00-01-01',ip:'192.0.2.51/24',gateway:'192.0.2.1',dns:['192.0.2.5'],vlan:'120',timeZone:'Eastern Standard Time',locale:'en-US',imageIndex:4,firmware:'uefi',installDisk:0,eraseDisk:false,joinDomain:true,domain:'corp.example.com',folder:'D:\\SIMM\\HyperV-Build-FirstBoot',suggested:['computerName','mac','ip','gateway','dns','vlan','timeZone','domain','joinDomain','folder'],...(hb.firstBootSaved||{})};send(200,{ok:true,preview:{firstBoot:fb,why:{mac:'Was vmnic0 (vSwitch0), the port that carried management under ESXi (esx01.example.com).',ip:'The management address the host had under ESXi.'},ports:[{device:'vmnic0',mac:'00:15:5d:00:01:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']},{device:'vmnic1',mac:'00:15:5d:00:01:02',speedMb:25000,link:true,switch:'vSwitch0',roles:['vm']}],layout:'esx01.example.com',files:[{path:'Autounattend.xml',text:'<unattend>********</unattend>'},{path:'SIMM-FirstBoot/FirstBoot.ps1',text:"$mac = '00-15-5D-00-01-01'"}],changes:['Create the computer account HV1 in corp.example.com with your sign-in (djoin.exe /provision on this computer).','Write the answer ISO SIMM-FirstBoot-HV1.iso in D:\\SIMM\\HyperV-Build-FirstBoot (a new file; an existing file is never replaced).'],blocks:[],notes:['Setup stops at the disk page so you choose where Windows goes.'],hash:'f'.repeat(64)}});return;}
    if(action==='hvbuild/firstboot/build'){if(data.confirm!=='HV1'||!data.adminPassword||data.hash!=='f'.repeat(64)){send(400,{error:'Confirm with the computer name HV1.'});return;}hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};hb.firstBoot.built[data.node.toUpperCase()]='D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso';send(200,{ok:true,path:'D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso'});return;}
    if(action==='hvbuild/firstboot/isohash'){hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};if(!data.stop){hb.firstBoot.hashes[data.node.toUpperCase()]={node:data.node,path:'\\\\files.example.com\\iso\\WS2025.iso',expected:'a'.repeat(64),actual:'a'.repeat(64),done:5e9,total:5e9,running:false,match:true};}send(200,{ok:true});return;}
@@ -1975,6 +1977,50 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const after=await f.page.locator('#hbBlank').boundingBox();assert.equal(after.x,before.x);assert.equal(after.y,before.y,'the row stays where it was');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Build Hyper-V hosts: built-in checks show expected, found and evidence, block a step, offer a Fix and compare the nodes',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
+  const hb=f.state.vmware.hvBuild,at=new Date().toISOString();
+  assert(await f.page.locator('[data-hb-verify="storage"]').isDisabled(),'Verify is off where no check applies');
+  hb.checkCatalog=[{id:'identity',number:1,title:'Computer identity',gates:[{step:'read',phase:'pre'},{step:'hostsettings',phase:'post'}]},{id:'iscsi-name',number:3,title:'iSCSI initiator',gates:[{step:'storage',phase:'pre'}]},{id:'disks',number:9,title:'Each SAN disk seen once',gates:[{step:'storage',phase:'post'}]}];
+  hb.checkFixes={iscsiservice:{id:'iscsiservice',title:'Start the iSCSI service on this node',kind:'step',step:'iscsiservice:%s'},timezone:{id:'timezone',title:'Use this time zone and preview Host settings',kind:'step',step:'hostsettings'},guidance:{id:'guidance',title:'What to do',kind:'guidance'}};
+  const r=(o)=>Object.assign({at,evidence:[]},o);
+  hb.checks={plan:'Prod',runs:{
+   storage:{key:'storage',step:'storage',phase:'pre',revision:hb.revision,at,worst:'fail',counts:{fail:1,pass:1},results:[r({id:'iscsi-name',number:3,title:'iSCSI initiator',target:'HV2',item:'iSCSI service',node:'HV2.example.com',status:'fail',expected:'Running, starts automatically',actual:'Stopped, Manual',fixId:'iscsiservice',evidence:['Windows Server installs MSiSCSI stopped and set to Manual.']}),r({id:'iscsi-name',number:3,title:'iSCSI initiator',target:'HV1',item:'iSCSI service',status:'pass',expected:'Running',actual:'Running, Auto'})]},
+   all:{key:'all',step:'all',phase:'verify',revision:hb.revision,at,worst:'fail',counts:{fail:1,warn:1,pass:3},results:[
+    r({id:'identity',number:1,title:'Computer identity',target:'HV1',item:'Time zone',status:'pass',expected:'Eastern Standard Time',actual:'Eastern Standard Time'}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV2',item:'Time zone',status:'warn',expected:'Eastern Standard Time',actual:'Pacific Standard Time',fixId:'timezone',evidence:['Cluster validation warns about different time zones.']}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV1',item:'Firmware',status:'pass',expected:'2.19.1',actual:'2.19.1'}),
+    r({id:'identity',number:1,title:'Computer identity',target:'HV2',item:'Firmware',status:'pass',expected:'2.19.1',actual:'2.19.1'}),
+    r({id:'disks',number:9,title:'Each SAN disk seen once',target:'HV2',item:'ARRAY LUN 4 TB',status:'fail',expected:'Seen once',actual:'Seen 2 times (disks 1, 2)',fixId:'guidance',evidence:['Windows shows one disk per path, so MPIO is not claiming it.']})]}}};
+  hb.serial++;
+  await f.page.waitForFunction(()=>/Blocked by a check/.test(document.querySelector('[data-hb-step="storage"]').textContent));
+  assert(await f.page.locator('[data-hb-verify="storage"]').isEnabled(),'a step with checks can be verified');assert(await f.page.locator('[data-hb-verify="roles"]').isDisabled());
+  const reason=await f.page.locator('[data-hb-reason="storage"]').textContent();assert(reason.includes('Stopped, Manual')&&reason.includes('Running, starts automatically'),'the row says what failed: '+reason);
+  const table=f.page.locator('[data-hb-checks="storage"]');await table.waitFor();
+  assert((await table.textContent()).includes('Windows Server installs MSiSCSI stopped'),'evidence of a failure is shown');
+  await table.locator('[data-hb-fix="iscsiservice"]').click();
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'iscsiservice:HV2.example.com','the fix previews the per-node step; nothing is applied');
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  // Verify everything and the comparison view.
+  const all=f.page.locator('[data-hb-checks="all"]');await all.waitFor();
+  assert.equal(await all.locator('tr[data-hb-status]').first().getAttribute('data-hb-status'),'fail','failures come first');
+  await f.page.locator('#hbCompareBox summary').click();
+  const cmp=await f.page.locator('#hbCompare').textContent();assert(cmp.includes('HV1')&&cmp.includes('HV2')&&cmp.includes('Pacific Standard Time')&&cmp.includes('Firmware'),'the nodes are compared side by side: '+cmp);
+  assert.equal(await f.page.locator('#hbCompare td.warn').count(),1,'the differing value is marked');
+  await layoutAt(f,'Build Hyper-V hosts verification');
+  await all.locator('[data-hb-fix="timezone"]').click();
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/preview').at(-1).body.step!=='hostsettings';i++){await f.page.waitForTimeout(100);}
+  const saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.equal(saved.settings.timeZone,'Eastern Standard Time','the time zone fix fills the plan from the existing node');
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'hostsettings');
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  await f.page.locator('#hbVerifyAll').click();
+  assert.deepEqual(vmwareCalls(f,'hvbuild/verify').at(-1).body,{step:'all'});
+  await f.page.waitForFunction(()=>document.querySelector('#hbVerifyAll').disabled&&!document.querySelector('#hbVerifyStop').disabled);
+  await f.page.locator('#hbVerifyStop').click();assert.equal(vmwareCalls(f,'hvbuild/verifystop').length,1);
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
@@ -3584,6 +3630,40 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.syncAnswer={queued:0,skipped:['APP01 is already cut over']};await f.page.locator('#mpSyncAll').click();
   await f.page.waitForFunction(()=>document.querySelector('#mpStatus').textContent==='Nothing to sync. Left alone: APP01 is already cut over.',null,{timeout:15000});
   assert(!(await f.page.content()).includes('S3cret!'));
+ }finally{await f.close();}});
+ await check('A plan waiting for its Hyper-V host connects right there, and failed copies have Retry',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString(),host='192.0.2.45',blocked='Connect to the Hyper-V host '+host+' below: connecting with your current sign-in failed (Access is denied). Use an account that is an administrator on '+host+'.';
+  f.state.vmware=Object.assign(vmwareIdle(),{server:'vc01.example.com',account:'admin@vsphere.local',hvRemote:{connected:false,serial:1,waiting:[{host,text:blocked}]}});
+  f.plans.plans.push({id:'p1',name:'Remote wave',server:'vc01.example.com',paused:false,blocked,settings:{syncMinutes:60,concurrency:2,copyRoot:'C:\\ClusterStorage\\Volume1\\Copies',vmFolder:'C:\\ClusterStorage\\Volume1\\VMs',startAt:now,remoteHost:host},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[{id:'vm-app01',name:'APP01',wave:1,state:'failed',seeded:false,failures:1,error:'Post "https://vc01.example.com/sdk": read tcp 192.0.2.32:57663->192.0.2.35:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time.'}]});
+  await goTool(f,'plans');await f.page.waitForSelector('#mpHvConnect:not(.hidden)');
+  const text=await f.page.locator('#mpHvConnect').textContent();assert(text.includes('Connect to the Hyper-V host '+host+' so the plans that use it can copy'),text);assert(!/Move VMs|New migration/.test(text),'no trip to another tool');
+  assert(await f.page.locator('#mpBlocked').isHidden(),'the reason is said once, in the box');
+  // The failed copy offers one-click retry (the error catalog's fix).
+  const retry=f.page.locator('[data-err-fix="retry"]').first();await retry.waitFor();await retry.click();
+  await f.page.waitForTimeout(300);assert.deepEqual(f.planCalls.filter(c=>c.body.action==='sync').map(c=>c.body.vmIds),[['vm-app01']]);
+  // A different account is typed in place, never kept in the page.
+  await f.page.locator('#mpHv0SignInOther').check();await f.page.locator('#mpHv0User').fill('EXAMPLE\\admin');await f.page.locator('#mpHv0Connect').click();
+  assert.equal(await f.page.locator('#mpHv0Status').textContent(),'Type the password for EXAMPLE\\admin.');
+  await f.page.locator('#mpHv0Password').fill('Hv-Pa55!');await f.page.locator('#mpHv0Password').press('Enter');
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='hvremote/connect');i++){await new Promise(r=>setTimeout(r,50));}
+  const connect=f.vmwareCalls.filter(c=>c.action==='hvremote/connect');assert.equal(connect.length,1);assert.deepEqual(connect[0].body,{host,user:'EXAMPLE\\admin',password:'Hv-Pa55!'});
+  assert(!(await f.page.content()).includes('Hv-Pa55!'),'the password is cleared from the page');
+  // The current sign-in sends no account.
+  f.state.vmware.running=false;f.state.vmware.action='';f.state.vmware.hvRemote={connected:false,serial:2,waiting:[{host,text:blocked.replace('failed','failed again')}]};
+  await f.page.waitForFunction(()=>/failed again/.test(document.querySelector('#mpHvConnect').textContent),null,{timeout:15000});
+  await f.page.locator('#mpHv0SignInCurrent').check();await f.page.locator('#mpHv0Connect').click();
+  for(let i=0;i<100&&f.vmwareCalls.filter(c=>c.action==='hvremote/connect').length<2;i++){await new Promise(r=>setTimeout(r,50));}
+  assert.deepEqual(f.vmwareCalls.filter(c=>c.action==='hvremote/connect')[1].body,{host,user:'',password:''});
+  // While the application connects by itself the box says so without fields.
+  f.state.vmware.running=false;f.state.vmware.action='';f.state.vmware.hvRemote={connected:false,serial:3,waiting:[{host,connecting:true,text:'Connecting to the Hyper-V host '+host+' with your current sign-in again, so this plan can copy.'}]};
+  await f.page.waitForFunction(()=>/^Connecting to the Hyper-V host/.test(document.querySelector('#mpHvConnect strong').textContent),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpHvConnect input').count(),0);
+  // All jobs and servers shows the same box and a Retry on the failed row.
+  f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Remote wave',plan:'p1',vm:'vm-app01',state:'failed',stateText:'Failed',reason:'The last round failed: something odd happened.',percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave']}];
+  f.state.vmware.hvRemote={connected:false,serial:4,waiting:[{host,text:blocked}]};
+  await goTool(f,'servers');await f.page.waitForSelector('#asHvConnect:not(.hidden)');
+  await f.page.locator('[data-as-retry="plan:p1|vm-app01"]').click();await f.page.waitForTimeout(300);
+  assert.deepEqual(f.serverCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>c.body.keys),[['plan:p1|vm-app01']]);
  }finally{await f.close();}});
  await check('Remembered vCenter sign-ins are opt-in, listed without passwords and forgettable, and the plan sign-in can turn them on',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString(),blocked='Sign in to vc01.example.com in Discovery again: the password is kept only while the application runs.';

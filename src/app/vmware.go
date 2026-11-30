@@ -382,7 +382,7 @@ func (a *application) startVMwareActionWith(action string, check func() string) 
 		refusal = "A file migration step is running. Wait for it to finish first."
 	case a.vmware.action != "":
 		refusal = "Another VMware step is running (" + vmActionName(a.vmware.action) + "). Wait for it to finish first."
-	case a.plans.copying != nil && !readOnly && !a.vmGuestBesidePlanLocked(action):
+	case a.plans.copying != nil && !readOnly && !a.vmGuestBesidePlanLocked(action) && !(action == "hvconnect" && a.hvRemote.info == nil):
 		refusal = vmPlanCopyText(a.plans.copying) + ". This step can run when that copy round ends (Migration plans shows its progress)."
 	case !read && a.convertBusyLocked():
 		refusal = "A disk conversion is running. Wait for it to finish first."

@@ -140,7 +140,6 @@ const (
 
 var (
 	hvBuildNetBIOSPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,14}$`)
-	hvBuildTimeZonePattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ().+,'-]{1,63}$`)
 	hvBuildLocalePattern     = regexp.MustCompile(`^[a-z]{2,3}-[A-Za-z]{2,4}$`)
 	hvBuildDomainPattern     = regexp.MustCompile(`^(?i)[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)+$`)
 	hvBuildOUPattern         = regexp.MustCompile(`^(?i)(OU|CN)=[^\x00-\x1f"]{1,500}$`)

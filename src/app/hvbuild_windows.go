@@ -197,6 +197,10 @@ type hvBuildStepResult struct {
 	Auto bool `json:"auto,omitempty"`
 	// Approved holds the change hash of each computer from the preview.
 	Approved map[string]string `json:"-"`
+	// CheckPhase and CheckWorst are the built-in checks run with this
+	// result (rule 96): pre after a preview, post after an apply.
+	CheckPhase string `json:"checkPhase,omitempty"`
+	CheckWorst string `json:"checkWorst,omitempty"`
 }
 
 type hvBuildRuntime struct {
@@ -226,6 +230,12 @@ type hvBuildRuntime struct {
 	// ambiguous lists read nodes whose adapters match more than one saved
 	// ESXi layout, for the operator to choose.
 	ambiguous map[string][]hvBuildLayoutMatch
+	// checks is the plan's verification record (rule 96); verifying says a
+	// Verify runs now, for verifyStep.
+	checks       *hvCheckRecord
+	verifying    bool
+	verifyCancel context.CancelFunc
+	verifyStep   string
 	// firstBoot holds answer ISO approvals, hash checks and controller
 	// sessions (hvbuild_firstboot_windows.go), in memory only.
 	firstBoot hvBuildFirstBootRuntime
@@ -255,7 +265,14 @@ type hvBuildStateResponse struct {
 	LiveSerial  uint64                          `json:"liveSerial"`
 	SourceHosts []hvBuildSourceHost             `json:"sourceHosts"`
 	Ambiguous   map[string][]hvBuildLayoutMatch `json:"ambiguous,omitempty"`
-	FirstBoot   *hvBuildFirstBootState          `json:"firstBoot"`
+	// Checks is the verification record, CheckCatalog the checks and the
+	// steps they run at, CheckFixes the fixes results can name.
+	Checks       *hvCheckRecord         `json:"checks,omitempty"`
+	CheckCatalog []hvCheckCatalogEntry  `json:"checkCatalog"`
+	CheckFixes   map[string]hvCheckFix  `json:"checkFixes"`
+	Verifying    bool                   `json:"verifying"`
+	VerifyStep   string                 `json:"verifyStep,omitempty"`
+	FirstBoot    *hvBuildFirstBootState `json:"firstBoot"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -271,6 +288,9 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", HasCert: r.certKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
 	response.Here, _ = os.Hostname()
 	response.Live, response.LiveSerial, response.Ambiguous = r.live, r.liveSerial, r.ambiguous
+	response.Checks = a.hvCheckRecordLocked()
+	response.CheckCatalog, response.CheckFixes = hvCheckCatalogView(), hvCheckFixes()
+	response.Verifying, response.VerifyStep = r.verifying, r.verifyStep
 	response.SourceHosts = []hvBuildSourceHost{}
 	response.FirstBoot = a.hvBuildFirstBootStateLocked()
 	if r.plan != nil {
@@ -420,6 +440,10 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildNetworkMap(response, request)
 	case "layout":
 		a.handleHVBuildLayout(response, request)
+	case "verify":
+		a.handleHVCheckVerify(response, request)
+	case "verifystop":
+		a.handleHVCheckStop(response, request)
 	case "firstboot/preview", "firstboot/build", "firstboot/isohash", "bmc/read", "bmc/apply", "bmc/forget":
 		a.handleHVBuildFirstBoot(response, request, strings.TrimPrefix(request.URL.Path, "/api/hvbuild/"))
 	default:
@@ -1185,6 +1209,12 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		message := hvBuildResultMessage(step, result)
 		if errors.Is(runErr, context.Canceled) {
 			message = "Stopped. Nothing was changed."
+		} else if !apply && !result.Failed {
+			// Built-in checks before the step (rule 96): a Fail keeps the
+			// preview from being approved.
+			if text := a.hvCheckPreviewGate(ctx, plan, step, result, user, password); text != "" {
+				message += " " + text
+			}
 		}
 		if apply && step.ID == "validate" {
 			for _, run := range result.Runs {
@@ -1236,6 +1266,18 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		// to answer again and check its address, gateway, DNS and cluster.
 		if apply && step.ID == "network" && hvBuildManagementMoves(plan) && !errors.Is(runErr, context.Canceled) {
 			if text := a.hvBuildVerifyAfterNetwork(ctx, plan, result, user, password); text != "" {
+				message += " " + text
+			}
+		}
+		// Built-in checks after the step (rule 96): the step is Done only
+		// when they pass. Validate's report is read from the result.
+		if apply && runErr == nil && !result.Failed {
+			if result.ReportPath != "" {
+				a.mu.Lock()
+				a.hvBuild.report = result.ReportPath
+				a.mu.Unlock()
+			}
+			if text := a.hvCheckPostGate(context.Background(), plan, step, result, user, password); text != "" {
 				message += " " + text
 			}
 		}
