@@ -757,6 +757,7 @@ window.TOUR_STEPS = [
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
    "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
    "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
+   "Switches and storage array: add a switch (HPE Aruba, Cisco, Dell OS10 or Juniper) and the ME4/ME5 array. The checks then compare each new node's switch ports and LUN access with the existing nodes; switch fixes are shown as commands to run yourself, and array steps run only after Preview array steps and your approval.",
    "Converting an ESXi host: the next-host panel checks its network layout is saved before you remove it from vCenter. After the rebuild its ports, iSCSI and live migration addresses are filled from that layout by MAC address, and each port shows what it was under ESXi.",
    "A step that needs an earlier one says Waits for step N on its row; applying shows each change live with its time and output.",
    "Joining a cluster, the new node matches the existing node's adapter settings by name, and Compare with existing nodes checks BIOS, processors, update level and time zone before Validate; validation warnings are explained in plain words.",
