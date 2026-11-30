@@ -20,6 +20,8 @@ type mbFakeTarget struct {
 	createErr error
 	checkErr  map[string]error
 	gate      chan struct{}
+	// block holds the rounds of the named VMs until closed.
+	block     map[string]chan struct{}
 	tests     []string
 	ended     []string
 	throttled int
@@ -31,6 +33,13 @@ func (f *mbFakeTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	if f.gate != nil && !cutover {
 		select {
 		case <-f.gate:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if ch := f.block[vm.Name]; ch != nil && !cutover {
+		select {
+		case <-ch:
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
@@ -631,5 +640,88 @@ func TestSyncNowSaysWhatItQueuedAndWhyThePlanWaits(t *testing.T) {
 	}
 	if text := asSyncText(mbSyncAnswer{Skipped: []string{"app01 is copying now"}}); text != "Not synced: app01 is copying now." {
 		t.Fatalf("skipped row text = %q", text)
+	}
+}
+
+// A long first copy of one VM never keeps another VM's scheduled sync from
+// running (2026-11-30: MCHCAI waited behind a 46-minute seed of another VM of
+// its plan and Sync now only moved its Next time).
+func TestPlanSyncsAVMWhileAnotherIsStillSeeding(t *testing.T) {
+	seed := make(chan struct{})
+	target := &mbFakeTarget{block: map[string]chan struct{}{}}
+	runner, start := mbTestRunner(t, target)
+	var clock sync.Mutex
+	current := *start
+	runner.now = func() time.Time { clock.Lock(); defer clock.Unlock(); return current }
+	claims, releases := 0, 0
+	runner.claim = func(mbClaim) (func(), string) { claims++; return func() { releases++ }, "" }
+	plan, err := runner.Create("P", "vc", mbSettings{SyncMinutes: 5, Concurrency: 2}, mbVMs("app01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.Sweep()
+	if len(target.rounds) != 1 {
+		t.Fatalf("app01 seeds first, got %v", target.rounds)
+	}
+	// A second VM joins the plan and its first copy runs a long time.
+	runner.mu.Lock()
+	plan.VMs = append(plan.VMs, &mbVM{ID: "vm-sql01", Name: "sql01", State: mbWaiting})
+	runner.mu.Unlock()
+	target.block["sql01"] = seed
+	done := make(chan struct{})
+	go func() { runner.Sweep(); close(done) }()
+	for {
+		runner.mu.Lock()
+		running := runner.running
+		runner.mu.Unlock()
+		if running == 1 {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	clock.Lock()
+	current = current.Add(6 * time.Minute)
+	clock.Unlock()
+	runner.Sweep()
+	target.mu.Lock()
+	got := strings.Join(target.rounds, ",")
+	target.mu.Unlock()
+	if got != "app01,app01" {
+		t.Fatalf("app01 must sync on its interval while sql01 seeds, got %s", got)
+	}
+	if _, err := runner.SyncRequest(plan.ID, []string{"vm-app01"}); err != nil {
+		t.Fatal(err)
+	}
+	runner.Sweep()
+	target.mu.Lock()
+	got = strings.Join(target.rounds, ",")
+	target.mu.Unlock()
+	if got != "app01,app01,app01" {
+		t.Fatalf("Sync now must run app01 while sql01 seeds, got %s", got)
+	}
+	if !runner.Busy() {
+		t.Fatal("the plan is still copying sql01")
+	}
+	close(seed)
+	<-done
+	if runner.Busy() || claims != releases {
+		t.Fatalf("every claim is released once nothing runs: %d claims, %d releases", claims, releases)
+	}
+	if vm := mbFindVM(runner.plans[0], "vm-sql01"); !vm.Seeded {
+		t.Fatalf("sql01 finished its first copy: %+v", vm)
+	}
+}
+
+// A VM that is due but over the plan's concurrency says why it waits.
+func TestPlanSaysWhyADueVMWaitsForItsTurn(t *testing.T) {
+	plan := &mbPlan{ID: "p", Settings: mbSettings{SyncMinutes: 5, Concurrency: 1}, VMs: []*mbVM{
+		{ID: "a", Name: "a", State: mbCopying},
+		{ID: "b", Name: "b", State: mbReady, Seeded: true, SyncNow: true},
+	}}
+	if work := mbDue([]*mbPlan{plan}, time.Now(), 4, nil); len(work) != 0 {
+		t.Fatalf("one copy at once: %v", work)
+	}
+	if !strings.Contains(plan.VMs[1].Waiting, "at most 1 VM at once") {
+		t.Fatalf("waiting reason %q", plan.VMs[1].Waiting)
 	}
 }

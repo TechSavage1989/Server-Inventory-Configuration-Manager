@@ -473,7 +473,15 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 		room := plan.Settings.Concurrency - busy
 		for _, item := range append(cutovers, copies...) {
 			if room <= 0 || len(work) >= limit {
-				break
+				if !item.Cutover {
+					if room <= 0 {
+						n := plan.Settings.Concurrency
+						item.VM.Waiting = fmt.Sprintf("Waiting: this plan copies at most %d VM%s at once and %s running now. It starts as soon as one finishes.", n, map[bool]string{true: "", false: "s"}[n == 1], map[bool]string{true: "that one is", false: "they are"}[n == 1])
+					} else {
+						item.VM.Waiting = "Waiting: this computer is already running as many copies as it runs at once (Help > Settings). It starts as soon as one finishes."
+					}
+				}
+				continue
 			}
 			if wave := mbWaveLimitFor(plan, item.VM.Wave); wave != nil && wave.Concurrency > 0 && waveBusy[item.VM.Wave] >= wave.Concurrency {
 				if !item.Cutover {
@@ -661,14 +669,28 @@ type mbRunner struct {
 	// claim marks a sweep as copying, so steps that would change the same
 	// VMs or the session wait; it returns a reason when it cannot start.
 	claim func(mbClaim) (release func(), reason string)
-	log   func(string)
+	// reclaim, when set, updates the claim shown while work runs, as
+	// later sweeps add VMs to it.
+	reclaim func(mbClaim)
+	log     func(string)
 	// logVM, when set, also gets each line about one VM (its own log).
 	logVM     func(vm, text string)
 	now       func() time.Time
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
-	sweeping  bool
+	// running counts the rounds and cutovers running now, in all and per
+	// plan. Sweeps overlap: a long first copy never keeps another VM's
+	// scheduled sync from starting (2026-11-30, MCHCAI waited behind a
+	// 46-minute seed and never synced).
+	running     int
+	planRunning map[string]int
+	active      map[string]mbWork
+	// release ends the claim held while anything runs.
+	release  func()
+	claiming bool
+	// planContexts are the contexts behind cancels.
+	planContexts map[string]context.Context
 	// blocked says why the last sweep could not start (another step, no
 	// vSphere session); shown on the dashboard.
 	blocked string
@@ -686,7 +708,7 @@ type mbRunner struct {
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
-	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{},
+	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, planRunning: map[string]int{}, active: map[string]mbWork{},
 		claim: func(mbClaim) (func(), string) { return func() {}, "" }, ready: func(*mbPlan) string { return "" }}
 }
 
@@ -875,6 +897,8 @@ func (r *mbRunner) SetPaused(id string, paused bool) error {
 	plan.Paused = paused
 	if cancel := r.cancels[plan.ID]; paused && cancel != nil {
 		cancel()
+		// Work started after a resume gets a new context.
+		delete(r.cancels, plan.ID)
 	}
 	return r.saveLocked()
 }
@@ -1229,11 +1253,13 @@ func (r *mbRunner) gate() func(mbWork) string {
 	}
 }
 
-// Sweep runs the work due now and returns when it has finished. Only one
-// sweep runs at a time.
+// Sweep starts the work due now and returns when that work has finished.
+// Sweeps overlap: work already running is left alone (mbDue skips VMs being
+// copied and counts them against each plan's concurrency), and the copies a
+// sweep may start are what is left of this computer's limit.
 func (r *mbRunner) Sweep() {
 	r.mu.Lock()
-	if r.sweeping {
+	if r.claiming {
 		r.mu.Unlock()
 		return
 	}
@@ -1252,25 +1278,57 @@ func (r *mbRunner) Sweep() {
 		}
 		ready = append(ready, plan)
 	}
-	work := mbDue(ready, now, r.maxCopies(), r.gate())
+	limit := r.maxCopies() - r.running
+	if limit < 0 {
+		limit = 0
+	}
+	work := mbDue(ready, now, limit, r.gate())
 	if len(work) == 0 {
 		r.mu.Unlock()
 		return
 	}
-	r.sweeping = true
-	claim := mbClaimFor(work)
-	r.mu.Unlock()
-	release, reason := r.claim(claim)
-	r.mu.Lock()
-	if reason != "" {
-		r.sweeping, r.blocked = false, reason
+	update := false
+	if r.running == 0 {
+		claim := mbClaimFor(work)
+		// Reserve the VMs while the claim is asked for, so an overlapping
+		// sweep never picks them too.
+		for _, item := range work {
+			r.active[item.Plan.ID+"|"+item.VM.ID] = item
+		}
+		r.running += len(work)
+		r.claiming = true
 		r.mu.Unlock()
-		return
+		release, reason := r.claim(claim)
+		r.mu.Lock()
+		r.claiming = false
+		if reason != "" {
+			for _, item := range work {
+				delete(r.active, item.Plan.ID+"|"+item.VM.ID)
+			}
+			r.running -= len(work)
+			r.blocked = reason
+			r.mu.Unlock()
+			return
+		}
+		r.release = release
+	} else {
+		for _, item := range work {
+			r.active[item.Plan.ID+"|"+item.VM.ID] = item
+		}
+		r.running += len(work)
+		update = r.reclaim != nil
 	}
 	contexts := map[string]context.Context{}
 	for _, item := range work {
-		if contexts[item.Plan.ID] == nil {
-			contexts[item.Plan.ID], r.cancels[item.Plan.ID] = context.WithCancel(context.Background())
+		id := item.Plan.ID
+		r.planRunning[id]++
+		if contexts[id] == nil {
+			if r.cancels[id] == nil {
+				ctx, cancel := context.WithCancel(context.Background())
+				r.cancels[id] = cancel
+				r.contexts()[id] = ctx
+			}
+			contexts[id] = r.contexts()[id]
 		}
 	}
 	for _, item := range work {
@@ -1278,11 +1336,18 @@ func (r *mbRunner) Sweep() {
 		if item.Cutover {
 			item.VM.State = mbCutting
 		}
-		item.VM.LastAttempt, item.VM.SyncNow, item.VM.Error = now.UTC(), false, ""
+		item.VM.LastAttempt, item.VM.SyncNow, item.VM.Error, item.VM.Waiting = now.UTC(), false, "", ""
 		r.live[item.Plan.ID+"|"+item.VM.ID] = &mbLive{Started: now, Cutover: item.Cutover, Disks: map[string]vmCopyProgress{}}
 	}
 	r.saveLocked()
+	var claim mbClaim
+	if update {
+		claim = r.claimLocked()
+	}
 	r.mu.Unlock()
+	if update {
+		r.reclaim(claim)
+	}
 
 	var wait sync.WaitGroup
 	for _, item := range work {
@@ -1290,18 +1355,67 @@ func (r *mbRunner) Sweep() {
 		go func(item mbWork) {
 			defer wait.Done()
 			r.run(contexts[item.Plan.ID], item)
+			r.finish(item)
 		}(item)
 	}
 	wait.Wait()
-	release()
-	r.mu.Lock()
-	for id, cancel := range r.cancels {
-		cancel()
-		delete(r.cancels, id)
+}
+
+// contexts holds each plan's running context beside its cancel. Caller
+// holds r.mu.
+func (r *mbRunner) contexts() map[string]context.Context {
+	if r.planContexts == nil {
+		r.planContexts = map[string]context.Context{}
 	}
-	r.sweeping = false
+	return r.planContexts
+}
+
+// finish counts one item of work as ended: the plan's context goes when its
+// last item ends, the claim when the last item of all ends.
+func (r *mbRunner) finish(item mbWork) {
+	r.mu.Lock()
+	id := item.Plan.ID
+	delete(r.active, id+"|"+item.VM.ID)
+	r.running--
+	if r.planRunning[id]--; r.planRunning[id] <= 0 {
+		delete(r.planRunning, id)
+		if cancel := r.cancels[id]; cancel != nil {
+			cancel()
+		}
+		delete(r.cancels, id)
+		delete(r.contexts(), id)
+	}
+	var release func()
+	var claim *mbClaim
+	if r.running <= 0 {
+		r.running = 0
+		release, r.release = r.release, nil
+	} else if r.reclaim != nil {
+		c := r.claimLocked()
+		claim = &c
+	}
 	r.saveLocked()
 	r.mu.Unlock()
+	if claim != nil {
+		r.reclaim(*claim)
+	}
+	if release != nil {
+		release()
+	}
+}
+
+// claimLocked summarises everything running now. Caller holds r.mu.
+func (r *mbRunner) claimLocked() mbClaim {
+	keys := make([]string, 0, len(r.active))
+	for key := range r.active {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	work := make([]mbWork, 0, len(keys))
+	for _, key := range keys {
+		work = append(work, r.active[key])
+	}
+	return mbClaimFor(work)
 }
 
 // run does one VM's round or cutover and records the outcome.
@@ -1559,7 +1673,7 @@ func (r *mbRunner) MarkTested(id string, ids []string) error {
 func (r *mbRunner) Busy() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.sweeping
+	return r.running > 0
 }
 
 // Stop stops running copy rounds (cutovers finish).
@@ -1618,7 +1732,7 @@ func (r *mbRunner) View() ([]mbPlanView, bool, string) {
 		}
 		views = append(views, view)
 	}
-	return views, r.sweeping, r.blocked
+	return views, r.running > 0, r.blocked
 }
 
 // Loop sweeps until ctx ends.
@@ -1626,7 +1740,9 @@ func (r *mbRunner) Loop(ctx context.Context) {
 	ticker := time.NewTicker(mbSweepEvery)
 	defer ticker.Stop()
 	for {
-		r.Sweep()
+		// Each sweep runs by itself, so the next tick can start work that
+		// came due while earlier work still runs.
+		go r.Sweep()
 		select {
 		case <-ctx.Done():
 			return
