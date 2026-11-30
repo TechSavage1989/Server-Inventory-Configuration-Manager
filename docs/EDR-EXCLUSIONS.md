@@ -315,6 +315,17 @@ service and no program on the source VMs or hosts.
 | HTTPS to the replication agent (`/agent/v1/action` `rollback`); the agent starts the services its cutover stopped through the service manager | Console to the source server | Roll back an agent replication cutover |
 | Platform API power off of the new VM (HyperCore, Nutanix AHV, Proxmox VE) | Computer running the application | Turn the new VM off on those platforms |
 
+### Backups and identity (Acronis and RMM)
+
+**Backups and identity** reads only, from the computer running the application. It starts no PowerShell, program, service or task.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| HTTPS to the Acronis data center or management server (443, or the port typed): token, resources, plans and statuses | Computer running the application | Show which plans cover each migrated VM |
+| One HTTPS `POST /api/policy_management/v4/applications` for one plan and one VM, after the operator confirms | Computer running the application | Add the new VM to its old plan |
+| `CredWriteW`, `CredReadW`, `CredDeleteW` (advapi32) for one generic credential of the current user | Computer running the application | Keep the Acronis API secret when Keep is ticked |
+| Reads one CSV file the operator picked | Computer running the application | RMM device list for the identity map |
+
 ### Copying running Hyper-V VMs (Move VMs and Migration plans)
 
 | Behaviour | Where | Why |
