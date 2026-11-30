@@ -1136,7 +1136,14 @@ func TestHyperVConsoleSendsInputBesidePicturesAndKeepsOnlyTheNewestMove(t *testi
 			moves++
 		}
 	}
-	last := input.requests[len(input.requests)-2]
+	// The click is the last pointer request, at its own position; the key may
+	// be sent before or after it, because input requests can share one write.
+	last := ""
+	for _, r := range input.requests {
+		if strings.Contains(r, `"op":"mouse"`) {
+			last = r
+		}
+	}
 	input.mu.Unlock()
 	if moves > 8 {
 		t.Errorf("%d pointer requests for 30 moves; waiting moves must replace each other", moves)
