@@ -195,6 +195,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	notes = append(notes, "Created on "+node+".")
+	a.cxBeginAfterCutover(plan, m, result.HyperVID, node, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
 	notes = append(notes, a.afterCutover(ctx, m, result.HyperVID, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect,
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
 	return result.HyperVID, notes, nil

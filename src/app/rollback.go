@@ -143,14 +143,17 @@ type rbRecord struct {
 	RollingHost string `json:"rollingHost,omitempty"`
 	// Media are CD/DVD image files ejected before the copy; they stay
 	// ejected (a missing image would stop the old VM starting).
-	Media    []string  `json:"media,omitempty"`
-	State    string    `json:"state"`
-	Message  string    `json:"message,omitempty"`
-	Steps    []rbStep  `json:"steps,omitempty"`
-	Manual   []string  `json:"manual,omitempty"`
-	Started  time.Time `json:"started,omitempty"`
-	Finished time.Time `json:"finished,omitempty"`
-	LogPath  string    `json:"logPath,omitempty"`
+	Media []string `json:"media,omitempty"`
+	// DNSRecord is the JSON file saved before the cutover actions moved the
+	// VM's DNS records (cutover_actions.go); Roll back puts them back.
+	DNSRecord string    `json:"dnsRecord,omitempty"`
+	State     string    `json:"state"`
+	Message   string    `json:"message,omitempty"`
+	Steps     []rbStep  `json:"steps,omitempty"`
+	Manual    []string  `json:"manual,omitempty"`
+	Started   time.Time `json:"started,omitempty"`
+	Finished  time.Time `json:"finished,omitempty"`
+	LogPath   string    `json:"logPath,omitempty"`
 }
 
 // rbOptions are the operator's choices for one rollback.
@@ -193,6 +196,12 @@ type rbOps interface {
 }
 
 var errRBAgentUnreachable = errors.New("the agent did not answer")
+
+// rbDNSOps puts back the DNS records a cutover's actions moved (optional:
+// operations that do not have it skip the step).
+type rbDNSOps interface {
+	RestoreDNS(ctx context.Context, rec *rbRecord, log func(string)) (int, error)
+}
 
 // rbNewRecord fills a record's ID, state and domain controller check.
 func rbNewRecord(method string, source rbSource, created rbNew, vm *vmMachine) rbRecord {
@@ -300,6 +309,9 @@ func rbPlanSteps(rec rbRecord, options rbOptions) []rbStep {
 			}
 			steps = append(steps, rbStep{Key: "network", Title: title})
 		}
+		if rec.DNSRecord != "" && options.Start {
+			steps = append(steps, rbStep{Key: "dns", Title: "Put back the DNS records the cutover moved, so the name points at the old address again"})
+		}
 		if options.Start {
 			steps = append(steps, rbStep{Key: "start", Title: "Start the old VM " + rec.Source.Name + " on " + vmNonEmpty(rec.Source.Server, "its host")})
 		}
@@ -399,6 +411,7 @@ func rbRun(ctx context.Context, rec rbRecord, options rbOptions, ops rbOps, log 
 	if ctx.Err() != nil {
 		return finish(rbStateFailed, "The rollback was stopped after the new VM was turned off. Roll back again to finish.")
 	}
+	dnsFailed := ""
 	switch rec.Source.Kind {
 	case "vmware", "hyperv":
 		if index("name") >= 0 {
@@ -424,6 +437,21 @@ func rbRun(ctx context.Context, rec rbRecord, options rbOptions, ops rbOps, log 
 				text = fmt.Sprintf("Put %s of the old VM back as they were before the cutover.", vmPluralWord(changed, "network adapter"))
 			}
 			mark("network", rbStepOK, text)
+		}
+		if index("dns") >= 0 {
+			if dnsOps, ok := ops.(rbDNSOps); ok {
+				changed, err := dnsOps.RestoreDNS(ctx, &rec, log)
+				if err != nil {
+					// The old VM still starts: its own address answers, only
+					// the name points elsewhere until DNS is put back.
+					dnsFailed = "The DNS records were not put back (" + err.Error() + "): the record of what changed is " + rec.DNSRecord + "."
+					mark("dns", rbStepFailed, dnsFailed)
+				} else {
+					mark("dns", rbStepOK, fmt.Sprintf("Put back %s as they were before the cutover.", vmPluralWord(changed, "DNS record change")))
+				}
+			} else {
+				mark("dns", rbStepManual, "Put the DNS records back by hand: the record of what changed is "+rec.DNSRecord+".")
+			}
 		}
 		if index("start") >= 0 {
 			if err := ops.StartSource(ctx, &rec, log); err != nil {
@@ -455,6 +483,9 @@ func rbRun(ctx context.Context, rec rbRecord, options rbOptions, ops rbOps, log 
 			"Turn the original server " + rec.Source.Name + " on where it was (its hypervisor, its iLO/iDRAC or its power button) and check it answers on its usual address.",
 		}
 		return finish(rbStatePartial, "The new VM is off. This application does not know where the original server runs: turn it on by hand.")
+	}
+	if dnsFailed != "" {
+		return finish(rbStatePartial, rec.Name+" is back on the old VM, but "+strings.ToLower(dnsFailed[:1])+dnsFailed[1:])
 	}
 	return finish(rbStateDone, rec.Name+" is rolled back: the new VM is off and disconnected, and the old one is back. "+rbAfterHelp(rec))
 }
