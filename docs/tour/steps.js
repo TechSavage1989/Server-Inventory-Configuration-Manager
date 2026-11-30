@@ -723,38 +723,38 @@ window.TOUR_STEPS = [
   "title": "Build Hyper-V hosts and clusters",
   "where": "Migration and replication → Build Hyper-V hosts",
   "runs": "your admin computer, changing the new nodes over PowerShell remoting",
-  "lede": "Draft the new Hyper-V hosts or cluster from the VMware data: switches and VLANs, the live migration network, iSCSI or Fibre Channel, Cluster Shared Volumes and quorum. Or add hosts to a cluster you already have.",
+  "lede": "Start with a Windows server or build a failover cluster. Guided setup walks through the networks, VM storage, host settings, review and verification. VMware settings are optional.",
   "shots": [
    {
     "name": "hvbuild",
-    "label": "Draft",
+    "label": "Guided setup",
     "screen": "Migration and replication → Build Hyper-V hosts",
     "pins": [
      [
       "#hbModeNew",
-      "Three ways to start",
-      "A new cluster from the VMware data, add hosts to an existing Hyper-V cluster (read first, then matched to its switches and storage), or a new cluster from Hyper-V hosts you already have."
+      "Standalone host",
+      "Start with one Windows server and choose its network and VM storage."
      ],
      [
-      "#hbSourceCluster",
-      "Replace",
-      "The VMware cluster the new one replaces. Draft plan from VMware fills nodes, switches, VLANs, storage and addresses, each with the reason."
+      "#hbModeCluster",
+      "New failover cluster",
+      "Start with two nodes, then configure shared storage and quorum."
      ],
      [
-      "#hbEditor *@@What the VMware data says",
-      "What the VMware data says",
-      "iSCSI initiators, DNS servers, time source and the size of the hosts being replaced."
+      "#hbUseVmware",
+      "Optional VMware settings",
+      "Import a selected host or cluster when moving from ESXi."
      ],
      [
-      "#hbEditor *@@Node 1 (replaces",
-      "Nodes",
-      "One per ESXi host. Read nodes reads each node's adapters so the right ports can be ticked; everything filled in is tagged Suggested until you change it."
+      "#hbBlank",
+      "Start the plan",
+      "Enter the Windows server names on the next page. Starting the plan changes no server."
      ]
     ]
    }
   ],
   "say": [
-   "Press Draft plan from VMware, type the node names and press Read nodes.",
+   "Select Start host plan or Start cluster plan, enter the server names and select Read nodes.",
    "Further down, Preview each step: it lists exactly what each node would change; Approve and apply makes only those changes.",
    "Show \"Add hosts to an existing Hyper-V cluster\": it reads the cluster and matches the new node to it, including its MPIO policy and adapter names.",
    "For iSCSI, each node's card lists the sessions the storage step will make (every iSCSI address with every array port on its subnet) and shows the node's initiator name with Copy, to add to the array's host group first.",
@@ -852,9 +852,9 @@ window.TOUR_STEPS = [
       "Servers, not answering, jobs, up to date, behind, failing, paused, cut over and alerts."
      ],
      [
-      "#rpPlatform",
-      "Install the agent",
-      "Windows through the administrative share, or Linux over SSH with the host key pinned. Your current sign-in is the default account."
+      "#rpSetup",
+      "Local agent setup",
+      "Open the Windows or Linux instructions and run setup on the source server. Add the existing agent here with its key and certificate thumbprint. Remote installation is disabled."
      ],
      [
       "#rpReceiverLink",
@@ -889,7 +889,7 @@ window.TOUR_STEPS = [
    "At cutover the listed services stop and a verified final round runs; any failure starts the services again and replication carries on."
   ],
   "limits": [
-   "Push install across a real domain and striped or mirrored dynamic volumes on 2016 to 2022 still need field validation."
+   "Local setup and pairing on real Windows and Linux servers, plus striped or mirrored dynamic Windows volumes, still need field validation."
   ]
  },
  {
@@ -1142,7 +1142,7 @@ window.TOUR_STEPS = [
      [
       "#asActions",
       "Bulk actions",
-      "Install agents, create jobs, sync, pause, resume, test failover, set wave, cut over, cancel a scheduled cutover. Each runs through that method's own rules."
+      "Open local agent setup and pairing, create jobs, sync, pause, resume, test failover, set wave, cut over, cancel a scheduled cutover. Each runs through that method's own rules."
      ],
      [
       "#asRows *@@Seeded and kept in sync",

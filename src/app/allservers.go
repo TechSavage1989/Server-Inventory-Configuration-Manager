@@ -779,7 +779,7 @@ type asRunner struct {
 
 // asActionLabels name each bulk action in results and refusals.
 var asActionLabels = map[string]string{
-	asActInstall: "Install agents", asActCreateJob: "Create replication jobs", asActSync: "Sync now", asActPause: "Pause", asActResume: "Resume",
+	asActInstall: "Set up agents", asActCreateJob: "Create replication jobs", asActSync: "Sync now", asActPause: "Pause", asActResume: "Resume",
 	asActTest: "Test failover", asActEndTest: "End test", asActWave: "Set wave", asActCutover: "Cut over", asActCancelCut: "Cancel scheduled cutover",
 }
 

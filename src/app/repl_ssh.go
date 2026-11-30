@@ -1,11 +1,8 @@
 package main
 
-// Installing the Linux agent from the console over SSH. The host key must
-// match a fingerprint the operator trusted (shown on first contact, as with
-// vCenter certificates); the password is used for the connection and for
-// sudo (sent on standard input, never on a command line) and never saved
-// or logged. The agent is uploaded to a private temporary folder, installed
-// with --agent-install as root, and the folder removed.
+// Pinned SSH connections for supported Linux operations. Credentials stay
+// in memory, and sudo passwords use standard input. Remote agent setup is
+// refused; its service can only be installed locally on the source server.
 
 import (
 	"bytes"
@@ -210,38 +207,10 @@ func replLoadLinuxAgent(path string) ([]byte, error) {
 	return raw, nil
 }
 
-// replSSHInstallAgent uploads and installs the agent and returns the key
-// and certificate thumbprint it printed.
+// replSSHInstallAgent refuses before dialing or uploading anything. Kept
+// as a compatibility guard so no caller can restore remote service installs.
 func replSSHInstallAgent(ctx context.Context, target replSSHTarget, agent []byte, port int, log func(string)) (key, thumbprint string, err error) {
-	client, err := replSSHDial(ctx, target)
-	if err != nil {
-		return "", "", err
-	}
-	defer client.Close()
-	log(fmt.Sprintf("%s: copying the agent over SSH.", target.Host))
-	dir, err := replSSHRun(ctx, client, `umask 077 && d=$(mktemp -d /tmp/simm-agent.XXXXXXXX) && cat > "$d/simm-agent" && chmod 700 "$d/simm-agent" && printf '%s' "$d"`, bytes.NewReader(agent))
-	if err != nil || !replSSHTempDir.MatchString(dir) {
-		return "", "", fmt.Errorf("the agent could not be copied to %s: %s", target.Host, replSSHScrub(strings.TrimSpace(dir+" "+fmt.Sprint(err)), target.Password))
-	}
-	defer replSSHRun(context.Background(), client, "rm -rf '"+dir+"'", nil)
-	log(fmt.Sprintf("%s: installing the agent service.", target.Host))
-	command, stdin := replSSHSudo(target, "'"+dir+"/simm-agent' --agent-install --port "+strconv.Itoa(port))
-	out, err := replSSHRun(ctx, client, command, stdin)
-	out = replSSHScrub(out, target.Password)
-	if err != nil {
-		if strings.Contains(out, "a terminal is required") || strings.Contains(out, "no tty present") {
-			return "", "", fmt.Errorf("sudo on %s needs a terminal; allow this account to use sudo without one, or use root", target.Host)
-		}
-		if strings.Contains(out, "incorrect password") || strings.Contains(out, "is not in the sudoers") || strings.Contains(out, "not allowed to") {
-			return "", "", fmt.Errorf("%s did not let this account use sudo: %s", target.Host, out)
-		}
-		return "", "", fmt.Errorf("the install on %s failed: %s", target.Host, out)
-	}
-	keyMatch, thumbMatch := replSSHKeyLine.FindStringSubmatch(out), replSSHThumbLine.FindStringSubmatch(out)
-	if keyMatch == nil || thumbMatch == nil {
-		return "", "", fmt.Errorf("the agent on %s did not report its key and thumbprint: %s", target.Host, out)
-	}
-	return keyMatch[1], thumbMatch[1], nil
+	return "", "", errors.New(replRemoteInstallDisabled)
 }
 
 // replSSHUninstallAgent removes the agent from a Linux server.

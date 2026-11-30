@@ -723,6 +723,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .rp-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:calc(12*var(--sp))}.rp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s3)}.rp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.rp-subhead{margin-top:calc(12*var(--sp));font-weight:700;color:#23334b}.tt-end-name{width:12em;max-width:100%;margin:0 calc(6*var(--sp)) 0 0}
 .fv-end-name{width:12em;max-width:100%;margin:calc(4*var(--sp)) calc(8*var(--sp)) 0 0}#vmFailover{margin-top:calc(12*var(--sp))}
 .rp-log{max-height:180px;overflow:auto;margin:calc(8*var(--sp)) 0 0;padding:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc;font:11px/1.45 Consolas,monospace;color:#23334b;white-space:pre-wrap;overflow-wrap:anywhere}
+.rp-setup-command{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2,8px) 0;padding:var(--s3,10px);background:#f4f7fb;border-radius:6px}
 .rp-manual{margin-top:calc(12*var(--sp));border-top:1px solid #e3e8f0;padding-top:calc(8*var(--sp))}.rp-manual summary{cursor:pointer;font-weight:650;color:#23334b}
 .rp-alerts{margin:calc(8*var(--sp)) 0 0;padding-left:calc(18*var(--sp));max-height:260px;overflow:auto}.rp-alerts li{margin:calc(5*var(--sp)) 0;overflow-wrap:anywhere}.rp-alerts li.danger{color:#9b2c22}.rp-alerts li.warning{color:#74551f}.rp-alerts li.rp-quiet{list-style:none;margin-left:calc(-18*var(--sp));color:#596b80}
 .rp-agent{margin-top:calc(10*var(--sp))}.rp-agent-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp))}.rp-agent-title{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.rp-agent-title strong{font-size:max(10.5px,calc(13*var(--fz)));color:#1b2942}.rp-agent-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp))}
@@ -748,6 +749,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 @media(max-width:900px){.vm-two,.vm-guest-cards{grid-template-columns:1fr}}
 .cv-body{overflow:auto;min-height:0;flex:1 1 auto}
 .hb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.hb-where{margin:0}
+.hb-guide{display:grid;gap:var(--s2)}.hb-guide-bar,.hb-guide-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.hb-guide-bar{justify-content:space-between}.hb-guide-nav button{font:inherit;color:#344960;background:#fff;border:1px solid #bcc9d9;border-radius:6px;padding:var(--s1) var(--s2);cursor:pointer}.hb-guide-nav button[aria-current=step]{color:#173d77;background:#e9f2ff;border-color:#4778af;font-weight:700}.hb-guide-nav button:disabled{opacity:.6;cursor:default}.hb-optional>summary{cursor:pointer;padding:var(--s2);font-weight:600}.hb-review{display:grid;grid-template-columns:max-content 1fr;gap:var(--s2);margin:var(--s3) 0}.hb-review dt{font-weight:650}.hb-review dd{margin:0;overflow-wrap:anywhere}.hb-guide-footer:empty,#hbSaveStatus:empty{display:none}#tabHvBuild .hb-guide-hidden{display:none!important}#hbGuideNav[hidden],#hbGuideFooter[hidden]{display:none}
 .nc-status{min-height:1.4em}.nc-device{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));margin-top:calc(8*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #e3e8f0;border-radius:9px;background:#fff}.nc-device-text{flex:1 1 260px;min-width:0;overflow-wrap:anywhere;font-size:max(10.5px,calc(12.5*var(--fz)))}.nc-device-text .hb-why{display:block}.nc-join-row{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));margin-top:calc(6*var(--sp))}.nc-join-row .nc-device-text{flex:1 1 220px}
 .hb-section{border:1px solid #dbe3ed;border-radius:10px;padding:var(--s3);background:#fff}#hbEditor>.hb-section+.hb-section{margin-top:max(6px,calc(10*var(--sp)))}.hb-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(4*var(--sp));font-size:max(10.5px,calc(13*var(--fz)))}.hb-section .migrate-help{margin-top:calc(4*var(--sp))}
 .hb-actions{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s2)}.hb-actions select{max-width:260px}.hb-actions #hbSaved{max-width:min(520px,100%)}.hb-saved-label{font-weight:600;font-size:max(10.5px,calc(13*var(--fz)));color:var(--muted,#5b6472);margin-left:calc(8*var(--sp))}
@@ -1291,7 +1293,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     </section>
 
     <section class="tab-panel" id="tabMigration" role="tabpanel" aria-labelledby="tabButtonMigration">
-      <div class="tool-layout"><nav class="tool-nav" id="migrationNav" aria-label="Migration and replication tools"><div class="tool-group"><div class="tool-group-title">Start here</div><button class="tool-item tool-guide tool-wizard" type="button" data-tool="wizard" aria-pressed="false"><span class="tool-name">New migration</span><span class="tool-desc">Pick what you are moving, where it goes and when, on one set of screens. Start it and watch it here, or follow the steps for any other way.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="servers" aria-pressed="false"><span class="tool-name">All jobs and servers<span class="tab-badge tool-badge hidden" id="serversBadge"></span></span><span class="tool-desc">Every server, VM and job being moved, replicated, converted or restored, with live status. Act on many at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer, or the Hyper-V host for plans and tests</span></button><button class="tool-item" type="button" data-tool="alerts" aria-pressed="false"><span class="tool-name">Alerts<span class="tab-badge tool-badge hidden" id="alertsBadge"></span></span><span class="tool-desc">E-mail, Teams, Slack or a webhook when a job fails, a copy falls behind, a cutover ends or an agent stops answering.</span><span class="tool-runs"><b>Runs on</b> the computer that runs the jobs and plans, while this application is open</span></button><button class="tool-item" type="button" data-tool="rollback" aria-pressed="false"><span class="tool-name">Roll back<span class="tab-badge tool-badge hidden" id="rollbackBadge"></span></span><span class="tool-desc">The migrated server does not work? Turn the new VM off and start the original again, or follow the steps for any other way of moving.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer that cut it over</span></button></div><div class="tool-section-title" id="toolsAdvancedTitle">Tools (advanced): each part on its own</div><div class="tool-group"><div class="tool-group-title">Plan</div><button class="tool-item" type="button" data-tool="plan" aria-pressed="false"><span class="tool-name">Plan and runbook</span><span class="tool-desc">Waves, network map and the runbook (HTML and Word).</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="hvbuild" aria-pressed="false"><span class="tool-name">Build Hyper-V hosts<span class="tab-badge tool-badge hidden" id="hvbuildBadge"></span></span><span class="tool-desc">Set up Hyper-V, switches, storage and a failover cluster from the VMware data.</span><span class="tool-runs"><b>Runs on</b> your admin computer, changing the new Hyper-V nodes</span></button></div><div class="tool-group"><div class="tool-group-title">Move servers</div><button class="tool-item" type="button" data-tool="movevms" aria-pressed="false"><span class="tool-name">Move VMs<span class="tab-badge tool-badge" id="movevmsBadge">Ready</span></span><span class="tool-desc">VMware or Hyper-V VMs, nothing installed in them. Copy, then cut over.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or your admin computer</span></button><button class="tool-item" type="button" data-tool="plans" aria-pressed="false"><span class="tool-name">Migration plans<span class="tab-badge tool-badge hidden" id="plansBadge"></span></span><span class="tool-desc">Many VMs at once: scheduled seeding, automatic syncs, test and scheduled cutover.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="replicate" aria-pressed="false"><span class="tool-name">Replicate servers<span class="tab-badge tool-badge" id="replicationTabBadge">Ready</span></span><span class="tool-desc">Any Windows or Linux server, physical or virtual, kept in sync by an agent until cutover.</span><span class="tool-runs"><b>Runs on</b> your admin computer; agent on each source server</span></button><button class="tool-item" type="button" data-tool="diskcopy" aria-pressed="false"><span class="tool-name">Receive and send disks<span class="tab-badge tool-badge" id="diskcopyBadge">Ready</span></span><span class="tool-desc">The receiver every copy goes to, and Send by hand without the agent.</span><span class="tool-runs"><b>Runs on</b> the receiving computer; Send inside the source</span></button><button class="tool-item" type="button" data-tool="failover" aria-pressed="false"><span class="tool-name">Start VMs from copies</span><span class="tool-desc">Test failover or the production VM on Hyper-V.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host receiving the copies</span></button><button class="tool-item" type="button" data-tool="shares" aria-pressed="false"><span class="tool-name">Move file shares<span class="tab-badge tool-badge" id="migrateTabBadge">Ready</span></span><span class="tool-desc">Shares, files and permissions from an old file server.</span><span class="tool-runs"><b>Runs on</b> the new file server, or any admin computer</span></button><button class="tool-item" type="button" data-tool="sqlmove" aria-pressed="false"><span class="tool-name">Move SQL databases<span class="tab-badge tool-badge hidden" id="sqlBadge"></span></span><span class="tool-desc">Databases, logins and jobs to a new SQL Server: backup and restore, log shipping or a distributed availability group.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the SQL Servers</span></button><button class="tool-item" type="button" data-tool="dcmove" aria-pressed="false"><span class="tool-name">Move a domain controller<span class="tab-badge tool-badge hidden" id="dcBadge"></span></span><span class="tool-desc">Build a new DC like the old one, promote it, move the FSMO roles and demote the old DC, with checks before every change.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the DCs</span></button></div><div class="tool-group"><div class="tool-group-title">Disks</div><button class="tool-item" type="button" data-tool="convert" aria-pressed="false"><span class="tool-name">Convert disk images<span class="tab-badge tool-badge" id="convertTabBadge">Ready</span></span><span class="tool-desc">VMDK, VHD(X), qcow2, raw: convert, fix up drivers, send to a host, P2V.</span><span class="tool-runs"><b>Runs on</b> any Windows computer that reaches the files</span></button></div><div class="tool-group"><div class="tool-group-title">Inside the machine</div><button class="tool-item" type="button" data-tool="guest" aria-pressed="false"><span class="tool-name">Prepare and fix up</span><span class="tool-desc">Record settings before the move; fix the machine up after it, from outside.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer; nothing in the machine</span></button><button class="tool-item" type="button" data-tool="compare" aria-pressed="false"><span class="tool-name">Compare before and after</span><span class="tool-desc">What changed between two inventories.</span><span class="tool-runs"><b>Runs on</b> any computer</span></button></div><div class="tool-group"><div class="tool-group-title">After the move</div><button class="tool-item" type="button" data-tool="backups" aria-pressed="false"><span class="tool-name">Backups and identity<span class="tab-badge tool-badge hidden" id="backupsBadge"></span></span><span class="tool-desc">Is each migrated VM still backed up, and why does it show twice in Acronis or the RMM?</span><span class="tool-runs"><b>Runs on</b> your admin computer; reads Acronis and an RMM export</span></button></div></nav>
+      <div class="tool-layout"><nav class="tool-nav" id="migrationNav" aria-label="Migration and replication tools"><div class="tool-group"><div class="tool-group-title">Start here</div><button class="tool-item tool-guide tool-wizard" type="button" data-tool="wizard" aria-pressed="false"><span class="tool-name">New migration</span><span class="tool-desc">Pick what you are moving, where it goes and when, on one set of screens. Start it and watch it here, or follow the steps for any other way.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="servers" aria-pressed="false"><span class="tool-name">All jobs and servers<span class="tab-badge tool-badge hidden" id="serversBadge"></span></span><span class="tool-desc">Every server, VM and job being moved, replicated, converted or restored, with live status. Act on many at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer, or the Hyper-V host for plans and tests</span></button><button class="tool-item" type="button" data-tool="alerts" aria-pressed="false"><span class="tool-name">Alerts<span class="tab-badge tool-badge hidden" id="alertsBadge"></span></span><span class="tool-desc">E-mail, Teams, Slack or a webhook when a job fails, a copy falls behind, a cutover ends or an agent stops answering.</span><span class="tool-runs"><b>Runs on</b> the computer that runs the jobs and plans, while this application is open</span></button><button class="tool-item" type="button" data-tool="rollback" aria-pressed="false"><span class="tool-name">Roll back<span class="tab-badge tool-badge hidden" id="rollbackBadge"></span></span><span class="tool-desc">The migrated server does not work? Turn the new VM off and start the original again, or follow the steps for any other way of moving.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer that cut it over</span></button></div><div class="tool-section-title" id="toolsAdvancedTitle">Tools (advanced): each part on its own</div><div class="tool-group"><div class="tool-group-title">Plan</div><button class="tool-item" type="button" data-tool="plan" aria-pressed="false"><span class="tool-name">Plan and runbook</span><span class="tool-desc">Waves, network map and the runbook (HTML and Word).</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="hvbuild" aria-pressed="false"><span class="tool-name">Build Hyper-V hosts<span class="tab-badge tool-badge hidden" id="hvbuildBadge"></span></span><span class="tool-desc">Build a standalone Windows host, create a failover cluster or add a node to one.</span><span class="tool-runs"><b>Runs on</b> your admin computer, changing the new Hyper-V nodes</span></button></div><div class="tool-group"><div class="tool-group-title">Move servers</div><button class="tool-item" type="button" data-tool="movevms" aria-pressed="false"><span class="tool-name">Move VMs<span class="tab-badge tool-badge" id="movevmsBadge">Ready</span></span><span class="tool-desc">VMware or Hyper-V VMs, nothing installed in them. Copy, then cut over.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or your admin computer</span></button><button class="tool-item" type="button" data-tool="plans" aria-pressed="false"><span class="tool-name">Migration plans<span class="tab-badge tool-badge hidden" id="plansBadge"></span></span><span class="tool-desc">Many VMs at once: scheduled seeding, automatic syncs, test and scheduled cutover.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="replicate" aria-pressed="false"><span class="tool-name">Replicate servers<span class="tab-badge tool-badge" id="replicationTabBadge">Ready</span></span><span class="tool-desc">Any Windows or Linux server, physical or virtual, kept in sync by an agent until cutover.</span><span class="tool-runs"><b>Runs on</b> your admin computer; agent on each source server</span></button><button class="tool-item" type="button" data-tool="diskcopy" aria-pressed="false"><span class="tool-name">Receive and send disks<span class="tab-badge tool-badge" id="diskcopyBadge">Ready</span></span><span class="tool-desc">The receiver every copy goes to, and Send by hand without the agent.</span><span class="tool-runs"><b>Runs on</b> the receiving computer; Send inside the source</span></button><button class="tool-item" type="button" data-tool="failover" aria-pressed="false"><span class="tool-name">Start VMs from copies</span><span class="tool-desc">Test failover or the production VM on Hyper-V.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host receiving the copies</span></button><button class="tool-item" type="button" data-tool="shares" aria-pressed="false"><span class="tool-name">Move file shares<span class="tab-badge tool-badge" id="migrateTabBadge">Ready</span></span><span class="tool-desc">Shares, files and permissions from an old file server.</span><span class="tool-runs"><b>Runs on</b> the new file server, or any admin computer</span></button><button class="tool-item" type="button" data-tool="sqlmove" aria-pressed="false"><span class="tool-name">Move SQL databases<span class="tab-badge tool-badge hidden" id="sqlBadge"></span></span><span class="tool-desc">Databases, logins and jobs to a new SQL Server: backup and restore, log shipping or a distributed availability group.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the SQL Servers</span></button><button class="tool-item" type="button" data-tool="dcmove" aria-pressed="false"><span class="tool-name">Move a domain controller<span class="tab-badge tool-badge hidden" id="dcBadge"></span></span><span class="tool-desc">Build a new DC like the old one, promote it, move the FSMO roles and demote the old DC, with checks before every change.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the DCs</span></button></div><div class="tool-group"><div class="tool-group-title">Disks</div><button class="tool-item" type="button" data-tool="convert" aria-pressed="false"><span class="tool-name">Convert disk images<span class="tab-badge tool-badge" id="convertTabBadge">Ready</span></span><span class="tool-desc">VMDK, VHD(X), qcow2, raw: convert, fix up drivers, send to a host, P2V.</span><span class="tool-runs"><b>Runs on</b> any Windows computer that reaches the files</span></button></div><div class="tool-group"><div class="tool-group-title">Inside the machine</div><button class="tool-item" type="button" data-tool="guest" aria-pressed="false"><span class="tool-name">Prepare and fix up</span><span class="tool-desc">Record settings before the move; fix the machine up after it, from outside.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer; nothing in the machine</span></button><button class="tool-item" type="button" data-tool="compare" aria-pressed="false"><span class="tool-name">Compare before and after</span><span class="tool-desc">What changed between two inventories.</span><span class="tool-runs"><b>Runs on</b> any computer</span></button></div><div class="tool-group"><div class="tool-group-title">After the move</div><button class="tool-item" type="button" data-tool="backups" aria-pressed="false"><span class="tool-name">Backups and identity<span class="tab-badge tool-badge hidden" id="backupsBadge"></span></span><span class="tool-desc">Is each migrated VM still backed up, and why does it show twice in Acronis or the RMM?</span><span class="tool-runs"><b>Runs on</b> your admin computer; reads Acronis and an RMM export</span></button></div></nav>
       <div class="tool-host" id="migrationHost"><div class="tool-current" id="migrationCurrent"></div>
     <div class="pg-banner hidden" id="pgBanner" role="status" aria-live="polite"><span id="pgBannerText"></span><button class="secondary-button" id="pgBannerOpen" type="button">Production protection settings</button></div>
     <section class="tool-pane" id="tabWizard" aria-labelledby="nwTitle">
@@ -1773,12 +1775,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     </section>
     <section class="tool-pane" id="tabHvBuild" aria-label="Build Hyper-V hosts">
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title">Build Hyper-V hosts and clusters</div><div class="card-subtitle">Set up new Hyper-V hosts, or a failover cluster, the way the VMware environment is set up today: roles, virtual switches with the same VLANs, iSCSI or Fibre Channel storage, Cluster Shared Volumes sized from the datastores, the quorum witness and live migration. Every step first shows exactly what it will change on each computer and changes nothing until you approve it. A step can be run again at any time; it only adds what is missing and never removes anything.</div></div></div>
+        <div class="card-header"><div><div class="card-title">Build Hyper-V hosts and clusters</div><div class="card-subtitle">Choose what to build, set up the servers, then preview each change before applying it.</div></div></div>
         <div class="card-body hb-body">
-          <div class="vm-runs-on hb-where"><span class="vm-lead">Runs on this computer, your admin computer.</span> It reaches each new node over PowerShell remoting (WinRM, the channel Windows Admin Center and Server Manager use); nothing is installed on the nodes. The cluster steps run here with your own Windows account.</div>
+          <div class="vm-runs-on hb-where"><span class="vm-lead">Runs on this computer, your admin computer.</span> Use an account with administrator access to the Windows servers. The app reads and configures them over Windows Remote Management (WinRM).</div>
           <div class="restore-status" id="hbStatus" role="status" aria-live="polite"></div>
+          <div id="hbGuide" class="hb-guide">
+            <div class="hb-guide-bar"><strong id="hbGuidePlace" tabindex="-1"></strong><div class="hb-actions"><button type="button" class="secondary-button hidden" id="hbGuideSave">Save plan</button><button type="button" class="secondary-button" id="hbGuideView" aria-pressed="false">Show all steps</button></div></div>
+            <nav id="hbGuideNav" class="hb-guide-nav" aria-label="Build setup steps"></nav>
+          </div>
+          <div class="migrate-inline-status" id="hbSaveStatus" role="status" aria-live="polite"></div>
           <div id="hbEditor"></div>
-          <div class="hb-section" id="ncPanel"><div class="hb-section-head"><strong>Switches and storage array</strong><span class="vm-step-where">Read only, optional</span></div>
+          <details id="hbConnectors" data-hb-page="3" class="hb-optional"><summary>Check physical switch ports or storage array access (optional)</summary><div class="hb-section" id="ncPanel"><div class="hb-section-head"><strong>Switches and storage array</strong><span class="vm-step-where">Read only, optional</span></div>
             <div class="migrate-help">Read the switch ports and the iSCSI array so the checks can compare each new node with the existing ones. Switches are only read: when a port is wrong, the check shows the exact commands to run yourself. Changes on the array are made only after you preview and approve them. Passwords are kept in Windows Credential Manager on this computer, never in a plan or file.</div>
             <div class="hb-card" id="ncSwitchForm"><div class="hb-card-head"><strong>Switch</strong><span class="hb-from">SSH, read commands only</span></div>
               <div class="hb-grid field-row"><label class="vm-field hb-field">Switch address<input id="ncSwHost" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="core-sw1.example.com or 10.0.0.2"></label><label class="vm-field hb-field">Operating system<select id="ncSwVendor"></select></label><label class="vm-field hb-field">Account<input id="ncSwUser" type="text" maxlength="128" autocomplete="off" spellcheck="false"></label><label class="vm-field hb-field">Password<input id="ncSwPass" type="password" maxlength="256" autocomplete="new-password"></label></div>
@@ -1797,19 +1804,21 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             </div>
             <details class="migrate-log-block"><summary>Connector messages</summary><div class="log-view migrate-log" id="ncLog" tabindex="0" aria-label="Connector messages"></div></details>
           </div>
-          <div class="hb-section" id="hbBuild"><div class="hb-section-head"><strong>6. Build, one step at a time</strong><span class="vm-step-where">Preview, check, approve</span></div>
-            <div class="migrate-help">Run the steps in order. Check every step previews them all and changes nothing, so you see every change and anything that blocks one before you approve the first. Approve and apply makes exactly the previewed changes and nothing else; the next step to do is marked Next.</div>
+          </details>
+          <div class="hb-section" id="hbBuild" data-hb-page="5"><div class="hb-section-head"><strong>6. Review and build</strong><span class="vm-step-where">Preview, check, approve</span></div>
+            <div class="migrate-help">Review the plan below. Select Check every step to see proposed changes and anything that needs attention. Start with the step marked Next. Read its preview, then use Approve and apply when you are ready.</div>
+            <dl id="hbReview" class="hb-review"></dl>
             <div class="hb-actions"><button class="primary-button" id="hbSave" type="button">Save plan</button><button class="secondary-button" id="hbCheckAll" type="button">Check every step</button><button class="secondary-button danger-button hidden" id="hbStop" type="button">Stop</button><button class="secondary-button hidden" id="hbOpenReport" type="button">Open validation report</button><button class="secondary-button hidden" id="hbOpenFolder" type="button">Open build log folder</button></div>
-            <div class="migrate-inline-status" id="hbSaveStatus"></div>
             <div class="restore-alert warning hidden" id="hbUnsaved" role="status">Unsaved changes. Save and preview saves the plan first, so every step is checked with them.</div>
             <ol class="hb-steps" id="hbSteps"></ol>
           </div>
-          <div class="hb-section" id="hbVerify"><div class="hb-section-head"><strong>7. Verify</strong><span class="vm-step-where">Read only</span></div>
+          <div class="hb-section" id="hbVerify" data-hb-page="6"><div class="hb-section-head"><strong>7. Verify</strong><span class="vm-step-where">Read only</span></div>
             <div class="migrate-help">Built-in checks read each node, the existing nodes and the cluster, and say Pass, Review or Fail with the value expected, the value found and the evidence. They never change anything. A check that fails before a step stops it from being applied; one that fails after a step keeps it from Done. A Fix opens the step that fixes it, to preview and approve as usual.</div>
             <div class="hb-actions"><button class="secondary-button" id="hbVerifyAll" type="button">Verify everything</button><button class="secondary-button danger-button" id="hbVerifyStop" type="button" disabled>Stop verifying</button></div>
             <div class="migrate-inline-status" id="hbVerifyStatus" role="status" aria-live="polite"></div>
             <div id="hbChecks"></div>
             <details class="hb-compare" id="hbCompareBox"><summary>Compare the nodes side by side</summary><div id="hbCompare"></div></details>
+            <div class="hb-card hidden" id="hbWorkloadHA"><strong>Make a VM highly available</strong><div class="migrate-help">Keep the VM configuration and virtual disks on storage accessible to every node. In Failover Cluster Manager, open Roles, select Configure Role, then Virtual Machine and choose the VM. Confirm its role is Running and check the Owner Node. For a planned move, use a test VM in the live migration test below.</div></div>
             <div class="hb-lmtest" id="hbLmTest"><strong>Live migration test</strong><div class="hb-why">Moves one running clustered VM to a node of this plan and back while pinging it, then reports each move. Nothing else changes.</div>
               <div class="hb-actions"><select id="hbLmVm" aria-label="VM to move"></select><select id="hbLmNode" aria-label="Node to move it to"></select><button class="secondary-button" id="hbLmPreview" type="button">Preview the test</button><button class="primary-button" id="hbLmApply" type="button" disabled>Approve and run&hellip;</button></div>
               <div class="hb-why" id="hbLmStatus" role="status" aria-live="polite"></div></div>
@@ -1819,6 +1828,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="hb-report" id="hbReport"><div class="hb-actions"><select id="hbReportScope" aria-label="Report for"><option value="">Whole plan and cluster</option></select><button class="secondary-button" id="hbReportWrite" type="button">Write report</button><button class="secondary-button" id="hbReportOpen" type="button" disabled>Open report</button><button class="secondary-button" id="hbReportWord" type="button" disabled>Open in Word</button><button class="secondary-button" id="hbReportNote" type="button">Copy ticket note</button></div>
               <div class="migrate-inline-status" id="hbReportStatus" role="status" aria-live="polite"></div><pre class="hb-note selectable hidden" id="hbReportNoteText"></pre></div>
           </div>
+          <div class="hb-guide-footer hb-actions" id="hbGuideFooter"><button type="button" class="secondary-button" id="hbGuideBack">Back</button><button type="button" class="primary-button" id="hbGuideNext">Next</button></div>
           <details class="migrate-log-block"><summary>Messages</summary><div class="log-view migrate-log" id="hbLog" tabindex="0" aria-label="Build messages"></div></details>
         </div>
       </div></div>
@@ -2136,13 +2146,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="as-actions" id="asActions" aria-label="Actions on the selected servers"></div>
           <div class="as-why" id="asWhy"></div>
           <section class="migrate-card as-form hidden" id="asFormInstall" aria-labelledby="asInstTitle">
-            <h4 id="asInstTitle">Install the agent on the selected servers</h4>
-            <p class="migrate-help">Runs on this computer and installs the replication agent on each server: Windows through its administrative share (a signed service, no PowerShell on the server), Linux over SSH. Edit the list if a VM's name in the guest differs. Linux servers whose SSH key is new are shown in Replicate servers to check and trust.</p>
+            <h4 id="asInstTitle">Set up agents on the selected servers</h4>
+            <p class="migrate-help">Install the agent locally on each source server, then pair it with this console. Existing jobs keep running. Edit a server name below if its guest name differs.</p>
             <label class="vm-field">Servers (one per line)<textarea id="asInstHosts" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
-            <div class="as-three"><label class="vm-field">The servers run<select id="asInstPlatform"><option value="windows">Windows</option><option value="linux">Linux (SSH port 22)</option></select></label><label class="vm-field" id="asInstUserField">Account<input id="asInstUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field" id="asInstPasswordField">Password<input id="asInstPassword" type="password" autocomplete="off"></label></div>
-            <div id="asInstSignIn"></div>
-            <label class="vm-field as-narrow">Agent port<input id="asInstPort" type="text" inputmode="numeric" maxlength="5" value="44390"></label>
-            <div class="migrate-row"><button class="primary-button" id="asInstRun" type="button">Install agents</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
+            <div class="migrate-row" style="gap:var(--s2,8px)"><button class="primary-button" id="asInstRun" type="button">Open local setup and pairing</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
           </section>
           <section class="migrate-card as-form hidden" id="asFormJobs" aria-labelledby="asJobsTitle">
             <h4 id="asJobsTitle">Create replication jobs for the selected servers</h4>
@@ -2218,33 +2225,32 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     </section>
     <section class="tool-pane" id="tabReplication" aria-label="Replicate servers">
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title">Replicate whole servers</div><div class="card-subtitle">Install the replication agent on the servers you are moving, physical or virtual, then keep every disk copied to the new machine until you cut over. Each round sends only what changed, so the copy stays a few minutes behind. Jobs keep running on the servers when this window is closed.</div></div></div>
+        <div class="card-header"><div><div class="card-title">Replicate whole servers</div><div class="card-subtitle">Set up the replication agent locally on each source server, physical or virtual, pair it here, then keep every disk copied to the new machine until you cut over. Each round sends only what changed, so the copy stays a few minutes behind. Jobs keep running on the servers when this window is closed.</div></div></div>
         <div class="card-body rp-body">
           <div class="rp-summary" id="rpSummary" aria-label="Replication summary"></div>
           <div class="restore-alert danger hidden" id="rpError"></div>
           <div class="hidden rp-empty-top" id="rpEmptyTop"></div>
           <div class="rp-grid">
             <section class="migrate-card" aria-labelledby="rpPushTitle">
-              <h4 id="rpPushTitle">Install the agent on the servers you are copying</h4>
+              <h4 id="rpPushTitle">Pair the agents on the servers you are copying</h4>
               <p class="migrate-help rp-where"><strong>Only the source servers get the agent.</strong> The new machines run a receiver instead: Receive on a Hyper-V host or other Windows computer, or receiver media on a new HyperCore, Nutanix, Proxmox or physical machine. <button class="link-button" id="rpReceiverLink" type="button">Set up a receiver</button></p>
-              <label class="vm-field">The servers run<select id="rpPlatform"><option value="windows">Windows (installed through the administrative share)</option><option value="linux">Linux (installed over SSH)</option></select></label>
-              <p class="migrate-help" id="rpPushHelp">Runs on this computer and installs the agent as a Windows service on each server through its administrative share. You need administrator rights there and File and Printer Sharing allowed. To install it by hand instead, run <span class="vm-mono">SIMM-Agent.exe --agent-install</span> as administrator on the server and add it below.</p>
-              <p class="migrate-help hidden" id="rpPushHelpLinux">Runs on this computer and installs the agent as a systemd service on each server over SSH, using <span class="vm-mono">simm-agent-linux-amd64</span> from the folder this program is in (download it from the same release). Use root or an account that may use sudo. The first time, the server's SSH key is shown so you can check and trust it. Logical volumes on LVM are copied from LVM snapshots; other mounted partitions are copied as they are. To install by hand, run <span class="vm-mono">sudo ./simm-agent-linux-amd64 --agent-install</span> on the server and add it below.</p>
-              <label class="vm-field">Servers (names or addresses, one per line or separated by commas)<textarea id="rpHosts" rows="3" spellcheck="false" autocomplete="off" placeholder="app01.example.com&#10;sql01.example.com"></textarea></label>
-              <div id="rpSignIn"></div>
-              <div class="rp-two" id="rpAccountRow"><label class="vm-field">Account<input id="rpUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field">Password<input id="rpPassword" type="password" autocomplete="off"></label></div>
-              <div class="rp-two"><label class="vm-field">Agent port<input id="rpPort" type="text" inputmode="numeric" maxlength="5" value="44390"></label><label class="vm-field hidden" id="rpSshPortField">SSH port<input id="rpSshPort" type="text" inputmode="numeric" maxlength="5" value="22"></label></div>
-              <div class="migrate-row"><button class="primary-button" id="rpPush" type="button">Install agents</button><button class="secondary-button hidden" id="rpPushStop" type="button">Stop after this server</button></div>
-              <div class="migrate-inline-status" id="rpPushStatus" role="status" aria-live="polite"></div>
-              <ul class="vm-findings hidden" id="rpPushResults"></ul>
-              <pre class="rp-log hidden" id="rpPushLog"></pre>
-              <details class="rp-manual" id="rpManual"><summary>Add an agent installed by hand</summary>
+              <details class="rp-manual" id="rpSetup"><summary>Set up an agent locally</summary>
+                <div class="migrate-cards" style="gap:var(--s2,8px);padding:var(--s3,10px)">
+                  <details class="migrate-card" id="rpWindowsSetup"><summary>Windows source server</summary><p>On the source server, open a terminal as administrator in the folder containing the signed application and run:</p><pre class="selectable rp-setup-command" id="rpWindowsCommand">.\Server-Inventory-Configuration-Manager.exe --agent-install</pre><button class="secondary-button" type="button" data-rp-copy-setup="rpWindowsCommand">Copy Windows command</button><p>Keep the agent key and certificate thumbprint it prints. Add that server below. Installation creates the service on that server only.</p></details>
+                  <details class="migrate-card" id="rpLinuxSetup"><summary>Linux source server</summary><p>On the source server, use the Linux agent from this same release and run:</p><pre class="selectable rp-setup-command" id="rpLinuxCommand">chmod u+x ./simm-agent-linux-amd64
+sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-button" type="button" data-rp-copy-setup="rpLinuxCommand">Copy Linux commands</button><p>Keep the agent key and certificate thumbprint it prints. Add that server below. LVM volumes use snapshots; other mounted partitions need the job's explicit live-read choice.</p></details>
+                </div>
+                <div class="migrate-inline-status" id="rpSetupStatus" role="status" aria-live="polite"></div>
+              </details>
+              <details class="rp-manual" id="rpManual" open><summary>Add an existing agent</summary>
                 <label class="vm-field">Server (name or address, with :port if not 44390)<input id="rpAddAddress" type="text" spellcheck="false" autocomplete="off"></label>
                 <label class="vm-field">Certificate thumbprint<input id="rpAddThumbprint" type="text" spellcheck="false" autocomplete="off"></label>
                 <label class="vm-field">Agent key<input id="rpAddKey" type="password" spellcheck="false" autocomplete="off"></label>
                 <div class="migrate-row"><button class="secondary-button" id="rpAdd" type="button">Add agent</button></div>
                 <div class="migrate-inline-status" id="rpAddStatus" role="status" aria-live="polite"></div>
               </details>
+              <details class="rp-manual" id="rpUninstallAccount"><summary>Account for uninstalling an existing agent</summary><p>Leave the account blank to use your current Windows sign-in. Linux agents require their SSH account. These fields only apply to Uninstall agent on an existing server.</p><div class="rp-two" id="rpAccountRow"><label class="vm-field">Account<input id="rpUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field">Password<input id="rpPassword" type="password" autocomplete="off"></label></div></details>
+              <div class="migrate-inline-status" id="rpPushStatus" role="status" aria-live="polite"></div>
             </section>
             <section class="migrate-card" aria-labelledby="rpAlertsTitle">
               <h4 id="rpAlertsTitle">Alerts</h4>
@@ -2743,7 +2749,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     wizard:{works:'VMware (vCenter or ESXi 6.5 to 8.0) or Hyper-V VMs to this Hyper-V host or its failover cluster, start to finish; every other source and target gets its steps in order, each with the computer it runs on, a live check and its tool',when:'you start any migration and want only the choices it needs, in order',tags:['agentless','live']},
     environment:{works:'VMware vCenter or ESXi and Hyper-V hosts or clusters',tags:['readonly']},
     plan:{works:'Inventories read from VMware or Hyper-V, for every target',tags:['readonly']},
-    hvbuild:{works:'New Hyper-V hosts on Windows Server 2012 R2 to 2025, standalone or a failover cluster with iSCSI or Fibre Channel storage, planned from a vCenter or ESXi 6.5 to 8.0 inventory (or typed in)',when:'the new Hyper-V hosts are installed with Windows Server and joined to the domain, and you want them set up like the VMware hosts before moving VMs to them',tags:['hyperv']},
+    hvbuild:{works:'New Hyper-V hosts on Windows Server 2012 R2 to 2025, standalone or clustered, with optional settings from a VMware inventory',when:'you want to set up networking and storage on Windows Server, build a failover cluster or add another node',tags:['hyperv']},
     servers:{works:'Agent replication jobs (Windows and Linux, physical or virtual), Migration plans and Move VMs copies from VMware or Hyper-V, and the VMs of the inventory read in Discovery',when:'you move or replicate many servers and want one list of their status, or the same action on many at once',tags:['agent','agentless']},
     failover:{works:'Copies received on a Hyper-V host from Move VMs, Replicate servers or Send',tags:['hyperv']},
     rollback:{works:'Built in for Move VMs, Migration plans and New migration (VMware or Hyper-V to this Hyper-V host or a remote host or cluster), moves to HyperCore, Nutanix AHV or Proxmox VE, and production VMs started from agent replication copies; steps for P2V, V2P, conversions, file shares, restores and rebuilt hosts',when:'a migrated server does not work after its cutover and you need the original back',tags:[]},
@@ -3399,10 +3405,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   ['ncSwPass','ncSanPass'].forEach(function(id){byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ncConnect(id==='ncSwPass'?'switch':'san');}});});
   function hbState(){var v=vmwareState();return (v&&v.hvBuild)||null;}
   function hbClone(value){return value?JSON.parse(JSON.stringify(value)):value;}
-  function hbBlankPlan(){return {name:'Hyper-V',nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:'',enhancedSession:'on',numaSpanning:'on',powerPlan:'high',macBase:''},settingsHosts:[],sizing:[],notes:[],suggested:hbSettingKeys.slice()};}
+  function hbBlankPlan(){return {name:'Hyper-V',noVmware:true,nodes:[{name:'',esxi:'',switches:{'SET-Converged':[]},hostIps:{},storage:[]}],switches:[{name:'SET-Converged',from:[],managementOs:true,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500}],hostNics:[],networks:[],storage:{kind:'none',mpio:false,portals:[],targetFilter:'',jumbo:false,arrays:[],disks:[]},cluster:{enabled:false,name:'',addresses:[],witness:'fileshare',witnessShare:'',cloudAccount:'',storageTests:true},settings:{migrationAuth:'Kerberos',maxMigrations:2,maxStorageMigrations:2,performance:'Compression',vmPath:'',vhdPath:'',enhancedSession:'on',numaSpanning:'on',powerPlan:'high',macBase:''},settingsHosts:[],sizing:[],notes:[],suggested:hbSettingKeys.slice()};}
   function hbFacts(name){var s=hbState(),nodes=s&&s.facts&&s.facts.nodes;if(!nodes||!name){return null;}for(var k in nodes){if(nodes.hasOwnProperty(k)&&migrateShortName(k).toLowerCase()===migrateShortName(name).toLowerCase()){return nodes[k];}}return null;}
-  function hbTouch(){hbDirty=true;hbRunLive();hbSync();}
-  function hbSection(parent,title,where,help){var box=el('div','hb-section'),head=el('div','hb-section-head');head.appendChild(el('strong','',title));if(where){head.appendChild(el('span','vm-step-where',where));}box.appendChild(head);if(help){box.appendChild(el('div','migrate-help',help));}parent.appendChild(box);return box;}
+  function hbTouch(){hbDirty=true;hbRunLive();if(hbShowAll||hbPage===5){hbReviewPlan();}hbSync();}
+  function hbSection(parent,page,title,where,help){var box=el('div','hb-section'),head=el('div','hb-section-head');box.setAttribute('data-hb-page',page);head.appendChild(el('strong','',title));if(where){head.appendChild(el('span','vm-step-where',where));}box.appendChild(head);if(help){box.appendChild(el('div','migrate-help',help));}parent.appendChild(box);return box;}
   // Shielded VM local certificates (rule 43): which read computers lack a
   // certificate another one has with its private key.
   function hbSvmStatus(plan){var have={},owners={},names=[];
@@ -3448,7 +3454,80 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // holds the page's own suggestion (its key is in .suggested). A field the
   // operator changes gets '!key' and is never filled again. Reasons live in
   // a non-enumerable _why so they never reach the saved plan.
-  var hbMode='',hbExistingName='',hbReuseNodes=true,hbSource='reuse';
+  var hbMode='',hbExistingName=null,hbImport=false,hbReuseNodes=false,hbSourceHost='';
+  var hbPage=0,hbShowAll=false,hbPageNames=['Start','Servers','Networking','Storage','Host settings','Review and build','Verify'];
+  function hbExistingMode(){return hbMode==='join'||hbMode==='takein';}
+  function hbDraftAvailable(){
+    if(hbExistingMode()){
+      var read=(hbState()||{}).existing,typed=trimText(hbExistingName||'').toLowerCase().split(/[,;\s]+/).filter(Boolean);
+      if(!read||read.kind!==hbMode||!typed.length||typed.join(',')!==vmArr(read.names).join(',').toLowerCase()){return false;}
+    }
+    return !hbImport||!!(vmInventory&&!vmIsHyperV()&&(hbMode!=='new'||hbSourceHost));
+  }
+  function hbClusterPlan(plan){return !!(plan&&(plan.cluster&&(plan.cluster.enabled||plan.cluster.join)||vmArr(plan.nodes).length>1));}
+  function hbPageName(i){return i===4&&hbClusterPlan(hbPlan)?'High availability':hbPageNames[i];}
+  function hbShowPage(i,focus){
+    var previous=hbPage;hbPage=hbPlan?Math.max(0,Math.min(i,hbPageNames.length-1)):0;
+    if(hbPlan&&previous!==hbPage&&!hbShowAll){hbRenderEditor();hbSync();}else{hbUpdateGuide();}
+    if(focus){var place=byId('hbGuidePlace');place.focus();place.scrollIntoView({block:'start'});}
+  }
+  function hbUpdateGuide(){
+    var nav=byId('hbGuideNav'), last=hbPageNames.length-1;
+    if(!hbPlan){hbPage=0;}
+    if(!nav.children.length){hbPageNames.forEach(function(name,i){
+      var b=hbButton(name,'',function(){hbShowPage(i,true);});nav.appendChild(b);
+    });}
+    Array.prototype.forEach.call(nav.children,function(b,i){b.textContent=(i+1)+'. '+hbPageName(i);b.disabled=i>0&&!hbPlan;
+      if(i===hbPage){b.setAttribute('aria-current','step');}else{b.removeAttribute('aria-current');}});
+    nav.hidden=hbShowAll;
+    byId('hbGuidePlace').textContent=hbShowAll?'All setup steps':'Step '+(hbPage+1)+' of '+hbPageNames.length+' | '+hbPageName(hbPage);
+    byId('hbGuideView').textContent=hbShowAll?'Use guided setup':'Show all steps';
+    byId('hbGuideView').setAttribute('aria-pressed',String(hbShowAll));
+    document.querySelectorAll('#tabHvBuild [data-hb-page]').forEach(function(box){
+      box.classList.toggle('hb-guide-hidden',!hbShowAll&&Number(box.getAttribute('data-hb-page'))!==hbPage);});
+    byId('hbGuideFooter').hidden=hbShowAll||!hbPlan;
+    byId('hbGuideSave').classList.toggle('hidden',hbShowAll||!hbPlan||hbPage===5);
+    byId('hbGuideBack').disabled=hbPage===0;
+    var next=byId('hbGuideNext');next.classList.toggle('hidden',hbPage===last);
+    if(hbPage<last){next.textContent='Next: '+hbPageName(hbPage+1);}
+    byId('hbLmTest').classList.toggle('hb-guide-hidden',!hbShowAll&&!hbClusterPlan(hbPlan));
+    if(hbPage===5||hbShowAll){hbReviewPlan();}
+  }
+  function hbReviewPlan(){
+    var box=byId('hbReview'),p=hbPlan;box.textContent='';if(!p){return;}
+    var cl=p.cluster||{},st=p.storage||{},se=p.settings||{};
+    function row(k,v){box.appendChild(el('dt','',k));box.appendChild(el('dd','',v));}
+    row('Servers',vmArr(p.nodes).map(function(n,i){return (n.name||'Name needed for node '+(i+1))+(n.later?' (later)':'');}).join(', '));
+    row('Networking',vmArr(p.switches).map(function(sw){return sw.name+(sw.managementOs?' (management '+(sw.managementVlan?'VLAN '+sw.managementVlan:'untagged')+')':'');}).join(', ')||'No virtual switch selected');
+    vmArr(p.nodes).forEach(function(n,i){
+      if(n.later){return;}
+      var connections=vmArr(p.switches).map(function(sw){var ports=vmArr(n.switches&&n.switches[sw.name]);
+        return sw.name+': '+(ports.length?ports.join(', '):'read the server and select physical ports in Networking');});
+      row('Node '+(i+1)+' ports',connections.join('. '));
+    });
+    row('Storage',st.kind==='iscsi'?'iSCSI SAN':st.kind==='fc'?'Fibre Channel SAN':(hbClusterPlan(p)?'Shared VM storage prepared separately':'Local or separately prepared storage'));
+    if(st.kind==='iscsi'){row('Array portals',vmArr(st.portals).join(', ')||'Enter the array addresses in Storage');}
+    if(vmArr(st.disks).length){row('Selected disks',st.disks.map(function(d){return (d.label||d.uniqueId)+' ('+({csv:'shared VM storage',witness:'witness',volume:'data volume'}[d.use]||d.use)+')';}).join(', '));}
+    if(hbClusterPlan(p)&&vmArr(p.nodes).filter(function(n){return !n.later&&trimText(n.name);}).length+(p.existing&&cl.join?vmArr(p.existing.members).length:0)<2){row('Failover readiness','Two available nodes are needed for a VM to restart on another host.');}
+    if(se.vmPath||se.vhdPath){if(se.vmPath){row('VM folder',se.vmPath);}if(se.vhdPath){row('Virtual disk folder',se.vhdPath);}}
+    if(hbClusterPlan(p)){row('Cluster',(cl.join?'Join ':'Create ')+(cl.name||'(name needed)'));
+      if(!cl.join){row('Cluster address',vmArr(cl.addresses).join(', ')||'Review the address in High availability');}
+      row('Witness',cl.join?'Keep the existing witness':({fileshare:'File share '+(cl.witnessShare||'(path needed)'),disk:'Witness disk',cloud:'Azure cloud witness',none:'No witness'}[cl.witness]||'Choose a witness'));}
+    else{row('Build type','Standalone Hyper-V host');}
+  }
+  byId('hbGuideView').addEventListener('click',function(){hbShowAll=!hbShowAll;
+    byId('hbConnectors').open=hbShowAll;hbRenderEditor();hbShowPage(hbPage,false);});
+  byId('hbGuideSave').addEventListener('click',function(){hbSave();});
+  byId('hbGuideBack').addEventListener('click',function(){hbShowPage(hbPage-1,true);});
+  byId('hbGuideNext').addEventListener('click',function(){
+    if(hbPage===1){
+      var fields=byId('hbEditor').querySelectorAll('[data-hb-node] input[type=text]');
+      for(var i=0;i<fields.length;i++){
+        if(!trimText(fields[i].value)&&!hbPlan.nodes[i].later){hbStatus('Enter the Windows server name for node '+(i+1)+' before continuing.',true);fields[i].focus();return;}
+      }
+    }
+    hbShowPage(hbPage+1,true);
+  });
   // Host settings (2026-11-29): each key is a suggestion until the operator
   // changes it, with the reason shown under the value.
   var hbSettingKeys=['set:migrationAuth','set:performance','set:maxMigrations','set:maxStorageMigrations','set:enhancedSession','set:numaSpanning','set:powerPlan'];
@@ -3528,7 +3607,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         // No layout: only ports whose role is known now are ticked (the
         // management address, or an address in its subnet); every other
         // port is left for the operator.
-        if(!pick.length){var noLayout=(layout?'Its saved ESXi layout has no port of '+vmArr(sw.from).join(', ')+' with a MAC address this server has.':'No ESXi layout saved for this host.')+' Check each port\'s role against the switch (LLDP/MAC table) before applying.';
+        if(!pick.length){var noLayout=plan.noVmware?'Check the physical ports against your switch before applying.':(layout?'Its saved ESXi layout has no port of '+vmArr(sw.from).join(', ')+' with a MAC address this server has.':'No ESXi layout saved for this host.')+' Check each port\'s role against the switch (LLDP/MAC table) before applying.';
           if(sw.managementOs){var gwa=adapters.filter(function(a){return a.gateway&&!taken[a.name]&&!a.switchBound;})[0],mnet=gwa?hbIpParse(vmArr(gwa.ips)[0]||''):null;
             var mg=adapters.filter(function(a){return !taken[a.name]&&!a.switchBound&&(a.gateway||(mnet&&vmArr(a.ips).some(function(ip){var x=hbIpParse(ip);return x&&x.net===mnet.net;})));});
             if(mg.length){pick=mg.map(function(a){return a.name;});why=noLayout+' '+pick.join(', ')+(pick.length===1?' holds':' hold')+' the management address or an address in its subnet now, so '+(pick.length===1?'it is':'they are')+' ticked; other ports are left unticked because their role is not known.';}}
@@ -3680,7 +3759,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     ol.appendChild(el('li','','In vSphere, put it in maintenance mode and remove it from vCenter. Nothing here changes ESXi.'));
     var dom=(hbState()||{}).existing&&((hbState()||{}).existing.template||{}).domain||'';
     var li3=el('li','');li3.appendChild(el('span','','Install Windows Server 2016 or later on it'+(d.managementIp?', give it the management address '+d.managementIp+(d.defaultGateway?' (gateway '+d.defaultGateway+')':''):'')+', join it to '+(dom?'the domain '+dom:'the domain')+', and name it:'));
-    var name=hbInput(node,'name','New Windows name',{max:253,placeholder:'Type its Windows name',id:'hbNextName',input:function(raw){if(go){hbOff(go,!trimText(raw));go.textContent=(trimText(raw)||'It')+' is ready: read it';}},change:hbRenderSoon});li3.appendChild(name);li3.appendChild(hbButton('Install it hands-off\u2026','hbNextFirstBoot',function(){hbFb.node=node.name||node.esxi;hbFb.preview=null;hbFb.bmc=null;hbFb.cert=null;hbRenderEditor();var c=byId('hbFirstBoot');if(c){c.scrollIntoView({block:'start'});}hbFbPreview();}));ol.appendChild(li3);
+    var name=hbInput(node,'name','New Windows name',{max:253,placeholder:'Type its Windows name',id:'hbNextName',input:function(raw){if(go){hbOff(go,!trimText(raw));go.textContent=(trimText(raw)||'It')+' is ready: read it';}},change:hbRenderSoon});li3.appendChild(name);li3.appendChild(hbButton('Install it hands-off\u2026','hbNextFirstBoot',function(){hbFb.node=node.name||node.esxi;hbFb.preview=null;hbFb.bmc=null;hbFb.cert=null;hbRenderEditor();var c=byId('hbFirstBoot');if(c){if(c.parentNode.tagName==='DETAILS'){c.parentNode.open=true;}c.scrollIntoView({block:'start'});}hbFbPreview();}));ol.appendChild(li3);
     var li4=el('li','');li4.appendChild(el('span','',plan.cluster&&plan.cluster.join?'Read it, then run the steps below: they set it up like the other nodes and join it to '+plan.cluster.name+'.':'Read it, then run the steps below to set it up like the other nodes.'));go=hbButton((node.name||'It')+' is ready: read it','hbNextReady',function(){node.later=false;hbMine(node,'later');hbDirty=true;hbSave(function(err){if(!err){hbReadNodes();}});},'primary-button');hbOff(go,!trimText(node.name));li4.appendChild(go);ol.appendChild(li4);
     box.appendChild(ol);parent.appendChild(box);}
   // Hands-off first boot (hvbuild_firstboot.go): per node, Windows Setup
@@ -3759,51 +3838,81 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     parent.appendChild(box);hbLivePart(hbFbLive);}
   // hbRenderSoon redraws after a typed name, unless the change came from
   // clicking a button of the editor: redrawing then would drop that click.
-  function hbRenderSoon(){setTimeout(function(){var a=document.activeElement;if(a&&a.tagName==='BUTTON'&&byId('hbEditor').contains(a)){return;}hbRenderEditor();},0);}
+  function hbRenderSoon(){setTimeout(function(){var a=document.activeElement;if(a&&byId('hbEditor').contains(a)&&(a.tagName==='BUTTON'||(a.tagName==='INPUT'&&a.type==='text'))){return;}hbRenderEditor();},0);}
   function hbOff(b,off){b.disabled=!!off;if(off){b.setAttribute('data-hb-off','1');}else{b.removeAttribute('data-hb-off');}return b;}
   function hbRenderEditor(){byId('hbEditor').removeAttribute('data-stale');hbLiveParts=[];if(ncState){ncRenderJoin();}
     var root=byId('hbEditor');root.textContent='';var v=vmwareState()||{},s=hbState()||{};
     // 1. Start
-    var start=hbSection(root,'1. Start','On this computer','');
-    if(!hbMode){hbMode=hbPlan&&hbPlan.cluster&&hbPlan.cluster.join?'join':(hbPlan&&hbPlan.existing?'takein':'new');}
+    var start=hbSection(root,0,'1. What are you building?','On this computer','');
+    if(!hbMode){
+      hbMode=hbPlan&&hbPlan.cluster&&hbPlan.cluster.join?'join':hbPlan&&hbPlan.existing?'takein':hbClusterPlan(hbPlan)?'cluster':'new';
+      hbImport=!!(hbPlan&&!hbPlan.noVmware&&(hbPlan.source||vmArr(hbPlan.layouts).length||vmArr(hbPlan.nodes).some(function(n){return n.esxi;})));
+      hbReuseNodes=!!(hbPlan&&hbPlan.reuse);
+    }
     var modes=el('div','hb-modes');modes.setAttribute('role','radiogroup');modes.setAttribute('aria-label','What are you building?');
-    [['new','Build the first Hyper-V host, or a new cluster','From the VMware data (one node per ESXi host, set up the way VMware is), or typed in.'],['join','Add hosts to my Hyper-V cluster','Read the cluster; the new hosts (converted ESXi hosts or other servers) match its switches, VLANs, storage and host settings, and join it.'],['takein','Make a cluster from a Hyper-V host I already have','Read the host; the cluster takes it in as it is and the other nodes match it.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbRenderEditor();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
+    [['new','One standalone host','Run virtual machines on one Windows server.'],
+     ['cluster','A new failover cluster','Use two or more servers so a VM can restart on another node if its host fails.'],
+     ['join','Add a node to an existing cluster','Read the cluster and match its network and storage settings.'],
+     ['takein','Create a cluster around an existing host','Use a running Hyper-V server as the first node.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbImport=false;hbReuseNodes=false;hbExistingName=null;hbRenderEditor();byId(r.id).focus();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
     start.appendChild(modes);
     var existing=s.existing&&s.existing.kind===hbMode?s.existing:null;
-    if(hbMode!=='new'){var er=el('div','hb-grid');if(!hbExistingName&&existing){hbExistingName=vmArr(existing.names).join(', ');}
-      var holder={v:hbExistingName};er.appendChild(hbInput(holder,'v',hbMode==='join'?'The cluster\'s name, or one of its nodes':'Hyper-V hosts you already have (separate several with commas)',{id:'hbExistingName',max:600,placeholder:hbMode==='join'?'HVCLU or HV-HOST01.example.com':'HV-HOST01.example.com',input:function(raw){hbExistingName=raw;}}));
+    if(hbExistingMode()){var er=el('div','hb-grid');if(hbExistingName===null){hbExistingName=existing?vmArr(existing.names).join(', '):'';}
+      var holder={v:hbExistingName};er.appendChild(hbInput(holder,'v',hbMode==='join'?'The cluster\'s name, or one of its nodes':'Hyper-V hosts you already have (separate several with commas)',{id:'hbExistingName',max:600,placeholder:hbMode==='join'?'HVCLU or HV-HOST01.example.com':'HV-HOST01.example.com',input:function(raw){hbExistingName=raw;hbOff(byId('hbSuggest'),!hbDraftAvailable());}}));
       var rb=hbButton(existing?'Read again':(hbMode==='join'?'Read the cluster':'Read the host'),'hbReadExisting',function(){hbReadExisting();},existing?'secondary-button':'primary-button');er.appendChild(rb);start.appendChild(er);
       if(existing){start.appendChild(hbExistingSummary(existing));}}
     var row=el('div','hb-actions');
-    var clusters=vmInventory?vmArr(vmInventory.clusters):[];
-    var ready=hbMode==='new'||!!existing;
-    if(vmInventory){var pick=document.createElement('select');pick.id='hbSourceCluster';var all=document.createElement('option');all.value='';all.textContent='All ESXi hosts in '+(vmInventory.server||'the inventory');pick.appendChild(all);
-      clusters.forEach(function(c){var o=document.createElement('option');o.value=c.name;o.textContent='VMware cluster '+c.name+' ('+(c.hosts||0)+' hosts)';pick.appendChild(o);});if(!hbCluster&&clusters.length){hbCluster=clusters[0].name;}pick.value=hbCluster;pick.addEventListener('change',function(){hbCluster=pick.value;});
-      var wrap=el('label','vm-field hb-field');wrap.appendChild(el('span','',hbMode==='new'?'Replace':'ESXi hosts to convert and add'));wrap.appendChild(pick);start.appendChild(wrap);
-      if(hbMode!=='new'){var rr=el('div','hb-modes hb-reuse');rr.setAttribute('role','radiogroup');rr.setAttribute('aria-label','Where do the new hosts come from?');rr.appendChild(el('span','hb-field-label','Where do the new hosts come from?'));[['reuse','ESXi hosts rebuilt with Windows on the same hardware, one at a time'],['newhw','New servers that replace the ESXi hosts'],['other','Other servers, not from VMware (type their names)']].forEach(function(c){var lab=el('label','vm-check'),r=document.createElement('input');r.type='radio';r.name='hbReuse';r.checked=hbSource===c[0];r.id={reuse:'hbReuseYes',newhw:'hbReuseNo',other:'hbReuseOther'}[c[0]];r.addEventListener('change',function(){if(r.checked){hbSource=c[0];hbReuseNodes=c[0]==='reuse';hbRenderEditor();}});lab.appendChild(r);lab.appendChild(el('span','',c[1]));rr.appendChild(lab);});start.appendChild(rr);}
-      var label=hbMode==='join'?(existing&&existing.cluster?'Draft plan to join '+existing.cluster.name:'Draft plan to join the cluster'):(hbMode==='takein'?'Draft plan with these hosts':(vmPlanRolling()?'Draft plan from VMware (reuse the hosts)':'Draft plan from VMware'));
-      if(hbMode!=='new'&&hbSource==='other'){label=hbMode==='join'?'Draft plan to join the cluster':'Draft plan with these hosts';}
-      var sb=hbButton(label,'hbSuggest',function(){if(hbMode!=='new'&&hbSource==='other'){hbSuggest(false,true);}else{hbSuggest();}},'primary-button');hbOff(sb,!ready);row.appendChild(sb);
-      if(hbMode==='new'&&vmPlanRolling()){start.appendChild(el('div','migrate-help hb-reuse-note','Plan and runbook says the ESXi hosts are being rebuilt one at a time, so each node is drafted from the host it replaces: its name, its vMotion address and the adapters it used, matched by MAC address. Every value stays editable. Build each node after its stage has emptied it.'));}}
-    else{start.appendChild(el('div','migrate-detail','No VMware inventory is open. Read vCenter or ESXi, or open a saved inventory, in Discovery to draft the nodes from it.'));row.appendChild(hbButton('Go to Discovery: VMware and Hyper-V','hbDiscover',function(){showTool('environment');}));
-      if(hbMode!=='new'){var nb=hbButton(hbMode==='join'?'Plan from the cluster alone':'Plan from these hosts alone','hbSuggestAlone',function(){hbSuggest(false,true);},'primary-button');hbOff(nb,!existing);row.appendChild(nb);}}
-    row.appendChild(hbButton('Start an empty plan','hbBlank',function(){hbPlan=hbBlankPlan();hbDirty=true;hbRenderEditor();hbSync();hbStatus('Empty plan started. Name it, type the nodes, then Save plan.',false);}));
+    var inventory=vmInventory&&vmInventory.serverType!=='Hyper-V host'?vmInventory:null;
+    var use=el('label','vm-check'),toggle=document.createElement('input');toggle.type='checkbox';toggle.id='hbUseVmware';toggle.checked=hbImport;
+    toggle.addEventListener('change',function(){hbImport=toggle.checked;hbRenderEditor();byId('hbUseVmware').focus();});
+    use.appendChild(toggle);use.appendChild(el('span','','Use settings from VMware / ESXi (optional)'));start.appendChild(use);
+    if(hbImport&&inventory){
+      var one=hbMode==='new',choices=one?vmArr(inventory.hosts):vmArr(inventory.clusters);
+      var pick=document.createElement('select');pick.id=one?'hbSourceHost':'hbSourceCluster';
+      pick.appendChild(new Option(one?'Choose an ESXi host':'All ESXi hosts in '+inventory.server,''));
+      choices.forEach(function(c){pick.appendChild(new Option(one?c.name:c.name+' ('+(c.hosts||0)+' hosts)',c.name));});
+      pick.value=one?hbSourceHost:hbCluster;if(pick.selectedIndex<0){pick.selectedIndex=0;}
+      if(one){hbSourceHost=pick.value;}else{hbCluster=pick.value;}
+      pick.addEventListener('change',function(){if(one){hbSourceHost=pick.value;}else{hbCluster=pick.value;}
+        hbOff(byId('hbSuggest'),!hbDraftAvailable());});
+      var wrap=el('label','vm-field hb-field');wrap.appendChild(el('span','',one?'ESXi host to copy settings from':'VMware cluster to copy settings from'));wrap.appendChild(pick);start.appendChild(wrap);
+      var hardware=el('label','vm-check'),reuse=document.createElement('input');reuse.type='checkbox';reuse.id='hbReuseYes';reuse.checked=hbReuseNodes;
+      reuse.addEventListener('change',function(){hbReuseNodes=reuse.checked;});hardware.appendChild(reuse);hardware.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(hardware);
+    }else if(hbImport){
+      start.appendChild(el('div','migrate-help','Read vCenter or ESXi in Discovery, or open a saved VMware inventory. Clear the option to enter the Windows servers yourself.'));
+      row.appendChild(hbButton('Open Discovery','hbDiscover',function(){showTool('environment');}));
+    }
+    if(hbExistingMode()||hbImport){
+      var label=hbMode==='join'?(existing&&existing.cluster?'Draft plan to join '+existing.cluster.name:'Draft plan to join the cluster'):hbMode==='takein'?'Draft plan with these hosts':'Draft plan from VMware';
+      var sb=hbButton(label,'hbSuggest',function(){hbSuggest(hbImport&&hbReuseNodes,!hbImport);},'primary-button');
+      hbOff(sb,!hbDraftAvailable());row.appendChild(sb);
+    }else{
+      row.appendChild(hbButton(hbMode==='cluster'?'Start cluster plan':'Start host plan','hbBlank',function(){
+        hbPlan=hbBlankPlan();
+        if(hbMode==='cluster'){hbPlan.cluster.enabled=true;hbPlan.nodes.push(hbClone(hbPlan.nodes[0]));}
+        var names=vmArr(s.savedPlans).map(function(p){return p.name;}).concat(vmArr(s.saved)).map(function(n){return String(n).toLowerCase();});
+        var base=hbMode==='cluster'?'Hyper-V cluster':'Hyper-V host',number=1;
+        hbPlan.name=base;while(names.indexOf(hbPlan.name.toLowerCase())>=0){hbPlan.name=base+' '+(++number);}
+        hbDirty=true;hbRenderEditor();hbSync();hbStatus('',false);hbShowPage(1,true);
+      },'primary-button'));
+    }
     var saved=vmArr(s.savedPlans);if(!saved.length){saved=vmArr(s.saved).map(function(n){return {file:n,name:n};});}
     if(saved.length){var open=document.createElement('select');open.id='hbSaved';open.setAttribute('aria-label','Saved plans');
       saved.forEach(function(p){var o=document.createElement('option');o.value=p.file;o.textContent=hbSavedText(p);open.appendChild(o);});
       if(hbSavedPick&&saved.some(function(p){return p.file===hbSavedPick;})){open.value=hbSavedPick;}open.addEventListener('change',function(){hbSavedPick=open.value;});
       var sl=el('label','hb-saved-label','Saved plans');sl.setAttribute('for','hbSaved');row.appendChild(sl);row.appendChild(open);
-      row.appendChild(hbButton('Open saved plan','hbOpen',function(){vmPost('/api/hvbuild/open',{name:open.value},'hbSaveStatus',function(err){if(!err){hbDirty=false;hbSerial=-1;hbMode='';}});}));
+      row.appendChild(hbButton('Open saved plan','hbOpen',function(){vmPost('/api/hvbuild/open',{name:open.value},'hbSaveStatus',function(err){if(!err){hbDirty=false;hbSerial=-1;hbMode='';hbPage=1;}});}));
       row.appendChild(hbButton('Delete saved plan\u2026','hbDeleteSaved',function(){var file=open.value,p=saved.filter(function(x){return x.file===file;})[0]||{file:file,name:file};
         openMigrateDialog({title:'Delete the saved plan '+p.name,understand:'I understand the saved plan '+p.name+' is removed from this list',path:'/api/hvbuild/delete',field:'confirm',body:{name:file},expected:file,label:'Type the plan\'s name to delete it',button:'Delete saved plan',paragraphs:['Only the saved plan is removed: '+hbSavedText(p)+'.','Nothing changes on any Hyper-V host, cluster or ESXi host. The file is kept in the Deleted folder beside the saved plans.'],after:function(){hbSavedPick='';}});}));}
     start.appendChild(row);
-    if(!hbPlan){return;}
+    if(!hbPlan){hbUpdateGuide();return;}
     var plan=hbPlan;plan.nodes=vmArr(plan.nodes);plan.switches=vmArr(plan.switches);plan.hostNics=vmArr(plan.hostNics);plan.networks=vmArr(plan.networks);plan.storage=plan.storage||{kind:'none',disks:[]};plan.cluster=plan.cluster||{};plan.settings=plan.settings||{};
     var filled=hbAutoFill(plan);if(filled){hbDirty=true;hbStatus('Filled in '+filled+' value'+(filled===1?'':'s')+' from what was read. Check them, change any you like, then Save plan.',false);}
-    if(vmArr(plan.notes).length){var nd=document.createElement('details');nd.className='hb-notes-fold';nd.open=true;var ns=document.createElement('summary');ns.textContent='What the '+(plan.existing?'existing Hyper-V and ':'')+'VMware data says';nd.appendChild(ns);var notes=el('ul','vm-findings hb-notes');notes.id='hbNotes';plan.notes.forEach(function(n){notes.appendChild(el('li','',n));});nd.appendChild(notes);start.appendChild(nd);}
+    if(vmArr(plan.notes).length){var nd=document.createElement('details');nd.className='hb-notes-fold';nd.open=hbShowAll;var ns=document.createElement('summary');ns.textContent=plan.noVmware?'What the existing Hyper-V configuration shows':'What the '+(plan.existing?'existing Hyper-V and ':'')+'VMware data says';nd.appendChild(ns);var notes=el('ul','vm-findings hb-notes');notes.id='hbNotes';plan.notes.forEach(function(n){notes.appendChild(el('li','',n));});nd.appendChild(notes);start.appendChild(nd);}
     // 2. Nodes
     var join=!!plan.cluster.join;
-    var nodes=hbSection(root,join?'2. The nodes that join '+plan.cluster.name:'2. The Hyper-V nodes','On the nodes','Install Windows Server 2012 R2 to 2025 on each node first, join it to the domain and give it its management address; WinRM is on by default. Type each node\'s DNS name as it is known in the domain.');
+    var nodes=hbSection(root,1,join?'2. Servers joining '+plan.cluster.name:'2. Identify the Windows servers','On the servers',
+      'Install Windows Server and configure a management address and DNS on each server. '+(hbClusterPlan(plan)?'Join the servers to the same Active Directory domain. ':'')+
+      'Enter each server name below, then select Read nodes to find its network adapters and disks.');
     nodes.appendChild(hbInput(plan,'name','Plan name',{id:'hbName',max:64,placeholder:'HVCLU01 build'}));
     if(join&&plan.existing){nodes.appendChild(el('div','migrate-detail','Already in '+plan.cluster.name+': '+vmArr(plan.existing.members).map(function(m){return m.name;}).join(', ')+'. They are not changed.'));}
     hbNextPanel(plan,nodes);
@@ -3821,14 +3930,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       // Which ESXi host this server was: the hosts still in vCenter and the
       // ones only kept as saved layouts, so a host removed before its
       // rebuild can still be chosen.
-      var hosts=vmArr(s.sourceHosts);if(!node.later&&(hosts.length||node.esxi)){var rs=document.createElement('select');rs.setAttribute('data-hb-replaces',index);rs.setAttribute('aria-label','ESXi host node '+(index+1)+' replaces');var none=document.createElement('option');none.value='';none.textContent='None (a new server)';rs.appendChild(none);
+      var hosts=plan.noVmware?[]:vmArr(s.sourceHosts);if(!plan.noVmware&&!node.later&&(hosts.length||node.esxi)){var rs=document.createElement('select');rs.setAttribute('data-hb-replaces',index);rs.setAttribute('aria-label','ESXi host node '+(index+1)+' replaces');var none=document.createElement('option');none.value='';none.textContent='None (a new server)';rs.appendChild(none);
         hosts.forEach(function(h){var o=document.createElement('option');o.value=h.name;o.textContent=h.name+(h.managementIp&&h.managementIp!==h.name?', '+h.managementIp:'')+': '+(h.inVCenter?'in vCenter':'removed from vCenter')+', '+(h.layoutSaved?'layout saved':'layout not saved');rs.appendChild(o);});
         if(node.esxi&&!hosts.some(function(h){return h.name===node.esxi;})){var oo=document.createElement('option');oo.value=node.esxi;oo.textContent=node.esxi+': layout not saved';rs.appendChild(oo);}
         rs.value=node.esxi||'';rs.addEventListener('change',function(){node.esxi=rs.value;hbMine(node,'esxi');['storage','names'].forEach(function(k){if(hbIsSug(node,k)){node.suggested=hbSugList(node).filter(function(x){return x!==k;});}});Object.keys(node.switches||{}).forEach(function(sw){if(hbIsSug(node,'switch:'+sw)){node.switches[sw]=[];}});hbTouch();hbRenderEditor();});
         var rw=el('label','vm-field hb-field hb-state');rw.appendChild(el('span','','Was'));rw.appendChild(rs);line.appendChild(rw);}
       if(plan.nodes.length>1){line.appendChild(hbButton('Remove','',function(){plan.nodes.splice(index,1);hbTouch();hbRenderEditor();}));}
       list.appendChild(line);
-      var amb=s.ambiguous&&node.name?s.ambiguous[node.name]:null;if(amb&&amb.length&&!node.esxi){var aw=el('div','hb-why hb-warn','Its network adapters match more than one saved ESXi host: '+amb.map(function(m){return m.host+' ('+m.why+')';}).join('; ')+'. Choose which one it was in Was.');aw.setAttribute('data-hb-ambiguous',node.name);list.appendChild(aw);}
+      var amb=!plan.noVmware&&s.ambiguous&&node.name?s.ambiguous[node.name]:null;if(amb&&amb.length&&!node.esxi){var aw=el('div','hb-why hb-warn','Its network adapters match more than one saved ESXi host: '+amb.map(function(m){return m.host+' ('+m.why+')';}).join('; ')+'. Choose which one it was in Was.');aw.setAttribute('data-hb-ambiguous',node.name);list.appendChild(aw);}
       if(!node.later&&node.name&&read&&read.ok&&(node.esxi||vmArr(plan.layouts).length)&&!hbLayoutFor(plan,node.esxi)){var nl=el('div','hb-why hb-warn',(node.esxi?'No network layout of '+node.esxi+' is saved':'No ESXi layout saved for this host')+'. Its ports are not matched to what they did under ESXi: check each port\'s role against the switch (LLDP/MAC table) before applying.');nl.setAttribute('data-hb-nolayout',node.name);list.appendChild(nl);}
       if(node.managementIp&&!read){list.appendChild(el('div','vm-sub hb-mgmt','Management address under ESXi: '+node.managementIp));}
       if(read){var f=read.facts,facts=el('ul','vm-findings hb-facts');
@@ -3847,7 +3956,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     nodes.appendChild(list);
     var nrow=el('div','hb-actions');var readable=plan.nodes.some(function(n){return !n.later&&trimText(n.name);});var rd=hbButton('Read nodes','hbRead',function(){hbReadNodes();},'primary-button');hbOff(rd,!readable);nrow.appendChild(rd);
     nrow.appendChild(el('span','hb-why hb-read-why',readable?'Reads each ready node\'s Windows, roles, ports, disks and storage names, then fills in the choices below. Changes nothing.':'Type a ready node\'s name to read it.'));
-    if(plan.nodes.length<16){nrow.appendChild(hbButton('Add node','hbAddNode',function(){var n={name:'',esxi:'',switches:{},hostIps:{},storage:[]};plan.switches.forEach(function(sw){n.switches[sw.name]=[];});plan.nodes.push(n);if(plan.nodes.length>1){plan.cluster.enabled=true;}hbTouch();hbRenderEditor();}));}nodes.appendChild(nrow);
+    if(plan.nodes.length<16){nrow.appendChild(hbButton(hbClusterPlan(plan)?'Add node':'Add a node and create a cluster','hbAddNode',function(){var n={name:'',esxi:'',switches:{},hostIps:{},storage:[]};plan.switches.forEach(function(sw){n.switches[sw.name]=[];});plan.nodes.push(n);if(plan.nodes.length>1){plan.cluster.enabled=true;if(hbMode==='new'){hbMode='cluster';}}hbTouch();hbRenderEditor();}));}nodes.appendChild(nrow);
     var acct=el('div','hb-account');acct.appendChild(el('div','migrate-help','Account for the nodes: an administrator on every node. Cluster steps (validate, create the cluster, CSVs, quorum, cluster networks) always run as your current sign-in on this computer, because a remote session cannot pass an account on to the other nodes. A different account stays in memory only, until you choose your current sign-in or close the application.'));
     var hbFields=el('div','hb-account-fields');
     acct.appendChild(signInChoice({key:'hvbuild',held:function(){return !!s.user;},fields:[hbFields],clear:function(){hbForm.user='';hbForm.password='';Array.prototype.forEach.call(hbFields.querySelectorAll('input'),function(i){i.value='';});},focus:function(){return byId('hbUser');},
@@ -3855,9 +3964,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     hbFields.appendChild(hbInput(hbForm,'user','Account',{id:'hbUser',placeholder:s.user||'EXAMPLE\\admin'}));hbFields.appendChild(hbInput(hbForm,'password','Password',{id:'hbPassword',type:'password',max:256}));
     var arow=el('div','hb-actions');arow.appendChild(hbButton('Use this account','hbUseAccount',function(){var body={user:trimText(hbForm.user),password:hbForm.password||''};if(!body.user){hbStatus('Type the account first.',true);return;}vmPost('/api/hvbuild/account',body,'hbSaveStatus',function(err){if(!err){hbForm.password='';hbStatus('The nodes will be reached as '+body.user+'.',false);hbRenderEditor();}});}));
     hbFields.appendChild(arow);acct.appendChild(hbFields);acct.appendChild(el('div','migrate-detail',s.user?'Reaching the nodes as '+s.user+'.':'Reaching the nodes with your current sign-in'+(latestState&&latestState.signedInAccount?' ('+latestState.signedInAccount+')':'')+'.'));nodes.appendChild(acct);
-    hbFirstBootCard(plan,nodes);
+    if(hbShowAll){hbFirstBootCard(plan,nodes);}else{
+      var install=keepOpen(document.createElement('details'),'hb-install',false);install.className='hb-optional';
+      install.appendChild(el('summary','','Prepare a Windows installation ISO (optional)'));hbFirstBootCard(plan,install);nodes.appendChild(install);
+    }
     // 3. Network
-    var net=hbSection(root,'3. Networks','On each node','Each VMware switch that carries VMs, management or vMotion becomes a Hyper-V switch (Switch Embedded Teaming on Windows Server 2016 and later, a NIC team on 2012 R2). Choose each node\'s physical adapters for it.');
+    var net=hbSection(root,2,'3. Connect the networks','On each node','A virtual switch connects VMs to the physical network. Select the physical ports to use on each server. Keep management enabled if these ports also carry your connection to the server. Leave its VLAN blank on an untagged port; enter a VLAN only if the physical switch carries that tag.');
     plan.switches.forEach(function(sw,index){var card=el('div','hb-card');var head=el('div','hb-card-head');head.appendChild(el('strong','',sw.name||'New switch'));if(vmArr(sw.from).length){head.appendChild(el('span','hb-from','replaces '+vmArr(sw.from).join(', ')));}card.appendChild(head);
       var grid=el('div','hb-grid');var oldName=sw.name;grid.appendChild(hbInput(sw,'name','Switch name',{max:64,change:function(value){hbRenameSwitch(oldName,trimText(value));hbRenderEditor();}}));
       grid.appendChild(hbSelect(sw,'mtu','Frames',[['1500','Standard (1500)'],['9000','Jumbo (9014)']],{number:true}));grid.appendChild(hbSelect(sw,'loadBalancing','Load balancing',[['HyperVPort','Hyper-V port'],['Dynamic','Dynamic']]));
@@ -3870,8 +3982,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       net.appendChild(card);});
     hbNamePicker(net,plan);
     var srow=el('div','hb-actions');srow.appendChild(hbButton('Add switch','hbAddSwitch',function(){var name='SET-'+(plan.switches.length+1);plan.switches.push({name:name,from:[],managementOs:false,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500});plan.nodes.forEach(function(n){n.switches[name]=[];});hbTouch();hbRenderEditor();}));net.appendChild(srow);
+    net.appendChild(el('div','migrate-help','For a VM on a tagged network, set its VLAN in Hyper-V Manager under the VM settings, Network Adapter. Allow that VLAN on the physical switch ports used by every host that will run the VM.'));
     net.appendChild(el('div','vm-subhead','Host adapters for cluster and live migration traffic'));
-    net.appendChild(el('div','migrate-help','Each gets an address per node, a VLAN if the network is tagged, and is kept out of DNS. VMware\'s vMotion port becomes the live migration adapter.'));
+    net.appendChild(el('div','migrate-help','Add an adapter if you have a separate network for live migration or cluster traffic. Live migration moves a running VM between hosts. Give each server its own address on that network and enter the VLAN only when it is tagged.'));
     plan.hostNics.forEach(function(nic,index){var card=el('div','hb-card');var grid=el('div','hb-grid'),oldName=nic.name;
       grid.appendChild(hbInput(nic,'name','Name',{max:64,change:function(value){hbRenameNIC(oldName,trimText(value));hbRenderEditor();}}));grid.appendChild(hbSelect(nic,'role','Traffic',[['livemigration','Live migration'],['cluster','Cluster'],['storage','Storage (SMB)']]));
       grid.appendChild(hbSelect(nic,'switch','On',plan.switches.map(function(sw){return [sw.name,'Switch '+sw.name];}).concat([['','A physical adapter of its own (no switch)']]),{change:function(){if(!nic.switch){nic.vlan='';}hbRenderEditor();}}));var vl=hbInput(nic,'vlan','VLAN',{max:4,placeholder:nic.switch?'untagged':'set on the switch port'});if(!nic.switch){vl.querySelector('input').disabled=true;}grid.appendChild(vl);card.appendChild(grid);
@@ -3887,8 +4000,16 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       table.appendChild(body);wrapT.appendChild(table);net.appendChild(wrapT);var mrow=el('div','hb-actions');mrow.appendChild(hbButton('Use for Move VMs','hbNetworkMap',function(){if(hbDirty){hbStatus('Save the plan first.',true);return;}vmPost('/api/hvbuild/networkmap',{},'hbSaveStatus',function(err,data){if(!err){hbStatus((data.changed||0)+' network(s) in the migration plan now go to these switches and VLANs.'+(data.warning?' '+data.warning:''),false);}});}));net.appendChild(mrow);}
     // 4. Storage
     var st=plan.storage;st.portals=vmArr(st.portals);st.disks=vmArr(st.disks);st.arrays=vmArr(st.arrays);
-    var sto=hbSection(root,'4. Storage','On each node','The same SAN the ESXi hosts use, connected to the Hyper-V nodes. Present the LUNs to the nodes on the array first: give it the iSCSI initiator names or zone the Fibre Channel WWPNs that Read nodes shows.');
-    var sg=el('div','hb-grid');sg.appendChild(hbSelect(st,'kind','Storage',[['none','None, or set up outside this tool'],['iscsi','iSCSI SAN'],['fc','Fibre Channel SAN']],{id:'hbStorageKind',change:function(){if(st.kind!=='none'){st.mpio=true;}hbRenderEditor();}}));sto.appendChild(sg);
+    var sto=hbSection(root,3,'4. Choose where VMs will live','On each node',hbClusterPlan(plan)?
+      'Every node must be able to open the same VM files for failover. Choose how the nodes reach the storage. A Cluster Shared Volume (CSV) gives each node the same path to a shared disk.':
+      'A standalone host can store its VMs on a local data drive. Choose a SAN here only if the host will use an external storage array.');
+    var sg=el('div','hb-grid');sg.appendChild(hbSelect(st,'kind','Storage',[['none',hbClusterPlan(plan)?'Shared storage prepared separately':'Local disk or storage prepared separately'],['iscsi','iSCSI SAN'],['fc','Fibre Channel SAN']],{id:'hbStorageKind',change:function(){if(st.kind!=='none'){st.mpio=true;}hbRenderEditor();}}));sto.appendChild(sg);
+    if(st.kind==='none'){sto.appendChild(el('div','migrate-help',hbClusterPlan(plan)?
+      'Prepare shared storage before placing VMs on the cluster. For an existing CSV, confirm its path under Failover Cluster Manager, Storage, Disks. For Hyper-V over SMB, prepare a supported SMB 3 share with permissions for every host and select the share when creating the VM. A local drive on just one node cannot host a VM that needs failover.':
+      'Choose the VM and virtual disk folders on the Host settings step. Confirm the data drive has enough free space before creating VMs.'));}
+    else{sto.appendChild(el('div','migrate-help',st.kind==='iscsi'?
+      'iSCSI uses Ethernet to reach a storage array. Enter the array portal addresses, select dedicated storage adapters and give each an address. Present the intended disks to each node on the array.':
+      'Fibre Channel uses dedicated storage ports. Use the port identifiers (WWPNs) from Read nodes to zone the fabric and present the intended disks to each node.'));}
     if(st.kind!=='none'){sto.appendChild(hbCheck(st,'mpio','Multipath I/O (MPIO)',function(){hbRenderEditor();}));
       if(st.mpio){var lg=el('div','hb-grid');lg.appendChild(hbSelect(st,'loadBalance','MPIO default load balancing policy',[['','Leave Windows\' default (recommended)'],['RR','Round robin on every path (RR)'],['LQD','Least queue depth (LQD)'],['LB','Least blocks (LB)'],['FOO','Fail over only (FOO)'],['None','Clear a default set earlier (None)']],{id:'hbLoadBalance'}));sto.appendChild(lg);
         var lbx=plan.existing,lbw=el('div','hb-why',(lbx&&plan.cluster.join?(st.loadBalance?'Copied from '+lbx.readFrom+', which has '+st.loadBalance+'. ':lbx.readFrom+' leaves Windows\' default, so the new nodes leave it too. '):'')+'Left alone, Windows picks a policy for each disk. On arrays with two controllers (ALUA) that keeps I/O on the controller that owns the LUN; round robin on every path also uses the slower paths through the other controller.');lbw.id='hbLoadBalanceWhy';sto.appendChild(lbw);}
@@ -3918,7 +4039,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var dwhy=hbWhyLine(plan,'disks');if(dwhy&&!plan.cluster.join){sto.appendChild(dwhy);}
     var first=hbActiveFirst(plan),fr=first&&!plan.cluster.join&&hbFacts(first.name),disks=fr&&fr.ok&&fr.facts?vmArr(fr.facts.disks).filter(function(d){return !d.boot&&!d.system;}):[];
     if(plan.cluster.join){}else if(!disks.length){sto.appendChild(el('div','migrate-help',fr?'The first node sees no disks other than its Windows disk yet. Connect storage, then Read nodes again.':'Read nodes to choose the shared disks the first node sees.'));}
-    else{var clustered=plan.nodes.length>1;var dmine=function(){hbMine(plan,'disks');};sto.appendChild(el('div','migrate-help','Only empty disks are initialized and formatted; a disk that holds partitions is never changed. Choose a small disk (1 GB or more) as the witness.'));
+    else{var clustered=hbClusterPlan(plan);var dmine=function(){hbMine(plan,'disks');};sto.appendChild(el('div','migrate-help','Only empty disks are initialized and formatted. Disks with partitions are left in place. Select only disks assigned to this build. A disk witness, if chosen, needs its own disk.'));
       var dl=el('div','hb-disks');disks.forEach(function(d){var chosen=st.disks.filter(function(x){return x.uniqueId===d.uniqueId;})[0];var card=el('div','hb-card');var label=el('label','vm-check'),box=document.createElement('input');box.type='checkbox';box.checked=!!chosen;box.setAttribute('data-hb-disk',d.number);
         var empty=d.style==='RAW';box.disabled=!empty&&!chosen&&!d.clustered;
         box.addEventListener('change',function(){if(box.checked){var size=d.sizeBytes||0,match=sizing.filter(function(z){return z.suggestedBytes&&size>=z.capacityBytes*0.9;})[0];st.disks.push({uniqueId:d.uniqueId,label:match?match.label:(size<(10*1073741824)&&clustered&&!st.disks.some(function(x){return x.use==='witness';})?'Witness':'CSV-'+(st.disks.length+1)),fileSystem:'ReFS',use:clustered?(size<(10*1073741824)&&!st.disks.some(function(x){return x.use==='witness';})?'witness':'csv'):'volume',sizeBytes:size,datastore:match?match.datastore:''});}else{st.disks=st.disks.filter(function(x){return x.uniqueId!==d.uniqueId;});}dmine();hbTouch();hbRenderEditor();});
@@ -3927,8 +4048,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         dl.appendChild(card);});sto.appendChild(dl);}
     // 5. Cluster and live migration
     var cl=plan.cluster,se=plan.settings;cl.addresses=vmArr(cl.addresses);
-    var multi=plan.nodes.length>1||!!cl.join;
-    var cs=hbSection(root,cl.join?'5. Joining '+(cl.name||'the cluster')+', and live migration':(multi?'5. Failover cluster and live migration':'5. Live migration and default folders'),multi?'On this computer':'On each node',multi?'The cluster steps run from this computer with your own Windows account (PowerShell remoting cannot pass an account on from one node to the others). It must be an administrator on every node'+(cl.join?' and on '+(cl.name||'the cluster')+'.':' and allowed to create the cluster\'s computer object in Active Directory.'):'');
+    var multi=hbClusterPlan(plan);
+    var cs=hbSection(root,4,cl.join?'5. Joining '+(cl.name||'the cluster')+', and live migration':(multi?'5. Failover cluster and live migration':'5. Live migration and default folders'),multi?'On this computer':'On each node',multi?'The cluster steps run from this computer with your own Windows account (PowerShell remoting cannot pass an account on from one node to the others). It must be an administrator on every node'+(cl.join?' and on '+(cl.name||'the cluster')+'.':' and allowed to create the cluster\'s computer object in Active Directory.'):'');
+    if(multi){cs.appendChild(el('div','migrate-help',cl.join?
+      'The existing cluster supplies its name, networks, shared volumes and quorum settings. Check that the new node can reach the same storage.':
+      'Give the cluster its own name and a free management IP address. A witness provides an extra vote so the cluster can decide which nodes may keep running. For a two-node cluster, choose a witness that can stay online if either host fails.'));}
     if(cl.join){var cg0=el('div','hb-grid');cg0.appendChild(hbInput(cl,'name','Cluster the nodes join',{id:'hbClusterName',max:15,placeholder:'Its name, as read in step 1'}));cs.appendChild(cg0);
       var ex=plan.existing;cs.appendChild(el('div','migrate-detail',ex?'Read at '+new Date(ex.readAt).toLocaleString()+': '+vmArr(ex.members).length+' node'+(vmArr(ex.members).length===1?'':'s')+(ex.witness?', '+ex.witness:'')+'. Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.':'Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.'));}
     else if(multi){var cg=el('div','hb-grid');cg.appendChild(hbInput(cl,'name','Cluster name (its computer name in AD)',{id:'hbClusterName',max:15,placeholder:'Up to 15 characters',sug:{o:plan,k:'cluster.name'}}));cg.appendChild(hbInput(cl,'addresses','Cluster IP address',{list:true,max:120,placeholder:'A free address',id:'hbClusterAddress',sug:{o:plan,k:'cluster.addresses'}}));
@@ -3948,11 +4072,16 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var bfi=bf.querySelector('input');if(bfi){pathBrowse(bfi,{kind:'folder',title:'Choose the folder for the certificate backup.'});}
       var ck=el('div','hb-actions');ck.appendChild(hbButton('Keep the password for this session','hbKeepCertKey',function(){var v=hbForm.certKey||'';if(v.length<8){hbStatus('Type a backup password of at least 8 characters first.',true);return;}vmPost('/api/hvbuild/account',{user:s.user||'',password:'',certKey:v},'hbSaveStatus',function(err){if(!err){hbForm.certKey='';hbStatus('The backup password is held in memory for the certificate step.',false);}});}));sv.appendChild(ck);
       sv.appendChild(el('div','hb-why','A VM with a virtual TPM starts or live migrates only on a host that has the certificates of the host that made it, with their private keys. The step Copy Shielded VM local certificates copies them between every node in both directions; with a backup folder it also saves one password-protected PFX per certificate here.'));}
-    hbRenderSettings(plan,cs);
+    if(hbShowAll){hbRenderSettings(plan,cs);}else{
+      var advanced=keepOpen(document.createElement('details'),'hb-host-defaults',false);advanced.className='hb-optional';
+      advanced.appendChild(el('summary','','Change recommended host settings'));hbRenderSettings(plan,advanced);cs.appendChild(advanced);
+    }
     var pg2=el('div','hb-grid');pg2.appendChild(hbInput(se,'vhdPath','Default virtual hard disk folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V\\Virtual Hard Disks'}));pg2.appendChild(hbInput(se,'vmPath','Default VM folder (optional)',{max:260,placeholder:multi?'C:\\ClusterStorage\\Volume1\\Hyper-V':'D:\\Hyper-V'}));cs.appendChild(pg2);
     var hbHost=function(){var n=vmArr(plan.nodes).filter(function(x){return !x.later&&trimText(x.name);})[0];return n?trimText(n.name):'';};
     Array.prototype.forEach.call(pg2.querySelectorAll('input'),function(input){pathBrowse(input,{remote:hbHost,noHost:'Type the first node\'s name in step 1 first.',title:'Choose the default folder on the nodes.'});});
     var hbBrowseNote=el('div','vm-note','These are paths on the nodes. Browse host opens the first node\'s drives through its administrative shares (C$, D$) with your Windows account; a folder on a Cluster Shared Volume is the same on every node.');hbBrowseNote.id='hbBrowseNote';cs.appendChild(hbBrowseNote);
+    byId('hbWorkloadHA').classList.toggle('hidden',!multi);
+    hbUpdateGuide();
   }
   // hbRenderSettings draws the host settings: every value has a recommended
   // default with its reason (hbSettingWhy) until the operator changes it.
@@ -3979,10 +4108,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     box.appendChild(hbInput(others,'v','Other Hyper-V hosts (separate several with commas)',{id:'hbSettingsOther',max:600,placeholder:'HV-HOST09.example.com',input:function(raw){var typed=raw.split(/[,;\s]+/).filter(function(x){return x;});plan.settingsHosts=plan.settingsHosts.filter(function(h){return members.some(function(m){return m.toLowerCase()===h.toLowerCase();});}).concat(typed);}}));
     cs.appendChild(box);}
   function hbActiveFirst(plan){return vmArr(plan.nodes).filter(function(n){return !n.later;})[0]||null;}
-  function hbSuggest(reuse,alone){var s=hbState()||{},ex=hbMode!=='new'&&s.existing&&s.existing.kind===hbMode;
+  function hbSuggest(reuse,alone){var s=hbState()||{},ex=hbExistingMode()&&s.existing&&s.existing.kind===hbMode;
     if(ex){if(reuse===undefined){reuse=hbReuseNodes;}var what=hbMode==='join'?'to join '+((s.existing.cluster||{}).name||'the cluster'):'with '+vmArr(s.existing.names).join(', ');
-      vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse&&!alone,existing:true,noVmware:!!alone||!vmInventory},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbStatus('Drafted '+what+': its switches, VLANs, storage and live migration settings, and the values the reads give. Read nodes to fill in the rest; change anything you like.',false);}});});return;}
-    if(reuse===undefined){reuse=vmPlanRolling();}if(reuse&&vmPlan&&vmPlan.rolling){hbCluster=vmPlan.rolling.sourceCluster||'';}vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbStatus(reuse?'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+' for a rolling conversion: one node per host in stage order, named after it, with its vMotion address. Check the names, then Read nodes: it ticks each switch\'s ports by MAC address and fills in the rest.':'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+'. Type the node names, then Read nodes: it ticks each switch\'s ports and fills in the rest.',false);}});});}
+      vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse&&!alone,existing:true,noVmware:!!alone||!vmInventory},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;if(alone){hbPlan.noVmware=true;}if(hbMode==='takein'&&hbPlan.nodes.length===1){hbPlan.cluster.enabled=true;hbPlan.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbShowPage(1,true);hbStatus('Drafted '+what+': its switches, VLANs, storage and live migration settings, and the values the reads give. Read nodes to fill in the rest; change anything you like.',false);}});});return;}
+    var single=hbMode==='new',sourceLabel=single?hbSourceHost:(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts');vmPost('/api/hvbuild/suggest',{cluster:single?'':hbCluster,host:single?hbSourceHost:'',reuse:!!reuse},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;if(hbMode==='cluster'){hbPlan.cluster.enabled=true;if(hbPlan.nodes.length===1){hbPlan.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}}hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbShowPage(1,true);hbStatus(reuse?'Drafted from '+sourceLabel+' for a rolling conversion: one node per host in stage order, named after it, with its vMotion address. Check the names, then Read nodes: it ticks each switch\'s ports by MAC address and fills in the rest.':'Drafted from '+sourceLabel+'. Type the node names, then Read nodes: it ticks each switch\'s ports and fills in the rest.',false);}});});}
   function hbSave(done){if(!hbPlan){return;}vmPost('/api/hvbuild/save',{plan:hbPlan},'hbSaveStatus',function(err,data){if(!err){hbDirty=false;hbPlan=data.plan;hbStatus(data.warning||'Saved.',!!data.warning);hbRenderEditor();}hbSync();if(done){done(err,data);}});}
   // A step is done when its last check of this plan revision changed
   // nothing and nothing blocks it, or its apply finished.
@@ -4070,9 +4199,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var who=pv.expected||(pv.req&&pv.req.node)||r.node||r.target||'';var send={};Object.keys(body).forEach(function(k){send[k]=body[k];});['key','planId','resourceId'].forEach(function(k){if(pv[k]!==undefined){send[k]=pv[k];}});if(pv.req){Object.keys(pv.req).forEach(function(k){send[k]=pv.req[k];});}send.hash=pv.hash;
       openMigrateDialog({title:pv.title||f.title,understand:'I understand these changes are made on '+who+' now',path:f.endpoint,field:'confirm',body:send,expected:who,label:'Type the name to approve',button:'Apply',paragraphs:['These changes are made, in this order, and nothing else.'],list:vmArr(pv.steps).map(function(x){return typeof x==='string'?x:(x.text||x.title||JSON.stringify(x));})});});return;}
     var step=String(f.step||'').replace('%s',r.node||'');if(!step||step.slice(-1)===':'){notice('This fix needs a node.',true);return;}
-    if(r.fixId==='updates'&&hbPlan&&!(hbPlan.settings&&hbPlan.settings.updatePackage)){var up=byId('hbUpdatePackage');notice('Choose the update package in Host settings first: Windows Update cannot install from a remote session, so the node installs the file you downloaded.',true);if(up){up.focus();if(up.scrollIntoView){up.scrollIntoView({block:'center'});}}return;}
+    if(r.fixId==='updates'&&hbPlan&&!(hbPlan.settings&&hbPlan.settings.updatePackage)){hbShowPage(4,false);var up=byId('hbUpdatePackage');notice('Choose the update package in Host settings first: Windows Update cannot install from a remote session, so the node installs the file you downloaded.',true);if(up){var settings=up.closest('details');if(settings){settings.open=true;}up.focus();if(up.scrollIntoView){up.scrollIntoView({block:'center'});}}return;}
     if(r.fixId==='timezone'&&hbPlan){hbPlan.settings=hbPlan.settings||{};hbPlan.settings.timeZone=r.expected;hbDirty=true;}
-    hbOpenSteps[step]=true;hbPreview(step);var row=document.querySelector('[data-hb-step="'+step+'"]');if(row&&row.scrollIntoView){row.scrollIntoView({block:'nearest'});}}
+    hbShowPage(5,false);hbOpenSteps[step]=true;hbPreview(step);var row=document.querySelector('[data-hb-step="'+step+'"]');if(row&&row.scrollIntoView){row.scrollIntoView({block:'nearest'});}}
   function hbChecksTable(results,s,key){
     var t=el('table','vm-table hb-check-table');t.setAttribute('data-hb-checks',key||'');var hd=el('tr');[['','hb-cs'],['Check',''],['Computer',''],['Expected',''],['Found',''],['','hb-cfix']].forEach(function(h){var th=el('th',h[1],h[0]);hd.appendChild(th);});t.appendChild(hd);
     var last='';results.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2,skip:3};return (o[a.status]-o[b.status])||((a.number||0)-(b.number||0));}).forEach(function(r){
@@ -4171,7 +4300,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function hbSync(){
     var s=hbState()||{},v=vmwareState()||{},locked=vmLocked(),running=!!(v.running&&v.action==='hvbuild');
-    byId('hbSave').disabled=locked||!hbPlan;byId('hbCheckAll').disabled=locked||!s.plan;byId('hbSave').textContent=hbDirty?'Save plan (changed)':'Save plan';
+    byId('hbGuideSave').disabled=byId('hbSave').disabled=locked||!hbPlan;byId('hbCheckAll').disabled=locked||!hbPlan;byId('hbSave').textContent=hbDirty?'Save plan (changed)':'Save plan';
     var un=byId('hbUnsaved');un.classList.toggle('hidden',!hbDirty||!hbPlan);
     if(hbDirty!==hbStepsDirty){hbStepsDirty=hbDirty;if(s.plan){hbStepsKey='';hbRenderSteps(s);}}
     byId('hbStop').classList.toggle('hidden',!running||!!v.cancelRequested);
@@ -4681,7 +4810,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         S(tgt==='physical'?'Boot the new server from the media':'Create the new VM and boot it from the media',tgt==='physical'?'console':'platform',(tgt==='physical'?'Boot the new server from the ISO.':'On '+T+', create a VM with the same CPUs, memory and firmware and blank disks at least as large as the server\'s, attach the ISO and start it.')+' The receiver takes every blank disk and shows its address, thumbprint and pairing code.',null,null,{manual:true});
       }
       S('Add the agent to your endpoint protection exclusions','source','Before the first round, add the replication agent\'s exclusions to the endpoint protection (EDR or antivirus) on the server being moved, as listed in EDR-EXCLUSIONS.md in the project\'s docs folder. The agent reads every disk through shadow copies and runs as a service, which some products stop without them.',null,null,{manual:true});
-      S('Install the agent on the server being moved','admin','In Replicate servers, Install the agent on the servers you are copying: Windows through its administrative share, Linux over SSH. Only the source gets the agent; the new machine runs the receiver.',gdAgentCheck,'replicate');
+      S('Install the agent on the server being moved','admin','Open Set up an agent locally in Replicate servers for the Windows or Linux commands. Run setup on the source server itself, then use Add an existing agent here with its printed key and certificate thumbprint. Only the source gets the agent; the new machine runs the receiver. Remote installation is disabled.',gdAgentCheck,'replicate');
       S('Create the replication job','admin','Choose New job on the server, type the receiver\'s address, thumbprint and pairing code and Check receiver. Replicate every disk, including the one it starts from, set the schedule, the RPO alert and the services to stop at cutover.',gdJobCheck,'replicate');
       S('Wait for the initial copy to complete','admin','The first round copies every disk in full. Replicate servers shows its progress in the job row, then "Initial copy complete, ready to cut over" with the time, and a notice when it finishes. Changes keep replicating after that.',gdSeededCheck,'replicate');
       S('Test failover',tgt==='hyperv'?'hvhost':'admin',tgt==='hyperv'?'On the Hyper-V host: Start VMs from copies. The finished disks are ticked, the VM is named NAME-TEST and sized from the source; choose Create the VM. It runs on differencing disks with no network, so the copies stay untouched. Follow the checklist that appears (Windows shows not activated while isolated: expected, do not activate it), then End test; replication catches up by itself.':'In the job\'s details, Test failover on the target platform: the receiver VM is cloned, the clone is isolated from the network and started, and deleted when the test ends.'+(tgt==='physical'?' (Not available for a physical server: test after cutover.)':''),null,tgt==='hyperv'?'failover':'replicate',{manual:true});
@@ -9710,7 +9839,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       tr.appendChild(td);tr.appendChild(el('td','',d.advice));sb.appendChild(tr);});
     var notes=byId('vmRollingNotes');notes.textContent='';vmArr(vmRolling&&vmRolling.notes).forEach(function(n){notes.appendChild(el('li','',n));});
     var next=byId('vmRollingNext');next.textContent='';
-    if(vmTarget()==='hyperv'){var b=el('button','secondary-button','Build Hyper-V hosts from these stages');b.type='button';b.id='vmRollingBuild';b.title='Drafts Build Hyper-V hosts with one node per host in stage order, named after the host, with its vMotion address and its adapters matched by MAC';b.addEventListener('click',function(){showTool('hvbuild');hbSuggest(true);});next.appendChild(b);}
+    if(vmTarget()==='hyperv'){var b=el('button','secondary-button','Build Hyper-V hosts from these stages');b.type='button';b.id='vmRollingBuild';b.title='Drafts Build Hyper-V hosts with one node per host in stage order, named after the host, with its vMotion address and its adapters matched by MAC';b.addEventListener('click',function(){hbMode='cluster';hbImport=true;hbReuseNodes=true;hbCluster=vmPlan.rolling.sourceCluster||'';showTool('hvbuild');hbSuggest(true);});next.appendChild(b);}
     var p=el('button','secondary-button','Migration plan for a stage');p.type='button';p.id='vmRollingPlans';p.title='Opens Migration plans with a stage\'s wave selected';p.addEventListener('click',function(){showTool('plans');});next.appendChild(p);
   }
   function renderVmSizing(){
@@ -10485,7 +10614,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('vmCompareBody').addEventListener('click',function(e){var tr=e.target.closest('tr[data-compare]');if(!tr){return;}var key=tr.getAttribute('data-compare');vmCompareOpen[key]=!vmCompareOpen[key];renderVmCompare();});
   byId('vmCompareBody').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute('data-compare')){e.preventDefault();var key=e.target.getAttribute('data-compare');vmCompareOpen[key]=!vmCompareOpen[key];renderVmCompare();var row=document.querySelector('[data-compare="'+key+'"]');if(row){row.focus();}}});
   // Replication tab: the central console for replication agents and jobs.
-  var rpTrusted={},rpPending={},rpState=null,rpBusy=false,rpEditing=null,rpDetail=null,rpDisks=null,rpReceiver=null,rpLastPoll=0,rpPushSerial=-1,rpArm={},rpLogShown=false,rpCancelRunning=false;
+  var rpState=null,rpBusy=false,rpEditing=null,rpDetail=null,rpDisks=null,rpReceiver=null,rpLastPoll=0,rpArm={},rpLogShown=false,rpCancelRunning=false;
   var rpStateLabels={'new':'Waiting for the first round',idle:'Up to date',syncing:'Sending changes',paused:'Paused',error:'Failing, will retry',held:'Paused for a test failover','cutting-over':'Cutting over','cut-over':'Cut over'};
   function rpAgents(){return vmArr(rpState&&rpState.agents);}
   function rpAgent(id){var found=null;rpAgents().forEach(function(a){if(a.id===id){found=a;}});return found;}
@@ -10805,26 +10934,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     byId('rpError').textContent=s.error?'The console\'s records could not be opened: '+s.error:'';byId('rpError').classList.toggle('hidden',!s.error);
     byId('replicationTabBadge').textContent=s.pushing?'Installing':(sum.alerts?vmPlural(sum.alerts,'alert'):(sum.jobs?'Replicating':'Ready'));if(latestState){renderToolBadges(latestState);markIdleBadges();}
     var top=byId('rpEmptyTop'),noServers=!rpAgents().length;top.classList.toggle('hidden',!noServers);
-    if(noServers&&!top.childNodes.length){top.appendChild(emptyState('No servers yet','Replicate servers keeps whole servers, physical or virtual, copied to their new home until you cut over. New migration installs the agent, starts the jobs and shows their status for you; or install the agents below and create each job yourself.',[{label:'Start in New migration',primary:true,id:'rpEmptyWizard',run:function(){nwStartWith('servers');}},{label:'Install agents here',run:function(){byId('rpHosts').focus();byId('rpHosts').scrollIntoView({block:'center'});}}]));}
-    renderRpPush(s);renderRpAlerts();renderRpAgents();
+    if(noServers&&!top.childNodes.length){top.appendChild(emptyState('No servers yet','Replicate servers keeps whole servers, physical or virtual, copied to their new home until you cut over. Set up an agent locally on each source server and pair it below. New migration then starts the jobs and shows their status for you.',[{label:'Start in New migration',primary:true,id:'rpEmptyWizard',run:function(){nwStartWith('servers');}},{label:'Set up an agent locally',run:function(){rpOpenSetup();}}]));}
+    renderRpAlerts();renderRpAgents();
     if(rpDetail){renderRpDetails();}
     syncRpButtons();
-  }
-  function renderRpPush(s){
-    byId('rpPushStop').classList.toggle('hidden',!s.pushing);
-    var log=byId('rpPushLog'),lines=vmArr(s.pushLog);log.textContent=lines.join('\n');log.classList.toggle('hidden',!lines.length);
-    if((s.serial||0)!==rpPushSerial){
-      var list=byId('rpPushResults');list.textContent='';
-      vmArr(s.pushResults).forEach(function(r){
-        var item=el('li',r.ok?'good':'warning',r.host+(r.ok?': installed and answering.':': '+r.error+(r.hostKey?'.':'')));
-        if(r.hostKey){rpPending[r.host]=r.hostKey;var trust=el('button','secondary-button rp-trust',r.changed?'Trust the new key and install':'Trust this key and install');trust.type='button';trust.setAttribute('data-rp-trust',r.host);item.appendChild(document.createTextNode(' '));item.appendChild(trust);}
-        list.appendChild(item);
-      });
-      list.classList.toggle('hidden',!list.childNodes.length);
-      if(rpPushSerial>=0&&!s.pushing){vmSetStatus('rpPushStatus','',false);}
-      rpPushSerial=s.serial||0;
-    }
-    if(s.pushing){vmSetStatus('rpPushStatus','Installing. Each server takes about a minute.',false);}
   }
   function renderRpAlerts(){
     var list=byId('rpAlerts'),items=[];list.textContent='';
@@ -10845,7 +10958,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var all=rpButton('Show all','data-rp-filter',rpFilter);bar.appendChild(all);box.appendChild(bar);
       if(!agents.length){box.appendChild(el('div','vm-empty','Nothing matches. Show all to see every server.'));return;}
     }
-    if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Install the agent on the servers you are moving, or add one installed by hand.'));return;}
+    if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Set up an agent locally on each source server, then add it above.'));return;}
     agents.forEach(function(a){
       var live=a.live||{},card=el('section','migrate-card rp-agent'),head=el('div','rp-agent-head');
       var title=el('div','rp-agent-title');title.appendChild(el('strong','',a.name||a.address));title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
@@ -11120,9 +11233,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('ttTests').addEventListener('input',syncTt);
   function syncRpButtons(){
     var s=rpState||{},admin=!!s.isAdministrator;
-    byId('rpPush').disabled=rpBusy||!!s.pushing||!trimText(byId('rpHosts').value);
-    ['rpHosts','rpUser','rpPassword','rpPort','rpPlatform','rpSshPort'].forEach(function(id){byId(id).disabled=!!s.pushing;});
-    Array.prototype.forEach.call(document.querySelectorAll('[data-rp-trust]'),function(b){b.disabled=rpBusy||!!s.pushing;});
+    ['rpUser','rpPassword'].forEach(function(id){byId(id).disabled=rpBusy;});
     byId('rpRunbook').disabled=rpBusy||!(s.summary&&s.summary.jobs);
     byId('rpAdd').disabled=rpBusy||!trimText(byId('rpAddAddress').value)||!trimText(byId('rpAddThumbprint').value)||!trimText(byId('rpAddKey').value);
     byId('rpJobSave').disabled=rpBusy||!rpDisks;byId('rpRecvCheck').disabled=rpBusy||!trimText(byId('rpRecvAddress').value)||!trimText(byId('rpRecvThumbprint').value)||!trimText(byId('rpRecvCode').value);
@@ -11182,36 +11293,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     }
   }
   byId('rpAgents').addEventListener('click',onRpAgentClick);byId('rpSummary').addEventListener('click',function(e){var b=e.target.closest('[data-rp-filter]');if(b){setRpFilter(b.getAttribute('data-rp-filter'));}});
-  function rpLinux(){return byId('rpPlatform').value==='linux';}
-  function syncRpPlatform(){
-    var linux=rpLinux();
-    byId('rpPushHelp').classList.toggle('hidden',linux);byId('rpPushHelpLinux').classList.toggle('hidden',!linux);byId('rpSshPortField').classList.toggle('hidden',!linux);
-    byId('rpUser').placeholder=linux?'root':'EXAMPLE\\admin';
-    byId('rpUser').parentNode.firstChild.nodeValue=linux?'Account (root or a sudo account)':'Account';
-    rpSignIn.refresh();
+  function rpOpenSetup(host){
+    showTool('replicate');byId('rpSetup').open=true;byId('rpManual').open=true;
+    if(host){byId('rpAddAddress').value=host;}
+    byId('rpSetup').scrollIntoView({block:'start'});syncRpButtons();
   }
-  var rpSignIn=signInChoice({key:'rpPush',keep:true,fields:[byId('rpAccountRow')],clear:function(){byId('rpUser').value='';byId('rpPassword').value='';},cant:function(){return rpLinux()?'Linux servers are reached over SSH, which needs a Linux account (root or a sudo account) and its password.':'';},locked:function(){return byId('rpHosts').disabled;},focus:function(){return byId('rpUser');},note:function(){return 'Your account needs administrator rights on each server (the administrative share and the service manager are opened as you).';}});
-  byId('rpSignIn').appendChild(rpSignIn.el);
-  byId('rpPlatform').addEventListener('change',syncRpPlatform);
-  function rpStartPush(hosts){
-    var port=trimText(byId('rpPort').value)||'44390',linux=rpLinux(),sshPort=trimText(byId('rpSshPort').value)||'22';
-    if(!/^[0-9]{4,5}$/.test(port)){vmSetStatus('rpPushStatus','Type the agent port as a number from 1024 to 65535.',true);return;}
-    if(linux&&(!trimText(byId('rpUser').value)||!byId('rpPassword').value)){vmSetStatus('rpPushStatus','Type the Linux account and its password.',true);return;}
-    if(linux&&!/^[0-9]{1,5}$/.test(sshPort)){vmSetStatus('rpPushStatus','Type the SSH port as a number.',true);return;}
-    if(!linux&&trimText(byId('rpUser').value)&&!byId('rpPassword').value){vmSetStatus('rpPushStatus','Type the account\'s password, or choose your current sign-in.',true);return;}
-    var body={hosts:hosts,user:trimText(byId('rpUser').value),password:byId('rpPassword').value,port:Number(port)};
-    if(linux){body.platform='linux';body.sshPort=Number(sshPort);body.hostKeys=rpTrusted;}
-    rpPost('/api/repl/push',body,'rpPushStatus',function(err){if(!err){byId('rpPassword').value='';if(rpState){rpState.pushing=true;}renderRp();}});
-  }
-  byId('rpPush').addEventListener('click',function(){rpStartPush(byId('rpHosts').value);});
-  byId('rpPushResults').addEventListener('click',function(e){
-    var b=e.target.closest('[data-rp-trust]');if(!b||b.disabled){return;}
-    var host=b.getAttribute('data-rp-trust');if(!rpPending[host]){return;}
-    if(!byId('rpPassword').value){vmSetStatus('rpPushStatus','Type the password again, then choose Trust.',true);byId('rpPassword').focus();return;}
-    rpTrusted[host]=rpPending[host];rpStartPush(host);
-  });
-  byId('rpPushStop').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'stop-push'},'rpPushStatus',null);});
-  byId('rpAdd').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'add',address:trimText(byId('rpAddAddress').value),thumbprint:vmThumbHex(byId('rpAddThumbprint').value),key:trimText(byId('rpAddKey').value)},'rpAddStatus',function(err,data){if(!err){byId('rpAddKey').value='';vmSetStatus('rpAddStatus','Added '+(data.name||'the agent')+'.',false);}});});
+  byId('rpSetup').addEventListener('click',function(e){var b=e.target.closest('[data-rp-copy-setup]');if(!b){return;}var v=byId(b.getAttribute('data-rp-copy-setup'));if(v){copyText(v.textContent,function(ok){vmSetStatus('rpSetupStatus',ok?'Copied. Run this on the source server.':'Select the command text and copy it.',!ok);});}});
+  byId('rpAdd').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'add',address:trimText(byId('rpAddAddress').value),thumbprint:vmThumbHex(byId('rpAddThumbprint').value),key:trimText(byId('rpAddKey').value)},'rpAddStatus',function(err,data){if(!err){byId('rpAddKey').value='';byId('rpSetup').open=false;vmSetStatus('rpAddStatus','Added '+(data.name||'the agent')+'.',false);}});});
   byId('rpJobSave').addEventListener('click',saveRpJob);
   byId('rpTargetLocal').addEventListener('change',function(){rpSetTarget('local');});byId('rpTargetRemote').addEventListener('change',function(){rpSetTarget('remote');});
   byId('rpLocalBrowse').addEventListener('click',function(){rpBrowseLocal(byId('rpLocalFolder'),'rpJobStatus');});
@@ -11225,7 +11313,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(had){byId('rpRecvNote').textContent='The receiver\'s details changed. Fill in its address, thumbprint and pairing code to check it again.';}
   });});
   cfmBox(byId('rpCutoverTyped'),{what:'I understand cutover stops the listed services on the server and, if the job is set to, shuts it down'});
-  ['rpHosts','rpAddAddress','rpAddThumbprint','rpAddKey','rpCutoverTyped','rpCutoverAt'].forEach(function(id){byId(id).addEventListener('input',syncRpButtons);});
+  ['rpAddAddress','rpAddThumbprint','rpAddKey','rpCutoverTyped','rpCutoverAt'].forEach(function(id){byId(id).addEventListener('input',syncRpButtons);});
   byId('rpSync').addEventListener('click',function(){rpJobAction('sync');});
   byId('fvRefresh').addEventListener('click',function(){vmSetStatus('fvStatus','',false);fvLoad(true);});
   byId('fvCopies').addEventListener('change',function(e){
@@ -11372,7 +11460,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // replicates, with one state each, and the same action on many at once.
   var asState=null,asLastPoll=0,asFilter='',asText='',asMethodFilter='',asChosen={},asForm='',asBusy=false,asMeters={},asPushWatch=false;
   var asTiles=[['all','Everything','','Show every server and VM'],['notconfigured','Not configured','','Show VMs of the inventory that nothing moves yet'],['agent','Agent, no job','','Show servers with the agent installed and no replication job'],['unreachable','Not answering','warning','Show servers whose agent does not answer'],['seeding','Initial copy','active','Show servers whose first full copy is running'],['atcutover','Copies at cutover','','Show VMs copied only at their cutover, while shut down (vSphere cannot read them while they run)'],['insync','In sync','good','Show servers with a whole, current copy: ready to test and cut over'],['syncing','Syncing','active','Show servers with a whole copy whose next sync is running now'],['behind','Behind','warning','Show servers whose newest copy is older than its limit'],['paused','Paused','','Show paused servers'],['testing','Testing','warning','Show servers with a test VM running'],['scheduled','Cutover scheduled','warning','Show servers with a cutover scheduled'],['cuttingover','Cutting over','active','Show servers being cut over'],['cutover','Cut over','good','Show servers that are cut over'],['failed','Failed','danger','Show servers and jobs whose last copy or run failed, with the error'],['running','Running','active','Show conversions, restores and file share moves running on this computer'],['finished','Finished','good','Show conversions, restores and file share moves that finished in the last 12 hours']];
-  var asActs=[['install','Install agents','Install the replication agent on the selected VMs that nothing moves yet'],['createjob','Create replication jobs','Create one job per selected server with the agent and no job, all to one receiver'],['sync','Sync now','Start a round for each selected server now'],['pause','Pause','Pause the selected jobs (a plan VM pauses its whole plan)'],['resume','Resume','Resume the selected jobs and plans'],['test','Test failover','Start an isolated test VM from each selected server\'s copy'],['endtest','End test','Remove the test VMs of the selected servers'],['wave','Set wave','Put the selected servers in a cutover wave'],['cutover','Cut over','Cut the selected servers over now or at a time, wave by wave'],['cancelcutover','Cancel scheduled cutover','Cancel the scheduled cutover of the selected servers']];
+  var asActs=[['install','Set up agents','Show local setup and pairing for the selected servers'],['createjob','Create replication jobs','Create one job per selected server with the agent and no job, all to one receiver'],['sync','Sync now','Start a round for each selected server now'],['pause','Pause','Pause the selected jobs (a plan VM pauses its whole plan)'],['resume','Resume','Resume the selected jobs and plans'],['test','Test failover','Start an isolated test VM from each selected server\'s copy'],['endtest','End test','Remove the test VMs of the selected servers'],['wave','Set wave','Put the selected servers in a cutover wave'],['cutover','Cut over','Cut the selected servers over now or at a time, wave by wave'],['cancelcutover','Cancel scheduled cutover','Cancel the scheduled cutover of the selected servers']];
   var asActName={};asActs.forEach(function(a){asActName[a[0]]=a[1];});
   var asForms={install:'asFormInstall',createjob:'asFormJobs',wave:'asFormWave',cutover:'asFormCutover',test:'asFormTest',endtest:'asFormTest'};
   var asStateClass={insync:'good',syncing:'active',cutover:'good',seeding:'active',cuttingover:'active',behind:'warning',testing:'warning',unreachable:'warning',paused:'',failed:'danger'};
@@ -11607,7 +11695,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     asForm=action;Object.keys(asForms).forEach(function(k){byId(asForms[k]).classList.add('hidden');});
     if(!action){syncAs();return;}
     var id=asForms[action],list=asApplies(action);byId(id).classList.remove('hidden');
-    if(action==='install'){byId('asInstHosts').value=list.map(function(r){return r.host;}).filter(function(h){return !!h;}).join('\n');byId('asInstPassword').value='';}
+    if(action==='install'){byId('asInstHosts').value=list.map(function(r){return r.host;}).filter(function(h){return !!h;}).join('\n');}
     if(action==='cutover'){cfmClear(byId('asCutConfirm'));}
     if(action==='createjob'){var l=asState&&asState.local;asJobSetTarget(l&&l.hyperV?'local':'remote');}
     if(action==='test'||action==='endtest'){
@@ -11629,7 +11717,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function asFormSync(){
     var busy=asBusy||asBulkRunning();
-    if(asForm==='install'){byId('asInstRun').disabled=busy||!trimText(byId('asInstHosts').value)||(asState&&asState.isAdministrator===false&&byId('asInstPlatform').value==='windows'&&!trimText(byId('asInstUser').value)&&false);}
+    if(asForm==='install'){byId('asInstRun').disabled=busy||!trimText(byId('asInstHosts').value);}
     if(asForm==='createjob'){byId('asJobRun').disabled=busy||(byId('asJobTargetLocal').checked?!trimText(byId('asJobFolder').value):(!trimText(byId('asJobAddress').value)||!trimText(byId('asJobThumb').value)||!trimText(byId('asJobCode').value)));}
     if(asForm==='wave'){byId('asWaveRun').disabled=busy||!/^[0-9]{1,2}$/.test(trimText(byId('asWaveNumber').value));}
     if(asForm==='cutover'){
@@ -11761,18 +11849,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   Array.prototype.forEach.call(document.querySelectorAll('[data-as-cancel]'),function(b){b.addEventListener('click',function(){asShowForm('');});});
   cfmBox(byId('asCutConfirm'),{what:function(n){return 'I understand '+vmPlural(Number(n),'server')+' will be cut over';}});
   cfmBox(byId('asTestConfirm'),{what:function(n){return asForm==='endtest'?'I understand the test VMs of '+vmPlural(Number(n),'server')+' are removed':'I understand '+vmPlural(Number(n),'test VM')+' will be started';}});
-  ['asInstHosts','asInstUser','asJobAddress','asJobThumb','asJobCode','asWaveNumber','asCutAt','asCutConfirm','asTestConfirm'].forEach(function(id){byId(id).addEventListener('input',asFormSync);});
-  ['asInstPlatform','asCutWhen','asCutStagger','asCutAt'].forEach(function(id){byId(id).addEventListener('change',asFormSync);});
-  var asInstSignIn=signInChoice({key:'asInstall',keep:true,fields:[byId('asInstUserField'),byId('asInstPasswordField')],clear:function(){byId('asInstUser').value='';byId('asInstPassword').value='';},cant:function(){return byId('asInstPlatform').value==='linux'?'Linux servers are reached over SSH, which needs a Linux account (root or a sudo account) and its password.':'';},focus:function(){return byId('asInstUser');},note:function(){return 'Your account needs administrator rights on each server.';}});
-  byId('asInstSignIn').appendChild(asInstSignIn.el);byId('asInstPlatform').addEventListener('change',function(){asInstSignIn.refresh();});
-  byId('asInstRun').addEventListener('click',function(){
-    var hosts=trimText(byId('asInstHosts').value),port;
-    try{port=asNumber('asInstPort',1024,65535,'Choose an agent port from 1024 to 65535.');}catch(err){vmSetStatus('asStatus',err.message,true);return;}
-    var body={hosts:hosts,user:trimText(byId('asInstUser').value),password:byId('asInstPassword').value,port:port,platform:byId('asInstPlatform').value};
-    if(asBusy){return;}asBusy=true;syncAs();vmSetStatus('asStatus','',false);
-    request('POST','/api/repl/push',body,function(err){asBusy=false;byId('asInstPassword').value='';if(err){vmSetStatus('asStatus',err,true);syncAs();return;}
-      asPushWatch=true;asShowForm('');vmSetStatus('asStatus','Installing the agent. Each server takes about a minute; its row changes to Agent installed when it answers.',false);rpRefresh();});
-  });
+  ['asInstHosts','asJobAddress','asJobThumb','asJobCode','asWaveNumber','asCutAt','asCutConfirm','asTestConfirm'].forEach(function(id){byId(id).addEventListener('input',asFormSync);});
+  ['asCutWhen','asCutStagger','asCutAt'].forEach(function(id){byId(id).addEventListener('change',asFormSync);});
+  byId('asInstRun').addEventListener('click',function(){var host=trimText(byId('asInstHosts').value).split(/[\s,;]+/)[0];asShowForm('');rpOpenSetup(host);});
   byId('asJobRun').addEventListener('click',function(){
     var tmpl;
     try{tmpl={receiver:{address:trimText(byId('asJobAddress').value),thumbprint:trimText(byId('asJobThumb').value).replace(/[\s:]/g,''),code:trimText(byId('asJobCode').value)},intervalMinutes:Number(byId('asJobInterval').value)||0,rpoMinutes:asNumber('asJobRpo',1,10080,'Type the RPO alert as a number of minutes from 1 to 10080.'),compress:byId('asJobCompress').checked,compressLevel:byId('asJobCompressLevel').value,
@@ -12899,7 +12978,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   // Windows and Linux servers replicated by the agent to this Hyper-V host
   // (phase 2 step 2): What lists the servers the replication console knows
-  // and installs the agent on new Windows ones; Where takes only the folder,
+  // and offers local setup and pairing for new ones; Where takes only the folder,
   // because this computer's receiver is started and paired for the jobs
   // (repl_local*.go); Start creates the jobs through All jobs and servers'
   // own bulk action, and Status manages them with that console's actions.
@@ -12952,27 +13031,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       box.appendChild(list);
       box.appendChild(el('div','vm-note nw-pick-count',vmPlural(nwSrvPicked().length,'server')+' ticked.'));
     }else{box.appendChild(el('div','vm-note','No server has the agent yet. Add servers below.'));}
-    box.appendChild(nwHeading('Add Windows servers'));
-    box.appendChild(el('p','migrate-help','Installs the agent service on each server from here: the program is copied through the administrative share and started by the server\'s service manager, with one firewall rule for the console. It needs an administrator account on the servers.'));
-    var two=el('div','rp-two');
-    var hosts=nwInput('nwSrvHosts',nw.srv.hosts,'app01, app02.example.com, 10.0.0.15');two.appendChild(nwField('Servers (names or addresses, separated by commas)',hosts));
-    box.appendChild(two);
-    var user=nwInput('nwSrvUser',nw.srv.user,'EXAMPLE\\admin'),pw=document.createElement('input');pw.type='password';pw.id='nwSrvPassword';pw.autocomplete='off';pw.value=nwSrvPw;
-    var acct=el('div','rp-two');acct.appendChild(nwField('Administrator account (DOMAIN\\user)',user));acct.appendChild(nwField('Password',pw,'Used for this install only; it is not kept.'));
-    box.appendChild(signInChoice({key:'nwSrv',fields:[acct],clear:function(){nw.srv.user='';nwSrvPw='';user.value='';pw.value='';},locked:function(){return !!(rpState&&rpState.pushing);},focus:function(){return byId('nwSrvUser');},note:function(){return 'Your account needs administrator rights on each server.';}}).el);box.appendChild(acct);
-    var row2=el('div','migrate-row'),inst=el('button','secondary-button',(rpState&&rpState.pushing&&nw.srv.watch)?'Installing…':'Install the agent');inst.type='button';inst.id='nwSrvInstall';inst.disabled=!!(rpState&&rpState.pushing)||!trimText(nw.srv.hosts);row2.appendChild(inst);
-    var lin=el('button','link-button','Linux servers: install in All jobs and servers');lin.type='button';lin.setAttribute('data-nw-console','');row2.appendChild(lin);box.appendChild(row2);
-    var msg=el('div','migrate-inline-status'+(nw.srv.instError?' error':''),nw.srv.instError||'');msg.id='nwSrvInstStatus';msg.setAttribute('role','status');box.appendChild(msg);
-    if(nw.srv.watch&&rpState){var lines=vmArr(rpState.pushLog);if(lines.length){var log=el('pre','log-view nw-push-log',lines.slice(-12).join('\n'));box.appendChild(log);}}
-  }
-  function nwSrvInstall(){
-    var pwi=byId('nwSrvPassword'),body={hosts:trimText(nw.srv.hosts),user:trimText(nw.srv.user),password:pwi?pwi.value:'',platform:'windows'};
-    if(!body.hosts){return;}nw.srv.instError='';
-    request('POST','/api/repl/push',body,function(err){
-      nwSrvPw='';if(pwi){pwi.value='';}
-      if(err){nw.srv.instError=err;renderNw();return;}
-      nw.srv.watch=true;nw.srv.hosts='';if(rpState){rpState.pushing=true;}rpRefresh();renderNw();
-    });
+    box.appendChild(nwHeading('Add a Windows or Linux server'));
+    var setup=el('button','nw-method');setup.type='button';setup.id='nwSrvSetup';setup.appendChild(el('strong','','Set up an agent locally and pair it'));
+    setup.appendChild(el('span','vm-note','Run setup on the source server itself, then add its key and certificate thumbprint in Replicate servers. Return here to select it; your choices stay in place.'));
+    box.appendChild(setup);
   }
   function renderNwSrvWhere(box){
     var l=nwSrvLocal();
@@ -13257,7 +13319,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.hasAttribute('data-nw-drophidden')){var f=nw.filter.toLowerCase();nwPickedVMs().forEach(function(vm){if(f&&[vm.name,vm.host,vm.cluster,vm.folder].join(' ').toLowerCase().indexOf(f)<0){delete nw.picks[vm.id];}});renderNwVmList();return;}
     if(t.hasAttribute('data-nw-source')){var s=t.getAttribute('data-nw-source');if(s!==nw.source){nw.source=s;nw.target='';nw.method='';nw.filled='';nw.reached=0;}if(s==='servers'){nwSrvLoad();}renderNw();return;}
     if(t.id==='nwSrvOpenStatus'){nw.statusKind='servers';nw.source='servers';nw.step=5;nw.reached=5;nwSrvChosen={};nwSrvLoad();renderNw();return;}
-    if(t.id==='nwSrvInstall'){nwSrvInstall();return;}
+    if(t.id==='nwSrvSetup'){rpOpenSetup();return;}
     if(t.id==='nwSrvAll'){nwSrvCandidates().forEach(function(r){if(!nwSrvPickWhy(r)){nw.srv.picks[r.key]=true;}});renderNw();return;}
     if(t.id==='nwSrvNone'){nw.srv.picks={};renderNw();return;}
     if(t.id==='nwSrvRun'){nwSrvRun();return;}
@@ -13337,9 +13399,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.id==='nwName'){nw.name=t.value;var nc=byId('nwConfirm');if(nc){cfmOk(nc,nw.name);if(cfmStyle()==='tick'){nw.confirm=nc.value;}}renderNwNav();return;}
     if(t.id==='nwConfirm'){nw.confirm=t.value;renderNwNav();return;}
     if(t.id==='nwCutConfirm'){nwSyncCut();return;}
-    if(t.id==='nwSrvHosts'){nw.srv.hosts=t.value;var ib=byId('nwSrvInstall');if(ib){ib.disabled=!!(rpState&&rpState.pushing)||!trimText(t.value);}return;}
-    if(t.id==='nwSrvUser'){nw.srv.user=t.value;return;}
-    if(t.id==='nwSrvPassword'){nwSrvPw=t.value;return;}
+
+
+
     if(t.id==='nwSrvFolder'){nw.srv.folder=trimText(t.value);renderNwNav();return;}
     if(t.id==='nwSrvConfirm'){nw.srv.confirm=t.value;renderNwNav();return;}
     if(t.id==='nwSrvActConfirm'){nwSrvSyncRun();return;}

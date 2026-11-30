@@ -220,12 +220,7 @@ function agentById(id){return REPL.agents.filter(function(a){return a.id===id;})
 on('/api/repl/state',function(){return J(200,replView());});
 on('/api/repl/local',function(){return ok({selected:true,path:'C:\\ClusterStorage\\Volume2\\Replicas'});});
 on('/api/repl/runbook',function(){return ok({path:'D:\\Reports\\Replication-Runbook.html',docx:'D:\\Reports\\Replication-Runbook.docx'});});
-on('/api/repl/push',function(q){var hosts=(q.data.hosts||String(q.data.host||'').split(/[\s,;]+/)).filter(Boolean);if(!hosts.length){return bad('Type at least one server.');}
- REPL.pushing=true;REPL.pushLog=[hhmmss()+'  Installing the agent on '+hosts.length+' server(s) with the account you typed (not saved).'];REPL.pushResults=null;var lines=[];
- hosts.forEach(function(h){lines.push(h+': connected to \\\\'+h+'\\IPC$.',h+': copied the signed agent through the administrative share.',h+': created the service SIMMReplicationAgent and its firewall rule.',h+': the agent answers; its certificate is pinned.');});
- var i=0;var iv=setInterval(function(){if(i<lines.length){REPL.pushLog.push(hhmmss()+'  '+lines[i]);i++;return;}clearInterval(iv);REPL.pushing=false;REPL.pushResults=hosts.map(function(h){return {host:h,ok:true,text:'Installed.'};});
-  hosts.forEach(function(h){var short=h.split('.')[0].toUpperCase();REPL.agents.push({id:'ag'+(REPL.agents.length+1),name:short,address:h+':44390',thumbprint:'',os:'windows',pushed:true,live:{reachable:true,checked:iso(),version:'3.3.0',computer:short,platform:'Windows Server 2022 Standard',jobs:[],alerts:[]}});});REPL.serial++;},700);
- return J(202,{ok:true});});
+on('/api/repl/push',function(){return bad('Remote agent installation is disabled. Set up the agent locally on each source server, then use Add an existing agent to pair it with this console.');});
 on('/api/repl/agent',function(q){var d=q.data,a=agentById(d.id||d.agent);
  if(d.action==='disks'){return ok({disks:[{id:'0',size:GB(80),system:true,volumes:[{name:'v1',mounts:[],fileSystem:'FAT32',length:104857600},{name:'v2',mounts:['C:\\'],fileSystem:'NTFS',length:GB(79.9)}]},{id:'1',size:GB(400),system:false,volumes:[{name:'v3',mounts:['D:\\'],fileSystem:'NTFS',length:GB(399.9)}]}]});}
  if(d.action==='receiverdisks'){return ok({from:'agent',address:d.address,folder:true,disks:[]});}
