@@ -314,7 +314,9 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
 		response.Steps = hvBuildSteps(*r.plan)
-		response.SourceHosts = hvBuildReplaceableHosts(*r.plan, a.vmware.inventoryFor(r.plan.Source))
+		if !r.plan.NoVMware {
+			response.SourceHosts = hvBuildReplaceableHosts(*r.plan, a.vmware.inventoryFor(r.plan.Source))
+		}
 	}
 	if response.Results == nil {
 		response.Results = map[string]*hvBuildStepResult{}
@@ -592,6 +594,7 @@ func (a *application) handleHVBuildCheckAll(response http.ResponseWriter, reques
 func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request *http.Request) {
 	var input struct {
 		Cluster string `json:"cluster"`
+		Host    string `json:"host,omitempty"`
 		// Reuse drafts the nodes as the ESXi hosts rebuilt in place, in
 		// the order of the rolling plan's stages.
 		Reuse bool `json:"reuse"`
@@ -624,6 +627,18 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 	}
 	var base *hvBuildPlan
 	if !input.NoVMware || !input.Existing {
+		if inventory != nil && strings.EqualFold(inventory.ServerType, hypervServerType) {
+			hvBuildFail(response, http.StatusBadRequest, "Open a VMware inventory in Discovery first.")
+			return
+		}
+		if input.Host != "" {
+			single, err := hvBuildSingleHostInventory(inventory, input.Host)
+			if err != nil {
+				hvBuildFail(response, http.StatusBadRequest, err.Error())
+				return
+			}
+			inventory = single
+		}
 		drafted, err := hvBuildSuggestFor(inventory, strings.TrimSpace(input.Cluster), input.Reuse, order)
 		if err != nil {
 			hvBuildFail(response, http.StatusBadRequest, err.Error())
@@ -639,6 +654,7 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 			return
 		}
 		plan = adopted
+		plan.NoVMware = input.NoVMware
 	} else {
 		plan = *base
 	}
@@ -660,8 +676,15 @@ func (a *application) handleHVBuildSave(response http.ResponseWriter, request *h
 	a.mu.Lock()
 	// Every save keeps a fresh copy of each ESXi host's network layout the
 	// open inventory still has, so it survives the host leaving vCenter.
-	if inventory := a.vmware.inventoryFor(plan.Source); inventory != nil {
-		plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, hvBuildLayoutsFromInventory(inventory, plan.SourceCluster))
+	if !plan.NoVMware {
+		if inventory := a.vmware.inventoryFor(plan.Source); inventory != nil {
+			if len(plan.Nodes) == 1 && !plan.Cluster.Enabled && plan.Nodes[0].ESXi != "" {
+				inventory, _ = hvBuildSingleHostInventory(inventory, plan.Nodes[0].ESXi)
+			}
+			if inventory != nil {
+				plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, hvBuildLayoutsFromInventory(inventory, plan.SourceCluster))
+			}
+		}
 	}
 	if a.vmwareBusyLocked() {
 		busyText := a.vmwareBusyTextLocked()
@@ -1870,7 +1893,7 @@ func (a *application) hvBuildAttachRead(facts *hvBuildFacts) string {
 			}
 		}
 		reads[name] = identity
-		if len(hvBuildMatchLayouts(plan.Layouts, identity)) == 0 {
+		if !plan.NoVMware && len(hvBuildMatchLayouts(plan.Layouts, identity)) == 0 {
 			unmatched = append(unmatched, identity)
 		}
 	}
@@ -1925,6 +1948,10 @@ func (a *application) handleHVBuildLayout(response http.ResponseWriter, request 
 	}
 	plan := *a.hvBuild.plan
 	inventory := a.vmware.inventoryFor(plan.Source)
+	if plan.NoVMware {
+		hvBuildFail(response, http.StatusBadRequest, "This plan uses Windows server settings. Start a plan with VMware settings to import a layout.")
+		return
+	}
 	if inventory == nil {
 		for _, candidate := range a.vmware.inventories() {
 			if candidate != nil && !strings.EqualFold(candidate.ServerType, hypervServerType) {
