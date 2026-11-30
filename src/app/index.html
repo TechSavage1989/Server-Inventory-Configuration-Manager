@@ -3401,9 +3401,16 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // holds the page's own suggestion (its key is in .suggested). A field the
   // operator changes gets '!key' and is never filled again. Reasons live in
   // a non-enumerable _why so they never reach the saved plan.
-  var hbMode='',hbExistingName='',hbImport=false,hbReuseNodes=false,hbSourceHost='';
+  var hbMode='',hbExistingName=null,hbImport=false,hbReuseNodes=false,hbSourceHost='';
   var hbPage=0,hbShowAll=false,hbPageNames=['Start','Servers','Networking','Storage','Host settings','Review and build','Verify'];
   function hbExistingMode(){return hbMode==='join'||hbMode==='takein';}
+  function hbDraftAvailable(){
+    if(hbExistingMode()){
+      var read=(hbState()||{}).existing,typed=trimText(hbExistingName||'').toLowerCase().split(/[,;\s]+/).filter(Boolean);
+      if(!read||read.kind!==hbMode||!typed.length||typed.join(',')!==vmArr(read.names).join(',').toLowerCase()){return false;}
+    }
+    return !hbImport||!!(vmInventory&&!vmIsHyperV()&&(hbMode!=='new'||hbSourceHost));
+  }
   function hbClusterPlan(plan){return !!(plan&&(plan.cluster&&(plan.cluster.enabled||plan.cluster.join)||vmArr(plan.nodes).length>1));}
   function hbPageName(i){return i===4&&hbClusterPlan(hbPlan)?'High availability':hbPageNames[i];}
   function hbShowPage(i,focus){
@@ -3793,11 +3800,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     [['new','One standalone host','Run virtual machines on one Windows server.'],
      ['cluster','A new failover cluster','Use two or more servers so a VM can restart on another node if its host fails.'],
      ['join','Add a node to an existing cluster','Read the cluster and match its network and storage settings.'],
-     ['takein','Create a cluster around an existing host','Use a running Hyper-V server as the first node.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbImport=false;hbReuseNodes=false;hbExistingName='';hbRenderEditor();byId(r.id).focus();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
+     ['takein','Create a cluster around an existing host','Use a running Hyper-V server as the first node.']].forEach(function(m){var lab=el('label','hb-mode'),r=document.createElement('input');r.type='radio';r.name='hbMode';r.value=m[0];r.id='hbMode'+m[0].charAt(0).toUpperCase()+m[0].slice(1);r.checked=hbMode===m[0];r.addEventListener('change',function(){if(r.checked){hbMode=m[0];hbImport=false;hbReuseNodes=false;hbExistingName=null;hbRenderEditor();byId(r.id).focus();}});lab.appendChild(r);var t=el('span','');t.appendChild(el('strong','',m[1]));t.appendChild(el('span','hb-mode-desc',m[2]));lab.appendChild(t);modes.appendChild(lab);});
     start.appendChild(modes);
     var existing=s.existing&&s.existing.kind===hbMode?s.existing:null;
-    if(hbExistingMode()){var er=el('div','hb-grid');if(!hbExistingName&&existing){hbExistingName=vmArr(existing.names).join(', ');}
-      var holder={v:hbExistingName};er.appendChild(hbInput(holder,'v',hbMode==='join'?'The cluster\'s name, or one of its nodes':'Hyper-V hosts you already have (separate several with commas)',{id:'hbExistingName',max:600,placeholder:hbMode==='join'?'HVCLU or HV-HOST01.example.com':'HV-HOST01.example.com',input:function(raw){hbExistingName=raw;}}));
+    if(hbExistingMode()){var er=el('div','hb-grid');if(hbExistingName===null){hbExistingName=existing?vmArr(existing.names).join(', '):'';}
+      var holder={v:hbExistingName};er.appendChild(hbInput(holder,'v',hbMode==='join'?'The cluster\'s name, or one of its nodes':'Hyper-V hosts you already have (separate several with commas)',{id:'hbExistingName',max:600,placeholder:hbMode==='join'?'HVCLU or HV-HOST01.example.com':'HV-HOST01.example.com',input:function(raw){hbExistingName=raw;hbOff(byId('hbSuggest'),!hbDraftAvailable());}}));
       var rb=hbButton(existing?'Read again':(hbMode==='join'?'Read the cluster':'Read the host'),'hbReadExisting',function(){hbReadExisting();},existing?'secondary-button':'primary-button');er.appendChild(rb);start.appendChild(er);
       if(existing){start.appendChild(hbExistingSummary(existing));}}
     var row=el('div','hb-actions');
@@ -3813,7 +3820,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       pick.value=one?hbSourceHost:hbCluster;if(pick.selectedIndex<0){pick.selectedIndex=0;}
       if(one){hbSourceHost=pick.value;}else{hbCluster=pick.value;}
       pick.addEventListener('change',function(){if(one){hbSourceHost=pick.value;}else{hbCluster=pick.value;}
-        hbOff(byId('hbSuggest'),(hbExistingMode()&&!existing)||(one&&!pick.value));});
+        hbOff(byId('hbSuggest'),!hbDraftAvailable());});
       var wrap=el('label','vm-field hb-field');wrap.appendChild(el('span','',one?'ESXi host to copy settings from':'VMware cluster to copy settings from'));wrap.appendChild(pick);start.appendChild(wrap);
       var hardware=el('label','vm-check'),reuse=document.createElement('input');reuse.type='checkbox';reuse.id='hbReuseYes';reuse.checked=hbReuseNodes;
       reuse.addEventListener('change',function(){hbReuseNodes=reuse.checked;});hardware.appendChild(reuse);hardware.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(hardware);
@@ -3824,7 +3831,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(hbExistingMode()||hbImport){
       var label=hbMode==='join'?(existing&&existing.cluster?'Draft plan to join '+existing.cluster.name:'Draft plan to join the cluster'):hbMode==='takein'?'Draft plan with these hosts':'Draft plan from VMware';
       var sb=hbButton(label,'hbSuggest',function(){hbSuggest(hbImport&&hbReuseNodes,!hbImport);},'primary-button');
-      hbOff(sb,(hbExistingMode()&&!existing)||(hbImport&&(!inventory||(hbMode==='new'&&!hbSourceHost))));row.appendChild(sb);
+      hbOff(sb,!hbDraftAvailable());row.appendChild(sb);
     }else{
       row.appendChild(hbButton(hbMode==='cluster'?'Start cluster plan':'Start host plan','hbBlank',function(){
         hbPlan=hbBlankPlan();
@@ -3922,6 +3929,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       net.appendChild(card);});
     hbNamePicker(net,plan);
     var srow=el('div','hb-actions');srow.appendChild(hbButton('Add switch','hbAddSwitch',function(){var name='SET-'+(plan.switches.length+1);plan.switches.push({name:name,from:[],managementOs:false,managementVlan:'',loadBalancing:'HyperVPort',mtu:1500});plan.nodes.forEach(function(n){n.switches[name]=[];});hbTouch();hbRenderEditor();}));net.appendChild(srow);
+    net.appendChild(el('div','migrate-help','For a VM on a tagged network, set its VLAN in Hyper-V Manager under the VM settings, Network Adapter. Allow that VLAN on the physical switch ports used by every host that will run the VM.'));
     net.appendChild(el('div','vm-subhead','Host adapters for cluster and live migration traffic'));
     net.appendChild(el('div','migrate-help','Add an adapter if you have a separate network for live migration or cluster traffic. Live migration moves a running VM between hosts. Give each server its own address on that network and enter the VLAN only when it is tagged.'));
     plan.hostNics.forEach(function(nic,index){var card=el('div','hb-card');var grid=el('div','hb-grid'),oldName=nic.name;
@@ -4050,7 +4058,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hbSuggest(reuse,alone){var s=hbState()||{},ex=hbExistingMode()&&s.existing&&s.existing.kind===hbMode;
     if(ex){if(reuse===undefined){reuse=hbReuseNodes;}var what=hbMode==='join'?'to join '+((s.existing.cluster||{}).name||'the cluster'):'with '+vmArr(s.existing.names).join(', ');
       vmPost('/api/hvbuild/suggest',{cluster:hbCluster,reuse:!!reuse&&!alone,existing:true,noVmware:!!alone||!vmInventory},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;if(alone){hbPlan.noVmware=true;}if(hbMode==='takein'&&hbPlan.nodes.length===1){hbPlan.cluster.enabled=true;hbPlan.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbShowPage(1,true);hbStatus('Drafted '+what+': its switches, VLANs, storage and live migration settings, and the values the reads give. Read nodes to fill in the rest; change anything you like.',false);}});});return;}
-    var single=hbMode==='new';vmPost('/api/hvbuild/suggest',{cluster:single?'':hbCluster,host:single?hbSourceHost:'',reuse:!!reuse},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;if(hbMode==='cluster'){hbPlan.cluster.enabled=true;if(hbPlan.nodes.length===1){hbPlan.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}}hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbShowPage(1,true);hbStatus(reuse?'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+' for a rolling conversion: one node per host in stage order, named after it, with its vMotion address. Check the names, then Read nodes: it ticks each switch\'s ports by MAC address and fills in the rest.':'Drafted from '+(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts')+'. Type the node names, then Read nodes: it ticks each switch\'s ports and fills in the rest.',false);}});});}
+    var single=hbMode==='new',sourceLabel=single?hbSourceHost:(hbCluster?'VMware cluster '+hbCluster:'the ESXi hosts');vmPost('/api/hvbuild/suggest',{cluster:single?'':hbCluster,host:single?hbSourceHost:'',reuse:!!reuse},'hbSaveStatus',function(err,data){if(err){return;}hbPlan=data.plan;if(hbMode==='cluster'){hbPlan.cluster.enabled=true;if(hbPlan.nodes.length===1){hbPlan.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}}hbDirty=true;hbRenderEditor();hbSave(function(e){if(!e){hbShowPage(1,true);hbStatus(reuse?'Drafted from '+sourceLabel+' for a rolling conversion: one node per host in stage order, named after it, with its vMotion address. Check the names, then Read nodes: it ticks each switch\'s ports by MAC address and fills in the rest.':'Drafted from '+sourceLabel+'. Type the node names, then Read nodes: it ticks each switch\'s ports and fills in the rest.',false);}});});}
   function hbSave(done){if(!hbPlan){return;}vmPost('/api/hvbuild/save',{plan:hbPlan},'hbSaveStatus',function(err,data){if(!err){hbDirty=false;hbPlan=data.plan;hbStatus(data.warning||'Saved.',!!data.warning);hbRenderEditor();}hbSync();if(done){done(err,data);}});}
   // A step is done when its last check of this plan revision changed
   // nothing and nothing blocks it, or its apply finished.

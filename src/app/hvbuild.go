@@ -381,16 +381,58 @@ func hvBuildSourceHosts(inventory *vmInventory, cluster string) []vmHost {
 // hvBuildSingleHostInventory scopes a standalone import before drafting its
 // switches, storage, nodes and saved layouts. Discovery retains the full read.
 func hvBuildSingleHostInventory(inventory *vmInventory, name string) (*vmInventory, error) {
+	var host *vmHost
 	if inventory != nil {
-		for _, host := range inventory.Hosts {
-			if strings.EqualFold(host.Name, strings.TrimSpace(name)) {
-				single := *inventory
-				single.Hosts = []vmHost{host}
-				return &single, nil
+		for i := range inventory.Hosts {
+			if strings.EqualFold(inventory.Hosts[i].Name, strings.TrimSpace(name)) {
+				host = &inventory.Hosts[i]
+				break
 			}
 		}
 	}
-	return nil, fmt.Errorf("the selected ESXi host %q is no longer in the open VMware inventory", name)
+	if host == nil {
+		return nil, fmt.Errorf("the selected ESXi host %q is no longer in the open VMware inventory", name)
+	}
+	single := *inventory
+	single.Hosts = []vmHost{*host}
+	if len(inventory.Hosts) == 1 {
+		return &single, nil
+	}
+	// vCenter lists networks and datastores for the datacenter.
+	// Keep only entries linked to this host or one of its VMs.
+	networks, stores := map[string]bool{}, map[string]bool{}
+	if host.Details != nil {
+		for _, sw := range host.Details.Switches {
+			for _, group := range sw.Portgroups {
+				networks[strings.ToLower(group)] = true
+			}
+		}
+	}
+	for _, vm := range inventory.VMs {
+		if strings.EqualFold(vm.Host, host.Name) {
+			for _, nic := range vm.NICs {
+				networks[strings.ToLower(nic.Network)] = true
+			}
+			for _, disk := range vm.Disks {
+				stores[strings.ToLower(disk.Datastore)] = true
+			}
+		}
+	}
+	single.Networks, single.Datastores = nil, nil
+	for _, network := range inventory.Networks {
+		if networks[strings.ToLower(network.Name)] {
+			single.Networks = append(single.Networks, network)
+		}
+	}
+	for _, ds := range inventory.Datastores {
+		if ds.Datacenter != "" && host.Datacenter != "" && !strings.EqualFold(host.Datacenter, ds.Datacenter) {
+			continue
+		}
+		if hvBuildContains(ds.Hosts, host.Name) || (len(ds.Hosts) == 0 && stores[strings.ToLower(ds.Name)]) {
+			single.Datastores = append(single.Datastores, ds)
+		}
+	}
+	return &single, nil
 }
 
 // hvBuildSuggest drafts a plan from the inventory for one VMware cluster.

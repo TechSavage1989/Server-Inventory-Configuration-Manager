@@ -2534,6 +2534,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&document.querySelector('#hbExisting').textContent.includes('Cluster HVCLU01'));
   assert((await f.page.locator('#hbExisting').textContent()).includes('Switch SETswitch'),'the cluster\'s switches are listed');
+  await f.page.locator('#hbExistingName').fill('OTHER-CLUSTER');assert(await f.page.locator('#hbSuggest').isDisabled(),'a different cluster must be read before drafting');
+  await f.page.locator('#hbExistingName').fill('HVCLU01');
   assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join HVCLU01');
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
   const draft=vmwareCalls(f,'hvbuild/suggest').at(-1).body;assert.equal(draft.existing,true);assert.equal(draft.reuse,true);

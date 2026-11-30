@@ -73,9 +73,14 @@ func hvLayoutHostFC(name, mgmt string, number int) vmHost {
 func TestHVBuildWindowsOnlyPlanAndExplicitHostImport(t *testing.T) {
 	host := hvLayoutHost42("ESX01", "192.0.2.10", 1)
 	inventory := &vmInventory{Server: "vc.example.com", Hosts: []vmHost{host, hvLayoutHost2("ESX02", "192.0.2.11", 2)}}
+	inventory.Networks = []vmNetwork{{Name: "VM Network"}, {Name: "Other port group"}}
+	inventory.Datastores = []vmDatastore{{Name: "Local storage", Hosts: []string{"ESX01"}}, {Name: "Other storage", Hosts: []string{"ESX02"}}}
 	selected, err := hvBuildSingleHostInventory(inventory, "esx01")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(selected.Networks) != 1 || selected.Networks[0].Name != "VM Network" || len(selected.Datastores) != 1 || selected.Datastores[0].Name != "Local storage" {
+		t.Fatalf("standalone network and storage scope: %+v %+v", selected.Networks, selected.Datastores)
 	}
 	draft, err := hvBuildSuggest(selected, "")
 	if err != nil || len(draft.Nodes) != 1 || len(draft.Layouts) != 1 || draft.Cluster.Enabled || len(inventory.Hosts) != 2 {
