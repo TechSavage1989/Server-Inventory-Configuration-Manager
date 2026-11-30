@@ -393,6 +393,8 @@ async function fixture(browser,old=false){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};profileCalls.push({method:req.method,body:data});
    if(req.method==='GET'){send(200,{ok:true,profiles});return;}
    if(data.action==='save'){if(!data.profile.name){send(400,{ok:false,error:'Name the defaults.'});return;}const i=profiles.findIndex(p=>p.name.toLowerCase()===data.profile.name.toLowerCase());if(i>=0){profiles.splice(i,1);}profiles.push(data.profile);profiles.sort((x,y)=>x.name.localeCompare(y.name));send(200,{ok:true,profiles});return;}
+   if(data.action==='export'){send(200,{ok:true,path:'C:\\Users\\admin\\Documents\\'+data.name+'.simm-template.json',profiles});return;}
+   if(data.action==='import'){profiles.push({name:'Branch office',syncMinutes:15,concurrency:1,copyRoot:'E:\\Copies',throttle:{},options:{},networkMap:[]});profiles.sort((x,y)=>x.name.localeCompare(y.name));send(200,{ok:true,imported:'Branch office',path:'branch.simm-template.json',profiles});return;}
    if(data.action==='delete'){const i=profiles.findIndex(p=>p.name===data.name);if(i<0){send(404,{ok:false,error:'Those defaults no longer exist.'});return;}profiles.splice(i,1);send(200,{ok:true,profiles});return;}
    send(400,{ok:false,error:'Unknown action.'});return;
   }
@@ -405,7 +407,7 @@ async function fixture(browser,old=false){
    send(200,{ok:true});return;
   }
   if(url.pathname==='/api/output-root'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);outputRootCalls.push(data);if(data.outputRoot==='Q:\\NoSuchDrive'){send(400,{ok:false,error:'Reports cannot be saved there: synthetic failure.'});return;}state.defaultOutputRoot=data.outputRoot;send(200,{ok:true,outputRoot:data.outputRoot,saved:true});return;}
-  if(url.pathname==='/api/pick'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);pickCalls.push(data);if(pickReject){send(400,{ok:false,error:pickReject});return;}send(200,{ok:true,selected:true,path:data.kind==='remote'?'C:\\ClusterStorage\\Volume1\\Picked':data.kind==='file'?'E:\\Media\\receiver.iso':'E:\\Picked'});return;}
+  if(url.pathname==='/api/pick'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);pickCalls.push(data);if(pickReject){send(400,{ok:false,error:pickReject});return;}send(200,{ok:true,selected:true,path:data.kind==='remote'?'C:\\ClusterStorage\\Volume1\\Picked':data.kind==='file'?(data.filter==='csv'?'E:\\Lists\\wave-1.csv':'E:\\Media\\receiver.iso'):'E:\\Picked'});return;}
   if(url.pathname.startsWith('/api/sql/')){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    const action=url.pathname.slice(9);let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};sqlCalls.push({action,body:data});
@@ -4161,6 +4163,32 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-mp-verifyreport="vm-a"]').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
   assert(f.opens.includes('planverify:p1|vm-a'),'the report opens by plan and VM: '+f.opens.join(','));
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),1,'a finished verification can be run again');
+ }finally{await f.close();}});
+ await check('Migration plans: a CSV list ticks its VMs with their waves and copy methods, lists skipped rows with the reason, and saved defaults travel as a template file',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not in the inventory of vc01.example.com. Check the name, or read the inventory again.'}]}}};
+  await goTool(f,'plans');await f.page.waitForSelector('#mpNewButton');await f.page.locator('#mpNewButton').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#mpPicker [data-mp-pick]').length>0,null,{timeout:15000});
+  await f.page.locator('#mpListCheck').click();assert.equal(await f.page.locator('#mpListStatus').textContent(),'Choose the list with Browse first.');
+  await f.page.locator('#mpListBox .path-pick-button').click();await f.page.waitForFunction(()=>document.querySelector('#mpListPath').value==='E:\\Lists\\wave-1.csv',null,{timeout:15000});
+  assert(f.pickCalls.some(c=>c.kind==='file'&&c.filter==='csv'),'Browse asks for a CSV file');
+  await f.page.locator('#mpListCheck').click();await f.page.waitForFunction(()=>/2 VMs from the list ticked/.test(document.querySelector('#mpListStatus').textContent),null,{timeout:15000});
+  assert((await f.page.locator('#mpListStatus').textContent()).includes('in 2 waves, 1 copied at cutover. 2 rows skipped'));
+  assert.equal(f.planCalls.find(c=>c.body.action==='importList').body.path,'E:\\Lists\\wave-1.csv');
+  assert(await f.page.locator('#mpPicker [data-mp-pick="vm-app01"]').isChecked()&&await f.page.locator('#mpPicker [data-mp-pick="vm-sql01"]').isChecked(),'good rows tick their VMs');
+  assert(await f.page.locator('#mpListSkipped').evaluate(d=>d.open&&!d.classList.contains('hidden')));
+  const skipped=await f.page.locator('#mpListRows tr').evaluateAll(n=>n.map(r=>r.textContent));assert.equal(skipped.length,2);assert(skipped[0].includes('LEGACY03')&&skipped[0].includes('Windows Server 2003'),skipped[0]);
+  assert.equal(await f.page.locator('#mpName').inputValue(),'wave-1','the plan is named after the list');
+  await f.page.locator('#mpCreate').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='create');i++){await f.page.waitForTimeout(100);}
+  const create=f.planCalls.find(c=>c.body.action==='create').body;assert.deepEqual(create.vmIds.slice().sort(),['vm-app01','vm-sql01']);assert.deepEqual(create.waves,{'vm-app01':1,'vm-sql01':2});assert.deepEqual(create.methods,{'vm-sql01':'offline'});
+  // Saved defaults: save to a file and open a template.
+  await f.page.locator('#mpNewButton').click();await f.page.waitForSelector('#mpProfileImport');
+  assert(await f.page.locator('#mpProfileExport').isDisabled(),'nothing to save until defaults are chosen');
+  assert.equal(await f.page.locator('#mpListStatus').textContent(),'','a new plan starts without the last list');
+  await f.page.locator('#mpProfileImport').click();await f.page.waitForFunction(()=>document.querySelector('#mpProfilePick')&&document.querySelector('#mpProfilePick').value==='Branch office',null,{timeout:15000});
+  assert((await f.page.locator('#mpProfileStatus').textContent()).includes('Added Branch office'));
+  await f.page.locator('#mpProfileExport').click();await f.page.waitForFunction(()=>/Saved Branch office as/.test(document.querySelector('#mpProfileStatus').textContent),null,{timeout:15000});
+  const exp=f.profileCalls.find(c=>c.body.action==='export');assert.equal(exp.body.name,'Branch office');assert(!JSON.stringify(f.profileCalls).toLowerCase().includes('password'));
  }finally{await f.close();}});
  await check('Compression levels: Replicate servers, Send and New migration offer Fast, Normal and Best, off when compression is off',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');

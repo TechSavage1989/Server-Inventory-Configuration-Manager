@@ -49,9 +49,14 @@ on('/api/plans',function(q){var d=q.data;
   var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false};
   if(q.query.get('switches')==='1'){out.switches=[{name:'SET-vSwitch0',type:'External'},{name:'Isolated test',type:'Private'}];}
   return J(200,out);}
+ if(d.action==='importList'){var used={};PLANS.forEach(function(pl){pl.vms.forEach(function(v){used[v.id]=pl.name;});});var rows=[],line=2;
+  (VM.inventory&&VM.inventory.vms||[]).filter(function(m){return !m.template;}).slice(0,9).forEach(function(m,i){var r={line:line++,name:m.name,id:m.id,wave:1+Math.floor(i/3),method:i===4?'offline':'',ok:true};
+   if(used[m.id]){r.ok=false;r.reason='Already in the migration plan '+used[m.id]+'.';}else{var rd=(m.readiness||[]).filter(function(x){return x.target==='hyperv';})[0];if(rd&&rd.status==='blocked'){r.ok=false;r.reason='Blocked: '+((rd.findings||[])[0]||{message:'see the VM in Discovery'}).message;}else if(rd&&rd.status==='skip'){r.ok=false;r.reason='A VMware system VM. It is not moved.';}}rows.push(r);});
+  rows.push({line:line++,name:'OLDAPP99',ok:false,reason:'Not in the inventory of '+(VM.inventory?VM.inventory.server:'vcenter.example.com')+'. Check the name, or read the inventory again.'});
+  var taken=rows.filter(function(r){return r.ok;}).length;return ok({list:{rows:rows,taken:taken,skipped:rows.length-taken,columns:['name','wave','method']}});}
  if(d.action==='create'){if(!d.vmIds||!d.vmIds.length){return bad('Choose at least one VM.');}var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
   var bad1=d.vmIds.filter(function(id){var m=invVM(id);return m.encrypted&&(m.disks||[]).some(function(x){return x.encrypted;});});
-  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:waves[id]||0,method:(d.methods||{})[id]||''});})};
+  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:(d.waves&&id in d.waves)?d.waves[id]:(waves[id]||0),method:(d.methods||{})[id]||''});})};
   if(!p.settings.startAt||p.settings.startAt===X.ZERO){p.settings.startAt=iso();}
   PLANS.push(p);vlog('[INFO] Created the migration plan '+p.name+' with '+p.vms.length+' VM(s).');return ok({id:p.id});}
  var p=planById(d.id);if(!p){return bad('That plan no longer exists.');}

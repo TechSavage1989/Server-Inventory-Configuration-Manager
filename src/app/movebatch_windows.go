@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -397,6 +399,11 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		Method  string            `json:"method"`
 		At      string            `json:"at"`
 		Confirm string            `json:"confirm"`
+		// Waves gives a VM's wave on create, from an imported list; a VM
+		// without one keeps its wave from Plan and runbook.
+		Waves map[string]int `json:"waves"`
+		// Path is the list importList reads (plan_csv.go).
+		Path string `json:"path"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -463,7 +470,11 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 				fail(http.StatusBadRequest, "A chosen VM is no longer in the inventory. Read it again.")
 				return
 			}
-			vms = append(vms, mbVM{ID: m.ID, Name: m.Name, Wave: waves[m.ID], Method: input.Methods[m.ID]})
+			wave := waves[m.ID]
+			if w, ok := input.Waves[m.ID]; ok && w >= 0 && w <= mbCSVMaxWave {
+				wave = w
+			}
+			vms = append(vms, mbVM{ID: m.ID, Name: m.Name, Wave: wave, Method: input.Methods[m.ID]})
 		}
 		var plan *mbPlan
 		plan, err = runner.Create(input.Name, inventory.Server, input.Settings, vms)
@@ -472,6 +483,30 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			go runner.Sweep()
 			return
 		}
+	case "importList":
+		// Reads a list of VMs for the new plan form; it changes nothing.
+		data, readErr := mbReadPlanList(input.Path)
+		if readErr != nil {
+			fail(http.StatusBadRequest, readErr.Error())
+			return
+		}
+		inPlans := map[string]string{}
+		plans, _, _ := runner.View()
+		for _, p := range plans {
+			for _, v := range p.VMs {
+				inPlans[v.ID] = p.Name
+			}
+		}
+		a.mu.Lock()
+		inventory := a.vmware.inventory
+		a.mu.Unlock()
+		result, listErr := mbPlanCSV(data, inventory, inPlans)
+		if listErr != nil {
+			fail(http.StatusBadRequest, listErr.Error())
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "list": result})
+		return
 	case "update":
 		err = runner.Update(input.ID, input.Settings)
 	case "pause", "resume":
@@ -664,4 +699,28 @@ func (t *mbHostTarget) testScript(ctx context.Context, plan *mbPlan, script stri
 		return nil, err
 	}
 	return strings.Split(out, "\n"), nil
+}
+
+// mbReadPlanList reads a CSV or text list of VMs chosen with Browse.
+func mbReadPlanList(path string) ([]byte, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, errors.New("Choose the list of VMs (a CSV file) first.")
+	}
+	if !filepath.IsAbs(path) {
+		return nil, errors.New("Choose the list with Browse, or type its full path.")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, errors.New("The list could not be opened: " + err.Error())
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, mbCSVMaxBytes+1))
+	if err != nil {
+		return nil, errors.New("The list could not be read: " + err.Error())
+	}
+	if len(data) > mbCSVMaxBytes {
+		return nil, errors.New("The list is larger than 2 MB. Split it into several lists.")
+	}
+	return data, nil
 }
