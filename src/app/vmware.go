@@ -929,6 +929,7 @@ func readVMwareInventoryFolder(folder string) (*vmInventory, error) {
 	if err := json.Unmarshal(stripUTF8BOM(data), &inventory); err != nil || inventory.Schema != 1 || inventory.Server == "" {
 		return nil, errors.New("The inventory file could not be read.")
 	}
+	hypervUpdateOldWarnings(&inventory)
 	// Readiness rules may have improved since the file was written.
 	assessInventory(&inventory, time.Now())
 	return &inventory, nil
