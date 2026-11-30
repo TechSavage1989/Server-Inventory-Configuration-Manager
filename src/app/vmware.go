@@ -1656,6 +1656,11 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return a.hvBuild.storageReport, false, true
 	case "hvbuildfolder":
 		return a.hvBuild.folder, true, true
+	case "hvbuildfirstboot":
+		if a.hvBuild.firstBoot.lastBuilt == "" {
+			return "", true, true
+		}
+		return filepath.Dir(a.hvBuild.firstBoot.lastBuilt), true, true
 	case "replrunbook":
 		return a.repl.runbook, false, true
 	case "replrunbookdocx":
