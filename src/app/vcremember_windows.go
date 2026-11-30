@@ -96,23 +96,41 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 	}
 	a.mu.Lock()
 	runner := a.plans.runner
-	// Only the vSphere connection counts: a Hyper-V host open beside it
-	// (rule 91) stays open and the sign-in reads into the waiting place.
-	vsphere, _ := a.vmware.vsphereConn()
-	busy := a.vmware.action != "" || vsphere.password != ""
-	open := vmConnServer(vsphere)
+	// Every server signs in in its own tab (rule 102): a server whose
+	// sign-in is held is skipped, and a sign-in for a server not shown
+	// reads into a waiting tab, leaving the page as it is.
+	busy := a.vmware.action != ""
+	held := map[string]bool{}
+	for _, c := range a.vmware.all() {
+		if c.kind() == vmConnKindVSphere && c.password != "" {
+			held[strings.ToLower(vmConnServer(c))] = true
+		}
+	}
+	openTabs := []string{}
+	for _, c := range a.vmware.connections() {
+		if c.Kind == vmConnKindVSphere && !c.SignedIn {
+			openTabs = append(openTabs, c.Server)
+		}
+	}
 	a.mu.Unlock()
 	if runner == nil || busy {
 		return
 	}
-	// Plans that wait come first; then the server Discovery read last,
-	// once per start, so its tools work without typing the password again.
+	// Plans that wait come first; then the server Discovery read last and
+	// every other vCenter or ESXi tab open, once each per start, so their
+	// tools work without typing the password again.
 	lastServer, _ := a.discoveryLastServer()
 	_, lastTried := tried["last:"+strings.ToLower(lastServer)]
 	waiting := runner.WaitingServers()
-	for _, server := range discoveryAutoServers(waiting, lastServer, lastTried) {
-		if open != "" && !strings.EqualFold(open, server) {
-			return
+	candidates := discoveryAutoServers(waiting, lastServer, lastTried)
+	for _, server := range openTabs {
+		if _, done := tried["last:"+strings.ToLower(server)]; !done {
+			candidates = append(candidates, server)
+		}
+	}
+	for _, server := range candidates {
+		if held[strings.ToLower(server)] {
+			continue
 		}
 		if !store.Has(server) || now.Sub(tried[strings.ToLower(server)]) < vcAutoSignInEvery {
 			continue
@@ -128,8 +146,8 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 		}
 		tried[strings.ToLower(server)] = now
 		thumbprint = discoveryThumbprint("", "", a.discoveryLastStore().Trusted(server), thumbprint)
-		if status, _ := a.startVMwareConnect(endpoint, user, password, thumbprint, true); status == 0 && strings.EqualFold(server, lastServer) {
-			tried["last:"+strings.ToLower(lastServer)] = now
+		if status, _ := a.startVMwareConnect(endpoint, user, password, thumbprint, true); status == 0 {
+			tried["last:"+strings.ToLower(server)] = now
 		}
 		return
 	}

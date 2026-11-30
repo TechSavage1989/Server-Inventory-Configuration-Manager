@@ -126,7 +126,7 @@ func (a *application) handleConsoleOpen(response http.ResponseWriter, request *h
 	switch target.Platform {
 	case "vmware":
 		a.mu.Lock()
-		options := a.vmware.vsphereOptions()
+		options := a.vmware.vsphereOptionsForVM(target.ID)
 		a.mu.Unlock()
 		if options.Server == "" || options.Password == "" {
 			writeJSON(response, http.StatusOK, map[string]any{"ok": false, "error": "Sign in to vCenter or ESXi in Discovery first; the console uses that sign-in.", "needSignIn": "vmware"})
@@ -468,7 +468,7 @@ func (a *application) handleConsoleFile(response http.ResponseWriter, request *h
 	s.mu.Unlock()
 	s.poke()
 	a.mu.Lock()
-	options := a.vmware.vsphereOptions()
+	options := a.vmware.vsphereOptionsForVM(s.Target.ID)
 	connection := a.vmware.target.connection
 	a.mu.Unlock()
 	go func() {
@@ -651,7 +651,7 @@ func (a *application) handleConsoleNative(response http.ResponseWriter, request 
 			key.Close()
 		}
 		a.mu.Lock()
-		options := a.vmware.vsphereOptions()
+		options := a.vmware.vsphereOptionsForVM(input.Target.ID)
 		a.mu.Unlock()
 		if options.Password == "" {
 			err = errors.New("sign in to vCenter or ESXi in Discovery first")

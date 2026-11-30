@@ -70,16 +70,11 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Type the password for " + user + ", or choose your current sign-in."})
 		return
 	}
-	// Reading the Hyper-V host already open refreshes it. A vCenter or
-	// ESXi connection stays open beside it (rule 91); reading another
-	// Hyper-V host replaces the one open, which waits while a migration
-	// plan copies.
+	// Reading a Hyper-V host already open refreshes its tab; any other
+	// host opens in a tab of its own beside every connection already open
+	// (rule 102), so nothing waits for a migration plan copy.
 	if status, message := a.startVMwareActionWith("hyperv", func() string {
-		current, open := a.vmware.connOfKind(vmConnKindHyperV)
-		if !open || current.inventory == nil || hypervSameHost(vmNonEmpty(host, a.computerName), current.inventory.Server) {
-			return ""
-		}
-		return a.vmSessionSwitchRefusalLocked("Reading Hyper-V host " + vmNonEmpty(host, a.computerName))
+		return a.vmware.roomFor(vmNonEmpty(host, a.computerName), vmConnKindHyperV)
 	}); status != 0 {
 		writeJSON(response, status, map[string]any{"ok": false, "error": message})
 		return
@@ -121,7 +116,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		reportPath, writeErr := writeDiscoveryOutputs(folder, inventory)
 		plan := a.loadVMwarePlan(inventory)
 		a.mu.Lock()
-		a.vmware.bringForward(vmConnKindHyperV)
+		a.vmware.bringForward(inventory.Server, vmConnKindHyperV)
 		a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint, a.vmware.certificate = inventory.Server, user, "", "", nil
 		a.vmware.inventory = inventory
 		a.vmware.inventorySerial++

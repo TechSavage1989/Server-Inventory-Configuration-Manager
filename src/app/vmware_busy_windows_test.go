@@ -23,9 +23,13 @@ func TestPlanCopyKeepsDiscoveryReadsAndCollectionsAvailable(t *testing.T) {
 		t.Fatal("a read of the same server was refused:", text)
 	}
 	a.finishVMwareAction("connected", "")
-	switchAway := func() string { return a.vmSessionSwitchRefusalLocked("Reading vc02.example.com") }
-	if code, text := a.startVMwareActionWith("connect", switchAway); code == 0 || !strings.Contains(text, "Wave 1") || !strings.Contains(text, "read vc01.example.com again") {
-		t.Fatal("a read of another server was not refused with the reason:", code, text)
+	// Another server opens in its own tab (rule 102): only closing the tab
+	// of the server the plan copies with waits.
+	if why := a.vmSessionSwitchRefusalLocked("Reading vc02.example.com", "vc02.example.com"); why != "" {
+		t.Fatal("a read of another server was refused:", why)
+	}
+	if why := a.vmSessionSwitchRefusalLocked("Closing the tab of vc01.example.com", "VC01.example.com"); !strings.Contains(why, "Wave 1") || !strings.Contains(why, "Every other tab") {
+		t.Fatal("closing the plan's tab was not refused with the reason:", why)
 	}
 	for _, action := range []string{"move", "prepare"} {
 		if code, text := a.startVMwareAction(action); code == 0 || !strings.Contains(text, "Migration plan \"Wave 1\" is copying 4 VMs") {
