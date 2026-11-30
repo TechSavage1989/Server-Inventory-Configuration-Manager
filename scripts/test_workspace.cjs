@@ -393,6 +393,7 @@ async function fixture(browser,old=false){
    if(req.method==='GET'){send(200,Object.assign({ok:true,sweeping:false,blocked:'',hyperVHere:true,testing:false,waves:{},switches:[{name:'Isolated',type:'Private'}]},plans));return;}
    if(data.action==='sync'){send(200,{ok:true,sync:plans.syncAnswer||{queued:(data.vmIds&&data.vmIds.length)||1}});return;}
    if(data.action==='create'){plans.plans.push({id:'p1',name:data.name,server:'vc01.example.com',paused:false,settings:data.settings,throttle:'no limit',summary:{total:data.vmIds.length,waiting:data.vmIds.length,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:data.vmIds.map(id=>({id,name:id.replace('vm-','').toUpperCase(),wave:0,state:'waiting',seeded:false,failures:0}))});send(200,{ok:true,id:'p1'});return;}
+   if(plans.answers&&plans.answers[data.action]){send(200,plans.answers[data.action]);return;}
    send(200,{ok:true});return;
   }
   if(url.pathname==='/api/output-root'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);outputRootCalls.push(data);if(data.outputRoot==='Q:\\NoSuchDrive'){send(400,{ok:false,error:'Reports cannot be saved there: synthetic failure.'});return;}state.defaultOutputRoot=data.outputRoot;send(200,{ok:true,outputRoot:data.outputRoot,saved:true});return;}
@@ -3974,6 +3975,32 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await tile.click();await f.page.waitForTimeout(200);
   const shown=await f.page.locator('#asRows tr .as-name').allTextContents();assert.deepEqual(shown.sort(),['DC02','EPIC01']);
   assert((await f.page.locator('#asRows').textContent()).includes('this one brings it up to date'),'overdue is a detail of the Syncing row');
+ }finally{await f.close();}});
+ await check('Migration plans and All jobs and servers: a VM in test has Test VM console on the plan\'s node, found and started when its creation stopped part way',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  const testVMID='66666666-2222-3333-4444-555555555555';
+  f.plans.plans.push({id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{remoteHost:'hvc.example.com',node:'HV-NODE02',syncMinutes:5,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:1,scheduled:0,done:0,failed:0},
+   vms:[{id:'vm-app01',name:'APP01',wave:1,state:'testing',seeded:true,failures:0,test:{name:'APP01-TEST',vmId:'',folder:'C:\\ClusterStorage\\Volume1\\Migrations\\APP01',error:'the test VM was not made: Start-VM failed on HV-NODE02'}}]});
+  f.plans.answers={findTest:{ok:true,vmId:testVMID,state:'Off'},startTestVM:{ok:true,state:'Running'}};
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===1,null,{timeout:15000});
+  assert((await f.page.locator('#mpRows').textContent()).includes('Start-VM failed on HV-NODE02'),'the row keeps why the test VM was not made');
+  const btn=f.page.locator('#mpRows .console-button',{hasText:'Test VM console'});assert.equal(await btn.count(),1,'a test without a recorded ID still has its console button');
+  await btn.click();
+  await f.page.waitForSelector('#cfmDialog[open]',{timeout:15000});
+  assert((await f.page.locator('#cfmDialogText').textContent()).includes('is Off'),'an off test VM is offered Start first');
+  await f.page.locator('#cfmDialogGo').click();
+  for(let i=0;i<50&&!f.consoleCalls.some(c=>c.action==='open');i++){await new Promise(r=>setTimeout(r,100));}
+  const find=f.planCalls.find(c=>c.body.action==='findTest');assert.deepEqual(find.body.vmIds,['vm-app01']);assert.equal(find.body.id,'p1');
+  assert(f.planCalls.some(c=>c.body.action==='startTestVM'),'Start was asked for');
+  const opened=f.consoleCalls.find(c=>c.action==='open');assert(opened,'the console opened');
+  assert.equal(opened.body.platform,'hyperv');assert.equal(opened.body.id,testVMID);assert.equal(opened.body.host,'HV-NODE02','the console goes to the plan\'s node, not the cluster address');
+  // All jobs and servers: the row's Test VM console reads the test VM through the plan too.
+  f.plans.answers={findTest:{ok:true,vmId:testVMID,state:'Running'}};const finds=f.planCalls.filter(c=>c.body.action==='findTest').length;
+  f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Wave 1',state:'testing',stateText:'Testing',reason:'A test VM runs on differencing disks; syncs wait until the test ends.',percent:-1,lagSeconds:-1,wave:1,plan:'p1',vm:'vm-app01',actions:['endtest'],
+   consoles:[{label:'Test VM',target:{platform:'hyperv',id:'',name:'APP01-TEST',host:'HV-NODE02'},findPlan:'p1',findVm:'vm-app01',error:'the test VM was not made'}]}];
+  await f.page.locator('#cnHide').click();await goTool(f,'servers');const asBtn=f.page.locator('#tabServers .console-button',{hasText:'Test VM console'});await asBtn.waitFor({timeout:15000});await asBtn.click();
+  for(let i=0;i<50&&f.planCalls.filter(c=>c.body.action==='findTest').length===finds;i++){await new Promise(r=>setTimeout(r,100));}
+  assert.equal(f.planCalls.filter(c=>c.body.action==='findTest').pop().body.id,'p1','All jobs and servers reads the test VM through its plan');
  }finally{await f.close();}});
  await check('Migration plans: VMs are picked from the inventory, tiles filter the list, live progress shows speed and time left, and cutover needs selected in-sync VMs and the typed plan name',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});

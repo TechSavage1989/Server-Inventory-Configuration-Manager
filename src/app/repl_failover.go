@@ -351,7 +351,12 @@ func replFailoverEndScript(f replFailover, folder string) string {
 	line := func(format string, args ...interface{}) { fmt.Fprintf(&s, format+"\n", args...) }
 	line("$ErrorActionPreference = 'Stop'")
 	line("Import-Module Hyper-V")
-	line("$vm = Hyper-V\\Get-VM -Id %s -ErrorAction SilentlyContinue", vmPSQuote(f.VMID))
+	if f.VMID == "" {
+		// No recorded ID: no VM is looked up or removed (never by name).
+		line("$vm = $null")
+	} else {
+		line("$vm = Hyper-V\\Get-VM -Id %s -ErrorAction SilentlyContinue", vmPSQuote(f.VMID))
+	}
 	line("if ($vm) {")
 	line("  if ($vm.Name -ne %s) { throw ('The VM with this ID is now named ' + $vm.Name + '; it was not removed.') }", vmPSQuote(f.Name))
 	line("  if ($vm.State -ne 'Off') { Hyper-V\\Stop-VM -VM $vm -TurnOff -Force }")

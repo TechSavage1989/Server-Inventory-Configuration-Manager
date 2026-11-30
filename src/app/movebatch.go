@@ -130,6 +130,20 @@ type mbTest struct {
 	Copies   []string  `json:"copies"`
 	Children []string  `json:"children"`
 	Started  time.Time `json:"started"`
+	// Error is why making the test VM stopped, kept so the row says it
+	// after a refresh (the request's own answer is gone by then).
+	Error string `json:"error,omitempty"`
+}
+
+// mbTestFinder finds a test VM whose ID was not recorded (the creation
+// script stopped after the VM was made, or its answer was lost). It only
+// reads: a VM counts only when its name is the test's, its files are under
+// the test folder and every disk it has is one of the test's own
+// differencing disks, so a VM someone else made is never taken.
+type mbTestFinder interface {
+	FindTest(ctx context.Context, plan *mbPlan, vm *mbVM) (id, state string, err error)
+	// StartTestVM starts the recorded test VM when it is off.
+	StartTestVM(ctx context.Context, plan *mbPlan, vm *mbVM) (state string, err error)
 }
 
 type mbVM struct {
@@ -1604,8 +1618,16 @@ func (r *mbRunner) StartTest(ctx context.Context, id, vmID string) error {
 	if err != nil {
 		if vm.Test == nil {
 			vm.State = mbReady
+		} else {
+			vm.Test.Error = err.Error()
+			r.logFor(vm.Name, err.Error())
 		}
 		r.saveLocked()
+		r.mu.Unlock()
+		// The VM may exist after all: record its ID so its console opens
+		// and End test removes it by ID.
+		r.FindTest(ctx, id, vmID)
+		r.mu.Lock()
 		return err
 	}
 	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + plan.Settings.TestSwitch, false: "disconnected"}[plan.Settings.TestSwitch != ""]))
@@ -1625,9 +1647,35 @@ func (r *mbRunner) EndTest(ctx context.Context, id, vmID string) error {
 		r.mu.Unlock()
 		return errors.New("that VM has no test VM")
 	}
+	needFind := vm.Test.VMID == ""
+	r.mu.Unlock()
+	if needFind {
+		// Without an ID End test removes no VM; look for it first.
+		r.FindTest(ctx, id, vmID)
+	}
+	r.mu.Lock()
+	if plan, err = r.planLocked(id); err != nil {
+		r.mu.Unlock()
+		return err
+	}
+	if vm = mbFindVM(plan, vmID); vm == nil || vm.Test == nil {
+		r.mu.Unlock()
+		return errors.New("that VM has no test VM")
+	}
 	snapshot, vmCopy := *plan, *vm
 	r.mu.Unlock()
 	if err := r.target.EndTest(ctx, &snapshot, &vmCopy, func(text string) { r.logFor(vmCopy.Name, text) }); err != nil {
+		// Logged and kept on the row: the request's answer alone is gone
+		// after a refresh (3.4.0 showed nothing for a refused End test).
+		r.logFor(vmCopy.Name, err.Error())
+		r.mu.Lock()
+		if plan, perr := r.planLocked(id); perr == nil {
+			if vm := mbFindVM(plan, vmID); vm != nil && vm.Test != nil {
+				vm.Test.Error = err.Error()
+				r.saveLocked()
+			}
+		}
+		r.mu.Unlock()
 		return err
 	}
 	r.mu.Lock()
@@ -1635,6 +1683,181 @@ func (r *mbRunner) EndTest(ctx context.Context, id, vmID string) error {
 	vm.Test, vm.State, vm.TestedAt = nil, mbReady, r.now()
 	r.logFor(vm.Name, "test ended; the test VM and its test disks were removed and syncs resume.")
 	return r.saveLocked()
+}
+
+// FindTest reads the plan's test VM on its host: it records the ID of a
+// test VM whose ID was not recorded (mbFindTestScript decides which VM may
+// be taken) and answers the ID and the VM's state. Empty means none found.
+// It changes nothing on the host.
+func (r *mbRunner) FindTest(ctx context.Context, id, vmID string) (string, string, error) {
+	finder, ok := r.target.(mbTestFinder)
+	if !ok {
+		return "", "", errors.New("this target cannot look for test VMs")
+	}
+	r.mu.Lock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		r.mu.Unlock()
+		return "", "", err
+	}
+	vm := mbFindVM(plan, vmID)
+	if vm == nil || vm.Test == nil {
+		r.mu.Unlock()
+		return "", "", errors.New("that VM has no test VM")
+	}
+	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	vmCopy.Test = &test
+	r.mu.Unlock()
+	found, state, err := finder.FindTest(ctx, &snapshot, &vmCopy)
+	if err != nil {
+		r.logFor(vmCopy.Name, "reading the test VM "+test.Name+" failed: "+err.Error())
+		return "", "", err
+	}
+	if found == "" {
+		if test.VMID == "" {
+			r.logFor(vmCopy.Name, "no test VM "+test.Name+" made by this test was found; End test removes its test disks.")
+		}
+		return "", "", nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if plan, err = r.planLocked(id); err != nil {
+		return "", "", err
+	}
+	if vm = mbFindVM(plan, vmID); vm == nil || vm.Test == nil || vm.Test.Name != test.Name {
+		return "", "", errors.New("the test changed while it was read")
+	}
+	if vm.Test.VMID == "" {
+		vm.Test.VMID = found
+		r.logFor(vm.Name, "found the test VM "+test.Name+" ("+found+", "+firstNonEmpty(state, "state unknown")+") and recorded its ID.")
+		r.saveLocked()
+	}
+	return vm.Test.VMID, state, nil
+}
+
+// StartTestVM starts the recorded test VM when it is off (its creation
+// stopped before Start-VM). It answers the VM's state.
+func (r *mbRunner) StartTestVM(ctx context.Context, id, vmID string) (string, error) {
+	finder, ok := r.target.(mbTestFinder)
+	if !ok {
+		return "", errors.New("this target cannot start test VMs")
+	}
+	if _, _, err := r.FindTest(ctx, id, vmID); err != nil {
+		return "", err
+	}
+	r.mu.Lock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		r.mu.Unlock()
+		return "", err
+	}
+	vm := mbFindVM(plan, vmID)
+	if vm == nil || vm.Test == nil {
+		r.mu.Unlock()
+		return "", errors.New("that VM has no test VM")
+	}
+	if vm.Test.VMID == "" {
+		r.mu.Unlock()
+		return "", errors.New("the test VM " + vm.Test.Name + " was not found; End test, then Test again")
+	}
+	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	vmCopy.Test = &test
+	r.mu.Unlock()
+	r.logFor(vmCopy.Name, "starting the test VM "+test.Name+".")
+	state, err := finder.StartTestVM(ctx, &snapshot, &vmCopy)
+	if err != nil {
+		err = errors.New("the test VM " + test.Name + " did not start: " + err.Error())
+		r.logFor(vmCopy.Name, err.Error())
+		return "", err
+	}
+	r.mu.Lock()
+	if plan, err := r.planLocked(id); err == nil {
+		if vm := mbFindVM(plan, vmID); vm != nil && vm.Test != nil && vm.Test.Name == test.Name {
+			vm.Test.Error = ""
+			r.saveLocked()
+		}
+	}
+	r.mu.Unlock()
+	r.logFor(vmCopy.Name, "the test VM "+test.Name+" is "+firstNonEmpty(state, "started")+".")
+	return state, nil
+}
+
+// mbFindTestScript reads Hyper-V for the test VM. With a recorded ID it
+// reads that VM and checks its name; without one it takes the one VM with
+// the test's name whose files are under the test folder and whose disks are
+// only the test's own. It writes "SIMM-TESTSTATE <state>" and then the ID,
+// or nothing. It only reads.
+func mbFindTestScript(test *mbTest, testRoot string) string {
+	var s strings.Builder
+	s.WriteString("$ErrorActionPreference = 'Stop'\nImport-Module Hyper-V\n")
+	if test.VMID != "" {
+		fmt.Fprintf(&s, "$found = @(Hyper-V\\Get-VM -Id %s -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq %s })\n", vmPSQuote(test.VMID), vmPSQuote(test.Name))
+	} else {
+		quoted := make([]string, 0, len(test.Children))
+		for _, child := range test.Children {
+			quoted = append(quoted, vmPSQuote(child))
+		}
+		fmt.Fprintf(&s, "$want = @(%s)\n", strings.Join(quoted, ", "))
+		fmt.Fprintf(&s, "$root = %s.TrimEnd('\\') + '\\'\n", vmPSQuote(testRoot))
+		fmt.Fprintf(&s, "$found = @(Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue | Where-Object {\n", vmPSQuote(test.Name))
+		s.WriteString("  $vm = $_\n")
+		s.WriteString("  $disks = @(Hyper-V\\Get-VMHardDiskDrive -VM $vm | ForEach-Object { [string]$_.Path })\n")
+		s.WriteString("  ([string]$vm.Path + '\\').StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -and @($disks | Where-Object { $want -notcontains $_ }).Count -eq 0\n")
+		s.WriteString("})\n")
+	}
+	s.WriteString("if ($found.Count -eq 1) { Write-Output ('SIMM-TESTSTATE ' + [string]$found[0].State); Write-Output $found[0].Id.ToString() }\n")
+	return s.String()
+}
+
+// mbStartTestScript starts the recorded test VM when it is off, after
+// checking its ID and name. It changes nothing else.
+func mbStartTestScript(test *mbTest) string {
+	var s strings.Builder
+	s.WriteString("$ErrorActionPreference = 'Stop'\nImport-Module Hyper-V\n")
+	fmt.Fprintf(&s, "$vm = Hyper-V\\Get-VM -Id %s\n", vmPSQuote(test.VMID))
+	fmt.Fprintf(&s, "if ($vm.Name -ne %s) { throw ('The VM with this ID is now named ' + $vm.Name + '; it was not started.') }\n", vmPSQuote(test.Name))
+	s.WriteString("if ([string]$vm.State -ne 'Running') { Hyper-V\\Start-VM -VM $vm }\n")
+	s.WriteString("Write-Output ('SIMM-TESTSTATE ' + [string](Hyper-V\\Get-VM -Id $vm.Id).State)\n")
+	return s.String()
+}
+
+// mbEndTestScript turns the test VM off and removes it, checked by its
+// recorded ID and name, then removes the test's own differencing disks.
+// With no recorded ID it removes no VM: it stops when a VM of the test's name
+// still exists (FindTest records the ID of one the test made first).
+func mbEndTestScript(test *mbTest) string {
+	script := ""
+	if test.VMID == "" {
+		script = fmt.Sprintf("Import-Module Hyper-V\nif (Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue) { throw ('A VM named ' + %s + ' exists, but its files or disks are not the test''s own, so it was not removed. Check it in Hyper-V Manager, then end the test again.') }\n", vmPSQuote(test.Name), vmPSQuote(test.Name))
+	}
+	return script + replFailoverEndScript(replFailover{VMID: test.VMID, Name: test.Name, Copies: test.Copies, Children: test.Children}, test.Folder)
+}
+
+// mbTestRoot is the folder a plan's test VMs and test disks live in.
+func mbTestRoot(plan *mbPlan, test *mbTest) string {
+	return strings.TrimRight(test.Folder, `\`) + `\Test cutovers`
+}
+
+// mbFoundTest reads the find or start script's output: the VM ID (the last
+// line, when it is one) and its state.
+func mbFoundTest(lines []string) (id, state string) {
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "SIMM-TESTSTATE ") {
+			state = strings.TrimSpace(strings.TrimPrefix(line, "SIMM-TESTSTATE "))
+		}
+	}
+	for index := len(lines) - 1; index >= 0; index-- {
+		line := strings.TrimSpace(lines[index])
+		if line == "" {
+			continue
+		}
+		if vmHyperVIDTextPattern.MatchString(line) {
+			id = line
+		}
+		break
+	}
+	return id, state
 }
 
 // MarkTested records that the operator tested these VMs some other way (a
