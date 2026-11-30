@@ -237,6 +237,10 @@ type hypervMoveRequest struct {
 	// TrackFolder keeps the change tracking record between rounds; empty
 	// turns Hyper-V change tracking off.
 	TrackFolder string
+	// Points keeps recovery points of the copies in CopyFolder
+	// (vmpoints.go); nil keeps none. pointAt is the round's point time.
+	Points  *vmPointOptions
+	pointAt time.Time
 	// open opens a disk image; tests may replace it.
 	open      func(path string) (vmDiskImage, error)
 	chunkSize int64
@@ -259,6 +263,9 @@ func hypervSourceID(vmID, key string) string {
 func hypervMoveRound(ctx context.Context, host hypervHost, request hypervMoveRequest, log func(string)) (_ *vmMoveResult, err error) {
 	if log == nil {
 		log = func(string) {}
+	}
+	if request.pointAt.IsZero() {
+		request.pointAt = time.Now().UTC()
 	}
 	if request.open == nil {
 		request.open = openDiskImage
@@ -544,7 +551,7 @@ func hypervCopyDisk(ctx context.Context, request hypervMoveRequest, index int, d
 			return result, errors.New("choose a folder for the copied disks")
 		}
 		result.Target = filepath.Join(request.CopyFolder, vmReplicaFileName(request.Name, index))
-		sink = &vmLocalSink{target: result.Target}
+		sink = &vmLocalSink{target: result.Target, points: request.Points}
 	}
 	defer sink.Close()
 	state, resumed, err := sink.Open(source.Describe(), image.Size(), chunk)
@@ -552,7 +559,7 @@ func hypervCopyDisk(ctx context.Context, request hypervMoveRequest, index int, d
 		return result, err
 	}
 	wasComplete := state.Complete
-	options := vmCopyOptions{ChunkSize: chunk, Verify: request.Cutover}
+	options := vmCopyOptions{ChunkSize: chunk, Verify: request.Cutover, PointAt: request.pointAt}
 	if tracking != nil {
 		options.ChangeID = tracking.tag
 	}

@@ -73,6 +73,11 @@ type vmReplicaOptions struct {
 	Space        *pgGuard
 	SpaceOwner   string
 	TargetVolume func() (pgVolume, bool)
+	// Points keeps recovery points of the copies in Folder (vmpoints.go);
+	// nil keeps none. pointAt is the round's point time, the same for
+	// every disk.
+	Points  *vmPointOptions
+	pointAt time.Time
 }
 
 // vmThrottledSource paces reads through a throttle.
@@ -439,6 +444,9 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if log == nil {
 		log = func(string) {}
 	}
+	if options.pointAt.IsZero() {
+		options.pointAt = time.Now().UTC()
+	}
 	if options.Folder == "" && options.NewSink == nil {
 		return nil, errors.New("choose a folder for the copied disks")
 	}
@@ -678,7 +686,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 		stage("copy", fmt.Sprintf("%s (%d of %d)", disk.label, index+1, len(disks)))
 		target := filepath.Join(options.Folder, vmReplicaFileName(machine.Name, index))
 		item := vmReplicaDiskResult{Label: disk.label, Source: disk.file, Target: target, ChangeID: disk.changeID}
-		copyOptions := vmCopyOptions{Verify: options.Verify, ChangeID: disk.changeID}
+		copyOptions := vmCopyOptions{Verify: options.Verify, ChangeID: disk.changeID, PointAt: options.pointAt}
 		if options.Progress != nil {
 			label := disk.label
 			copyOptions.Progress = func(p vmCopyProgress) { options.Progress(label, p) }
@@ -724,7 +732,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 			if source, err = openSource(disk); err != nil {
 				return nil, fmt.Errorf("%s: %w", disk.label, err)
 			}
-			sink = &vmLocalSink{target: target}
+			sink = &vmLocalSink{target: target, points: options.Points}
 		}
 		item.Read = readVia
 		if readVia == "export" && item.Mode != "full" && item.Why == "" {

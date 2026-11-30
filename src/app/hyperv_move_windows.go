@@ -180,6 +180,11 @@ func (a *application) runMoveRound(ctx context.Context, inventory *vmInventory, 
 		return nil, err
 	}
 	defer release()
+	if request.Points == nil && request.NewSink == nil {
+		if request.Points = vmPointsFrom(ctx); request.Points == nil {
+			request.Points = a.pointOptionsFor(nil, log)
+		}
+	}
 	if vm.Source != vmSourceHyperV {
 		if !request.Cutover {
 			// While VMware Tools still answers, keep the guest's network
@@ -203,6 +208,6 @@ func (a *application) runMoveRound(ctx context.Context, inventory *vmInventory, 
 	return hypervMoveRound(ctx, a.hypervHostFor(hypervHostOf(inventory, vm), log), hypervMoveRequest{
 		VMID: vm.ID, Name: vm.Name, CopyFolder: request.CopyFolder, Cutover: request.Cutover, DiskOrder: order, NewSink: request.NewSink, Progress: request.Progress, Throttle: request.Throttle,
 		Space: request.Space, SpaceOwner: request.SpaceOwner, TargetVolume: request.TargetVolume, Volumes: pgLocalPathVolumes,
-		TrackFolder: request.RecordFolder,
+		TrackFolder: request.RecordFolder, Points: request.Points,
 	}, log)
 }
