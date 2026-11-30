@@ -1,7 +1,7 @@
 package main
 
 // Alerts (2026-11-30, owner: build the comparison report's improvement 1,
-// "configurable e-mail and webhook notifications"; rule 105). The application
+// "configurable e-mail and webhook notifications"; rule 106). The application
 // watches the same rows All jobs and servers shows (asBuild) and the
 // verification watch (rule 99), turns a change of state into an event (a job
 // or round failed, a copy older than its RPO, a cutover done or failed, a test

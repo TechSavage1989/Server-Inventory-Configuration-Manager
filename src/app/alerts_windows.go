@@ -2,7 +2,7 @@
 
 package main
 
-// Alerts (rule 105): the Windows side. /api/alerts serves the settings
+// Alerts (rule 106): the Windows side. /api/alerts serves the settings
 // (without secrets), the event list, the plans a rule can name and what was
 // sent; save replaces the settings (secrets sealed with DPAPI for the current
 // Windows user), test sends one test message to a saved channel, oauth signs

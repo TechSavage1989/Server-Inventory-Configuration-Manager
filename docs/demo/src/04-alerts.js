@@ -1,4 +1,4 @@
-/* Alerts (rule 105): one fictional e-mail channel and one Teams channel, a
+/* Alerts (rule 106): one fictional e-mail channel and one Teams channel, a
    rule for failures and cutovers, quiet hours on the e-mail channel and a
    short list of what was sent. Send test answers at once; nothing leaves the
    page. Fictional names and addresses only. */

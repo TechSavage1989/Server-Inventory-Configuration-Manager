@@ -1,6 +1,6 @@
 package main
 
-// Alerts (rule 105): the OAuth sign-in for Microsoft 365 and Gmail. The
+// Alerts (rule 106): the OAuth sign-in for Microsoft 365 and Gmail. The
 // operator's own app registration (client ID, and for Google its desktop
 // client secret) signs in with the authorization code flow and PKCE: the
 // application listens on a loopback port for the one redirect, opens the
