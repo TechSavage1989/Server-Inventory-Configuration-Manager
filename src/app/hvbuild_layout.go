@@ -408,6 +408,9 @@ func hvBuildAttachReads(plan *hvBuildPlan, reads map[string]hvBuildReadIdentity)
 		} else {
 			node.Computer = ""
 		}
+		if plan.NoVMware {
+			continue
+		}
 		matches := hvBuildMatchLayouts(plan.Layouts, read)
 		if len(matches) == 0 {
 			continue

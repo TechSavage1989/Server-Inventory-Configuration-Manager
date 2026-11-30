@@ -532,29 +532,29 @@ window.TOUR_SHOTS = {
   },
   "hvbuild": {
    "screen": "Migration and replication → Build Hyper-V hosts",
-   "sha256": "1e6d035e681dc1830132cb19f8ea6964e304b61620572e154ba918f6732f8a5d",
+   "sha256": "a0992f221b1ae5e7df2bfcadb7ea826a3f1940cecfe1c92c674adf7f00071ad1",
    "selectors": [
     "#hbModeNew",
-    "#hbSourceCluster",
-    "#hbEditor *@@What the VMware data says",
-    "#hbEditor *@@Node 1 (replaces"
+    "#hbModeCluster",
+    "#hbUseVmware",
+    "#hbBlank"
    ],
    "pins": [
     [
-     20.7,
-     32.6
+     20.8,
+     37.7
     ],
     [
-     22.4,
-     43.4
+     40.2,
+     37.7
     ],
     [
-     22.4,
-     54.8
+     20.2,
+     44.8
     ],
     [
-     22.4,
-     77.1
+     22.5,
+     48.3
     ]
    ]
   },
