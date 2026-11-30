@@ -148,6 +148,34 @@ deliberately not used, because endpoint protection flags programs started
 by `vmtoolsd.exe`. The accounts reach PowerShell only as one JSON line on
 standard input and stay in memory until **Forget the account** or exit.
 
+### Prepare and fix up a Linux machine, over SSH
+
+Linux VMs are fixed up through SSH from the computer running the
+application. Nothing is installed in the machine except the Hyper-V
+daemons, and only when the operator ticks them.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| An SSH connection (TCP 22) from the application, host key pinned by its SHA256 fingerprint | The computer running the application to the Linux machine (the source before the cutover, the new VM after it, or a Linux helper computer with the moved disk attached) | Runs the fix-up |
+| `mktemp -d /tmp/simm-fixup.XXXXXXXX`, a shell script written there, `sudo -S -p '' sh <script>`, then the folder removed | Inside the Linux machine | The fix-up itself; the password reaches sudo only on standard input |
+| `dracut`, `update-initramfs`, `grub2-mkconfig`, `update-grub`, `grubby`, `blkid`, `udevadm` | Inside the Linux machine | Adds the Hyper-V drivers to every kernel's initramfs and names disks by UUID |
+| `dnf`, `yum`, `zypper` or `apt-get` remove `open-vm-tools`; install `hyperv-daemons`, `hyper-v` or `linux-cloud-tools-virtual` | Inside the new VM only (never while it still runs on VMware) | Removes VMware Tools only when nothing else would go with it; installs the Hyper-V daemons when ticked |
+| Files written under `/etc/udev/rules.d`, the network configuration (`NetworkManager`, `netplan`, `ifcfg`, `wicked`, `ifupdown`), `/etc/fstab`, `/etc/default/grub`; every original saved first under `/var/lib/simm-fixup` | Inside the Linux machine | Keeps adapter names by MAC address and puts back the recorded IP settings; Undo puts the files back |
+| `vgchange -ay`, `mount`, `chroot`, then `umount -R` and `vgchange -an` | The Linux helper computer (offline mode only) | Fixes up a moved disk that does not start |
+| `shutdown -r +1` | Inside the new VM | Only when an adapter name or IP setting changed |
+
+No service, timer, cron entry or kernel module is installed, and no
+program is left behind.
+
+### Linux replication agent: change tracking
+
+The Linux agent keeps the last round's LVM snapshot (`simmbase_<job>_<n>`)
+until the next round has taken its own, and reads that snapshot's
+change table (`/dev/mapper/<vg>-simmbase_...-cow`, read only, O_DIRECT)
+to read only the chunks written since. It runs `lvcreate -s`, `lvrename`
+and `lvremove -f` only on its own snapshots, and removes them when a job
+is deleted or cut over and at `--agent-uninstall`.
+
 ### Move VMs from one console (remote Hyper-V host or cluster)
 
 When **Move VMs** connects from an admin computer to a Hyper-V host or

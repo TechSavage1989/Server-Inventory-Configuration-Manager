@@ -1,4 +1,4 @@
-# Server Inventory and Migration Manager: Linux guest fix-up (AGENTS rule 105).
+# Server Inventory and Migration Manager: Linux guest fix-up (AGENTS rule 120).
 #
 # Prepares a Linux machine for Hyper-V and fixes it up after the move, for
 # the RHEL family (RHEL, CentOS, Rocky, AlmaLinux, Oracle Linux, Fedora), the

@@ -1,6 +1,6 @@
 package main
 
-// The Linux guest fix-up (AGENTS rule 105). Windows guests are fixed up
+// The Linux guest fix-up (AGENTS rule 120). Windows guests are fixed up
 // through PowerShell Direct (guest_autofix.go); a Linux guest is reached over
 // SSH instead, with the same host key pinning and sudo rules as the Linux
 // agent install (repl_ssh.go). The engine is Fixup-LinuxGuest.sh: this file
