@@ -2174,7 +2174,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await ticked('SLOT 1 Port 1'),'a new read keeps the port the operator ticked');assert.equal(await lm.locator('input').inputValue(),'10.0.30.40 / 255.255.255.0','and the address they typed, with its full subnet mask');
   await f.page.locator('#hbNextName').fill('HV3.example.com');await f.page.locator('#hbNextReady').waitFor();assert(!await f.page.locator('#hbNextReady').isDisabled());
   const reads=vmwareCalls(f,'hvbuild/read').length;await f.page.locator('#hbNextReady').click();
-  await f.page.waitForTimeout(400);
+  // Saving and then reading are two requests in a row: wait for the read, not a fixed time.
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/read').length<=reads;i++){await f.page.waitForTimeout(100);}
   const after=vmwareCalls(f,'hvbuild/save').at(-1).body.plan.nodes[1];assert.equal(after.name,'HV3.example.com');assert(!after.later,'the converted host is ready');assert(after.suggested.includes('!later'));
   assert.equal(vmwareCalls(f,'hvbuild/read').length,reads+1,'and it is read');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
