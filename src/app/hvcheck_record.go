@@ -1,6 +1,6 @@
 package main
 
-// Verification runs and their record (rule 96). Each run's results are kept
+// Verification runs and their record (rule 99). Each run's results are kept
 // with their time; the record is saved beside the plan
 // (HyperV-Build\Verification\<plan>.json) so the reports, the ticket note
 // and the runbook show the latest evidence after a restart. Untagged so it

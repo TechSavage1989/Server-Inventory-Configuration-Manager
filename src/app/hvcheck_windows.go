@@ -2,7 +2,7 @@
 
 package main
 
-// Built-in verification for Build Hyper-V hosts (rule 96, hvcheck.go): reads
+// Built-in verification for Build Hyper-V hosts (rule 99, hvcheck.go): reads
 // each computer with Build-HyperVHost.ps1's Check mode (read only) and the
 // cluster from this computer, runs the checks gated at a step, and keeps
 // the record beside the plan. A verification is not a critical operation:

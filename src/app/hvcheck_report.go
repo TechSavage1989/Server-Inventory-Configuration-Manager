@@ -1,6 +1,6 @@
 package main
 
-// The verification report, ticket note and runbook section (rule 96). They
+// The verification report, ticket note and runbook section (rule 99). They
 // show the latest result of every check from the plan's record: one report
 // for the whole cluster, or one for a single node (its own results and the
 // cluster's). Untagged so the text is tested everywhere.

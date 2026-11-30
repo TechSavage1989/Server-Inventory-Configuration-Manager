@@ -1,6 +1,6 @@
 package main
 
-// Install updates (the Fix of check 2, rule 96): a per-node step that adds one
+// Install updates (the Fix of check 2, rule 99): a per-node step that adds one
 // update package the operator chose (.msu or .cab on this computer) with
 // DISM, without restarting. The Windows Update Agent refuses to download or
 // install from a remote session and a scheduled task is never used, so the

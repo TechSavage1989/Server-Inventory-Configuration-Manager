@@ -200,7 +200,7 @@ type hvBuildStepResult struct {
 	// Approved holds the change hash of each computer from the preview.
 	Approved map[string]string `json:"-"`
 	// CheckPhase and CheckWorst are the built-in checks run with this
-	// result (rule 96): pre after a preview, post after an apply.
+	// result (rule 99): pre after a preview, post after an apply.
 	CheckPhase string `json:"checkPhase,omitempty"`
 	CheckWorst string `json:"checkWorst,omitempty"`
 }
@@ -232,7 +232,7 @@ type hvBuildRuntime struct {
 	// ambiguous lists read nodes whose adapters match more than one saved
 	// ESXi layout, for the operator to choose.
 	ambiguous map[string][]hvBuildLayoutMatch
-	// checks is the plan's verification record (rule 96); verifying says a
+	// checks is the plan's verification record (rule 99); verifying says a
 	// Verify runs now, for verifyStep.
 	checks       *hvCheckRecord
 	verifying    bool
@@ -1232,7 +1232,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		if errors.Is(runErr, context.Canceled) {
 			message = "Stopped. Nothing was changed."
 		} else if !apply && !result.Failed {
-			// Built-in checks before the step (rule 96): a Fail keeps the
+			// Built-in checks before the step (rule 99): a Fail keeps the
 			// preview from being approved.
 			if text := a.hvCheckPreviewGate(ctx, plan, step, result, user, password); text != "" {
 				message += " " + text
@@ -1291,7 +1291,7 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 				message += " " + text
 			}
 		}
-		// Built-in checks after the step (rule 96): the step is Done only
+		// Built-in checks after the step (rule 99): the step is Done only
 		// when they pass. Validate's report is read from the result.
 		if apply && runErr == nil && (!result.Failed || strings.HasPrefix(step.ID, hvBuildLMTestPrefix)) {
 			if result.ReportPath != "" {

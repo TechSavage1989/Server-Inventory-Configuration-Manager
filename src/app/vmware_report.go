@@ -286,7 +286,7 @@ func writeVMwareInventoryOutputs(folder string, inventory *vmInventory) (string,
 // writeVMwarePlanOutputs writes the runbook (HTML and Word) and the plan CSV
 // into folder.
 // verification is the latest Build Hyper-V hosts verification of the
-// target hosts (rule 96), when there is one.
+// target hosts (rule 99), when there is one.
 func writeVMwarePlanOutputs(folder string, inventory *vmInventory, plan vmPlan, verification ...string) (string, string, error) {
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return "", "", err
