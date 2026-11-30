@@ -191,6 +191,29 @@ func TestLinuxAgentReadsOnlyWhatChangedInAnLVMVolume(t *testing.T) {
 	job := "0123456789abcdef"
 	target := filepath.Join(t.TempDir(), "copy.vhdx")
 	logs := []string{}
+	// Boot, metadata and untracked space must be reread on every round.
+	// Measure incremental ranges inside the test LV separately.
+	diskLayout, err := replLinuxReadDisk(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	volumes, err := replLinuxLVs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var extents []vmCopyRange
+	for _, volume := range volumes {
+		if volume.VG == vg && volume.LV == "data" {
+			for _, segment := range volume.Segments {
+				_, start, ok := replLinuxLocate(map[string]replLinuxDisk{disk: diskLayout}, segment.Device, segment.Offset)
+				if !ok {
+					t.Fatal("test volume segment missing from disk")
+				}
+				extents = append(extents, vmCopyRange{Start: start, Length: segment.Length})
+			}
+		}
+	}
+	var plannedLVBytes []int64
 	round := func(final bool) *vmCopyResult {
 		t.Helper()
 		opened, err := platform.OpenDisks(context.Background(), job, []string{disk}, false, func(s string) { t.Log(s); logs = append(logs, s) })
@@ -201,6 +224,22 @@ func TestLinuxAgentReadsOnlyWhatChangedInAnLVMVolume(t *testing.T) {
 		if opened.Ranges[disk] == nil || opened.Commit == nil {
 			t.Fatal("tracking did not plan the round")
 		}
+		var selected int64
+		for _, extent := range extents {
+			for _, r := range opened.Ranges[disk] {
+				start, end := extent.Start, extent.Start+extent.Length
+				if start < r.Start {
+					start = r.Start
+				}
+				if end > r.Start+r.Length {
+					end = r.Start + r.Length
+				}
+				if end > start {
+					selected += end - start
+				}
+			}
+		}
+		plannedLVBytes = append(plannedLVBytes, selected)
 		result, err := vmCopyDisk(context.Background(), opened.Sources[disk], target, vmCopyOptions{Verify: final, Ranges: opened.Ranges[disk]})
 		if err != nil {
 			t.Fatal(err)
@@ -224,7 +263,10 @@ func TestLinuxAgentReadsOnlyWhatChangedInAnLVMVolume(t *testing.T) {
 	if out := lvNames(); !strings.Contains(out, replLVMBaseName(job, 2)) || strings.Contains(out, replLVMBaseName(job, 1)) {
 		t.Fatalf("after the second round: %s", out)
 	}
-	if second.Progress.BytesRead*4 > first.Progress.BytesRead {
+	if plannedLVBytes[0] != 300<<20 || plannedLVBytes[1] >= plannedLVBytes[0]/4 {
+		t.Fatalf("planned LV bytes: first %d, incremental %d", plannedLVBytes[0], plannedLVBytes[1])
+	}
+	if second.Progress.BytesRead >= first.Progress.BytesRead {
 		t.Fatalf("the second round read %s of the first round's %s", vmFormatBytes(second.Progress.BytesRead), vmFormatBytes(first.Progress.BytesRead))
 	}
 	if !strings.Contains(strings.Join(logs, "\n"), "changed since the last round") {
