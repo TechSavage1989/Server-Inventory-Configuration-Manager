@@ -842,7 +842,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tool-nav .tool-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tool-nav .tool-item.active .tool-desc{display:block}
 .tool-about{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.tool-about>summary{cursor:pointer;color:#1f4f9d;font-weight:600;width:max-content;max-width:100%}.tool-about[open]>summary{margin-bottom:calc(3*var(--sp))}.tool-about .tool-pane-works{margin-top:0}
 /* An empty screen says what it is for and offers the next step. */
-.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}.err-help .err-tour{display:block;margin-top:calc(4*var(--sp))}
+.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}.err-help .err-tour{display:block;margin-top:calc(4*var(--sp))}.col-off-customer [data-col=customer],.col-off-method [data-col=method],.col-off-progress [data-col=progress],.col-off-last [data-col=last],.col-off-next [data-col=next],.col-off-wave [data-col=wave]{display:none}.as-table:not(.col-off-customer) .as-cust-tag,.as-table:not(.col-off-method) .as-method{display:none}.cols-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:calc(6*var(--sp)) calc(14*var(--sp))}.cols-list label{display:flex;align-items:center;gap:8px}
 .mp-err.explained,.xfer-error.explained,.as-reason.explained{font-size:max(10.5px,calc(11*var(--fz)));color:#6b4a46}
 .vm-track{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 calc(4*var(--sp))}.vm-track-step{position:relative;display:inline-block;padding:1px calc(7*var(--sp)) 1px calc(9*var(--sp));font-size:10.5px;line-height:1.5;background:#eef1f5;color:#7a889b;clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%,5px 50%)}.vm-track-step:first-child{clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%);padding-left:calc(7*var(--sp))}
 .vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.warn{background:#fdf0d5;color:#8a5a00;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
@@ -2084,7 +2084,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="as-toolbar">
             <input id="asSearch" type="search" placeholder="Filter by name, address or state" aria-label="Filter servers" spellcheck="false" autocomplete="off">
             <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
-            <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button>
+            <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
             <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
             <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
             <span class="vm-note" id="asSelCount">No servers selected.</span>
@@ -2168,7 +2168,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <ul class="as-result-list" id="asBulkList"></ul>
             <pre class="as-log hidden" id="asPushLog"></pre>
           </section>
-          <div class="as-table-wrap"><table class="vm-table as-table"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col">State</th><th scope="col">Progress</th><th scope="col">Last copy</th><th scope="col">Next sync</th><th scope="col">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
+          <div class="as-table-wrap"><table class="vm-table as-table" id="asTable"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col" data-col="customer">Customer or site</th><th scope="col" data-col="method">Moved by</th><th scope="col">State</th><th scope="col" data-col="progress">Progress</th><th scope="col" data-col="last">Last copy</th><th scope="col" data-col="next">Next sync</th><th scope="col" data-col="wave">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
           <div class="vm-empty hidden" id="asEmpty"></div>
         </div>
       </div></div>
@@ -2378,6 +2378,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   <div class="shortcuts-head"><h2 id="custDialogTitle">Customer or site</h2></div>
   <div class="restore-dialog-body"><div id="custDialogText"></div><label class="vm-field">Customer or site<input id="custDialogName" type="text" list="custNames" maxlength="64" spellcheck="false" autocomplete="off"></label><datalist id="custNames"></datalist><div class="migrate-inline-status" id="custDialogStatus" role="status" aria-live="polite"></div></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="custDialogCancel" type="button">Cancel</button><button class="secondary-button" id="custDialogClear" type="button">Remove the customer</button><button class="primary-button" id="custDialogSave" type="button">Save</button></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog" id="colsDialog" aria-labelledby="colsDialogTitle">
+  <div class="shortcuts-head"><h2 id="colsDialogTitle">Columns</h2></div>
+  <div class="restore-dialog-body"><p id="colsDialogText"></p><div class="cols-list" id="colsList"></div></div>
+  <div class="restore-dialog-actions"><button class="secondary-button" id="colsReset" type="button">Show the usual columns</button><button class="primary-button" id="colsClose" type="button">Done</button></div>
 </dialog>
 <dialog class="shortcuts-dialog restore-dialog" id="spDialog" aria-labelledby="spDialogTitle">
   <div class="shortcuts-head"><h2 id="spDialogTitle">Export support bundle</h2></div>
@@ -8473,7 +8478,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -8538,7 +8543,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -8551,6 +8556,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var inv=placeObj(saved.inv);Object.keys(inv).forEach(function(k){if(!place.inv[k]){place.inv[k]=placeObj(inv[k]);}});
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
       var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
+      var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
         if(topTabs.indexOf(saved.top)>=0){switchTab(saved.top==='report'?'discovery':saved.top);}
@@ -11153,8 +11159,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var tr=el('tr',asChosen[r.key]?'chosen':'');tr.setAttribute('data-as-key',r.key);
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';name.appendChild(ct);}tr.appendChild(name);
+    var cu=el('td','',r.customer||'');cu.setAttribute('data-col','customer');tr.appendChild(cu);var me=el('td','',r.method||'');me.setAttribute('data-col','method');tr.appendChild(me);
     var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
-    var pg=el('td','as-progress');
+    var pg=el('td','as-progress');pg.setAttribute('data-col','progress');
     if(r.percent>=0){
       var pct=Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active'));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
       var fill=el('span','as-bar-fill');fill.style.width=pct+'%';bar.appendChild(fill);pg.appendChild(bar);
@@ -11163,12 +11170,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       pg.appendChild(el('div','as-progress-text',parts.join(' · ')));
     }else{delete asMeters[r.key];pg.appendChild(el('span','as-sub',r.state==='insync'||r.state==='behind'?'Idle between syncs':''));}
     tr.appendChild(pg);
-    var last=el('td');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}
+    var last=el('td');last.setAttribute('data-col','last');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}
     if(r.lastRound){mpReadInfo(last,r.lastRound,'asw:'+r.key);}
     if(r.lagSeconds>=0){var late=r.limitMinutes&&r.lagSeconds>r.limitMinutes*60;last.appendChild(el('span','as-sub'+(late?' as-late':''),asAge(r.lagSeconds)+' old'+(r.limitMinutes?' (limit '+r.limitMinutes+' min)':'')));}
     tr.appendChild(last);
-    tr.appendChild(el('td','',rpTime(r.nextSync)?mpTime(r.nextSync):''));
-    var wv=el('td');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
+    var nx=el('td','',rpTime(r.nextSync)?mpTime(r.nextSync):'');nx.setAttribute('data-col','next');tr.appendChild(nx);
+    var wv=el('td');wv.setAttribute('data-col','wave');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
     var op=el('td'),b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);op.appendChild(b);
     if(vmArr(r.consoles).length){var cbs=el('div','console-buttons');vmArr(r.consoles).forEach(function(c){cbs.appendChild(c.findPlan?testConsoleButton(c.findPlan,c.findVm,{name:c.target.name,error:c.error||''},c.target.host):consoleButton(c.target,c.label+' console'));});op.appendChild(cbs);}
     if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});op.appendChild(rt);}
@@ -11179,6 +11186,28 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // asCustomerAsk labels the selected rows' owners: plans, agents and
   // Discovery servers (a row's label belongs to one of those).
   byId('asLabel').addEventListener('click',function(){asCustomerAsk();});
+  // Column choice (comparison report UX idea 3): a list chooses the columns
+  // it shows, remembered with the places (ui-place.json) for this Windows
+  // account. Columns are only hidden: sorting, selection and bulk actions
+  // are unchanged. Customer and Moved by have their own columns when shown
+  // (and are then left out under the server's name).
+  var colTables={as:{table:'asTable',title:'Columns of All jobs and servers',cols:[{id:'customer',label:'Customer or site',on:false},{id:'method',label:'Moved by',on:false},{id:'progress',label:'Progress',on:true},{id:'last',label:'Last copy',on:true},{id:'next',label:'Next sync',on:true},{id:'wave',label:'Wave and cutover',on:true}]}},colsOpenKey='';
+  function colShown(key,c){var s=place.cols&&place.cols[key];return s&&typeof s[c.id]==='boolean'?s[c.id]:c.on;}
+  function colsApply(key){var t=colTables[key],table=t&&byId(t.table);if(!table){return;}t.cols.forEach(function(c){table.classList.toggle('col-off-'+c.id,!colShown(key,c));});}
+  function colsApplyAll(){Object.keys(colTables).forEach(colsApply);}
+  function colsSet(key,id,on){if(!place.cols){place.cols={};}var s=place.cols[key]||(place.cols[key]={});var c=colTables[key].cols.filter(function(x){return x.id===id;})[0];if(c&&on===c.on){delete s[id];}else{s[id]=on;}if(!Object.keys(s).length){delete place.cols[key];}colsApply(key);placeSave();}
+  function colsDraw(){
+    var key=colsOpenKey,t=colTables[key],list=byId('colsList');list.textContent='';
+    t.cols.forEach(function(c){var l=el('label'),b=document.createElement('input');b.type='checkbox';b.checked=colShown(key,c);b.setAttribute('data-col-choice',c.id);b.addEventListener('change',function(){colsSet(key,c.id,b.checked);});l.appendChild(b);l.appendChild(document.createTextNode(c.label));list.appendChild(l);});
+  }
+  function colsOpen(key){
+    colsOpenKey=key;var t=colTables[key];byId('colsDialogTitle').textContent=t.title;byId('colsDialogText').textContent='Server, State and the selection box always show. Your choice is kept for this Windows account.';colsDraw();
+    var d=byId('colsDialog');if(d.showModal){d.showModal();}else{d.setAttribute('open','');}
+  }
+  byId('colsClose').addEventListener('click',function(){var d=byId('colsDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
+  byId('colsReset').addEventListener('click',function(){if(place.cols){delete place.cols[colsOpenKey];}colsApply(colsOpenKey);placeSave();colsDraw();});
+  byId('asColumns').addEventListener('click',function(){colsOpen('as');});
+  colsApplyAll();
   function asCustomerAsk(){
     var list=asApplies('customer'),tags=[],names={};
     list.forEach(function(r){if(tags.indexOf(r.customerTag)<0){tags.push(r.customerTag);}if(r.customer){names[r.customer]=true;}});

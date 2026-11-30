@@ -4218,6 +4218,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#custDialog[open]'));
   const post=f.customerCalls.find(c=>c.method==='POST');assert.deepEqual(post.body.tags,['server:vc01.example.com']);assert.equal(f.customers.tags.servers['vc01.example.com'],'Fabrikam','an existing spelling is kept');
   assert(f.serverCalls.filter(c=>c.method==='POST').length===0,'labelling runs no bulk action');
+  // Columns: Customer shown, Progress hidden, kept across a restart.
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});
+  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="progress"]').isVisible(),'the usual columns show at first');
+  await f.page.locator('#asColumns').click();await f.page.waitForSelector('#colsDialog[open]');
+  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="progress"]').uncheck();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()));
+  assert(await f.page.locator('#asRows tr').filter({hasText:'FS01'}).locator('td[data-col="customer"]').isVisible());
+  assert(!(await f.page.locator('#asRows .as-cust-tag').first().isVisible()),'the customer is not shown twice');
+  for(let i=0;i<60&&!(f.uiPlace.saved&&f.uiPlace.saved.cols&&f.uiPlace.saved.cols.as);i++){await f.page.waitForTimeout(100);}
+  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,progress:false},'the choice is remembered');
+  await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));await goTool(f,'servers');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});await f.page.waitForTimeout(300);
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()),'kept across a restart');
+  await f.page.locator('#asColumns').click();await f.page.locator('#colsReset').click();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="progress"]').isVisible());
  }finally{await f.close();}});
  await check('Customers and sites: a Discovery connection and a migration plan are labelled from their own screens, and a plan takes its server\'s customer until it has its own',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
