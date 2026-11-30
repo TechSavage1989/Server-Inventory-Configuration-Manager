@@ -7968,7 +7968,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     vmStat(stats,h.vms.length,'VMs','vms',formatCount(h.on)+' on');vmStat(stats,scope.datastores.length,w.datastores,'datastores');vmStat(stats,scope.networks.length,w.networks,'networks');
     if(hv){var iss=hvsIssues(grid,(opt&&opt.root?vmAttention:[]).concat(vmArr(vmInventory&&vmInventory.warnings)),opt&&opt.root?'vmHostsWatch':'');
       if(host.cluster&&hvOnlyOneNode()){var one=el('div','vm-node-retry');one.setAttribute('data-hv-one-node','');hvReadClusterAgain(one);iss.appendChild(one);}return;}
-    var mon=hvsIssues(grid,vcHostIssues([h]).concat(opt&&opt.root?vmAttention.concat(vmArr(vmInventory&&vmInventory.warnings)):[]),opt&&opt.root?'vmHostsWatch':'');
+    var mon=hvsIssues(grid,opt&&opt.root?vmAttention.concat(vmArr(vmInventory&&vmInventory.warnings)):vcHostIssues([h]),opt&&opt.root?'vmHostsWatch':'');
     if(vmArr(d.alarms).length+vmArr(d.configIssues).length){vmCardLink(mon,'Monitor',function(){vmShowTab('monitor');});}
   }
   // Rule 103: a vCenter, datacenter or cluster page sums up its hosts in the
@@ -8171,7 +8171,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(vms.length&&ref.kind!=='datastore'){var use=vmCard(grid,'Resources given to VMs');use.appendChild(vmKv([['vCPU',formatCount(vcpus)],['Memory',formatBytesShort(mem)],['Storage',formatBytesShort(prov)+' provisioned, '+formatBytesShort(used)+' used']]));}
     if(ref.kind==='cluster'&&vmIsHyperV()){hvsIssues(grid,vmArr(vmInventory.warnings));}
     if(vcSet&&ref.kind!=='root'){var hi=hvsIssues(grid,vcHostIssues(scope.hosts));if(scope.hosts.some(function(h){var d=h.host.details||{};return vmArr(d.alarms).length+vmArr(d.configIssues).length;})){vmCardLink(hi,'Hosts',function(){vmShowTab('hosts');});}}
-    if(ref.kind==='root'&&vcSet){hvsIssues(grid,vmAttention.concat(vmArr(vmInventory.warnings),vcHostIssues(scope.hosts)),'vmHostsWatch');}
+    if(ref.kind==='root'&&vcSet){hvsIssues(grid,vmAttention.concat(vmArr(vmInventory.warnings)),'vmHostsWatch');}
     else if(ref.kind==='root'){
       var notes=vmAttention.concat(vmArr(vmInventory.warnings));
       var att=vmCard(grid,'Needs attention',true),ul=el('ul','vm-attention');ul.id='vmHostsWatch';ul.setAttribute('aria-label','Needs attention');

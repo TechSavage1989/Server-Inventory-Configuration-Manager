@@ -1424,13 +1424,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/Figures from the read/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(2).textContent()));
   const inv=vmwareInventoryFixture();Object.assign(inv,{server:'esx01.example.com',serverType:'ESXi host',product:'VMware ESXi 8.0.2',clusters:[],hosts:[inv.hosts[0]]});inv.hosts[0].cluster='';inv.hosts[0].details.alarms=['Host memory usage'];
   inv.vms.forEach(v=>{v.host='esx01.example.com';v.cluster='';});
-  f.vm.inventory=inv;Object.assign(f.state.vmware,{server:'esx01.example.com',summary:Object.assign(vmwareSummaryFixture(),{server:'esx01.example.com',serverType:'ESXi host'}),inventorySerial:5});
+  f.vm.inventory=inv;f.vm.attention=['Host esx01.example.com alarm: Host memory usage.'];Object.assign(f.state.vmware,{server:'esx01.example.com',summary:Object.assign(vmwareSummaryFixture(),{server:'esx01.example.com',serverType:'ESXi host'}),inventorySerial:5});
   await f.page.waitForFunction(()=>/esx01\.example\.com/.test(document.querySelector('#vmInvTree .vm-inv-row .vm-inv-label').textContent));
   await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerBody .vm-card'));
   assert.deepEqual(await f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents(),['Hardware','Configuration','Capacity and usage','Related objects','Alarms and issues']);
   assert(/Read at/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent()),'the root says when it was read');
-  assert.deepEqual(await f.page.locator('#vmHostsWatch li').allTextContents(),['Host memory usage'],'the host\'s alarms are its issues');
+  assert.deepEqual(await f.page.locator('#vmHostsWatch li').allTextContents(),['Host esx01.example.com alarm: Host memory usage.'],'the root lists discovery\'s attention items once');
  }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
@@ -2799,7 +2799,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const facts=await f.page.locator('#vmDrawerBody').textContent();assert(facts.includes('High availabilityOn')&&facts.includes('DRSOn')&&facts.includes('vSphere 8 Enterprise Plus'),facts);
   await f.page.locator('#vmObjTab-configure').click();const licRow=await f.page.locator('#vmDrawerBody .vm-drawer-section',{hasText:'Licensing'}).locator('tbody tr').textContent();assert(licRow.includes('AB12C-*****-*****-*****-MN90P')&&licRow.includes('4 / 8 cpuPackage')&&licRow.includes('2026-12-15'),licRow);
   await openTree(f,'esx01.example.com');const kv=await f.page.locator('#vmDrawerBody').textContent();
-  assert(kv.includes('SVC1234')&&kv.includes('8.0.2 build 22380479')&&kv.includes('192.0.2.21')&&kv.includes('vSphere 8 Enterprise Plus')&&kv.includes('health yellow')&&kv.includes('1 item reported by the host.'),kv);
+  assert(kv.includes('SVC1234')&&kv.includes('8.0.2 build 22380479')&&kv.includes('192.0.2.21')&&kv.includes('vSphere 8 Enterprise Plus')&&kv.includes('health yellow')&&kv.includes('Host hardware sensor <b>warning</b>'),kv);
   await f.page.setViewportSize({width:1440,height:1000});await f.page.evaluate(()=>document.activeElement.blur());await f.page.locator('#vmInv').evaluate(e=>e.scrollIntoView({block:'start'}));await f.page.screenshot({path:shots+'/vmware-hosts-1440x1000.png'});
   await f.page.locator('#vmObjTab-monitor').click();const mon=await f.page.locator('#vmDrawerBody').textContent();assert(mon.includes('Host hardware sensor <b>warning</b>')&&mon.includes('1 of 2 running'),mon);
   await f.page.locator('#vmObjTab-configure').click();const fold=re=>f.page.locator('#vmDrawerBody details > summary').filter({hasText:re}).first().locator('..');
