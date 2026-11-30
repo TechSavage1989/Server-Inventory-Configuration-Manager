@@ -1,3 +1,7 @@
+## 3.4.4 release preparation — 2026-11-30
+
+Patch release (owner's standing approval to publish once merged; urgent: End test blocked the owner's MCHCDentalSQL-Replacement test). 3.4.4 carries the test cutover fixes (#395, AGENTS.md rule 41: End test script parses again, Test VM console for every VM in test on the plan's node, FindTest/Start for a test VM whose creation stopped part way, the error kept on the row, `TestPlanTestScriptsParseInWindowsPowerShell`) and live vCenter/ESXi Capacity and usage with Read the cluster again for one-node Hyper-V inventories (#393). The published-upgrade check starts from v3.4.3 (SHA-256 `18497d0f572d7fb45b3f0c93f64c476f4f787789e6757c97fe9bcfd3d2ac01eb`). Not field-validated: FindTest and Start on a remote cluster node, live capacity against a real vCenter.
+
 ## 3.4.3 release preparation — 2026-11-30
 
 Patch release (owner's standing approval to publish once merged). 3.4.3 carries the management tools on built Hyper-V hosts and check 18 with its per-computer Fix (#392, AGENTS.md rule 43). The published-upgrade check starts from v3.4.2 (SHA-256 `085cb902f4843f58479e618dd844080038e8fcf1123fdf532f4b0a5d6133454e`). Not field-validated: the Fix over remoting on a real node.
