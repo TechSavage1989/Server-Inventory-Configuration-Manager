@@ -162,6 +162,8 @@ type hvBuildOutput struct {
 	// test disk, kept apart from the main validation.
 	StorageReport   string    `json:"storageReport"`
 	StorageWarnings hvStrings `json:"storageWarnings"`
+	// LiveMigration is the live migration test's report (check 16).
+	LiveMigration json.RawMessage `json:"liveMigration,omitempty"`
 }
 
 type hvBuildRun struct {
@@ -197,6 +199,10 @@ type hvBuildStepResult struct {
 	Auto bool `json:"auto,omitempty"`
 	// Approved holds the change hash of each computer from the preview.
 	Approved map[string]string `json:"-"`
+	// CheckPhase and CheckWorst are the built-in checks run with this
+	// result (rule 99): pre after a preview, post after an apply.
+	CheckPhase string `json:"checkPhase,omitempty"`
+	CheckWorst string `json:"checkWorst,omitempty"`
 }
 
 type hvBuildRuntime struct {
@@ -226,6 +232,18 @@ type hvBuildRuntime struct {
 	// ambiguous lists read nodes whose adapters match more than one saved
 	// ESXi layout, for the operator to choose.
 	ambiguous map[string][]hvBuildLayoutMatch
+	// checks is the plan's verification record (rule 99); verifying says a
+	// Verify runs now, for verifyStep.
+	checks       *hvCheckRecord
+	verifying    bool
+	verifyCancel context.CancelFunc
+	verifyStep   string
+	// firstBoot holds answer ISO approvals, hash checks and controller
+	// sessions (hvbuild_firstboot_windows.go), in memory only.
+	firstBoot hvBuildFirstBootRuntime
+	// verifyReport is the last verification report written (HTML; the
+	// Word file sits beside it).
+	verifyReport string
 }
 
 type hvBuildStateResponse struct {
@@ -252,6 +270,22 @@ type hvBuildStateResponse struct {
 	LiveSerial  uint64                          `json:"liveSerial"`
 	SourceHosts []hvBuildSourceHost             `json:"sourceHosts"`
 	Ambiguous   map[string][]hvBuildLayoutMatch `json:"ambiguous,omitempty"`
+	// Checks is the verification record, CheckCatalog the checks and the
+	// steps they run at, CheckFixes the fixes results can name.
+	Checks       *hvCheckRecord        `json:"checks,omitempty"`
+	CheckCatalog []hvCheckCatalogEntry `json:"checkCatalog"`
+	CheckFixes   map[string]hvCheckFix `json:"checkFixes"`
+	Verifying    bool                  `json:"verifying"`
+	VerifyStep   string                `json:"verifyStep,omitempty"`
+	// VerifyReport is the last verification report written; ReportScopes
+	// the computers a report can be limited to.
+	VerifyReport string   `json:"verifyReport,omitempty"`
+	ReportScopes []string `json:"reportScopes"`
+	// WatchText says what the watch after the build does now.
+	WatchText string `json:"watchText,omitempty"`
+	// FirstBoot is the hands-off first boot state (answer ISOs, hash
+	// checks and controllers).
+	FirstBoot *hvBuildFirstBootState `json:"firstBoot"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -267,7 +301,16 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 	response := &hvBuildStateResponse{Plans: r.savedPlans, Plan: r.plan, Facts: r.facts, Existing: r.existing, Results: r.results, User: r.user, HasKey: r.cloudKey != "", HasCert: r.certKey != "", Saved: r.saved, Message: r.message, Failed: r.failed, Folder: r.folder, Report: r.report, Serial: r.serial, Steps: []hvBuildStepInfo{}}
 	response.Here, _ = os.Hostname()
 	response.Live, response.LiveSerial, response.Ambiguous = r.live, r.liveSerial, r.ambiguous
+	response.Checks = a.hvCheckRecordLocked()
+	response.CheckCatalog, response.CheckFixes = hvCheckCatalogView(), hvCheckFixes()
+	response.Verifying, response.VerifyStep = r.verifying, r.verifyStep
+	response.VerifyReport, response.ReportScopes = r.verifyReport, []string{}
+	if response.Checks != nil && r.plan != nil {
+		response.ReportScopes = hvCheckReportScopes(*r.plan, response.Checks)
+		response.WatchText = hvCheckWatchText(response.Checks.Watch, time.Now())
+	}
 	response.SourceHosts = []hvBuildSourceHost{}
+	response.FirstBoot = a.hvBuildFirstBootStateLocked()
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
 		response.Steps = hvBuildSteps(*r.plan)
@@ -415,6 +458,16 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVBuildNetworkMap(response, request)
 	case "layout":
 		a.handleHVBuildLayout(response, request)
+	case "verify":
+		a.handleHVCheckVerify(response, request)
+	case "verifystop":
+		a.handleHVCheckStop(response, request)
+	case "firstboot/preview", "firstboot/build", "firstboot/isohash", "bmc/read", "bmc/apply", "bmc/forget":
+		a.handleHVBuildFirstBoot(response, request, strings.TrimPrefix(request.URL.Path, "/api/hvbuild/"))
+	case "watch":
+		a.handleHVCheckWatch(response, request)
+	case "verifyreport":
+		a.handleHVCheckReport(response, request)
 	default:
 		hvBuildFail(response, http.StatusNotFound, "Not found.")
 	}
@@ -1178,6 +1231,12 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		message := hvBuildResultMessage(step, result)
 		if errors.Is(runErr, context.Canceled) {
 			message = "Stopped. Nothing was changed."
+		} else if !apply && !result.Failed {
+			// Built-in checks before the step (rule 99): a Fail keeps the
+			// preview from being approved.
+			if text := a.hvCheckPreviewGate(ctx, plan, step, result, user, password); text != "" {
+				message += " " + text
+			}
 		}
 		if apply && step.ID == "validate" {
 			for _, run := range result.Runs {
@@ -1229,6 +1288,18 @@ func (a *application) handleHVBuildStep(response http.ResponseWriter, request *h
 		// to answer again and check its address, gateway, DNS and cluster.
 		if apply && step.ID == "network" && hvBuildManagementMoves(plan) && !errors.Is(runErr, context.Canceled) {
 			if text := a.hvBuildVerifyAfterNetwork(ctx, plan, result, user, password); text != "" {
+				message += " " + text
+			}
+		}
+		// Built-in checks after the step (rule 99): the step is Done only
+		// when they pass. Validate's report is read from the result.
+		if apply && runErr == nil && (!result.Failed || strings.HasPrefix(step.ID, hvBuildLMTestPrefix)) {
+			if result.ReportPath != "" {
+				a.mu.Lock()
+				a.hvBuild.report = result.ReportPath
+				a.mu.Unlock()
+			}
+			if text := a.hvCheckPostGate(context.Background(), plan, step, result, user, password); text != "" {
 				message += " " + text
 			}
 		}
@@ -1477,7 +1548,23 @@ func (a *application) hvBuildRunStep(ctx context.Context, step hvBuildStepInfo, 
 				runKeys = map[string]string{"certKey": keys.cert}
 			}
 		}
-		err := a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
+		// Install updates: the package is copied to the node for the run
+		// only and the copy deleted afterwards.
+		var err error
+		cleanup := func() {}
+		if apply && hvBuildUpdatesNode(step.ID) != "" {
+			a.mu.Lock()
+			pkg := ""
+			if a.hvBuild.plan != nil {
+				pkg = a.hvBuild.plan.Settings.UpdatePackage
+			}
+			a.mu.Unlock()
+			cleanup, err = hvBuildCopyUpdate(computer, pkg, runUser, runPassword)
+		}
+		if err == nil {
+			err = a.runHVBuild(ctx, "Run", target, bodies[computer], approvedOne, apply, apply && step.Where == hvWhereRestart, runUser, runPassword, runKeys, &answer)
+		}
+		cleanup()
 		if err != nil {
 			runErr = err
 			result.Runs = append(result.Runs, hvBuildRun{Computer: computer, Error: hvRemoteFriendlyError(err.Error())})
@@ -1872,4 +1959,48 @@ func (a *application) handleHVBuildLayout(response http.ResponseWriter, request 
 		return
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "plan": plan, "layout": layout})
+}
+
+// hvBuildCopyUpdate copies the update package to the node's own folder
+// (through its administrative share, or directly on this computer) and
+// returns the function that deletes that copy.
+func hvBuildCopyUpdate(computer, pkg, user, password string) (func(), error) {
+	if err := hvBuildCheckUpdatePackage(pkg); err != nil || strings.TrimSpace(pkg) == "" {
+		return func() {}, errors.New("choose the update package in Host settings first")
+	}
+	source, err := os.Open(pkg)
+	if err != nil {
+		return func() {}, fmt.Errorf("the update package could not be opened on this computer: %v", err)
+	}
+	defer source.Close()
+	folder := hvBuildUpdatesFolder
+	disconnect := func() {}
+	if !hvBuildLocalNode(computer) {
+		disconnect, err = replConnectIPC(computer, user, password)
+		if err != nil {
+			return func() {}, err
+		}
+		folder = `\\` + computer + `\C$` + strings.TrimPrefix(hvBuildUpdatesFolder, "C:")
+	}
+	target := filepath.Join(folder, hvBuildUpdatePackageName(pkg))
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		disconnect()
+		return func() {}, fmt.Errorf("could not make %s: %v", folder, err)
+	}
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+	if err == nil {
+		_, err = io.Copy(file, source)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+	}
+	remove := func() {
+		_ = os.Remove(target)
+		disconnect()
+	}
+	if err != nil {
+		remove()
+		return func() {}, fmt.Errorf("could not copy the update package to %s: %v", computer, err)
+	}
+	return remove, nil
 }

@@ -243,6 +243,13 @@ type hvBuildSettings struct {
 	// own 256 addresses: the fifth byte is the host's place in the plan
 	// (hvBuildMACRange), so no two hosts of the plan hand out the same MAC.
 	MACBase string `json:"macBase,omitempty"`
+	// TimeZone is the Windows time zone ID every host should use (as
+	// tzutil /g shows it), or "" to leave each host's own. Verification
+	// fills it from the existing nodes when a node differs (rule 99).
+	TimeZone string `json:"timeZone,omitempty"`
+	// UpdatePackage is an .msu or .cab file on this computer that Install
+	// updates adds on a node behind the others (check 2's Fix).
+	UpdatePackage string `json:"updatePackage,omitempty"`
 }
 
 // hvBuildSizing is a datastore and the Cluster Shared Volume it needs.
@@ -294,8 +301,11 @@ type hvBuildPlan struct {
 	// Layouts are the ESXi hosts' network layouts as vCenter reported them
 	// (hvbuild_layout.go), kept so a host rebuilt with Windows after it left
 	// vCenter is matched and filled from the layout it had.
-	Layouts   []hvBuildESXiLayout `json:"layouts,omitempty"`
-	UpdatedAt time.Time           `json:"updatedAt"`
+	Layouts []hvBuildESXiLayout `json:"layouts,omitempty"`
+	// FirstBoot holds each node's hands-off first boot settings
+	// (hvbuild_firstboot.go), without any password or key.
+	FirstBoot []hvBuildFirstBoot `json:"firstBoot,omitempty"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 var (

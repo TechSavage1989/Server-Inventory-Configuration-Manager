@@ -78,6 +78,7 @@ const vmRunbookTemplate = `<!DOCTYPE html>
 <div class="grid2"><div><h3>Steps</h3><ol class="steps">{{range $st.Steps}}<li><label><input type="checkbox" class="step" data-step="stage-{{$i}}|{{.}}"><span>{{.}}</span></label></li>{{end}}</ol></div><div><h3>Capacity at this stage</h3><ul>{{range $st.Checks}}<li>{{.}}</li>{{else}}<li>Nothing to check.</li>{{end}}</ul></div></div></div>{{end}}
 {{if .RollingNotes}}<ul>{{range .RollingNotes}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{if .RollingStorage}}<h3>Storage when the hosts are rebuilt</h3><table><tr><th>Datastore</th><th>Type</th><th>Capacity</th><th>Reused</th><th>What happens</th></tr>{{range .RollingStorage}}<tr><td>{{.Datastore}}</td><td>{{.Type}}</td><td>{{bytes .CapacityBytes}}</td><td>{{if .Reuse}}Yes{{else}}No{{end}}</td><td>{{.Advice}}</td></tr>{{end}}</table>{{end}}</section>{{end}}
+{{if .Verification}}<h2 id="verification">Hyper-V host verification</h2><p class="muted">The latest built-in checks of the target hosts. They only read the hosts.</p><ul>{{range .Verification}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <h2>Network mapping</h2>
 <table><tr><th>VMware network</th><th>VLAN</th><th>Target network</th><th>Target VLAN</th></tr>{{range .Plan.Networks}}<tr><td>{{.Source}}</td><td>{{.SourceVLAN}}</td><td>{{.TargetName}}</td><td>{{.TargetVLAN}}</td></tr>{{end}}</table>
 <h2>Storage mapping</h2>
@@ -284,7 +285,9 @@ func writeVMwareInventoryOutputs(folder string, inventory *vmInventory) (string,
 
 // writeVMwarePlanOutputs writes the runbook (HTML and Word) and the plan CSV
 // into folder.
-func writeVMwarePlanOutputs(folder string, inventory *vmInventory, plan vmPlan) (string, string, error) {
+// verification is the latest Build Hyper-V hosts verification of the
+// target hosts (rule 99), when there is one.
+func writeVMwarePlanOutputs(folder string, inventory *vmInventory, plan vmPlan, verification ...string) (string, string, error) {
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return "", "", err
 	}
@@ -298,14 +301,14 @@ func writeVMwarePlanOutputs(folder string, inventory *vmInventory, plan vmPlan) 
 		scenario = info.Name
 	}
 	var page bytes.Buffer
-	if err := vmRunbookTmpl.Execute(&page, map[string]any{"Inventory": inventory, "Plan": plan, "Roles": vmMoveRoles(plan.Target), "Waves": waves, "Sizing": sizing, "Rolling": stages, "RollingNotes": rollingNotes, "RollingStorage": rollingStorage, "Scenario": scenario, "Style": template.CSS(vmReportStylesheet + vmRunbookStyle), "Script": template.JS(vmRunbookScript), "ScriptHash": vmRunbookScriptHash(), "Generator": vmReportGeneratorLine}); err != nil {
+	if err := vmRunbookTmpl.Execute(&page, map[string]any{"Inventory": inventory, "Plan": plan, "Roles": vmMoveRoles(plan.Target), "Waves": waves, "Sizing": sizing, "Rolling": stages, "RollingNotes": rollingNotes, "RollingStorage": rollingStorage, "Scenario": scenario, "Style": template.CSS(vmReportStylesheet + vmRunbookStyle), "Script": template.JS(vmRunbookScript), "ScriptHash": vmRunbookScriptHash(), "Generator": vmReportGeneratorLine, "Verification": verification}); err != nil {
 		return "", "", err
 	}
 	runbook := filepath.Join(folder, vmRunbookReport)
 	if err := os.WriteFile(runbook, page.Bytes(), 0600); err != nil {
 		return "", "", err
 	}
-	if err := writeRunbookDocx(filepath.Join(folder, vmRunbookDocx), inventory, plan, waves, sizing, rolling); err != nil {
+	if err := writeRunbookDocx(filepath.Join(folder, vmRunbookDocx), inventory, plan, waves, sizing, rolling, verification...); err != nil {
 		return "", "", err
 	}
 	rows := [][]string{}

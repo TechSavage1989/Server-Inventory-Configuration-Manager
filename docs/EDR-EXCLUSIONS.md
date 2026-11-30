@@ -204,6 +204,26 @@ account** or exit. If your EDR watches remote PowerShell, allow
 `wsmprovhost.exe` running the cmdlets above on new Hyper-V nodes while they
 are being built.
 
+### Build Hyper-V hosts: hands-off first boot (optional)
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `djoin.exe /provision` (from System32, no window) with the signed-in account, its data file in `%LOCALAPPDATA%\Server Inventory Configuration Manager\HyperV-Build\FirstBoot-Temp` deleted at once | Admin computer | Prepares the new node's computer account for an offline domain join, only when the answer ISO asks to join the domain |
+| Writes `SIMM-FirstBoot-<NAME>.iso` (a new file only) | Admin computer, the folder chosen | The answer ISO attached beside the Windows Server ISO |
+| HTTPS to the iDRAC or iLO (Redfish, Basic authentication): reads, `VirtualMedia.InsertMedia` (or a PATCH of the slot), one PATCH of the next boot to CD/DVD once, and only when chosen `ComputerSystem.Reset` with `On` or `GracefulRestart` | Admin computer to the server's controller | Attaches the ISOs and starts setup; never ejects media, never forces a reset |
+| Windows Setup runs `SetupComplete.cmd`, which runs `powershell.exe -ExecutionPolicy RemoteSigned -File %WINDIR%\Setup\Scripts\FirstBoot.ps1` once as SYSTEM | The new server, at the end of its own setup | Sets the management port's VLAN, address, gateway and DNS, Remote Desktop, WinRM and the iSCSI service; no hidden or encoded flags |
+
+### Switches and storage array (Build Hyper-V hosts, optional)
+
+The connectors start no PowerShell and install nothing anywhere. They run
+inside the application's own process on the admin computer.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| Outbound SSH (TCP 22 or the port typed) from the application's EXE, host key pinned | Admin computer to each switch the operator adds | Read the MAC table, LLDP neighbours and port VLANs with `show` commands only; switch configuration is never changed |
+| Outbound HTTPS (TCP 443) from the application's EXE, certificate checked or pinned | Admin computer to the storage array | Read hosts, initiators, host groups, volumes and mappings; after an approved preview, create the new node's host, name its initiator, map volumes and add it to the host group |
+| `CredWriteW`, `CredReadW`, `CredDeleteW` (Windows Credential Manager, generic credentials named `Server Inventory and Migration Manager/...`) | Admin computer | The switch and array passwords, for the signed-in Windows user only |
+
 ### Domain controller and SQL Server checks (optional, read only)
 
 The optional **SQL and DC checks** in readiness read a server from the
@@ -294,6 +314,17 @@ service and no program on the source VMs or hosts.
 | `powershell.exe -File Move-HyperVVM.ps1 -Mode Start` (signed): `Msvm_ComputerSystem.RequestStateChange(2)` over WMI | Computer running the application, to the source Hyper-V host | Start an original Hyper-V VM |
 | HTTPS to the replication agent (`/agent/v1/action` `rollback`); the agent starts the services its cutover stopped through the service manager | Console to the source server | Roll back an agent replication cutover |
 | Platform API power off of the new VM (HyperCore, Nutanix AHV, Proxmox VE) | Computer running the application | Turn the new VM off on those platforms |
+
+### Backups and identity (Acronis and RMM)
+
+**Backups and identity** reads only, from the computer running the application. It starts no PowerShell, program, service or task.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| HTTPS to the Acronis data center or management server (443, or the port typed): token, resources, plans and statuses | Computer running the application | Show which plans cover each migrated VM |
+| One HTTPS `POST /api/policy_management/v4/applications` for one plan and one VM, after the operator confirms | Computer running the application | Add the new VM to its old plan |
+| `CredWriteW`, `CredReadW`, `CredDeleteW` (advapi32) for one generic credential of the current user | Computer running the application | Keep the Acronis API secret when Keep is ticked |
+| Reads one CSV file the operator picked | Computer running the application | RMM device list for the identity map |
 
 ### Copying running Hyper-V VMs (Move VMs and Migration plans)
 

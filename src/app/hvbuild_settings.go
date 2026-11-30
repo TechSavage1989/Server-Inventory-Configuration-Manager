@@ -26,6 +26,10 @@ const hvBuildMaxSettingsHosts = 16
 
 var hvBuildMACBasePattern = regexp.MustCompile(`^[0-9A-F]{2}(-[0-9A-F]{2}){3}$`)
 
+// hvBuildTimeZonePattern accepts Windows time zone IDs ("Eastern Standard
+// Time", "UTC", "W. Europe Standard Time", "UTC-02").
+var hvBuildTimeZonePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 .()+-]{0,63}$`)
+
 // hvBuildRecommendedSettings are the values a new plan starts with.
 func hvBuildRecommendedSettings() hvBuildSettings {
 	return hvBuildSettings{MigrationAuth: "Kerberos", MaxMigrations: 2, MaxStorageMigrations: 2, Performance: "Compression", EnhancedSession: "on", NumaSpanning: "on", PowerPlan: "high"}
@@ -71,6 +75,14 @@ func hvBuildCheckSettings(plan *hvBuildPlan) error {
 	settings.NumaSpanning = hvBuildOnOff(settings.NumaSpanning)
 	if settings.PowerPlan != "high" {
 		settings.PowerPlan = ""
+	}
+	settings.TimeZone = strings.TrimSpace(settings.TimeZone)
+	if settings.TimeZone != "" && !hvBuildTimeZonePattern.MatchString(settings.TimeZone) {
+		return fmt.Errorf("%q is not a Windows time zone name such as Eastern Standard Time", settings.TimeZone)
+	}
+	settings.UpdatePackage = strings.TrimSpace(settings.UpdatePackage)
+	if err := hvBuildCheckUpdatePackage(settings.UpdatePackage); err != nil {
+		return err
 	}
 	base, err := hvBuildCleanMACBase(settings.MACBase)
 	if err != nil {
@@ -169,6 +181,9 @@ func hvBuildSettingsSummary(plan hvBuildPlan) string {
 	if s.MACBase != "" {
 		parts = append(parts, "a MAC address range per host from "+s.MACBase)
 	}
+	if s.TimeZone != "" {
+		parts = append(parts, "time zone "+s.TimeZone)
+	}
 	if s.VHDPath != "" || s.VMPath != "" {
 		parts = append(parts, "default folders")
 	}
@@ -205,6 +220,16 @@ if ([bool]$vmHost.NumaSpanningEnabled -ne $want) {
 $mac = @{ min = %[1]s; max = %[2]s }
 if ([string]$vmHost.MacAddressMinimum -ne $mac.min -or [string]$vmHost.MacAddressMaximum -ne $mac.max) { Plan-Change ('Hand out MAC addresses ' + $mac.min + ' to ' + $mac.max + ' (was ' + [string]$vmHost.MacAddressMinimum + ' to ' + [string]$vmHost.MacAddressMaximum + '; VMs keep the addresses they have)') { param($m) Hyper-V\Set-VMHost -MacAddressMinimum $m.min -MacAddressMaximum $m.max } $mac }
 `, vmPSQuote(minimum), vmPSQuote(maximum))
+	}
+	if settings.TimeZone != "" {
+		fmt.Fprintf(&s, `
+$zone = %[1]s
+$current = [string]([TimeZoneInfo]::Local.Id)
+if ($current -ne $zone) {
+    if (-not ([TimeZoneInfo]::GetSystemTimeZones() | Where-Object { $_.Id -eq $zone })) { Block ('This computer does not know the time zone ' + $zone + '.') }
+    else { Plan-Change ('Set the time zone to ' + $zone + ' (was ' + $current + ')') { param($z) & tzutil.exe /s $z; if ($LASTEXITCODE -ne 0) { throw ('tzutil ended with ' + $LASTEXITCODE) } } $zone }
+}
+`, vmPSQuote(settings.TimeZone))
 	}
 	if settings.PowerPlan == "high" {
 		s.WriteString(`

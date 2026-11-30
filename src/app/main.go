@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.3.17"
-	collectorVersion   = "3.3.17"
+	appVersion         = "3.4.0"
+	collectorVersion   = "3.4.0"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -321,6 +321,9 @@ type application struct {
 	// consoles are the open VM consoles (console_windows.go, rule 68).
 	consoles *consoleManager
 	hvBuild  hvBuildRuntime
+	// netconn is the read-only switch and array connectors (rule 97,
+	// netconn.go); passwords live in Windows Credential Manager only.
+	netconn *connManager
 	// guestRemote is where Prepare and fix up runs (guest_remote_windows.go);
 	// its password stays in memory until Forget or exit.
 	guestRemote guestTarget
@@ -1252,6 +1255,7 @@ func newApplication() (*application, error) {
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
 	setVDDKFolder(loadVDDKSettings(app.update.settingsDir).Folder)
+	app.connectors()
 	return app, nil
 }
 
@@ -2513,6 +2517,8 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/open-inventory", a.handleVMwareOpenInventory)
 	mux.HandleFunc("/api/vmware/hyperv", a.handleVMwareHyperV)
 	mux.HandleFunc("/api/hvperf", a.handleHVPerf)
+	mux.HandleFunc("/api/backups", a.handleBackups)
+	mux.HandleFunc("/api/backups/", a.handleBackups)
 	mux.HandleFunc("/api/vcperf", a.handleVCPerf)
 	mux.HandleFunc("/api/vmware/inventory", a.handleVMwareInventory)
 	mux.HandleFunc("/api/vmware/plan", a.handleVMwarePlan)
@@ -2524,15 +2530,19 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/plans", a.handlePlans)
 	mux.HandleFunc("/api/servers", a.handleServers)
 	go a.startPlans()
+	go a.startBackups()
 	go a.startSQL()
 	mux.HandleFunc("/api/sql/", a.handleSQL)
 	go a.startDCMig()
 	mux.HandleFunc("/api/dc/", a.handleDC)
 	go a.runMigrateScheduler()
+	go a.runHVCheckWatch()
 	go a.resumeVMReceiver()
 	mux.HandleFunc("/api/hvremote/", a.handleHVRemote)
 	mux.HandleFunc("/api/console/", a.handleConsole)
 	mux.HandleFunc("/api/hvbuild/", a.handleHVBuild)
+	mux.HandleFunc("/api/netconn/", a.handleNetconn)
+	mux.HandleFunc("/api/san/", a.handleNetconn)
 	mux.HandleFunc("/api/vmware/target/", a.handleVMwareTarget)
 	mux.HandleFunc("/api/vmware/receiver", a.handleVMwareReceiver)
 	mux.HandleFunc("/api/vmware/receiver/pair", a.handleVMwareReceiverPair)
