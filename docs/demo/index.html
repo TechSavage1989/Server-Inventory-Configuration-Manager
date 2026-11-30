@@ -1381,6 +1381,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
               <div class="migrate-row"><input type="text" id="vmHvHost" aria-label="Hyper-V host name" placeholder="Hyper-V host, for example hv01.example.com (empty: this computer)" autocomplete="off" spellcheck="false" maxlength="253"></div>
               <div id="vmHvSignIn"></div>
               <div class="migrate-row" id="vmHvAccountRow"><input type="text" id="vmHvUser" aria-label="Hyper-V host account" placeholder="Account, for example EXAMPLE\admin" autocomplete="off" spellcheck="false" maxlength="256"><input type="password" id="vmHvPassword" aria-label="Hyper-V host password" placeholder="Password" autocomplete="new-password" maxlength="256"></div>
+              <label class="mp-signin-remember vm-remember"><input type="checkbox" id="vmHvAllNodes" checked><span>Read every node of its cluster with this sign-in, when the host is a cluster member or the cluster's own name or address</span></label>
               <div class="migrate-row"><button class="primary-button" id="vmHvRead" type="button">Read Hyper-V host</button></div>
               <div class="migrate-inline-status" id="vmHvStatus" role="status" aria-live="polite"></div>
             </section>
@@ -7158,6 +7159,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var vmDrawerKinds={root:'Inventory',datacenter:'Datacenter',cluster:'Cluster',host:'Host',vm:'Virtual machine',datastore:'Datastore',network:'Network',switch:'Switch',folder:'Folder',license:'License'};
   var vmInvViews={hosts:'Hosts and clusters',vms:'VMs and templates',storage:'Storage',network:'Networking'};
   function vmIsHyperV(){return !!(vmInventory&&vmInventory.serverType==='Hyper-V host');}
+  // The Hyper-V computer that runs a VM: its cluster node as the read reached it (hypervHostOf in Go).
+  function vmHvHostOf(vm){var inv=vmInventory||{},h=vmArr(inv.hosts).filter(function(x){return x.name&&vm.host&&x.name.toLowerCase()===String(vm.host).toLowerCase();})[0];return h?(h.reach||h.name):(vm.host||inv.server||'');}
   function vmWords(){var hv=vmIsHyperV();return {datastores:hv?'Storage':'Datastores',datastore:hv?'storage location':'datastore',networks:hv?'Virtual switches':'Networks',network:hv?'virtual switch':'network',snapshots:hv?'Checkpoints':'Snapshots',snapshot:hv?'checkpoint':'snapshot',tools:hv?'Integration services':'VMware Tools',version:hv?'Windows':'ESXi'};}
   function vmKindLabel(ref,data){
     var hv=vmIsHyperV();
@@ -7836,6 +7839,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function vmHostState(host){var d=host.details||{};return vmJoin([host.connectionState&&host.connectionState!=='connected'?host.connectionState:'',host.maintenance?'maintenance mode':'',host.powerState&&host.powerState!=='poweredOn'?host.powerState:'',d.overallStatus&&d.overallStatus!=='green'&&d.overallStatus!=='gray'?'health '+d.overallStatus:''],', ')||'Connected';}
   function renderVmHostSummary(box,h,scope,opt){
     var host=h.host,d=host.details||{},dc=host.datacenter,w=vmWords(),grid=vmCards(box);
+    if(vmIsHyperV()&&host.readError){hvNodeRetry(grid,host);var nc=vmCard(grid,'Configuration');nc.appendChild(vmKv([['State',vmHostState(host)],['Cluster',host.cluster?vmClusterLink(dc,host.cluster):'']]));return;}
     var hw=vmCard(grid,'Hardware');
     hw.appendChild(vmKv([['Hardware',vmJoin([host.vendor,host.model],' ')],['Processors',(host.sockets||0)+' x '+(host.cpuModel||'CPU')+(host.cores?', '+host.cores+' cores':'')+(host.threads?', '+host.threads+' threads':'')],
       ['Memory',formatBytesShort(host.memoryBytes)],['Serial number',d.serialNumber],['BIOS',vmJoin([d.biosVendor,d.biosVersion],' ')]]));
@@ -8860,7 +8864,28 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var host=trimText(byId('vmHvHost').value),user=trimText(byId('vmHvUser').value),password=byId('vmHvPassword').value;
     if(user&&!password){vmSetStatus('vmHvStatus','Type the password for '+user+', or choose your current sign-in.',true);byId('vmHvPassword').focus();return;}
     var label=host||'this computer';
-    vmPost('/api/vmware/hyperv',{host:host,user:user,password:password},'vmHvStatus',function(err){if(!err){byId('vmHvPassword').value='';vmMarkRunning('hyperv','connecting','Reading Hyper-V host '+label+'.');}});
+    vmPost('/api/vmware/hyperv',{host:host,user:user,password:password,onlyThisHost:!byId('vmHvAllNodes').checked},'vmHvStatus',function(err){if(!err){byId('vmHvPassword').value='';vmMarkRunning('hyperv','connecting','Reading Hyper-V host '+label+'.');}});
+  }
+  // A cluster node the read could not reach (rule 101): why, and Read
+  // again right here with the same sign-in (the password asked for again
+  // when a different account was used, because it is never kept).
+  function hvNodeRetry(grid,host){
+    var card=vmCard(grid,'Not read'),box=el('div','vm-node-retry');box.setAttribute('data-hv-node-retry',host.name);
+    box.appendChild(el('div','vm-detail-line warning',host.name+' could not be read: '+host.readError));
+    if(vmArr(host.addresses).length){box.appendChild(el('div','vm-tree-facts','Cluster addresses: '+host.addresses.join(', ')+'. It is tried by name, then by each address.'));}
+    var user=trimText(byId('vmHvUser').value),row=el('div','migrate-row'),pw=null;
+    if(user){pw=document.createElement('input');pw.type='password';pw.autocomplete='new-password';pw.maxLength=256;pw.placeholder='Password for '+user;pw.setAttribute('aria-label','Password for '+user);row.appendChild(pw);}
+    var b=el('button','secondary-button','Read the cluster again');b.type='button';row.appendChild(b);box.appendChild(row);
+    var why=el('div','migrate-inline-status');why.setAttribute('role','status');box.appendChild(why);
+    function go(){
+      var rs=vmDiscoveryReadState(vmwareState()||{});if(rs.busy||rs.hv){why.textContent='A read is running.';return;}
+      var password=pw?pw.value:'';if(user&&!password){why.textContent='Type the password for '+user+'.';pw.focus();return;}
+      var server=(vmInventory&&vmInventory.server)||'';
+      b.disabled=true;why.textContent='Reading '+server+' and every node of its cluster.';
+      vmPost('/api/vmware/hyperv',{host:server,user:user,password:password,onlyThisHost:false},null,function(err){b.disabled=false;if(pw){pw.value='';}if(err){why.textContent=err;return;}vmMarkRunning('hyperv','connecting','Reading Hyper-V host '+server+'.');});
+    }
+    b.addEventListener('click',go);if(pw){pw.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go();}});}
+    card.appendChild(box);
   }
   // Opens a Hyper-V VM's disk in the Disk converter.
   function vmConvertDiskLink(d){
@@ -13159,7 +13184,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // consoleTargetOf turns an inventory VM into a console target.
   function consoleTargetOf(vm){
     if(!vm){return null;}
-    if(vm.source==='hyperv'){return {platform:'hyperv',id:vm.id,name:vm.name,host:(vmInventory&&vmInventory.server)||''};}
+    if(vm.source==='hyperv'){return {platform:'hyperv',id:vm.id,name:vm.name,host:vmHvHostOf(vm)};}
     return {platform:'vmware',id:vm.id,name:vm.name,host:''};
   }
   // consoleButton opens a VM's console here. why disables it with the reason.

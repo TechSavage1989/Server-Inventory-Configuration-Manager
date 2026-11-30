@@ -424,7 +424,7 @@ func (o *rbWindowsOps) StartSource(ctx context.Context, rec *rbRecord, log func(
 		defer func() { options.Password = "" }()
 		return vmPowerOnSource(ctx, options, rec.Source.VMID, rec.Source.Name, log)
 	case "hyperv":
-		return o.a.hypervHostFor(rec.Source.Server, log).run(ctx, "Start", rec.Source.VMID, []string{"-VMName", rec.Source.Name}, nil)
+		return o.a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log).run(ctx, "Start", rec.Source.VMID, []string{"-VMName", rec.Source.Name}, nil)
 	}
 	return errors.New("this kind of old machine is not known")
 }
@@ -595,7 +595,7 @@ func (a *application) markSourceAfterFixup(name string) {
 // (Move-HyperVVM.ps1 Rename) under the same rules as a VMware VM: powered
 // off, still its own name, the record saved first.
 func (a *application) hypervMarkSource(ctx context.Context, rec *rbRecord, target, records string, log func(string)) (string, string, error) {
-	host := a.hypervHostFor(rec.Source.Server, log)
+	host := a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log)
 	var state struct {
 		Name       string `json:"name"`
 		PowerState string `json:"powerState"`
@@ -633,7 +633,7 @@ func (a *application) hypervUnmarkSource(ctx context.Context, rec *rbRecord, log
 	var result struct {
 		Renamed bool `json:"renamed"`
 	}
-	err = a.hypervHostFor(rec.Source.Server, log).run(ctx, "RestoreName", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName,
+	err = a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log).run(ctx, "RestoreName", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName,
 		"-NoteBase64", base64.StdEncoding.EncodeToString([]byte(record.Annotation)), "-ExpectNoteBase64", base64.StdEncoding.EncodeToString([]byte(record.NewAnnotation))}, &result)
 	return result.Renamed, err
 }
