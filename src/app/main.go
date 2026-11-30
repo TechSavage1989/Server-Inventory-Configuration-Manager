@@ -344,7 +344,7 @@ type application struct {
 	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
 	// its passwords stay in memory only.
 	linuxFix linuxFixRuntime
-	cutovers  cxBoard
+	cutovers cxBoard
 	// preflight is the optional domain controller and SQL Server checks
 	// (preflight_windows.go); its password stays in memory only.
 	preflight preflightRuntime
