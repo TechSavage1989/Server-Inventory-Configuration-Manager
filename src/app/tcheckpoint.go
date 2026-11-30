@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Target checkpoints (rule 105): before a new Hyper-V VM first starts after
+// Target checkpoints (rule 106): before a new Hyper-V VM first starts after
 // a cutover, and before a Fix up now on a VM that has none, this
 // application takes a checkpoint of it and records the checkpoint by ID and
 // name. Go back restores exactly that checkpoint (the VM is shut down
