@@ -56,6 +56,7 @@ Version 3.3 brings all of that together in **Migration and replication**: **New 
 | Build new Hyper-V hosts or a cluster from the VMware data, add hosts to an existing Hyper-V cluster, or convert ESXi hosts one at a time on the same hardware. | Every step previews exactly what it changes on each node; values filled in for you are tagged with the reason. | Steps only add what is missing and never remove anything. |
 | Check every build and migration with built-in, read-only checks instead of hand-typed PowerShell: adapters, VLANs, jumbo frames, iSCSI paths, MPIO, switch ports, SAN mappings, Shielded VM certificates and cluster health. | Each check shows Pass, Review or Fail with the expected value, the value found and the evidence; nodes side by side; reports in HTML and Word with a ticket note. | Fixes only open the step that fixes them, previewed and approved; a live migration test and checks that keep running for up to 30 days after the build. |
 | Install a replication agent on many servers at once and keep every disk copied to the new machine. | Watch each job's recovery point, alerts and log from **Replicate servers**, with summary tiles that filter to what needs attention. | Cut over now or at a set time: services stop, the last changes go across and every disk is checked. |
+| Get an e-mail or a Teams, Slack or webhook message when a job or copy fails, a copy falls behind its RPO, a cutover is done or fails, a test is ready, a check fails after a build or an agent stops answering. | Choose per channel and rule which events go where, for every server or only some plans or customer names, with quiet hours that hold messages until morning and **Send test**. | E-mail signs in with a password, an app password, or Microsoft 365 or Google (OAuth); passwords, sign-ins and webhook addresses are kept encrypted for your Windows account. |
 
 ## Screenshots
 
@@ -529,6 +530,21 @@ Rolling back, in this order:
 The dialog shows how long ago the cutover was and warns that anything written on the new VM since then is not on the original. A domain controller needs its own tick box: starting an old copy after the new one has replicated causes USN rollback. Every step is logged (**Open the log**). If a step cannot finish (the source server is off, or a host was rebuilt), the steps to finish by hand are shown.
 
 For every other way of moving (P2V, V2P, disk conversions, file shares, restores, and a rolling conversion after a host was rebuilt), pick it under **Every way of moving** for its rollback steps. In a rolling same-hardware conversion, each stage that rebuilds a host lists the VMs whose rollback ends there, so you can test them first.
+
+## Alerts by e-mail, Teams, Slack or webhook
+
+**Alerts** (under **Start here** in **Migration and replication**) sends a message when something needs you, while this application is open on the computer that runs the jobs and plans.
+
+<img src="docs/images/alerts.png" alt="Alerts with an e-mail and a Teams channel, quiet hours and a rule" width="900">
+
+- **Events:** a job or copy failed (agent replication, a migration plan's round, Move VMs, a conversion, a restore or a file share step), a copy older than its RPO, a cutover done or failed, a test ready, a failed check after a Hyper-V build, an agent that has not answered for the set minutes, and optionally a problem cleared. Only changes are sent: nothing that was already so when alerts were turned on, and the same alert is not repeated within the minutes you set.
+- **Channels:** e-mail over SMTP (STARTTLS, TLS, or an internal relay without sign-in), a Microsoft Teams webhook (Workflows or the older incoming webhook, sent as an Adaptive Card), a Slack incoming webhook, or any webhook that takes JSON, with an optional header and an HMAC-SHA256 signature (`X-SIMM-Timestamp` and `X-SIMM-Signature`).
+- **E-mail sign-in:** a password or app password (Gmail needs an app password; Microsoft 365 needs SMTP AUTH turned on for the mailbox), or **Sign in with Microsoft** or **Sign in with Google** using your own app registration: the page shows the redirect address to register, the sign-in opens in your browser, and only the refresh token is kept.
+- **Rules:** each rule ticks events and channels, and can be limited to some migration plans or to servers, VMs and plans whose name contains a customer name or prefix.
+- **Quiet hours:** per channel, with days; alerts are held and sent together when quiet hours end, and failures can still go straight away.
+- **Send test** saves and sends a test message at once, and **Sent recently** lists what was sent, held, retried (after 1, 5 and 15 minutes) or failed, with the reason.
+
+Passwords, OAuth tokens, client secrets and webhook addresses are encrypted with Windows (DPAPI) for your account in `Settings\alerts.json`; the page only shows which are set. The replication agents still write their own alerts to the Windows Application event log on each server.
 
 ## Backups and identity after a cutover
 

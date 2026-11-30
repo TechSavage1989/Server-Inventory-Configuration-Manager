@@ -57,6 +57,10 @@ type vmHyperVPlan struct {
 	// back through PowerShell remoting (Invoke-Command) to the admin
 	// computer; [Console]::Out on a remote host reaches nobody.
 	Remote bool `json:"remote,omitempty"`
+	// Checkpoint takes a checkpoint of the new VM just before its first
+	// start (tcheckpoint.go); CheckpointResult is the script's report.
+	Checkpoint       bool   `json:"checkpoint,omitempty"`
+	CheckpointResult string `json:"checkpointResult,omitempty"`
 }
 
 type vmHyperVOptions struct {
@@ -84,6 +88,9 @@ type vmHyperVOptions struct {
 	// host disk number of its LUN (vmrdm.go).
 	LeavePhysicalRDM bool
 	PassThrough      map[string]int
+	// Checkpoint takes a checkpoint before the VM's first start
+	// (tcheckpoint.go), only when Start is set.
+	Checkpoint bool
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -107,7 +114,7 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 	if len(vm.Disks) > 0 && len(options.Disks) != len(copied) {
 		return nil, fmt.Errorf("the VM has %d disks to copy but %d copies were given", len(copied), len(options.Disks))
 	}
-	plan := &vmHyperVPlan{Name: vm.Name, Generation: 1, CPUs: vm.CPUs, Path: options.Folder, Start: options.Start, ClusterRole: options.ClusterRole}
+	plan := &vmHyperVPlan{Name: vm.Name, Generation: 1, CPUs: vm.CPUs, Path: options.Folder, Start: options.Start, ClusterRole: options.ClusterRole, Checkpoint: options.Checkpoint && options.Start}
 	if strings.EqualFold(vm.Firmware, "efi") {
 		plan.Generation = 2
 		plan.SecureBoot = vm.SecureBoot
@@ -337,6 +344,9 @@ func (p *vmHyperVPlan) Script() string {
 		line("try { Import-Module FailoverClusters; Add-ClusterVirtualMachineRole -VMName $name -ErrorAction Stop | Out-Null; "+report+" } catch { "+report+" }", "'"+vmClusterRoleAdded+"'", "'"+vmClusterRoleFailed+" ' + $_.Exception.Message")
 	}
 	if p.Start {
+		if p.Checkpoint {
+			s.WriteString(tcCheckpointScript(report))
+		}
 		line("Hyper-V\\Start-VM -VM $vm")
 	}
 	line(final)

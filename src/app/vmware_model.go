@@ -706,7 +706,7 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 			add(vmSeverityWarning, "rdm-virtual", "Virtual-mode raw device mappings: "+strings.Join(virtualRDM, ", ")+".", "Convert them to virtual disks (a Storage vMotion that changes the disk format does this) before migrating.")
 		} else {
 			// The copy rounds snapshot a virtual-mode RDM like any disk and
-			// read its LUN through VDDK or the snapshot export (rule 109).
+			// read its LUN through VDDK or the snapshot export (rule 112).
 			add(vmSeverityInfo, "rdm-virtual", "Virtual-mode raw device mappings: "+strings.Join(virtualRDM, ", ")+". They are copied into virtual disks like the others.", "The datastore cannot serve their LUN, so a running VM's mapping is read from its snapshot through VDDK (only changed blocks, when its folder is set in Help > Settings) or vSphere's export (all used data each round).")
 		}
 	}

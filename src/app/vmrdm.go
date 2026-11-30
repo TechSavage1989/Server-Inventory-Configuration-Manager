@@ -1,6 +1,6 @@
 package main
 
-// Raw device mappings (AGENTS.md rule 109). A virtual-mode RDM is copied
+// Raw device mappings (AGENTS.md rule 112). A virtual-mode RDM is copied
 // like any disk: vSphere snapshots it, VDDK or the snapshot export reads its
 // LUN and the copy is a VHDX. A physical-mode RDM cannot be snapshotted or
 // exported, so a migration plan VM either leaves it out (mbRDMLeave) and

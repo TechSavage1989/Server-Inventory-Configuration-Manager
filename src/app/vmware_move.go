@@ -43,6 +43,9 @@ type vmMoveRequest struct {
 	Space        *pgGuard
 	SpaceOwner   string
 	TargetVolume func() (pgVolume, bool)
+	// Points keeps recovery points of the copies (vmpoints.go); nil keeps
+	// none.
+	Points *vmPointOptions
 }
 
 type vmMoveResult struct {
@@ -139,6 +142,7 @@ func vmMoveRound(parent context.Context, options vmConnectOptions, request vmMov
 		Space:            space,
 		SpaceOwner:       request.SpaceOwner,
 		TargetVolume:     request.TargetVolume,
+		Points:           request.Points,
 		Log:              log,
 		Progress: func(disk string, p vmCopyProgress) {
 			if request.Progress != nil {

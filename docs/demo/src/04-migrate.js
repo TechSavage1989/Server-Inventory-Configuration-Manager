@@ -28,6 +28,7 @@ function seedPlans(){
  PLANS.push(p);
  // Earlier cutover: a rollback record and a finished fix-up for PRINT01.
  X.recordCutover({name:'PRINT01',vmId:'vm-1009',hyperVId:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51',host:'HV01',at:t-20*3600000,plan:p.id,method:'plan'});
+ X.keepCheckpoint('PRINT01','6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51',t-20*3600000);
  V.fixups.push({vm:'PRINT01',hyperVId:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e51',host:'',via:'PowerShell Direct on this host',state:'done',message:'Fixed up: IP settings carried over, VMware Tools removed, Windows activated.',started:iso(t-20*3600000+120000),finished:iso(t-20*3600000+600000),steps:fixSteps('PRINT01',true)});
 }
 function fixSteps(name,done){return [{step:'Wait for Windows',status:'done',message:'Windows in '+name+' answered after 1 minute 50 seconds.'},{step:'Hidden VMware adapters',status:'done',message:'Removed 1 hidden vmxnet3 adapter.'},{step:'Network',status:'done',message:'Put 192.0.2.x/24, gateway 192.0.2.1 and DNS 192.0.2.21, 192.0.2.22 on "Ethernet" (matched by MAC). No duplicate address.'},{step:'Data disks',status:'done',message:'All disks online.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools and its leftovers; Windows restarts in 60 seconds.'},(done?{step:'Activation',status:'done',message:'Windows is activated (KMS).'}:{step:'Activation',status:'note',message:'Windows could not reach its KMS host yet. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'})];}
@@ -40,9 +41,17 @@ function planView(p){
   if(!p.paused&&v.state!=='done'&&v.state!=='cutting'&&v.method!=='offline'){var ns=v.lastEnded?Date.parse(v.lastEnded)+p.settings.syncMinutes*MIN:t;o.nextSync=iso(Math.max(ns,t));}
   var L=live[p.id+'|'+v.id];if(L){var el=(t-L.started)/1000;o.live={cutover:L.cutover,percent:Math.min(100,Math.floor(100*L.done/L.total)),bytesRead:Math.round(L.done),bytesPerSecond:el>0?Math.round(L.done/el):0,secondsLeft:L.rate?Math.round((L.total-L.done)/L.rate):0,elapsed:Math.round(el)};}
   if(!o.testedAt){o.testedAt=X.ZERO;}
+  var pts=demoPoints(p,v);if(pts.length){o.points=pts;o.usableAt=pts[0].at;}
   return o;});
  return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
 }
+// Recovery points: one per finished round, as many as the setting keeps.
+function demoPoints(p,v){
+ if(!v.seeded||v.state==='done'||v.method==='offline'||!v.lastEnded){return [];}
+ var keep=((p.settings.points||S.recoveryPoints||{}).keep),n=Math.min(Math.max(0,keep==null?8:keep),Math.max(0,(v.rounds||1)-1)),out=[];
+ var first=Date.parse(v.lastEnded)-(v.lastSeconds||30)*1000;out.push({at:iso(first),latest:true,seqs:[0]});
+ for(var i=1;i<=n;i++){out.push({at:iso(first-i*p.settings.syncMinutes*MIN),bytes:GB(0.2+((i*7)%5)/10),seqs:[i]});}
+ return out;}
 function planById(id){return PLANS.filter(function(p){return p.id===id;})[0];}
 on('/api/plans',function(q){var d=q.data;
  if(q.method==='GET'){var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
@@ -65,7 +74,7 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='pause'||d.action==='resume'){p.paused=d.action==='pause';if(p.paused){Object.keys(live).forEach(function(k){if(k.indexOf(p.id+'|')===0&&!live[k].cutover){var v=live[k].vm;v.state=v.seeded?'ready':'waiting';delete live[k];}});}return ok();}
  if(d.action==='sync'){var ans={queued:0,skipped:[]};pick().forEach(function(v){if(v.method==='offline'){ans.skipped.push(v.name+' copies at its cutover');return;}if(['waiting','ready','failed'].indexOf(v.state)<0){ans.skipped.push(v.name+' is '+(v.state==='copying'?'copying now':v.state==='testing'?'being tested':v.state==='done'?'cut over':'busy'));return;}v.syncNow=true;ans.queued++;});if(p.paused){ans.paused=true;}return ok({sync:ans});}
  if(d.action==='cutover'){if(String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name to cut over: each chosen VM\'s guest is shut down, its last changes are copied and the Hyper-V VM is created.');}
-  var at=d.at&&d.at!=='now'?Date.parse(d.at):now();pick().forEach(function(v){if(v.state!=='done'){v.cutoverAt=iso(at);}});return ok();}
+  var at=d.at&&d.at!=='now'?Date.parse(d.at):now();if(d.point&&pick().length!==1){return bad('Choose one VM to cut over to an earlier recovery point.');}pick().forEach(function(v){if(v.state!=='done'){v.cutoverAt=iso(at);if(d.point){v.cutoverPoint=d.point;}}});return ok();}
  if(d.action==='cancelCutover'){pick().forEach(function(v){delete v.cutoverAt;});return ok();}
  if(d.action==='method'){pick().forEach(function(v){v.method=d.method||'';if(v.method==='offline'&&v.state==='failed'){v.state='waiting';v.error='';}});return ok();}
  if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
@@ -73,7 +82,7 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='verify'){var vv=pick()[0];if(!vv||!vv.seeded||vv.state==='done'){return bad('Only a VM with a finished copy that is not cut over can be verified.');}vv.verify={running:true,started:iso(),percent:0};vlog('[INFO] '+vv.name+': verifying the copy: every chunk is read back and compared with its record; nothing is changed.');return ok();}
  if(d.action==='stopVerify'){var vx=pick()[0];if(vx&&vx.verify&&vx.verify.running){vx.verify={started:vx.verify.started,ended:iso(),passed:false,summary:'Stopped before every disk was read; nothing was changed.'};}return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
- if(d.action==='test'){var v=pick()[0];if(!v||v.state!=='ready'){return bad('Only a VM that is in sync can be tested.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
+ if(d.action==='test'){var v=pick()[0];if(!v||!(v.state==='ready'||(v.state==='failed'&&v.seeded&&d.point))){return bad('Only a VM that is in sync can be tested, or choose one of its recovery points.');}if(d.point&&!demoPoints(p,v).some(function(x){return x.at===d.point;})){return bad('The recovery point of '+d.point.slice(0,16).replace('T',' ')+' is no longer kept; choose another.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='findTest'){var vf=pick()[0];if(!vf||!vf.test){return bad('That VM has no test VM.');}if(!vf.test.vmId){vf.test.vmId=uuid();}return ok({vmId:vf.test.vmId,state:vf.test.off?'Off':'Running'});}
  if(d.action==='startTestVM'){var vs=pick()[0];if(!vs||!vs.test){return bad('That VM has no test VM.');}delete vs.test.off;delete vs.test.error;vlog('[INFO] Started the test VM '+vs.test.name+'.');return ok({state:'Running'});}
  if(d.action==='endTest'){var v2=pick()[0];if(!v2||!v2.test){return bad('That VM is not being tested.');}vlog('[INFO] Ended '+v2.test.name+': removed it and its differencing disks by ID. The copies were not touched.');delete v2.test;v2.state='ready';v2.testedAt=iso();return ok();}
@@ -102,6 +111,7 @@ tickers.push(function(){
    if(!L.cutover){v.state='ready';delete live[k];return;}
    L.phase='create';L.t=0;vlog('[INFO] '+v.name+': final copy verified. Creating the Hyper-V VM.');return;}
   if(L.phase==='create'&&L.t>=2){delete live[k];v.state='done';v.hyperVId=uuid();v.cutOver=iso();delete v.cutoverAt;var src=invVM(v.id);
+   if(v.cutoverPoint){vlog('[INFO] '+v.name+': went back to the recovery point of '+v.cutoverPoint.slice(0,16).replace('T',' ')+' before creating the VM.');v.notes=(v.notes||[]).concat(['Started from the recovery point of '+v.cutoverPoint.slice(0,16).replace('T',' ')+'.']);delete v.cutoverPoint;}
    vlog('[OK] '+v.name+' was created on '+(p.settings.cluster?'HVCLU01 (highly available)':'HV01')+' and started.');
    X.afterCutover(src.name?src:{name:v.name,id:v.id},{hyperVId:v.hyperVId,host:'HV01',plan:p.id,method:'plan',fixUp:p.settings.fixUp});}
  });
@@ -126,10 +136,22 @@ X.afterCutover=function(vm,o){
  vlog('[INFO] Set every adapter of the old VM '+vm.name+' to not connect (saved first, so Roll back can put them back).');
  (vm.nics||[]).forEach(function(n){n.connected=false;});
  X.recordCutover({name:vm.name,vmId:vm.id,hyperVId:o.hyperVId,host:o.host,plan:o.plan,method:o.method});
+ X.keepCheckpoint(vm.name,o.hyperVId,now());
  if(o.fixUp===false){return;}
  var f={vm:vm.name,hyperVId:o.hyperVId,host:'',via:'PowerShell Direct on this host',state:'waiting',message:'Waiting for Windows in '+vm.name+' to start.',started:iso(),steps:[]};
  V.fixups=V.fixups.filter(function(x){return x.vm!==vm.name;});V.fixups.push(f);X.runFixup(f);
 };
+/* Checkpoints of new VMs, taken before their first start. */
+X.keepCheckpoint=function(name,hyperVId,at){var h=(S.recoveryPoints&&S.recoveryPoints.checkpointHours)||72;if(S.recoveryPoints&&S.recoveryPoints.noCheckpoint){return;}
+ S.targetCheckpoints.unshift({id:'tc'+(S.targetCheckpoints.length+1),vm:name,hyperVId:hyperVId,host:'',checkpointId:uuid(),name:'SIMM before first start',why:'first start',created:iso(at),removeAfter:iso(at+h*3600000),state:'kept'});
+ vlog('[INFO] '+name+': checkpoint "SIMM before first start" taken before the first start (kept '+h+' hours).');};
+on('/api/target-checkpoints',function(q){if(q.method==='GET'){return ok({checkpoints:S.targetCheckpoints});}var d=q.data,c=S.targetCheckpoints.filter(function(x){return x.id===d.id;})[0];
+ if(!c||(c.state!=='kept'&&c.state!=='restored')){return bad('That checkpoint is not recorded here.');}
+ if(d.action==='restore'){if(String(d.confirm||'').toLowerCase()!==c.vm.toLowerCase()){return bad('Confirm with the VM\'s name, '+c.vm+'.');}c.busy='going back';
+  X.later(4000,function(){delete c.busy;c.state='restored';c.restored=iso();c.note='Went back to it '+stamp().slice(0,16)+' and started the VM again.';vlog('[INFO] '+c.vm+': shut down through Windows, went back to "'+c.name+'" and started again.');
+   V.fixups=V.fixups.filter(function(x){return x.vm!==c.vm;});V.fixups.push({vm:c.vm,hyperVId:c.hyperVId,host:'',via:'checkpoint',state:'failed',message:'Went back to the checkpoint '+c.name+', so the fix-up has to run again. Use Fix up now.',started:iso(),finished:iso(),steps:[]});});return ok({checkpoints:S.targetCheckpoints});}
+ if(d.action==='remove'){c.busy='removing';X.later(3000,function(){delete c.busy;c.state='removed';c.note='Removed (removed by hand); Hyper-V merged it into the VM\'s disks.';vlog('[INFO] '+c.vm+': removed the checkpoint "'+c.name+'".');});return ok({checkpoints:S.targetCheckpoints});}
+ return bad('Unknown action.');});
 X.runFixup=function(f){f.state='waiting';f.message='Waiting for Windows in '+f.vm+' to start.';f.steps=[];f._t=0;f._run=true;delete f.finished;};
 tickers.push(function(){PLANS.forEach(function(p){p.vms.forEach(function(v){var f=v.verify;if(!f||!f.running){return;}f.percent=Math.min(100,(f.percent||0)+20);if(f.percent>=100){v.verify={started:f.started,ended:iso(),passed:true,percent:100,summary:'Passed: every chunk of '+(v.name.length%3+1)*40+' GB on 1 disk matches its record.',report:'D:\\Reports\\Verification\\'+p.name+'\\'+v.name+'-verify.html'};vlog('[INFO] '+v.name+': verify passed.');}});});});
 tickers.push(function(){V.fixups.forEach(function(f){if(!f._run){return;}f._t++;var all=fixSteps(f.vm,true);
@@ -237,7 +259,7 @@ function lag(t){return t&&t!==X.ZERO?Math.round((now()-Date.parse(t))/1000):-1;}
 function consolesFor(row,v){var c=[];var src=v&&X.findVM(v.id||row.vm);if(src&&row.state!=='cutover'){c.push({label:'Source VM on VMware',target:{platform:'vmware',id:src.id,name:src.name,host:src.host||''}});}
  if(v&&v.hyperVId){c.push({label:'New VM on Hyper-V',target:{platform:'hyperv',id:v.hyperVId,name:v.name,host:'HV01'}});}
  if(v&&v.test){c.push({label:'Test VM',target:{platform:'hyperv',id:v.test.vmId,name:v.test.name,host:'HV01'}});}return c;}
-function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'Migration plan',name:v.name,detail:'Plan '+p.name,plan:p.id,vm:v.id,tested:!!(v.testedAt&&v.testedAt!==X.ZERO),percent:-1,lagSeconds:-1,wave:v.wave,cutoverAt:v.cutoverAt,nextSync:v.nextSync,lastSync:v.lastSync,limitMinutes:p.settings.syncMinutes};
+function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'Migration plan',name:v.name,detail:'Plan '+p.name,plan:p.id,vm:v.id,tested:!!(v.testedAt&&v.testedAt!==X.ZERO),percent:-1,lagSeconds:-1,wave:v.wave,cutoverAt:v.cutoverAt,nextSync:v.nextSync,lastSync:v.lastSync,limitMinutes:p.settings.syncMinutes,usableAt:v.usableAt,earlierPoints:v.points?v.points.length-1:0};
  if(v.lastMode){row.lastRound={lastMode:v.lastMode,lastVia:v.lastVia,lastTracked:v.lastTracked,lastRead:v.lastRead,lastWritten:v.lastWritten,lastSeconds:v.lastSeconds,lastWhy:v.lastWhy};}
  if(v.seeded&&v.lastSync&&v.state!=='done'){row.lagSeconds=lag(v.lastSync);}
  if(v.live){row.percent=v.live.percent;row.bytesRead=v.live.bytesRead;row.bytesPerSecond=v.live.bytesPerSecond;row.secondsLeft=v.live.secondsLeft;}
@@ -254,7 +276,7 @@ function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'
  else{row.state='insync';row.reason='Seeded and kept in sync. Test it, then cut over.';}
  var acts=[];if(row.state!=='cutover'&&row.state!=='cuttingover'){if(row.state!=='testing'&&row.state!=='atcutover'){acts.push('sync');}acts.push(p.paused?'resume':'pause');if(!v.test&&v.state==='ready'){acts.push('test');}if(v.test){acts.push('endtest');}if(v.seeded||v.method==='offline'){acts.push('cutover');}acts.push('wave');}
  if(v.cutoverAt&&v.state!=='done'){acts.push('cancelcutover');}row.actions=acts;row.consoles=consolesFor(row,v);return row;}
-function jobRow(a,j){var st=j.status;var row={key:'job:'+a.id+'|'+j.spec.id,kind:'job',method:'Agent replication',name:a.name,detail:'Job '+j.spec.name+' on '+a.address,agent:a.id,job:j.spec.id,host:a.address.split(':')[0],os:a.live.platform,percent:-1,lagSeconds:-1,limitMinutes:j.spec.rpoMinutes,wave:j._wave||0,nextSync:st.nextRun,lastSync:st.recoveryPoint===X.ZERO?undefined:st.recoveryPoint};
+function jobRow(a,j){var st=j.status;var row={key:'job:'+a.id+'|'+j.spec.id,kind:'job',method:'Agent replication',name:a.name,detail:'Job '+j.spec.name+' on '+a.address,agent:a.id,job:j.spec.id,host:a.address.split(':')[0],os:a.live.platform,percent:-1,lagSeconds:-1,limitMinutes:j.spec.rpoMinutes,wave:j._wave||0,nextSync:st.nextRun,lastSync:st.recoveryPoint===X.ZERO?undefined:st.recoveryPoint,usableAt:st.recoveryPoint===X.ZERO||st.state==='cut-over'?undefined:st.recoveryPoint};
  var seeded=st.initialCopyAt&&st.initialCopyAt!==X.ZERO;if(st.recoveryPoint&&st.recoveryPoint!==X.ZERO){row.lagSeconds=j.rpoSeconds;}
  if(st.state==='syncing'||st.state==='cutting-over'){var c=0,dn=0,rd=0;st.disks.forEach(function(d){c+=d.chunks;dn+=d.done;rd+=d.read;});row.percent=c?Math.floor(dn*100/c):0;row.bytesRead=rd;}
  if(j.spec.cutoverAt){row.cutoverAt=j.spec.cutoverAt;}
