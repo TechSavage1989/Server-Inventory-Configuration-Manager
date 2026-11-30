@@ -1,6 +1,6 @@
 ## Converter formats, compression levels, Verify copy and plans from a list — 2026-11-30
 
-Source work for the next release (AGENTS.md rule 106): fixed-size VHDX and VirtualBox VDI (dynamic and fixed) in the Disk converter, Fast/Normal/Best compression for agent jobs and Send, and Verify copy with a pass or fail report on migration plan VMs. Go tests (including qemu-img cross-checks) and the new workspace checks pass on Linux; the Windows mount of a fixed VHDX runs in CI. Also plans from a CSV list and saved defaults as template files (rule 107). Not field-validated: VirtualBox-written VDI files beyond qemu-img's, a verify of a large copy over a real administrative share, and lists from real CMDB or RMM exports.
+Source work for the next release (AGENTS.md rule 106): fixed-size VHDX and VirtualBox VDI (dynamic and fixed) in the Disk converter, Fast/Normal/Best compression for agent jobs and Send, and Verify copy with a pass or fail report on migration plan VMs. Go tests (including qemu-img cross-checks) and the new workspace checks pass on Linux; the Windows mount of a fixed VHDX runs in CI. Also plans from a CSV list and saved defaults as template files (rule 107), and the `--cli` command line with JSON output and exit codes (rule 108). Not field-validated: VirtualBox-written VDI files beyond qemu-img's, a verify of a large copy over a real administrative share, and lists from real CMDB or RMM exports.
 
 ## 3.4.5 release preparation — 2026-11-30
 

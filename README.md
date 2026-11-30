@@ -542,6 +542,25 @@ For every other way of moving (P2V, V2P, disk conversions, file shares, restores
 
 The checks also run in the shared verification checks after a cutover. Reading needs an API client with read access to protection; adding to a plan needs the right to apply plans.
 
+## Command line
+
+Scripts and schedulers can drive migration plans while the application is open for the same Windows user. Run `Server-Inventory-Configuration-Manager.exe --cli <command>`. It asks the open window to do what its buttons do, with the same checks, and prints one JSON object:
+
+```text
+--cli status [--plan "Wave 1"]
+--cli servers
+--cli read --server vcenter.example.com --user administrator@vsphere.local --password-stdin
+--cli plan --name "Wave 2" --list C:\Lists\wave-2.csv --profile "Example Co" [--strict]
+--cli sync --plan "Wave 1" [--vm APP01,SQL01]
+--cli test --plan "Wave 1" --vm APP01 --confirm "Wave 1"
+--cli end-test --plan "Wave 1" --vm APP01 --confirm "Wave 1"
+--cli cutover --plan "Wave 1" --vm APP01,SQL01 [--at 2026-12-01T22:00:00Z] --confirm "Wave 1"
+--cli verify --plan "Wave 1" --vm APP01 [--wait]
+--cli report --plan "Wave 1" --vm APP01
+```
+
+`--confirm` takes the plan's name wherever the window asks you to confirm. A password is never taken on the command line: `--password-stdin` reads it from standard input for one sign-in. Exit codes: 0 done, 1 refused or failed, 2 wrong command line, 3 the application is not open, 4 no such plan or VM, 5 the verification found differences.
+
 ## Updates and settings
 
 The update bar appears only when an update is available; then use **Download → Install and restart**. To check yourself, or to see the installed version and the result of the last check, choose **Help → Check for updates…**. Checks also run after the interface renders, every five active minutes, and after focus return when at least two minutes have elapsed. Download, installation, and restart always require explicit actions. Installation is blocked during collection and report/folder operations.
