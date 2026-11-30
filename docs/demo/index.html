@@ -148,7 +148,6 @@ img, svg { -webkit-user-drag: none; }
 .footer { margin-top: calc(18*var(--sp)); color: #8490a2; font-size: max(10.5px,calc(11*var(--fz))); }
 .status-bar { display:flex; align-items:center; gap:calc(14*var(--sp)); padding-top:calc(4*var(--sp)); border-top:1px solid #e3e8ef; white-space:nowrap; overflow:hidden; }
 .status-bar .status-note { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.status-bar .shortcuts-link { margin-left:auto; }
 .status-bar strong { color:#5d6a7e; font-weight:600; }
 .status-bar .shortcuts-link { font-size:inherit; }
 .locked { opacity: .64; pointer-events: none; }
@@ -602,7 +601,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-inv-twisty.leaf:before{display:none}.vm-inv-twisty:hover{background:#d3deee}
 .vm-inv-item[aria-expanded=true]>.vm-inv-row>.vm-inv-twisty:before{transform:rotate(90deg)}
 .vm-inv-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.hvu-status{min-height:calc(18*var(--fz));margin-bottom:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}.hvu-status.error{color:#a12a1f}
+.hvu-status{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:calc(18*var(--fz));margin-bottom:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}.hvu-status.error{color:#a12a1f}
 .hvu-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:calc(10*var(--sp));margin-bottom:calc(12*var(--sp))}
 .hvu-tile{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px solid #d5dde8;border-radius:10px;background:#fff;color:#273449;font:inherit;text-align:left;cursor:pointer}
 .hvu-tile:hover:not(:disabled){border-color:#7aa0cf;background:#f7faff}.hvu-tile:disabled{cursor:default;color:#273449}.hvu-wait .hvu-tile{opacity:.7}
@@ -612,6 +611,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .hvu-spark-line{fill:none;stroke:#2f6fb7;stroke-width:1.6;vector-effect:non-scaling-stroke}.hvu-spark-none{fill:none;stroke:#c9d3df;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .hvu-meter{display:flex;align-items:center;gap:8px;white-space:nowrap}.hvu-two{display:flex;flex-direction:column}.hvu-bar{display:inline-block;width:70px;flex:0 0 70px;margin-top:0}.hvu-meter-text{min-width:3.2em}
 .hvu-table td.hvu-num,.hvu-table td:first-child{white-space:nowrap}.hvu-table td.hvu-hot{color:#a12a1f;font-weight:600}.hvu-vc td{white-space:nowrap}.hvu-sort{font-weight:600}.hvu-warn{margin-bottom:calc(6*var(--sp))}
+.hvu-progress{display:inline-flex;align-items:center;gap:8px}.hvu-progress .vm-bar-meter{width:120px;margin-top:0}.hvu-progress .vm-bar-meter>span{transition:width .4s}
 .hvu-account{margin-top:calc(12*var(--sp))}.hvu-account summary{cursor:pointer;color:#516178}.hvu-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:calc(6*var(--sp))}.hvu-fields input{width:200px}.hvu-why{min-height:calc(16*var(--fz));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}
 .vm-conn-tabs{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin-bottom:calc(8*var(--sp));min-width:0}
 .vm-conn-group{display:flex;align-items:stretch;min-width:0;border-bottom:1px solid #d3dce8}
@@ -1036,7 +1036,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .cn-status{display:flex;flex-wrap:wrap;gap:calc(12*var(--sp));align-items:center;padding:calc(4*var(--sp)) calc(10*var(--sp));background:#111c33;border-top:1px solid #24324d;font-size:max(10.5px,calc(12*var(--fz)));color:#94a3b8;flex:0 0 auto}
 .cn-status strong{color:#e2e8f0;font-weight:600}
 .cn-badge{display:inline-block;min-width:16px;padding:0 5px;border-radius:999px;background:#f59e0b;color:#111;font-size:max(10.5px,calc(11*var(--fz)));margin-left:4px}
-.cn-reopen{position:fixed;right:16px;bottom:16px;z-index:40;box-shadow:0 8px 24px rgba(15,23,42,.3)}
+.status-bar .status-end{margin-left:auto;display:inline-flex;align-items:center;gap:calc(10*var(--sp));flex:none}.status-bar .status-end .shortcuts-link{margin-left:0}.status-bar .cn-reopen{height:18px;margin:-2px 0;padding:0 9px;border:0;border-radius:9px;background:#1f5fbf;color:#fff;font:inherit;font-weight:600;line-height:18px;cursor:pointer}.status-bar .cn-reopen:hover{background:#174b99}.status-bar .cn-reopen:focus-visible{outline:2px solid #1f5fbf;outline-offset:2px}
 .console-button{white-space:nowrap}
 .console-buttons{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media (max-width:1100px){.cn-side{position:absolute;right:0;top:0;bottom:0;z-index:6;width:min(360px,90vw);box-shadow:-10px 0 30px rgba(0,0,0,.45)}.cn-main{position:relative}}
@@ -2298,7 +2298,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.4.0</strong> · Collector <strong>v3.4.0</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.4.0</strong> · Collector <strong>v3.4.0</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2474,7 +2474,6 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   </div>
   <div class="cn-status" id="cnStatus" role="status"></div>
 </dialog>
-<button class="primary-button cn-reopen hidden" id="cnReopen" type="button">Consoles</button>
 <script src="demo-data.js"></script>
 <script src="src/01-core.js"></script>
 <script src="src/02-server.js"></script>
@@ -7531,14 +7530,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var host=vmInventory.server,key=hvuServerKey();hvs.busy=true;
     request('GET','/api/hvperf?host='+encodeURIComponent(host),null,function(err,data){hvs.busy=false;
       if(err){hvu.view={ok:false,host:host,status:'failed',error:err};}else if(data){hvu.view=data;}hvu.viewHost=key;
-      if(key!==hvuServerKey()){return;}hvs.items.forEach(function(it){hvsFill(it,hvu.view);});});
+      if(key!==hvuServerKey()){return;}hvs.items.forEach(function(it){hvsFill(it,hvu.view);});
+      if(hvuFirstReading(hvu.view)){setTimeout(hvsPoll,hvuQuick);}});
   }
   function hvsFill(it,v){
     var o=it.o,r=it.rows;
     if(!v||!v.at){
       var failed=v&&v.status==='failed';
       Object.keys(r).forEach(function(k){hvsSet(r[k],failed?'Not read':'Reading…',0);});
-      it.status.textContent=failed?'Could not read live figures: '+(v.error||'no answer')+'. Open Utilization to read as another account.':'Reading live figures…';
+      it.status.textContent=failed?'Could not read live figures: '+(v.error||'no answer')+'. Open Utilization to read as another account.':'Reading live figures: '+hvuStepText(v||{}).replace(/^./,function(c){return c.toLowerCase();})+'…';
       it.status.classList.toggle('error',!!failed);return;
     }
     it.status.classList.remove('error');
@@ -7669,14 +7669,52 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(!hvuShown()||!vmInventory){if(hvu.timer){clearInterval(hvu.timer);hvu.timer=0;}return;}
     if(hvu.busy){return;}var host=vmInventory.server,key=hvuServerKey();hvu.busy=true;
     request('GET',hvuVC()?'/api/vcperf?server='+encodeURIComponent(host):'/api/hvperf?host='+encodeURIComponent(host),null,function(err,data){hvu.busy=false;
-      if(err){hvu.view={ok:false,host:host,status:'failed',error:err};}else if(data){hvu.view=data;}hvu.viewHost=key;if(hvuShown()){hvuDraw();}});
+      if(err){hvu.view={ok:false,host:host,status:'failed',error:err};}else if(data){hvu.view=data;}hvu.viewHost=key;if(hvuShown()){hvuDraw();}
+      if(hvuFirstReading(hvu.view)){setTimeout(hvuPoll,hvuQuick);}});
+  }
+  // While the first reading is taken the page asks every second, so its
+  // steps, the nodes read so far and the first whole reading show at once.
+  var hvuQuick=1000;
+  function hvuFirstReading(v){return !!(v&&v.status!=='failed'&&(v.startedAt||v.warming||!v.at));}
+  function hvuStepText(v){
+    var p=v&&v.progress,h=(v&&v.host)||'the host';
+    if(!p){return v&&v.partial?'Reading the rest':'Starting';}
+    switch(p.step){
+      case 'connect':return 'Connecting to '+h;
+      case 'cluster':return 'Finding the cluster\'s nodes';
+      case 'nodes':return p.total?'Reading hosts: '+formatCount(p.done)+' of '+formatCount(p.total)+' done':'Reading hosts';
+      case 'signin':return 'Signing in to '+h;
+      case 'counters':return 'Reading the list of vSphere counters (once per server)';
+      case 'inventory':return 'Reading hosts, VMs and datastores';
+      case 'rates':return 'Reading network, disk and CPU ready figures';
+    }
+    return 'Reading';
+  }
+  function hvuStepPercent(v){
+    var p=v&&v.progress;if(!p){return v&&v.partial?85:3;}
+    switch(p.step){
+      case 'connect':return 8;case 'cluster':return 20;
+      case 'nodes':return p.total?20+Math.round(75*Math.min(p.done,p.total)/p.total):25;
+      case 'signin':return 10;case 'counters':return 30;case 'inventory':return 50;case 'rates':return 80;
+    }
+    return 5;
+  }
+  // hvuProgressEl is the first reading's bar, step and time so far, shown in
+  // the status line (which keeps its height, so nothing moves).
+  function hvuProgressEl(v){
+    var w=el('span','hvu-progress'),pct=hvuStepPercent(v),bar=el('span','vm-bar-meter'),fill=el('span','');fill.style.width=pct+'%';bar.appendChild(fill);
+    bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label','First reading');
+    w.setAttribute('data-hvu-progress',(v.progress&&v.progress.step)||'');
+    w.appendChild(bar);w.appendChild(el('span','',hvuStepText(v)+'…'));
+    if(v.startedAt){w.appendChild(vmElapsedSpan(v.startedAt));}
+    return w;
   }
   function hvuStatusText(v){
     if(!v){return 'Starting to read utilization…';}
     var bits=[];
     if(v.status==='failed'){return 'Could not read utilization: '+(v.error||'no answer')+'. Trying again in 30 seconds.';}
-    if(v.status==='starting'||!v.at){bits.push('Connecting to '+(v.host||'the host')+'…');}
-    else{bits.push(v.warming?'Live, first reading in progress':'Live');bits.push('every '+(v.interval||10)+' s');var c=hvuClock(v.at);if(c){bits.push('updated '+c);}}
+    if(v.status==='starting'||!v.at){bits.push('First reading of '+(v.host||'the host'));}
+    else{bits.push(v.partial?'First reading in progress':v.warming?'Live, first reading in progress':'Live');bits.push('every '+(v.interval||10)+' s');var c=hvuClock(v.at);if(c){bits.push('updated '+c);}}
     bits.push(hvuVC()?'read as '+(v.account||'the Discovery sign-in')+' through vSphere':'read as '+(v.account||'your current sign-in'));bits.push('read only');
     return bits.join(' · ');
   }
@@ -7684,6 +7722,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(!hvu.panel){return;}
     var v=hvu.view&&hvu.viewHost===hvuServerKey()?hvu.view:null;
     hvu.status.textContent=hvuStatusText(v);hvu.status.classList.toggle('error',!!(v&&v.status==='failed'));
+    if(v&&v.status!=='failed'&&(v.startedAt||!v.at)){hvu.status.insertBefore(hvuProgressEl(v),hvu.status.firstChild);}
     hvu.account.hidden=hvuVC();if(hvu.sign&&!hvuVC()){hvu.sign.refresh();}
     var box=hvu.data,scroll=null;box.textContent='';
     if(!v||!v.at){box.appendChild(hvuSkeleton());return;}
@@ -7743,8 +7782,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(h.error){hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');hvuCell(tr,'');tb.appendChild(tr);return;}
       hvuCell(tr,hvuMeter(h.cpuPercent,hvuPct(h.cpuPercent)+'%'+(vc&&h.cpuTotalMhz?' · '+hvuGHz(h.cpuUsedMhz):''),hist[k+'cpu'],100));
       hvuCell(tr,hvuMeter(vmPercent(memU,h.memoryTotal),formatBytesShort(memU)+' of '+formatBytesShort(h.memoryTotal)));
-      hvuCell(tr,hvuTwo('↓ '+hvuBits(h.netRxBps)+' in','↑ '+hvuBits(h.netTxBps)+' out'),'hvu-num');
-      hvuCell(tr,hvuTwo(hvuRate(h.diskReadBps)+' read',hvuRate(h.diskWriteBps)+' written'),'hvu-num');
+      var noRates=vc&&!h.ratesRead&&!!(hvu.view&&hvu.view.partial);
+      hvuCell(tr,noRates?'Reading…':hvuTwo('↓ '+hvuBits(h.netRxBps)+' in','↑ '+hvuBits(h.netTxBps)+' out'),'hvu-num');
+      hvuCell(tr,noRates?'Reading…':hvuTwo(hvuRate(h.diskReadBps)+' read',hvuRate(h.diskWriteBps)+' written'),'hvu-num');
       hvuCell(tr,hvuTwo(formatCount(h.vmsRunning||0)+' running',formatCount(h.vmsTotal||0)+' in all'),'hvu-num');tb.appendChild(tr);});
   }
   function hvuVolumesTable(box,vols,hist){

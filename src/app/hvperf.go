@@ -18,9 +18,11 @@ import (
 // host that nobody is looking at.
 
 const (
-	hvPerfInterval   = 10 * time.Second
-	hvPerfHistory    = 90 // 15 minutes at 10 seconds
-	hvPerfIdleStop   = 2 * time.Minute
+	hvPerfInterval = 10 * time.Second
+	hvPerfHistory  = 90 // 15 minutes at 10 seconds
+	// hvPerfIdleStop keeps the watch going a while after the page left, so
+	// coming back to the tab shows figures at once.
+	hvPerfIdleStop   = 5 * time.Minute
 	hvPerfRetryAfter = 30 * time.Second
 	hvPerfLinePrefix = "SIMM-PERF "
 	hvPerfMaxVMs     = 2000
@@ -118,6 +120,23 @@ type hvPerfSample struct {
 	// Datastores are a vSphere sample's datastores, each listed once
 	// (vcperf.go); a Hyper-V sample lists volumes per host instead.
 	Datastores []hvPerfVolume `json:"datastores,omitempty"`
+	// Partial is a first reading still being taken: the hosts read so
+	// far (Hyper-V) or the quick statistics before the real-time counters
+	// (vSphere). It is shown but kept out of the history.
+	Partial bool `json:"partial,omitempty"`
+	// ProgressOnly lines carry only Progress: what the first reading is
+	// doing now.
+	ProgressOnly bool            `json:"progressOnly,omitempty"`
+	Progress     *hvPerfProgress `json:"progress,omitempty"`
+}
+
+// hvPerfProgress is the step the first reading is on, for the page's
+// progress bar: connect, cluster, nodes (Done of Total), signin, counters,
+// inventory or rates.
+type hvPerfProgress struct {
+	Step  string `json:"step"`
+	Done  int    `json:"done"`
+	Total int    `json:"total"`
 }
 
 // parseHVPerfLine reads one "SIMM-PERF <json>" line; ok is false for any
@@ -319,6 +338,12 @@ type hvPerfView struct {
 	Times     []int64              `json:"times"`
 	History   map[string][]float64 `json:"history"`
 	Warnings  []string             `json:"warnings"`
+	// Partial says the figures shown are a first reading still being
+	// taken; Progress and StartedAt say how far it is, until the first
+	// whole reading arrives.
+	Partial   bool            `json:"partial"`
+	Progress  *hvPerfProgress `json:"progress,omitempty"`
+	StartedAt *time.Time      `json:"startedAt,omitempty"`
 }
 
 // hvPerfWatch is the one live watch of the application.
@@ -334,6 +359,9 @@ type hvPerfWatch struct {
 	failedAt   time.Time
 	lastPoll   time.Time
 	latest     *hvPerfSample
+	progress   *hvPerfProgress
+	startedAt  time.Time
+	whole      bool
 	volumes    []hvPerfVolume
 	times      []time.Time
 	history    map[string][]float64
@@ -422,6 +450,7 @@ func (w *hvPerfWatch) resetLocked(host string) {
 	w.host = host
 	w.status, w.err, w.failedAt = "", "", time.Time{}
 	w.latest, w.volumes, w.times = nil, nil, nil
+	w.progress, w.whole = nil, false
 	w.history = map[string][]float64{}
 	w.account = hvPerfAccount{}
 }
@@ -450,6 +479,7 @@ func (w *hvPerfWatch) startLocked() {
 		w.status = "live"
 	}
 	w.err = ""
+	w.progress, w.startedAt = nil, w.now()
 	go func() {
 		err := w.run(ctx, host, account, func(line string) { w.consume(generation, line) })
 		account.Password = ""
@@ -489,6 +519,13 @@ func (w *hvPerfWatch) consume(generation int, line string) {
 	if err != nil {
 		return
 	}
+	if sample.ProgressOnly {
+		if sample.Progress != nil {
+			progress := *sample.Progress
+			w.progress = &progress
+		}
+		return
+	}
 	if sample.Fatal != "" {
 		w.status, w.err, w.failedAt = "failed", sample.Fatal, w.now()
 		return
@@ -503,8 +540,19 @@ func (w *hvPerfWatch) consume(generation int, line string) {
 		}
 		w.volumes = append(volumes, sample.Datastores...)
 	}
+	if sample.Partial {
+		// A first reading still being taken: show it, keep the progress,
+		// and add nothing to the history. A whole reading already shown
+		// is never replaced by a partial one.
+		if !w.whole {
+			w.latest = &sample
+		}
+		return
+	}
 	totals, vms, _ := hvPerfSummarize(sample, w.volumes)
 	w.latest = &sample
+	w.whole = true
+	w.progress = nil
 	w.status = "live"
 	w.err = ""
 	// The first sample's rate counters are often zero: keep it out of
@@ -616,6 +664,15 @@ func (w *hvPerfWatch) viewLocked() hvPerfView {
 			}
 		}
 		view.Warnings = append(view.Warnings, sample.Warnings...)
+		view.Partial = sample.Partial
+	}
+	if !w.whole && w.status != "failed" && w.status != "stopped" && !w.startedAt.IsZero() {
+		started := w.startedAt
+		view.StartedAt = &started
+		if w.progress != nil {
+			progress := *w.progress
+			view.Progress = &progress
+		}
 	}
 	for _, at := range w.times {
 		view.Times = append(view.Times, at.UnixMilli())

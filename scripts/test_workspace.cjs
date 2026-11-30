@@ -477,6 +477,23 @@ function dcFixture(){return Object.assign({plans:[dcPlanFixture('d1','HQ DC refr
 const discoveryTools=['server','environment'];
 // apartControls finds controls pulled apart on wide windows: a tick box or
 // radio stretched wider than itself, or one standing far from its own text.
+// A fixed element (one that floats over the page, such as a button pinned
+// to a corner) must never sit over a control: every visible control is
+// probed at its centre and four inset corners, and a point that reaches an
+// element inside a fixed box the control is not part of is a failure.
+// Open dialogs are their own layer and are left out.
+function coveredControls(page){return page.evaluate(()=>{
+ const bad=[],W=innerWidth,H=innerHeight;
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().slice(0,30)+'"':'');
+ const floating=e=>{for(let p=e;p&&p!==document.documentElement;p=p.parentElement){if(p.tagName==='DIALOG'){return null;}if(getComputedStyle(p).position==='fixed'){return p;}}return null;};
+ for(const c of document.querySelectorAll('button,input,select,textarea,a[href],[role=tab],summary')){
+  if(c.closest('dialog')||!c.getClientRects().length){continue;}const cs=getComputedStyle(c);if(cs.visibility==='hidden'||cs.opacity==='0'){continue;}
+  const r=c.getBoundingClientRect();if(r.width<4||r.height<4){continue;}
+  const pts=[[r.left+r.width/2,r.top+r.height/2],[r.left+2,r.top+2],[r.right-2,r.top+2],[r.left+2,r.bottom-2],[r.right-2,r.bottom-2]];
+  for(const [x,y] of pts){if(x<0||y<0||x>=W||y>=H){continue;}const hit=document.elementFromPoint(x,y);if(!hit||c.contains(hit)||hit.contains(c)){continue;}const f=floating(hit);if(f&&!f.contains(c)){bad.push(name(f)+' covers '+name(c));break;}}
+ }
+ return [...new Set(bad)];
+});}
 function apartControls(page){return page.evaluate(()=>{
  const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
  const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.getAttribute('data-cfm-tick')!==null?'[tick '+e.getAttribute('data-cfm-tick')+']':'')+(e.parentElement&&typeof e.parentElement.className==='string'&&e.parentElement.className?' in .'+e.parentElement.className.trim().split(/\s+/)[0]:'');
@@ -746,13 +763,16 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const sizes=[{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}];
   const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
   const all=['server','environment',...migration];
+  // A hidden console window leaves its Consoles button showing; it must cover nothing.
+  await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
+  const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
-   for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
   // and the steps of a way that continues in its own tool.
-  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
+  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-sql01"]').check();await screens('What');
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await screens('Where');
@@ -1222,6 +1242,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Leaving the tab stops asking.
   await f.page.locator('#vmObjTab-vms').click();await f.page.waitForTimeout(300);const n=f.hvperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.hvperf.calls.length,n,'nothing is polled while no live figures are shown');
  }finally{await f.close();}});
+ await check('Utilization: the first reading shows its steps and progress, the nodes read so far, and is asked for every second',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture();Object.assign(inv,{server:'hvcl01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter'});
+  inv.hosts=inv.hosts.slice(0,2);inv.hosts[0].name='HV-A.example.com';inv.hosts[1].name='HV-B.example.com';
+  inv.vms.forEach((x,i)=>{x.host=inv.hosts[i%2].name;x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:'hvcl01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hvcl01.example.com',serverType:'Hyper-V host'}),inventorySerial:3});
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hvcl01.example.com');
+  const hostA={name:'HV-A',state:'up',error:'',logicalProcessors:48,cpuPercent:52,memoryTotal:256*2**30,memoryFree:100*2**30,vmsRunning:0,vmsTotal:0};
+  const base={host:'hvcl01.example.com',interval:10,cluster:'HVCL01',totals:{},hosts:[],vms:[],volumes:[],times:[],history:{},warnings:[]};
+  f.hvperf.view=Object.assign({},base,{status:'starting',startedAt:new Date(Date.now()-4000).toISOString(),progress:{step:'nodes',done:1,total:2}});
+  await f.page.locator('#vmObjTab-utilization').click();
+  await f.page.locator('#hvuStatus [data-hvu-progress="nodes"]').waitFor();
+  assert(/Reading hosts: 1 of 2 done/.test(await f.page.locator('#hvuStatus').textContent()));
+  assert.equal(await f.page.locator('#hvuStatus [role="progressbar"]').getAttribute('aria-valuenow'),'58');
+  assert(await f.page.locator('#hvuData .hvu-wait').count()===1,'the tiles wait with Reading…');
+  const statusH=await f.page.locator('#hvuStatus').evaluate(e=>e.getBoundingClientRect().height);
+  const n0=f.hvperf.calls.filter(c=>c.method==='GET').length;await f.page.waitForTimeout(2600);
+  assert(f.hvperf.calls.filter(c=>c.method==='GET').length-n0>=2,'the first reading is asked for every second');
+  // The nodes read so far show at once, with the progress still in the status line.
+  f.hvperf.view=Object.assign({},base,{status:'live',partial:true,at:'2026-11-30T07:00:02Z',startedAt:new Date(Date.now()-5000).toISOString(),progress:{step:'nodes',done:1,total:2},hosts:[hostA],totals:{cpuPercent:52,memoryUsed:156*2**30,memoryTotal:256*2**30,processors:48,hostsUp:1,hosts:1}});
+  await f.page.waitForFunction(()=>!document.querySelector('#hvuData .hvu-wait')&&document.querySelector('#hvuHosts'),null,{timeout:4000});
+  assert(/First reading in progress/.test(await f.page.locator('#hvuStatus').textContent()));assert(await f.page.locator('#hvuStatus [data-hvu-progress]').count()===1);
+  // The whole reading ends the progress; the status line keeps its height.
+  f.hvperf.view=Object.assign({},base,{status:'live',warming:false,at:'2026-11-30T07:00:04Z',hosts:[hostA,Object.assign({},hostA,{name:'HV-B',cpuPercent:20})],totals:{cpuPercent:36,memoryUsed:300*2**30,memoryTotal:512*2**30,processors:96,hostsUp:2,hosts:2},times:[1],history:{'total:cpu':[36]}});
+  await f.page.waitForFunction(()=>!document.querySelector('#hvuStatus [data-hvu-progress]')&&/^Live/.test(document.querySelector('#hvuStatus').textContent),null,{timeout:4000});
+  assert.equal(await f.page.locator('#hvuStatus').evaluate(e=>e.getBoundingClientRect().height),statusH,'the status line does not change height');
+  const n1=f.hvperf.calls.filter(c=>c.method==='GET').length;await f.page.waitForTimeout(2600);
+  assert(f.hvperf.calls.filter(c=>c.method==='GET').length-n1<=1,'once live it goes back to every 5 seconds');
+ }finally{await f.close();}});
  await check('Hyper-V Summary: hardware, configuration, live usage bars, related objects and issues for the host, cluster and VMs, still between readings',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   const inv=vmwareInventoryFixture();Object.assign(inv,{server:'HV-A.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',warnings:['This host is a member of failover cluster HVCL01. Only its own VMs were read; read each cluster node to see every VM.']});
@@ -1519,7 +1569,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#cnInfoButton').click();assert((await f.page.locator('#cnSide').textContent()).includes('Nothing is installed in the VM'));
   await f.page.locator('#cnNative button',{hasText:'VMware Remote Console'}).click();await f.page.waitForFunction(()=>/Opened in its own window/.test(document.querySelector('#cnStatus').textContent));
   await f.page.setViewportSize({width:1008,height:690});assert(await f.page.locator('#cnCad').isVisible());assert(await f.page.locator('#cnInfoButton').isVisible(),'the toolbar fits at 1024x768');
+  const barHeight=()=>f.page.locator('.status-bar').evaluate(e=>e.getBoundingClientRect().height);const barBefore=await barHeight();
   await f.page.locator('#cnHide').click();assert(await f.page.locator('#cnReopen').isVisible());assert.equal(await f.page.locator('#cnReopen').textContent(),'Consoles (1)');
+  assert(await f.page.locator('.status-bar #cnReopen').isVisible(),'the Consoles button sits in the status bar');assert(Math.abs(await barHeight()-barBefore)<0.5,'showing the Consoles button does not change the status bar height');assert(await f.page.locator('#shortcutsButton').isVisible(),'Keyboard shortcuts stays visible beside it');assert.deepEqual(await coveredControls(f.page),[],'the Consoles button covers nothing');
   await f.page.locator('#cnReopen').click();await f.page.locator('#cnTabs .cn-tab button[aria-label^="Close"]').click();
   await f.page.waitForFunction(()=>!document.querySelector('#consoleDialog').open);assert.equal(f.consoleCalls.filter(c=>c.action==='close').length,1);
   assert(f.consoleCalls.every(c=>c.token==='workspace-test'));assert.deepEqual(f.dialogs,[]);assert.deepEqual(f.errors,[]);
@@ -2188,7 +2240,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await ticked('SLOT 1 Port 1'),'a new read keeps the port the operator ticked');assert.equal(await lm.locator('input').inputValue(),'10.0.30.40 / 255.255.255.0','and the address they typed, with its full subnet mask');
   await f.page.locator('#hbNextName').fill('HV3.example.com');await f.page.locator('#hbNextReady').waitFor();assert(!await f.page.locator('#hbNextReady').isDisabled());
   const reads=vmwareCalls(f,'hvbuild/read').length;await f.page.locator('#hbNextReady').click();
-  await f.page.waitForTimeout(400);
+  // Saving and then reading are two requests in a row: wait for the read, not a fixed time.
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/read').length<=reads;i++){await f.page.waitForTimeout(100);}
   const after=vmwareCalls(f,'hvbuild/save').at(-1).body.plan.nodes[1];assert.equal(after.name,'HV3.example.com');assert(!after.later,'the converted host is ready');assert(after.suggested.includes('!later'));
   assert.equal(vmwareCalls(f,'hvbuild/read').length,reads+1,'and it is read');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);

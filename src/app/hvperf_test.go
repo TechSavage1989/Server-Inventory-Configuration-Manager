@@ -221,3 +221,41 @@ func TestHyperVUtilizationNamesTheComputerAHostReadByAddressAnswersTo(t *testing
 		t.Fatalf("host %q entry host %q", view.Host, view.EntryHost)
 	}
 }
+
+func TestHyperVUtilizationShowsProgressAndAFirstPartialReading(t *testing.T) {
+	fake := &hvPerfFakeRun{}
+	watch := newHVPerfWatch(fake.run)
+	clock := time.Date(2026, 11, 30, 7, 0, 0, 0, time.UTC)
+	watch.now = func() time.Time { return clock }
+	view := watch.Poll("MCHC-HVCL01")
+	if view.StartedAt == nil || view.Progress != nil || view.At != nil {
+		t.Fatalf("first view %+v", view)
+	}
+	hvPerfWaitFor(t, "the watch to start", func() bool { fake.mu.Lock(); defer fake.mu.Unlock(); return fake.emit != nil })
+	fake.send(`SIMM-PERF {"progressOnly":true,"progress":{"step":"nodes","done":1,"total":3}}`)
+	view = watch.Poll("MCHC-HVCL01")
+	if view.Progress == nil || view.Progress.Step != "nodes" || view.Progress.Done != 1 || view.Progress.Total != 3 || view.At != nil {
+		t.Fatalf("progress view %+v", view)
+	}
+	partial := hvPerfTestSample(0)
+	partial.Partial = true
+	partial.Hosts = partial.Hosts[:1]
+	fake.send(hvPerfTestLine(t, partial))
+	view = watch.Poll("MCHC-HVCL01")
+	if !view.Partial || view.At == nil || len(view.Hosts) != 1 || view.Progress == nil || len(view.Times) != 0 {
+		t.Fatalf("partial view %+v", view)
+	}
+	fake.send(hvPerfTestLine(t, hvPerfTestSample(0)))
+	view = watch.Poll("MCHC-HVCL01")
+	if view.Partial || len(view.Hosts) != 3 || view.Progress != nil || view.StartedAt != nil || len(view.Times) != 0 {
+		t.Fatalf("whole view %+v", view)
+	}
+	// A partial reading never replaces a whole one already shown.
+	fake.send(hvPerfTestLine(t, partial))
+	fake.send(hvPerfTestLine(t, hvPerfTestSample(1)))
+	view = watch.Poll("MCHC-HVCL01")
+	if view.Partial || len(view.Hosts) != 3 || len(view.Times) != 1 {
+		t.Fatalf("after a stray partial %+v", view)
+	}
+	watch.Stop()
+}
