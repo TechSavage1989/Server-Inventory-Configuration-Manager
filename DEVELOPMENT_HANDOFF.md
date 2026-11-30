@@ -1,6 +1,7 @@
 ## Switch and storage array connectors (checks 5 and 11) — 2026-11-29
 
 Owner's verification spec, capabilities 4 and 5. AGENTS.md rule 97: Build Hyper-V hosts' **Switches and storage array** panel reads switches over SSH (ProCurve, AOS-CX, IOS/IOS-XE, OS10, Junos; read commands only, exact fix commands shown) and Dell PowerVault ME4/ME5 over HTTPS; check 5 (switch ports per adapter) and check 11 (SAN host, group and mappings) plug into the check engine of rule 96. Array changes run only after a preview and approval, in the array's order (host, nickname, LUNs, group). Passwords in Windows Credential Manager. Tests: `netconn_switch_test.go`, `netconn_ssh_test.go`, `san_test.go`, `credman_windows_test.go`, workspace check "switches and the storage array". Not field-validated on real switches or arrays.
+
 ## 3.3.17 published and verified — 2026-11-30
 
 Release v3.3.17, tag target `7f72d0d` (#371, after batch #370, merge commit `e1b6059`; source #368). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46325445308): build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native and publish all passed. Published 23:59 UTC 2026-11-29; the published upgrade from v3.3.16 passed at 00:14 UTC. EXE SHA-256 `1d93de08f0e889963e0dcd80ac27090bd68398f12bee7d1e67c90f9b953706a7` (the next release's upgrade baseline). Not field-validated: the automatic Hyper-V reconnect against a real cluster after a restart and task waits on a starved vCenter.
