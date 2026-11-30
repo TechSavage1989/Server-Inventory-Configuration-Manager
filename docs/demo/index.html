@@ -722,6 +722,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .rp-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:calc(12*var(--sp))}.rp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s3)}.rp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.rp-subhead{margin-top:calc(12*var(--sp));font-weight:700;color:#23334b}.tt-end-name{width:12em;max-width:100%;margin:0 calc(6*var(--sp)) 0 0}
 .fv-end-name{width:12em;max-width:100%;margin:calc(4*var(--sp)) calc(8*var(--sp)) 0 0}#vmFailover{margin-top:calc(12*var(--sp))}
 .rp-log{max-height:180px;overflow:auto;margin:calc(8*var(--sp)) 0 0;padding:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc;font:11px/1.45 Consolas,monospace;color:#23334b;white-space:pre-wrap;overflow-wrap:anywhere}
+.rp-setup-command{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2,8px) 0;padding:var(--s3,10px);background:#f4f7fb;border-radius:6px}
 .rp-manual{margin-top:calc(12*var(--sp));border-top:1px solid #e3e8f0;padding-top:calc(8*var(--sp))}.rp-manual summary{cursor:pointer;font-weight:650;color:#23334b}
 .rp-alerts{margin:calc(8*var(--sp)) 0 0;padding-left:calc(18*var(--sp));max-height:260px;overflow:auto}.rp-alerts li{margin:calc(5*var(--sp)) 0;overflow-wrap:anywhere}.rp-alerts li.danger{color:#9b2c22}.rp-alerts li.warning{color:#74551f}.rp-alerts li.rp-quiet{list-style:none;margin-left:calc(-18*var(--sp));color:#596b80}
 .rp-agent{margin-top:calc(10*var(--sp))}.rp-agent-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp))}.rp-agent-title{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.rp-agent-title strong{font-size:max(10.5px,calc(13*var(--fz)));color:#1b2942}.rp-agent-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp))}
@@ -2140,13 +2141,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="as-actions" id="asActions" aria-label="Actions on the selected servers"></div>
           <div class="as-why" id="asWhy"></div>
           <section class="migrate-card as-form hidden" id="asFormInstall" aria-labelledby="asInstTitle">
-            <h4 id="asInstTitle">Install the agent on the selected servers</h4>
-            <p class="migrate-help">Runs on this computer and installs the replication agent on each server: Windows through its administrative share (a signed service, no PowerShell on the server), Linux over SSH. Edit the list if a VM's name in the guest differs. Linux servers whose SSH key is new are shown in Replicate servers to check and trust.</p>
+            <h4 id="asInstTitle">Set up agents on the selected servers</h4>
+            <p class="migrate-help">Install the agent locally on each source server, then pair it with this console. Existing jobs keep running. Edit a server name below if its guest name differs.</p>
             <label class="vm-field">Servers (one per line)<textarea id="asInstHosts" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
-            <div class="as-three"><label class="vm-field">The servers run<select id="asInstPlatform"><option value="windows">Windows</option><option value="linux">Linux (SSH port 22)</option></select></label><label class="vm-field" id="asInstUserField">Account<input id="asInstUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field" id="asInstPasswordField">Password<input id="asInstPassword" type="password" autocomplete="off"></label></div>
-            <div id="asInstSignIn"></div>
-            <label class="vm-field as-narrow">Agent port<input id="asInstPort" type="text" inputmode="numeric" maxlength="5" value="44390"></label>
-            <div class="migrate-row"><button class="primary-button" id="asInstRun" type="button">Install agents</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
+            <div class="migrate-row" style="gap:var(--s2,8px)"><button class="primary-button" id="asInstRun" type="button">Open local setup and pairing</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
           </section>
           <section class="migrate-card as-form hidden" id="asFormJobs" aria-labelledby="asJobsTitle">
             <h4 id="asJobsTitle">Create replication jobs for the selected servers</h4>
@@ -2222,33 +2220,32 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     </section>
     <section class="tool-pane" id="tabReplication" aria-label="Replicate servers">
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title">Replicate whole servers</div><div class="card-subtitle">Install the replication agent on the servers you are moving, physical or virtual, then keep every disk copied to the new machine until you cut over. Each round sends only what changed, so the copy stays a few minutes behind. Jobs keep running on the servers when this window is closed.</div></div></div>
+        <div class="card-header"><div><div class="card-title">Replicate whole servers</div><div class="card-subtitle">Set up the replication agent locally on each source server, physical or virtual, pair it here, then keep every disk copied to the new machine until you cut over. Each round sends only what changed, so the copy stays a few minutes behind. Jobs keep running on the servers when this window is closed.</div></div></div>
         <div class="card-body rp-body">
           <div class="rp-summary" id="rpSummary" aria-label="Replication summary"></div>
           <div class="restore-alert danger hidden" id="rpError"></div>
           <div class="hidden rp-empty-top" id="rpEmptyTop"></div>
           <div class="rp-grid">
             <section class="migrate-card" aria-labelledby="rpPushTitle">
-              <h4 id="rpPushTitle">Install the agent on the servers you are copying</h4>
+              <h4 id="rpPushTitle">Pair the agents on the servers you are copying</h4>
               <p class="migrate-help rp-where"><strong>Only the source servers get the agent.</strong> The new machines run a receiver instead: Receive on a Hyper-V host or other Windows computer, or receiver media on a new HyperCore, Nutanix, Proxmox or physical machine. <button class="link-button" id="rpReceiverLink" type="button">Set up a receiver</button></p>
-              <label class="vm-field">The servers run<select id="rpPlatform"><option value="windows">Windows (installed through the administrative share)</option><option value="linux">Linux (installed over SSH)</option></select></label>
-              <p class="migrate-help" id="rpPushHelp">Runs on this computer and installs the agent as a Windows service on each server through its administrative share. You need administrator rights there and File and Printer Sharing allowed. To install it by hand instead, run <span class="vm-mono">SIMM-Agent.exe --agent-install</span> as administrator on the server and add it below.</p>
-              <p class="migrate-help hidden" id="rpPushHelpLinux">Runs on this computer and installs the agent as a systemd service on each server over SSH, using <span class="vm-mono">simm-agent-linux-amd64</span> from the folder this program is in (download it from the same release). Use root or an account that may use sudo. The first time, the server's SSH key is shown so you can check and trust it. Logical volumes on LVM are copied from LVM snapshots; other mounted partitions are copied as they are. To install by hand, run <span class="vm-mono">sudo ./simm-agent-linux-amd64 --agent-install</span> on the server and add it below.</p>
-              <label class="vm-field">Servers (names or addresses, one per line or separated by commas)<textarea id="rpHosts" rows="3" spellcheck="false" autocomplete="off" placeholder="app01.example.com&#10;sql01.example.com"></textarea></label>
-              <div id="rpSignIn"></div>
-              <div class="rp-two" id="rpAccountRow"><label class="vm-field">Account<input id="rpUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field">Password<input id="rpPassword" type="password" autocomplete="off"></label></div>
-              <div class="rp-two"><label class="vm-field">Agent port<input id="rpPort" type="text" inputmode="numeric" maxlength="5" value="44390"></label><label class="vm-field hidden" id="rpSshPortField">SSH port<input id="rpSshPort" type="text" inputmode="numeric" maxlength="5" value="22"></label></div>
-              <div class="migrate-row"><button class="primary-button" id="rpPush" type="button">Install agents</button><button class="secondary-button hidden" id="rpPushStop" type="button">Stop after this server</button></div>
-              <div class="migrate-inline-status" id="rpPushStatus" role="status" aria-live="polite"></div>
-              <ul class="vm-findings hidden" id="rpPushResults"></ul>
-              <pre class="rp-log hidden" id="rpPushLog"></pre>
-              <details class="rp-manual" id="rpManual"><summary>Add an agent installed by hand</summary>
+              <details class="rp-manual" id="rpSetup"><summary>Set up an agent locally</summary>
+                <div class="migrate-cards" style="gap:var(--s2,8px);padding:var(--s3,10px)">
+                  <details class="migrate-card" id="rpWindowsSetup"><summary>Windows source server</summary><p>On the source server, open a terminal as administrator in the folder containing the signed application and run:</p><pre class="selectable rp-setup-command" id="rpWindowsCommand">.\Server-Inventory-Configuration-Manager.exe --agent-install</pre><button class="secondary-button" type="button" data-rp-copy-setup="rpWindowsCommand">Copy Windows command</button><p>Keep the agent key and certificate thumbprint it prints. Add that server below. Installation creates the service on that server only.</p></details>
+                  <details class="migrate-card" id="rpLinuxSetup"><summary>Linux source server</summary><p>On the source server, use the Linux agent from this same release and run:</p><pre class="selectable rp-setup-command" id="rpLinuxCommand">chmod u+x ./simm-agent-linux-amd64
+sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-button" type="button" data-rp-copy-setup="rpLinuxCommand">Copy Linux commands</button><p>Keep the agent key and certificate thumbprint it prints. Add that server below. LVM volumes use snapshots; other mounted partitions need the job's explicit live-read choice.</p></details>
+                </div>
+                <div class="migrate-inline-status" id="rpSetupStatus" role="status" aria-live="polite"></div>
+              </details>
+              <details class="rp-manual" id="rpManual" open><summary>Add an existing agent</summary>
                 <label class="vm-field">Server (name or address, with :port if not 44390)<input id="rpAddAddress" type="text" spellcheck="false" autocomplete="off"></label>
                 <label class="vm-field">Certificate thumbprint<input id="rpAddThumbprint" type="text" spellcheck="false" autocomplete="off"></label>
                 <label class="vm-field">Agent key<input id="rpAddKey" type="password" spellcheck="false" autocomplete="off"></label>
                 <div class="migrate-row"><button class="secondary-button" id="rpAdd" type="button">Add agent</button></div>
                 <div class="migrate-inline-status" id="rpAddStatus" role="status" aria-live="polite"></div>
               </details>
+              <details class="rp-manual" id="rpUninstallAccount"><summary>Account for uninstalling an existing agent</summary><p>Leave the account blank to use your current Windows sign-in. Linux agents require their SSH account. These fields only apply to Uninstall agent on an existing server.</p><div class="rp-two" id="rpAccountRow"><label class="vm-field">Account<input id="rpUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field">Password<input id="rpPassword" type="password" autocomplete="off"></label></div></details>
+              <div class="migrate-inline-status" id="rpPushStatus" role="status" aria-live="polite"></div>
             </section>
             <section class="migrate-card" aria-labelledby="rpAlertsTitle">
               <h4 id="rpAlertsTitle">Alerts</h4>
@@ -4768,7 +4765,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         S(tgt==='physical'?'Boot the new server from the media':'Create the new VM and boot it from the media',tgt==='physical'?'console':'platform',(tgt==='physical'?'Boot the new server from the ISO.':'On '+T+', create a VM with the same CPUs, memory and firmware and blank disks at least as large as the server\'s, attach the ISO and start it.')+' The receiver takes every blank disk and shows its address, thumbprint and pairing code.',null,null,{manual:true});
       }
       S('Add the agent to your endpoint protection exclusions','source','Before the first round, add the replication agent\'s exclusions to the endpoint protection (EDR or antivirus) on the server being moved, as listed in EDR-EXCLUSIONS.md in the project\'s docs folder. The agent reads every disk through shadow copies and runs as a service, which some products stop without them.',null,null,{manual:true});
-      S('Install the agent on the server being moved','admin','In Replicate servers, Install the agent on the servers you are copying: Windows through its administrative share, Linux over SSH. Only the source gets the agent; the new machine runs the receiver.',gdAgentCheck,'replicate');
+      S('Install the agent on the server being moved','admin','Open Set up an agent locally in Replicate servers for the Windows or Linux commands. Run setup on the source server itself, then use Add an existing agent here with its printed key and certificate thumbprint. Only the source gets the agent; the new machine runs the receiver. Remote installation is disabled.',gdAgentCheck,'replicate');
       S('Create the replication job','admin','Choose New job on the server, type the receiver\'s address, thumbprint and pairing code and Check receiver. Replicate every disk, including the one it starts from, set the schedule, the RPO alert and the services to stop at cutover.',gdJobCheck,'replicate');
       S('Wait for the initial copy to complete','admin','The first round copies every disk in full. Replicate servers shows its progress in the job row, then "Initial copy complete, ready to cut over" with the time, and a notice when it finishes. Changes keep replicating after that.',gdSeededCheck,'replicate');
       S('Test failover',tgt==='hyperv'?'hvhost':'admin',tgt==='hyperv'?'On the Hyper-V host: Start VMs from copies. The finished disks are ticked, the VM is named NAME-TEST and sized from the source; choose Create the VM. It runs on differencing disks with no network, so the copies stay untouched. Follow the checklist that appears (Windows shows not activated while isolated: expected, do not activate it), then End test; replication catches up by itself.':'In the job\'s details, Test failover on the target platform: the receiver VM is cloned, the clone is isolated from the network and started, and deleted when the test ends.'+(tgt==='physical'?' (Not available for a physical server: test after cutover.)':''),null,tgt==='hyperv'?'failover':'replicate',{manual:true});
@@ -10569,7 +10566,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('vmCompareBody').addEventListener('click',function(e){var tr=e.target.closest('tr[data-compare]');if(!tr){return;}var key=tr.getAttribute('data-compare');vmCompareOpen[key]=!vmCompareOpen[key];renderVmCompare();});
   byId('vmCompareBody').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute('data-compare')){e.preventDefault();var key=e.target.getAttribute('data-compare');vmCompareOpen[key]=!vmCompareOpen[key];renderVmCompare();var row=document.querySelector('[data-compare="'+key+'"]');if(row){row.focus();}}});
   // Replication tab: the central console for replication agents and jobs.
-  var rpTrusted={},rpPending={},rpState=null,rpBusy=false,rpEditing=null,rpDetail=null,rpDisks=null,rpReceiver=null,rpLastPoll=0,rpPushSerial=-1,rpArm={},rpLogShown=false,rpCancelRunning=false;
+  var rpState=null,rpBusy=false,rpEditing=null,rpDetail=null,rpDisks=null,rpReceiver=null,rpLastPoll=0,rpArm={},rpLogShown=false,rpCancelRunning=false;
   var rpStateLabels={'new':'Waiting for the first round',idle:'Up to date',syncing:'Sending changes',paused:'Paused',error:'Failing, will retry',held:'Paused for a test failover','cutting-over':'Cutting over','cut-over':'Cut over'};
   function rpAgents(){return vmArr(rpState&&rpState.agents);}
   function rpAgent(id){var found=null;rpAgents().forEach(function(a){if(a.id===id){found=a;}});return found;}
@@ -10889,26 +10886,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     byId('rpError').textContent=s.error?'The console\'s records could not be opened: '+s.error:'';byId('rpError').classList.toggle('hidden',!s.error);
     byId('replicationTabBadge').textContent=s.pushing?'Installing':(sum.alerts?vmPlural(sum.alerts,'alert'):(sum.jobs?'Replicating':'Ready'));if(latestState){renderToolBadges(latestState);markIdleBadges();}
     var top=byId('rpEmptyTop'),noServers=!rpAgents().length;top.classList.toggle('hidden',!noServers);
-    if(noServers&&!top.childNodes.length){top.appendChild(emptyState('No servers yet','Replicate servers keeps whole servers, physical or virtual, copied to their new home until you cut over. New migration installs the agent, starts the jobs and shows their status for you; or install the agents below and create each job yourself.',[{label:'Start in New migration',primary:true,id:'rpEmptyWizard',run:function(){nwStartWith('servers');}},{label:'Install agents here',run:function(){byId('rpHosts').focus();byId('rpHosts').scrollIntoView({block:'center'});}}]));}
-    renderRpPush(s);renderRpAlerts();renderRpAgents();
+    if(noServers&&!top.childNodes.length){top.appendChild(emptyState('No servers yet','Replicate servers keeps whole servers, physical or virtual, copied to their new home until you cut over. Set up an agent locally on each source server and pair it below. New migration then starts the jobs and shows their status for you.',[{label:'Start in New migration',primary:true,id:'rpEmptyWizard',run:function(){nwStartWith('servers');}},{label:'Set up an agent locally',run:function(){rpOpenSetup();}}]));}
+    renderRpAlerts();renderRpAgents();
     if(rpDetail){renderRpDetails();}
     syncRpButtons();
-  }
-  function renderRpPush(s){
-    byId('rpPushStop').classList.toggle('hidden',!s.pushing);
-    var log=byId('rpPushLog'),lines=vmArr(s.pushLog);log.textContent=lines.join('\n');log.classList.toggle('hidden',!lines.length);
-    if((s.serial||0)!==rpPushSerial){
-      var list=byId('rpPushResults');list.textContent='';
-      vmArr(s.pushResults).forEach(function(r){
-        var item=el('li',r.ok?'good':'warning',r.host+(r.ok?': installed and answering.':': '+r.error+(r.hostKey?'.':'')));
-        if(r.hostKey){rpPending[r.host]=r.hostKey;var trust=el('button','secondary-button rp-trust',r.changed?'Trust the new key and install':'Trust this key and install');trust.type='button';trust.setAttribute('data-rp-trust',r.host);item.appendChild(document.createTextNode(' '));item.appendChild(trust);}
-        list.appendChild(item);
-      });
-      list.classList.toggle('hidden',!list.childNodes.length);
-      if(rpPushSerial>=0&&!s.pushing){vmSetStatus('rpPushStatus','',false);}
-      rpPushSerial=s.serial||0;
-    }
-    if(s.pushing){vmSetStatus('rpPushStatus','Installing. Each server takes about a minute.',false);}
   }
   function renderRpAlerts(){
     var list=byId('rpAlerts'),items=[];list.textContent='';
@@ -10929,7 +10910,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var all=rpButton('Show all','data-rp-filter',rpFilter);bar.appendChild(all);box.appendChild(bar);
       if(!agents.length){box.appendChild(el('div','vm-empty','Nothing matches. Show all to see every server.'));return;}
     }
-    if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Install the agent on the servers you are moving, or add one installed by hand.'));return;}
+    if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Set up an agent locally on each source server, then add it above.'));return;}
     agents.forEach(function(a){
       var live=a.live||{},card=el('section','migrate-card rp-agent'),head=el('div','rp-agent-head');
       var title=el('div','rp-agent-title');title.appendChild(el('strong','',a.name||a.address));title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
@@ -11204,9 +11185,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('ttTests').addEventListener('input',syncTt);
   function syncRpButtons(){
     var s=rpState||{},admin=!!s.isAdministrator;
-    byId('rpPush').disabled=rpBusy||!!s.pushing||!trimText(byId('rpHosts').value);
-    ['rpHosts','rpUser','rpPassword','rpPort','rpPlatform','rpSshPort'].forEach(function(id){byId(id).disabled=!!s.pushing;});
-    Array.prototype.forEach.call(document.querySelectorAll('[data-rp-trust]'),function(b){b.disabled=rpBusy||!!s.pushing;});
+    ['rpUser','rpPassword'].forEach(function(id){byId(id).disabled=rpBusy;});
     byId('rpRunbook').disabled=rpBusy||!(s.summary&&s.summary.jobs);
     byId('rpAdd').disabled=rpBusy||!trimText(byId('rpAddAddress').value)||!trimText(byId('rpAddThumbprint').value)||!trimText(byId('rpAddKey').value);
     byId('rpJobSave').disabled=rpBusy||!rpDisks;byId('rpRecvCheck').disabled=rpBusy||!trimText(byId('rpRecvAddress').value)||!trimText(byId('rpRecvThumbprint').value)||!trimText(byId('rpRecvCode').value);
@@ -11266,36 +11245,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     }
   }
   byId('rpAgents').addEventListener('click',onRpAgentClick);byId('rpSummary').addEventListener('click',function(e){var b=e.target.closest('[data-rp-filter]');if(b){setRpFilter(b.getAttribute('data-rp-filter'));}});
-  function rpLinux(){return byId('rpPlatform').value==='linux';}
-  function syncRpPlatform(){
-    var linux=rpLinux();
-    byId('rpPushHelp').classList.toggle('hidden',linux);byId('rpPushHelpLinux').classList.toggle('hidden',!linux);byId('rpSshPortField').classList.toggle('hidden',!linux);
-    byId('rpUser').placeholder=linux?'root':'EXAMPLE\\admin';
-    byId('rpUser').parentNode.firstChild.nodeValue=linux?'Account (root or a sudo account)':'Account';
-    rpSignIn.refresh();
+  function rpOpenSetup(host){
+    showTool('replicate');byId('rpSetup').open=true;byId('rpManual').open=true;
+    if(host){byId('rpAddAddress').value=host;}
+    byId('rpSetup').scrollIntoView({block:'start'});syncRpButtons();
   }
-  var rpSignIn=signInChoice({key:'rpPush',keep:true,fields:[byId('rpAccountRow')],clear:function(){byId('rpUser').value='';byId('rpPassword').value='';},cant:function(){return rpLinux()?'Linux servers are reached over SSH, which needs a Linux account (root or a sudo account) and its password.':'';},locked:function(){return byId('rpHosts').disabled;},focus:function(){return byId('rpUser');},note:function(){return 'Your account needs administrator rights on each server (the administrative share and the service manager are opened as you).';}});
-  byId('rpSignIn').appendChild(rpSignIn.el);
-  byId('rpPlatform').addEventListener('change',syncRpPlatform);
-  function rpStartPush(hosts){
-    var port=trimText(byId('rpPort').value)||'44390',linux=rpLinux(),sshPort=trimText(byId('rpSshPort').value)||'22';
-    if(!/^[0-9]{4,5}$/.test(port)){vmSetStatus('rpPushStatus','Type the agent port as a number from 1024 to 65535.',true);return;}
-    if(linux&&(!trimText(byId('rpUser').value)||!byId('rpPassword').value)){vmSetStatus('rpPushStatus','Type the Linux account and its password.',true);return;}
-    if(linux&&!/^[0-9]{1,5}$/.test(sshPort)){vmSetStatus('rpPushStatus','Type the SSH port as a number.',true);return;}
-    if(!linux&&trimText(byId('rpUser').value)&&!byId('rpPassword').value){vmSetStatus('rpPushStatus','Type the account\'s password, or choose your current sign-in.',true);return;}
-    var body={hosts:hosts,user:trimText(byId('rpUser').value),password:byId('rpPassword').value,port:Number(port)};
-    if(linux){body.platform='linux';body.sshPort=Number(sshPort);body.hostKeys=rpTrusted;}
-    rpPost('/api/repl/push',body,'rpPushStatus',function(err){if(!err){byId('rpPassword').value='';if(rpState){rpState.pushing=true;}renderRp();}});
-  }
-  byId('rpPush').addEventListener('click',function(){rpStartPush(byId('rpHosts').value);});
-  byId('rpPushResults').addEventListener('click',function(e){
-    var b=e.target.closest('[data-rp-trust]');if(!b||b.disabled){return;}
-    var host=b.getAttribute('data-rp-trust');if(!rpPending[host]){return;}
-    if(!byId('rpPassword').value){vmSetStatus('rpPushStatus','Type the password again, then choose Trust.',true);byId('rpPassword').focus();return;}
-    rpTrusted[host]=rpPending[host];rpStartPush(host);
-  });
-  byId('rpPushStop').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'stop-push'},'rpPushStatus',null);});
-  byId('rpAdd').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'add',address:trimText(byId('rpAddAddress').value),thumbprint:vmThumbHex(byId('rpAddThumbprint').value),key:trimText(byId('rpAddKey').value)},'rpAddStatus',function(err,data){if(!err){byId('rpAddKey').value='';vmSetStatus('rpAddStatus','Added '+(data.name||'the agent')+'.',false);}});});
+  byId('rpSetup').addEventListener('click',function(e){var b=e.target.closest('[data-rp-copy-setup]');if(!b){return;}var v=byId(b.getAttribute('data-rp-copy-setup'));if(v){copyText(v.textContent,function(ok){vmSetStatus('rpSetupStatus',ok?'Copied. Run this on the source server.':'Select the command text and copy it.',!ok);});}});
+  byId('rpAdd').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'add',address:trimText(byId('rpAddAddress').value),thumbprint:vmThumbHex(byId('rpAddThumbprint').value),key:trimText(byId('rpAddKey').value)},'rpAddStatus',function(err,data){if(!err){byId('rpAddKey').value='';byId('rpSetup').open=false;vmSetStatus('rpAddStatus','Added '+(data.name||'the agent')+'.',false);}});});
   byId('rpJobSave').addEventListener('click',saveRpJob);
   byId('rpTargetLocal').addEventListener('change',function(){rpSetTarget('local');});byId('rpTargetRemote').addEventListener('change',function(){rpSetTarget('remote');});
   byId('rpLocalBrowse').addEventListener('click',function(){rpBrowseLocal(byId('rpLocalFolder'),'rpJobStatus');});
@@ -11309,7 +11265,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else if(had){byId('rpRecvNote').textContent='The receiver\'s details changed. Fill in its address, thumbprint and pairing code to check it again.';}
   });});
   cfmBox(byId('rpCutoverTyped'),{what:'I understand cutover stops the listed services on the server and, if the job is set to, shuts it down'});
-  ['rpHosts','rpAddAddress','rpAddThumbprint','rpAddKey','rpCutoverTyped','rpCutoverAt'].forEach(function(id){byId(id).addEventListener('input',syncRpButtons);});
+  ['rpAddAddress','rpAddThumbprint','rpAddKey','rpCutoverTyped','rpCutoverAt'].forEach(function(id){byId(id).addEventListener('input',syncRpButtons);});
   byId('rpSync').addEventListener('click',function(){rpJobAction('sync');});
   byId('fvRefresh').addEventListener('click',function(){vmSetStatus('fvStatus','',false);fvLoad(true);});
   byId('fvCopies').addEventListener('change',function(e){
@@ -11376,7 +11332,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // replicates, with one state each, and the same action on many at once.
   var asState=null,asLastPoll=0,asFilter='',asText='',asMethodFilter='',asChosen={},asForm='',asBusy=false,asMeters={},asPushWatch=false;
   var asTiles=[['all','Everything','','Show every server and VM'],['notconfigured','Not configured','','Show VMs of the inventory that nothing moves yet'],['agent','Agent, no job','','Show servers with the agent installed and no replication job'],['unreachable','Not answering','warning','Show servers whose agent does not answer'],['seeding','Initial copy','active','Show servers whose first full copy is running'],['atcutover','Copies at cutover','','Show VMs copied only at their cutover, while shut down (vSphere cannot read them while they run)'],['insync','In sync','good','Show servers with a whole, current copy: ready to test and cut over'],['syncing','Syncing','active','Show servers with a whole copy whose next sync is running now'],['behind','Behind','warning','Show servers whose newest copy is older than its limit'],['paused','Paused','','Show paused servers'],['testing','Testing','warning','Show servers with a test VM running'],['scheduled','Cutover scheduled','warning','Show servers with a cutover scheduled'],['cuttingover','Cutting over','active','Show servers being cut over'],['cutover','Cut over','good','Show servers that are cut over'],['failed','Failed','danger','Show servers and jobs whose last copy or run failed, with the error'],['running','Running','active','Show conversions, restores and file share moves running on this computer'],['finished','Finished','good','Show conversions, restores and file share moves that finished in the last 12 hours']];
-  var asActs=[['install','Install agents','Install the replication agent on the selected VMs that nothing moves yet'],['createjob','Create replication jobs','Create one job per selected server with the agent and no job, all to one receiver'],['sync','Sync now','Start a round for each selected server now'],['pause','Pause','Pause the selected jobs (a plan VM pauses its whole plan)'],['resume','Resume','Resume the selected jobs and plans'],['test','Test failover','Start an isolated test VM from each selected server\'s copy'],['endtest','End test','Remove the test VMs of the selected servers'],['wave','Set wave','Put the selected servers in a cutover wave'],['cutover','Cut over','Cut the selected servers over now or at a time, wave by wave'],['cancelcutover','Cancel scheduled cutover','Cancel the scheduled cutover of the selected servers']];
+  var asActs=[['install','Set up agents','Show local setup and pairing for the selected servers'],['createjob','Create replication jobs','Create one job per selected server with the agent and no job, all to one receiver'],['sync','Sync now','Start a round for each selected server now'],['pause','Pause','Pause the selected jobs (a plan VM pauses its whole plan)'],['resume','Resume','Resume the selected jobs and plans'],['test','Test failover','Start an isolated test VM from each selected server\'s copy'],['endtest','End test','Remove the test VMs of the selected servers'],['wave','Set wave','Put the selected servers in a cutover wave'],['cutover','Cut over','Cut the selected servers over now or at a time, wave by wave'],['cancelcutover','Cancel scheduled cutover','Cancel the scheduled cutover of the selected servers']];
   var asActName={};asActs.forEach(function(a){asActName[a[0]]=a[1];});
   var asForms={install:'asFormInstall',createjob:'asFormJobs',wave:'asFormWave',cutover:'asFormCutover',test:'asFormTest',endtest:'asFormTest'};
   var asStateClass={insync:'good',syncing:'active',cutover:'good',seeding:'active',cuttingover:'active',behind:'warning',testing:'warning',unreachable:'warning',paused:'',failed:'danger'};
@@ -11548,7 +11504,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     asForm=action;Object.keys(asForms).forEach(function(k){byId(asForms[k]).classList.add('hidden');});
     if(!action){syncAs();return;}
     var id=asForms[action],list=asApplies(action);byId(id).classList.remove('hidden');
-    if(action==='install'){byId('asInstHosts').value=list.map(function(r){return r.host;}).filter(function(h){return !!h;}).join('\n');byId('asInstPassword').value='';}
+    if(action==='install'){byId('asInstHosts').value=list.map(function(r){return r.host;}).filter(function(h){return !!h;}).join('\n');}
     if(action==='cutover'){cfmClear(byId('asCutConfirm'));}
     if(action==='createjob'){var l=asState&&asState.local;asJobSetTarget(l&&l.hyperV?'local':'remote');}
     if(action==='test'||action==='endtest'){
@@ -11570,7 +11526,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function asFormSync(){
     var busy=asBusy||asBulkRunning();
-    if(asForm==='install'){byId('asInstRun').disabled=busy||!trimText(byId('asInstHosts').value)||(asState&&asState.isAdministrator===false&&byId('asInstPlatform').value==='windows'&&!trimText(byId('asInstUser').value)&&false);}
+    if(asForm==='install'){byId('asInstRun').disabled=busy||!trimText(byId('asInstHosts').value);}
     if(asForm==='createjob'){byId('asJobRun').disabled=busy||(byId('asJobTargetLocal').checked?!trimText(byId('asJobFolder').value):(!trimText(byId('asJobAddress').value)||!trimText(byId('asJobThumb').value)||!trimText(byId('asJobCode').value)));}
     if(asForm==='wave'){byId('asWaveRun').disabled=busy||!/^[0-9]{1,2}$/.test(trimText(byId('asWaveNumber').value));}
     if(asForm==='cutover'){
@@ -11701,18 +11657,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   Array.prototype.forEach.call(document.querySelectorAll('[data-as-cancel]'),function(b){b.addEventListener('click',function(){asShowForm('');});});
   cfmBox(byId('asCutConfirm'),{what:function(n){return 'I understand '+vmPlural(Number(n),'server')+' will be cut over';}});
   cfmBox(byId('asTestConfirm'),{what:function(n){return asForm==='endtest'?'I understand the test VMs of '+vmPlural(Number(n),'server')+' are removed':'I understand '+vmPlural(Number(n),'test VM')+' will be started';}});
-  ['asInstHosts','asInstUser','asJobAddress','asJobThumb','asJobCode','asWaveNumber','asCutAt','asCutConfirm','asTestConfirm'].forEach(function(id){byId(id).addEventListener('input',asFormSync);});
-  ['asInstPlatform','asCutWhen','asCutStagger','asCutAt'].forEach(function(id){byId(id).addEventListener('change',asFormSync);});
-  var asInstSignIn=signInChoice({key:'asInstall',keep:true,fields:[byId('asInstUserField'),byId('asInstPasswordField')],clear:function(){byId('asInstUser').value='';byId('asInstPassword').value='';},cant:function(){return byId('asInstPlatform').value==='linux'?'Linux servers are reached over SSH, which needs a Linux account (root or a sudo account) and its password.':'';},focus:function(){return byId('asInstUser');},note:function(){return 'Your account needs administrator rights on each server.';}});
-  byId('asInstSignIn').appendChild(asInstSignIn.el);byId('asInstPlatform').addEventListener('change',function(){asInstSignIn.refresh();});
-  byId('asInstRun').addEventListener('click',function(){
-    var hosts=trimText(byId('asInstHosts').value),port;
-    try{port=asNumber('asInstPort',1024,65535,'Choose an agent port from 1024 to 65535.');}catch(err){vmSetStatus('asStatus',err.message,true);return;}
-    var body={hosts:hosts,user:trimText(byId('asInstUser').value),password:byId('asInstPassword').value,port:port,platform:byId('asInstPlatform').value};
-    if(asBusy){return;}asBusy=true;syncAs();vmSetStatus('asStatus','',false);
-    request('POST','/api/repl/push',body,function(err){asBusy=false;byId('asInstPassword').value='';if(err){vmSetStatus('asStatus',err,true);syncAs();return;}
-      asPushWatch=true;asShowForm('');vmSetStatus('asStatus','Installing the agent. Each server takes about a minute; its row changes to Agent installed when it answers.',false);rpRefresh();});
-  });
+  ['asInstHosts','asJobAddress','asJobThumb','asJobCode','asWaveNumber','asCutAt','asCutConfirm','asTestConfirm'].forEach(function(id){byId(id).addEventListener('input',asFormSync);});
+  ['asCutWhen','asCutStagger','asCutAt'].forEach(function(id){byId(id).addEventListener('change',asFormSync);});
+  byId('asInstRun').addEventListener('click',function(){var host=trimText(byId('asInstHosts').value).split(/[\s,;]+/)[0];asShowForm('');rpOpenSetup(host);});
   byId('asJobRun').addEventListener('click',function(){
     var tmpl;
     try{tmpl={receiver:{address:trimText(byId('asJobAddress').value),thumbprint:trimText(byId('asJobThumb').value).replace(/[\s:]/g,''),code:trimText(byId('asJobCode').value)},intervalMinutes:Number(byId('asJobInterval').value)||0,rpoMinutes:asNumber('asJobRpo',1,10080,'Type the RPO alert as a number of minutes from 1 to 10080.'),compress:byId('asJobCompress').checked,compressLevel:byId('asJobCompressLevel').value,
@@ -12789,7 +12736,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   // Windows and Linux servers replicated by the agent to this Hyper-V host
   // (phase 2 step 2): What lists the servers the replication console knows
-  // and installs the agent on new Windows ones; Where takes only the folder,
+  // and offers local setup and pairing for new ones; Where takes only the folder,
   // because this computer's receiver is started and paired for the jobs
   // (repl_local*.go); Start creates the jobs through All jobs and servers'
   // own bulk action, and Status manages them with that console's actions.
@@ -12842,27 +12789,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       box.appendChild(list);
       box.appendChild(el('div','vm-note nw-pick-count',vmPlural(nwSrvPicked().length,'server')+' ticked.'));
     }else{box.appendChild(el('div','vm-note','No server has the agent yet. Add servers below.'));}
-    box.appendChild(nwHeading('Add Windows servers'));
-    box.appendChild(el('p','migrate-help','Installs the agent service on each server from here: the program is copied through the administrative share and started by the server\'s service manager, with one firewall rule for the console. It needs an administrator account on the servers.'));
-    var two=el('div','rp-two');
-    var hosts=nwInput('nwSrvHosts',nw.srv.hosts,'app01, app02.example.com, 10.0.0.15');two.appendChild(nwField('Servers (names or addresses, separated by commas)',hosts));
-    box.appendChild(two);
-    var user=nwInput('nwSrvUser',nw.srv.user,'EXAMPLE\\admin'),pw=document.createElement('input');pw.type='password';pw.id='nwSrvPassword';pw.autocomplete='off';pw.value=nwSrvPw;
-    var acct=el('div','rp-two');acct.appendChild(nwField('Administrator account (DOMAIN\\user)',user));acct.appendChild(nwField('Password',pw,'Used for this install only; it is not kept.'));
-    box.appendChild(signInChoice({key:'nwSrv',fields:[acct],clear:function(){nw.srv.user='';nwSrvPw='';user.value='';pw.value='';},locked:function(){return !!(rpState&&rpState.pushing);},focus:function(){return byId('nwSrvUser');},note:function(){return 'Your account needs administrator rights on each server.';}}).el);box.appendChild(acct);
-    var row2=el('div','migrate-row'),inst=el('button','secondary-button',(rpState&&rpState.pushing&&nw.srv.watch)?'Installing…':'Install the agent');inst.type='button';inst.id='nwSrvInstall';inst.disabled=!!(rpState&&rpState.pushing)||!trimText(nw.srv.hosts);row2.appendChild(inst);
-    var lin=el('button','link-button','Linux servers: install in All jobs and servers');lin.type='button';lin.setAttribute('data-nw-console','');row2.appendChild(lin);box.appendChild(row2);
-    var msg=el('div','migrate-inline-status'+(nw.srv.instError?' error':''),nw.srv.instError||'');msg.id='nwSrvInstStatus';msg.setAttribute('role','status');box.appendChild(msg);
-    if(nw.srv.watch&&rpState){var lines=vmArr(rpState.pushLog);if(lines.length){var log=el('pre','log-view nw-push-log',lines.slice(-12).join('\n'));box.appendChild(log);}}
-  }
-  function nwSrvInstall(){
-    var pwi=byId('nwSrvPassword'),body={hosts:trimText(nw.srv.hosts),user:trimText(nw.srv.user),password:pwi?pwi.value:'',platform:'windows'};
-    if(!body.hosts){return;}nw.srv.instError='';
-    request('POST','/api/repl/push',body,function(err){
-      nwSrvPw='';if(pwi){pwi.value='';}
-      if(err){nw.srv.instError=err;renderNw();return;}
-      nw.srv.watch=true;nw.srv.hosts='';if(rpState){rpState.pushing=true;}rpRefresh();renderNw();
-    });
+    box.appendChild(nwHeading('Add a Windows or Linux server'));
+    var setup=el('button','nw-method');setup.type='button';setup.id='nwSrvSetup';setup.appendChild(el('strong','','Set up an agent locally and pair it'));
+    setup.appendChild(el('span','vm-note','Run setup on the source server itself, then add its key and certificate thumbprint in Replicate servers. Return here to select it; your choices stay in place.'));
+    box.appendChild(setup);
   }
   function renderNwSrvWhere(box){
     var l=nwSrvLocal();
@@ -13135,7 +13065,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.hasAttribute('data-nw-drophidden')){var f=nw.filter.toLowerCase();nwPickedVMs().forEach(function(vm){if(f&&[vm.name,vm.host,vm.cluster,vm.folder].join(' ').toLowerCase().indexOf(f)<0){delete nw.picks[vm.id];}});renderNwVmList();return;}
     if(t.hasAttribute('data-nw-source')){var s=t.getAttribute('data-nw-source');if(s!==nw.source){nw.source=s;nw.target='';nw.method='';nw.filled='';nw.reached=0;}if(s==='servers'){nwSrvLoad();}renderNw();return;}
     if(t.id==='nwSrvOpenStatus'){nw.statusKind='servers';nw.source='servers';nw.step=5;nw.reached=5;nwSrvChosen={};nwSrvLoad();renderNw();return;}
-    if(t.id==='nwSrvInstall'){nwSrvInstall();return;}
+    if(t.id==='nwSrvSetup'){rpOpenSetup();return;}
     if(t.id==='nwSrvAll'){nwSrvCandidates().forEach(function(r){if(!nwSrvPickWhy(r)){nw.srv.picks[r.key]=true;}});renderNw();return;}
     if(t.id==='nwSrvNone'){nw.srv.picks={};renderNw();return;}
     if(t.id==='nwSrvRun'){nwSrvRun();return;}
@@ -13212,9 +13142,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.id==='nwName'){nw.name=t.value;var nc=byId('nwConfirm');if(nc){cfmOk(nc,nw.name);if(cfmStyle()==='tick'){nw.confirm=nc.value;}}renderNwNav();return;}
     if(t.id==='nwConfirm'){nw.confirm=t.value;renderNwNav();return;}
     if(t.id==='nwCutConfirm'){nwSyncCut();return;}
-    if(t.id==='nwSrvHosts'){nw.srv.hosts=t.value;var ib=byId('nwSrvInstall');if(ib){ib.disabled=!!(rpState&&rpState.pushing)||!trimText(t.value);}return;}
-    if(t.id==='nwSrvUser'){nw.srv.user=t.value;return;}
-    if(t.id==='nwSrvPassword'){nwSrvPw=t.value;return;}
+
+
+
     if(t.id==='nwSrvFolder'){nw.srv.folder=trimText(t.value);renderNwNav();return;}
     if(t.id==='nwSrvConfirm'){nw.srv.confirm=t.value;renderNwNav();return;}
     if(t.id==='nwSrvActConfirm'){nwSrvSyncRun();return;}

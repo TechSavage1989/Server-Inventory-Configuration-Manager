@@ -354,7 +354,7 @@ async function fixture(browser,old=false){
    if(action==='targettest'&&data.action==='start'){Object.assign(targetTest,{running:true,log:['14:30:00  Pausing APP01 when its current round finishes, so the copy is one whole recovery point.']});send(200,{ok:true});return;}
    if(action==='targettest'&&data.action==='end'){targetTest.tests=[];targetTest.log=['14:40:00  The test APP01-TEST ended: its VM and disks were deleted. The replica was not touched.'];send(200,{ok:true});return;}
    if(action==='failover'&&data.action==='end'){failover.failovers=[];failover.copies.forEach(c=>{delete c.held;});send(200,{ok:true});return;}
-   if(action==='push'){Object.assign(repl,{pushing:true,pushLog:['14:02:10  Installing the agent on 2 servers.','14:02:11  app01.example.com: copying the agent.']});send(202,{ok:true});return;}
+   if(action==='push'){send(403,{ok:false,error:'Remote agent installation is disabled. Set up the agent locally on each source server, then pair it with this console.'});return;}
    if(action==='agent'&&data.action==='disks'){send(200,{ok:true,disks:[{id:'0',size:107374182400,system:true,volumes:[{name:'v1',mounts:[],fileSystem:'FAT32',length:104857600},{name:'v2',mounts:['C:\\'],fileSystem:'NTFS',length:106300000000}]},{id:'1',size:536870912000,system:false,volumes:[{name:'v3',mounts:['D:\\','E:\\'],fileSystem:'NTFS',length:536700000000,kind:'spanned'}]}]});return;}
    if(action==='agent'&&data.action==='receiverdisks'){const alt=(data.alternates||[]).find(a=>a.startsWith('198.51.100.'));send(200,{ok:true,from:data.id?'agent':'console',address:alt||data.address,folder:false,disks:[{name:'disk-0',label:'Disk 0, QEMU HARDDISK',size:107374182400},{name:'disk-1',label:'Disk 1, QEMU HARDDISK',size:536870912000}]});return;}
    if(action==='job'&&data.action==='save'){const now=new Date();const job={spec:Object.assign({},data.spec,{id:'a1b2c3d4e5f60718',receiver:{address:data.spec.receiver.address+':44380',thumbprint:data.spec.receiver.thumbprint}}),status:{state:'idle',message:'Up to date as of 14:20:05 UTC. Next round at 14:21 UTC.',rounds:2,recoveryPoint:new Date(now-95000).toISOString(),lastStart:now.toISOString(),nextRun:new Date(+now+60000).toISOString(),lastDurationSeconds:42,lastSent:268435456,totalSent:161061273600,disks:data.spec.disks.map((d,i)=>({source:d.source,target:d.target,size:i?536870912000:107374182400,passes:2,chunks:100,done:100,sent:134217728,verified:false}))},rpoSeconds:95,hasCode:true};repl.agents[0].live.jobs.push(job);repl.summary.jobs++;repl.summary.healthy++;send(200,{ok:true,job});return;}
@@ -3744,40 +3744,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
 
- await check('Replication tab: Linux servers install over SSH, a new host key is shown and trusted only after the password is typed again',async()=>{const f=await fixture(browser);try{
+ await check('Replication tab: local Windows and Linux setup is guided, existing agents can be paired, and no remote installation is offered',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');
-  assert(await f.page.locator('#rpSshPortField').isHidden());await f.page.locator('#rpPlatform').selectOption('linux');
-  assert(await f.page.locator('#rpSshPortField').isVisible());assert(await f.page.locator('#rpPushHelpLinux').isVisible());
-  assert(await f.page.locator('#rpPushSignInCurrent').isDisabled()&&await f.page.locator('#rpPushSignInOther').isChecked(),'Linux installs need a typed account');assert((await f.page.locator('#rpPushSignInWhy').textContent()).includes('SSH'));assert(await f.page.locator('#rpPushHelp').isHidden());
-  await f.page.locator('#rpHosts').fill('web01.example.com');await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('#rpPush').click();
-  assert((await f.page.locator('#rpPushStatus').textContent()).includes('Linux account'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
-  await f.page.locator('#rpUser').fill('root');await f.page.locator('#rpSshPort').fill('2222');await f.page.locator('#rpPush').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'web01.example.com',user:'root',password:'Fict1onal!',port:44390,platform:'linux',sshPort:2222,hostKeys:{}}]);
-  const key='SHA256:Fict1onalHostKeyFingerprint0123456789abcdefABC';
-  Object.assign(f.repl,{pushing:false,serial:1,pushResults:[{host:'web01.example.com',ok:false,error:'web01.example.com offered SSH host key '+key+', which is not trusted yet',hostKey:key}]});
-  await f.page.waitForFunction(()=>document.querySelector('[data-rp-trust]'));
-  await f.page.locator('[data-rp-trust]').click();assert((await f.page.locator('#rpPushStatus').textContent()).includes('password again'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,1);
-  await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('[data-rp-trust]').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  const second=f.replCalls.filter(c=>c.action==='push')[1].body;
-  assert.deepEqual(second,{hosts:'web01.example.com',user:'root',password:'Fict1onal!',port:44390,platform:'linux',sshPort:2222,hostKeys:{'web01.example.com':key}});
+  assert.equal(await f.page.locator('#rpPush,#rpHosts,#rpPlatform,#rpSignIn').count(),0,'remote installation controls must be absent');
+  await f.page.locator('#rpSetup > summary').click();
+  await f.page.locator('#rpWindowsSetup > summary').click();
+  assert((await f.page.locator('#rpWindowsCommand').textContent()).includes('Server-Inventory-Configuration-Manager.exe --agent-install'));
+  await f.page.locator('#rpLinuxSetup > summary').click();
+  assert((await f.page.locator('#rpLinuxCommand').textContent()).includes('sudo ./simm-agent-linux-amd64 --agent-install'));
+  assert.equal(await f.page.locator('#rpSetup [data-rp-copy-setup]').count(),2,'both platforms have a Copy command button');
+  await layoutAt(f,'Local agent setup');
+  assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'setup commands must wrap inside their cards');
+  assert(await f.page.locator('#rpManual').getAttribute('open')!==null,'pairing is ready without an extra setup step');
+  await f.page.locator('#rpAddAddress').fill('web01.example.com:44390');
+  await f.page.locator('#rpAddThumbprint').fill('3F9A');await f.page.locator('#rpAddKey').fill('abcdefghijklmnopqrstuvwxyz234567');
+  await f.page.locator('#rpAdd').click();await f.page.waitForFunction(()=>document.querySelector('#rpAddStatus').textContent.includes('Added'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0,'local setup must never post a remote install');
+  assert.deepEqual(f.replCalls.filter(c=>c.action==='agent'&&c.body.action==='add').map(c=>c.body),[{action:'add',address:'web01.example.com:44390',thumbprint:'3F9A',key:'abcdefghijklmnopqrstuvwxyz234567'}]);
+  assert.equal(await f.page.locator('#rpAddKey').inputValue(),'','the pairing key is cleared once sent');
+  assert.equal(await f.page.locator('#rpSetup').getAttribute('open'),null,'setup collapses after pairing');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
 
- await check('Replication tab: Alt+8 reaches it; Install agents posts the servers and account once; a job is built from the agent disks and the receiver disks; cutover needs the typed job name',async()=>{const f=await fixture(browser);try{
+ await check('Replication tab: Alt+8 reaches it; existing locally configured agents stay usable; a job is built from the agent disks and the receiver disks; cutover needs the typed job name',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');assert.equal(await f.page.locator('[data-tool="replicate"]').getAttribute('aria-pressed'),'true');assert((await f.page.locator('#rpPushTitle').textContent()).includes('servers you are copying'));
   await f.page.waitForFunction(()=>document.querySelector('#rpAgents').textContent.includes('No servers yet'));
-  assert(await f.page.locator('#rpPush').isDisabled(),'nothing to install yet');
-  await f.page.locator('#rpHosts').fill('app01.example.com, sql01.example.com');await f.page.locator('#rpPushSignInOther').check();await f.page.locator('#rpUser').fill('EXAMPLE\\admin');
-  await f.page.locator('#rpPush').click();assert((await f.page.locator('#rpPushStatus').textContent()).includes('password'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
-  await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('#rpPush').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'app01.example.com, sql01.example.com',user:'EXAMPLE\\admin',password:'Fict1onal!',port:44390}]);
-  assert.equal(await f.page.locator('#rpPassword').inputValue(),'','the password is cleared once sent');assert(await f.page.locator('#rpHosts').isDisabled());
   Object.assign(f.repl,{pushing:false,serial:1,pushResults:[{host:'app01.example.com',ok:true},{host:'sql01.example.com',ok:false,error:'the account or password was refused by sql01.example.com'}],
    agents:[{id:'ag1',name:'APP01',address:'app01.example.com:44390',thumbprint:'3F:9A',os:'Windows',pushed:true,live:{reachable:true,version:'3.3.0',computer:'APP01',platform:'Windows',jobs:[],alerts:[{id:1,time:'2026-11-25T13:10:00Z',job:'x',jobName:'FILE01',level:'warning',kind:'rpo',text:'FILE01 is behind: its recovery point is 32 minutes old, more than the 15 minutes allowed.',cleared:false}]}}],
    summary:{agents:1,unreachable:0,jobs:0,healthy:0,behind:0,failing:0,paused:0,cutOver:0,alerts:1}});
-  await f.page.waitForFunction(()=>document.querySelector('#rpPushResults').textContent.includes('refused by sql01'));
+  await f.page.waitForFunction(()=>document.querySelector('#rpAgents').textContent.includes('APP01'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
   assert((await f.page.locator('#rpAlerts').textContent()).includes('FILE01 is behind'));assert.equal(await f.page.locator('#replicationTabBadge').textContent(),'1 alert');
   await f.page.locator('[data-rp-new="ag1"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('[data-rp-disk]').length===2);
   assert.equal(await f.page.locator('[data-rp-target="0"]').inputValue(),'APP01-disk0.vhdx');assert((await f.page.locator('#rpJobDisks').textContent()).includes('(spanned)'));
@@ -4165,7 +4161,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(created.body.settings.remoteHost,'hvclu01.example.com');assert.equal(created.body.settings.node,'HV02');assert.equal(created.body.settings.copyRoot,'C:\\ClusterStorage\\Volume1\\Migrations');assert.equal(created.body.settings.cluster,true);
   assert(!JSON.stringify(f.planCalls).includes('Synthetic-Pass-1'),'the Hyper-V password never reaches the plan');
  }finally{await f.close();}});
- await check('New migration: Windows and Linux servers replicate to this Hyper-V host from the flow: pick agents, install one inline, only the folder in Where, start jobs after a tick box, and cut over from Status',async()=>{const f=await fixture(browser);try{f.state.ui={schema:1,confirmStyle:'tick'};
+ await check('New migration: Windows and Linux servers replicate to this Hyper-V host from the flow: pick agents, open local setup without losing choices, only the folder in Where, start jobs after a tick box, and cut over from Status',async()=>{const f=await fixture(browser);try{
+  // Set the preference through the UI so this faster local-setup path does
+  // not depend on the next background state poll seeing a fixture mutation.
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.locator('#cfmStyleTick').check();
+  await f.page.waitForFunction(()=>document.querySelector('#settingsStatus').textContent.includes('Saved. Confirmations now: Tick a box'));await f.page.locator('#settingsClose').click();
   f.servers.rows=[
    {key:'agent:a1',kind:'agent',method:'Agent replication',name:'APP01',state:'agent',stateText:'Agent installed',reason:'The agent answers. Create a replication job to start copying.',percent:-1,lagSeconds:-1,wave:0,host:'app01.example.com',os:'Windows Server 2019',agent:'a1',actions:['createjob']},
    {key:'agent:a2',kind:'agent',method:'Agent replication',name:'DB01',state:'unreachable',stateText:'Not answering',reason:'The agent does not answer: check the server is on.',percent:-1,lagSeconds:-1,wave:0,host:'db01.example.com',agent:'a2',actions:[]},
@@ -4175,10 +4175,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await f.page.locator('#nwSrvList [data-nw-srv]').evaluateAll(l=>l.map(x=>x.getAttribute('data-nw-srv')+(x.disabled?' off':''))),['agent:a1','agent:a2 off','job:a3|j3 off'],'agents and jobs are listed; only an answering agent without a job can be ticked');
   assert((await f.page.locator('#nwSrvList').textContent()).includes('Already replicating (In sync)'));
   assert.equal(await f.page.locator('#nwWhy').textContent(),'Tick the servers to replicate, or add servers below.');assert(await f.page.locator('#nwNext').isDisabled());
-  await f.page.locator('#nwSrvHosts').fill('app02.example.com');await f.page.locator('#nwSrvSignInOther').check();await f.page.locator('#nwSrvUser').fill('EXAMPLE\\admin');await f.page.locator('#nwSrvPassword').fill('Synthetic-Pass-2');await f.page.locator('#nwSrvInstall').click();
-  for(let i=0;i<100&&!f.replCalls.some(c=>c.action==='push');i++){await new Promise(r=>setTimeout(r,50));}
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'app02.example.com',user:'EXAMPLE\\admin',password:'Synthetic-Pass-2',platform:'windows'}]);
-  await f.page.waitForSelector('.nw-push-log');assert.equal(await f.page.locator('#nwSrvPassword').inputValue(),'','the password is cleared after the install starts');
+  await f.page.locator('#nwSrvSetup').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="replicate"]').getAttribute('aria-pressed')==='true');
+  assert(await f.page.locator('#rpSetup').getAttribute('open')!==null);assert(await f.page.locator('#rpManual').getAttribute('open')!==null);
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
+  await goTool(f,'wizard');await f.page.waitForSelector('#nwSrvList [data-nw-srv]');
+  assert.equal(await f.page.locator('[data-nw-source="servers"]').getAttribute('aria-pressed'),'true','the source choice survives local setup');
   await f.page.locator('[data-nw-srv="agent:a1"]').check();assert.equal(await f.page.locator('#nwWhy').textContent(),'');await f.page.locator('#nwNext').click();
   assert.deepEqual(await f.page.locator('[data-nw-target]').evaluateAll(l=>l.map(x=>x.getAttribute('data-nw-target'))),['here','scale','nutanix','proxmox','physical']);
   await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('#nwSrvFolder').waitFor();
@@ -4197,7 +4198,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<100&&!f.serverCalls.some(c=>c.body.action==='createjob');i++){await new Promise(r=>setTimeout(r,50));}
   const created=f.serverCalls.find(c=>c.body.action==='createjob');assert.deepEqual(created.body.keys,['agent:a1']);
   assert.deepEqual(created.body.template,{local:true,folder:'C:\\ClusterStorage\\Volume1\\Replicas',receiver:{address:'',thumbprint:'',code:''},intervalMinutes:5,rpoMinutes:20,compress:true,compressLevel:'',throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,allowLive:false});
-  assert(!JSON.stringify(f.serverCalls).includes('Synthetic-Pass-2'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
   f.servers.rows[0]={key:'job:a1|j1',kind:'job',method:'Agent replication',name:'APP01',detail:'To 192.0.2.40:44380',state:'insync',stateText:'In sync',reason:'A whole copy exists and stays current. Test it, then cut over.',percent:-1,lagSeconds:300,wave:0,agent:'a1',job:'j1',actions:['sync','pause','test','cutover','wave']};
   await f.page.waitForSelector('[data-nw-srvrow="job:a1|j1"]',{timeout:15000});
   assert.equal(await f.page.locator('.nw-status-table tbody tr').count(),1,'only the servers this flow started are listed');
@@ -4880,7 +4881,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(f.rollbackCalls.filter(c=>c.action==='run').length,1);
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
- await check('All jobs and servers: one list of every method with clickable tiles, live progress, Select by, bulk cutover in waves with the typed count, jobs to this Hyper-V host without a receiver to set up, agent installs, and task rows that open their tool',async()=>{const f=await fixture(browser);try{
+ await check('All jobs and servers: one list of every method with clickable tiles, live progress, Select by, bulk cutover in waves with the typed count, jobs to this Hyper-V host without a receiver to set up, local agent setup and pairing, and task rows that open their tool',async()=>{const f=await fixture(browser);try{
   const now=new Date(),iso=d=>new Date(d).toISOString(),ago=m=>iso(now.getTime()-m*60000);
   const row=(o)=>Object.assign({percent:-1,lagSeconds:-1,wave:0,actions:[],detail:'',reason:''},o);
   f.servers.rows=[
@@ -4921,12 +4922,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asJobBrowse').click();await f.page.waitForFunction(()=>document.querySelector('#asJobFolder').value.includes('Volume2'));
   await f.page.locator('#asJobRun').click();await f.page.waitForFunction(()=>document.querySelector('#asFormJobs').classList.contains('hidden'),null,{timeout:15000});
   const made=f.serverCalls.find(c=>c.body.action==='createjob');assert.deepEqual(made.body.keys,['agent:a4']);assert.equal(made.body.template.local,true);assert.equal(made.body.template.folder,'C:\\ClusterStorage\\Volume2\\Replicas');assert.equal(made.body.template.receiver.code,'');
-  // Install agents on a VM nothing moves yet: the guest name is filled in.
+  // Local setup keeps the selected server address editable for pairing.
   await f.page.locator('[data-as-row="agent:a4"]').uncheck();await f.page.locator('[data-as-row="vm:vm-31"]').check();
   await f.page.locator('[data-as-act="install"]').click();await f.page.waitForSelector('#asFormInstall:not(.hidden)');
-  assert.equal(await f.page.locator('#asInstHosts').inputValue(),'new01.example.com');assert(await f.page.locator('#asInstallSignInCurrent').isChecked()&&await f.page.locator('#asInstPassword').isHidden(),'installs start on the current sign-in');
-  await f.page.locator('#asInstRun').click();await f.page.waitForFunction(()=>document.querySelector('#asFormInstall').classList.contains('hidden')&&/Installing the agent/.test(document.querySelector('#asStatus').textContent),null,{timeout:15000});
-  const push=f.replCalls.find(c=>c.action==='push');assert.equal(push.body.hosts,'new01.example.com');assert.equal(push.body.user,'');assert.equal(push.body.password,'','the current sign-in sends no account');assert.equal(push.body.platform,'windows');
+  assert.equal(await f.page.locator('#asInstHosts').inputValue(),'new01.example.com');
+  assert.equal(await f.page.locator('#asInstUser,#asInstPassword,#asInstSignIn').count(),0,'local setup must not collect a remote administrator account');
+  await f.page.locator('#asInstRun').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="replicate"]').getAttribute('aria-pressed')==='true');
+  assert.equal(await f.page.locator('#rpAddAddress').inputValue(),'new01.example.com');assert(await f.page.locator('#rpSetup').getAttribute('open')!==null);
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
+  await goTool(f,'servers');
   for(const size of [{width:784,height:522},{width:1008,height:690}]){await f.page.setViewportSize(size);
    const small=await f.page.evaluate(()=>Array.from(document.querySelectorAll('#tabServers *')).filter(e=>e.offsetParent&&e.childNodes.length&&Array.from(e.childNodes).some(n=>n.nodeType===3&&n.nodeValue.trim())&&parseFloat(getComputedStyle(e).fontSize)<10.5).map(e=>e.className+':'+e.textContent.slice(0,30)));assert.deepEqual(small,[],'text below 10.5px at '+size.width);
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+size.width);
@@ -5105,7 +5109,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    assert.deepEqual(await smallText(),[],label+' converter text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' converter overflow');
    if(size.width===784&&!withUpdate){await f.page.locator('.cv-body').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:out+'/convert-800x600.png'});}
    await goTool(f,'replicate');await inView('.rp-body',withUpdate?110:150);
-   for(const target of ['#rpPush','#rpHosts','#rpAlerts','#rpAgents']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,target==='#rpPush'?28:12);}
+   for(const target of ['#rpSetup > summary','#rpAddAddress','#rpAdd','#rpAlerts','#rpAgents']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,target==='#rpAdd'?28:12);}
    assert.deepEqual(await smallText(),[],label+' replication text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' replication overflow');
    assert(await f.page.locator('.rp-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' replication panel overflow');
    await goTool(f,'hvbuild');if(await f.page.locator('#hbGuideView').getAttribute('aria-pressed')==='false'){await f.page.locator('#hbGuideView').click();}await f.page.waitForSelector('#hbBlank');await f.page.locator('#hbBlank').scrollIntoViewIfNeeded();await inView('#hbBlank',24);
