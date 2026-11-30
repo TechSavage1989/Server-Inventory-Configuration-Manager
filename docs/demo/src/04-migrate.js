@@ -80,9 +80,14 @@ on('/api/plans',function(q){var d=q.data;
   var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false,cutovers:cutoverList()};
   if(q.query.get('switches')==='1'){out.switches=[{name:'SET-vSwitch0',type:'External'},{name:'Isolated test',type:'Private'}];}
   return J(200,out);}
+ if(d.action==='importList'){var used={};PLANS.forEach(function(pl){pl.vms.forEach(function(v){used[v.id]=pl.name;});});var rows=[],line=2;
+  (VM.inventory&&VM.inventory.vms||[]).filter(function(m){return !m.template;}).slice(0,9).forEach(function(m,i){var r={line:line++,name:m.name,id:m.id,wave:1+Math.floor(i/3),method:i===4?'offline':'',ok:true};
+   if(used[m.id]){r.ok=false;r.reason='Already in the migration plan '+used[m.id]+'.';}else{var rd=(m.readiness||[]).filter(function(x){return x.target==='hyperv';})[0];if(rd&&rd.status==='blocked'){r.ok=false;r.reason='Blocked: '+((rd.findings||[])[0]||{message:'see the VM in Discovery'}).message;}else if(rd&&rd.status==='skip'){r.ok=false;r.reason='A VMware system VM. It is not moved.';}}rows.push(r);});
+  rows.push({line:line++,name:'OLDAPP99',ok:false,reason:'Not in the inventory of '+(VM.inventory?VM.inventory.server:'vcenter.example.com')+'. Check the name, or read the inventory again.'});
+  var taken=rows.filter(function(r){return r.ok;}).length;return ok({list:{rows:rows,taken:taken,skipped:rows.length-taken,columns:['name','wave','method']}});}
  if(d.action==='create'){if(!d.vmIds||!d.vmIds.length){return bad('Choose at least one VM.');}var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
   var bad1=d.vmIds.filter(function(id){var m=invVM(id);return m.encrypted&&(m.disks||[]).some(function(x){return x.encrypted;});});
-  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:waves[id]||0,method:(d.methods||{})[id]||''});})};
+  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:(d.waves&&id in d.waves)?d.waves[id]:(waves[id]||0),method:(d.methods||{})[id]||'',rdm:((d.rdms||{})[id]||{}).mode||'',passThrough:((d.rdms||{})[id]||{}).passThrough||null});})};
   if(!p.settings.startAt||p.settings.startAt===X.ZERO){p.settings.startAt=iso();}
   PLANS.push(p);vlog('[INFO] Created the migration plan '+p.name+' with '+p.vms.length+' VM(s).');return ok({id:p.id});}
  var p=planById(d.id);if(!p){return bad('That plan no longer exists.');}
@@ -97,6 +102,8 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
  if(d.action==='oldvm'){var ov=pick()[0];if(!ov||ov.state!=='done'){return bad('Choose one cut-over VM.');}ov.oldVM=oldVMDone(now(),ov.name);vlog('[INFO] Set the network adapters of '+ov.name+'\'s old VM to not connect and renamed it MIGRATED - DO NOT POWER ON - '+ov.name+'. Records were saved first, so Roll back puts them back.');return ok();}
  if(d.action==='cutoverActions'){p.settings.cutoverActions=d.cutoverActions||null;vlog('[INFO] Saved the cutover actions of '+p.name+'.');return ok();}
+ if(d.action==='verify'){var vv=pick()[0];if(!vv||!vv.seeded||vv.state==='done'){return bad('Only a VM with a finished copy that is not cut over can be verified.');}vv.verify={running:true,started:iso(),percent:0};vlog('[INFO] '+vv.name+': verifying the copy: every chunk is read back and compared with its record; nothing is changed.');return ok();}
+ if(d.action==='stopVerify'){var vx=pick()[0];if(vx&&vx.verify&&vx.verify.running){vx.verify={started:vx.verify.started,ended:iso(),passed:false,summary:'Stopped before every disk was read; nothing was changed.'};}return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
  if(d.action==='test'){var v=pick()[0];if(!v||!(v.state==='ready'||(v.state==='failed'&&v.seeded&&d.point))){return bad('Only a VM that is in sync can be tested, or choose one of its recovery points.');}if(d.point&&!demoPoints(p,v).some(function(x){return x.at===d.point;})){return bad('The recovery point of '+d.point.slice(0,16).replace('T',' ')+' is no longer kept; choose another.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='findTest'){var vf=pick()[0];if(!vf||!vf.test){return bad('That VM has no test VM.');}if(!vf.test.vmId){vf.test.vmId=uuid();}return ok({vmId:vf.test.vmId,state:vf.test.off?'Off':'Running'});}
@@ -169,6 +176,7 @@ on('/api/target-checkpoints',function(q){if(q.method==='GET'){return ok({checkpo
  if(d.action==='remove'){c.busy='removing';X.later(3000,function(){delete c.busy;c.state='removed';c.note='Removed (removed by hand); Hyper-V merged it into the VM\'s disks.';vlog('[INFO] '+c.vm+': removed the checkpoint "'+c.name+'".');});return ok({checkpoints:S.targetCheckpoints});}
  return bad('Unknown action.');});
 X.runFixup=function(f){f.state='waiting';f.message='Waiting for Windows in '+f.vm+' to start.';f.steps=[];f._t=0;f._run=true;delete f.finished;};
+tickers.push(function(){PLANS.forEach(function(p){p.vms.forEach(function(v){var f=v.verify;if(!f||!f.running){return;}f.percent=Math.min(100,(f.percent||0)+20);if(f.percent>=100){v.verify={started:f.started,ended:iso(),passed:true,percent:100,summary:'Passed: every chunk of '+(v.name.length%3+1)*40+' GB on 1 disk matches its record.',report:'D:\\Reports\\Verification\\'+p.name+'\\'+v.name+'-verify.html'};vlog('[INFO] '+v.name+': verify passed.');}});});});
 tickers.push(function(){V.fixups.forEach(function(f){if(!f._run){return;}f._t++;var all=fixSteps(f.vm,true);
  if(f._t<4){return;}if(f._t===4){f.state='running';f.message='Fixing up '+f.vm+' through PowerShell Direct.';}
  var n=Math.min(all.length,Math.floor((f._t-4)/2)+1);f.steps=all.slice(0,n);

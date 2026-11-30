@@ -189,6 +189,8 @@ type mbVM struct {
 	// TestedAt is when the operator last ended a test VM of this VM, so the
 	// status track and the go/no-go check can say it was tested.
 	TestedAt time.Time `json:"testedAt,omitempty"`
+	// Verify is the last on-demand verification of the copies (movebatch_verify.go).
+	Verify   *mbVerify `json:"verify,omitempty"`
 	HyperVID string    `json:"hyperVId,omitempty"`
 	CutOver  time.Time `json:"cutOver,omitempty"`
 	// Notes are results worth keeping (cluster role, source adapters).
@@ -211,6 +213,12 @@ type mbVM struct {
 	// before cutover; the cutover shuts the guest down and copies the
 	// whole VM while it is off). One plan can mix them.
 	Method string `json:"method,omitempty"`
+	// RDM is mbRDMLeave when the VM's physical-mode raw device mappings
+	// stay out of its copies; PassThrough maps such an RDM's label to the
+	// host disk number of its LUN, attached to the new VM at cutover
+	// (vmrdm.go).
+	RDM         string         `json:"rdm,omitempty"`
+	PassThrough map[string]int `json:"passThrough,omitempty"`
 	// Points are the recovery points every disk of the copy has, newest
 	// first, read after each round (vmpoints.go); UsableAt is the newest
 	// one a test or cutover can start from (the last whole copy, even when
@@ -510,6 +518,10 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				waveBusy[vm.Wave]++
 				continue
 			case mbDone, mbTesting:
+				continue
+			}
+			if mbVerifyRunning(vm) {
+				// Its copies are being read back; it syncs once that ends.
 				continue
 			}
 			if !vm.CutoverAt.IsZero() && !now.Before(vm.CutoverAt) && (vm.Seeded || mbOffline(vm)) {
@@ -815,6 +827,9 @@ func (r *mbRunner) Load() error {
 	}
 	for _, plan := range plans {
 		for _, vm := range plan.VMs {
+			if mbVerifyRunning(vm) {
+				vm.Verify = &mbVerify{Started: vm.Verify.Started, Ended: vm.Verify.Started, Summary: "The application stopped while the copy was being verified; verify it again."}
+			}
 			switch vm.State {
 			case mbCopying:
 				vm.State, vm.Error = mbFailed, "The application stopped while this VM was being copied; the next round resumes where it stopped."
@@ -918,7 +933,10 @@ func (r *mbRunner) Create(name, server string, settings mbSettings, vms []mbVM) 
 		if err := mbCheckMethod(item.Method); err != nil {
 			return nil, fmt.Errorf("%s: %v", item.Name, err)
 		}
-		vm := &mbVM{ID: item.ID, Name: item.Name, Wave: item.Wave, State: mbWaiting, Method: item.Method}
+		if err := mbCheckRDM(item.RDM, item.PassThrough); err != nil {
+			return nil, fmt.Errorf("%s: %v", item.Name, err)
+		}
+		vm := &mbVM{ID: item.ID, Name: item.Name, Wave: item.Wave, State: mbWaiting, Method: item.Method, RDM: item.RDM, PassThrough: item.PassThrough}
 		if err := r.target.Check(plan, vm); err != nil {
 			return nil, fmt.Errorf("%s: %v", item.Name, err)
 		}
@@ -1234,6 +1252,60 @@ func (r *mbRunner) SetMethod(id string, ids []string, method string) error {
 			r.vmOnly(vm.Name, "is now copied while it runs (plan "+plan.Name+").")
 		}
 	}
+	return r.saveLocked()
+}
+
+// SetRDM chooses whether a VM's physical-mode RDMs stay out of its copies
+// and which host disks are passed through for them at cutover (vmrdm.go).
+// Leaving them out changes which disks are copied, so it can change only
+// before the first copy; the pass-through disks can change until cutover.
+func (r *mbRunner) SetRDM(id, vmID, mode string, passThrough map[string]int) error {
+	if err := mbCheckRDM(mode, passThrough); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		return err
+	}
+	vm := mbFindVM(plan, vmID)
+	if vm == nil {
+		return errors.New("the VM is no longer in the plan")
+	}
+	switch vm.State {
+	case mbDone:
+		return errors.New(vm.Name + " is already cut over")
+	case mbCutting:
+		return errors.New(vm.Name + " is being cut over")
+	case mbCopying:
+		return errors.New(vm.Name + " is being copied; change it when the round ends")
+	}
+	if mode != vm.RDM && (vm.Seeded || len(vm.Disks) > 0 || vm.CopyFolder != "") {
+		return errors.New(vm.Name + " already has copies made with its disks as they are; remove it from the plan and add it again to change which disks are copied")
+	}
+	if mode != vm.RDM && r.target != nil {
+		old := vm.RDM
+		vm.RDM = mode
+		if err := r.target.Check(plan, vm); err != nil {
+			vm.RDM = old
+			return err
+		}
+	}
+	vm.RDM = mode
+	vm.PassThrough = nil
+	if len(passThrough) > 0 {
+		vm.PassThrough = map[string]int{}
+		for label, number := range passThrough {
+			vm.PassThrough[label] = number
+		}
+	}
+	text := "copies every disk"
+	if mode == mbRDMLeave {
+		text = fmt.Sprintf("leaves its physical-mode RDMs out of the copy, with %d pass-through disk(s) at cutover", len(passThrough))
+	}
+	r.log(fmt.Sprintf("%s: %s %s.", plan.Name, vm.Name, text))
+	r.vmOnly(vm.Name, text+" (plan "+plan.Name+").")
 	return r.saveLocked()
 }
 
@@ -1802,6 +1874,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	case vm.State == mbTesting:
 		r.mu.Unlock()
 		return errors.New(vm.Name + " already has a test VM")
+	case mbVerifyRunning(vm):
+		r.mu.Unlock()
+		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
 	case vm.State != mbReady && !(vm.State == mbFailed && vm.Seeded && !point.IsZero()):
 		r.mu.Unlock()
 		return errors.New(vm.Name + " must be in sync (its last round finished) to test it, or choose one of its recovery points")

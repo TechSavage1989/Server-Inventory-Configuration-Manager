@@ -1645,6 +1645,19 @@ func (a *application) handleVMwareCompare(response http.ResponseWriter, request 
 
 // vmwareOpenTarget resolves an /api/open kind owned by the VMware tab.
 func (a *application) vmwareOpenTarget(kind string) (target string, folder bool, known bool) {
+	if strings.HasPrefix(kind, "planverify:") {
+		// A plan VM's last verification report, by plan and VM ID (the
+		// kind arrives in lower case). Asked before a.mu is taken, because
+		// the runner's lock comes first.
+		parts := strings.SplitN(strings.TrimPrefix(kind, "planverify:"), "|", 2)
+		a.mu.Lock()
+		runner := a.plans.runner
+		a.mu.Unlock()
+		if len(parts) == 2 && runner != nil {
+			return runner.VerifyReport(parts[0], parts[1]), false, true
+		}
+		return "", false, true
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if strings.HasPrefix(kind, "vmlog:") {

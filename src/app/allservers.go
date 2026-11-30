@@ -687,6 +687,7 @@ type asJobTemplate struct {
 	RPOMinutes           int                `json:"rpoMinutes"`
 	Throttle             vmThrottleSchedule `json:"throttle"`
 	Compress             bool               `json:"compress"`
+	CompressLevel        string             `json:"compressLevel,omitempty"`
 	AllowLive            bool               `json:"allowLive"`
 	StopServices         []string           `json:"stopServices"`
 	ShutdownAfterCutover bool               `json:"shutdownAfterCutover"`
@@ -806,7 +807,7 @@ func asJobSpec(name string, disks []replDiskInfo, t asJobTemplate) (replJobSpec,
 	if len(disks) == 0 {
 		return replJobSpec{}, errors.New("the agent listed no disks")
 	}
-	spec := replJobSpec{Name: name, Receiver: t.Receiver, IntervalMinutes: t.IntervalMinutes, Throttle: t.Throttle, Compress: t.Compress, AllowLive: t.AllowLive,
+	spec := replJobSpec{Name: name, Receiver: t.Receiver, IntervalMinutes: t.IntervalMinutes, Throttle: t.Throttle, Compress: t.Compress, CompressLevel: t.CompressLevel, AllowLive: t.AllowLive,
 		RPOMinutes: t.RPOMinutes, StopServices: t.StopServices, ShutdownAfterCutover: t.ShutdownAfterCutover, FullReadAtCutover: t.FullReadAtCutover}
 	if spec.RPOMinutes <= 0 {
 		spec.RPOMinutes = 15

@@ -778,12 +778,13 @@ window.TOUR_SHOTS = {
   },
   "all-servers": {
    "screen": "Migration and replication → All jobs and servers",
-   "sha256": "176be299627be5a87f2b69831b22f148043984d55efd2628895b7227c981dee5",
+   "sha256": "ba75f9a31c0064e65fd12256f848c99ad3a1912bec77a5645cb7d406cbb49b50",
    "selectors": [
     "#asSummary",
     "#asMethod",
     "#asActions",
     "#asRows *@@Seeded and kept in sync",
+    ".as-table [data-tsort-button]@@State",
     "#asRows button@@Open plan"
    ],
    "pins": [
@@ -800,11 +801,15 @@ window.TOUR_SHOTS = {
      36.6
     ],
     [
-     35.3,
+     34.9,
      65
     ],
     [
-     84.5,
+     33.5,
+     42.9
+    ],
+    [
+     84.8,
      46.2
     ]
    ]

@@ -32,6 +32,8 @@ func createDiskWriter(format, path string, size int64) (vmDiskWriter, error) {
 	switch format {
 	case vmDiskFormatVHDX:
 		return createVHDX(path, size)
+	case vmDiskFormatVHDXFixed:
+		return createVHDXFixed(path, size)
 	case vmDiskFormatVHD:
 		return createVHD(path, size, false)
 	case vmDiskFormatVHDFixed:
@@ -44,6 +46,8 @@ func createDiskWriter(format, path string, size int64) (vmDiskWriter, error) {
 		return createVMDKSparse(path, size)
 	case vmDiskFormatVMDKFlat:
 		return createVMDKFlat(path, size)
+	case vmDiskFormatVDI, vmDiskFormatVDIFixed:
+		return createVDI(path, size, format == vmDiskFormatVDIFixed)
 	case vmDiskFormatRaw:
 		return createRawWriter(path, size)
 	}
@@ -53,8 +57,13 @@ func createDiskWriter(format, path string, size int64) (vmDiskWriter, error) {
 // openDiskWriter reopens an output this converter created.
 func openDiskWriter(format, path string) (vmDiskWriter, error) {
 	switch format {
-	case vmDiskFormatVHDX:
-		return openVHDX(path, false)
+	case vmDiskFormatVHDX, vmDiskFormatVHDXFixed:
+		writer, err := openVHDX(path, false)
+		if err == nil && writer.fixed != (format == vmDiskFormatVHDXFixed) {
+			writer.Close()
+			return nil, fmt.Errorf("%s is a %s VHDX, not %s", path, map[bool]string{true: "fixed", false: "dynamic"}[writer.fixed], vmDiskFormatTitle(format))
+		}
+		return writer, err
 	case vmDiskFormatVHD, vmDiskFormatVHDFixed:
 		writer, err := openVHDWriter(path)
 		if err == nil && (writer.diskType == vhdTypeFixed) != (format == vmDiskFormatVHDFixed) {
@@ -68,6 +77,13 @@ func openDiskWriter(format, path string) (vmDiskWriter, error) {
 		return openVMDKSparseWriter(path)
 	case vmDiskFormatVMDKFlat:
 		return openVMDKFlatWriter(path)
+	case vmDiskFormatVDI, vmDiskFormatVDIFixed:
+		writer, err := openVDIWriter(path)
+		if err == nil && (writer.imageType == vdiTypeFixed) != (format == vmDiskFormatVDIFixed) {
+			writer.Close()
+			return nil, fmt.Errorf("%s is a %s VDI, not %s", path, map[bool]string{true: "fixed", false: "dynamic"}[writer.imageType == vdiTypeFixed], vmDiskFormatTitle(format))
+		}
+		return writer, err
 	case vmDiskFormatRaw:
 		info, err := os.Stat(path)
 		if err != nil {
