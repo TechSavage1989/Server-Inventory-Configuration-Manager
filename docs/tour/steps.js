@@ -762,12 +762,16 @@ window.TOUR_STEPS = [
    "A step that needs an earlier one says Waits for step N on its row; applying shows each change live with its time and output.",
    "Joining a cluster, the new node matches the existing node's adapter settings by name, and Compare with existing nodes checks BIOS, processors, update level and time zone before Validate; validation warnings are explained in plain words.",
    "Host settings start at recommended values with reasons; Check every step previews everything and changes nothing.",
+   "Built-in checks replace hand-typed PowerShell: each shows Pass, Review or Fail with the value expected, the value found and the evidence. Verify on a step or Verify everything runs them, Compare the nodes side by side lines the computers up, and Write report saves HTML and Word with a ticket note to copy.",
+   "Live migration test moves one running clustered VM to a node and back while pinging it; Keep checking after the build repeats the checks for up to 30 days and says what started failing.",
+   "Install Windows hands-off: Fill in and preview builds an answer ISO from the plan and the ESXi host's saved layout, and can attach it through iDRAC or iLO after your approval.",
    "Saved plans in step 1 lists each plan you saved with what it does and when it was saved; open one to carry on, or delete an old one."
   ],
   "guard": [
    "Steps only add what is missing; they never remove or replace a switch, address, disk, storage path or cluster. The one removal is extra saved iSCSI logins, after their own preview and approval, never the last login of a path.",
    "The MPIO policy is left at Windows' default unless you choose one. Storage validation runs only on a spare empty disk you pick.",
    "Apply needs a fresh preview of the same plan, checked by hash on each node.",
+   "Checks only read. A failed check keeps its step from being approved or marked done, and a Fix only opens the step that fixes it for the usual preview and approval.",
    "Disks are touched only while RAW, never the boot or system disk. The restart step never restarts this computer."
   ],
   "limits": [
