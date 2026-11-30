@@ -46,6 +46,9 @@ const (
 const (
 	hvCheckStepRead = "read"
 	hvCheckStepAll  = "all"
+	// hvCheckStepWatch is the watch after the build: checks gated there
+	// run again on a schedule (hvcheck_watch.go).
+	hvCheckStepWatch = "watch"
 )
 
 // hvCheckResult is one check's result for one target (a node, a disk, a
@@ -96,7 +99,9 @@ type hvCheckInput struct {
 	// ValidationReport is the text of the latest cluster validation report
 	// (check 14).
 	ValidationReport string
-	Now              time.Time
+	// LiveMigration is what the live migration test reported (check 16).
+	LiveMigration *hvCheckLMResult
+	Now           time.Time
 }
 
 // hvCheckDef is one check of the catalog.

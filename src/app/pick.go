@@ -93,6 +93,8 @@ func pickFilter(kind string) string {
 	switch kind {
 	case "iso":
 		return "ISO images (*.iso)\x00*.iso\x00All files (*.*)\x00*.*\x00\x00"
+	case "update":
+		return "Update packages (*.msu;*.cab)\x00*.msu;*.cab\x00All files (*.*)\x00*.*\x00\x00"
 	}
 	return "All files (*.*)\x00*.*\x00\x00"
 }

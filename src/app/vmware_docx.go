@@ -154,7 +154,7 @@ func vmRunbookDocxFor(runbookHTML string) string {
 }
 
 // writeRunbookDocx writes the same runbook as the HTML version, as Word.
-func writeRunbookDocx(path string, inventory *vmInventory, plan vmPlan, waves []vmRunbookWave, sizing vmSizing, rolling *vmRollingReport) error {
+func writeRunbookDocx(path string, inventory *vmInventory, plan vmPlan, waves []vmRunbookWave, sizing vmSizing, rolling *vmRollingReport, verification ...string) error {
 	profile, _ := vmTargetProfileFor(plan.Target)
 	d := &docxBuilder{}
 	title := "Migration runbook: VMware to " + vmTargetLabel(plan.Target)
@@ -169,6 +169,12 @@ func writeRunbookDocx(path string, inventory *vmInventory, plan vmPlan, waves []
 		roleRows = append(roleRows, []string{role.Where, role.Does, role.Needs})
 	}
 	d.table([]string{"Computer", "What runs there", "What it needs"}, roleRows)
+
+	if len(verification) > 0 {
+		d.heading(2, "Hyper-V host verification")
+		d.paragraph("Note", "The latest built-in checks of the target hosts. They only read the hosts.")
+		d.bullets(verification)
+	}
 
 	d.heading(2, "Capacity check")
 	d.table([]string{"VMs to move", "vCPUs", "Memory", "Storage used"}, [][]string{{strconv.Itoa(sizing.VMs), strconv.Itoa(sizing.VCPUs), vmFormatBytes(sizing.MemoryBytes), vmFormatBytes(sizing.UsedBytes)}})

@@ -247,6 +247,9 @@ type hvBuildSettings struct {
 	// tzutil /g shows it), or "" to leave each host's own. Verification
 	// fills it from the existing nodes when a node differs (rule 96).
 	TimeZone string `json:"timeZone,omitempty"`
+	// UpdatePackage is an .msu or .cab file on this computer that Install
+	// updates adds on a node behind the others (check 2's Fix).
+	UpdatePackage string `json:"updatePackage,omitempty"`
 }
 
 // hvBuildSizing is a datastore and the Cluster Shared Volume it needs.
