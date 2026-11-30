@@ -271,8 +271,29 @@ function rows(){var out=[],known={};
  var r=S.restore;if(r.status==='running'||(r.endedAtUnixMs&&r.endedAtUnixMs>now()-12*3600000)){out.push({key:'task:restore',kind:'task',method:'Restore',name:(r.scan&&r.scan.sourceComputer)||'Restore',detail:'To '+X.COMPUTER,state:r.status==='running'?'running':r.status==='failed'?'failed':'finished',reason:r.message,percent:-1,lagSeconds:-1,wave:0,actions:[]});}
  out.forEach(function(x){if(!x.stateText){x.stateText=stateText[x.state]||x.state;}if(!x.actions){x.actions=[];}});
  out.sort(function(a,b){if(a.wave!==b.wave){if(!a.wave||!b.wave){return b.wave?1:-1;}return a.wave-b.wave;}return a.name.toLowerCase()<b.name.toLowerCase()?-1:1;});
- var sum={total:out.length,states:{},scheduled:0,methods:{}};Object.keys(stateText).forEach(function(k){sum.states[k]=0;});out.forEach(function(x){sum.states[x.state]=(sum.states[x.state]||0)+1;sum.methods[x.kind]=(sum.methods[x.kind]||0)+1;if(x.cutoverAt&&x.state!=='cutover'){sum.scheduled++;}});return {rows:out,summary:sum};}
+ out.forEach(function(x){var t=x.kind==='plan'?'plan:'+x.plan:(x.kind==='job'||x.kind==='agent')?'agent:'+x.agent:(x.kind==='vm'||x.kind==='move')&&VM.inventory?'server:'+VM.inventory.server:'';if(t){x.customerTag=t;x.customer=custOf(t);}});
+ var sum={total:out.length,states:{},scheduled:0,methods:{}};Object.keys(stateText).forEach(function(k){sum.states[k]=0;});out.forEach(function(x){sum.states[x.state]=(sum.states[x.state]||0)+1;sum.methods[x.kind]=(sum.methods[x.kind]||0)+1;if(x.cutoverAt&&x.state!=='cutover'){sum.scheduled++;}});sum.customers=custSummaries(out);return {rows:out,summary:sum};}
 X.rows=rows;
+/* Customers and sites (customers.go): labels on plans, agents and Discovery servers. */
+var CUST={plans:{},agents:{},servers:{'vcenter.example.com':'Contoso'}};
+function custMap(k){return k==='plan'?CUST.plans:k==='agent'?CUST.agents:CUST.servers;}
+function custOf(tag){var i=tag.indexOf(':'),k=tag.slice(0,i),id=tag.slice(i+1);var own=custMap(k)[k==='server'?id.toLowerCase():id]||'';if(!own&&k==='plan'){var p=planById(id);if(p){own=CUST.servers[String(p.server||'').toLowerCase()]||'';}}return own;}
+function custNames(){var seen={};['plans','agents','servers'].forEach(function(k){Object.keys(CUST[k]).forEach(function(id){seen[CUST[k][id]]=1;});});return Object.keys(seen).sort();}
+var custRank=['failed','unreachable','behind','paused','cuttingover','testing','seeding','syncing','running','atcutover','agent','notconfigured','insync','finished','cutover'];
+function custSummaries(out){var by={},order=[],any=false;out.forEach(function(r){var k=(r.customer||'').toLowerCase();if(r.customer){any=true;}if(!by[k]){by[k]={name:r.customer||'',total:0,states:{},worst:''};order.push(k);}var c=by[k];c.total++;c.states[r.state]=(c.states[r.state]||0)+1;if(!c.worst||custRank.indexOf(r.state)<custRank.indexOf(c.worst)){c.worst=r.state;}});
+ if(!any){return null;}order.sort(function(a,b){if(!a!==!b){return a?-1:1;}return a<b?-1:1;});return order.map(function(k){var c=by[k];c.worstText=stateText[c.worst]||c.worst;c.worstCount=c.states[c.worst];return c;});}
+on('/api/customers',function(q){var d=q.data||{};if(q.method==='POST'){var name=String(d.customer||'').trim().slice(0,64),same=custNames().filter(function(n){return n.toLowerCase()===name.toLowerCase();})[0];if(same){name=same;}
+ (d.tags||[]).forEach(function(t){var i=t.indexOf(':'),k=t.slice(0,i),id=t.slice(i+1);if(k==='server'){id=id.toLowerCase();}if(name){custMap(k)[id]=name;}else{delete custMap(k)[id];}});return J(200,{ok:true,customer:name,names:custNames(),tags:CUST});}
+ return J(200,{ok:true,names:custNames(),tags:CUST});});
+var SUPPORT={running:false,path:'',files:0,started:0};
+on('/api/support/bundle',function(q){
+  if(q.method==='POST'){SUPPORT={running:true,path:'',files:0,started:Date.now()};}
+  if(SUPPORT.running){var n=Math.floor((Date.now()-SUPPORT.started)/400),total=48;
+    if(n<total){return J(200,{ok:true,running:true,step:'Adding Logs/VMs/APP'+String(n%12+1).padStart(2,'0')+'.log',done:n,total:total});}
+    SUPPORT.running=false;SUPPORT.path='C:\\Reports\\Support\\SIMM-Support-ADMIN01-'+new Date().toISOString().replace(/\D/g,'').slice(0,8)+'-'+new Date().toISOString().replace(/\D/g,'').slice(8,14)+'.zip';SUPPORT.files=total;}
+  return J(200,{ok:true,running:false,path:SUPPORT.path,files:SUPPORT.files});
+});
+on('/api/servers/report',function(q){var who=(q.data&&q.data.customer)||'';var list=rows().rows.filter(function(r){return !who||(who==='\u0000none'?!r.customer:String(r.customer||'').toLowerCase()===who.toLowerCase());});return J(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-'+(who&&who!=='\u0000none'?who.replace(/[^A-Za-z0-9]+/g,'-'):'All-servers')+'.html',rows:list.length});});
 on('/api/servers',function(q){var d=q.data;
  if(q.method==='GET'){var r=rows();return J(200,{ok:true,local:{hyperV:true,computer:X.COMPUTER,running:V.receiver.running,folder:V.receiver.folder||'',defaultFolder:'C:\\ClusterStorage\\Volume2\\Replicas',port:44380,addresses:['192.0.2.40']},rows:r.rows,summary:r.summary,bulk:BULK,hyperVHere:true,isAdministrator:true,inventory:VM.inventory?VM.inventory.server:'',console:true,now:iso()});}
  if(d.action==='stop'){BULK.stop=true;return ok();}

@@ -346,6 +346,9 @@ type application struct {
 	transfers *vmTransferBoard
 	repl      replRuntime
 	servers   asRuntime
+	// customers are the customer and site labels (customers.go).
+	customers *customerStore
+	support   supportRuntime
 	// rollback is Roll back after a cutover (rollback_windows.go).
 	rollback rbRuntime
 }
@@ -2530,6 +2533,9 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/move", a.handleVMwareMove)
 	mux.HandleFunc("/api/plans", a.handlePlans)
 	mux.HandleFunc("/api/servers", a.handleServers)
+	mux.HandleFunc("/api/customers", a.handleCustomers)
+	mux.HandleFunc("/api/servers/report", a.handleServersReport)
+	mux.HandleFunc("/api/support/bundle", a.handleSupportBundle)
 	go a.startPlans()
 	go a.startBackups()
 	go a.startSQL()

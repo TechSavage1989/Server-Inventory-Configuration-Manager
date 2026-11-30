@@ -24,6 +24,8 @@ type asRuntime struct {
 	started time.Time
 	ended   time.Time
 	cancel  context.CancelFunc
+	// report is the last status report written (allservers_report.go).
+	report string
 }
 
 func (a *application) asWavesLocked() *asWaveStore {
@@ -81,7 +83,7 @@ func (a *application) asRows() ([]asRow, asSummary, *replConsole, *mbRunner) {
 	board := a.transfers
 	tasks := a.asTasksLocked(time.Now())
 	a.mu.Unlock()
-	in := asInput{Inventory: inventory, JobWaves: waves.All(), VMWaves: vmWaves, Now: time.Now()}
+	in := asInput{Inventory: inventory, JobWaves: waves.All(), VMWaves: vmWaves, Customers: a.customerStore().Snapshot(), Now: time.Now()}
 	if console != nil {
 		in.Agents, _ = console.Rows()
 	}

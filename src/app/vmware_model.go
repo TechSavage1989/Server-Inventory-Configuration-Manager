@@ -65,13 +65,16 @@ func vmToolsVersionText(version string) string {
 }
 
 type vmInventory struct {
-	Schema      int           `json:"schema"`
-	Server      string        `json:"server"`
-	ServerType  string        `json:"serverType"`
-	Product     string        `json:"product"`
-	APIVersion  string        `json:"apiVersion"`
-	CollectedAt time.Time     `json:"collectedAt"`
-	CollectedBy string        `json:"collectedBy"`
+	Schema      int       `json:"schema"`
+	Server      string    `json:"server"`
+	ServerType  string    `json:"serverType"`
+	Product     string    `json:"product"`
+	APIVersion  string    `json:"apiVersion"`
+	CollectedAt time.Time `json:"collectedAt"`
+	CollectedBy string    `json:"collectedBy"`
+	// Customer is the customer or site label of this server (customers.go),
+	// copied in when the reports are written so they carry it.
+	Customer    string        `json:"customer,omitempty"`
 	Datacenters []string      `json:"datacenters"`
 	Clusters    []vmCluster   `json:"clusters"`
 	Hosts       []vmHost      `json:"hosts"`

@@ -424,13 +424,17 @@ func writeVMReportDocx(path string, model *vmReportModel) error {
 	var cover strings.Builder
 	cover.WriteString(dxPara("Title", dxText(model.Title)))
 	cover.WriteString(dxPara("Subtitle", dxText(inv.ServerType+" "+inv.Server)))
-	coverRows := [][]vmDocxCell{
+	coverRows := [][]vmDocxCell{}
+	if inv.Customer != "" {
+		coverRows = append(coverRows, []vmDocxCell{{XML: dxStyled("Customer", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(inv.Customer)}})
+	}
+	coverRows = append(coverRows, [][]vmDocxCell{
 		{{XML: dxStyled("Source", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(strings.TrimSpace(inv.ServerType + " " + inv.Server))}},
 		{{XML: dxStyled("Product", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(inv.Product)}},
 		{{XML: dxStyled("Read", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(strings.TrimSpace(vmReportDate(inv.CollectedAt) + " by " + inv.CollectedBy))}},
 		{{XML: dxStyled("Contents", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(fmt.Sprintf("%d VMs, %d hosts, %d %s, %d %s", len(model.VMs), len(inv.Hosts), len(inv.Datastores), strings.ToLower(words.Storage), len(inv.Networks), strings.ToLower(words.Networks)))}},
 		{{XML: dxStyled("Written", true, "52647C", 17), Fill: "F4F6FA"}, {XML: dxText(vmReportDate(model.Generated) + " by " + d.footer)}},
-	}
+	}...)
 	cover.WriteString(vmDocxTable(vmDocxPortraitWidth, []int{22, 78}, nil, coverRows, "ReportTable"))
 	cover.WriteString(dxPara("Note", dxText("Read-only: nothing in "+words.Platform+" was changed to write this report. Readiness is a guide based on the configuration "+words.Platform+" reports; confirm against your target's supported guest list and test a migration before moving production VMs.")))
 
