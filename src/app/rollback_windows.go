@@ -468,7 +468,7 @@ func (o *rbWindowsOps) RollbackAgent(ctx context.Context, rec *rbRecord, log fun
 	log("Asking the agent on " + rec.Source.Name + " to roll its job back.")
 	if err := client.Action(callCtx, rec.Source.Job, "rollback"); err != nil {
 		if strings.Contains(err.Error(), "unknown action") {
-			return errors.New("the agent on " + rec.Source.Name + " is older than this console and cannot roll back its job; update it with Install agents in Replicate servers")
+			return errors.New("the agent on " + rec.Source.Name + " is older than this console and cannot roll back its job; update it locally on the source server, then pair it again in Replicate servers")
 		}
 		return err
 	}

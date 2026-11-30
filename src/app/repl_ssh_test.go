@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -106,69 +105,87 @@ func replTestSSHServer(t *testing.T, password string) (port int, fingerprint str
 	}
 }
 
-func TestSSHInstallTrustsOnlyTheHostKeyAndKeepsThePasswordOffCommandLines(t *testing.T) {
+func TestSSHTrustsOnlyTheHostKeyAndKeepsThePasswordOffCommandLines(t *testing.T) {
 	password := "Fict1onal-Pass!"
 	port, fingerprint, commands := replTestSSHServer(t, password)
 	target := replSSHTarget{Host: "127.0.0.1", Port: port, User: "root", Password: password}
-	// A stand-in agent: checks its arguments and prints what the real one does.
-	thumb := strings.TrimSuffix(strings.Repeat("AB:", 32), ":")
-	agent := []byte("#!/bin/sh\n[ \"$1\" = --agent-install ] && [ \"$3\" = 44390 ] || exit 3\necho 'Agent key:              abcdefghijklmnopqrstuvwxyz234567'\necho 'Certificate thumbprint: " + thumb + "'\n")
-	var logged []string
-	log := func(s string) { logged = append(logged, s) }
-
-	_, _, err := replSSHInstallAgent(context.Background(), target, agent, 44390, log)
+	_, err := replSSHDial(context.Background(), target)
 	var untrusted *replUntrustedHostKey
 	if !errors.As(err, &untrusted) || untrusted.Fingerprint != fingerprint || untrusted.Changed {
 		t.Fatalf("an unknown host key must be refused with its fingerprint: %v", err)
 	}
 	target.HostKey = "SHA256:somethingelse"
-	if _, _, err := replSSHInstallAgent(context.Background(), target, agent, 44390, log); !errors.As(err, &untrusted) || !untrusted.Changed {
+	if _, err := replSSHDial(context.Background(), target); !errors.As(err, &untrusted) || !untrusted.Changed {
 		t.Fatalf("a different host key must be refused as changed: %v", err)
 	}
 	target.HostKey = fingerprint
 	wrong := target
 	wrong.Password = "nope"
-	if _, _, err := replSSHInstallAgent(context.Background(), wrong, agent, 44390, log); err == nil || !strings.Contains(err.Error(), "refused") {
+	if _, err := replSSHDial(context.Background(), wrong); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("a wrong password: %v", err)
 	}
-	key, thumbprint, err := replSSHInstallAgent(context.Background(), target, agent, 44390, log)
+	client, err := replSSHDial(context.Background(), target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if key != "abcdefghijklmnopqrstuvwxyz234567" || thumbprint != thumb {
-		t.Fatalf("key %q thumbprint %q", key, thumbprint)
+	defer client.Close()
+	out, err := replSSHRun(context.Background(), client, "printf SSH-ready", strings.NewReader(""))
+	if err != nil || out != "SSH-ready" {
+		t.Fatalf("a pinned, authenticated connection must still run supported commands: %q, %v", out, err)
+	}
+	target.User = "administrator"
+	command, input := replSSHSudo(target, "/usr/local/sbin/simm-agent --agent-uninstall")
+	data, err := io.ReadAll(input)
+	if err != nil || string(data) != password+"\n" || strings.Contains(command, password) {
+		t.Fatal("sudo must receive the password only on standard input")
 	}
 	for _, command := range commands() {
 		if strings.Contains(command, password) {
 			t.Fatal("the password reached a command line")
 		}
 	}
-	for _, line := range logged {
-		if strings.Contains(line, password) {
-			t.Fatal("the password reached the log")
+	if strings.Contains(replSSHScrub("refused "+password, password), password) {
+		t.Fatal("the password reached an error message")
+	}
+}
+
+func TestSSHRemoteAgentInstallRefusesBeforeConnecting(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	accepted := make(chan struct{}, 1)
+	go func() {
+		connection, err := listener.Accept()
+		if err == nil {
+			accepted <- struct{}{}
+			connection.Close()
+		}
+	}()
+	for _, hostKey := range []string{"", "SHA256:already-trusted-host"} {
+		target := replSSHTarget{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port, User: "root", Password: "Fict1onal-Pass!", HostKey: hostKey}
+		key, thumbprint, err := replSSHInstallAgent(context.Background(), target, []byte("#!/bin/sh\nexit 0\n"), 44390, func(string) { t.Error("a refused install must not start a remote operation") })
+		if err == nil || err.Error() != replRemoteInstallDisabled || key != "" || thumbprint != "" {
+			t.Fatalf("remote install must be refused even with trusted credentials: key %q, thumbprint %q, error %v", key, thumbprint, err)
 		}
 	}
-	if leftovers, _ := filepath.Glob("/tmp/simm-agent.*"); len(leftovers) > 0 {
-		for _, dir := range leftovers {
-			if info, err := os.Stat(dir); err == nil && info.ModTime().After(testStart) {
-				t.Fatalf("the upload folder %s was left behind", dir)
-			}
-		}
+	select {
+	case <-accepted:
+		t.Fatal("a refused remote install opened a network connection")
+	case <-time.After(50 * time.Millisecond):
 	}
-	// A failing install reports the agent's output, without the password.
-	failing := []byte("#!/bin/sh\necho 'disk full " + password + "' >&2\nexit 1\n")
-	if _, _, err := replSSHInstallAgent(context.Background(), target, failing, 44390, log); err == nil || strings.Contains(err.Error(), password) || !strings.Contains(err.Error(), "disk full") {
-		t.Fatalf("a failing install: %v", err)
-	}
+}
+
+func TestLinuxAgentFileValidation(t *testing.T) {
 	if _, err := replLoadLinuxAgent(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("a missing agent file was accepted")
 	}
 	script := filepath.Join(t.TempDir(), "agent")
-	os.WriteFile(script, agent, 0700)
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := replLoadLinuxAgent(script); err == nil {
 		t.Fatal("a script was accepted as the Linux agent")
 	}
-	_ = strconv.Itoa
 }
-
-var testStart = func() (t0 time.Time) { return time.Now() }()

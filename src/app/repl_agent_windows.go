@@ -387,7 +387,7 @@ func replInstallLocal(port int, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := replCreateService(nil, target); err != nil {
+	if err := replCreateService(target); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "The replication agent is installed and running on port %d.\n\nIn the console's Migration and replication tab, Replicate servers, add this server with:\n  Agent key:              %s\n  Certificate thumbprint: %s\n\nThe key is shown only now; it is not saved on this server.\n", port, key, vmNormalizeThumbprint(thumbprint))
@@ -431,18 +431,15 @@ func replReplaceFile(temporary, to string) error {
 	return os.Rename(temporary, to)
 }
 
-// replCreateService creates (or updates) and starts the agent service on
-// this computer, or on the computer manager is connected to.
-func replCreateService(manager *mgr.Mgr, binary string) error {
-	if manager == nil {
-		local, err := mgr.Connect()
-		if err != nil {
-			return err
-		}
-		defer local.Disconnect()
-		manager = local
-		eventlog.InstallAsEventCreate(replEventSource, eventlog.Error|eventlog.Warning|eventlog.Info)
+// replCreateService creates (or updates) and starts the agent on this
+// computer only. It cannot receive a remote service-manager connection.
+func replCreateService(binary string) error {
+	manager, err := mgr.Connect()
+	if err != nil {
+		return err
 	}
+	defer manager.Disconnect()
+	eventlog.InstallAsEventCreate(replEventSource, eventlog.Error|eventlog.Warning|eventlog.Info)
 	command := `"` + binary + `" --agent-service`
 	service, err := manager.OpenService(replServiceName)
 	if err == nil {

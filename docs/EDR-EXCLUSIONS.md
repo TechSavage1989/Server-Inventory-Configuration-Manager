@@ -38,6 +38,19 @@ A test (`TestAgentCodeStartsNoPowerShellAndDeletesNoShadowCopies`) fails the
 build if agent code starts PowerShell or uses `Win32_ShadowCopy`, `vssadmin`,
 `DeleteSnapshots`, `wmic` or `-EncodedCommand`.
 
+## Local setup only
+
+Remote agent service installation is disabled. The console no longer copies
+an agent through an administrative share or creates a service through remote
+SCM, and it refuses Linux agent installation over SSH. The former push API
+returns a refusal before reading hosts or credentials. Set up the signed
+Windows agent or the Linux release agent locally on its source server, then
+use **Replicate servers > Add an existing agent** with the key and certificate
+thumbprint printed by setup. Existing agents, jobs and their saved logs are
+kept. This change removes the remote service creation pattern; it does not
+claim that endpoint protection can never flag whole-disk reads or network
+transfers.
+
 ## Signing
 
 Every release is signed with Azure Artifact Signing and the release fails if
@@ -46,7 +59,7 @@ signing does not happen (see `CODE_SIGNING.md`).
 | File | Where it runs | Signed |
 | --- | --- | --- |
 | `Server-Inventory-Configuration-Manager.exe` | Admin computer (console), Hyper-V hosts, migration targets | Authenticode, timestamped |
-| `SIMM-Agent.exe` in `C:\Program Files\Server Inventory and Migration Manager Agent\` | Each Windows server being replicated | Same file as the console EXE, copied by push install or `--agent-install`; same signature and SHA-256 as the release |
+| `SIMM-Agent.exe` in `C:\Program Files\Server Inventory and Migration Manager Agent\` | Each Windows server being replicated | Same file as the console EXE, copied by local `--agent-install`; same signature and SHA-256 as the release |
 | `X:\Receiver\` on receiver media | New VM or server booted from the ISO | Same EXE; Windows PE itself comes from your own Windows ADK |
 | PowerShell scripts the console writes to disk and runs (restore, file share migration, guest preparation, receiver media, Hyper-V read and copy, disk fix-ups) | Admin computer or the server the console runs on | Authenticode-signed at release (3.2.34 and later) |
 | `Export-ServerInventory.ps1`, `Run-Inventory.ps1` (inventory collection) | Computer being inventoried | Not signed: their exact bytes are the protected baseline |
@@ -65,7 +78,6 @@ The SHA-256 must equal the release's `Server-Inventory-Configuration-Manager.exe
 
 | Behaviour | Why | When |
 | --- | --- | --- |
-| A service created remotely through the service manager and the administrative share | Push install (**Install agents**). Same pattern as PsExec | Once per server, from the console. Avoid it by installing locally: copy the EXE to the server and run `SIMM-Agent.exe --agent-install` as administrator, then add the server in the console with the key and thumbprint it prints |
 | Volume Shadow Copy backup sessions (VSS writers freeze and thaw) | Each round | Every round, on every NTFS and ReFS volume of the job's disks |
 | Raw reads of `\\.\PhysicalDriveN` and shadow copy devices | Copying disks | Every round |
 | `TerminateProcess` of one process of this same application (same executable path or name) that still listens on the receiver's port, after checking its path again | **Close the other copy and start receiving**, when a copy left running without a window holds port 44380 | Only when the operator chooses that button; no other process is ever ended |
@@ -408,13 +420,12 @@ Signer: the subject shown by `Get-AuthenticodeSignature` for the release EXE
 
 ## Shadow copies left by 3.2.33
 
-The 3.2.33 agent took persistent shadow copies. If it was ended during a round
-one or two may remain on the server. They were not recorded, so the agent does
-not remove them. List them with `vssadmin list shadows`: ours have type
-**ClientAccessible** and the time of the interrupted round. Windows' own
-Previous Versions copies have type **ClientAccessibleWriters**; leave those.
-Remove ours one at a time with `vssadmin delete shadows /shadow={ID}`
-(security software may ask you to confirm this on the console).
+The 3.2.33 agent took persistent shadow copies. If it was ended during a round,
+old snapshots may remain. They were not recorded, so this application does not
+remove them and must not offer a deletion command. Preserve existing shadow
+copies and have the backup administrator review their ownership and retention.
+Current agents use non-persistent, auto-release VSS backup sets and never call
+shadow-copy deletion APIs.
 
 ## When the agent stops answering
 

@@ -852,9 +852,9 @@ window.TOUR_STEPS = [
       "Servers, not answering, jobs, up to date, behind, failing, paused, cut over and alerts."
      ],
      [
-      "#rpPlatform",
-      "Install the agent",
-      "Windows through the administrative share, or Linux over SSH with the host key pinned. Your current sign-in is the default account."
+      "#rpSetup",
+      "Local agent setup",
+      "Open the Windows or Linux instructions and run setup on the source server. Add the existing agent here with its key and certificate thumbprint. Remote installation is disabled."
      ],
      [
       "#rpReceiverLink",
@@ -889,7 +889,7 @@ window.TOUR_STEPS = [
    "At cutover the listed services stop and a verified final round runs; any failure starts the services again and replication carries on."
   ],
   "limits": [
-   "Push install across a real domain and striped or mirrored dynamic volumes on 2016 to 2022 still need field validation."
+   "Local setup and pairing on real Windows and Linux servers, plus striped or mirrored dynamic Windows volumes, still need field validation."
   ]
  },
  {
@@ -1142,7 +1142,7 @@ window.TOUR_STEPS = [
      [
       "#asActions",
       "Bulk actions",
-      "Install agents, create jobs, sync, pause, resume, test failover, set wave, cut over, cancel a scheduled cutover. Each runs through that method's own rules."
+      "Open local agent setup and pairing, create jobs, sync, pause, resume, test failover, set wave, cut over, cancel a scheduled cutover. Each runs through that method's own rules."
      ],
      [
       "#asRows *@@Seeded and kept in sync",
