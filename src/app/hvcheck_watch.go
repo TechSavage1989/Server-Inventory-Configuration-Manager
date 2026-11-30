@@ -1,6 +1,6 @@
 package main
 
-// The watch after a build or migration (rule 96): the checks gated at
+// The watch after a build or migration (rule 99): the checks gated at
 // "watch" (network, management, iSCSI paths, SAN disks, MPIO, Shielded VM
 // certificates, cluster health, and the connectors' and backups' checks that
 // ask for it) run again on a schedule for a number of days, while the plan

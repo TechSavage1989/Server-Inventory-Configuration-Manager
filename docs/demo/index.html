@@ -1041,7 +1041,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.3.17. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.4.0. Update checks begin after startup.</div>
         <ul class="update-notes hidden" id="updateNotes"></ul>
       </div>
       <div class="update-actions">
@@ -2287,7 +2287,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.3.17</strong> · Collector <strong>v3.3.17</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.4.0</strong> · Collector <strong>v3.4.0</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2423,8 +2423,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.3.17 · Collector v3.3.17</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.3.17.</div></div>
+    <div class="about-versions">Interface v3.4.0 · Collector v3.4.0</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.4.0.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -3923,7 +3923,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var items=[];vmArr(result.runs).forEach(function(r){var where=r.computer==='.'||!r.computer?'this computer':hbLabelFor(r.computer);vmArr(r.output&&r.output.changes).forEach(function(c){items.push(where+': '+c);});});
     var alert='';if(String(step.id).indexOf('lmtest:')===0){alert='The VM keeps running while it moves. Its network replies usually pause for under a second at the switch-over.';}if(step.id==='network'){alert='Creating a switch on a node\'s management adapter moves its address to the switch: the remote session drops for a few seconds (longer if the management VLAN changes). Afterwards the application waits for each node to answer over WinRM again and checks its address, gateway, DNS and the cluster\'s address.';}else if(step.id==='restart'){alert='Each node restarts in turn and is waited for over WinRM before the next one; a restart counts as done only once the node reports a new boot time. Running VMs on a node stop with it.';}else if(step.id==='disks'){alert='Only empty disks are touched: each is checked again right before it is initialized.';}else if(step.id==='validate'&&s.plan&&s.plan.cluster&&s.plan.cluster.storageTests){alert='The Storage tests take the shared disks offline briefly. Run them only before VMs use these disks.';}
     openMigrateDialog({title:'Apply: '+step.title,understand:'I understand these changes are made on the listed computers now',path:'/api/hvbuild/apply',field:'confirm',body:{step:step.id},expected:s.plan.name,label:'Type the plan\'s name to approve',button:'Apply',paragraphs:['These changes are made, in this order, and nothing else. A computer whose list no longer matches changes nothing.'],list:items,alert:alert,after:function(){hbOpenSteps[step.id]=true;vmMarkRunning('hvbuild','hvbuilding','Applying '+step.title+'.');}});}
-  // Built-in verification (rule 96): results, Fix buttons and the node
+  // Built-in verification (rule 99): results, Fix buttons and the node
   // comparison view. Checks only read; a Fix opens the step that fixes it.
   var hbCheckWords={pass:['Pass','run-succeeded'],warn:['Review','run-skipped'],fail:['Fail','run-failed'],skip:['Not applicable','run-canceled']};
   function hbCheckGated(s,step){return vmArr(s.checkCatalog).some(function(c){return vmArr(c.gates).some(function(g){return g.step===step;});});}
@@ -4830,7 +4830,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       list.appendChild(item);
     });
   }
-  // Backups and identity (rule 98): coverage of every migrated VM in
+  // Backups and identity (rule 100): coverage of every migrated VM in
   // Acronis, the next-morning first-backup check and the identity map that
   // explains duplicate Acronis and RMM records. Reads only; the one fix adds
   // a new VM to its source's plan after the confirmation of Help > Settings.

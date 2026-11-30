@@ -245,7 +245,7 @@ type hvBuildSettings struct {
 	MACBase string `json:"macBase,omitempty"`
 	// TimeZone is the Windows time zone ID every host should use (as
 	// tzutil /g shows it), or "" to leave each host's own. Verification
-	// fills it from the existing nodes when a node differs (rule 96).
+	// fills it from the existing nodes when a node differs (rule 99).
 	TimeZone string `json:"timeZone,omitempty"`
 	// UpdatePackage is an .msu or .cab file on this computer that Install
 	// updates adds on a node behind the others (check 2's Fix).

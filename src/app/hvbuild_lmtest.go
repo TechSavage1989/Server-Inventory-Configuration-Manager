@@ -1,6 +1,6 @@
 package main
 
-// The live migration test (check 16, rule 96): an approved step that live
+// The live migration test (check 16, rule 99): an approved step that live
 // migrates one running clustered VM the operator chose to a node of the plan
 // and back again, pinging it all the time, and reports each way. It is the
 // only build step that moves a VM; it changes no setting of the VM, the
