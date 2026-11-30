@@ -40,7 +40,7 @@ function migrateIdle(){return {running:false,action:'',status:'idle',message:'',
 function vmwareIdle(){return {running:false,action:'',status:'idle',message:'',server:'',account:'',certificate:null,summary:null,inventorySerial:0,outputFolder:'',reportPath:'',runbookPath:'',planCsvPath:'',guestSerial:0,guestMessage:'',guestError:false,guestWorkPath:'C:\\Users\\admin\\AppData\\Local\\Server Inventory Configuration Manager\\Guest-Migration',compareSerial:0,compareError:'',sendSerial:0,send:null,sendError:'',hvBuild:{plan:null,revision:'',steps:[],results:{},saved:[],serial:0,here:'ADMIN01'},receiver:{running:false,port:44380,sessions:0,firewall:false,defaultFolder:'D:\\Migration\\VMware-Copies\\Received'},cancelRequested:false,logs:[],startedAtUnixMs:0,endedAtUnixMs:0};}
 // Synthetic disk converter state; formats mirror vmDiskFormatNames in vmdisk_image.go.
 function convertIdle(){return {running:false,status:'idle',message:'',source:'',target:'',format:'',info:null,progress:{pass:0,chunks:0,done:0,bytesRead:0,bytesWritten:0,changed:0,zero:0},result:null,cancelRequested:false,serial:0,startedAtUnixMs:0,endedAtUnixMs:0,
- formats:[{id:'vhdx',name:'VHDX (dynamic)',extension:'.vhdx',use:'Hyper-V, Scale HyperCore, Nutanix AHV',limit:70368744177664},{id:'qcow2',name:'qcow2',extension:'.qcow2',use:'Proxmox VE, Nutanix AHV, Scale HyperCore, KVM',limit:4611686018427387904},{id:'vmdk',name:'VMDK (monolithic sparse)',extension:'.vmdk',use:'VMware Workstation, vmkfstools -i on ESXi, Nutanix AHV',limit:2190433320960},{id:'vmdk-flat',name:'VMDK (ESXi flat)',extension:'.vmdk',use:'ESXi datastores (descriptor plus -flat.vmdk)',limit:4611686018427387904},{id:'vhd',name:'VHD (dynamic)',extension:'.vhd',use:'Older Hyper-V, Scale HyperCore, Virtual PC',limit:2190433320960},{id:'vhd-fixed',name:'VHD (fixed)',extension:'.vhd',use:'Azure uploads and tools that need a fixed VHD',limit:2190433320960},{id:'raw',name:'Raw image',extension:'.img',use:'dd, physical disks (V2P), Proxmox, any hypervisor',limit:4611686018427387904}],
+ formats:[{id:'vhdx',name:'VHDX (dynamic)',extension:'.vhdx',use:'Hyper-V, Scale HyperCore, Nutanix AHV',limit:70368744177664},{id:'vhdx-fixed',name:'VHDX (fixed)',extension:'.vhdx',use:'Hyper-V disks that should never grow, such as busy databases',limit:70368744177664},{id:'qcow2',name:'qcow2',extension:'.qcow2',use:'Proxmox VE, Nutanix AHV, Scale HyperCore, KVM',limit:4611686018427387904},{id:'vmdk',name:'VMDK (monolithic sparse)',extension:'.vmdk',use:'VMware Workstation, vmkfstools -i on ESXi, Nutanix AHV',limit:2190433320960},{id:'vmdk-flat',name:'VMDK (ESXi flat)',extension:'.vmdk',use:'ESXi datastores (descriptor plus -flat.vmdk)',limit:4611686018427387904},{id:'vhd',name:'VHD (dynamic)',extension:'.vhd',use:'Older Hyper-V, Scale HyperCore, Virtual PC',limit:2190433320960},{id:'vhd-fixed',name:'VHD (fixed)',extension:'.vhd',use:'Azure uploads and tools that need a fixed VHD',limit:2190433320960},{id:'vdi',name:'VDI (dynamic)',extension:'.vdi',use:'Oracle VirtualBox',limit:1125899905794048},{id:'vdi-fixed',name:'VDI (fixed)',extension:'.vdi',use:'Oracle VirtualBox, pre-allocated',limit:1125899905794048},{id:'raw',name:'Raw image',extension:'.img',use:'dd, physical disks (V2P), Proxmox, any hypervisor',limit:4611686018427387904}],
  repairTargets:[{id:'hyperv',label:'Hyper-V',driver:'hyperv',virtio:false},{id:'scale',label:'Scale Computing HyperCore',driver:'kvm',virtio:true},{id:'nutanix',label:'Nutanix AHV',driver:'kvm',virtio:true},{id:'proxmox',label:'Proxmox VE (KVM)',driver:'kvm',virtio:true},{id:'vsphere',label:'VMware ESXi',driver:'vmware',virtio:false},{id:'physical',label:'Physical server',driver:'physical',virtio:false}],task:'convert',repairTarget:'',repair:null,log:[],
  send:{platforms:[{id:'vsphere',name:'VMware ESXi or vCenter',detail:'Imported as a new VM through vSphere (stream-optimized VMDK).'},{id:'hyperv',name:'Hyper-V on this computer',detail:'A VHDX in the folder you choose, attached to a new VM.'},{id:'proxmox',name:'Proxmox VE',detail:'Uploaded to a storage with the Import content type, then imported into a new VM.'},{id:'nutanix',name:'Nutanix AHV',detail:'Uploaded as a disk image in Prism Central, then cloned into a new VM.'},{id:'scale',name:'Scale HyperCore',detail:'Uploaded as a virtual disk (HyperCore 9.2 or later), then attached to a new VM.'}],platform:'',server:'',user:'',node:'',connected:false,version:'',hyperVHere:false,stage:'',done:0,total:0}};}
 function convertInfoFixture(path,size){return {path,format:'vmdk',formatName:'VMDK',variant:'monolithicSparse',virtualSize:size||107374182400,fileSize:21474836480,dataBytes:21474836480,chain:[path,'D:\\VMs\\APP01\\APP01-base.vmdk'],notes:['Differencing disk: 2 disks in the chain are merged into one','<b>not markup</b>']};}
@@ -383,7 +383,7 @@ async function fixture(browser,old=false){
    if(action==='browse'){send(200,data.kind==='folder'?{ok:true,selected:true,path:'E:\\Hyper-V\\Disks'}:{ok:true,selected:true,path:'D:\\VMs\\APP01\\APP01-000001.vmdk'});return;}
    if(action==='localdisks'){send(200,{ok:true,computer:'SRV-DEMO-01',disks:[{number:0,size:137438953472,system:true,volumes:[{name:'\\\\?\\Volume{1}\\',mounts:['C:\\'],fileSystem:'NTFS',length:136365211648}]},{number:1,size:536870912000,system:false,volumes:[{name:'\\\\?\\Volume{2}\\',mounts:['D:\\'],fileSystem:'NTFS',length:536870912000}]}]});return;}
    if(action==='inspect'&&/^\\\\\.\\PhysicalDrive\d+$/.test(data.path)){send(200,{ok:true,info:{path:data.path,format:'raw',formatName:'Disk 0 of this computer',variant:'SRV-DEMO-01',virtualSize:137438953472,fileSize:137438953472,dataBytes:137438953472,notes:['C: (NTFS, 127 GB): read from a new shadow copy.']},boot:{partitionStyle:'GPT',firmware:'uefi',systemPartition:true,partitions:4,note:''},suggested:'SRV-DEMO-01-PhysicalDrive0.vhdx'});return;}
-   if(action==='inspect'){const info=convertInfoFixture(data.path,convertSize);send(200,{ok:true,info,boot:{partitionStyle:'GPT',firmware:'uefi',systemPartition:true,partitions:3,note:''},suggested:'D:\\VMs\\APP01\\APP01-000001'+({vhdx:'.vhdx',qcow2:'.qcow2',raw:'.img',vhd:'.vhd','vhd-fixed':'.vhd',vmdk:'.vmdk','vmdk-flat':'.vmdk'}[data.format]||'.vhdx')});return;}
+   if(action==='inspect'){const info=convertInfoFixture(data.path,convertSize);send(200,{ok:true,info,boot:{partitionStyle:'GPT',firmware:'uefi',systemPartition:true,partitions:3,note:''},suggested:'D:\\VMs\\APP01\\APP01-000001'+({vhdx:'.vhdx',qcow2:'.qcow2',raw:'.img',vhd:'.vhd','vhd-fixed':'.vhd','vhdx-fixed':'.vhdx',vdi:'.vdi','vdi-fixed':'.vdi',vmdk:'.vmdk','vmdk-flat':'.vmdk'}[data.format]||'.vhdx')});return;}
    if(action==='start'){Object.assign(c,{running:true,status:'running',source:data.source,target:data.target,format:data.format,message:'Converting APP01-000001.vmdk.',startedAtUnixMs:Date.now(),endedAtUnixMs:0,progress:{pass:1,chunks:200,done:50,bytesRead:209715200,bytesWritten:104857600,changed:0,zero:10}});send(200,{ok:true});return;}
    if(action==='cancel'){c.cancelRequested=true;send(200,{ok:true});return;}
    if(action==='connect'&&data.server==='untrusted.example.com'&&!data.thumbprint){c.send=Object.assign({},c.send,{platform:data.platform,certificate:{thumbprint:'AA:BB:CC',subject:'CN=untrusted'}});send(409,{error:'The certificate of untrusted.example.com is not trusted.',certificate:{thumbprint:'AA:BB:CC'}});return;}
@@ -427,6 +427,8 @@ async function fixture(browser,old=false){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};profileCalls.push({method:req.method,body:data});
    if(req.method==='GET'){send(200,{ok:true,profiles});return;}
    if(data.action==='save'){if(!data.profile.name){send(400,{ok:false,error:'Name the defaults.'});return;}const i=profiles.findIndex(p=>p.name.toLowerCase()===data.profile.name.toLowerCase());if(i>=0){profiles.splice(i,1);}profiles.push(data.profile);profiles.sort((x,y)=>x.name.localeCompare(y.name));send(200,{ok:true,profiles});return;}
+   if(data.action==='export'){send(200,{ok:true,path:'C:\\Users\\admin\\Documents\\'+data.name+'.simm-template.json',profiles});return;}
+   if(data.action==='import'){profiles.push({name:'Branch office',syncMinutes:15,concurrency:1,copyRoot:'E:\\Copies',throttle:{},options:{},networkMap:[]});profiles.sort((x,y)=>x.name.localeCompare(y.name));send(200,{ok:true,imported:'Branch office',path:'branch.simm-template.json',profiles});return;}
    if(data.action==='delete'){const i=profiles.findIndex(p=>p.name===data.name);if(i<0){send(404,{ok:false,error:'Those defaults no longer exist.'});return;}profiles.splice(i,1);send(200,{ok:true,profiles});return;}
    send(400,{ok:false,error:'Unknown action.'});return;
   }
@@ -439,7 +441,7 @@ async function fixture(browser,old=false){
    send(200,{ok:true});return;
   }
   if(url.pathname==='/api/output-root'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);outputRootCalls.push(data);if(data.outputRoot==='Q:\\NoSuchDrive'){send(400,{ok:false,error:'Reports cannot be saved there: synthetic failure.'});return;}state.defaultOutputRoot=data.outputRoot;send(200,{ok:true,outputRoot:data.outputRoot,saved:true});return;}
-  if(url.pathname==='/api/pick'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);pickCalls.push(data);if(pickReject){send(400,{ok:false,error:pickReject});return;}send(200,{ok:true,selected:true,path:data.kind==='remote'?'C:\\ClusterStorage\\Volume1\\Picked':data.kind==='file'?'E:\\Media\\receiver.iso':'E:\\Picked'});return;}
+  if(url.pathname==='/api/pick'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);pickCalls.push(data);if(pickReject){send(400,{ok:false,error:pickReject});return;}send(200,{ok:true,selected:true,path:data.kind==='remote'?'C:\\ClusterStorage\\Volume1\\Picked':data.kind==='file'?(data.filter==='csv'?'E:\\Lists\\wave-1.csv':'E:\\Media\\receiver.iso'):'E:\\Picked'});return;}
   if(url.pathname.startsWith('/api/sql/')){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    const action=url.pathname.slice(9);let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};sqlCalls.push({action,body:data});
@@ -3339,7 +3341,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-send-target="0"]').selectOption('disk-1');await f.page.locator('#vmSendLimit').fill('200');
   await f.page.locator('#vmSendStart').click();
   await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Working');
-  assert.deepEqual(vmwareCalls(f,'agent/send').map(c=>c.body),[{disks:[0],address:'hv01.example.com',thumbprint:'3f9a6c0e1b7d4a25c8e0f13b6a9d2c4e7f0a1b3c5d7e9f2a4c6e8b0d1f3a5c7e',code:'K7QMZ-2RT4X-9WBNP-H3VDA',verify:true,allowLive:false,targets:{'0':'disk-1'},compress:true,limitMbps:200}]);
+  assert.deepEqual(vmwareCalls(f,'agent/send').map(c=>c.body),[{disks:[0],address:'hv01.example.com',thumbprint:'3f9a6c0e1b7d4a25c8e0f13b6a9d2c4e7f0a1b3c5d7e9f2a4c6e8b0d1f3a5c7e',code:'K7QMZ-2RT4X-9WBNP-H3VDA',verify:true,allowLive:false,targets:{'0':'disk-1'},compress:true,compressLevel:'',limitMbps:200}]);
   assert(await f.page.locator('[data-send-target="0"]').isDisabled(),'targets are locked while sending');
   assert(await f.page.locator('#vmStop').isVisible(),'a send can be stopped');assert(await f.page.locator('#vmSendCode').isDisabled());
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle',message:'Sent 1 disk to hv01.example.com.',send:[{disk:0,name:'APP01-disk0.vhdx',bytesRead:42949672960,bytesWritten:1073741824,resumed:true,verified:true,passes:2,shadowed:1,bytesSent:536870912}],sendSerial:1});
@@ -3517,7 +3519,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('Disk converter tab: Alt+7 reaches it; Browse checks the disk; the format sets the file name; Convert posts the choice; Stop; everything locks while it runs',async()=>{const f=await fixture(browser);try{
   await goTool(f,'convert');assert.equal(await f.page.locator('[data-tool="convert"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#tabConvert').isVisible());
-  assert(await f.page.locator('#cvStart').isDisabled(),'nothing to convert yet');assert.equal(await f.page.locator('input[name=cvFormat]').count(),7);assert(await f.page.locator('input[name=cvFormat][value=vhdx]').isChecked());
+  assert(await f.page.locator('#cvStart').isDisabled(),'nothing to convert yet');assert.equal(await f.page.locator('input[name=cvFormat]').count(),10);assert(await f.page.locator('input[name=cvFormat][value=vhdx]').isChecked());
   await f.page.locator('#cvBrowse').click();await f.page.waitForFunction(()=>document.querySelector('#cvInfoFormat').textContent.includes('VMDK'));
   assert.equal(await f.page.locator('#cvSource').inputValue(),'D:\\VMs\\APP01\\APP01-000001.vmdk');assert.equal(await f.page.locator('#cvTarget').inputValue(),'D:\\VMs\\APP01\\APP01-000001.vhdx');
   assert.equal(await f.page.locator('#cvInfoFiles').textContent(),'2 disks in the chain');assert.equal(await f.page.locator('#cvInfoNotes b').count(),0,'notes are text, not markup');
@@ -3731,7 +3733,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#rpInterval').selectOption('5');await f.page.locator('#rpLimit').fill('100');await f.page.locator('#rpBusinessLimit').fill('20');await f.page.locator('#rpBusinessStart').fill('8');await f.page.locator('#rpBusinessEnd').fill('18');
   await f.page.locator('#rpServices').fill('MSSQLSERVER, W3SVC');await f.page.locator('#rpJobSave').click();
   await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='job'&&c.body.action==='save').map(c=>c.body),[{agent:'ag1',action:'save',spec:{id:'',name:'APP01',disks:[{source:'0',target:'disk-0'},{source:'1',target:'disk-1'}],receiver:{address:'198.51.100.9:44380',alternates:['10.10.100.11:44380'],thumbprint:'3F9A6C0E1B7D4A25C8E0F13B6A9D2C4E7F0A1B3C5D7E9F2A4C6E8B0D1F3A5C7E',code:'K7QMZ-2RT4X-9WBNP-H3VDA'},intervalMinutes:5,rpoMinutes:15,compress:true,throttle:{limitMbps:100,businessMbps:20,businessStart:8,businessEnd:18},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,rescanFirst:false,allowLive:false,space:{reservePercent:10,reserveGB:20}}}]);
+  assert.deepEqual(f.replCalls.filter(c=>c.action==='job'&&c.body.action==='save').map(c=>c.body),[{agent:'ag1',action:'save',spec:{id:'',name:'APP01',disks:[{source:'0',target:'disk-0'},{source:'1',target:'disk-1'}],receiver:{address:'198.51.100.9:44380',alternates:['10.10.100.11:44380'],thumbprint:'3F9A6C0E1B7D4A25C8E0F13B6A9D2C4E7F0A1B3C5D7E9F2A4C6E8B0D1F3A5C7E',code:'K7QMZ-2RT4X-9WBNP-H3VDA'},intervalMinutes:5,rpoMinutes:15,compress:true,compressLevel:'',throttle:{limitMbps:100,businessMbps:20,businessStart:8,businessEnd:18},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,rescanFirst:false,allowLive:false,space:{reservePercent:10,reserveGB:20}}}]);
   assert(await f.page.locator('#rpEditor').isHidden());assert.equal(await f.page.locator('#rpRecvCode').inputValue(),'','the pairing code is cleared');
   await f.page.waitForFunction(()=>document.querySelector('#rpDetailsFacts').textContent.includes('Every 5 minutes'));
   assert((await f.page.locator('#rpAgents').textContent()).includes('Up to date'));
@@ -3829,6 +3831,38 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='cutover').length<2;i++){await new Promise(r=>setTimeout(r,50));}const now=f.planCalls.filter(c=>c.body.action==='cutover').pop();assert.equal(now.body.at,'now');assert.equal(now.body.confirm,name);
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
+ }finally{await f.close();}});
+ await check('New migration: a VM with a physical-mode RDM can be ticked, and Review leaves the RDM out with a pass-through disk or sends the VM to the agent',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
+  const base={label:'Hard disk 1',controller:'SCSI 0',bus:0,unit:0,capacityBytes:107374182400,datastore:'DS-SSD-01',provisioning:'thin',mode:'persistent',rdm:''};
+  const lun={label:'Hard disk 2',controller:'SCSI 1',bus:1,unit:0,capacityBytes:536870912000,datastore:'DS-SSD-01',provisioning:'raw device mapping',mode:'persistent',rdm:'physical'};
+  const rdmBlock={severity:'blocker',code:'rdm-physical',message:'Physical-mode raw device mappings: Hard disk 2. Their data is on a SAN LUN, not in a virtual disk.',action:'In New migration, leave it out of the copy and pass the LUN through to the Hyper-V VM.'};
+  f.vm.inventory.vms.push(vmFixtureVM('FS20',{hv:'blocked',hvFindings:[rdmBlock],vm:{disks:[base,Object.assign({},lun)]}}));
+  f.vm.inventory.vms.push(vmFixtureVM('FS21',{hv:'blocked',hvFindings:[rdmBlock],vm:{disks:[base,Object.assign({},lun)]}}));
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:false,volumes:[{path:'D:\\',freeBytes:4398046511104,totalBytes:8796093022208,csv:false}]}});
+  await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
+  assert(!(await f.page.locator('[data-nw-pick="vm-fs20"]').isDisabled()),'a VM blocked only by a physical RDM can be ticked');
+  assert((await f.page.locator('#nwVmList').textContent()).includes('Physical-mode RDM: choose in Review how its LUN moves'));
+  await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-fs20"]').check();await f.page.locator('[data-nw-pick="vm-fs21"]').check();
+  await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');
+  await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
+  await f.page.waitForSelector('[data-nw-rdm-leave="vm-fs20"]');
+  let checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('FS20 has physical-mode raw device mappings: Hard disk 2')&&checks.includes('Its other disks are copied either way'),checks);
+  await f.page.locator('#nwConfirmTick').check();assert(await f.page.locator('#nwNext').isDisabled(),'Start waits for a choice');
+  // FS21 goes to the agent instead: it leaves this migration.
+  await f.page.locator('[data-nw-rdm-agent="vm-fs21"]').click();
+  await f.page.waitForFunction(()=>document.querySelector('.nw-checks').textContent.includes('FS21 was taken out of this migration to be replicated with the agent'),null,{timeout:15000});
+  assert(await f.page.locator('[data-nw-rdm-open]').isVisible());
+  // FS20 leaves its RDM out with host disk 5 passed through.
+  await f.page.locator('[data-nw-rdm-leave="vm-fs20"]').click();await f.page.waitForSelector('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]');
+  checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('Without a host disk number the data is not on the new VM'),checks);
+  await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').fill('5x');assert.equal(await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').inputValue(),'5');
+  const apart=await apartControls(f.page);assert.deepEqual(apart,[],apart.join('; '));
+  await f.page.screenshot({path:out+'/new-migration-rdm-review-1440x1000.png'});
+  await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
+  for(let i=0;i<100&&!f.planCalls.find(c=>c.body.action==='create');i++){await new Promise(r=>setTimeout(r,50));}
+  const created=f.planCalls.find(c=>c.body.action==='create');assert(created,'the plan was created');
+  assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-fs20']);assert.deepEqual(created.body.rdms,{'vm-fs20':{mode:'leave',passThrough:{'Hard disk 2':5}}});
  }finally{await f.close();}});
  await check('New migration: a VM with encrypted disks is flagged in What, blocks Start in Review and is decrypted there with a tick box and live progress',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -4057,7 +4091,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwSrvConfirmTick').check();await f.page.locator('#nwNext').click();
   for(let i=0;i<100&&!f.serverCalls.some(c=>c.body.action==='createjob');i++){await new Promise(r=>setTimeout(r,50));}
   const created=f.serverCalls.find(c=>c.body.action==='createjob');assert.deepEqual(created.body.keys,['agent:a1']);
-  assert.deepEqual(created.body.template,{local:true,folder:'C:\\ClusterStorage\\Volume1\\Replicas',receiver:{address:'',thumbprint:'',code:''},intervalMinutes:5,rpoMinutes:20,compress:true,throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,allowLive:false});
+  assert.deepEqual(created.body.template,{local:true,folder:'C:\\ClusterStorage\\Volume1\\Replicas',receiver:{address:'',thumbprint:'',code:''},intervalMinutes:5,rpoMinutes:20,compress:true,compressLevel:'',throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,allowLive:false});
   assert(!JSON.stringify(f.serverCalls).includes('Synthetic-Pass-2'));
   f.servers.rows[0]={key:'job:a1|j1',kind:'job',method:'Agent replication',name:'APP01',detail:'To 192.0.2.40:44380',state:'insync',stateText:'In sync',reason:'A whole copy exists and stays current. Test it, then cut over.',percent:-1,lagSeconds:300,wave:0,agent:'a1',job:'j1',actions:['sync','pause','test','cutover','wave']};
   await f.page.waitForSelector('[data-nw-srvrow="job:a1|j1"]',{timeout:15000});
@@ -4206,6 +4240,62 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#cnHide').click();await goTool(f,'servers');const asBtn=f.page.locator('#tabServers .console-button',{hasText:'Test VM console'});await asBtn.waitFor({timeout:15000});await asBtn.click();
   for(let i=0;i<50&&f.planCalls.filter(c=>c.body.action==='findTest').length===finds;i++){await new Promise(r=>setTimeout(r,100));}
   assert.equal(f.planCalls.filter(c=>c.body.action==='findTest').pop().body.id,'p1','All jobs and servers reads the test VM through its plan');
+ }finally{await f.close();}});
+ await check('Migration plans: Verify copy reads a VM\'s copies back, shows its progress and opens its pass or fail report',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:3,waiting:1,copying:0,ready:1,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0},
+   {id:'vm-b',name:'WEB01',wave:1,state:'waiting',seeded:false,failures:0},
+   {id:'vm-c',name:'FILE01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'11111111-2222-3333-4444-555555555555'}]}];
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===3,null,{timeout:15000});
+  assert.deepEqual(await f.page.locator('[data-mp-verify]').evaluateAll(n=>n.map(b=>b.getAttribute('data-mp-verify'))),['vm-a'],'only an in-sync VM that is not cut over offers Verify copy');
+  await f.page.locator('[data-mp-verify="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='verify');i++){await f.page.waitForTimeout(100);}
+  const call=f.planCalls.find(c=>c.body.action==='verify');assert(call&&call.body.id==='p1'&&call.body.vmIds[0]==='vm-a',JSON.stringify(call&&call.body));
+  f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42};
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42% read back'),null,{timeout:15000});
+  assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),0,'a running verification is not started twice');
+  await f.page.locator('[data-mp-verifystop="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='stopVerify');i++){await f.page.waitForTimeout(100);}
+  assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
+  f.plans.plans[0].vms[0].verify={started:new Date().toISOString(),ended:new Date().toISOString(),passed:false,percent:100,summary:'Failed: 2 chunks differ from the record. Run a sync, which rewrites the chunks that differ, then verify again.',report:'C:\\Out\\Verification\\Wave_1\\APP01-verify.html'};
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('2 chunks differ from the record'),null,{timeout:15000});
+  await f.page.locator('[data-mp-verifyreport="vm-a"]').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  assert(f.opens.includes('planverify:p1|vm-a'),'the report opens by plan and VM: '+f.opens.join(','));
+  assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),1,'a finished verification can be run again');
+ }finally{await f.close();}});
+ await check('Migration plans: a CSV list ticks its VMs with their waves and copy methods, lists skipped rows with the reason, and saved defaults travel as a template file',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not in the inventory of vc01.example.com. Check the name, or read the inventory again.'}]}}};
+  await goTool(f,'plans');await f.page.waitForSelector('#mpNewButton');await f.page.locator('#mpNewButton').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#mpPicker [data-mp-pick]').length>0,null,{timeout:15000});
+  await f.page.locator('#mpListCheck').click();assert.equal(await f.page.locator('#mpListStatus').textContent(),'Choose the list with Browse first.');
+  await f.page.locator('#mpListBox .path-pick-button').click();await f.page.waitForFunction(()=>document.querySelector('#mpListPath').value==='E:\\Lists\\wave-1.csv',null,{timeout:15000});
+  assert(f.pickCalls.some(c=>c.kind==='file'&&c.filter==='csv'),'Browse asks for a CSV file');
+  await f.page.locator('#mpListCheck').click();await f.page.waitForFunction(()=>/2 VMs from the list ticked/.test(document.querySelector('#mpListStatus').textContent),null,{timeout:15000});
+  assert((await f.page.locator('#mpListStatus').textContent()).includes('in 2 waves, 1 copied at cutover. 2 rows skipped'));
+  assert.equal(f.planCalls.find(c=>c.body.action==='importList').body.path,'E:\\Lists\\wave-1.csv');
+  assert(await f.page.locator('#mpPicker [data-mp-pick="vm-app01"]').isChecked()&&await f.page.locator('#mpPicker [data-mp-pick="vm-sql01"]').isChecked(),'good rows tick their VMs');
+  assert(await f.page.locator('#mpListSkipped').evaluate(d=>d.open&&!d.classList.contains('hidden')));
+  const skipped=await f.page.locator('#mpListRows tr').evaluateAll(n=>n.map(r=>r.textContent));assert.equal(skipped.length,2);assert(skipped[0].includes('LEGACY03')&&skipped[0].includes('Windows Server 2003'),skipped[0]);
+  assert.equal(await f.page.locator('#mpName').inputValue(),'wave-1','the plan is named after the list');
+  await f.page.locator('#mpCreate').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='create');i++){await f.page.waitForTimeout(100);}
+  const create=f.planCalls.find(c=>c.body.action==='create').body;assert.deepEqual(create.vmIds.slice().sort(),['vm-app01','vm-sql01']);assert.deepEqual(create.waves,{'vm-app01':1,'vm-sql01':2});assert.deepEqual(create.methods,{'vm-sql01':'offline'});
+  // Saved defaults: save to a file and open a template.
+  await f.page.locator('#mpNewButton').click();await f.page.waitForSelector('#mpProfileImport');
+  assert(await f.page.locator('#mpProfileExport').isDisabled(),'nothing to save until defaults are chosen');
+  assert.equal(await f.page.locator('#mpListStatus').textContent(),'','a new plan starts without the last list');
+  await f.page.locator('#mpProfileImport').click();await f.page.waitForFunction(()=>document.querySelector('#mpProfilePick')&&document.querySelector('#mpProfilePick').value==='Branch office',null,{timeout:15000});
+  assert((await f.page.locator('#mpProfileStatus').textContent()).includes('Added Branch office'));
+  await f.page.locator('#mpProfileExport').click();await f.page.waitForFunction(()=>/Saved Branch office as/.test(document.querySelector('#mpProfileStatus').textContent),null,{timeout:15000});
+  const exp=f.profileCalls.find(c=>c.body.action==='export');assert.equal(exp.body.name,'Branch office');assert(!JSON.stringify(f.profileCalls).toLowerCase().includes('password'));
+ }finally{await f.close();}});
+ await check('Compression levels: Replicate servers, Send and New migration offer Fast, Normal and Best, off when compression is off',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'replicate');
+  const levels=await f.page.locator('#rpCompressLevel option').evaluateAll(n=>n.map(o=>o.value));assert.deepEqual(levels,['','normal','best']);
+  for(const [box,level] of [['#vmSendCompress','#vmSendCompressLevel'],['#rpCompress','#rpCompressLevel'],['#asJobCompress','#asJobCompressLevel']]){
+   await f.page.evaluate(([b,l])=>{const c=document.querySelector(b);c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));},[box,level]);
+   assert(await f.page.locator(level).isDisabled(),level+' turns off with compression');
+   await f.page.evaluate(([b])=>{const c=document.querySelector(b);c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));},[box]);
+   assert(!(await f.page.locator(level).isDisabled()),level+' turns on with compression');
+  }
  }finally{await f.close();}});
  await check('Recovery points: the usable copy badge opens the points, tests and cutovers pick one, and a new VM can go back to its first start checkpoint',async()=>{const f=await fixture(browser);try{
   const at=m=>new Date(Date.now()-m*60000).toISOString();

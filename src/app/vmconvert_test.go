@@ -343,6 +343,8 @@ func TestReadsEveryImageQEMUWrites(t *testing.T) {
 		{"v3.qcow2", "qcow2", []string{"-o", "compat=1.1"}},
 		{"4k.qcow2", "qcow2", []string{"-o", "cluster_size=4096"}},
 		{"compressed.qcow2", "qcow2", []string{"-c"}},
+		{"dynamic.vdi", "vdi", nil},
+		{"static.vdi", "vdi", []string{"-o", "static=on"}},
 	}
 	for _, c := range cases {
 		c := c
@@ -410,6 +412,7 @@ func TestQEMUAcceptsEveryOutput(t *testing.T) {
 	qemuFormat := map[string]string{
 		vmDiskFormatVHDX: "vhdx", vmDiskFormatVHD: "vpc", vmDiskFormatVHDFixed: "vpc",
 		vmDiskFormatQCOW2: "qcow2", vmDiskFormatVMDK: "vmdk", vmDiskFormatVMDKFlat: "vmdk", vmDiskFormatRaw: "raw",
+		vmDiskFormatVHDXFixed: "vhdx", vmDiskFormatVDI: "vdi", vmDiskFormatVDIFixed: "vdi",
 	}
 	for _, format := range vmDiskFormatNames {
 		target := filepath.Join(folder, "out-"+format.ID+format.Extension)
@@ -417,7 +420,7 @@ func TestQEMUAcceptsEveryOutput(t *testing.T) {
 			t.Fatal(err)
 		}
 		switch format.ID {
-		case vmDiskFormatQCOW2, vmDiskFormatVHDX, vmDiskFormatVMDK:
+		case vmDiskFormatQCOW2, vmDiskFormatVHDX, vmDiskFormatVHDXFixed, vmDiskFormatVMDK, vmDiskFormatVDI, vmDiskFormatVDIFixed:
 			vmRun(t, qemu, "check", "-f", qemuFormat[format.ID], target)
 		}
 		out := vmRun(t, qemu, "compare", "-f", "raw", "-F", qemuFormat[format.ID], source, target)

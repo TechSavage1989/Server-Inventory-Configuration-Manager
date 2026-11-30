@@ -18,7 +18,9 @@ import (
 // attached to a Hyper-V VM without converting it again. Only the parts the
 // copy engine needs are implemented: a fixed layout, a 32 MiB block size,
 // blocks allocated on first non-zero write, no parent disk and an empty log.
-// Unallocated blocks read as zeros.
+// Unallocated blocks read as zeros. A fixed VHDX (createVHDXFixed) has every
+// block allocated in order when it is made and the LeaveBlockAllocated file
+// parameter set, as Hyper-V's own fixed disks do.
 
 const (
 	vhdxSignature        = "vhdxfile"
@@ -96,6 +98,9 @@ type vhdxFile struct {
 	logical           int64
 	dataGUID          [16]byte
 	metaOffset        int64
+	// fixed is the LeaveBlockAllocated file parameter: every block was
+	// allocated when the file was made and stays where it is.
+	fixed bool
 }
 
 func vhdxBATEntries(size, blockSize int64) (blocks, entries, chunkRatio int64) {
@@ -110,6 +115,17 @@ func vhdxBATEntries(size, blockSize int64) (blocks, entries, chunkRatio int64) {
 
 // createVHDX writes an empty dynamic VHDX of the given size.
 func createVHDX(path string, size int64) (*vhdxFile, error) {
+	return createVHDXWith(path, size, false)
+}
+
+// createVHDXFixed writes a fixed VHDX: every payload block is allocated in
+// order straight after the block table and reads as zeros until written.
+// The file is never marked sparse, because Hyper-V refuses a sparse VHDX.
+func createVHDXFixed(path string, size int64) (*vhdxFile, error) {
+	return createVHDXWith(path, size, true)
+}
+
+func createVHDXWith(path string, size int64, fixed bool) (*vhdxFile, error) {
 	if size <= 0 || size%vhdxLogicalSector != 0 {
 		return nil, fmt.Errorf("a VHDX must be a whole number of 512-byte sectors, not %d bytes", size)
 	}
@@ -120,9 +136,15 @@ func createVHDX(path string, size int64) (*vhdxFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, entries, ratio := vhdxBATEntries(size, vhdxBlockSize)
+	blocks, entries, ratio := vhdxBATEntries(size, vhdxBlockSize)
 	batLength := (entries*8 + vhdxMB - 1) / vhdxMB * vhdxMB
-	v := &vhdxFile{file: file, path: path, size: size, blockSize: vhdxBlockSize, batAt: vhdxBATOffset, chunkRatio: ratio, bat: make([]uint64, entries), end: vhdxBATOffset + batLength}
+	v := &vhdxFile{file: file, path: path, size: size, blockSize: vhdxBlockSize, batAt: vhdxBATOffset, chunkRatio: ratio, bat: make([]uint64, entries), end: vhdxBATOffset + batLength, fixed: fixed}
+	if fixed {
+		for block := int64(0); block < blocks; block++ {
+			v.bat[v.batIndex(block)] = uint64(vhdxBlockFullPresent) | uint64(v.end/vhdxMB)<<20
+			v.end += vhdxBlockSize
+		}
+	}
 	fail := func(err error) (*vhdxFile, error) {
 		file.Close()
 		os.Remove(path)
@@ -156,8 +178,17 @@ func createVHDX(path string, size int64) (*vhdxFile, error) {
 			return fail(err)
 		}
 	}
-	if _, err := file.WriteAt(vhdxMetadata(size), vhdxMetadataOffset); err != nil {
+	if _, err := file.WriteAt(vhdxMetadata(size, fixed), vhdxMetadataOffset); err != nil {
 		return fail(err)
+	}
+	if fixed {
+		table := make([]byte, entries*8)
+		for i, entry := range v.bat {
+			binary.LittleEndian.PutUint64(table[i*8:], entry)
+		}
+		if _, err := file.WriteAt(table, vhdxBATOffset); err != nil {
+			return fail(err)
+		}
 	}
 	if err := v.writeHeaders(); err != nil {
 		return fail(err)
@@ -165,7 +196,11 @@ func createVHDX(path string, size int64) (*vhdxFile, error) {
 	return v, nil
 }
 
-func vhdxMetadata(size int64) []byte {
+func vhdxMetadata(size int64, fixed bool) []byte {
+	flags := uint32(0)
+	if fixed {
+		flags = 1 // LeaveBlockAllocated
+	}
 	meta := make([]byte, 64<<10+4096)
 	copy(meta, "metadata")
 	diskID := vhdxRandomGUID()
@@ -174,7 +209,7 @@ func vhdxMetadata(size int64) []byte {
 		value []byte
 		flags uint32
 	}{
-		{vhdxMetaFile, vhdxUint32s(vhdxBlockSize, 0), 4},
+		{vhdxMetaFile, vhdxUint32s(vhdxBlockSize, flags), 4},
 		{vhdxMetaSize, vhdxUint64(uint64(size)), 6},
 		{vhdxMetaDiskID, diskID[:], 6},
 		{vhdxMetaLogical, vhdxUint32s(vhdxLogicalSector), 6},
@@ -334,6 +369,7 @@ func (v *vhdxFile) load() error {
 		switch id {
 		case vhdxMetaFile:
 			v.blockSize = int64(binary.LittleEndian.Uint32(value))
+			v.fixed = binary.LittleEndian.Uint32(value[4:])&1 != 0
 			if binary.LittleEndian.Uint32(value[4:])&2 != 0 {
 				if !v.allowDifferencing {
 					return errors.New("differencing VHDX files are not supported here")
@@ -458,6 +494,12 @@ func (v *vhdxFile) WriteAt(p []byte, off int64) (int, error) {
 			}
 			v.bat[index] = entry
 			v.end = at + v.blockSize
+		} else if v.fixed {
+			// A fixed disk's blocks read as zeros until written, so zero
+			// runs that are still zero there need no write.
+			if _, err := vmWriteKeepingSparse(v.file, p[:n], at+inside); err != nil {
+				return total, err
+			}
 		} else if _, err := v.file.WriteAt(p[:n], at+inside); err != nil {
 			return total, err
 		}
