@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -13,78 +15,113 @@ func vmConnTestInventory(server, serverType string, vmIDs ...string) *vmInventor
 	return inv
 }
 
-func TestDiscoveryKeepsAVCenterAndAHyperVConnectionAtOnce(t *testing.T) {
+func TestDiscoveryKeepsAnyNumberOfConnectionsInTabs(t *testing.T) {
 	var v vmConnFields
 	vc := vmConnTestInventory("vc.example.com", "vCenter Server", "vm-1")
 	v.setActive(vmConnection{server: "vc.example.com", account: "admin@vsphere.local", password: "secret", inventory: vc, plan: &vmPlan{Server: "vc.example.com"}, outputFolder: `C:\Out\VMware_vc`})
 	if got := v.activeConn().kind(); got != vmConnKindVSphere {
 		t.Fatalf("kind %q", got)
 	}
-	// A Hyper-V read moves the vCenter connection aside instead of dropping it.
-	if dropped := v.makeRoomFor(vmConnKindHyperV); !dropped.empty() {
-		t.Fatalf("dropped %+v", dropped)
+	// A second vCenter opens in its own tab: the first waits with its sign-in.
+	if !v.bringForward("vc2.example.com", vmConnKindVSphere) {
+		t.Fatal("a new server was not new")
 	}
-	if v.inventory != nil || v.password != "" || v.other == nil || v.other.password != "secret" {
-		t.Fatalf("after makeRoomFor: active %+v other %+v", v.activeConn(), v.other)
+	if v.inventory != nil || v.password != "" || len(v.others) != 1 || v.others[0].password != "secret" {
+		t.Fatalf("after bringForward: active %+v others %+v", v.activeConn(), v.others)
 	}
+	vc2 := vmConnTestInventory("vc2.example.com", "vCenter Server", "vm-2")
+	v.server, v.account, v.password, v.inventory, v.plan = "vc2.example.com", "root", "pw2", vc2, &vmPlan{Server: "vc2.example.com"}
+	// Then two Hyper-V hosts.
+	v.bringForward("HV-HOST01", vmConnKindHyperV)
 	hv := vmConnTestInventory("HV-HOST01", hypervServerType, "hv-1")
-	v.setActive(vmConnection{server: "HV-HOST01", inventory: hv, plan: &vmPlan{Server: "HV-HOST01"}})
+	v.server, v.inventory, v.plan = "HV-HOST01", hv, &vmPlan{Server: "HV-HOST01"}
+	v.bringForward("hv-host02.example.com", vmConnKindHyperV)
+	hv2 := vmConnTestInventory("HV-HOST02", hypervServerType, "hv-2")
+	v.server, v.inventory = "HV-HOST02", hv2
+	if v.count() != 4 {
+		t.Fatalf("count %d", v.count())
+	}
 
-	// Plans and rollback still find the vSphere sign-in.
+	// Plans and rollback find each server's own sign-in.
 	if c, ok := v.vsphereSignIn("VC.example.com"); !ok || c.password != "secret" || c.account != "admin@vsphere.local" {
 		t.Fatalf("vsphereSignIn %+v %v", c, ok)
+	}
+	if c, ok := v.vsphereSignIn("vc2.example.com"); !ok || c.password != "pw2" {
+		t.Fatalf("vsphereSignIn vc2 %+v %v", c, ok)
 	}
 	if _, ok := v.vsphereSignIn("other.example.com"); ok {
 		t.Fatal("a sign-in for another server")
 	}
-	if v.inventoryFor("vc.example.com") != vc || v.inventoryFor("hv-host01") != hv || v.inventoryFor("nope") != nil {
+	if v.inventoryFor("vc.example.com") != vc || v.inventoryFor("vc2.example.com") != vc2 || v.inventoryFor("hv-host01") != hv || v.inventoryFor("nope") != nil {
 		t.Fatal("inventoryFor")
 	}
-	if v.inventoryHolding("vm-1") != vc || v.inventoryHolding("hv-1") != hv {
+	if v.inventoryHolding("vm-1") != vc || v.inventoryHolding("hv-2") != hv2 {
 		t.Fatal("inventoryHolding")
 	}
 	v.markVMPoweredOff("vm-1")
 	if vc.VMs[0].PowerState != "poweredOff" || vc.VMs[0].ToolsRunning {
 		t.Fatal("markVMPoweredOff did not reach the waiting inventory")
 	}
+	// Tabs keep the order they were opened in; only one is shown.
 	list := v.connections()
-	if len(list) != 2 || !list[0].Active || list[0].Kind != vmConnKindHyperV || list[1].Kind != vmConnKindVSphere || !list[1].SignedIn || list[1].VMs != 1 {
+	if len(list) != 4 || list[0].Server != "vc.example.com" || list[1].Server != "vc2.example.com" || list[2].Server != "HV-HOST01" || list[3].Server != "HV-HOST02" || !list[3].Active || list[0].Active || !list[0].SignedIn {
 		t.Fatalf("connections %+v", list)
 	}
 
-	// Switching swaps them without a read; the serial tells the page.
+	// Switching shows another tab without a read and keeps the order.
 	serial := v.inventorySerial
 	if !v.switchTo("VC.EXAMPLE.COM") {
 		t.Fatal("switchTo")
 	}
-	if v.inventory != vc || v.password != "secret" || v.outputFolder != `C:\Out\VMware_vc` || v.other == nil || v.other.inventory != hv || v.inventorySerial == serial {
-		t.Fatalf("after switch: active %+v other %+v", v.activeConn(), v.other)
+	if v.inventory != vc || v.password != "secret" || v.outputFolder != `C:\Out\VMware_vc` || len(v.others) != 3 || v.inventorySerial == serial {
+		t.Fatalf("after switch: active %+v others %+v", v.activeConn(), v.others)
+	}
+	if list = v.connections(); list[0].Server != "vc.example.com" || !list[0].Active || list[3].Active {
+		t.Fatalf("order after switch %+v", list)
 	}
 	if v.switchTo("nope") {
 		t.Fatal("switched to a server that is not open")
 	}
-
-	// Reading another Hyper-V host while vCenter is active drops the old
-	// Hyper-V connection only.
-	dropped := v.makeRoomFor(vmConnKindHyperV)
-	if dropped.inventory != hv || v.other == nil || v.other.inventory != vc {
-		t.Fatalf("dropped %+v other %+v", dropped, v.other)
+	// A Hyper-V host read by its short name comes forward, not a new tab.
+	if v.bringForward("hv-host01.example.com", vmConnKindHyperV) || v.inventory != hv {
+		t.Fatal("same Hyper-V host opened a new tab")
+	}
+	// A read of the tab shown refreshes it in place.
+	if v.bringForward("HV-HOST01", vmConnKindHyperV) || v.count() != 4 {
+		t.Fatal("refresh moved the tab")
 	}
 
-	// A sign-in of the same kind keeps the active connection in place.
-	v.setActive(vmConnection{server: "HV-HOST02", inventory: vmConnTestInventory("HV-HOST02", hypervServerType)})
-	if dropped := v.makeRoomFor(vmConnKindHyperV); !dropped.empty() || v.inventory == nil {
-		t.Fatal("same kind moved aside")
+	// Closing a waiting tab leaves the one shown alone.
+	if !v.closeWaiting("vc2.example.com") || v.inventory != hv || v.count() != 3 {
+		t.Fatalf("closeWaiting: %+v", v.connections())
 	}
-
-	// Forget promotes the waiting connection.
+	// Closing the shown tab shows the one before it.
 	v.forgetActive()
-	if v.inventory != vc || v.other != nil {
-		t.Fatalf("after forget: %+v %+v", v.activeConn(), v.other)
+	if v.inventory != vc {
+		t.Fatalf("after forget: %+v", v.activeConn())
+	}
+	v.forgetActive()
+	if v.inventory != hv2 {
+		t.Fatalf("after second forget: %+v", v.activeConn())
 	}
 	v.forgetActive()
 	if !v.activeConn().empty() || len(v.connections()) != 0 {
-		t.Fatal("not empty after forgetting both")
+		t.Fatal("not empty after closing every tab")
+	}
+}
+
+func TestDiscoveryRefusesMoreThanTheTabLimit(t *testing.T) {
+	var v vmConnFields
+	for i := 0; i < vmMaxConnections; i++ {
+		server := "vc" + string(rune('a'+i)) + ".example.com"
+		v.bringForward(server, vmConnKindVSphere)
+		v.server, v.inventory = server, vmConnTestInventory(server, "vCenter Server")
+	}
+	if v.roomFor("new.example.com", vmConnKindVSphere) == "" {
+		t.Fatal("no limit")
+	}
+	if v.roomFor("vca.example.com", vmConnKindVSphere) != "" {
+		t.Fatal("refused a refresh of an open tab")
 	}
 }
 
@@ -92,52 +129,56 @@ func TestFailedSignInBringsTheWaitingConnectionBack(t *testing.T) {
 	var v vmConnFields
 	hv := vmConnTestInventory("HV-HOST01", hypervServerType)
 	v.setActive(vmConnection{server: "HV-HOST01", inventory: hv})
-	v.makeRoomFor(vmConnKindVSphere)
+	v.bringForward("vc.example.com", vmConnKindVSphere)
 	// The sign-in is reading: server and account are set, no inventory yet.
 	v.server, v.account, v.password = "vc.example.com", "root", "bad"
 	if got := v.activeConn().kind(); got != vmConnKindVSphere {
 		t.Fatalf("kind while reading %q", got)
 	}
-	if !v.restoreWaitingIfEmpty() || v.inventory != hv || v.other != nil || v.password != "" {
-		t.Fatalf("after failure: %+v %+v", v.activeConn(), v.other)
+	if !v.restoreWaitingIfEmpty() || v.inventory != hv || len(v.others) != 0 || v.password != "" {
+		t.Fatalf("after failure: %+v %+v", v.activeConn(), v.others)
 	}
 	if v.restoreWaitingIfEmpty() {
 		t.Fatal("restored with an inventory open")
 	}
 }
 
-func TestDiscoveryRemembersAVCenterAndAHyperVServer(t *testing.T) {
+func TestDiscoveryRemembersEveryOpenTab(t *testing.T) {
 	path := t.TempDir() + "/discovery-last.json"
 	last := newDiscoveryLast(path)
 	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
-	if err := last.Note("vc.example.com", "admin@vsphere.local", `C:\Out\VMware_vc`, false, now); err != nil {
-		t.Fatal(err)
-	}
-	if err := last.Note("HV-HOST01", "", `C:\Out\HyperV_HV-HOST01`, true, now); err != nil {
-		t.Fatal(err)
-	}
-	got := newDiscoveryLast(path).Last()
-	if got.Server != "HV-HOST01" || !got.HyperV || got.Also == nil || got.Also.Server != "vc.example.com" || got.Also.User != "admin@vsphere.local" || got.Also.HyperV {
-		t.Fatalf("both not kept: %+v %+v", got, got.Also)
-	}
-	// Reading vCenter again swaps them; another vCenter replaces the old.
 	_ = last.Note("vc.example.com", "admin@vsphere.local", `C:\Out\VMware_vc`, false, now)
-	if got = last.Last(); got.Server != "vc.example.com" || got.Also == nil || got.Also.Server != "HV-HOST01" {
-		t.Fatalf("swap: %+v %+v", got, got.Also)
-	}
+	_ = last.Note("HV-HOST01", "", `C:\Out\HyperV_HV-HOST01`, true, now)
 	_ = last.Note("vc2.example.com", "root", `C:\Out\VMware_vc2`, false, now)
-	if got = last.Last(); got.Server != "vc2.example.com" || got.Also == nil || got.Also.Server != "HV-HOST01" {
-		t.Fatalf("replace: %+v %+v", got, got.Also)
+	_ = last.Note("HV-HOST02", "", `C:\Out\HyperV_HV-HOST02`, true, now)
+	got := newDiscoveryLast(path).Last()
+	if got.Server != "HV-HOST02" || len(got.Open) != 3 || got.Open[0].Server != "vc.example.com" || got.Open[2].Server != "vc2.example.com" || got.Open[0].User != "admin@vsphere.local" {
+		t.Fatalf("not kept: %+v", got)
 	}
-	// Forgetting the open one opens the other next time.
-	_ = last.Forget("vc2.example.com")
-	if got = last.Last(); got.Server != "HV-HOST01" || !got.HyperV || got.Also != nil {
-		t.Fatalf("forget: %+v %+v", got, got.Also)
+	// Older versions read Also: the newest tab of the other kind.
+	if got.Also == nil || got.Also.Server != "vc2.example.com" || got.Also.HyperV {
+		t.Fatalf("also %+v", got.Also)
 	}
-	_ = last.Note("vc.example.com", "admin@vsphere.local", "", false, now)
-	_ = last.Forget("HV-HOST01")
-	if got = last.Last(); got.Server != "vc.example.com" || got.Also != nil {
-		t.Fatalf("forget the waiting one: %+v %+v", got, got.Also)
+	// Reading an open one again moves it to the end without a duplicate.
+	_ = last.Note("vc.example.com", "", "", false, now)
+	if got = last.Last(); got.Server != "vc.example.com" || got.User != "admin@vsphere.local" || got.Folder != `C:\Out\VMware_vc` || len(got.Open) != 3 {
+		t.Fatalf("again: %+v", got)
+	}
+	// Closing a waiting tab keeps the trust; Forget drops it.
+	_ = last.Trust("vc2.example.com", strings.Repeat("AB", 32))
+	_ = last.Close("vc2.example.com", false)
+	if got = last.Last(); len(got.Open) != 2 || last.Trusted("vc2.example.com") == "" {
+		t.Fatalf("close: %+v", got)
+	}
+	_ = last.Forget("vc.example.com")
+	if got = last.Last(); got.Server != "HV-HOST02" || len(got.Open) != 1 || got.Open[0].Server != "HV-HOST01" {
+		t.Fatalf("forget: %+v", got)
+	}
+	// A file from a version with only Also opens both.
+	old := t.TempDir() + "/old.json"
+	_ = os.WriteFile(old, []byte(`{"schema":1,"server":"HV-HOST01","hyperV":true,"folder":"C:\\x","also":{"server":"vc.example.com","folder":"C:\\y"}}`), 0o644)
+	if got = newDiscoveryLast(old).Last(); len(got.Open) != 1 || got.Open[0].Server != "vc.example.com" {
+		t.Fatalf("old file: %+v", got)
 	}
 }
 

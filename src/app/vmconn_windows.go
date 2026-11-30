@@ -28,3 +28,15 @@ func (v *vmConnFields) vsphereOptions() vmConnectOptions {
 	options, _ := v.signInFor("")
 	return options
 }
+
+// vsphereOptionsForVM is the sign-in of the vCenter or ESXi tab whose
+// inventory holds the VM (any number of tabs can be open, rule 102), else
+// vsphereOptions.
+func (v *vmConnFields) vsphereOptionsForVM(vmID string) vmConnectOptions {
+	if inventory := v.inventoryHolding(vmID); inventory != nil {
+		if options, ok := v.signInFor(inventory.Server); ok {
+			return options
+		}
+	}
+	return v.vsphereOptions()
+}

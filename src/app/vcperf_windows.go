@@ -60,9 +60,9 @@ func (a *application) handleVCPerf(response http.ResponseWriter, request *http.R
 	}
 	server := strings.TrimSpace(request.URL.Query().Get("server"))
 	a.mu.Lock()
-	conn, open := a.vmware.vsphereConn()
+	conn, open := a.vmware.vsphereConnFor(server)
 	a.mu.Unlock()
-	if !open || server == "" || !strings.EqualFold(conn.server, server) {
+	if !open || server == "" {
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Open the vCenter or ESXi host in Discovery first."})
 		return
 	}

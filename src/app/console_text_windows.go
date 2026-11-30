@@ -76,7 +76,7 @@ func (a *application) handleConsoleText(response http.ResponseWriter, request *h
 	file := consoleFileRequest{Direction: "from", Local: local, Guest: input.Guest, User: input.User, Password: input.Password}
 	input.Password = ""
 	a.mu.Lock()
-	options := a.vmware.vsphereOptions()
+	options := a.vmware.vsphereOptionsForVM(s.Target.ID)
 	connection := a.vmware.target.connection
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(request.Context(), 3*time.Minute)

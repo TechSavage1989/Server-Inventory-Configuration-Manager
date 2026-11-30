@@ -30,8 +30,12 @@ type discoveryLastFile struct {
 	// longer matches and is shown for a new decision.
 	Trusted map[string]string `json:"trusted,omitempty"`
 	// Also is the connection of the other kind (vCenter or ESXi beside a
-	// Hyper-V host, rule 91) that was open beside the last one.
+	// Hyper-V host, rule 91) that was open beside the last one. Kept for
+	// versions that know only two connections; Open is the full list.
 	Also *discoveryLastConn `json:"also,omitempty"`
+	// Open lists every other connection whose tab was open beside the last
+	// one, in the order they were opened (rule 102).
+	Open []discoveryLastConn `json:"open,omitempty"`
 }
 
 // discoveryLastConn is the other connection Discovery had open.
@@ -66,7 +70,45 @@ func newDiscoveryLast(path string) *discoveryLast {
 		}
 	}
 	d.data.Trusted = clean
+	// A file written by a version that knew only two connections.
+	if len(d.data.Open) == 0 && d.data.Also != nil {
+		d.data.Open = []discoveryLastConn{*d.data.Also}
+	}
+	d.normalizeLocked()
 	return d
+}
+
+// normalizeLocked drops the last server and duplicates from Open, keeps at
+// most vmMaxConnections-1 entries and sets Also for older versions.
+func (d *discoveryLast) normalizeLocked() {
+	clean := []discoveryLastConn{}
+	for _, c := range d.data.Open {
+		c.Server = strings.TrimSpace(c.Server)
+		if c.Server == "" || (strings.EqualFold(c.Server, d.data.Server) && c.HyperV == d.data.HyperV) {
+			continue
+		}
+		dup := false
+		for _, k := range clean {
+			if strings.EqualFold(k.Server, c.Server) && k.HyperV == c.HyperV {
+				dup = true
+			}
+		}
+		if !dup {
+			clean = append(clean, c)
+		}
+	}
+	if len(clean) > vmMaxConnections-1 {
+		clean = clean[len(clean)-(vmMaxConnections-1):]
+	}
+	d.data.Open = clean
+	d.data.Also = nil
+	for i := len(clean) - 1; i >= 0; i-- {
+		if clean[i].HyperV != d.data.HyperV {
+			also := clean[i]
+			d.data.Also = &also
+			break
+		}
+	}
 }
 
 func (d *discoveryLast) saveLocked() error {
@@ -103,14 +145,25 @@ func (d *discoveryLast) Note(server, user, folder string, hyperV bool, now time.
 	if folder == "" && strings.EqualFold(d.data.Server, server) && d.data.HyperV == hyperV {
 		folder = d.data.Folder
 	}
-	// A connection of the other kind stays beside this one (rule 91).
-	if d.data.Server != "" && d.data.HyperV != hyperV && !strings.EqualFold(d.data.Server, server) {
-		d.data.Also = &discoveryLastConn{Server: d.data.Server, User: d.data.User, Folder: d.data.Folder, HyperV: d.data.HyperV}
+	// Every other connection stays open beside this one (rule 102): the
+	// one read before moves into Open, and this one leaves it.
+	if d.data.Server != "" && !(strings.EqualFold(d.data.Server, server) && d.data.HyperV == hyperV) {
+		d.data.Open = append(d.data.Open, discoveryLastConn{Server: d.data.Server, User: d.data.User, Folder: d.data.Folder, HyperV: d.data.HyperV})
 	}
-	if d.data.Also != nil && (d.data.Also.HyperV == hyperV || strings.EqualFold(d.data.Also.Server, server)) {
-		d.data.Also = nil
+	for i, c := range d.data.Open {
+		if strings.EqualFold(c.Server, server) && c.HyperV == hyperV {
+			if user == "" {
+				user = c.User
+			}
+			if folder == "" {
+				folder = c.Folder
+			}
+			d.data.Open = append(d.data.Open[:i:i], d.data.Open[i+1:]...)
+			break
+		}
 	}
 	d.data.Server, d.data.User, d.data.Folder, d.data.HyperV, d.data.Saved = server, user, folder, hyperV, now.UTC()
+	d.normalizeLocked()
 	return d.saveLocked()
 }
 
@@ -149,29 +202,43 @@ func (d *discoveryLast) Last() discoveryLastFile {
 		also := *d.data.Also
 		last.Also = &also
 	}
+	last.Open = append([]discoveryLastConn{}, d.data.Open...)
 	return last
 }
 
 // Forget removes a server Discovery had open (the last one when server is
 // "") and the trust in its certificate (Forget in Discovery). Other
 // servers' trusted thumbprints stay.
-func (d *discoveryLast) Forget(server string) error {
+func (d *discoveryLast) Forget(server string) error { return d.Close(server, true) }
+
+// Close removes a server whose tab was closed (the last one when server is
+// ""), and with dropTrust the trust in its certificate too. The connection
+// opened most recently before it is what opens first next time.
+func (d *discoveryLast) Close(server string, dropTrust bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if server == "" {
 		server = d.data.Server
 	}
-	delete(d.data.Trusted, vcRememberKey(server))
-	if d.data.Also != nil && strings.EqualFold(d.data.Also.Server, server) {
-		d.data.Also = nil
-	} else if server == "" || strings.EqualFold(d.data.Server, server) {
-		d.data.Server, d.data.User, d.data.Folder, d.data.HyperV, d.data.Saved = "", "", "", false, time.Time{}
-		// The connection that was open beside it is what opens next.
-		if also := d.data.Also; also != nil {
-			d.data.Server, d.data.User, d.data.Folder, d.data.HyperV = also.Server, also.User, also.Folder, also.HyperV
-			d.data.Also = nil
+	if dropTrust {
+		delete(d.data.Trusted, vcRememberKey(server))
+	}
+	kept := []discoveryLastConn{}
+	for _, c := range d.data.Open {
+		if !strings.EqualFold(c.Server, server) {
+			kept = append(kept, c)
 		}
 	}
+	d.data.Open = kept
+	if server == "" || strings.EqualFold(d.data.Server, server) {
+		d.data.Server, d.data.User, d.data.Folder, d.data.HyperV, d.data.Saved = "", "", "", false, time.Time{}
+		if n := len(d.data.Open); n > 0 {
+			next := d.data.Open[n-1]
+			d.data.Open = d.data.Open[:n-1]
+			d.data.Server, d.data.User, d.data.Folder, d.data.HyperV = next.Server, next.User, next.Folder, next.HyperV
+		}
+	}
+	d.normalizeLocked()
 	return d.saveLocked()
 }
 
