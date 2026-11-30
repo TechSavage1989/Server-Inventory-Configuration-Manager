@@ -411,7 +411,7 @@ func init() {
 		ID:     "switch-ports",
 		Number: 5,
 		Title:  "Switch ports per adapter",
-		Gates:  []hvCheckGate{{Step: hvCheckStepRead, Phase: hvCheckPre}, {Step: "network", Phase: hvCheckPre}, {Step: "watch", Phase: hvCheckPost}},
+		Gates:  []hvCheckGate{{Step: hvCheckStepRead, Phase: hvCheckPre}, {Step: "network", Phase: hvCheckPre}, {Step: hvCheckStepWatch, Phase: hvCheckPost}},
 		Needs:  []string{"switch"},
 		Run:    swCheckTeams,
 	})

@@ -175,7 +175,7 @@ func init() {
 		ID:     "san-mappings",
 		Number: 11,
 		Title:  "SAN host, group and mappings",
-		Gates:  []hvCheckGate{{Step: "storage", Phase: hvCheckPre}, {Step: "storage", Phase: hvCheckPost}, {Step: "watch", Phase: hvCheckPost}},
+		Gates:  []hvCheckGate{{Step: "storage", Phase: hvCheckPre}, {Step: "storage", Phase: hvCheckPost}, {Step: hvCheckStepWatch, Phase: hvCheckPost}},
 		Needs:  []string{"san"},
 		Run:    sanCheckMappings,
 	})
