@@ -56,6 +56,7 @@ Version 3.3 brings all of that together in **Migration and replication**: **New 
 | Build new Hyper-V hosts or a cluster from the VMware data, add hosts to an existing Hyper-V cluster, or convert ESXi hosts one at a time on the same hardware. | Every step previews exactly what it changes on each node; values filled in for you are tagged with the reason. | Steps only add what is missing and never remove anything. |
 | Check every build and migration with built-in, read-only checks instead of hand-typed PowerShell: adapters, VLANs, jumbo frames, iSCSI paths, MPIO, switch ports, SAN mappings, Shielded VM certificates and cluster health. | Each check shows Pass, Review or Fail with the expected value, the value found and the evidence; nodes side by side; reports in HTML and Word with a ticket note. | Fixes only open the step that fixes them, previewed and approved; a live migration test and checks that keep running for up to 30 days after the build. |
 | Install a replication agent on many servers at once and keep every disk copied to the new machine. | Watch each job's recovery point, alerts and log from **Replicate servers**, with summary tiles that filter to what needs attention. | Cut over now or at a set time: services stop, the last changes go across and every disk is checked. |
+| Get an e-mail or a Teams, Slack or webhook message when a job or copy fails, a copy falls behind its RPO, a cutover is done or fails, a test is ready, a check fails after a build or an agent stops answering. | Choose per channel and rule which events go where, for every server or only some plans or customer names, with quiet hours that hold messages until morning and **Send test**. | E-mail signs in with a password, an app password, or Microsoft 365 or Google (OAuth); passwords, sign-ins and webhook addresses are kept encrypted for your Windows account. |
 
 ## Screenshots
 
@@ -531,6 +532,21 @@ The dialog shows how long ago the cutover was and warns that anything written on
 
 For every other way of moving (P2V, V2P, disk conversions, file shares, restores, and a rolling conversion after a host was rebuilt), pick it under **Every way of moving** for its rollback steps. In a rolling same-hardware conversion, each stage that rebuilds a host lists the VMs whose rollback ends there, so you can test them first.
 
+## Alerts by e-mail, Teams, Slack or webhook
+
+**Alerts** (under **Start here** in **Migration and replication**) sends a message when something needs you, while this application is open on the computer that runs the jobs and plans.
+
+<img src="docs/images/alerts.png" alt="Alerts with an e-mail and a Teams channel, quiet hours and a rule" width="900">
+
+- **Events:** a job or copy failed (agent replication, a migration plan's round, Move VMs, a conversion, a restore or a file share step), a copy older than its RPO, a cutover done or failed, a test ready, a failed check after a Hyper-V build, an agent that has not answered for the set minutes, and optionally a problem cleared. Only changes are sent: nothing that was already so when alerts were turned on, and the same alert is not repeated within the minutes you set.
+- **Channels:** e-mail over SMTP (STARTTLS, TLS, or an internal relay without sign-in), a Microsoft Teams webhook (Workflows or the older incoming webhook, sent as an Adaptive Card), a Slack incoming webhook, or any webhook that takes JSON, with an optional header and an HMAC-SHA256 signature (`X-SIMM-Timestamp` and `X-SIMM-Signature`).
+- **E-mail sign-in:** a password or app password (Gmail needs an app password; Microsoft 365 needs SMTP AUTH turned on for the mailbox), or **Sign in with Microsoft** or **Sign in with Google** using your own app registration: the page shows the redirect address to register, the sign-in opens in your browser, and only the refresh token is kept.
+- **Rules:** each rule ticks events and channels, and can be limited to some migration plans or to servers, VMs and plans whose name contains a customer name or prefix.
+- **Quiet hours:** per channel, with days; alerts are held and sent together when quiet hours end, and failures can still go straight away.
+- **Send test** saves and sends a test message at once, and **Sent recently** lists what was sent, held, retried (after 1, 5 and 15 minutes) or failed, with the reason.
+
+Passwords, OAuth tokens, client secrets and webhook addresses are encrypted with Windows (DPAPI) for your account in `Settings\alerts.json`; the page only shows which are set. The replication agents still write their own alerts to the Windows Application event log on each server.
+
 ## Backups and identity after a cutover
 
 **Backups and identity** (under **After the move** in **Migration and replication**) checks every VM this computer cut over. It only reads; nothing changes until you approve the one fix.
@@ -581,6 +597,7 @@ The application was renamed from Server Inventory Configuration Manager to **Ser
 - **Isolated browser session:** Edge/Chrome runs in an app-owned guest profile with extensions and account sync disabled. The app never falls back to your personal profile or changes browser settings/policies.
 - **Built-in window on managed PCs:** if guest browsing is turned off by policy or no supported browser is found, the interface opens in a built-in window (Microsoft Edge WebView2) with its own data folder under `%LOCALAPPDATA%\Server Inventory Configuration Manager\Runtime\WebView2`. If WebView2 is not installed either, the app says why it could not open, including the exact blocking policy.
 - **Remembered window:** the last usable position, size, and maximized state are saved separately in `Settings/window.json`. Minimized windows reopen normally or maximized; off-screen positions move into an available work area.
+- **Remembered places:** each Discovery connection (vCenter, ESXi or Hyper-V) returns to the object, tab, open branches, filters and scroll position you left, and every tab and tool keeps its place. The places are saved in `Settings\ui-place.json`, so they come back after a restart or an update.
 - **Sortable tables:** every table and list (All jobs and servers, Migration plans, the Discovery VM list and object pages, Replicate servers, Roll back and the rest) sorts by any column: click a header (or press Enter on it) to sort lowest first, again for highest first, and a third time for the usual order. Dates and ages, sizes, addresses, numbers and states (in the order a migration goes through them, problems first) sort by what they mean, and empty cells stay last. Each table keeps its sort, also after a restart.
 - **Consistent icon:** the editable SVG is compiled into the EXE. Targeted shell notifications and exact-target shortcut icon repairs preserve launch properties, leave unrelated shortcuts alone, and do not restart Explorer.
 

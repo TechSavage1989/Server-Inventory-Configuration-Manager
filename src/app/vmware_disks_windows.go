@@ -341,6 +341,9 @@ func (a *application) startVMReceiverFromWindow(options vmReceiverStart) (int, s
 	if err != nil {
 		return http.StatusBadRequest, "The receiver could not start: " + err.Error()
 	}
+	a.mu.Lock()
+	r.SetPoints(&vmPointOptions{Policy: a.pointPolicy, Log: func(text string) { a.vmwareLog("%s", text); vmAppendLogLine(logPath, text) }})
+	a.mu.Unlock()
 	// Copies a VM was started from stay held, before the firewall opens.
 	a.replApplyFailoverHolds(r)
 	firewall := false
