@@ -459,6 +459,16 @@ func vmHasFinding(readiness vmReadiness, code string) bool {
 	return false
 }
 
+// vmFindingSeverity is the severity of the finding with that code, or "".
+func vmFindingSeverity(readiness vmReadiness, code string) string {
+	for _, finding := range readiness.Findings {
+		if finding.Code == code {
+			return finding.Severity
+		}
+	}
+	return ""
+}
+
 // buildRunbook turns the plan into per-wave, per-VM checklists that reflect
 // each VM's own findings.
 func buildRunbook(plan vmPlan, inventory *vmInventory) []vmRunbookWave {
@@ -524,7 +534,7 @@ func buildRunbook(plan vmPlan, inventory *vmInventory) []vmRunbookWave {
 		if vmHasFinding(readiness, "snapshots") || vmHasFinding(readiness, "consolidation") {
 			item.Before = append(item.Before, "Delete or consolidate snapshots in vSphere.")
 		}
-		if vmHasFinding(readiness, "rdm-virtual") || vmHasFinding(readiness, "independent-disk") {
+		if vmFindingSeverity(readiness, "rdm-virtual") == vmSeverityWarning || vmHasFinding(readiness, "independent-disk") {
 			item.Before = append(item.Before, "Convert raw device mappings and independent disks, or plan to copy their data separately.")
 		}
 		if vmHasFinding(readiness, "media") || vmHasFinding(readiness, "media-image") {

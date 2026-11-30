@@ -192,9 +192,10 @@ func TestReplicaDisksRefuseRDMsEncryptionAndChains(t *testing.T) {
 		return []types.BaseVirtualDevice{&types.VirtualDisk{VirtualDevice: types.VirtualDevice{Key: 2000, Backing: backing}, CapacityInBytes: 1 << 30}}
 	}
 	for name, backing := range map[string]types.BaseVirtualDeviceBackingInfo{
-		"not a flat VMDK": &types.VirtualDiskRawDiskMappingVer1BackingInfo{},
-		"encrypted":       &types.VirtualDiskFlatVer2BackingInfo{KeyId: &types.CryptoKeyId{KeyId: "k"}},
-		"snapshot chain":  &types.VirtualDiskFlatVer2BackingInfo{Parent: &types.VirtualDiskFlatVer2BackingInfo{}},
+		"not a flat VMDK":                  &types.VirtualDiskSparseVer2BackingInfo{},
+		"physical-mode raw device mapping": &types.VirtualDiskRawDiskMappingVer1BackingInfo{CompatibilityMode: string(types.VirtualDiskCompatibilityModePhysicalMode)},
+		"encrypted":                        &types.VirtualDiskFlatVer2BackingInfo{KeyId: &types.CryptoKeyId{KeyId: "k"}},
+		"snapshot chain":                   &types.VirtualDiskFlatVer2BackingInfo{Parent: &types.VirtualDiskFlatVer2BackingInfo{}},
 	} {
 		if _, err := vmReplicaDisks(disk(backing)); err == nil || !strings.Contains(err.Error(), name) {
 			t.Fatalf("%s: %v", name, err)

@@ -137,6 +137,9 @@ type replJobSpec struct {
 	IntervalMinutes int                `json:"intervalMinutes"`
 	Throttle        vmThrottleSchedule `json:"throttle"`
 	Compress        bool               `json:"compress"`
+	// CompressLevel is fast (""), normal or best; older agents ignore it
+	// and compress fast.
+	CompressLevel string `json:"compressLevel,omitempty"`
 	// AllowLive copies a volume that cannot be snapshotted as it is.
 	AllowLive bool `json:"allowLive"`
 	// RPOMinutes raises an alert when the recovery point is older.
@@ -615,6 +618,11 @@ var replServiceNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-][A-Za-z0-9 _.@
 // current spec when it is being changed.
 func validateReplSpec(spec *replJobSpec, existing *replJobSpec) error {
 	spec.Name = strings.TrimSpace(spec.Name)
+	level, err := vmCleanCompressLevel(spec.CompressLevel)
+	if err != nil {
+		return err
+	}
+	spec.CompressLevel = level
 	if spec.Name == "" || len(spec.Name) > 80 {
 		return errors.New("give the job a name of up to 80 characters")
 	}
@@ -846,7 +854,7 @@ func replDescribeSpec(spec replJobSpec) string {
 	if spec.IntervalMinutes > 0 {
 		every = fmt.Sprintf("every %d minutes", spec.IntervalMinutes)
 	}
-	return fmt.Sprintf("%s on %s, %s, RPO alert after %d minutes, bandwidth %s, compression %t", strings.Join(parts, ", "), spec.Receiver.Address, every, spec.RPOMinutes, spec.Throttle.Describe(), spec.Compress)
+	return fmt.Sprintf("%s on %s, %s, RPO alert after %d minutes, bandwidth %s, compression %s", strings.Join(parts, ", "), spec.Receiver.Address, every, spec.RPOMinutes, spec.Throttle.Describe(), replCompressText(spec))
 }
 
 func replDiskStatuses(spec replJobSpec, previous []replDiskStatus) []replDiskStatus {
@@ -1268,6 +1276,7 @@ func (a *replAgent) runRound(ctx context.Context, job *replJob, spec replJobSpec
 			sink.Configure(spec.Compress, job.throttle, rescan)
 			if remote, ok := sink.(*vmRemoteSink); ok {
 				remote.Owner = spec.ID
+				remote.Level = vmCompressFlateLevel(spec.CompressLevel)
 			}
 			if rescan {
 				log(fmt.Sprintf("Disk %s: rescanning %s on the receiver.", disk.Source, disk.Target))
@@ -1693,4 +1702,12 @@ func replReceiverWait(err error, address string) (waiting bool, reason string) {
 		return true, "Waiting for the receiver at " + address + ": it still has this disk open from an earlier round (it releases it two minutes after that round stops)."
 	}
 	return false, ""
+}
+
+// replCompressText says how a job compresses, for its log.
+func replCompressText(spec replJobSpec) string {
+	if !spec.Compress {
+		return "off"
+	}
+	return strings.ToLower(vmCompressLevelName(spec.CompressLevel))
 }
