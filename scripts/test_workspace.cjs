@@ -1360,6 +1360,53 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
   assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:ip,user:'',password:'',onlyThisHost:false},'the cluster is read again with the same sign-in');
  }finally{await f.close();}});
+ await check('Hyper-V: an inventory of one cluster node, saved by an older version, offers Read the cluster again on its Summary and cluster page',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture(),ip='192.0.2.33';Object.assign(inv,{server:ip,serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',collectedAt:'2026-11-30T07:11:00Z',warnings:['This host is a member of failover cluster HVCL01. Only its own VMs were read; read each cluster node to see every VM.']});
+  inv.hosts=[Object.assign(inv.hosts[0],{name:ip,datacenter:ip,cluster:'HVCL01'})];inv.clusters=[{name:'HVCL01',datacenter:ip,hosts:1,cpuCores:16,memoryBytes:96*2**30}];
+  inv.vms.forEach(x=>{x.host=ip;x.datacenter=ip;x.cluster='HVCL01';x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:ip,account:'',summary:Object.assign(vmwareSummaryFixture(),{server:ip,serverType:'Hyper-V host',collectedAt:'2026-11-30 09:43'}),inventorySerial:9});
+  await f.page.waitForFunction(ip=>document.querySelector('#vmDrawerTitle').textContent===ip,ip);
+  const one=f.page.locator('#vmDrawerBody [data-hv-one-node]');await one.waitFor();
+  const local=await f.page.evaluate(()=>{const d=new Date('2026-11-30T07:11:00Z'),p=n=>(n<10?'0':'')+n;return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());});
+  assert((await f.page.locator('#vmDrawerBody').textContent()).includes('Read at'+local),'Read at is the inventory\'s own time, not another connection\'s');
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'HVCL01'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='HVCL01');
+  const cl=f.page.locator('#vmDrawerBody [data-hv-one-node]');assert(/Only the node that was read is shown/.test(await cl.textContent()));
+  await cl.locator('[data-hv-read-cluster]').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
+  assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:ip,user:'',password:'',onlyThisHost:false});
+ }finally{await f.close();}});
+ await check('vCenter and ESXi: the top page, cluster, host and VM Summary show live Capacity and usage while the sign-in is held',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  const inv=f.vm.inventory,vmA=inv.vms[0];
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3}],inventorySerial:2});
+  const host=(n,cpu)=>({name:n,state:'up',error:'',cluster:'Prod-Cluster',datacenter:'DC-East',cpuSource:'vSphere',logicalProcessors:64,cpuPercent:cpu,memoryTotal:512*2**30,memoryFree:256*2**30,netRxBps:12e6,netTxBps:3e6,netLinkBps:4e10});
+  f.vcperf.view={status:'live',interval:20,at:'2026-11-29T09:30:00Z',warming:false,hosts:[host('esx01.example.com',40),host('esx02.example.com',20),host('esx03.example.com',0)],
+   vms:[{id:vmA.id,name:vmA.name,host:'esx01.example.com',state:'running',vcpus:4,cpuPercent:50,memoryMB:16384,activeMB:4096,uptimeSeconds:3600,heartbeat:'ok'}],
+   volumes:[{path:'DS-SSD-01',label:'DS-SSD-01',fileSystem:'VMFS',capacity:4*2**40,free:1*2**40,datacenter:'DC-East',hostNames:['esx01.example.com','esx02.example.com']}],history:{},warnings:[]};
+  const rows=()=>f.page.locator('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').allTextContents();
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .hvs-row').length===5&&!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  assert(f.vcperf.calls.some(c=>c.method==='GET'&&c.server==='vc01.example.com'),'the live read is the Discovery sign-in\'s');
+  let r=await rows();assert.equal(r[0],'20% of 192 threads',r.join(' | '));assert(/^3(\.0)? TB of 4(\.0)? TB/.test(r[3]),r[3]);
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'Prod-Cluster'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='Prod-Cluster'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
+  await f.page.waitForFunction(()=>!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx01.example.com'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx01.example.com'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
+  await f.page.waitForFunction(()=>/^40%/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  await openVm(f,vmA.id);
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .hvs-row').length===2);
+  await f.page.waitForFunction(()=>/active of/.test(document.querySelectorAll('#vmDrawerBody .hvs-row .vm-usage-label span:last-child')[1].textContent));
+  // Without the sign-in (a saved inventory) the figures of the read stay.
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',signedIn:false,active:true}],inventorySerial:3});
+  await f.page.waitForTimeout(2500);
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx02.example.com'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx02.example.com');
+  await f.page.waitForTimeout(400);assert.equal(await f.page.locator('#vmDrawerBody .hvs-row').count(),0);
+ }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   const inv=f.vm.inventory,vmA=inv.vms[0],vmB=inv.vms[1],pts=n=>Array.from({length:n},(_,i)=>15+i%6*6);
