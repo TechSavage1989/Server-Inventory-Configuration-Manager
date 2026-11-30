@@ -37,3 +37,35 @@ func (a *application) handleUISettings(response http.ResponseWriter, request *ht
 	a.uiSettings = settings
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "ui": settings})
 }
+
+// handleUIPlace returns (GET) or replaces (POST) the remembered places of the
+// interface: the last tab, tool, inventory position and scroll of each screen.
+func (a *application) handleUIPlace(response http.ResponseWriter, request *http.Request) {
+	if !a.requireAuthorization(response, request) {
+		return
+	}
+	if request.Method == http.MethodGet {
+		a.mu.Lock()
+		place := loadUIPlace(a.update.settingsDir)
+		a.mu.Unlock()
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "place": place})
+		return
+	}
+	if request.Method != http.MethodPost {
+		writeJSON(response, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "GET or POST is required."})
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(response, request.Body, uiPlaceLimit+1))
+	if err != nil {
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "The remembered places are too large."})
+		return
+	}
+	a.mu.Lock()
+	err = saveUIPlace(a.update.settingsDir, data)
+	a.mu.Unlock()
+	if err != nil {
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+}

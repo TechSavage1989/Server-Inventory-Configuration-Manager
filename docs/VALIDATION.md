@@ -1,3 +1,7 @@
+## 3.4.5 release preparation — 2026-11-30
+
+Patch release (owner approved the merge on 2026-11-30 and the standing approval covers publishing). 3.4.5 carries remembered places (#397, AGENTS.md rule 104): each Discovery connection keeps its tree view, open branches, open page and tab, filters and scroll by server and server type, every tab and tool keeps its scroll, and the top tab, tools and places are saved in `Settings\ui-place.json` through `/api/ui-place` so they come back after a restart or update. The published-upgrade check starts from v3.4.4 (SHA-256 `4525344342d48fd1eb7c7e4cfb52ea2358d69f1cd396259ce96836b5bf693226`). Not field-validated: remembered places across an update of a real installation with many open connections.
+
 ## 3.4.4 release preparation — 2026-11-30
 
 Patch release (owner's standing approval to publish once merged; urgent: End test blocked the owner's MCHCDentalSQL-Replacement test). 3.4.4 carries the test cutover fixes (#395, AGENTS.md rule 41: End test script parses again, Test VM console for every VM in test on the plan's node, FindTest/Start for a test VM whose creation stopped part way, the error kept on the row, `TestPlanTestScriptsParseInWindowsPowerShell`) and live vCenter/ESXi Capacity and usage with Read the cluster again for one-node Hyper-V inventories (#393), and vCenter, datacenter and cluster Summary cards like a host's with ESXi opening at its host (#396, rule 103). The published-upgrade check starts from v3.4.3 (SHA-256 `18497d0f572d7fb45b3f0c93f64c476f4f787789e6757c97fe9bcfd3d2ac01eb`). Not field-validated: FindTest and Start on a remote cluster node, live capacity against a real vCenter.
@@ -5,6 +9,14 @@ Patch release (owner's standing approval to publish once merged; urgent: End tes
 ## 3.4.3 release preparation — 2026-11-30
 
 Patch release (owner's standing approval to publish once merged). 3.4.3 carries the management tools on built Hyper-V hosts and check 18 with its per-computer Fix (#392, AGENTS.md rule 43). The published-upgrade check starts from v3.4.2 (SHA-256 `085cb902f4843f58479e618dd844080038e8fcf1123fdf532f4b0a5d6133454e`). Not field-validated: the Fix over remoting on a real node.
+
+## 3.4.4 published and verified — 2026-11-30
+
+Release v3.4.4, tag target `0f1a7ac` (#403, after batch #400; preparation #401). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46405923795): build, signing, the release's Windows tests, publish and the published upgrade from v3.4.3 all passed. Published 11:15 UTC, upgrade check finished 11:29 UTC. EXE 33,811,752 bytes, SHA-256 `4525344342d48fd1eb7c7e4cfb52ea2358d69f1cd396259ce96836b5bf693226` (the next release's upgrade baseline). Carries #393 (live vCenter/ESXi Capacity and usage, read a one-node Hyper-V cluster again), #395 (End test parses and removes the test VM, Test VM console on the plan's node from any computer, find and start a partly made test VM, rule 41) and #396 (vCenter, datacenter and cluster Summary cards, rule 103). #397 is not in it. README updated afterwards (rule 81); the tour shows no screen this release changed, and the demo was rebuilt for 3.4.4 in #401.
+
+## 3.4.3 published and verified — 2026-11-30
+
+Release v3.4.3, tag target `5bbe33e` (#399, after batch #398; preparation #394). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46399524001): build, signing (Valid, timestamped), the release's Windows tests, publish and the published upgrade from v3.4.2 all passed. Published 10:34 UTC, upgrade check finished 10:47 UTC. EXE 33,771,816 bytes, SHA-256 `18497d0f572d7fb45b3f0c93f64c476f4f787789e6757c97fe9bcfd3d2ac01eb` (the next release's upgrade baseline). Carries #392 (management tools on built Hyper-V hosts and check 18 with its Fix, rule 43). README updated afterwards (rule 81); the tour shows no screen this release changed, and the demo already carries the Host settings tick from #392.
 
 ## 3.4.2 published and verified — 2026-11-30
 

@@ -24,8 +24,8 @@ var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,st
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick'},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
- appVersion:'3.4.4',closing:false,collectorVersion:'3.4.4',
- update:{status:'current',title:'Up to date',message:'Installed v3.4.4. Latest v3.4.4. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.4',latestVersion:'3.4.4',available:false,canDownload:false},
+ appVersion:'3.4.5',closing:false,collectorVersion:'3.4.5',
+ update:{status:'current',title:'Up to date',message:'Installed v3.4.5. Latest v3.4.5. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.5',latestVersion:'3.4.5',available:false,canDownload:false},
  buildIdentity:'demo',computerName:COMPUTER,signedInAccount:ACCOUNT,isAdministrator:true,powerShellPath:'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',powerShellVersion:'5.1.26100.2161',
  defaultOutputRoot:'D:\\Reports',status:'idle',phase:'Ready',message:'Choose what to collect, then start.',currentStep:'',progress:0,completedSteps:0,totalSteps:0,warningCount:0,errorCount:0,startedAtUnixMs:0,endedAtUnixMs:0,running:false,runId:'',outputRoot:'D:\\Reports',
  packagePath:'',zipPath:'',docxReportPath:'',htmlReportPath:'',summaryTextPath:'',launcherLogPath:'',diagnosticPath:'',
@@ -70,6 +70,9 @@ on('/api/state',function(q){
  return J(200,out);
 });
 on('/api/preferences',function(q){savedPrefs={schema:1,options:q.data};return ok({preferencesSaved:true});});
+// Remembered places (ui_place.go): kept for this visit only.
+var uiPlace={};
+on('/api/ui-place',function(q){if(q.method==='GET'){return ok({place:uiPlace});}uiPlace=q.data||{};return ok();});
 on('/api/ui-settings',function(q){if(['none','tick','prompt','typed'].indexOf(q.data.confirmStyle)<0){return bad('Choose how changes are confirmed.');}S.ui={schema:1,confirmStyle:q.data.confirmStyle};return ok({ui:S.ui});});
 on('/api/output-root',function(q){S.defaultOutputRoot=q.data.outputRoot;S.outputRoot=q.data.outputRoot;return ok({outputRoot:q.data.outputRoot,saved:true});});
 var vddk={folder:'C:\\VDDK\\vmware-vix-disklib-distrib',ready:true,version:'8.0.3 build 24022515',signer:'Broadcom Inc.',loaded:true,message:'VDDK 8.0.3 build 24022515 (signed by Broadcom Inc.) is ready. Copies of running VMware VMs read only changed blocks through it.'};
@@ -78,9 +81,9 @@ on('/api/vddk',function(q){if(q.method==='GET'){return ok({vddk:vddk});}
  return ok({vddk:vddk});});
 on('/api/production',function(q){var d=q.data;if(d.stopPercent>d.reservePercent){return bad('The stop level must not be above the free space kept for production.');}
  S.production.settings=d;var bw=d.bandwidth||{};S.production.limit=bw.limitMbps?(bw.limitMbps+' Mbps'+(bw.businessMbps?', '+bw.businessMbps+' Mbps in business hours':'')):'no limit';return ok({production:S.production});});
-on('/api/update/check',function(){S.update.message='Installed v3.4.4. Latest v3.4.4. Checked at '+hhmmss()+'. (Demo)';S.update.status='current';return ok({update:S.update});});
+on('/api/update/check',function(){S.update.message='Installed v3.4.5. Latest v3.4.5. Checked at '+hhmmss()+'. (Demo)';S.update.status='current';return ok({update:S.update});});
 on('/api/update/channel',function(q){var test=q.data.channel==='test';S.update.channel=q.data.channel;
- S.update.message=test?'Installed 3.4.4. You chose the Test channel; no newer test build is published in this demo.':'Installed 3.4.4.';return ok({update:S.update});});
+ S.update.message=test?'Installed 3.4.5. You chose the Test channel; no newer test build is published in this demo.':'Installed 3.4.5.';return ok({update:S.update});});
 on('/api/update/download',function(){return bad('Updates are not downloaded in the demo.');});
 on('/api/update/install',function(){return bad('Updates are not installed in the demo.');});
 on('/api/reset',function(){if(S.running){return bad('A collection is running.');}S.status='idle';S.phase='Ready';S.message='Choose what to collect, then start.';S.progress=0;S.currentStep='';return ok();});
