@@ -1381,7 +1381,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
               <div class="migrate-row"><input type="text" id="vmHvHost" aria-label="Hyper-V host name" placeholder="Hyper-V host, for example hv01.example.com (empty: this computer)" autocomplete="off" spellcheck="false" maxlength="253"></div>
               <div id="vmHvSignIn"></div>
               <div class="migrate-row" id="vmHvAccountRow"><input type="text" id="vmHvUser" aria-label="Hyper-V host account" placeholder="Account, for example EXAMPLE\admin" autocomplete="off" spellcheck="false" maxlength="256"><input type="password" id="vmHvPassword" aria-label="Hyper-V host password" placeholder="Password" autocomplete="new-password" maxlength="256"></div>
-              <label class="mp-signin-remember vm-remember"><input type="checkbox" id="vmHvAllNodes" checked><span>Read every node of its cluster with this sign-in, when the host is a cluster member or the cluster's own name or address</span></label>
+              <label class="mp-signin-remember vm-remember vm-hv-allnodes"><input type="checkbox" id="vmHvAllNodes" checked><span>Read every node of its cluster with this sign-in, when the host is a cluster member or the cluster's own name or address</span></label>
               <div class="migrate-row"><button class="primary-button" id="vmHvRead" type="button">Read Hyper-V host</button></div>
               <div class="migrate-inline-status" id="vmHvStatus" role="status" aria-live="polite"></div>
             </section>

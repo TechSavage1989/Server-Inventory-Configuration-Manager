@@ -2895,7 +2895,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmServer').value==='vc01.example.com'&&document.querySelector('#vmUser').value==='reader@vsphere.local');
   assert.equal(await f.page.locator('#vmPassword').getAttribute('placeholder'),'Password');
   const box=f.page.locator('#vmRemember');assert(await box.isVisible()&&!(await box.isChecked())&&!(await box.isDisabled()),'Remember this sign-in is offered, unticked');
-  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember').textContent()));
+  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember:has(#vmRemember)').textContent()));
   assert(!/never saved/.test(await f.page.locator('#vmConnectTitle').locator('xpath=..').textContent()),'the screen no longer says the password is never saved');
   await f.page.locator('#vmConnect').click();
   await f.page.waitForFunction(()=>/Type the password for reader@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
