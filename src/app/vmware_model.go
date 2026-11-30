@@ -127,7 +127,13 @@ type vmHost struct {
 	// Full discovery (vmware_discovery.go).
 	License *vmLicenseRef  `json:"license,omitempty"`
 	Details *vmHostDetails `json:"details,omitempty"`
-	ref     string
+	// A cluster node that could not be read (Hyper-V): why, and the
+	// addresses the cluster gave for it.
+	ReadError string   `json:"readError,omitempty"`
+	Addresses []string `json:"addresses,omitempty"`
+	// Reach is the name or address a Hyper-V node is opened by.
+	Reach string `json:"reach,omitempty"`
+	ref   string
 }
 
 type vmDatastore struct {
