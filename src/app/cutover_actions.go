@@ -1,6 +1,6 @@
 package main
 
-// Cutover actions (AGENTS.md rule 106): what a migration plan does around
+// Cutover actions (AGENTS.md rule 109): what a migration plan does around
 // each VM's cutover besides the move itself. A new address for the new VM
 // (put on by the automatic fix-up instead of the recorded one), Windows DNS
 // A and PTR records moved from the old address to the new one (previewed,

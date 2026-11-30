@@ -105,6 +105,7 @@ func (a *application) startPlans() {
 	go runner.Loop(context.Background())
 	go a.runVCAutoSignIn()
 	go a.runOldVMChecks()
+	go a.runTargetCheckpoints()
 }
 
 // mbReady says why a plan's work cannot run now, or "".
@@ -198,6 +199,7 @@ func (t *mbHostTarget) copyFolder(plan *mbPlan, vm *mbVM) string {
 
 func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutover bool, throttle *vmThrottle, progress func(string, vmCopyProgress), log func(string)) (*vmMoveResult, error) {
 	a := t.a
+	ctx = vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log))
 	inventory, m, err := t.machine(plan, vm)
 	if err != nil {
 		return nil, err
@@ -258,7 +260,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, note := range switchNotes {
 		log(note)
 	}
-	hyperV, err := vmHyperVPlanFor(m, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync})
+	hyperV, err := vmHyperVPlanFor(m, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points)})
 	if err != nil {
 		return "", nil, err
 	}
@@ -277,6 +279,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
 	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
+	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
 	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
@@ -298,6 +301,13 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	name := mbTestName(vm)
 	testRoot := filepath.Join(vm.CopyFolder, "Test cutovers")
+	var built []string
+	if !vm.testPoint.IsZero() {
+		var err error
+		if built, err = mbBuildPointChildren(vm, testRoot, name, func(disk string) (string, error) { return disk, nil }, func(local string) (string, error) { return local, nil }, log); err != nil {
+			return nil, err
+		}
+	}
 	copies, children := []string{}, []string{}
 	for index, disk := range vm.Disks {
 		if !strings.EqualFold(filepath.Dir(disk), vm.CopyFolder) {
@@ -321,7 +331,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	test := &mbTest{Name: name, Folder: vm.CopyFolder, Copies: copies, Children: children, Started: time.Now().UTC()}
 	log("Making the test VM " + name + " on differencing disks.")
-	out, err := vmRunPowerShell(replFailoverScript(hyperV, vm.CopyFolder, copies, children))
+	out, err := vmRunPowerShell(replFailoverScriptWith(hyperV, vm.CopyFolder, copies, children, built != nil))
 	if err != nil {
 		// The test disks may exist: keep the record so End test removes them.
 		return test, errors.New("the test VM was not made: " + err.Error() + ". End the test to remove what was made")
@@ -406,6 +416,9 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		CutoverActions *cxSettings `json:"cutoverActions"`
 		At             string      `json:"at"`
 		Confirm        string      `json:"confirm"`
+		// Point is a recovery point (RFC 3339) for test and cutover; empty
+		// is the newest copy.
+		Point string `json:"point"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -428,6 +441,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		return name != "" && strings.EqualFold(strings.TrimSpace(input.Confirm), name)
 	}
 	var err error
+	point := time.Time{}
+	if strings.TrimSpace(input.Point) != "" {
+		if point, err = time.Parse(time.RFC3339, strings.TrimSpace(input.Point)); err != nil {
+			fail(http.StatusBadRequest, "Choose a recovery point from the list.")
+			return
+		}
+	}
 	switch input.Action {
 	case "create":
 		remote := strings.TrimSpace(input.Settings.RemoteHost) != ""
@@ -512,7 +532,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 				return
 			}
 		}
-		err = runner.ScheduleCutover(input.ID, input.VMIDs, at)
+		err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, at, point)
 		if err == nil {
 			go runner.Sweep()
 		}
@@ -597,7 +617,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		a.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		if input.Action == "test" {
-			err = runner.StartTest(ctx, input.ID, input.VMIDs[0])
+			err = runner.StartTestAt(ctx, input.ID, input.VMIDs[0], point)
 		} else {
 			err = runner.EndTest(ctx, input.ID, input.VMIDs[0])
 		}

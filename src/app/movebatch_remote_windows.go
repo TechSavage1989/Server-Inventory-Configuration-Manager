@@ -76,7 +76,7 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 			log(note)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points)}
 	draft, err := vmHyperVPlanFor(m, networks, options)
 	if err != nil {
 		return nil, nil, options, err
@@ -187,6 +187,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 			notes = append(notes, result.HyperV.ClusterResult)
 		}
 		notes = append(notes, result.HyperV.CreationNotes(result.HyperVID, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
+		notes = append(notes, a.recordFirstStartCheckpoint(result.HyperV, result.HyperVID, node)...)
 	}
 	a.mu.Lock()
 	connect := a.vmware.connectFor(plan.Server)
@@ -251,12 +252,23 @@ func (t *mbHostTarget) remoteStartTest(ctx context.Context, plan *mbPlan, vm *mb
 	if err != nil {
 		return nil, err
 	}
+	prebuilt := false
+	if !vm.testPoint.IsZero() {
+		err := t.withCopies(plan, vm, func(_ []string, reach func(string) (string, error)) error {
+			_, err := mbBuildPointChildren(vm, testRoot, name, reach, reach, log)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		prebuilt = true
+	}
 	test := &mbTest{Name: name, Folder: folder, Copies: copies, Children: children, Started: time.Now().UTC()}
 	log("Making the test VM " + name + " on differencing disks on " + node + ".")
 	var created struct {
 		Lines []string `json:"lines"`
 	}
-	if err := t.a.runHVRemote(ctx, node, hv.user, hv.password, "Create", hvRemoteTestScript(hyperV, folder, copies, children), &created); err != nil {
+	if err := t.a.runHVRemote(ctx, node, hv.user, hv.password, "Create", replFailoverScriptWith(hyperV, folder, copies, children, prebuilt), &created); err != nil {
 		return test, errors.New("the test VM was not made: " + err.Error() + ". End the test to remove what was made")
 	}
 	id, err := hvRemoteCreatedID(created.Lines, hyperV)

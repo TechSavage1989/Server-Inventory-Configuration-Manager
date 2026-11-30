@@ -3,7 +3,7 @@
 package main
 
 // Runs a migration plan's cutover actions (cutover_actions.go, AGENTS.md
-// rule 106): the operator's scripts before and after each cutover on this
+// rule 109): the operator's scripts before and after each cutover on this
 // computer, the new address, services and command through the automatic
 // fix-up, and the DNS records through Update-CutoverDns.ps1 with this
 // computer's Windows account.

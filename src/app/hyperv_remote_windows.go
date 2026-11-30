@@ -361,7 +361,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 			localDisks[index] = strings.TrimRight(copyLocal, `\`) + `\` + vmReplicaFileName(vm.Name, index)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity, KeepTimeSync: input.KeepTimeSync}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: localDisks, Switches: switches, KeepMAC: input.KeepMAC, Start: input.Start, ClusterRole: input.Cluster, KeepIdentity: !input.NewIdentity, KeepTimeSync: input.KeepTimeSync, Checkpoint: a.checkpointNewVMs()}
 	draft, err := vmHyperVPlanFor(vm, networks, options)
 	if err != nil {
 		fail(http.StatusBadRequest, err.Error())
@@ -411,6 +411,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 				identity := []string{}
 				if result.HyperV != nil {
 					identity = result.HyperV.CreationNotes(result.HyperVID, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"))
+					identity = append(identity, a.recordFirstStartCheckpoint(result.HyperV, result.HyperVID, node)...)
 				}
 				result.Notes = append(identity, a.afterCutover(context.Background(), vm, result.HyperVID, node, input.Start, input.DisconnectSource, input.KeepSourceName, input.FixUp, connect,
 					filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move"), "", log)...)
@@ -514,6 +515,9 @@ func (a *application) hvRemoteRound(ctx context.Context, hv hvRemoteRuntime, vm 
 			}
 		}
 		request.CopyFolder = copyAdmin
+		if request.Points = vmPointsFrom(ctx); request.Points == nil {
+			request.Points = a.pointOptionsFor(nil, log)
+		}
 	}
 	if !cutover {
 		a.saveVCenterCapture(vm, log)

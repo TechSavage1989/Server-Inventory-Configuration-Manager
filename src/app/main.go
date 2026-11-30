@@ -145,6 +145,8 @@ type stateResponse struct {
 	CollectionPreferences   *collectionPreferences `json:"collectionPreferences,omitempty"`
 	UI                      uiSettings             `json:"ui"`
 	Production              pgView                 `json:"production"`
+	RecoveryPoints          vmPointPolicy          `json:"recoveryPoints"`
+	TargetCheckpoints       []tcRecord             `json:"targetCheckpoints"`
 	AppVersion              string                 `json:"appVersion"`
 	Closing                 bool                   `json:"closing"`
 	CollectorVersion        string                 `json:"collectorVersion"`
@@ -259,6 +261,11 @@ type application struct {
 	// prodGuard keeps production's space and bandwidth during copies
 	// (prodguard.go).
 	prodGuard *pgGuard
+	// pointPolicy is how many recovery points copies keep (vmpoints.go),
+	// under mu.
+	pointPolicy vmPointPolicy
+	// targetCheckpoints records the checkpoints of new VMs (tcheckpoint.go).
+	targetCheckpoints *tcStore
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
 	vcRemember              *vcRemember
 	discoveryLast           *discoveryLast
@@ -1254,6 +1261,7 @@ func newApplication() (*application, error) {
 	app.loadCollectionPreferences()
 	app.uiSettings = loadUISettings(app.update.settingsDir)
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
+	app.pointPolicy = loadVMPointPolicy(app.update.settingsDir)
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
 	setVDDKFolder(loadVDDKSettings(app.update.settingsDir).Folder)
 	app.connectors()
@@ -1397,6 +1405,8 @@ func (a *application) snapshot(since int) stateResponse {
 		CollectionPreferences:   a.collectionPreferences,
 		UI:                      a.uiSettings,
 		Production:              a.prodGuard.View(),
+		RecoveryPoints:          a.pointPolicy,
+		TargetCheckpoints:       a.targetCheckpointsLocked(),
 		AppVersion:              appVersion,
 		Closing:                 a.closing,
 		CollectorVersion:        collectorVersion,
@@ -2485,6 +2495,8 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/profiles", a.handleMigrationProfiles)
 	mux.HandleFunc("/api/vddk", a.handleVDDK)
 	mux.HandleFunc("/api/production", a.handleProduction)
+	mux.HandleFunc("/api/recovery-points", a.handleRecoveryPoints)
+	mux.HandleFunc("/api/target-checkpoints", a.handleTargetCheckpoints)
 	mux.HandleFunc("/api/cancel", a.handleCancel)
 	mux.HandleFunc("/api/skip-acl-export", a.handleSkipACLExport)
 	mux.HandleFunc("/api/open", a.handleOpen)

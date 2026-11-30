@@ -1323,7 +1323,7 @@ function Invoke-AutoFixup {
     }
 
     # 6. Services restarted in the order the plan lists them, then one
-    # command of the operator's own (cutover actions, rule 106). Neither
+    # command of the operator's own (cutover actions, rule 109). Neither
     # fails the fix-up: they run after the network is right.
     if ($plan -and $plan.services) {
         $restarted = @(); $problems = @()

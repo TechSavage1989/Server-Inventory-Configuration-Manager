@@ -24,6 +24,7 @@ var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,st
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick'},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
+ recoveryPoints:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,checkpointHours:72},targetCheckpoints:[],
  appVersion:'3.4.6',closing:false,collectorVersion:'3.4.6',
  update:{status:'current',title:'Up to date',message:'Installed v3.4.6. Latest v3.4.6. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.6',latestVersion:'3.4.6',available:false,canDownload:false},
  buildIdentity:'demo',computerName:COMPUTER,signedInAccount:ACCOUNT,isAdministrator:true,powerShellPath:'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',powerShellVersion:'5.1.26100.2161',
@@ -74,6 +75,9 @@ on('/api/preferences',function(q){savedPrefs={schema:1,options:q.data};return ok
 var uiPlace={};
 on('/api/ui-place',function(q){if(q.method==='GET'){return ok({place:uiPlace});}uiPlace=q.data||{};return ok();});
 on('/api/ui-settings',function(q){if(['none','tick','prompt','typed'].indexOf(q.data.confirmStyle)<0){return bad('Choose how changes are confirmed.');}S.ui={schema:1,confirmStyle:q.data.confirmStyle};return ok({ui:S.ui});});
+on('/api/recovery-points',function(q){if(q.method==='GET'){return ok({recoveryPoints:S.recoveryPoints,defaults:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100}});}var d=q.data;
+ if(d.keep<0||d.keep>96){return bad('Keep 0 to 96 earlier recovery points.');}if(d.maxHours<0||d.maxHours>720){return bad('Keep recovery points for at most 720 hours (0 is no age limit).');}if(d.checkpointHours<0||d.checkpointHours>720){return bad('Keep checkpoints of new VMs for 1 to 720 hours.');}
+ S.recoveryPoints=d;log('Recovery points: keep '+d.keep+' earlier points.');return ok({recoveryPoints:d});});
 on('/api/output-root',function(q){S.defaultOutputRoot=q.data.outputRoot;S.outputRoot=q.data.outputRoot;return ok({outputRoot:q.data.outputRoot,saved:true});});
 var vddk={folder:'C:\\VDDK\\vmware-vix-disklib-distrib',ready:true,version:'8.0.3 build 24022515',signer:'Broadcom Inc.',loaded:true,message:'VDDK 8.0.3 build 24022515 (signed by Broadcom Inc.) is ready. Copies of running VMware VMs read only changed blocks through it.'};
 on('/api/vddk',function(q){if(q.method==='GET'){return ok({vddk:vddk});}
