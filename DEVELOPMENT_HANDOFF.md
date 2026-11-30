@@ -1,3 +1,7 @@
+## 3.4.3 release preparation — 2026-11-30
+
+Patch release (owner's standing approval to publish once merged). 3.4.3 carries the management tools on built Hyper-V hosts and check 18 with its per-computer Fix (#392, AGENTS.md rule 43). The published-upgrade check starts from v3.4.2 (SHA-256 `085cb902f4843f58479e618dd844080038e8fcf1123fdf532f4b0a5d6133454e`). Not field-validated: the Fix over remoting on a real node.
+
 ## Management tools on built Hyper-V hosts — 2026-11-30
 
 Owner field report: HV-HOST02, built and joined by Build Hyper-V hosts, had the Hyper-V and cluster PowerShell modules but no Hyper-V Manager or Failover Cluster Manager. Install roles now also installs `Hyper-V-Tools` and, for a cluster, `RSAT-Clustering-Mgmt` (on by default, **Install the management tools with the roles** under Host settings; Server Core gets a note). New check 18 **Management tools** reads the features on every node and existing member and offers **Install the missing management tools on this computer** (`mgmttools:<computer>`, previewed and approved), so a node already built is repaired from the app (AGENTS.md rule 43). Tests: `hvbuild_mgmttools_test.go`, the host settings workspace check. Not field-validated: the Fix on a real node over WinRM.
