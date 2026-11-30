@@ -1,6 +1,14 @@
+## Migration plan action spacing after integration - 2026-11-30
+
+The combined cutover-actions and spacing check exposed 6 px between Migration plans' cutover time and the buttons below it at 1904x1000. The shared .mp-actions row now uses the standard spacing tokens for its row gap, column gap and top margin, preserving the 8 px floor required by rule 108 as the interface scales. The demo was rebuilt. No behavior, confirmation or test threshold changed. Baseline provenance, repository layout and demo freshness pass; the combined cutover workspace check remains the integration gate.
+
 ## Compression controls after the spacing integration - 2026-11-30
 
 PR #417 was refreshed from release/next at 3372c795c6df7841f58534858fbe5e76c540e24b. The compression controls brought in by PR #409 now use the standard 8 px floor for row gaps and top margins, matching AGENTS.md rule 108. This preserves the compression selector and its enabled state. The demo was rebuilt. Static layout, baseline provenance, demo, tour and JavaScript syntax checks pass. Browser workspace checks could not run locally: Chromium is absent and its download is blocked; CI must pass before merging. No field validation is claimed.
+
+## Cutover actions and dry run — 2026-11-30
+
+Source work from the owner's comparison report (AGENTS.md rules 119 and 122), not yet released. Migration plans take optional cutover actions per plan and VM: a new address, gateway and DNS servers put on by the fix-up, services restarted in order and one command run in the new VM after the fix-up (PowerShell Direct, nothing installed), DNS A and PTR records moved on a Windows DNS server through the signed `Update-CutoverDns.ps1` (previewed per VM, approved by hash, applied by itself at cutover only when Auto is chosen and the list still matches, else waiting on the row for **Review DNS changes…**; replaced records saved first and put back by Roll back), and scripts on this computer before (a failure stops that cutover) and after each cutover. New migration's Review has a dry run that estimates first copies, daily sync traffic, the longest cutover, copy-folder space and datastore snapshot growth from measured rounds where there are any, listing every assumption. Validation: `go test ./...` and `go vet ./...` on Linux, the workspace check "Cutover actions and dry run" in Chromium. Not field-validated: a real Windows DNS server, the re-address, services and command in a real new VM, and the scripts on a Hyper-V host.
 
 ## Converter formats, compression levels, Verify copy and plans from a list — 2026-11-30
 
