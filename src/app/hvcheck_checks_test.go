@@ -62,6 +62,7 @@ func hvCheckTestNode(name string) *hvCheckNode {
 			{Thumbprint: "BBBB", Subject: "CN=Shielded VM Signing Certificate (UntrustedGuardian) (HV-HOST01)", HasPrivateKey: true},
 		},
 		ClusterUser: true,
+		Tools:       hvCheckTools{Features: map[string]string{"Hyper-V": "Installed", "Hyper-V-Tools": "Installed", "Hyper-V-PowerShell": "Installed", "Failover-Clustering": "Installed", "RSAT-Clustering-Mgmt": "Installed", "RSAT-Clustering-PowerShell": "Installed"}},
 	}
 }
 
@@ -353,7 +354,7 @@ func TestHVCheckScriptsOnlyRead(t *testing.T) {
 	scripts := []string{hvCheckScript(hvCheckWantFor(plan, plan.Nodes[0])), hvCheckScript(hvCheckWant{Computer: "HV-HOST01"}), hvCheckClusterScript("HVCL01"), hvCheckClusterScript(".")}
 	verb := regexp.MustCompile(`\b([A-Z][a-z]+)-([A-Z][A-Za-z]+)\b`)
 	reading := map[string]bool{"Get": true, "Test": true, "Select": true, "Where": true, "ForEach": true, "Sort": true, "Group": true, "Measure": true, "Import": true, "ConvertTo": true, "ConvertFrom": true, "Resolve": true, "Join": true}
-	named := map[string]bool{"New-Object": true, "Invoke-Quiet": true, "Try-Read": true, "Multi-Path": true, "Multipath-IO": true, "Build-HyperVHost": true}
+	named := map[string]bool{"New-Object": true, "Invoke-Quiet": true, "Try-Read": true, "Multi-Path": true, "Multipath-IO": true, "Build-HyperVHost": true, "Failover-Clustering": true, "Clustering-Mgmt": true, "Clustering-PowerShell": true}
 	for _, script := range scripts {
 		for _, match := range verb.FindAllStringSubmatch(script, -1) {
 			if !reading[match[1]] && !named[match[0]] {

@@ -28,9 +28,11 @@ type hvCheckNode struct {
 	VTPMVMs       []string              `json:"vtpmVMs"`
 	// ClusterUser says whether the local CLIUSR account exists (a cluster
 	// member has it; a node before joining does not).
-	ClusterUser bool     `json:"clusterUser"`
-	Cluster     string   `json:"cluster"`
-	Warnings    []string `json:"warnings"`
+	ClusterUser bool `json:"clusterUser"`
+	// Tools are the Windows features check 18 (Management tools) reads.
+	Tools    hvCheckTools `json:"tools"`
+	Cluster  string       `json:"cluster"`
+	Warnings []string     `json:"warnings"`
 }
 
 type hvCheckIdentity struct {
@@ -258,4 +260,12 @@ type hvCheckClusterQuorum struct {
 	Type     string `json:"type"`
 	Resource string `json:"resource"`
 	State    string `json:"state"`
+}
+
+// hvCheckTools is the install state of the roles and their management
+// tools ("Installed", "Available", "InstallPending", "Removed"; a feature
+// the edition does not offer is left out) and whether this is Server Core.
+type hvCheckTools struct {
+	ServerCore bool              `json:"serverCore"`
+	Features   map[string]string `json:"features"`
 }

@@ -2477,6 +2477,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   let saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
   assert.equal(saved.settings.numaSpanning,'off');assert.equal(saved.settings.enhancedSession,'on');assert.equal(saved.settings.macBase,'00-15-5D-0A');
   assert(saved.suggested.includes('!set:numaSpanning')&&saved.suggested.includes('set:enhancedSession'),'the operator\'s value is recorded as theirs, the rest stay suggestions');
+  assert(await f.page.locator('#hbMgmtTools').isChecked(),'Install roles installs Hyper-V Manager and Failover Cluster Manager by default');assert(!saved.skipManagementTools);
+  await f.page.locator('#hbMgmtTools').uncheck();await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  assert.equal(vmwareCalls(f,'hvbuild/save').at(-1).body.plan.skipManagementTools,true,'unticking leaves the desktop tools out');
+  await f.page.locator('#hbMgmtTools').check();await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
   // Join: the cluster's current node can take the settings, unticked until chosen.
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
