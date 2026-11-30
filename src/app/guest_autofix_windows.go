@@ -421,6 +421,10 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 	a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: via, State: guestFixWaiting, Message: "Waiting for Windows in " + vm.Name + " to start.", Started: now, WaitUntil: now.Add(wait)})
 	go func() {
 		defer a.endCriticalOperation()
+		if again {
+			// Fix up now: a checkpoint first, when none is kept (tcheckpoint.go).
+			a.checkpointBeforeFixup(vm.Name, hyperVID, host)
+		}
 		a.vmwareLogFor(vm.Name, "Fixing up %s through %s once Windows answers.", vm.Name, via)
 		raw, err := a.runGuestRemoteWith(target, "AutoFixup", plan, guestRemoteExtra{WaitSeconds: int(wait / time.Second), VMID: hyperVID, Started: func() {
 			a.fixups.Update(vm.Name, guestFixRunning, "Windows answers; fixing up "+vm.Name+".")

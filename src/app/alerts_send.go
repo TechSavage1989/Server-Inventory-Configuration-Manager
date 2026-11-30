@@ -1,6 +1,6 @@
 package main
 
-// Alerts (rule 106): sending. E-mail goes over SMTP with STARTTLS, TLS or
+// Alerts (rule 107): sending. E-mail goes over SMTP with STARTTLS, TLS or
 // (for an internal relay without sign-in) plain, signing in with a password
 // (PLAIN or LOGIN) or OAuth (XOAUTH2) for Microsoft 365 and Gmail. Webhooks
 // are one HTTPS POST of JSON: an Adaptive Card for Teams, Block Kit for Slack
