@@ -19,6 +19,14 @@ param(
 # after -MaxMinutes, or after one sample with -Once. With -CredentialFromInput
 # the account arrives as one JSON line on standard input, never on a command
 # line. Compatible with Windows PowerShell 3.0 (Windows Server 2012) and later.
+#
+# Nodes are read side by side, each in its own runspace of one pool inside
+# this process (one after another if the pool cannot be used), so a cluster
+# takes about as long as its slowest node. While the first sample is taken,
+# "SIMM-PERF" lines with progressOnly say which step it is on and lines with
+# partial carry the nodes read so far; the second sample follows two seconds
+# after the first, because Windows' formatted rate counters read zero the
+# first time.
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
@@ -221,6 +229,96 @@ function Read-Cluster {
     return $result
 }
 
+function Write-Sample { param($Line) Write-Line ('SIMM-PERF ' + (ConvertTo-Json -InputObject $Line -Depth 6 -Compress)) }
+function Write-Step {
+    param([string]$Step, [int]$Done = 0, [int]$Total = 0)
+    Write-Sample @{ progressOnly = $true; progress = @{ step = $Step; done = $Done; total = $Total } }
+}
+
+# The functions a node read needs, copied into each runspace of the pool.
+$script:ReaderFunctions = @('Test-ThisComputer', 'Open-Node', 'Get-NodeCim', 'Get-OptionalNodeCim', 'Get-Number', 'Test-RepeatedAdapter', 'Read-Vms', 'Read-Node')
+$script:Pool = $null
+$script:ReaderScript = ''
+$script:Serial = $false
+
+function Open-ReaderPool {
+    $text = New-Object System.Text.StringBuilder
+    [void]$text.AppendLine('param($Node, $WithVolumes, $Credential, $VmStates, $Heartbeats)')
+    [void]$text.AppendLine('$ErrorActionPreference = ''Stop''')
+    [void]$text.AppendLine('$script:Credential = $Credential; $script:Virtualization = ''root\virtualization\v2''; $script:VmStates = $VmStates; $script:Heartbeats = $Heartbeats')
+    foreach ($name in $script:ReaderFunctions) {
+        [void]$text.AppendLine('function ' + $name + ' {' + (Get-Item ('function:' + $name)).Definition + '}')
+    }
+    [void]$text.AppendLine('Read-Node $Node ([bool]$WithVolumes)')
+    $script:ReaderScript = $text.ToString()
+    $pool = [runspacefactory]::CreateRunspacePool(1, 8)
+    $pool.Open()
+    $script:Pool = $pool
+}
+
+function Close-ReaderPool {
+    if ($script:Pool) { try { $script:Pool.Close(); $script:Pool.Dispose() } catch { } }
+    $script:Pool = $null
+}
+
+# Reads every item of $Pending (a node and its slot in $Work) and puts the
+# result in the item. During the first sample it says how many are done and
+# writes the nodes read so far.
+function Read-Nodes {
+    param($Pending, [bool]$WithVolumes, [bool]$First, $Work, $Partial)
+    $total = @($Work).Count
+    $done = $total - @($Pending).Count
+    if (-not $script:Serial -and @($Pending).Count -gt 0) {
+        try {
+            if (-not $script:Pool) { Open-ReaderPool }
+            foreach ($item in $Pending) {
+                $shell = [powershell]::Create()
+                $shell.RunspacePool = $script:Pool
+                [void]$shell.AddScript($script:ReaderScript).AddArgument($item.node).AddArgument($WithVolumes).AddArgument($script:Credential).AddArgument($script:VmStates).AddArgument($script:Heartbeats)
+                $item.shell = $shell
+                $item.handle = $shell.BeginInvoke()
+            }
+            while ($true) {
+                $left = 0
+                foreach ($item in $Pending) {
+                    if ($item.result -or -not $item.shell) { continue }
+                    if (-not $item.handle.IsCompleted) { $left++; continue }
+                    $shell = $item.shell
+                    $item.shell = $null
+                    try {
+                        $output = @($shell.EndInvoke($item.handle))
+                    } finally {
+                        $shell.Dispose()
+                    }
+                    $value = $null
+                    if ($output.Count -gt 0) { $value = $output[$output.Count - 1] }
+                    if ($value -and $value.PSObject.BaseObject -is [hashtable]) { $value = $value.PSObject.BaseObject }
+                    if (-not ($value -is [hashtable])) { throw ('the read of ' + $item.node.Name + ' returned nothing') }
+                    $item.result = $value
+                    $done++
+                    if ($First) { Write-Step 'nodes' $done $total; & $Partial }
+                }
+                if ($left -eq 0) { break }
+                Start-Sleep -Milliseconds 150
+            }
+            return
+        } catch {
+            Write-Log ('Reading the nodes side by side did not work, reading them one after another: ' + $_.Exception.Message)
+            $script:Serial = $true
+            foreach ($item in $Pending) {
+                if ($item.shell) { try { $item.shell.Stop(); $item.shell.Dispose() } catch { } ; $item.shell = $null }
+            }
+            Close-ReaderPool
+        }
+    }
+    foreach ($item in $Pending) {
+        if ($item.result) { continue }
+        $item.result = Read-Node $item.node $WithVolumes
+        $done++
+        if ($First) { Write-Step 'nodes' $done $total; & $Partial }
+    }
+}
+
 function Test-ParentAlive {
     if ($ParentProcessId -le 0) { return $true }
     try { [void][Diagnostics.Process]::GetProcessById($ParentProcessId); return $true } catch { return $false }
@@ -229,6 +327,7 @@ function Test-ParentAlive {
 $entryName = $ComputerName
 if (-not $entryName) { $entryName = $env:COMPUTERNAME }
 $entry = @{ Name = $entryName; Session = $null; Ready = $false; Static = $null }
+Write-Step 'connect'
 try {
     $entry.Session = Open-Node $entryName
     $entry.Ready = $true
@@ -250,6 +349,7 @@ $lastCluster = [datetime]::MinValue
 while ($true) {
     $tick = Get-Date
     if (($tick - $lastCluster).TotalMinutes -ge 2) {
+        if ($sample -eq 0) { Write-Step 'cluster' }
         $clusterInfo = Read-Cluster $entry
         $lastCluster = $tick
         foreach ($member in $clusterInfo.nodes) {
@@ -260,25 +360,46 @@ while ($true) {
         }
     }
     $withVolumes = ($sample % 6 -eq 0)
-    $hosts = New-Object System.Collections.ArrayList
+    $work = New-Object System.Collections.ArrayList
     foreach ($key in @($script:Nodes.Keys | Sort-Object)) {
         $node = $script:Nodes[$key]
         $member = $clusterInfo.nodes | Where-Object { $_.name.Split('.')[0] -ieq $key } | Select-Object -First 1
+        $item = @{ node = $node; member = $member; result = $null; shell = $null; handle = $null }
         if ($member -and $member.state -eq 'down') {
-            [void]$hosts.Add(@{ name = $node.Name; state = 'down'; error = 'The cluster reports this node as down.' })
-            continue
+            $item.result = @{ name = $node.Name; state = 'down'; error = 'The cluster reports this node as down.' }
         }
-        $read = Read-Node $node $withVolumes
-        if ($member -and $read.state -eq 'up' -and $member.state -ne 'up') { $read.state = $member.state }
-        [void]$hosts.Add($read)
+        [void]$work.Add($item)
     }
-    $line = @{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); entry = $entryName; entryHost = $entry.Name; cluster = $clusterInfo.name; sample = $sample; volumes = $withVolumes; hosts = $hosts.ToArray(); warnings = $script:Warnings.ToArray() }
-    Write-Line ('SIMM-PERF ' + (ConvertTo-Json -InputObject $line -Depth 6 -Compress))
+    # The hosts read so far, in node order; with $All every node (a node
+    # still being read is left out of a partial line).
+    $collect = {
+        $list = New-Object System.Collections.ArrayList
+        foreach ($item in $work) {
+            if (-not $item.result) { continue }
+            $read = $item.result
+            if ($item.member -and $read.state -eq 'up' -and $item.member.state -ne 'up') { $read.state = $item.member.state }
+            [void]$list.Add($read)
+        }
+        return , $list.ToArray()
+    }
+    $partial = {
+        $hostsSoFar = & $collect
+        Write-Sample @{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); entry = $entryName; entryHost = $entry.Name; cluster = $clusterInfo.name; sample = $sample; volumes = $withVolumes; hosts = $hostsSoFar; warnings = $script:Warnings.ToArray(); partial = $true }
+    }
+    $pending = @($work | Where-Object { -not $_.result })
+    if ($sample -eq 0) { Write-Step 'nodes' ($work.Count - $pending.Count) $work.Count }
+    Read-Nodes -Pending $pending -WithVolumes $withVolumes -First ($sample -eq 0) -Work $work -Partial $partial
+    $hosts = & $collect
+    $line = @{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); entry = $entryName; entryHost = $entry.Name; cluster = $clusterInfo.name; sample = $sample; volumes = $withVolumes; hosts = $hosts; warnings = $script:Warnings.ToArray() }
+    Write-Sample $line
     $sample++
     if ($Once) { break }
     if (-not (Test-ParentAlive)) { break }
     if ($MaxMinutes -gt 0 -and ((Get-Date) - $started).TotalMinutes -ge $MaxMinutes) { break }
-    $wait = $IntervalSeconds - ((Get-Date) - $tick).TotalSeconds
+    $every = $IntervalSeconds
+    if ($sample -eq 1 -and $every -gt 2) { $every = 2 }
+    $wait = $every - ((Get-Date) - $tick).TotalSeconds
     if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]($wait * 1000)) }
 }
+Close-ReaderPool
 foreach ($node in $script:Nodes.Values) { if ($node.Session) { Remove-CimSession -CimSession $node.Session -ErrorAction SilentlyContinue } }

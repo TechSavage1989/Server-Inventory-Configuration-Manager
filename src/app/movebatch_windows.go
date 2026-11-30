@@ -85,6 +85,13 @@ func (a *application) startPlans() {
 			a.endCriticalOperation()
 		}, ""
 	}
+	runner.reclaim = func(claim mbClaim) {
+		a.mu.Lock()
+		if a.plans.copying != nil {
+			a.plans.copying = &claim
+		}
+		a.mu.Unlock()
+	}
 	if err := runner.Load(); err != nil {
 		a.plans.loadErr = err.Error()
 	}

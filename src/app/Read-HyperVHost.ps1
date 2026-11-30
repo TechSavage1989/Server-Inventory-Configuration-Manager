@@ -1,7 +1,8 @@
 param(
     [string]$ComputerName = '',
     [Parameter(Mandatory = $true)][string]$ResultPath,
-    [switch]$CredentialFromInput
+    [switch]$CredentialFromInput,
+    [switch]$SkipClusterNodes
 )
 
 # Reads a Hyper-V host's virtual machines for migration planning. Read only:
@@ -9,7 +10,9 @@ param(
 # read-only GetVirtualHardDiskSettingData and GetVirtualHardDiskState methods.
 # Nothing on the host or its VMs is changed. It needs no Hyper-V PowerShell
 # module, so it can read a remote host from any Windows computer.
-# With no -ComputerName the local computer is read. With -CredentialFromInput
+# With no -ComputerName the local computer is read. A cluster member, or
+# the cluster's own name or address, also reads every other node of the
+# cluster with the same account (-SkipClusterNodes reads only the one). With -CredentialFromInput
 # the account arrives as one JSON line on standard input, never on a command
 # line. The result is written to -ResultPath as {"ok":..,"error":..,"result":..}.
 # Compatible with Windows PowerShell 3.0 (Windows Server 2012) and later.
@@ -28,8 +31,10 @@ function Write-Result {
 $script:Namespace = 'root\virtualization\v2'
 $script:Session = $null
 $script:Warnings = New-Object System.Collections.ArrayList
+$script:Sessions = New-Object System.Collections.ArrayList
+$script:WarnPrefix = ''
 
-function Add-Warning { param([string]$Text) [void]$script:Warnings.Add($Text); Write-Log ('Warning: ' + $Text) }
+function Add-Warning { param([string]$Text) $Text = $script:WarnPrefix + $Text; [void]$script:Warnings.Add($Text); Write-Log ('Warning: ' + $Text) }
 
 function Get-Cim {
     param([string]$Class, [string]$Filter = '', [string]$Namespace = $script:Namespace)
@@ -115,42 +120,27 @@ function Get-KvpItems {
     return $items
 }
 
-function Read-Host-Inventory {
-    $computer = $ComputerName.Trim()
-    $remote = $computer -and -not ($computer -eq '.' -or $computer -eq 'localhost' -or $computer -ieq $env:COMPUTERNAME)
-    $credential = $null
-    $account = ''
-    if ($CredentialFromInput) {
-        $line = [Console]::In.ReadLine()
-        $data = $null
-        if ($line) { $data = ConvertFrom-Json -InputObject $line }
-        $line = $null
-        if (-not $data -or -not [string]$data.user -or -not [string]$data.password) { throw 'The account for the Hyper-V host was not provided.' }
-        $account = [string]$data.user
-        $credential = New-Object System.Management.Automation.PSCredential($account, (ConvertTo-SecureString -String ([string]$data.password) -AsPlainText -Force))
-        $data = $null
-    }
-    if ($remote) {
-        Write-Log ('Connecting to ' + $computer + '.')
-        $sessionArguments = @{ ComputerName = $computer; ErrorAction = 'Stop' }
-        if ($credential) { $sessionArguments.Credential = $credential }
+function Connect-HostSession {
+    param([string]$Computer, $Credential)
+    $sessionArguments = @{ ComputerName = $Computer; ErrorAction = 'Stop' }
+    if ($Credential) { $sessionArguments.Credential = $Credential }
+    try {
+        return New-CimSession @sessionArguments
+    } catch {
+        $first = $_.Exception.Message
+        Write-Log ('Remote management (WinRM) did not answer on ' + $Computer + '; trying DCOM. ' + $first)
         try {
-            $script:Session = New-CimSession @sessionArguments
+            $sessionArguments.SessionOption = New-CimSessionOption -Protocol Dcom
+            return New-CimSession @sessionArguments
         } catch {
-            $first = $_.Exception.Message
-            Write-Log ('Remote management (WinRM) did not answer; trying DCOM. ' + $first)
-            try {
-                $sessionArguments.SessionOption = New-CimSessionOption -Protocol Dcom
-                $script:Session = New-CimSession @sessionArguments
-            } catch {
-                throw ('Could not connect to ' + $computer + ': ' + $first)
-            }
+            throw ('Could not connect to ' + $Computer + ': ' + $first)
         }
-    } else {
-        $computer = $env:COMPUTERNAME
-        if ($credential) { Write-Log 'The account is used only for a remote host; this computer is read as the current user.' }
     }
+}
 
+# Reads one Hyper-V computer through $script:Session ($null: this computer).
+function Read-OneHost {
+    param([string]$Computer, [string]$Account)
     try {
         # The host itself is also an Msvm_ComputerSystem; VMs are the ones
         # named by a GUID (Caption is localized, so it is not used).
@@ -168,6 +158,8 @@ function Read-Host-Inventory {
         $cs = Get-Cim -Namespace 'root\cimv2' -Class 'Win32_ComputerSystem' | Select-Object -First 1
         $os = Get-Cim -Namespace 'root\cimv2' -Class 'Win32_OperatingSystem' | Select-Object -First 1
         $cpus = Get-Cim -Namespace 'root\cimv2' -Class 'Win32_Processor'
+        $hostInfo.computerName = [string]$cs.Name
+        $hostInfo.isLocal = (-not $script:Session) -or ([string]$cs.Name -ieq $env:COMPUTERNAME)
         $hostInfo.dnsName = [string]$cs.DNSHostName
         $hostInfo.domain = [string]$cs.Domain
         $hostInfo.vendor = [string]$cs.Manufacturer
@@ -401,7 +393,104 @@ function Read-Host-Inventory {
         $vms += $vm
         Write-Log ('Read ' + $vm.name + '.')
     }
-    return @{ host = $hostInfo; switches = $switches; vms = $vms; warnings = @($script:Warnings) }
+    return @{ host = $hostInfo; switches = $switches; vms = $vms }
+}
+
+function Read-Host-Inventory {
+    $computer = $ComputerName.Trim()
+    $remote = $computer -and -not ($computer -eq '.' -or $computer -eq 'localhost' -or $computer -ieq $env:COMPUTERNAME)
+    $credential = $null
+    $account = ''
+    if ($CredentialFromInput) {
+        $line = [Console]::In.ReadLine()
+        $data = $null
+        if ($line) { $data = ConvertFrom-Json -InputObject $line }
+        $line = $null
+        if (-not $data -or -not [string]$data.user -or -not [string]$data.password) { throw 'The account for the Hyper-V host was not provided.' }
+        $account = [string]$data.user
+        $credential = New-Object System.Management.Automation.PSCredential($account, (ConvertTo-SecureString -String ([string]$data.password) -AsPlainText -Force))
+        $data = $null
+    }
+    if ($remote) {
+        Write-Log ('Connecting to ' + $computer + '.')
+        $script:Session = Connect-HostSession -Computer $computer -Credential $credential
+        [void]$script:Sessions.Add($script:Session)
+    } else {
+        $computer = $env:COMPUTERNAME
+        if ($credential) { Write-Log 'The account is used only for a remote host; this computer is read as the current user.' }
+    }
+    $entrySession = $script:Session
+    $first = Read-OneHost -Computer $computer -Account $account
+    $result = @{ host = $first.host; switches = $first.switches; vms = $first.vms; nodes = @(); clusterVMs = @(); warnings = @() }
+    $clusterName = [string]$first.host.cluster
+    if ($clusterName -and -not $SkipClusterNodes) {
+        # A cluster member (or the cluster's own name or address, which
+        # answers as whichever node owns it): list the nodes and each
+        # clustered VM's owner through root\MSCluster, then read every other
+        # node with the same account. Only reads.
+        $script:Session = $entrySession
+        $result.clusterNodesRead = $true
+        $nodes = @(); $interfaces = @(); $groups = @()
+        try { $nodes = @(Get-Cim -Namespace 'root\MSCluster' -Class 'MSCluster_Node') } catch { Add-Warning ('The nodes of cluster ' + $clusterName + ' could not be listed: ' + $_.Exception.Message) }
+        try { $interfaces = @(Get-Cim -Namespace 'root\MSCluster' -Class 'MSCluster_NetworkInterface') } catch { }
+        try { $groups = @(Get-Cim -Namespace 'root\MSCluster' -Class 'MSCluster_ResourceGroup') } catch { }
+        foreach ($group in $groups) {
+            # GroupType 111 is a virtual machine role.
+            if ([int]$group.GroupType -ne 111) { continue }
+            $result.clusterVMs += @{ name = [string]$group.Name; ownerNode = [string]$group.OwnerNode; state = [int]$group.State }
+        }
+        $self = [string]$first.host.computerName
+        if (-not $self) { $self = [string]$first.host.name }
+        Write-Log ('Cluster ' + $clusterName + ' has ' + $nodes.Count + ' node(s).')
+        foreach ($node in $nodes) {
+            $name = [string]$node.Name
+            if (-not $name -or $name -ieq $self) { continue }
+            $state = ''
+            switch ([int]$node.State) { 0 { $state = 'up' } 1 { $state = 'down' } 2 { $state = 'paused' } 3 { $state = 'joining' } default { $state = 'unknown' } }
+            $addresses = @()
+            foreach ($interface in $interfaces) {
+                if ([string]$interface.Node -ine $name) { continue }
+                foreach ($address in @($interface.IPv4Addresses) + @($interface.Address)) {
+                    if ([string]$address -match '^\d+\.\d+\.\d+\.\d+$' -and $addresses -notcontains [string]$address) { $addresses += [string]$address }
+                }
+            }
+            $entry = @{ name = $name; state = $state; addresses = $addresses; ok = $false; error = '' }
+            if ($state -eq 'down') {
+                $entry.error = 'The cluster reports this node as down.'
+                $result.nodes += $entry
+                Add-Warning ($name + ' is down in cluster ' + $clusterName + ', so it was not read.')
+                continue
+            }
+            $script:WarnPrefix = $name + ': '
+            try {
+                $script:Session = $null
+                if ($name -ine $env:COMPUTERNAME) {
+                    # By name first, then by each of its cluster addresses,
+                    # so a node whose name does not resolve is still read.
+                    $tries = @($name) + $addresses
+                    $errors = @()
+                    foreach ($target in $tries) {
+                        Write-Log ('Connecting to cluster node ' + $target + '.')
+                        try { $script:Session = Connect-HostSession -Computer $target -Credential $credential; [void]$script:Sessions.Add($script:Session); break } catch { $errors += $_.Exception.Message }
+                    }
+                    if (-not $script:Session) { throw ($errors -join ' ') }
+                    $reached = $target
+                } else { $reached = '' }
+                $read = Read-OneHost -Computer $name -Account $account
+                $read.host.reachedAs = $reached
+                $entry.ok = $true
+                $entry.host = $read.host; $entry.switches = $read.switches; $entry.vms = $read.vms
+            } catch {
+                $entry.error = $_.Exception.Message
+                Add-Warning ('Cluster node ' + $name + ' could not be read: ' + $entry.error)
+            } finally {
+                $script:WarnPrefix = ''
+            }
+            $result.nodes += $entry
+        }
+    }
+    $result.warnings = @($script:Warnings)
+    return $result
 }
 
 try {
@@ -412,5 +501,5 @@ try {
     Write-Log ('Failed: ' + $message)
     Write-Result $false $message $null
 } finally {
-    if ($script:Session) { Remove-CimSession -CimSession $script:Session -ErrorAction SilentlyContinue }
+    foreach ($open in $script:Sessions) { Remove-CimSession -CimSession $open -ErrorAction SilentlyContinue }
 }

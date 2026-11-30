@@ -47,6 +47,9 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		Host     string `json:"host"`
 		User     string `json:"user"`
 		Password string `json:"password"`
+		// OnlyThisHost reads the host alone, not the other nodes of its
+		// cluster (the tick Read every node of its cluster, on by default).
+		OnlyThisHost bool `json:"onlyThisHost"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -91,7 +94,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 	a.mu.Unlock()
 	go func() {
 		defer cancel()
-		report, err := a.runHyperVRead(ctx, host, user, password)
+		report, err := a.runHyperVRead(ctx, host, user, password, input.OnlyThisHost)
 		password = ""
 		if err != nil {
 			a.mu.Lock()
@@ -144,7 +147,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 
 // runHyperVRead runs Read-HyperVHost.ps1. The account, when given, reaches
 // the script only as one JSON line on standard input.
-func (a *application) runHyperVRead(ctx context.Context, host, user, password string) (*hypervReport, error) {
+func (a *application) runHyperVRead(ctx context.Context, host, user, password string, onlyThisHost bool) (*hypervReport, error) {
 	runtimeRoot := filepath.Join(a.update.appDataRoot, "Runtime")
 	if err := os.MkdirAll(runtimeRoot, 0700); err != nil {
 		return nil, err
@@ -162,6 +165,9 @@ func (a *application) runHyperVRead(ctx context.Context, host, user, password st
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-ResultPath", resultPath}
 	if host != "" {
 		arguments = append(arguments, "-ComputerName", host)
+	}
+	if onlyThisHost {
+		arguments = append(arguments, "-SkipClusterNodes")
 	}
 	command := exec.CommandContext(ctx, a.powerShellPath, arguments...)
 	if user != "" {
@@ -187,15 +193,4 @@ func (a *application) runHyperVRead(ctx context.Context, host, user, password st
 		return nil, errors.New("the Hyper-V host's report is too large")
 	}
 	return parseHypervResult(data)
-}
-
-// hypervSameHost compares two names of a Hyper-V host, full or short.
-func hypervSameHost(a, b string) bool {
-	if strings.EqualFold(a, b) {
-		return true
-	}
-	if strings.Trim(a, "0123456789.") == "" || strings.Trim(b, "0123456789.") == "" {
-		return false
-	}
-	return strings.EqualFold(strings.SplitN(a, ".", 2)[0], strings.SplitN(b, ".", 2)[0])
 }
