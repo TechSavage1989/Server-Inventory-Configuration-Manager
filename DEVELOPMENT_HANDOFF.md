@@ -1,6 +1,9 @@
 ## Backups and identity after a cutover — 2026-11-29
 
 New tool **Backups and identity** (AGENTS.md rule 98, owner's verification spec capabilities 6 and 7): Acronis Cyber Protect coverage of every migrated VM (old and new plans, last success, in-guest agents, disabled plans), one approved fix (add the new Hyper-V VM to its source's plan), a next-morning first-backup check, and a VM identity map against Acronis records and an RMM CSV export. The Acronis secret is kept in Windows Credential Manager only when ticked. Checks 61 to 63 plug into the shared check engine (`hvcheck.go`). Tests: `go test -run 'Acronis|Backup|RMM|Identity' ./src/app`, workspace check "Backups and identity". Not field-validated against a real Acronis tenant or RMM export.
+## 3.3.17 published and verified — 2026-11-30
+
+Release v3.3.17, tag target `7f72d0d` (#371, after batch #370, merge commit `e1b6059`; source #368). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46325445308): build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native and publish all passed. Published 23:59 UTC 2026-11-29; the published upgrade from v3.3.16 passed at 00:14 UTC. EXE SHA-256 `1d93de08f0e889963e0dcd80ac27090bd68398f12bee7d1e67c90f9b953706a7` (the next release's upgrade baseline). Not field-validated: the automatic Hyper-V reconnect against a real cluster after a restart and task waits on a starved vCenter.
 
 ## 3.3.17 release preparation — 2026-11-29
 
