@@ -1853,6 +1853,10 @@ func (a *application) handleOpen(response http.ResponseWriter, request *http.Req
 	case "repository":
 		urlTarget = repositoryURL
 	default:
+		if chapter, ok := tourChapterURL(input.Kind); ok {
+			urlTarget = chapter
+			break
+		}
 		if vmTarget, vmFolder, known := a.vmwareOpenTarget(strings.ToLower(input.Kind)); known {
 			target = vmTarget
 			if vmFolder {

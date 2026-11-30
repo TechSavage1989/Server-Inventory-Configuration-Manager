@@ -329,6 +329,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .vl-follow{display:inline-flex;align-items:center;gap:6px}
 .vl-status{min-height:1.2em;color:var(--muted,#667)}
 .vl-path{font-size:max(10.5px,calc(12*var(--fz)));color:var(--muted,#667);word-break:break-all;min-height:1.2em}
+.vl-acts-box{max-height:30vh;overflow:auto}.vl-acts-table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12*var(--fz)))}.vl-acts-table th,.vl-acts-table td{text-align:left;vertical-align:top;padding:calc(3*var(--sp)) calc(6*var(--sp));border-bottom:1px solid #e6ebf2}.vl-acts-table td:first-child{white-space:nowrap}.vl-act-failed{color:#9b2c22;font-weight:650}.vl-act-done{color:#1f6a3a}.vl-act-started{color:#1f4fa8}
 .vl-text{height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;user-select:text}
 .vm-fixup-wait,.vm-fixup-try{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-fixup{margin-top:calc(10*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.vm-fixup.failed{border-color:#e7b4ae;background:#fdf6f5}.vm-fixup.done{border-color:#b9dcc4;background:#f5fbf7}.vm-fixup-steps{margin-top:calc(4*var(--sp))}.vm-fixup-steps>summary{cursor:pointer;color:#3d4f66;font-size:max(10.5px,calc(12*var(--fz)))}.vm-findings li.note{color:#5b6b80}.vm-fixup-head{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-ga{margin:calc(6*var(--sp)) 0}.vm-ga .vm-move-actions{margin-top:calc(10*var(--sp))}.vm-ga-remember{margin-top:calc(8*var(--sp))}.vm-ga .vm-field input{box-sizing:border-box}
 .mp-signin{display:flex;flex-direction:column;align-items:flex-start;gap:calc(6*var(--sp));margin:calc(8*var(--sp)) 0;padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px solid #e0c98a;border-radius:8px;background:#fffaf0}.mp-signin.hidden{display:none}.mp-signin-remember{display:flex;gap:calc(6*var(--sp));align-items:flex-start;font-size:max(10.5px,calc(12*var(--fz)))}.mp-signin-remember input{flex:none;width:15px;height:15px;margin-top:2px}.vm-remember{margin-top:calc(8*var(--sp));color:#3b4a61;user-select:none}.vc-remember-list{display:flex;flex-direction:column;gap:calc(4*var(--sp))}.vc-remember-row{display:flex;gap:calc(8*var(--sp));align-items:center;flex-wrap:wrap}.mp-signin-row{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.mp-signin-row input{width:16em;max-width:100%}
@@ -841,7 +842,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tool-nav .tool-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tool-nav .tool-item.active .tool-desc{display:block}
 .tool-about{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.tool-about>summary{cursor:pointer;color:#1f4f9d;font-weight:600;width:max-content;max-width:100%}.tool-about[open]>summary{margin-bottom:calc(3*var(--sp))}.tool-about .tool-pane-works{margin-top:0}
 /* An empty screen says what it is for and offers the next step. */
-.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}
+.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}.err-help .err-tour{display:block;margin-top:calc(4*var(--sp))}
 .mp-err.explained,.xfer-error.explained,.as-reason.explained{font-size:max(10.5px,calc(11*var(--fz)));color:#6b4a46}
 .vm-track{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 calc(4*var(--sp))}.vm-track-step{position:relative;display:inline-block;padding:1px calc(7*var(--sp)) 1px calc(9*var(--sp));font-size:10.5px;line-height:1.5;background:#eef1f5;color:#7a889b;clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%,5px 50%)}.vm-track-step:first-child{clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%);padding-left:calc(7*var(--sp))}
 .vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.warn{background:#fdf0d5;color:#8a5a00;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
@@ -2390,6 +2391,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   <div class="about-body vl-body">
     <div class="vl-actions"><button class="secondary-button" id="vmLogCopy" type="button">Copy all</button><button class="secondary-button" id="vmLogSave" type="button">Save as&hellip;</button><button class="secondary-button" id="vmLogFolder" type="button">Open log folder</button><label class="vl-follow"><input type="checkbox" id="vmLogFollow" checked> Follow new lines</label><span class="vl-status" id="vmLogStatus" aria-live="polite"></span></div>
     <div class="vl-path selectable" id="vmLogPath"></div>
+    <details class="nw-advanced vl-acts" id="vmLogActions"><summary id="vmLogActionsSummary">Recent actions</summary><div class="vl-acts-box"><table class="vl-acts-table"><thead><tr><th>When</th><th>Action</th><th>By</th><th>Result</th><th>Details</th></tr></thead><tbody id="vmLogActionsRows"></tbody></table></div></details>
     <pre class="log-view vl-text" id="vmLogText" tabindex="0" aria-label="Log"></pre>
   </div>
 </dialog>
@@ -2710,23 +2712,23 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // and the fix a button can do where the screen offers it (ctx.fixes).
   // The original message stays under it, so nothing is hidden.
   var errorCatalog=[
-    {re:/vSphere will not let this VM be read while it runs/i,title:'This VM can be read only through VDDK or while it is off',text:'Its own files are encrypted (it has a virtual TPM), so vSphere refuses the export and the host locks the running disk. The buttons below copy it through VDDK or at its cutover.',fix:'',fixText:''},
-    {re:/Tick Eject CD\/DVD and floppy images|names an image file/i,title:'A missing CD/DVD image blocked the copy',text:'vSphere could not open an ISO the VM still names, so the snapshot could not be read.',fix:'eject',fixText:'Eject the CD/DVD images and copy again'},
-    {re:/snapshot chain|does not end in the disk the VM ran on|still run on snapshot deltas/i,title:'The VM still runs on snapshot files',text:'Its disks need consolidating before they can be copied.',fix:'consolidate',fixText:'Consolidate the disks'},
-    {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots'},
-    {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration'},
-    {re:/answered 5\d\d|refuses \/folder|could not open .*-flat\.vmdk/i,title:'ESXi is holding the disk open',text:'The datastore refused to read a disk the running VM has open. The next round reads its snapshot through vSphere\'s export instead.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/the connection to the Hyper-V host .* is gone/i,title:'The connection to the Hyper-V host is gone',text:'It is kept only while the application runs. The plan connects again by itself with your current sign-in or a remembered account; otherwise it asks for the account above the list.',fix:'retry',fixText:'Connect and copy again'},
-    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|did not properly respond|failed to respond|wsarecv|deadline exceeded|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/not logged in|session is not authenticated|password .*(missing|needed)|sign in again|NotAuthenticated/i,title:'The vCenter sign-in has ended',text:'Sign in again in Discovery; the plan carries on by itself.',fix:'signin',fixText:'Sign in to vCenter'},
-    {re:/access is denied|access denied|permission/i,title:'The account was refused',text:'The account used here does not have the rights this step needs.',fix:'',fixText:''},
-    {re:/not enough free space/i,title:'Not enough free space',text:'Choose a larger volume for the copies, or free space on this one, then copy again.',fix:'',fixText:''},
-    {re:/no virtual switch named/i,title:'A network goes to a switch the host does not have',text:'Fix the network map so every network goes to a switch on the Hyper-V host.',fix:'netmap',fixText:'Open the network map'},
-    {re:/is now called|more disks .* than the inventory|Read the (inventory|Hyper-V host) again|no longer uses/i,title:'The VM changed since it was read',text:'Read vCenter or the Hyper-V host again in Discovery so the plan has its current disks and name.',fix:'readagain',fixText:'Read the inventory again'},
-    {re:/did not shut down within|could not be shut down|shutdown request failed/i,title:'The guest did not shut down',text:'Nothing was cut over and the old VM was not powered off by force. Check it from its console (VMware Tools must be running), then cut over again.',fix:'',fixText:''},
-    {re:/certificate|thumbprint/i,title:'A certificate did not match',text:'The server presented a certificate that is not the one trusted for it, so nothing was sent.',fix:'',fixText:''},
-    {re:/verification failed|does not match the source/i,title:'The copy did not match the source',text:'A verified read found a difference. The next copy rewrites the chunks that differ.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/receiver/i,title:'The receiver did not take the copy',text:'Check that the receiver is running on the new host and reachable from the source.',fix:'',fixText:''}
+    {re:/vSphere will not let this VM be read while it runs/i,title:'This VM can be read only through VDDK or while it is off',text:'Its own files are encrypted (it has a virtual TPM), so vSphere refuses the export and the host locks the running disk. The buttons below copy it through VDDK or at its cutover.',fix:'',fixText:'',tour:'plans'},
+    {re:/Tick Eject CD\/DVD and floppy images|names an image file/i,title:'A missing CD/DVD image blocked the copy',text:'vSphere could not open an ISO the VM still names, so the snapshot could not be read.',fix:'eject',fixText:'Eject the CD/DVD images and copy again',tour:'movevms'},
+    {re:/snapshot chain|does not end in the disk the VM ran on|still run on snapshot deltas/i,title:'The VM still runs on snapshot files',text:'Its disks need consolidating before they can be copied.',fix:'consolidate',fixText:'Consolidate the disks',tour:'movevms'},
+    {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots',tour:'wizard'},
+    {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration',tour:'wizard'},
+    {re:/answered 5\d\d|refuses \/folder|could not open .*-flat\.vmdk/i,title:'ESXi is holding the disk open',text:'The datastore refused to read a disk the running VM has open. The next round reads its snapshot through vSphere\'s export instead.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/the connection to the Hyper-V host .* is gone/i,title:'The connection to the Hyper-V host is gone',text:'It is kept only while the application runs. The plan connects again by itself with your current sign-in or a remembered account; otherwise it asks for the account above the list.',fix:'retry',fixText:'Connect and copy again',tour:'plans'},
+    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|did not properly respond|failed to respond|wsarecv|deadline exceeded|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/not logged in|session is not authenticated|password .*(missing|needed)|sign in again|NotAuthenticated/i,title:'The vCenter sign-in has ended',text:'Sign in again in Discovery; the plan carries on by itself.',fix:'signin',fixText:'Sign in to vCenter',tour:'vmware'},
+    {re:/access is denied|access denied|permission/i,title:'The account was refused',text:'The account used here does not have the rights this step needs.',fix:'',fixText:'',tour:'safety'},
+    {re:/not enough free space/i,title:'Not enough free space',text:'Choose a larger volume for the copies, or free space on this one, then copy again.',fix:'',fixText:'',tour:'guard'},
+    {re:/no virtual switch named/i,title:'A network goes to a switch the host does not have',text:'Fix the network map so every network goes to a switch on the Hyper-V host.',fix:'netmap',fixText:'Open the network map',tour:'wizard'},
+    {re:/is now called|more disks .* than the inventory|Read the (inventory|Hyper-V host) again|no longer uses/i,title:'The VM changed since it was read',text:'Read vCenter or the Hyper-V host again in Discovery so the plan has its current disks and name.',fix:'readagain',fixText:'Read the inventory again',tour:'vmware'},
+    {re:/did not shut down within|could not be shut down|shutdown request failed/i,title:'The guest did not shut down',text:'Nothing was cut over and the old VM was not powered off by force. Check it from its console (VMware Tools must be running), then cut over again.',fix:'',fixText:'',tour:'plans'},
+    {re:/certificate|thumbprint/i,title:'A certificate did not match',text:'The server presented a certificate that is not the one trusted for it, so nothing was sent.',fix:'',fixText:'',tour:'vmware'},
+    {re:/verification failed|does not match the source/i,title:'The copy did not match the source',text:'A verified read found a difference. The next copy rewrites the chunks that differ.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/receiver/i,title:'The receiver did not take the copy',text:'Check that the receiver is running on the new host and reachable from the source.',fix:'',fixText:'',tour:'replicate'},
   ];
   // The full text behind a one-line message (a finding's detail, such as a
   // remote error), folded under Details so a list stays one line per item.
@@ -2738,10 +2740,16 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function keepOpen(d,key,dflt){if(!key){return d;}d.open=keptOpen.hasOwnProperty(key)?keptOpen[key]:!!dflt;d.addEventListener('toggle',function(){keptOpen[key]=d.open;});return d;}
   function detailFold(parent,text,key){text=trimText(text||'');if(!text){return null;}var d=el('details','err-detail'),sm=el('summary','','Details');d.appendChild(sm);d.appendChild(el('pre','selectable',text));keepOpen(d,'fold:'+(key||text));parent.appendChild(d);return d;}
   function errorExplain(text){text=String(text||'');for(var i=0;i<errorCatalog.length;i++){if(errorCatalog[i].re.test(text)){return errorCatalog[i];}}return null;}
+  // Help from an error (comparison report UX idea 9): the feature tour's
+  // chapter on the thing that failed opens in the default browser, beside
+  // this window; the explanation stays where it is.
+  var tourChapterNames={plans:'Migration plans',movevms:'Move VMs',wizard:'New migration',vmware:'VMware and Hyper-V discovery',safety:'Safety and endpoint protection',guard:'Protecting production',replicate:'Replicate servers'};
+  function openTourChapter(id){request('POST','/api/open',{kind:'tour:'+id},function(err){if(err){notice(err,true);}});}
   function errorHelp(text,ctx){
     var e=errorExplain(text);if(!e){return null;}ctx=ctx||{};
     var box=el('div','err-help');box.setAttribute('data-err-kind',e.fix||'info');box.appendChild(el('strong','',e.title+'.'));box.appendChild(document.createTextNode(' '+e.text));
     var run=e.fix&&ctx.fixes&&ctx.fixes[e.fix];if(run){var b=el('button','secondary-button err-fix',e.fixText);b.type='button';b.setAttribute('data-err-fix',e.fix);b.addEventListener('click',function(ev){ev.stopPropagation();run();});box.appendChild(b);}
+    if(e.tour){var h=el('button','link-button err-tour','Help: '+(tourChapterNames[e.tour]||'feature tour'));h.type='button';h.setAttribute('data-err-tour',e.tour);h.title='Opens this chapter of the feature tour in your browser, beside this window';h.addEventListener('click',function(ev){ev.stopPropagation();openTourChapter(e.tour);});box.appendChild(h);}
     return box;
   }
   // The usual way out for a VM a plan could not copy, used by plan rows.
@@ -2945,12 +2953,28 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       if(vmLogOpen!==name){return;}
       var box=byId('vmLogText');
       if(err){vmLogStatus(String(err));if(!box.dataset.loaded){box.textContent='The log could not be read: '+String(err);}return;}
-      var text=data.text||'';byId('vmLogPath').textContent=data.path||'';
+      var text=data.text||'';byId('vmLogPath').textContent=data.path||'';vmLogActions(name,data.actions);
       if(text!==vmLogLast||!box.dataset.loaded){var atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-8;vmLogLast=text;box.textContent=text||(data.exists?'':'Nothing has been logged for '+(name||'VMware')+' yet. Lines appear here as soon as it is copied, cut over, tested or fixed up.');if(byId('vmLogFollow').checked&&(atEnd||!box.dataset.loaded)){box.scrollTop=box.scrollHeight;}box.dataset.loaded='1';}
     });
   }
+  // The Log dialog's Recent actions (vmactions.go): who did what and when,
+  // with its result. Only for one VM's log; redrawn only when it changes.
+  var vmLogActsSig='';
+  function vmLogActions(name,list){
+    var d=byId('vmLogActions');d.classList.toggle('hidden',!name);if(!name){return;}
+    list=vmArr(list);var sig=name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
+    var failed=list.filter(function(a){return a.result==='failed';}).length;
+    byId('vmLogActionsSummary').textContent='Recent actions ('+list.length+(failed?', '+failed+' failed':'')+')';
+    var body=byId('vmLogActionsRows');body.textContent='';
+    if(!list.length){var tr=el('tr','');var td=el('td','','None recorded yet: Sync now, tests, cutovers, rollbacks and fix-ups appear here.');td.colSpan=5;tr.appendChild(td);body.appendChild(tr);return;}
+    list.forEach(function(a){var tr=el('tr','');var when=a.at?new Date(a.at):null;
+      tr.appendChild(el('td','',when&&!isNaN(when)?when.toLocaleString([], {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):''));
+      tr.appendChild(el('td','',a.action+(a.where?' ('+a.where+')':'')));tr.appendChild(el('td','selectable',a.by||''));
+      tr.appendChild(el('td','vl-act-'+(a.result||'done'),{done:'Done',failed:'Failed',started:'Started'}[a.result]||a.result||''));
+      tr.appendChild(el('td','selectable',a.text||''));body.appendChild(tr);});
+  }
   function openVmLog(name){
-    var d=byId('vmLogDialog');vmLogOpen=String(name||'');vmLogLast='';var box=byId('vmLogText');box.textContent='Loading\u2026';delete box.dataset.loaded;vmLogStatus('');
+    var d=byId('vmLogDialog');vmLogOpen=String(name||'');vmLogLast='';vmLogActsSig='';byId('vmLogActionsRows').textContent='';byId('vmLogActionsSummary').textContent='Recent actions';byId('vmLogActions').classList.toggle('hidden',!vmLogOpen);var box=byId('vmLogText');box.textContent='Loading\u2026';delete box.dataset.loaded;vmLogStatus('');
     byId('vmLogTitle').textContent=vmLogOpen?'Log: '+vmLogOpen:'VMware log';
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}
     vmLogLoad();if(vmLogTimer){window.clearInterval(vmLogTimer);}vmLogTimer=window.setInterval(vmLogLoad,3000);

@@ -353,7 +353,13 @@ func (a *application) handleServers(response http.ResponseWriter, request *http.
 		results := bulk.Run(ctx, input, rows, func(result asBulkResult) {
 			a.mu.Lock()
 			a.servers.results = append(a.servers.results, result)
+			by := a.signedInAccount
 			a.mu.Unlock()
+			outcome := vmActionDone
+			if !result.OK {
+				outcome = vmActionFailed
+			}
+			a.vmLogFiles().Act(vmAction{VM: result.Name, Action: label, By: by, Result: outcome, Text: result.Text, Where: "All jobs and servers"})
 			if !result.OK {
 				a.vmwareLog("All servers: %s: %s", result.Name, result.Text)
 			}

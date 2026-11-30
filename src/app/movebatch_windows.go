@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -39,9 +40,20 @@ func (a *application) startPlans() {
 			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
 		}
 	}
+	a.fixups.OnEnded(func(f guestFixStatus) {
+		result := map[string]string{guestFixDone: vmActionDone, guestFixWarning: vmActionDone, guestFixFailed: vmActionFailed}[f.State]
+		text := f.Message
+		if f.State == guestFixWarning {
+			text = "Finished with steps to check. " + text
+		}
+		a.vmLogFiles().Act(vmAction{VM: f.VM, Action: "Fix up", By: "Application", Result: result, Text: text})
+	})
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }
+	runner.act = func(vm, plan, result, text string) {
+		a.vmLogFiles().Act(vmAction{VM: vm, Action: "Cutover", By: "Migration plan", Result: result, Text: text, Where: plan})
+	}
 	runner.ready = a.mbReady
 	runner.wake = func(plan *mbPlan) {
 		if mbRemote(plan) {
@@ -405,6 +417,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		fail(http.StatusInternalServerError, "The saved plans could not be read: "+loadErr)
 		return
 	}
+	if label := vmPlanActionName(input.Action, input.At); label != "" && len(input.VMIDs) > 0 {
+		// Recent actions (vmactions.go): what the operator asked for, by whom,
+		// and whether it was accepted.
+		rec := &vmActionRecorder{ResponseWriter: response}
+		response = rec
+		defer a.recordPlanAction(runner, input.ID, input.VMIDs, label, input.At, input.Method, rec)
+	}
 	planName := func() string {
 		plans, _, _ := runner.View()
 		for _, p := range plans {
@@ -650,4 +669,72 @@ func (t *mbHostTarget) testScript(ctx context.Context, plan *mbPlan, script stri
 		return nil, err
 	}
 	return strings.Split(out, "\n"), nil
+}
+
+// vmActionRecorder keeps the status and error of a response so the action
+// can be recorded with its result.
+type vmActionRecorder struct {
+	http.ResponseWriter
+	status int
+	body   []byte
+}
+
+func (r *vmActionRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *vmActionRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	if len(r.body) < 4096 {
+		r.body = append(r.body, b...)
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// recordPlanAction keeps one line per VM the action named.
+func (a *application) recordPlanAction(runner *mbRunner, planID string, vmIDs []string, label, at, method string, rec *vmActionRecorder) {
+	plans, _, _ := runner.View()
+	where, names := "", map[string]string{}
+	for _, p := range plans {
+		if p.ID == planID {
+			where = p.Name
+			for _, vm := range p.VMs {
+				names[vm.ID] = vm.Name
+			}
+		}
+	}
+	result, text := vmActionDone, ""
+	if rec.status >= 300 {
+		var answer struct {
+			Error string `json:"error"`
+		}
+		json.Unmarshal(rec.body, &answer)
+		result, text = vmActionFailed, answer.Error
+	} else {
+		switch {
+		case label == "Schedule cutover":
+			if t, err := time.Parse(time.RFC3339, at); err == nil {
+				text = "Cutover at " + t.Local().Format("2006-01-02 15:04")
+			}
+			result = vmActionStarted
+		case label == "Cut over now" || label == "Sync now":
+			result = vmActionStarted
+		case label == "Change copy method":
+			text = "Copy method: " + map[string]string{"": "live, while it runs", mbMethodOffline: "at cutover, while shut down"}[method]
+		}
+	}
+	logs := a.vmLogFiles()
+	a.mu.Lock()
+	by := a.signedInAccount
+	a.mu.Unlock()
+	for _, id := range vmIDs {
+		name := names[id]
+		if name == "" {
+			name = id
+		}
+		logs.Act(vmAction{VM: name, Action: label, By: by, Result: result, Text: text, Where: where})
+	}
 }

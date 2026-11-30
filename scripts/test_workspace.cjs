@@ -465,7 +465,7 @@ async function fixture(browser,old=false){
   }
   if(url.pathname==='/api/vmlog'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;vmLogSaves.push(JSON.parse(body||'{}'));send(200,{ok:true,path:'C:\\Saved\\log.log'});return;}
-   const vm=url.searchParams.get('vm')||'';if(vm==='EMPTY01'){send(200,{ok:true,vm,text:'',path:'C:\\Logs\\VMs\\EMPTY01.log',exists:false});return;}send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true});return;}
+   const vm=url.searchParams.get('vm')||'';if(vm==='EMPTY01'){send(200,{ok:true,vm,text:'',path:'C:\\Logs\\VMs\\EMPTY01.log',exists:false});return;}send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true,actions:vm==='APP01'?[{at:'2026-11-30T14:05:00Z',vm,action:'Cutover',by:'Migration plan',result:'failed',text:'Cutover failed: the guest did not shut down.',where:'Wave 1'},{at:'2026-11-30T14:00:00Z',vm,action:'Cut over now',by:'CONTOSO\\admin',result:'started',where:'Wave 1'}]:[]});return;}
   if(url.pathname==='/api/open'){let body='';for await(const chunk of req)body+=chunk;opens.push(JSON.parse(body).kind);send(200,{ok:true});return;}
   if(url.pathname==='/report/current'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!DOCTYPE html><html><head><title>Synthetic</title></head><body><div class="report-content"><section class="report-section active" id="s1"><p>alpha one</p><p>beta</p><p>alpha two</p><p>alpha three</p></section></div></body></html>');return;}
   if(url.pathname==='/api/skip-acl-export'){let body='';for await(const chunk of req)body+=chunk;skipRequests.push(JSON.parse(body));state.aclExport.skipRequested=true;send(202,{ok:true});return;}
@@ -2046,6 +2046,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmLogDialog').open&&document.querySelector('#vmLogText').textContent.includes('Creating the Hyper-V VM APP01'));
   assert.equal(await f.page.locator('#vmLogTitle').textContent(),'Log: APP01');
   assert((await f.page.locator('#vmLogPath').textContent()).includes('APP01.log'));
+  {const acts=f.page.locator('#vmLogActions');assert.equal(await acts.evaluate(d=>d.open),false,'recent actions are folded');
+   await f.page.waitForFunction(()=>document.querySelector('#vmLogActionsSummary').textContent==='Recent actions (2, 1 failed)');
+   await acts.locator('summary').click();const rows=await f.page.locator('#vmLogActionsRows tr').allTextContents();
+   assert(rows[0].includes('Cutover (Wave 1)')&&rows[0].includes('Migration plan')&&rows[0].includes('Failed')&&rows[0].includes('did not shut down'),rows[0]);
+   assert(rows[1].includes('Cut over now')&&rows[1].includes('CONTOSO\\admin')&&rows[1].includes('Started'),rows[1]);}
   await f.page.locator('#vmLogSave').click();await f.page.waitForFunction(()=>document.querySelector('#vmLogStatus').textContent.includes('Saved to'));
   assert.deepEqual(f.vmLogSaves.at(-1),{vm:'APP01'});
   {const before=f.opens.length;await f.page.locator('#vmLogFolder').click();await f.page.waitForFunction(n=>true,before);await f.page.waitForTimeout(150);assert.equal(f.opens.at(-1),'vmlogfolder');}
@@ -2184,6 +2189,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const help=f.page.locator('#mpRows tr').filter({hasText:'WEB01'}).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
   await help.locator('[data-err-fix]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
   const sync=f.planCalls.filter(c=>c.body.action==='sync').at(-1);assert(sync&&sync.body.vmIds[0]==='vm-b','the fix copies that VM again');
+  // Help from an error opens its feature tour chapter beside the window.
+  const tour=help.locator('[data-err-tour]');assert.equal(await tour.textContent(),'Help: Migration plans');await tour.click();for(let i=0;i<50&&!f.opens.includes('tour:plans');i++){await f.page.waitForTimeout(100);}assert(f.opens.includes('tour:plans'),f.opens.join(','));
   // A SQL and DC check that could not reach its server is one line per server, with the remote error under Details.
   const raw='Connecting to remote server sql01.example.com failed with the following error message : The client cannot connect to the destination specified in the request. Verify that the service on the destination is running and is accepting requests.\nFor more information, see the about_Remote_Troubleshooting Help topic.';
   await vmwareConnected(f);const sqlVm=f.vm.inventory.vms.find(v=>v.id==='vm-sql01');
