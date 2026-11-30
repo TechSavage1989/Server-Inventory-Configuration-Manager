@@ -555,7 +555,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 	if host.Cluster != "" && !report.NodesRead {
 		// A read made with -SkipClusterNodes, or by a version that read
 		// only one node.
-		inventory.Warnings = append(inventory.Warnings, "This host is a member of failover cluster "+host.Cluster+". Only its own VMs were read; read it again with Read every node of its cluster ticked to see every VM.")
+		inventory.Warnings = append(inventory.Warnings, hypervOneNodeWarning(host.Cluster))
 	}
 	sort.SliceStable(inventory.VMs, func(i, j int) bool {
 		return strings.ToLower(inventory.VMs[i].Name) < strings.ToLower(inventory.VMs[j].Name)
@@ -726,4 +726,25 @@ func hypervHostOf(inventory *vmInventory, vm vmMachine) string {
 // node when recorded, else the server it was read from.
 func hypervSourceHost(server, host string) string {
 	return vmNonEmpty(strings.TrimSpace(host), server)
+}
+
+// hypervOneNodeWarning is the warning of a read of one cluster node.
+func hypervOneNodeWarning(cluster string) string {
+	return "This host is a member of failover cluster " + cluster + ". Only its own VMs were read; read it again with Read every node of its cluster ticked to see every VM."
+}
+
+// hypervUpdateOldWarnings rewords the one-node warning of an inventory read
+// before every node of a cluster was read (3.4.0 and older), so a saved
+// inventory opened again says how to read the whole cluster.
+func hypervUpdateOldWarnings(inventory *vmInventory) {
+	if inventory == nil || inventory.ServerType != hypervServerType {
+		return
+	}
+	const old = ". Only its own VMs were read; read each cluster node to see every VM."
+	for i, warning := range inventory.Warnings {
+		if strings.HasSuffix(warning, old) && strings.HasPrefix(warning, "This host is a member of failover cluster ") {
+			cluster := strings.TrimSuffix(strings.TrimPrefix(warning, "This host is a member of failover cluster "), old)
+			inventory.Warnings[i] = hypervOneNodeWarning(cluster)
+		}
+	}
 }
