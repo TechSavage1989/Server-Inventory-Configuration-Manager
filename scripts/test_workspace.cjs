@@ -101,7 +101,7 @@ hvBuildFieldFacts.facts.adapters=hvBuildFieldFacts.facts.adapters.filter(a=>a.na
 hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT',boot:true,system:true,partitions:4,uniqueId:'BOOT0'},{number:5,name:'EXAMPLE Array',sizeBytes:5368709120,style:'RAW',partitions:0,uniqueId:'600A0B80EXAMPLE05',bus:'iSCSI'}];
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
- const serverMoveCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
+ const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
  const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
@@ -110,6 +110,8 @@ async function fixture(browser,old=false){
  const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
+ const customers={names:[],tags:{plans:{},agents:{},servers:{}}},customerCalls=[];
+ const support={polls:0,posts:0,running:false};
  const ncCalls=[];const nc={switchVendors:[{id:'procurve',label:'HPE Aruba ProCurve / ArubaOS-Switch'},{id:'ios',label:'Cisco IOS / IOS-XE'}],arrayVendors:[{id:'me',label:'Dell PowerVault ME4 / ME5',ready:true},{id:'pure',label:'Pure Storage FlashArray',ready:false}],switches:[],arrays:[],log:[]};
  const sqlCalls=[];
  const dcCalls=[];
@@ -366,7 +368,7 @@ async function fixture(browser,old=false){
    if(action==='targettest'&&data.action==='start'){Object.assign(targetTest,{running:true,log:['14:30:00  Pausing APP01 when its current round finishes, so the copy is one whole recovery point.']});send(200,{ok:true});return;}
    if(action==='targettest'&&data.action==='end'){targetTest.tests=[];targetTest.log=['14:40:00  The test APP01-TEST ended: its VM and disks were deleted. The replica was not touched.'];send(200,{ok:true});return;}
    if(action==='failover'&&data.action==='end'){failover.failovers=[];failover.copies.forEach(c=>{delete c.held;});send(200,{ok:true});return;}
-   if(action==='push'){Object.assign(repl,{pushing:true,pushLog:['14:02:10  Installing the agent on 2 servers.','14:02:11  app01.example.com: copying the agent.']});send(202,{ok:true});return;}
+   if(action==='push'){send(403,{ok:false,error:'Remote agent installation is disabled. Set up the agent locally on each source server, then pair it with this console.'});return;}
    if(action==='agent'&&data.action==='disks'){send(200,{ok:true,disks:[{id:'0',size:107374182400,system:true,volumes:[{name:'v1',mounts:[],fileSystem:'FAT32',length:104857600},{name:'v2',mounts:['C:\\'],fileSystem:'NTFS',length:106300000000}]},{id:'1',size:536870912000,system:false,volumes:[{name:'v3',mounts:['D:\\','E:\\'],fileSystem:'NTFS',length:536700000000,kind:'spanned'}]}]});return;}
    if(action==='agent'&&data.action==='receiverdisks'){const alt=(data.alternates||[]).find(a=>a.startsWith('198.51.100.'));send(200,{ok:true,from:data.id?'agent':'console',address:alt||data.address,folder:false,disks:[{name:'disk-0',label:'Disk 0, QEMU HARDDISK',size:107374182400},{name:'disk-1',label:'Disk 1, QEMU HARDDISK',size:536870912000}]});return;}
    if(action==='job'&&data.action==='save'){const now=new Date();const job={spec:Object.assign({},data.spec,{id:'a1b2c3d4e5f60718',receiver:{address:data.spec.receiver.address+':44380',thumbprint:data.spec.receiver.thumbprint}}),status:{state:'idle',message:'Up to date as of 14:20:05 UTC. Next round at 14:21 UTC.',rounds:2,recoveryPoint:new Date(now-95000).toISOString(),lastStart:now.toISOString(),nextRun:new Date(+now+60000).toISOString(),lastDurationSeconds:42,lastSent:268435456,totalSent:161061273600,disks:data.spec.disks.map((d,i)=>({source:d.source,target:d.target,size:i?536870912000:107374182400,passes:2,chunks:100,done:100,sent:134217728,verified:false}))},rpoSeconds:95,hasCode:true};repl.agents[0].live.jobs.push(job);repl.summary.jobs++;repl.summary.healthy++;send(200,{ok:true,job});return;}
@@ -423,6 +425,24 @@ async function fixture(browser,old=false){
    if(data.action==='cutover'&&data.confirm!==String(data.keys.length)){send(400,{ok:false,error:'Type '+data.keys.length+' to confirm.'});return;}
    servers.bulk={running:false,action:data.action,total:data.keys.length,results:data.keys.map(k=>({key:k,name:(servers.rows.find(r=>r.key===k)||{}).name,ok:true,text:'Done.'}))};send(202,{ok:true,count:data.keys.length});return;
   }
+  if(url.pathname==='/api/support/bundle'){
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   let body='';for await(const chunk of req)body+=chunk;
+   if(req.method==='POST'){support.posts++;support.running=true;support.polls=0;send(200,{ok:true,running:true,step:'Starting',done:0,total:0});return;}
+   if(!support.running){send(200,{ok:true,running:false,path:support.path||'',files:support.files||0});return;}
+   support.polls++;if(support.polls<4){send(200,{ok:true,running:true,step:'Adding Logs/VMs/APP0'+support.polls+'.log',done:support.polls*10,total:40});return;}
+   support.running=false;support.path='C:\\Reports\\Support\\SIMM-Support-ADMIN01-20261130-101500.zip';support.files=40;send(200,{ok:true,running:false,path:support.path,files:40});return;
+  }
+  if(url.pathname==='/api/servers/report'){let body='';for await(const chunk of req)body+=chunk;customerCalls.push({method:'REPORT',body:JSON.parse(body||'{}')});send(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-Contoso.html',rows:2});return;}
+  if(url.pathname==='/api/customers'){
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};customerCalls.push({method:req.method,body:data});
+   if(req.method==='POST'){let name=String(data.customer||'').trim();const same=customers.names.find(n=>n.toLowerCase()===name.toLowerCase());if(same){name=same;}
+    (data.tags||[]).forEach(t=>{const i=t.indexOf(':'),k=t.slice(0,i),id=t.slice(i+1),m=customers.tags[k==='plan'?'plans':k==='agent'?'agents':'servers'],key=k==='server'?id.toLowerCase():id;if(name){m[key]=name;}else{delete m[key];}});
+    const all=new Set();['plans','agents','servers'].forEach(k=>Object.values(customers.tags[k]).forEach(v=>all.add(v)));customers.names=[...all].sort();
+    send(200,Object.assign({ok:true,customer:name},customers));return;}
+   send(200,Object.assign({ok:true},customers));return;
+  }
   if(url.pathname==='/api/profiles'){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};profileCalls.push({method:req.method,body:data});
    if(req.method==='GET'){send(200,{ok:true,profiles});return;}
@@ -432,6 +452,13 @@ async function fixture(browser,old=false){
    if(data.action==='delete'){const i=profiles.findIndex(p=>p.name===data.name);if(i<0){send(404,{ok:false,error:'Those defaults no longer exist.'});return;}profiles.splice(i,1);send(200,{ok:true,profiles});return;}
    send(400,{ok:false,error:'Unknown action.'});return;
   }
+  if(url.pathname==='/api/plans/dryrun'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);cxCalls.push({path:'dryrun',body:data});const G=1073741824;
+   send(200,{ok:true,dryRun:{vms:data.vmIds.map((id,i)=>({id,name:id.replace('vm-','').toUpperCase(),usedBytes:(i+1)*100*G,changePerDay:3*G,changeMeasured:false,seedSeconds:(i+1)*1100,syncBytes:G/16,syncSeconds:12,cutoverSeconds:900,copyNeed:(i+1)*106*G})),rate:104857600,rateMeasured:false,rateFrom:0,limitMbps:0,concurrency:data.concurrency,seedBytes:300*G,seedSeconds:2200,syncBytesPerDay:6*G,syncMbps:0.6,longestCutover:900,copyFolder:data.copyRoot,copyNeed:320*G,copyFree:1024*G,copyOk:true,datastores:[{name:'DS-SSD-01',free:900*G,growth:30*G,reserve:100*G,ok:true}],assumptions:['No earlier copies to measure: 100 MB/s per copy assumed.'],warnings:[]}});return;}
+  if(url.pathname==='/api/cutover'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};cxCalls.push({path:'cutover',body:data});
+   if(data.action==='preview'){send(200,{ok:true,previews:data.vms.map(v=>({key:v.vmId,vm:v.name,fqdn:v.name.toLowerCase()+'.example.com',old:'10.0.20.15',new:v.address.split('/')[0],hash:'h-'+v.vmId,changes:[{op:'add',type:'A',zone:'example.com',name:v.name.toLowerCase(),data:v.address.split('/')[0]},{op:'remove',type:'A',zone:'example.com',name:v.name.toLowerCase(),data:'10.0.20.15'}],notes:[]}))});return;}
+   if(data.action==='previewVM'){send(200,{ok:true,preview:{key:'vm-app01',vm:data.vm,hash:'h-now',changes:[{op:'add',type:'A',zone:'example.com',name:'app01',data:'10.0.30.15'}]}});return;}
+   if(data.action==='applyDNS'){if(data.confirm!==data.vm||data.hash!=='h-now'){send(400,{ok:false,error:'Confirm the DNS changes.'});return;}send(200,{ok:true});return;}
+   send(200,{ok:true});return;}
   if(url.pathname==='/api/plans'){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};planCalls.push({method:req.method,body:data,token:req.headers['x-app-token']});
    if(req.method==='GET'){send(200,Object.assign({ok:true,sweeping:false,blocked:'',hyperVHere:true,testing:false,waves:{},switches:[{name:'Isolated',type:'Private'}]},plans));return;}
@@ -481,7 +508,7 @@ async function fixture(browser,old=false){
   }
   if(url.pathname==='/api/vmlog'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(req.method==='POST'){let body='';for await(const chunk of req)body+=chunk;vmLogSaves.push(JSON.parse(body||'{}'));send(200,{ok:true,path:'C:\\Saved\\log.log'});return;}
-   const vm=url.searchParams.get('vm')||'';if(vm==='EMPTY01'){send(200,{ok:true,vm,text:'',path:'C:\\Logs\\VMs\\EMPTY01.log',exists:false});return;}send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true});return;}
+   const vm=url.searchParams.get('vm')||'';if(vm==='EMPTY01'){send(200,{ok:true,vm,text:'',path:'C:\\Logs\\VMs\\EMPTY01.log',exists:false});return;}send(200,{ok:true,vm,text:vm?'2026-11-28 03:40:00 Plan: '+vm+': Taking the replication snapshot.\n2026-11-28 03:44:33 Plan: '+vm+': Creating the Hyper-V VM '+vm+'.\n':'2026-11-28 03:40:00 shared line\n',path:vm?'C:\\Logs\\VMs\\'+vm+'.log':'C:\\Logs\\VMware.log',exists:true,actions:vm==='APP01'?[{at:'2026-11-30T14:05:00Z',vm,action:'Cutover',by:'Migration plan',result:'failed',text:'Cutover failed: the guest did not shut down.',where:'Wave 1'},{at:'2026-11-30T14:00:00Z',vm,action:'Cut over now',by:'CONTOSO\\admin',result:'started',where:'Wave 1'}]:[]});return;}
   if(url.pathname==='/api/open'){let body='';for await(const chunk of req)body+=chunk;opens.push(JSON.parse(body).kind);send(200,{ok:true});return;}
   if(url.pathname==='/report/current'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!DOCTYPE html><html><head><title>Synthetic</title></head><body><div class="report-content"><section class="report-section active" id="s1"><p>alpha one</p><p>beta</p><p>alpha two</p><p>alpha three</p></section></div></body></html>');return;}
   if(url.pathname==='/api/skip-acl-export'){let body='';for await(const chunk of req)body+=chunk;skipRequests.push(JSON.parse(body));state.aclExport.skipRequested=true;send(202,{ok:true});return;}
@@ -494,7 +521,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {pointCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -599,13 +626,58 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
+// crampedControls finds controls with too little room (2026-11-30, owner:
+// the Connect and sync button sat against the Connect as choice above it,
+// and the panel's title ran into its text): controls stacked with less
+// than 6 px between them (4 px inside one table cell), a control less than 4 px from the inside edge of
+// the bordered box that holds it, and a title or bold lead-in that runs
+// into the text after it on the same line with no space.
+function crampedControls(page){return page.evaluate(()=>{
+ const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
+ const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}for(let p=e;p&&p!==root;p=p.parentElement){const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.opacity==='0'){return false;}}return true;};
+ const clip=e=>{const r=e.getBoundingClientRect();let L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T,full:r};};
+ const skip='.toggle,.path-pick,.path-row,.tool-nav,.nw-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
+ const ctl='button,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])';
+ const option=e=>e.matches('label')&&!!e.querySelector('input[type=checkbox],input[type=radio]');
+ // A control, or the label of a tick box or radio (the whole label is the control).
+ const items=[...root.querySelectorAll(ctl+',label')].filter(e=>(e.matches(ctl)?!e.closest('label')||!option(e.closest('label')):option(e)&&!e.querySelector(ctl))&&vis(e)&&!e.closest(skip)&&!e.matches('[data-tsort-button],.link-button')).map(e=>({e,r:clip(e)})).filter(b=>b.r.width>4&&b.r.height>4);
+ // 1. Stacked with less than 6 px between them (a list of tick boxes or radios may sit closer).
+ for(const a of items){for(const b of items){if(a===b||a.e.contains(b.e)||b.e.contains(a.e)){continue;}
+  const ox=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left);if(ox<4){continue;}
+  const gap=b.r.top-a.r.bottom,cell=a.e.closest('td,th');if(gap<-1||gap>=(cell&&cell===b.e.closest('td,th')?4:6)){continue;}
+  if(option(a.e)&&option(b.e)){continue;}
+  if(a.e.closest('td,th')&&a.e.closest('td,th')!==b.e.closest('td,th')){continue;}
+  bad.push(name(b.e)+' is '+Math.max(0,Math.round(gap))+' px below '+name(a.e));
+ }}
+ // 2. Less than 4 px from the inside edge of the bordered box that holds it.
+ const boxed=e=>{const cs=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none')&&cs.borderTopColor!==cs.backgroundColor;};
+ for(const it of items){if(it.e.matches(ctl)&&it.e.closest('label')||it.e.closest('table')){continue;}
+  let box=it.e.parentElement;while(box&&box!==root&&!boxed(box)){box=box.parentElement;}if(!box||box===root||box.matches('td,th,table,fieldset.seg')||box.closest(skip)){continue;}
+  const cs=getComputedStyle(box),q=box.getBoundingClientRect(),r=it.r.full;
+  const inner={left:q.left+parseFloat(cs.borderLeftWidth),right:q.right-parseFloat(cs.borderRightWidth),top:q.top+parseFloat(cs.borderTopWidth),bottom:q.bottom-parseFloat(cs.borderBottomWidth)};
+  const d={left:r.left-inner.left,right:inner.right-r.right,top:r.top-inner.top,bottom:inner.bottom-r.bottom};
+  // Only sides the box draws itself (a box scrolled past or wider than its content does not count).
+  if(box.scrollHeight>box.clientHeight+2){d.top=d.bottom=99;}if(box.scrollWidth>box.clientWidth+2){d.left=d.right=99;}
+  const near=Object.keys(d).filter(k=>d[k]>-1&&d[k]<4);
+  if(near.length){bad.push(name(it.e)+' is '+near.map(k=>Math.max(0,Math.round(d[k]))+' px from the '+k).join(', ')+' edge of '+name(box).replace(/ ".*$/,''));}
+ }
+ // 3. A title or bold lead-in that runs into the text after it.
+ for(const t of root.querySelectorAll('strong,b,h3,h4,h5,[class*="title"]')){
+  if(!vis(t)||t.closest(skip+',button,label,summary,a,th')){continue;}const n=t.nextSibling;if(!n||n.nodeType!==1){continue;}
+  if(!vis(n)||getComputedStyle(n).display.indexOf('inline')<0&&getComputedStyle(t).display.indexOf('inline')<0){continue;}
+  if(/^\s/.test(n.textContent)||/\s$/.test(t.textContent)){continue;}const a=t.getClientRects(),b=n.getClientRects();if(!a.length||!b.length){continue;}const A=a[a.length-1],B=b[0];
+  if(Math.abs((A.top+A.bottom)/2-(B.top+B.bottom)/2)<A.height/2&&B.left-A.right<2&&B.left>=A.right-1){bad.push(name(t)+' runs into '+name(n));}
+ }
+ return [...new Set(bad)];
+});}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
 // 1366x768, 1920x1080, and the wide 2300 and 2560 px windows where a row of
 // seven host settings fits on one line) and fails on anything apart, touching
 // or out of line; SIMM_SWEEP only lists it. Field rows line up a frame or two
 // after a resize (alignFieldRow runs from a ResizeObserver), so it looks again
 // for up to 1.5 seconds before failing.
-async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);let apart=await apartControls(f.page);for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await apartControls(f.page);}
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const both=async()=>[...await apartControls(f.page),...await crampedControls(f.page)];let apart=await both();for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await both();}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
@@ -812,12 +884,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
   // and the steps of a way that continues in its own tool.
-  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
+  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED nw',label,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close on New migration '+label+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-sql01"]').check();await screens('What');
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await screens('Where');
@@ -2062,6 +2134,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmLogDialog').open&&document.querySelector('#vmLogText').textContent.includes('Creating the Hyper-V VM APP01'));
   assert.equal(await f.page.locator('#vmLogTitle').textContent(),'Log: APP01');
   assert((await f.page.locator('#vmLogPath').textContent()).includes('APP01.log'));
+  {const acts=f.page.locator('#vmLogActions');assert.equal(await acts.evaluate(d=>d.open),false,'recent actions are folded');
+   await f.page.waitForFunction(()=>document.querySelector('#vmLogActionsSummary').textContent==='Recent actions (2, 1 failed)');
+   await acts.locator('summary').click();const rows=await f.page.locator('#vmLogActionsRows tr').allTextContents();
+   assert(rows[0].includes('Cutover (Wave 1)')&&rows[0].includes('Migration plan')&&rows[0].includes('Failed')&&rows[0].includes('did not shut down'),rows[0]);
+   assert(rows[1].includes('Cut over now')&&rows[1].includes('CONTOSO\\admin')&&rows[1].includes('Started'),rows[1]);}
   await f.page.locator('#vmLogSave').click();await f.page.waitForFunction(()=>document.querySelector('#vmLogStatus').textContent.includes('Saved to'));
   assert.deepEqual(f.vmLogSaves.at(-1),{vm:'APP01'});
   {const before=f.opens.length;await f.page.locator('#vmLogFolder').click();await f.page.waitForFunction(n=>true,before);await f.page.waitForTimeout(150);assert.equal(f.opens.at(-1),'vmlogfolder');}
@@ -2200,6 +2277,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const help=f.page.locator('#mpRows tr').filter({hasText:'WEB01'}).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
   await help.locator('[data-err-fix]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
   const sync=f.planCalls.filter(c=>c.body.action==='sync').at(-1);assert(sync&&sync.body.vmIds[0]==='vm-b','the fix copies that VM again');
+  // Help from an error opens its feature tour chapter beside the window.
+  const tour=help.locator('[data-err-tour]');assert.equal(await tour.textContent(),'Help: Migration plans');await tour.click();for(let i=0;i<50&&!f.opens.includes('tour:plans');i++){await f.page.waitForTimeout(100);}assert(f.opens.includes('tour:plans'),f.opens.join(','));
   // A SQL and DC check that could not reach its server is one line per server, with the remote error under Details.
   const raw='Connecting to remote server sql01.example.com failed with the following error message : The client cannot connect to the destination specified in the request. Verify that the service on the destination is running and is accepting requests.\nFor more information, see the about_Remote_Troubleshooting Help topic.';
   await vmwareConnected(f);const sqlVm=f.vm.inventory.vms.find(v=>v.id==='vm-sql01');
@@ -2242,8 +2321,60 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#mpSync').inputValue(),'30');assert.equal(await f.page.locator('#mpConcurrency').inputValue(),'3');assert.equal(await f.page.locator('#mpCopyRoot').inputValue(),'E:\\Contoso\\Copies');assert.equal(await f.page.locator('#mpBizMbps').inputValue(),'200');assert(!await f.page.locator('#mpFixUp').isChecked());
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
- await check('Build Hyper-V hosts: draft a plan from the VMware inventory, preview a step, and apply only after typing the plan name',async()=>{const f=await fixture(browser);try{
+ await check('Build Hyper-V hosts: start without Discovery and open an older saved VMware plan',async()=>{const f=await fixture(browser);try{
+  const hb=f.state.vmware.hvBuild;
+  hb.savedPlans=[{file:'Prod',name:'Prod',nodes:2}];hb.serial++;
+  await goTool(f,'hvbuild');const p=f.page;
+  assert(await p.locator('#hbBlank').isVisible());assert(!await p.locator('#hbUseVmware').isChecked());
+  await p.locator('#hbUseVmware').check();assert(await p.locator('#hbDiscover').isVisible());assert(await p.locator('#hbSuggest').isDisabled());
+  await p.locator('#hbUseVmware').uncheck();await p.locator('#hbBlank').click();
+  assert.equal(await p.locator('[data-hb-node]').count(),1);assert(await p.locator('#hbName').isVisible());
+  await p.locator('#hbGuideBack').click();
+  await p.route('**/api/hvbuild/open',async route=>{
+    assert.equal(route.request().postDataJSON().name,'Prod');
+    hb.plan=JSON.parse(JSON.stringify(hvBuildFixture.plan));hb.serial++;
+    await route.fulfill({json:{ok:true,plan:hb.plan}});
+  });
+  await p.locator('#hbOpen').click();await p.waitForFunction(()=>document.querySelector('#hbName').value==='Prod');
+  assert(await p.locator('#hbName').isVisible());await p.locator('#hbGuideBack').click();
+  assert(await p.locator('#hbUseVmware').isChecked(),'a saved import keeps its origin');assert(await p.locator('#hbModeCluster').isChecked());
+  assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: guided setup builds a Windows host and a new cluster without importing open VMware data',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
+  const p=f.page,next=p.locator('#hbGuideNext'),step=i=>p.locator('#hbGuideNav button').nth(i);
+  assert(await p.locator('#hbModeNew').isChecked());assert(!await p.locator('#hbUseVmware').isChecked());
+  assert(!await p.locator('#hbSourceCluster').count());assert(!await p.locator('#hbBuild').isVisible());
+  await p.locator('#hbBlank').click();await next.click();assert((await p.locator('#hbSaveStatus').textContent()).includes('node 1'));
+  await p.locator('[data-hb-node] input').first().fill('HV01.example.com');await next.click();
+  assert(await p.locator('#hbAddSwitch').isVisible());assert(!await p.locator('#hbStorageKind').isVisible());
+  await next.click();assert((await p.locator('#hbStorageKind option:checked').textContent()).includes('Local disk'));
+  await next.click();assert(!await p.locator('#hbClusterName').count());await next.click();
+  assert((await p.locator('#hbReview').textContent()).includes('Standalone Hyper-V host'));
+  await p.locator('#hbSave').click();await p.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  let plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
+  assert(plan.noVmware);assert.equal(plan.nodes.length,1);assert(!plan.cluster.enabled);assert(!plan.nodes[0].esxi);
+  await next.click();assert(!await p.locator('#hbLmTest').isVisible());assert(!await p.locator('#hbWorkloadHA').isVisible());
+  await step(0).click();await p.locator('#hbModeCluster').check();await p.locator('#hbBlank').click();
+  assert.equal(await p.locator('[data-hb-node]').count(),2);
+  await p.locator('[data-hb-node] input').nth(0).fill('HV01.example.com');await p.locator('[data-hb-node] input').nth(1).fill('HV02.example.com');
+  await next.click();await next.click();await p.locator('#hbStorageKind').selectOption('iscsi');assert(await p.locator('#hbPortals').isVisible());
+  await p.locator('#hbPortals').fill('192.0.2.10:3260');await next.click();
+  await p.locator('#hbClusterName').fill('HVCLU01');await p.locator('#hbClusterAddress').fill('192.0.2.90');await next.click();
+  assert((await p.locator('#hbReview').textContent()).includes('Create HVCLU01'));assert((await p.locator('#hbReview').textContent()).includes('iSCSI SAN'));
+  await p.locator('#hbGuideBack').click();assert.equal(await p.locator('#hbClusterName').inputValue(),'HVCLU01');
+  await next.click();await p.locator('#hbSave').click();await p.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
+  plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert(plan.noVmware&&plan.cluster.enabled);assert.equal(plan.nodes.length,2);
+  await next.click();assert(await p.locator('#hbWorkloadHA').isVisible());assert(await p.locator('#hbLmTest').isVisible());
+  assert.equal(vmwareCalls(f,'hvbuild/suggest').length,0);assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
+  await step(0).click();await p.locator('#hbModeNew').check();await p.locator('#hbUseVmware').check();
+  assert(await p.locator('#hbSuggest').isDisabled());await p.locator('#hbSourceHost').selectOption({index:1});
+  const host=await p.locator('#hbSourceHost').inputValue();await p.locator('#hbSuggest').click();
+  await p.waitForFunction(()=>!document.querySelector('[data-hb-page="1"]').classList.contains('hb-guide-hidden'));
+  assert.equal(vmwareCalls(f,'hvbuild/suggest').at(-1).body.host,host);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: draft a plan from the VMware inventory, preview a step, and apply only after typing the plan name',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
   const card=await f.page.locator('[data-tool="hvbuild"]').textContent();assert(card.includes('Runs on'),'the tool says where it runs');
   assert((await f.page.locator('#tabHvBuild').textContent()).includes('Pick this when'),'the tool says when to pick it');
   await f.page.locator('#hbSourceCluster').waitFor();assert(await f.page.locator('#hbSourceCluster option').count()>1,'the VMware clusters are offered');
@@ -2271,7 +2402,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a node\'s answer ISO is filled in from its ESXi layout, previewed, built only after approval, and attached through the controller after the Windows ISO\'s hash matches',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
   await f.page.locator('#hbSuggest').click();
   await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   await f.page.locator('#hbFbNode').waitFor();const first=await f.page.locator('#hbFbNode option').nth(1).getAttribute('value');
@@ -2329,7 +2460,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: built-in checks show expected, found and evidence, block a step, offer a Fix and compare the nodes',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   const hb=f.state.vmware.hvBuild,at=new Date().toISOString();
   assert(await f.page.locator('[data-hb-verify="storage"]').isDisabled(),'Verify is off where no check applies');
@@ -2435,13 +2566,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
   assert(await f.page.locator('#hbSuggest').isDisabled(),'nothing is drafted before the cluster is read');
   await f.page.locator('#hbReadExisting').click();assert.deepEqual(vmwareCalls(f,'hvbuild/readexisting').at(-1).body,{name:'HVCLU01',kind:'join'});
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&document.querySelector('#hbExisting').textContent.includes('Cluster HVCLU01'));
   assert((await f.page.locator('#hbExisting').textContent()).includes('Switch SETswitch'),'the cluster\'s switches are listed');
+  await f.page.locator('#hbExistingName').fill('OTHER-CLUSTER');assert(await f.page.locator('#hbSuggest').isDisabled(),'a different cluster must be read before drafting');
+  await f.page.locator('#hbExistingName').fill('HVCLU01');
   assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join HVCLU01');
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
   const draft=vmwareCalls(f,'hvbuild/suggest').at(-1).body;assert.equal(draft.existing,true);assert.equal(draft.reuse,true);
@@ -2475,8 +2608,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a joining node copies the MPIO policy, plans a session for every path, shows its initiator name and names its adapters by MAC',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2512,8 +2645,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: switches and the storage array are read only, keys are trusted first, passwords are cleared, and array changes run only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2544,8 +2677,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a rebuilt host keeps its ESXi ports by MAC, ports show their address, a VLAN or APIPA mismatch is named and the layout of the next host can be saved first',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));hvBuildJoinOverride.switches[0].managementVlan='';hvBuildJoinOverride.existing.managementVlans={SETswitch:'120'};try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=Object.assign(JSON.parse(JSON.stringify(hvBuildExistingRead)),{managementVlans:{SETswitch:'120'}});hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
@@ -2575,7 +2708,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a step waits for the one before it, an apply shows each change live, and duplicate logins are removed only after a preview',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbSuggest').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbSuggest').click();
   await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   const hb=f.state.vmware.hvBuild,ids=hb.steps.map(x=>x.id),ri=ids.indexOf('roles'),later=hb.steps.find(x=>x.id==='validate')||hb.steps[ri+1];later.depends=['roles'];hb.serial++;
   await f.page.waitForFunction(id=>{const e=document.querySelector('[data-hb-reason="'+id+'"]');return e&&e.textContent.length>0;},later.id);
@@ -2603,8 +2736,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a joining node matches the existing node\'s adapter settings and names its spare port the same way',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));const ex=hvBuildJoinOverride.existing;ex.adapters.push({name:'LM-2',role:'unused',speedMb:1000});ex.adapterSettings=[{name:'NIC1',jumbo:9014,mtu:9000,dhcp:false,hasIp:false,switch:true},{name:'LM-2',jumbo:9014,mtu:9000,dhcp:false,hasIp:false},{name:'Mgmt',jumbo:-1,dhcp:true,hasIp:true,gateway:true}];try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
@@ -2621,8 +2754,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a fresh node with the iSCSI service stopped shows the name it will get and starts the service only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2670,8 +2803,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Build Hyper-V hosts: a cluster with live migration on a physical adapter drafts that adapter and its address for the joining node',async()=>{const f=await fixture(browser);
   const plan=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));plan.hostNics=[{name:'LiveMigration',switch:'',vlan:'',role:'livemigration'}];plan.existing.hostIps={LiveMigration:'10.0.111.11/23'};plan.existing.adapters.push({name:'LM-1',role:'host:LiveMigration',speedMb:25000,ip:'10.0.111.11/23'});
   const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'SLOT 4 Port 1',status:'Up',mac:'00-15-5D-00-04-01',speedBits:25000000000,ips:['10.0.110.200/23']});hvBuildJoinOverride=plan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-hostad="LiveMigration"] select'));
@@ -2688,7 +2821,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/^10\.0\.11[01]\.\d+\/23$/.test(node.hostIps.LiveMigration)&&node.hostIps.LiveMigration!=='10.0.111.11/23',node.hostIps.LiveMigration+' is a free address in the existing live migration subnet');
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: host settings start at recommended values with reasons, reach hosts already running Hyper-V, and Check every step changes nothing',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();
   await f.page.locator('#hbBlank').click();await f.page.locator('#hbEnhancedSession').waitFor();
   const field=id=>f.page.locator('label.hb-field',{has:f.page.locator(id)});
   assert.equal(await f.page.locator('#hbEnhancedSession').inputValue(),'on','enhanced session mode is recommended on');
@@ -2709,8 +2842,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting'));
-  assert.equal(await f.page.locator('input[name="hbReuse"]').count(),3,'converted ESXi hosts, new servers or other servers');
-  await f.page.locator('#hbReuseOther').check();assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join the cluster');
+  assert.equal(await f.page.locator('#hbUseVmware').isChecked(),false,'a join starts from the existing cluster alone');
+  assert.equal(await f.page.locator('#hbSuggest').textContent(),'Draft plan to join HVCLU01');
   await f.page.locator('#hbSuggest').click();await f.page.waitForSelector('[data-hb-sethost="HV-HOST01"]');
   const draft=vmwareCalls(f,'hvbuild/suggest').at(-1).body;assert.equal(draft.noVmware,true,'other servers are drafted from the cluster alone');assert.equal(draft.reuse,false);
   assert(!await f.page.locator('[data-hb-sethost="HV-HOST01"]').isChecked(),'no existing host is ticked for the operator');
@@ -2764,6 +2897,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await f.page.locator('#nwNext').click();
   const methods=()=>f.page.locator('[data-nw-method]').evaluateAll(n=>n.map(x=>x.getAttribute('data-nw-method')));
   assert.deepEqual(await methods(),['plans','movevms','replicate']);assert.equal(await f.page.locator('#gdSteps').count(),0,'a way that runs here from start to finish needs no step list');
+  {const other=f.page.locator('#nwOtherWays');assert.equal(await other.evaluate(d=>d.open),false,'other ways are folded by default');
+   assert.equal(await other.locator('summary').textContent(),'Other ways (3)');
+   assert.deepEqual(await other.locator('[data-nw-other]').evaluateAll(n=>n.map(x=>x.getAttribute('data-nw-other'))),['onevmhv','sendbyhand','convert']);
+   await other.locator('summary').click();assert((await other.locator('[data-nw-other="onevmhv"]').textContent()).includes('the target here is this Hyper-V host'));
+   assert((await other.locator('[data-nw-other="convert"]').textContent()).includes('choose Disk image files as what to move'));
+   await other.locator('summary').click();}
   await f.page.locator('[data-nw-method="movevms"]').click();await f.page.waitForSelector('#gdSteps li.gd-step');
   assert.equal(await f.page.locator('#gdPlanTitle').textContent(),'Moving a VMware VM to Hyper-V: the steps, in order');assert.equal(await f.page.locator('#nwNext').textContent(),'Continue in Move VMs');
   const titles=await f.page.locator('#gdSteps .gd-head strong').allTextContents();
@@ -3681,40 +3820,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
 
- await check('Replication tab: Linux servers install over SSH, a new host key is shown and trusted only after the password is typed again',async()=>{const f=await fixture(browser);try{
+ await check('Replication tab: local Windows and Linux setup is guided, existing agents can be paired, and no remote installation is offered',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');
-  assert(await f.page.locator('#rpSshPortField').isHidden());await f.page.locator('#rpPlatform').selectOption('linux');
-  assert(await f.page.locator('#rpSshPortField').isVisible());assert(await f.page.locator('#rpPushHelpLinux').isVisible());
-  assert(await f.page.locator('#rpPushSignInCurrent').isDisabled()&&await f.page.locator('#rpPushSignInOther').isChecked(),'Linux installs need a typed account');assert((await f.page.locator('#rpPushSignInWhy').textContent()).includes('SSH'));assert(await f.page.locator('#rpPushHelp').isHidden());
-  await f.page.locator('#rpHosts').fill('web01.example.com');await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('#rpPush').click();
-  assert((await f.page.locator('#rpPushStatus').textContent()).includes('Linux account'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
-  await f.page.locator('#rpUser').fill('root');await f.page.locator('#rpSshPort').fill('2222');await f.page.locator('#rpPush').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'web01.example.com',user:'root',password:'Fict1onal!',port:44390,platform:'linux',sshPort:2222,hostKeys:{}}]);
-  const key='SHA256:Fict1onalHostKeyFingerprint0123456789abcdefABC';
-  Object.assign(f.repl,{pushing:false,serial:1,pushResults:[{host:'web01.example.com',ok:false,error:'web01.example.com offered SSH host key '+key+', which is not trusted yet',hostKey:key}]});
-  await f.page.waitForFunction(()=>document.querySelector('[data-rp-trust]'));
-  await f.page.locator('[data-rp-trust]').click();assert((await f.page.locator('#rpPushStatus').textContent()).includes('password again'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,1);
-  await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('[data-rp-trust]').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  const second=f.replCalls.filter(c=>c.action==='push')[1].body;
-  assert.deepEqual(second,{hosts:'web01.example.com',user:'root',password:'Fict1onal!',port:44390,platform:'linux',sshPort:2222,hostKeys:{'web01.example.com':key}});
+  assert.equal(await f.page.locator('#rpPush,#rpHosts,#rpPlatform,#rpSignIn').count(),0,'remote installation controls must be absent');
+  await f.page.locator('#rpSetup > summary').click();
+  await f.page.locator('#rpWindowsSetup > summary').click();
+  assert((await f.page.locator('#rpWindowsCommand').textContent()).includes('Server-Inventory-Configuration-Manager.exe --agent-install'));
+  await f.page.locator('#rpLinuxSetup > summary').click();
+  assert((await f.page.locator('#rpLinuxCommand').textContent()).includes('sudo ./simm-agent-linux-amd64 --agent-install'));
+  assert.equal(await f.page.locator('#rpSetup [data-rp-copy-setup]').count(),2,'both platforms have a Copy command button');
+  await layoutAt(f,'Local agent setup');
+  assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'setup commands must wrap inside their cards');
+  assert(await f.page.locator('#rpManual').getAttribute('open')!==null,'pairing is ready without an extra setup step');
+  await f.page.locator('#rpAddAddress').fill('web01.example.com:44390');
+  await f.page.locator('#rpAddThumbprint').fill('3F9A');await f.page.locator('#rpAddKey').fill('abcdefghijklmnopqrstuvwxyz234567');
+  await f.page.locator('#rpAdd').click();await f.page.waitForFunction(()=>document.querySelector('#rpAddStatus').textContent.includes('Added'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0,'local setup must never post a remote install');
+  assert.deepEqual(f.replCalls.filter(c=>c.action==='agent'&&c.body.action==='add').map(c=>c.body),[{action:'add',address:'web01.example.com:44390',thumbprint:'3F9A',key:'abcdefghijklmnopqrstuvwxyz234567'}]);
+  assert.equal(await f.page.locator('#rpAddKey').inputValue(),'','the pairing key is cleared once sent');
+  assert.equal(await f.page.locator('#rpSetup').getAttribute('open'),null,'setup collapses after pairing');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
 
- await check('Replication tab: Alt+8 reaches it; Install agents posts the servers and account once; a job is built from the agent disks and the receiver disks; cutover needs the typed job name',async()=>{const f=await fixture(browser);try{
+ await check('Replication tab: Alt+8 reaches it; existing locally configured agents stay usable; a job is built from the agent disks and the receiver disks; cutover needs the typed job name',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');assert.equal(await f.page.locator('[data-tool="replicate"]').getAttribute('aria-pressed'),'true');assert((await f.page.locator('#rpPushTitle').textContent()).includes('servers you are copying'));
   await f.page.waitForFunction(()=>document.querySelector('#rpAgents').textContent.includes('No servers yet'));
-  assert(await f.page.locator('#rpPush').isDisabled(),'nothing to install yet');
-  await f.page.locator('#rpHosts').fill('app01.example.com, sql01.example.com');await f.page.locator('#rpPushSignInOther').check();await f.page.locator('#rpUser').fill('EXAMPLE\\admin');
-  await f.page.locator('#rpPush').click();assert((await f.page.locator('#rpPushStatus').textContent()).includes('password'));assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
-  await f.page.locator('#rpPassword').fill('Fict1onal!');await f.page.locator('#rpPush').click();
-  await f.page.waitForFunction(()=>!document.querySelector('#rpPushStop').classList.contains('hidden'));
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'app01.example.com, sql01.example.com',user:'EXAMPLE\\admin',password:'Fict1onal!',port:44390}]);
-  assert.equal(await f.page.locator('#rpPassword').inputValue(),'','the password is cleared once sent');assert(await f.page.locator('#rpHosts').isDisabled());
   Object.assign(f.repl,{pushing:false,serial:1,pushResults:[{host:'app01.example.com',ok:true},{host:'sql01.example.com',ok:false,error:'the account or password was refused by sql01.example.com'}],
    agents:[{id:'ag1',name:'APP01',address:'app01.example.com:44390',thumbprint:'3F:9A',os:'Windows',pushed:true,live:{reachable:true,version:'3.3.0',computer:'APP01',platform:'Windows',jobs:[],alerts:[{id:1,time:'2026-11-25T13:10:00Z',job:'x',jobName:'FILE01',level:'warning',kind:'rpo',text:'FILE01 is behind: its recovery point is 32 minutes old, more than the 15 minutes allowed.',cleared:false}]}}],
    summary:{agents:1,unreachable:0,jobs:0,healthy:0,behind:0,failing:0,paused:0,cutOver:0,alerts:1}});
-  await f.page.waitForFunction(()=>document.querySelector('#rpPushResults').textContent.includes('refused by sql01'));
+  await f.page.waitForFunction(()=>document.querySelector('#rpAgents').textContent.includes('APP01'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
   assert((await f.page.locator('#rpAlerts').textContent()).includes('FILE01 is behind'));assert.equal(await f.page.locator('#replicationTabBadge').textContent(),'1 alert');
   await f.page.locator('[data-rp-new="ag1"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('[data-rp-disk]').length===2);
   assert.equal(await f.page.locator('[data-rp-target="0"]').inputValue(),'APP01-disk0.vhdx');assert((await f.page.locator('#rpJobDisks').textContent()).includes('(spanned)'));
@@ -3802,6 +3937,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-wave="vm-sql01"]').selectOption(String(Math.max(...waves.map(Number))+1));await f.page.screenshot({path:out+'/new-migration-when-1440x1000.png'});
   await f.page.locator('#nwNext').click();
   assert((await f.page.locator('.nw-checks').textContent()).includes('VMware snapshots'),'snapshots are caught before Start');assert(await f.page.locator('#nwNext').isDisabled());
+  {const kinds=await f.page.locator('#nwChecks > li').evaluateAll(n=>n.map(x=>x.classList.contains('block')?0:x.classList.contains('warn')?1:2));assert.deepEqual(kinds,kinds.slice().sort(),'blockers first, then notes, then passes');
+   assert(/^\d+ checks? to fix, \d+ notes?, \d+ passed$/.test(await f.page.locator('#nwChecksHead .nw-checks-count').textContent()));
+   assert.equal(await f.page.locator('#nwFixAll').textContent(),'Fix all (1)');assert((await f.page.locator('#nwChecksHead .nw-fixall-why').textContent()).includes('remove VMware snapshots (the VMs keep running)'));
+   const y=await f.page.locator('#nwChecks').evaluate(e=>e.getBoundingClientRect().top);
+   await f.page.locator('#nwRecheck').click();await f.page.waitForFunction(()=>/checked again at/.test(document.querySelector('#nwChecksHead').textContent));
+   assert(Math.abs(y-await f.page.locator('#nwChecks').evaluate(e=>e.getBoundingClientRect().top))<1,'Recheck moves nothing');
+   await f.page.locator('#nwFixAll').click();assert((await f.page.locator('#migrateConfirmTickLabel').textContent()).includes('every snapshot of 1 VM'),'Fix all removes snapshots through the usual confirmation');await f.page.locator('#migrateDialogCancel').click();}
   await f.page.locator('#nwSnapshots').click();assert(await f.page.locator('#migrateDialog').isVisible());assert(!await f.page.locator('#migrateConfirmInput').isVisible());assert((await f.page.locator('#migrateConfirmTickLabel').textContent()).includes('every snapshot of 1 VM'));assert(await f.page.locator('#migrateConfirmButton').isDisabled());await f.page.locator('#migrateDialogCancel').click();
   f.vm.inventory.vms[1].snapshots=[];f.state.vmware.inventorySerial=2;
   await f.page.waitForFunction(()=>!document.querySelector('#nwSnapshots'),null,{timeout:15000});
@@ -3831,6 +3973,57 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='cutover').length<2;i++){await new Promise(r=>setTimeout(r,50));}const now=f.planCalls.filter(c=>c.body.action==='cutover').pop();assert.equal(now.body.at,'now');assert.equal(now.body.confirm,name);
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
+  await f.page.setViewportSize({width:1440,height:1000});
+  {const before={sync:await f.page.evaluate(()=>1)};await f.page.locator('#nwAnother').click();
+   await f.page.waitForSelector('[data-nw-source="vms"][aria-pressed="true"], [data-nw-source="vms"].selected, #nwVmList',{timeout:5000});
+   assert.equal(await f.page.locator('#nwVmList [data-nw-pick]:checked').count(),0,'another migration starts with nothing ticked');
+   await f.page.locator('[data-nw-pick="vm-web02"]').check();await f.page.locator('#nwNext').click();
+   assert.equal(await f.page.locator('[data-nw-target="here"]').getAttribute('aria-pressed'),'true','the target is kept');
+   assert.equal(await f.page.locator('[data-nw-switch="VM-Servers"]').count(),0);await f.page.locator('[data-nw-switch="VM-DMZ"]').selectOption('Isolated');assert.equal(await f.page.locator('#nwWhy').textContent(),'');
+   await f.page.locator('#nwNext').click();assert.equal(await f.page.locator('[data-nw-method="plans"]').getAttribute('aria-pressed'),'true','the way is kept');
+   await f.page.locator('#nwAdvanced summary').click();assert.equal(await f.page.locator('#nwSync').inputValue(),'30','the options are kept');}
+ }finally{await f.close();}});
+ await check('Cutover actions and dry run: New migration takes a new address, DNS records previewed and approved, services, a command and scripts, estimates time and space in Review, and Migration plans shows each VM\'s actions with DNS waiting for approval',async()=>{const f=await fixture(browser);try{f.state.ui={schema:1,confirmStyle:'tick'};
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.vm.inventory.vms.forEach(v=>{v.snapshots=[];});
+  const app=f.vm.inventory.vms.find(v=>v.id==='vm-app01');app.guestHostName='app01.example.com';app.nics=app.nics||[];if(app.nics[0]){app.nics[0].dnsServers=['10.0.20.5'];}
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:false,volumes:[{path:'D:\\',freeBytes:1099511627776,totalBytes:2199023255552,csv:false}]}});
+  await f.page.keyboard.press('Alt+5');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
+  await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();
+  await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await f.page.locator('#nwNext').click();
+  assert(await f.page.locator('#nwCutover').isVisible()&&!(await f.page.locator('#nwCutover').evaluate(d=>d.open)),'cutover actions are offered, folded');
+  await f.page.locator('#nwCutover summary').click();
+  await f.page.locator('#nwCxAddr0').fill('10.0.30.15 255.255.255.0');await f.page.locator('#nwCxGw0').fill('10.0.30.1');await f.page.locator('#nwCxSvc0').fill('W3SVC, AppService');await f.page.locator('#nwCxCmd0').fill('ipconfig /registerdns');
+  await f.page.locator('#nwCxDnsOn').check();
+  if(app.nics[0]){assert.equal(await f.page.locator('#nwCxDnsServer').inputValue(),'10.0.20.5','the DNS server comes from the VM');assert((await f.page.locator('label:has(#nwCxDnsServer)').textContent()).includes('Suggested'));}
+  await f.page.locator('#nwCxDnsServer').fill('dc01.example.com');assert((await f.page.locator('label:has(#nwCxDnsServer)').textContent()).includes('Set by you'),'a changed value says so');
+  await f.page.locator('#nwCxDnsAuto').selectOption('auto');
+  await f.page.locator('#nwCxDnsPreview').click();await f.page.waitForSelector('[data-cx-approve]');
+  assert((await f.page.locator('#nwCxDnsPreviews').textContent()).includes('Add A app01.example.com'),'the preview lists each change');
+  await f.page.locator('[data-cx-approve]').check();await f.page.screenshot({path:out+'/new-migration-cutover-actions-1440x1000.png',fullPage:true});await layoutAt(f,'New migration cutover actions');
+  const pre=f.page.locator('#nwCxPre');assert(await f.page.locator('#nwCutover .path-pick-button').first().isVisible(),'script paths have Browse');
+  await f.page.locator('#nwCutover .path-pick-button').first().click();for(let i=0;i<50&&!f.pickCalls.length;i++){await f.page.waitForTimeout(50);}assert.equal(f.pickCalls.at(-1).filter,'script');
+  await f.page.waitForFunction(()=>document.querySelector('#nwCxPre').value!=='');await pre.fill('C:\\Scripts\\before.ps1');
+  await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
+  {const t=await f.page.locator('.nw-checks').textContent();assert(t.includes('Cutover actions:')&&t.includes('DNS records on dc01.example.com'),t);}
+  await f.page.locator('#nwDryRunRun').click();await f.page.waitForSelector('.dr-tile');
+  {const t=await f.page.locator('#nwDryRun').textContent();assert(t.includes('Nothing was copied or changed')&&t.includes('assumed'),t);}
+  assert.equal(f.cxCalls.find(c=>c.path==='dryrun').body.vmIds[0],'vm-app01');
+  await f.page.screenshot({path:out+'/new-migration-dryrun-1440x1000.png'});
+  await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
+  for(let i=0;i<100&&!f.planCalls.some(c=>c.body.action==='create');i++){await f.page.waitForTimeout(50);}
+  const cx=f.planCalls.find(c=>c.body.action==='create').body.settings.cutoverActions;
+  assert.equal(cx.vms[0].address,'10.0.30.15/24');assert.deepEqual(cx.vms[0].services,['W3SVC','AppService']);assert.equal(cx.vms[0].command,'ipconfig /registerdns');
+  assert.equal(cx.dns.server,'dc01.example.com');assert.equal(cx.dns.auto,true);assert.equal(cx.dns.approved['vm-app01'],'h-vm-app01');assert.equal(cx.preScript,'C:\\Scripts\\before.ps1');
+  // Migration plans: the row shows each step and DNS waiting for approval.
+  const p=f.plans.plans[0];p.vms[0]=Object.assign(p.vms[0],{state:'done',seeded:true,cutOver:'2026-11-30T10:00:00Z'});
+  f.plans.cutovers=[{vm:'APP01',vmId:'vm-app01',started:'2026-11-30T10:00:00Z',steps:[{key:'pre',title:'Before cutover: before.ps1',state:'done'},{key:'dns',title:'DNS records on dc01.example.com',state:'waiting',message:'The DNS server changed since you approved it.'}]}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]');
+  assert((await f.page.locator('#mpRows [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
+  await f.page.locator('#mpRows [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
+  assert((await f.page.locator('#migrateDialogText').textContent()).includes('Add A app01.example.com'));await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.cxCalls.some(c=>c.body.action==='applyDNS');i++){await f.page.waitForTimeout(50);}
+  const ap=f.cxCalls.find(c=>c.body.action==='applyDNS').body;assert.equal(ap.vm,'APP01');assert.equal(ap.hash,'h-now');assert.equal(ap.confirm,'APP01');
+  await layoutAt(f,'cutover actions');
  }finally{await f.close();}});
  await check('New migration: a VM with a physical-mode RDM can be ticked, and Review leaves the RDM out with a pass-through disk or sends the VM to the agent',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -3847,15 +4040,34 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');
   await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
   await f.page.waitForSelector('[data-nw-rdm-leave="vm-fs20"]');
-  let checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('FS20 has physical-mode raw device mappings: Hard disk 2')&&checks.includes('Its other disks are copied either way'),checks);
+  // Review keeps a VM's short summary on its row and the disk evidence
+  // under Details. Check what the operator sees, within FS20's own row.
+  const fs20Block=f.page.locator('.nw-checks > .nw-check').filter({has:f.page.locator('[data-nw-rdm-leave="vm-fs20"]')});
+  assert.equal(await fs20Block.count(),1,'FS20 has its own RDM blocker');
+  assert.equal(await fs20Block.locator('.nw-check-text').innerText(),'FS20 has physical-mode raw device mappings:');
+  const fs20Evidence=fs20Block.locator('details.nw-check-more > pre');
+  assert(await fs20Evidence.isHidden(),'long RDM evidence starts behind Details');
+  await fs20Block.locator('details.nw-check-more > summary').click();assert(await fs20Evidence.isVisible());
+  assert.equal(await fs20Evidence.innerText(),'Hard disk 2 (500 GB). vSphere cannot snapshot or export their LUNs, so choose how they move. Its other disks are copied either way.');
+  const fs21Block=f.page.locator('.nw-checks > .nw-check').filter({has:f.page.locator('[data-nw-rdm-leave="vm-fs21"]')});
+  assert.equal(await fs21Block.locator('.nw-check-text').innerText(),'FS21 has physical-mode raw device mappings:');
+  assert(await fs21Block.locator('details.nw-check-more > pre').isHidden(),'opening FS20 evidence leaves FS21 collapsed');
   await f.page.locator('#nwConfirmTick').check();assert(await f.page.locator('#nwNext').isDisabled(),'Start waits for a choice');
   // FS21 goes to the agent instead: it leaves this migration.
   await f.page.locator('[data-nw-rdm-agent="vm-fs21"]').click();
   await f.page.waitForFunction(()=>document.querySelector('.nw-checks').textContent.includes('FS21 was taken out of this migration to be replicated with the agent'),null,{timeout:15000});
-  assert(await f.page.locator('[data-nw-rdm-open]').isVisible());
+  const fs21Agent=f.page.locator('.nw-checks > .nw-check').filter({has:f.page.locator('[data-nw-rdm-open]')});
+  assert.equal(await fs21Agent.locator('.nw-check-text').innerText(),"FS21 was taken out of this migration to be replicated with the agent, which copies the LUN's data into a virtual disk from inside Windows.");
+  assert(await fs21Agent.locator('[data-nw-rdm-open]').isVisible());
+  assert(await f.page.locator('#nwNext').isDisabled(),'FS20 still needs its own explicit RDM choice');
   // FS20 leaves its RDM out with host disk 5 passed through.
   await f.page.locator('[data-nw-rdm-leave="vm-fs20"]').click();await f.page.waitForSelector('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]');
-  checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('Without a host disk number the data is not on the new VM'),checks);
+  const fs20PassThrough=f.page.locator('.nw-checks > .nw-check').filter({has:f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]')});
+  assert.equal(await fs20PassThrough.locator('.nw-check-text').innerText(),'FS20: Hard disk 2 (500 GB) is left out of the copy.');
+  const fs20MissingDisk=fs20PassThrough.locator('details.nw-check-more > pre');
+  assert(await fs20MissingDisk.isHidden(),'the pass-through warning also starts collapsed');
+  await fs20PassThrough.locator('details.nw-check-more > summary').click();assert(await fs20MissingDisk.isVisible());
+  assert.equal(await fs20MissingDisk.innerText(),'Without a host disk number the data is not on the new VM: present the LUN to the host and attach it after the cutover, or to Windows inside the VM over iSCSI.');
   await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').fill('5x');assert.equal(await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').inputValue(),'5');
   const apart=await apartControls(f.page);assert.deepEqual(apart,[],apart.join('; '));
   await f.page.screenshot({path:out+'/new-migration-rdm-review-1440x1000.png'});
@@ -4060,7 +4272,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(created.body.settings.remoteHost,'hvclu01.example.com');assert.equal(created.body.settings.node,'HV02');assert.equal(created.body.settings.copyRoot,'C:\\ClusterStorage\\Volume1\\Migrations');assert.equal(created.body.settings.cluster,true);
   assert(!JSON.stringify(f.planCalls).includes('Synthetic-Pass-1'),'the Hyper-V password never reaches the plan');
  }finally{await f.close();}});
- await check('New migration: Windows and Linux servers replicate to this Hyper-V host from the flow: pick agents, install one inline, only the folder in Where, start jobs after a tick box, and cut over from Status',async()=>{const f=await fixture(browser);try{f.state.ui={schema:1,confirmStyle:'tick'};
+ await check('New migration: Windows and Linux servers replicate to this Hyper-V host from the flow: pick agents, open local setup without losing choices, only the folder in Where, start jobs after a tick box, and cut over from Status',async()=>{const f=await fixture(browser);try{
+  // Set the preference through the UI so this faster local-setup path does
+  // not depend on the next background state poll seeing a fixture mutation.
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.locator('#cfmStyleTick').check();
+  await f.page.waitForFunction(()=>document.querySelector('#settingsStatus').textContent.includes('Saved. Confirmations now: Tick a box'));await f.page.locator('#settingsClose').click();
   f.servers.rows=[
    {key:'agent:a1',kind:'agent',method:'Agent replication',name:'APP01',state:'agent',stateText:'Agent installed',reason:'The agent answers. Create a replication job to start copying.',percent:-1,lagSeconds:-1,wave:0,host:'app01.example.com',os:'Windows Server 2019',agent:'a1',actions:['createjob']},
    {key:'agent:a2',kind:'agent',method:'Agent replication',name:'DB01',state:'unreachable',stateText:'Not answering',reason:'The agent does not answer: check the server is on.',percent:-1,lagSeconds:-1,wave:0,host:'db01.example.com',agent:'a2',actions:[]},
@@ -4070,10 +4286,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await f.page.locator('#nwSrvList [data-nw-srv]').evaluateAll(l=>l.map(x=>x.getAttribute('data-nw-srv')+(x.disabled?' off':''))),['agent:a1','agent:a2 off','job:a3|j3 off'],'agents and jobs are listed; only an answering agent without a job can be ticked');
   assert((await f.page.locator('#nwSrvList').textContent()).includes('Already replicating (In sync)'));
   assert.equal(await f.page.locator('#nwWhy').textContent(),'Tick the servers to replicate, or add servers below.');assert(await f.page.locator('#nwNext').isDisabled());
-  await f.page.locator('#nwSrvHosts').fill('app02.example.com');await f.page.locator('#nwSrvSignInOther').check();await f.page.locator('#nwSrvUser').fill('EXAMPLE\\admin');await f.page.locator('#nwSrvPassword').fill('Synthetic-Pass-2');await f.page.locator('#nwSrvInstall').click();
-  for(let i=0;i<100&&!f.replCalls.some(c=>c.action==='push');i++){await new Promise(r=>setTimeout(r,50));}
-  assert.deepEqual(f.replCalls.filter(c=>c.action==='push').map(c=>c.body),[{hosts:'app02.example.com',user:'EXAMPLE\\admin',password:'Synthetic-Pass-2',platform:'windows'}]);
-  await f.page.waitForSelector('.nw-push-log');assert.equal(await f.page.locator('#nwSrvPassword').inputValue(),'','the password is cleared after the install starts');
+  await f.page.locator('#nwSrvSetup').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="replicate"]').getAttribute('aria-pressed')==='true');
+  assert(await f.page.locator('#rpSetup').getAttribute('open')!==null);assert(await f.page.locator('#rpManual').getAttribute('open')!==null);
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
+  await goTool(f,'wizard');await f.page.waitForSelector('#nwSrvList [data-nw-srv]');
+  assert.equal(await f.page.locator('[data-nw-source="servers"]').getAttribute('aria-pressed'),'true','the source choice survives local setup');
   await f.page.locator('[data-nw-srv="agent:a1"]').check();assert.equal(await f.page.locator('#nwWhy').textContent(),'');await f.page.locator('#nwNext').click();
   assert.deepEqual(await f.page.locator('[data-nw-target]').evaluateAll(l=>l.map(x=>x.getAttribute('data-nw-target'))),['here','scale','nutanix','proxmox','physical']);
   await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('#nwSrvFolder').waitFor();
@@ -4092,7 +4309,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<100&&!f.serverCalls.some(c=>c.body.action==='createjob');i++){await new Promise(r=>setTimeout(r,50));}
   const created=f.serverCalls.find(c=>c.body.action==='createjob');assert.deepEqual(created.body.keys,['agent:a1']);
   assert.deepEqual(created.body.template,{local:true,folder:'C:\\ClusterStorage\\Volume1\\Replicas',receiver:{address:'',thumbprint:'',code:''},intervalMinutes:5,rpoMinutes:20,compress:true,compressLevel:'',throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0},stopServices:['MSSQLSERVER','W3SVC'],shutdownAfterCutover:true,fullReadAtCutover:false,allowLive:false});
-  assert(!JSON.stringify(f.serverCalls).includes('Synthetic-Pass-2'));
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
   f.servers.rows[0]={key:'job:a1|j1',kind:'job',method:'Agent replication',name:'APP01',detail:'To 192.0.2.40:44380',state:'insync',stateText:'In sync',reason:'A whole copy exists and stays current. Test it, then cut over.',percent:-1,lagSeconds:300,wave:0,agent:'a1',job:'j1',actions:['sync','pause','test','cutover','wave']};
   await f.page.waitForSelector('[data-nw-srvrow="job:a1|j1"]',{timeout:15000});
   assert.equal(await f.page.locator('.nw-status-table tbody tr').count(),1,'only the servers this flow started are listed');
@@ -4173,6 +4390,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Remote wave',plan:'p1',vm:'vm-app01',state:'failed',stateText:'Failed',reason:'The last round failed: something odd happened.',percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave']}];
   f.state.vmware.hvRemote={connected:false,serial:4,waiting:[{host,text:blocked}]};
   await goTool(f,'servers');await f.page.waitForSelector('#asHvConnect:not(.hidden)');
+  // Room around the box's controls (2026-11-30, owner: Connect and sync sat against the choice above it and the title ran into its text).
+  await layoutAt(f,'All jobs and servers waiting for a Hyper-V host');
+  assert(await f.page.locator('#asHvConnect').evaluate(b=>{const t=b.querySelector('strong').getBoundingClientRect(),n=b.querySelector('[data-hv-wait-text]').getBoundingClientRect(),go=b.querySelector('button.primary-button').getBoundingClientRect(),ch=b.querySelector('.sign-in-choice').getBoundingClientRect();return n.top>=t.bottom-1&&go.top-ch.bottom>=8;}),'the title sits above its text and Connect and sync has room below the Connect as choice');
   await f.page.locator('[data-as-retry="plan:p1|vm-app01"]').click();await f.page.waitForTimeout(300);
   assert.deepEqual(f.serverCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>c.body.keys),[['plan:p1|vm-app01']]);
  }finally{await f.close();}});
@@ -4214,6 +4434,95 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await tile.click();await f.page.waitForTimeout(200);
   const shown=await f.page.locator('#asRows tr .as-name').allTextContents();assert.deepEqual(shown.sort(),['DC02','EPIC01']);
   assert((await f.page.locator('#asRows').textContent()).includes('this one brings it up to date'),'overdue is a detail of the Syncing row');
+ }finally{await f.close();}});
+ await check('Help > Export support bundle writes one ZIP with live progress, then opens its folder',async()=>{const f=await fixture(browser);try{
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSupport').click();await f.page.waitForSelector('#spDialog[open]');
+  assert.equal(await f.page.locator('#spFolder').isDisabled(),true,'nothing to open before a bundle is written');
+  const before=await f.page.locator('#spDialog .restore-dialog-actions').boundingBox();
+  await f.page.locator('#spStart').click();
+  await f.page.waitForFunction(()=>/Adding Logs\/VMs\/APP0\d\.log \(\d+ of 40 files\)/.test(document.querySelector('#spStatus').textContent),null,{timeout:5000});
+  assert.equal(await f.page.locator('#spStart').isDisabled(),true,'Write is off while it writes');
+  const mid=await f.page.locator('#spDialog .restore-dialog-actions').boundingBox();
+  await f.page.waitForFunction(()=>/Written with 40 files/.test(document.querySelector('#spStatus').textContent),null,{timeout:8000});
+  const after=await f.page.locator('#spDialog .restore-dialog-actions').boundingBox();
+  assert(Math.abs(before.y-mid.y)<1&&Math.abs(mid.y-after.y)<1,'the buttons stay put while it writes');
+  assert.equal(await f.page.locator('#spFill').evaluate(e=>e.style.width),'100%');
+  assert((await f.page.locator('#spPath').textContent()).includes('SIMM-Support-ADMIN01'));
+  assert.equal(f.support.posts,1);
+  await f.page.locator('#spFolder').click();await f.page.waitForFunction(()=>true);
+  await new Promise(r=>setTimeout(r,300));assert(f.opens.includes('supportbundle'),'Open folder opens the Support folder');
+  await f.page.locator('#spClose').click();assert.equal(await f.page.locator('#spDialog').evaluate(d=>d.open),false);
+ }finally{await f.close();}});
+ await check('Customers and sites: rows are labelled in place, the filter and the activity strip follow the chosen customer, each customer shows its worst state, and nothing moves while ticking',async()=>{const f=await fixture(browser);try{
+  const now=Date.now(),iso=t=>new Date(t).toISOString();
+  const base={kind:'plan',method:'Migration plan',plan:'p1',percent:-1,lagSeconds:600,wave:1,limitMinutes:60,actions:['sync','pause','cutover','wave']};
+  f.servers.rows=[Object.assign({},base,{key:'plan:p1|a',vm:'a',name:'APP01',detail:'Plan Contoso wave',state:'failed',stateText:'Failed',reason:'The last round failed.',customer:'Contoso',customerTag:'plan:p1'}),
+   Object.assign({},base,{key:'plan:p1|b',vm:'b',name:'APP02',detail:'Plan Contoso wave',state:'insync',stateText:'In sync, ready to cut over',customer:'Contoso',customerTag:'plan:p1',lastSync:iso(now-600000)}),
+   {key:'agent:a2',kind:'agent',method:'Agent replication',name:'FS01',detail:'fs01.example.com:44390',state:'seeding',stateText:'Initial copy',percent:20,lagSeconds:-1,wave:0,actions:[],customer:'Fabrikam',customerTag:'agent:a2'},
+   {key:'vm:v9',kind:'vm',method:'Not configured',name:'WEB09',detail:'vc01.example.com',state:'notconfigured',stateText:'Not configured',percent:-1,lagSeconds:-1,wave:0,actions:[],customerTag:'server:vc01.example.com'}];
+  f.servers.summary={total:4,states:{failed:1,insync:1,seeding:1,notconfigured:1},scheduled:0,methods:{plan:2,agent:1,vm:1},customers:[{name:'Contoso',total:2,worst:'failed',worstText:'Failed',worstCount:1,states:{failed:1,insync:1}},{name:'Fabrikam',total:1,worst:'seeding',worstText:'Initial copy',worstCount:1,states:{seeding:1}},{name:'',total:1,worst:'notconfigured',worstText:'Not configured',worstCount:1,states:{notconfigured:1}}]};
+  f.customers.names=['Contoso','Fabrikam'];f.customers.tags.plans.p1='Contoso';f.customers.tags.agents.a2='Fabrikam';
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});
+  const cards=await f.page.locator('#asCustomers .as-cust').allTextContents();
+  assert.equal(cards.length,3);assert(cards[0].includes('Contoso')&&cards[0].includes('Failed (1)'),'Contoso shows its worst state: '+cards[0]);assert(cards[2].includes('No customer'));
+  assert((await f.page.locator('#asRows').textContent()).includes('Fabrikam'),'each row names its customer');
+  await f.page.locator('#asCustomers [data-as-cust="Contoso"]').click();await f.page.waitForTimeout(150);
+  assert.deepEqual((await f.page.locator('#asRows .as-name').allTextContents()).sort(),['APP01','APP02']);
+  assert.equal(await f.page.locator('#asCustomer').inputValue(),'Contoso','the Customer filter follows the card');
+  assert((await f.page.locator('#asFilterBar').textContent()).includes('Contoso'));
+  await f.page.locator('#asReport').click();await f.page.waitForFunction(()=>/Wrote the status report of Contoso/.test(document.querySelector('#asStatus').textContent));
+  assert(f.opens.includes('asreport'),'the report opens');
+  // The activity strip, on another screen, counts only Contoso.
+  await goTool(f,'plans');await f.page.waitForTimeout(200);
+  const strip=await f.page.locator('#activityStrip').textContent();assert(strip.includes('for Contoso')&&strip.includes('1 server needs attention')&&!strip.includes('copying'),strip);
+  await goTool(f,'servers');await f.page.waitForTimeout(150);
+  await f.page.locator('#asCustomer').selectOption('');await f.page.waitForTimeout(150);
+  assert.equal(await f.page.locator('#asRows tr').count(),4);
+  // Label the unlabelled VM's Discovery server: ticking keeps the layout still.
+  const before=await f.page.locator('#asActions').boundingBox();
+  await f.page.locator('#asRows input[data-as-row="vm:v9"]').check();
+  const after=await f.page.locator('#asActions').boundingBox();assert.equal(Math.round(before.y),Math.round(after.y),'ticking moves nothing');
+  await f.page.locator('#asLabel').click();await f.page.waitForSelector('#custDialog[open]');
+  assert((await f.page.locator('#custDialogText').textContent()).includes('the Discovery server vc01.example.com'),'the dialog says what is labelled');
+  await f.page.locator('#custDialogName').fill('fabrikam');await f.page.locator('#custDialogSave').click();
+  await f.page.waitForFunction(()=>!document.querySelector('#custDialog[open]'));
+  const post=f.customerCalls.find(c=>c.method==='POST');assert.deepEqual(post.body.tags,['server:vc01.example.com']);assert.equal(f.customers.tags.servers['vc01.example.com'],'Fabrikam','an existing spelling is kept');
+  assert(f.serverCalls.filter(c=>c.method==='POST').length===0,'labelling runs no bulk action');
+  // Columns: Customer shown, Progress hidden, kept across a restart.
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});
+  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="progress"]').isVisible(),'the usual columns show at first');
+  await f.page.locator('#asColumns').click();await f.page.waitForSelector('#colsDialog[open]');
+  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="progress"]').uncheck();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()));
+  assert(await f.page.locator('#asRows tr').filter({hasText:'FS01'}).locator('td[data-col="customer"]').isVisible());
+  assert(!(await f.page.locator('#asRows .as-cust-tag').first().isVisible()),'the customer is not shown twice');
+  for(let i=0;i<60&&!(f.uiPlace.saved&&f.uiPlace.saved.cols&&f.uiPlace.saved.cols.as);i++){await f.page.waitForTimeout(100);}
+  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,progress:false},'the choice is remembered');
+  await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));await goTool(f,'servers');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});await f.page.waitForTimeout(300);
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()),'kept across a restart');
+  await f.page.locator('#asColumns').click();await f.page.locator('#colsReset').click();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="progress"]').isVisible());
+ }finally{await f.close();}});
+ await check('Customers and sites: a Discovery connection and a migration plan are labelled from their own screens, and a plan takes its server\'s customer until it has its own',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3}],inventorySerial:2});
+  f.plans.plans.push({id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:15,concurrency:2},throttle:'no limit',summary:{total:0,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:[]});
+  await f.page.waitForFunction(()=>!document.querySelector('#vmCustomerButton').closest('.hidden'),null,{timeout:15000});
+  await f.page.locator('#vmCustomerButton').click();await f.page.waitForSelector('#custDialog[open]');
+  await f.page.locator('#custDialogName').fill('Contoso');await f.page.keyboard.press('Enter');
+  await f.page.waitForFunction(()=>/Customer: Contoso/.test(document.querySelector('#vmCustomerButton').textContent));
+  await f.page.waitForFunction(()=>/Contoso/.test(document.querySelector('#vmConnTabs').textContent),null,{timeout:5000});
+  assert.deepEqual(f.customerCalls.find(c=>c.method==='POST').body,{tags:['server:vc01.example.com'],customer:'Contoso'});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>/Contoso/.test(document.querySelector('#mpPlanList').textContent),null,{timeout:15000});
+  await f.page.locator('[data-mp-plan="p1"]').click();
+  await f.page.waitForFunction(()=>/Customer: Contoso/.test(document.querySelector('#mpCustomer').textContent));
+  await f.page.locator('#mpCustomer').click();await f.page.waitForSelector('#custDialog[open]');
+  assert((await f.page.locator('#custDialogText').textContent()).includes('from the Discovery server vc01.example.com'),'the plan says where its customer comes from');
+  await f.page.locator('#custDialogName').fill('Northwind');await f.page.locator('#custDialogSave').click();
+  await f.page.waitForFunction(()=>/Customer: Northwind/.test(document.querySelector('#mpCustomer').textContent));
+  assert.equal(f.customers.tags.plans.p1,'Northwind');
  }finally{await f.close();}});
  await check('Migration plans and All jobs and servers: a VM in test has Test VM console on the plan\'s node, found and started when its creation stopped part way',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
@@ -4772,7 +5081,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(f.rollbackCalls.filter(c=>c.action==='run').length,1);
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
- await check('All jobs and servers: one list of every method with clickable tiles, live progress, Select by, bulk cutover in waves with the typed count, jobs to this Hyper-V host without a receiver to set up, agent installs, and task rows that open their tool',async()=>{const f=await fixture(browser);try{
+ await check('All jobs and servers: one list of every method with clickable tiles, live progress, Select by, bulk cutover in waves with the typed count, jobs to this Hyper-V host without a receiver to set up, local agent setup and pairing, and task rows that open their tool',async()=>{const f=await fixture(browser);try{
   const now=new Date(),iso=d=>new Date(d).toISOString(),ago=m=>iso(now.getTime()-m*60000);
   const row=(o)=>Object.assign({percent:-1,lagSeconds:-1,wave:0,actions:[],detail:'',reason:''},o);
   f.servers.rows=[
@@ -4813,12 +5122,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asJobBrowse').click();await f.page.waitForFunction(()=>document.querySelector('#asJobFolder').value.includes('Volume2'));
   await f.page.locator('#asJobRun').click();await f.page.waitForFunction(()=>document.querySelector('#asFormJobs').classList.contains('hidden'),null,{timeout:15000});
   const made=f.serverCalls.find(c=>c.body.action==='createjob');assert.deepEqual(made.body.keys,['agent:a4']);assert.equal(made.body.template.local,true);assert.equal(made.body.template.folder,'C:\\ClusterStorage\\Volume2\\Replicas');assert.equal(made.body.template.receiver.code,'');
-  // Install agents on a VM nothing moves yet: the guest name is filled in.
+  // Local setup keeps the selected server address editable for pairing.
   await f.page.locator('[data-as-row="agent:a4"]').uncheck();await f.page.locator('[data-as-row="vm:vm-31"]').check();
   await f.page.locator('[data-as-act="install"]').click();await f.page.waitForSelector('#asFormInstall:not(.hidden)');
-  assert.equal(await f.page.locator('#asInstHosts').inputValue(),'new01.example.com');assert(await f.page.locator('#asInstallSignInCurrent').isChecked()&&await f.page.locator('#asInstPassword').isHidden(),'installs start on the current sign-in');
-  await f.page.locator('#asInstRun').click();await f.page.waitForFunction(()=>document.querySelector('#asFormInstall').classList.contains('hidden')&&/Installing the agent/.test(document.querySelector('#asStatus').textContent),null,{timeout:15000});
-  const push=f.replCalls.find(c=>c.action==='push');assert.equal(push.body.hosts,'new01.example.com');assert.equal(push.body.user,'');assert.equal(push.body.password,'','the current sign-in sends no account');assert.equal(push.body.platform,'windows');
+  assert.equal(await f.page.locator('#asInstHosts').inputValue(),'new01.example.com');
+  assert.equal(await f.page.locator('#asInstUser,#asInstPassword,#asInstSignIn').count(),0,'local setup must not collect a remote administrator account');
+  await f.page.locator('#asInstRun').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="replicate"]').getAttribute('aria-pressed')==='true');
+  assert.equal(await f.page.locator('#rpAddAddress').inputValue(),'new01.example.com');assert(await f.page.locator('#rpSetup').getAttribute('open')!==null);
+  assert.equal(f.replCalls.filter(c=>c.action==='push').length,0);
+  await goTool(f,'servers');
   for(const size of [{width:784,height:522},{width:1008,height:690}]){await f.page.setViewportSize(size);
    const small=await f.page.evaluate(()=>Array.from(document.querySelectorAll('#tabServers *')).filter(e=>e.offsetParent&&e.childNodes.length&&Array.from(e.childNodes).some(n=>n.nodeType===3&&n.nodeValue.trim())&&parseFloat(getComputedStyle(e).fontSize)<10.5).map(e=>e.className+':'+e.textContent.slice(0,30)));assert.deepEqual(small,[],'text below 10.5px at '+size.width);
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+size.width);
@@ -4997,10 +5309,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    assert.deepEqual(await smallText(),[],label+' converter text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' converter overflow');
    if(size.width===784&&!withUpdate){await f.page.locator('.cv-body').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:out+'/convert-800x600.png'});}
    await goTool(f,'replicate');await inView('.rp-body',withUpdate?110:150);
-   for(const target of ['#rpPush','#rpHosts','#rpAlerts','#rpAgents']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,target==='#rpPush'?28:12);}
+   for(const target of ['#rpSetup > summary','#rpAddAddress','#rpAdd','#rpAlerts','#rpAgents']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,target==='#rpAdd'?28:12);}
    assert.deepEqual(await smallText(),[],label+' replication text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' replication overflow');
    assert(await f.page.locator('.rp-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' replication panel overflow');
-   await goTool(f,'hvbuild');await f.page.waitForSelector('#hbBlank');await f.page.locator('.hb-body').evaluate(e=>e.scrollTop=0);await inView('#hbBlank',24);
+   await goTool(f,'hvbuild');if(await f.page.locator('#hbGuideView').getAttribute('aria-pressed')==='false'){await f.page.locator('#hbGuideView').click();}await f.page.waitForSelector('#hbBlank');await f.page.locator('#hbBlank').scrollIntoViewIfNeeded();await inView('#hbBlank',24);
    if(!await f.page.locator('#hbName').count()){await f.page.locator('#hbBlank').click();}
    await f.page.locator('#hbStorageKind').selectOption('iscsi');if(!await f.page.locator('#hbTestDisk').count()){await f.page.locator('#hbAddNode').click();}
    for(const target of ['#hbName','#hbAddNode','#hbAddSwitch','#hbStorageKind','#hbLoadBalance','#hbPortals','#hbTestDisk','#hbSave','#hbSteps']){await f.page.locator(target).scrollIntoViewIfNeeded();await inView(target,12);}

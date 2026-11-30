@@ -379,14 +379,40 @@ on(/^\/api\/hvbuild\/(firstboot|bmc)\/([a-z]+)$/,function(q){var a=q.match[1]+'/
  if(a==='bmc/apply'){var s=hb.firstBoot.bmc[key];if(!s){return bad('Read the controller first.');}s.done=s.plan.changes.slice();return ok({done:s.done});}
  if(a==='bmc/forget'){delete hb.firstBoot.bmc[key];return ok({});}
  return bad('Not found.');});
-var hbAct=null;
+var hbAct=null,hbSavedDrafts=Object.create(null);
+function demoBuildSteps(plan){
+ var cluster=plan.cluster||{},storage=plan.storage||{};
+ return clone(D.hvBuildSteps).filter(function(step){
+  if(['localtools','validate','cluster','quorum','clusternetworks'].indexOf(step.id)>=0&&!cluster.enabled){return false;}
+  if(cluster.join&&['quorum','clusternetworks'].indexOf(step.id)>=0){return false;}
+  return step.id!=='storage'||storage.kind!=='none';
+ });
+}
 on(/^\/api\/hvbuild\/([a-z]+)$/,function(q){var a=q.match[1],hb=V.hvBuild,d=q.data;if(a==='checkall'){a='preview';}
- if(a==='suggest'){if(d.existing){if(!hb.existing){return bad('Read the existing Hyper-V cluster or host first.');}return ok({plan:clone(D.hvBuildAdopted[hb.existing.kind])});}return ok({plan:clone(D.hvBuildPlan)});}
+ if(a==='suggest'){
+  if(d.existing&&!hb.existing){return bad('Read the existing Hyper-V cluster or host first.');}
+  var draft=clone(d.existing?D.hvBuildAdopted[hb.existing.kind]:D.hvBuildPlan);
+  if(d.noVmware){
+   draft.noVmware=true;draft.source='';draft.sourceCluster='';draft.layouts=[];draft.networks=[];draft.sizing=[];draft.notes=[];
+   draft.nodes=draft.nodes.filter(function(n){return n.existingHost;});
+   if(!draft.nodes.length){draft.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}
+   draft.name=hb.existing.cluster?'Join '+hb.existing.cluster.name:'Hyper-V cluster';
+  }else if(d.host){
+   draft.nodes=draft.nodes.filter(function(n){return n.esxi===d.host;});
+   if(!draft.nodes.length){return bad('Choose a host in the open inventory.');}
+   draft.cluster.enabled=false;draft.cluster.name='';draft.name=d.host;draft.sourceCluster='';
+  }else if(d.cluster){
+   var clusterHosts=(D.inventory.hosts||[]).filter(function(h){return h.cluster===d.cluster;});
+   draft.nodes=draft.nodes.filter(function(n){return n.existingHost||clusterHosts.some(function(h){return h.name===n.esxi;});});
+  }
+  if(d.reuse){draft.reuse=true;draft.nodes.forEach(function(n){if(n.esxi){n.name=n.esxi;n.later=true;}});}
+  return ok({plan:draft});
+ }
  if(a==='readexisting'){if(V.running){return bad('Wait for '+V.action+' to finish.');}var kind=d.kind==='takein'?'takein':'join',names=String(d.name||'').split(/[\s,;]+/).filter(Boolean);if(!names.length){return bad('Type the name first.');}
   begin('hvbuild','hvbuilding','Reading '+names.join(', ')+'.',[{at:2,msg:'Reading '+names[0]+'.',log:'Read '+names[0]+(kind==='join'?' and its cluster.':'.'),fn:function(){var r=clone(D.hvBuildExisting[kind]);r.names=names;r.at=iso();hb.existing=r;hb.serial++;}}],function(){hb.serial++;end('connected',kind==='join'?'Read cluster HVCLUS01 through HV01: 2 nodes, 2 Cluster Shared Volumes, 12 VMs.':'Read HV05: 2 switches, 3 host adapters, iSCSI storage.');});return J(202,{ok:true});}
- if(a==='save'){hb.plan=d.plan;hb.revision=D.hvBuildRevision;hb.steps=clone(D.hvBuildSteps);hb.savedPlans=(hb.savedPlans||[]).filter(function(x){return x.file!==d.plan.name;});var c=d.plan.cluster||{},n=(d.plan.nodes||[]).length;hb.savedPlans.push({file:d.plan.name,name:d.plan.name,kind:c.join?'Joins cluster '+(c.name||''):c.name?'New cluster '+c.name:'Hosts without a cluster',nodes:n,savedAt:iso()});hb.saved=hb.savedPlans.map(function(x){return x.file;});hb.serial++;return ok({plan:d.plan});}
+ if(a==='save'){hb.plan=d.plan;hbSavedDrafts[d.plan.name]=clone(d.plan);hb.revision=D.hvBuildRevision;hb.steps=demoBuildSteps(hb.plan);hb.savedPlans=(hb.savedPlans||[]).filter(function(x){return x.file!==d.plan.name;});var c=d.plan.cluster||{},n=(d.plan.nodes||[]).length;hb.savedPlans.push({file:d.plan.name,name:d.plan.name,kind:c.join?'Joins cluster '+(c.name||''):c.name?'New cluster '+c.name:'Hosts without a cluster',nodes:n,savedAt:iso()});hb.saved=hb.savedPlans.map(function(x){return x.file;});hb.serial++;return ok({plan:d.plan});}
  if(a==='delete'){var keep=(hb.savedPlans||[]).filter(function(x){return x.file!==d.name;});if(keep.length===(hb.savedPlans||[]).length||d.confirm!==d.name){return bad('Choose the saved plan to delete.');}if(hb.plan&&hb.plan.name===d.name){return bad('The plan '+d.name+' is open. Open or start another plan first, then delete it.');}hb.savedPlans=keep;hb.saved=keep.map(function(x){return x.file;});hb.serial++;return ok({});}
- if(a==='open'){hb.plan=clone(D.hvBuildPlan);hb.revision=D.hvBuildRevision;hb.steps=clone(D.hvBuildSteps);hb.serial++;return ok({plan:hb.plan});}
+ if(a==='open'){hb.plan=clone(hbSavedDrafts[d.name]||D.hvBuildPlan);hb.revision=D.hvBuildRevision;hb.steps=demoBuildSteps(hb.plan);hb.serial++;return ok({plan:hb.plan});}
  if(a==='layout'){if(!hb.plan){return bad('Save the plan first.');}if(!d.host){return bad('Choose the ESXi host.');}var p=clone(hb.plan),k=String(d.host).toLowerCase(),h=String(d.host).split('.')[0];p.layouts=(p.layouts||[]).filter(function(l){return String(l.host).toLowerCase()!==k;});p.layouts.push({host:d.host,managementIp:'10.0.20.23/24',nics:[{device:'vmnic0',mac:'00:50:56:a1:'+h.length.toString(16)+'0:01',speedMb:25000,link:true,switch:'vSwitch0',portgroups:['Management Network','VM Network'],roles:['management','vm']},{device:'vmnic1',mac:'00:50:56:a1:'+h.length.toString(16)+'0:02',speedMb:25000,link:true,switch:'vSwitch0',portgroups:['Management Network','VM Network'],roles:['management','vm']}],vmkernel:[{device:'vmk0',portgroup:'Management Network',switch:'vSwitch0',ip:'10.0.20.23/24',role:'management'},{device:'vmk1',portgroup:'vMotion',switch:'vSwitch0',ip:'10.0.30.23/24',role:'vmotion'}],savedAt:iso(),from:'inventory'});hb.plan=p;hb.serial++;return ok({plan:clone(p)});}
  if(a==='account'){hb.user=d.forget?'':d.user;hb.serial++;return ok();}
  if(a==='networkmap'){return ok({changed:3});}

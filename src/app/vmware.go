@@ -765,6 +765,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 				folder = ""
 			}
 		} else {
+			inventory.Customer = a.customerForServer(inventory.Server)
 			report, writeErr = writeDiscoveryOutputs(folder, inventory)
 		}
 		plan := a.loadVMwarePlan(inventory)
@@ -1717,6 +1718,18 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return a.hvBuild.report, false, true
 	case "hvcheckreport":
 		return a.hvBuild.verifyReport, false, true
+	case "asreport":
+		return a.servers.report, false, true
+	case "supportbundle":
+		if a.support.path == "" {
+			return "", true, true
+		}
+		return filepath.Dir(a.support.path), true, true
+	case "asreportfolder":
+		if a.servers.report == "" {
+			return "", true, true
+		}
+		return filepath.Dir(a.servers.report), true, true
 	case "hvcheckreportdocx":
 		if a.hvBuild.verifyReport == "" {
 			return "", false, true

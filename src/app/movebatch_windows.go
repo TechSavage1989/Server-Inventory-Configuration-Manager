@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -41,9 +42,20 @@ func (a *application) startPlans() {
 			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
 		}
 	}
+	a.fixups.OnEnded(func(f guestFixStatus) {
+		result := map[string]string{guestFixDone: vmActionDone, guestFixWarning: vmActionDone, guestFixFailed: vmActionFailed}[f.State]
+		text := f.Message
+		if f.State == guestFixWarning {
+			text = "Finished with steps to check. " + text
+		}
+		a.vmLogFiles().Act(vmAction{VM: f.VM, Action: "Fix up", By: "Application", Result: result, Text: text})
+	})
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }
+	runner.act = func(vm, plan, result, text string) {
+		a.vmLogFiles().Act(vmAction{VM: vm, Action: "Cutover", By: "Migration plan", Result: result, Text: text, Where: plan})
+	}
 	runner.ready = a.mbReady
 	runner.wake = func(plan *mbPlan) {
 		if mbRemote(plan) {
@@ -52,6 +64,12 @@ func (a *application) startPlans() {
 		}
 	}
 	runner.guard = a.prodGuard
+	runner.hooks = &cxPlanHooks{a: a}
+	if a.update.appDataRoot != "" {
+		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
+			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
+		}
+	}
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
 		_, m, err := (&mbHostTarget{a: a}).machine(plan, vm)
 		if err != nil {
@@ -278,6 +296,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 		notes = append(notes, hyperV.ClusterResult)
 	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
+	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
 	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
 	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
@@ -389,7 +408,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 		testing := a.plans.testing
 		a.mu.Unlock()
-		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing}
+		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing, "cutovers": a.cutovers.List()}
 		if loadErr != "" {
 			state["error"] = "The saved plans could not be read: " + loadErr
 		}
@@ -411,6 +430,8 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Method is the one the "method" action sets.
 		Methods map[string]string `json:"methods"`
 		Method  string            `json:"method"`
+		// CutoverActions are the ones the "cutoverActions" action sets.
+		CutoverActions *cxSettings `json:"cutoverActions"`
 		// RDMs gives a VM's physical RDM choice on create (mbVM.RDM and
 		// PassThrough); RDM and PassThrough are what the "rdm" action sets.
 		RDMs        map[string]mbRDMChoice `json:"rdms"`
@@ -433,6 +454,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 	if loadErr != "" {
 		fail(http.StatusInternalServerError, "The saved plans could not be read: "+loadErr)
 		return
+	}
+	if label := vmPlanActionName(input.Action, input.At); label != "" && len(input.VMIDs) > 0 {
+		// Recent actions (vmactions.go): what the operator asked for, by whom,
+		// and whether it was accepted.
+		rec := &vmActionRecorder{ResponseWriter: response}
+		response = rec
+		defer a.recordPlanAction(runner, input.ID, input.VMIDs, label, input.At, input.Method, rec)
 	}
 	planName := func() string {
 		plans, _, _ := runner.View()
@@ -587,6 +615,11 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "cutoverActions":
+		if input.CutoverActions == nil {
+			input.CutoverActions = &cxSettings{}
+		}
+		err = runner.SetCutoverActions(input.ID, input.CutoverActions)
 	case "verify", "stopVerify":
 		// Read the VM's copies back against their records and write a pass
 		// or fail report (movebatch_verify.go); nothing is changed.
@@ -735,6 +768,74 @@ func (t *mbHostTarget) testScript(ctx context.Context, plan *mbPlan, script stri
 		return nil, err
 	}
 	return strings.Split(out, "\n"), nil
+}
+
+// vmActionRecorder keeps the status and error of a response so the action
+// can be recorded with its result.
+type vmActionRecorder struct {
+	http.ResponseWriter
+	status int
+	body   []byte
+}
+
+func (r *vmActionRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *vmActionRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	if len(r.body) < 4096 {
+		r.body = append(r.body, b...)
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// recordPlanAction keeps one line per VM the action named.
+func (a *application) recordPlanAction(runner *mbRunner, planID string, vmIDs []string, label, at, method string, rec *vmActionRecorder) {
+	plans, _, _ := runner.View()
+	where, names := "", map[string]string{}
+	for _, p := range plans {
+		if p.ID == planID {
+			where = p.Name
+			for _, vm := range p.VMs {
+				names[vm.ID] = vm.Name
+			}
+		}
+	}
+	result, text := vmActionDone, ""
+	if rec.status >= 300 {
+		var answer struct {
+			Error string `json:"error"`
+		}
+		json.Unmarshal(rec.body, &answer)
+		result, text = vmActionFailed, answer.Error
+	} else {
+		switch {
+		case label == "Schedule cutover":
+			if t, err := time.Parse(time.RFC3339, at); err == nil {
+				text = "Cutover at " + t.Local().Format("2006-01-02 15:04")
+			}
+			result = vmActionStarted
+		case label == "Cut over now" || label == "Sync now":
+			result = vmActionStarted
+		case label == "Change copy method":
+			text = "Copy method: " + map[string]string{"": "live, while it runs", mbMethodOffline: "at cutover, while shut down"}[method]
+		}
+	}
+	logs := a.vmLogFiles()
+	a.mu.Lock()
+	by := a.signedInAccount
+	a.mu.Unlock()
+	for _, id := range vmIDs {
+		name := names[id]
+		if name == "" {
+			name = id
+		}
+		logs.Act(vmAction{VM: name, Action: label, By: by, Result: result, Text: text, Where: where})
+	}
 }
 
 // mbReadPlanList reads a CSV or text list of VMs chosen with Browse.

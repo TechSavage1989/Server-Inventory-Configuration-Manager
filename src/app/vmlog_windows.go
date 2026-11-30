@@ -91,7 +91,11 @@ func (a *application) handleVMLog(response http.ResponseWriter, request *http.Re
 		text = a.vmLogHistoryFor(vm, logs)
 	}
 	if request.Method != http.MethodPost {
-		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "vm": vm, "text": text, "path": path, "folder": filepath.Dir(path), "exists": statErr == nil})
+		answer := map[string]any{"ok": true, "vm": vm, "text": text, "path": path, "folder": filepath.Dir(path), "exists": statErr == nil}
+		if vm != "" {
+			answer["actions"] = logs.Actions(vm, vmActionShown)
+		}
+		writeJSON(response, http.StatusOK, answer)
 		return
 	}
 	if !a.beginCriticalOperation() {

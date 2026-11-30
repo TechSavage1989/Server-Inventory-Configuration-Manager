@@ -133,6 +133,11 @@ type asRow struct {
 	// Consoles are the VMs of this row whose console can be opened in the
 	// application (rule 68): the source VM, and the new or test Hyper-V VM.
 	Consoles []asConsole `json:"consoles,omitempty"`
+	// Customer is the row's customer or site (customers.go): its plan's,
+	// its agent's or its Discovery server's label. CustomerTag names the
+	// owner that label belongs to, so the page can change it.
+	Customer    string `json:"customer,omitempty"`
+	CustomerTag string `json:"customerTag,omitempty"`
 	// UsableAt is the newest whole, consistent copy that a test or cutover
 	// can start from; EarlierPoints counts the older points kept beside it.
 	UsableAt      time.Time `json:"usableAt,omitempty"`
@@ -144,6 +149,9 @@ type asSummary struct {
 	States    map[string]int `json:"states"`
 	Scheduled int            `json:"scheduled"`
 	Methods   map[string]int `json:"methods"`
+	// Customers is each customer's count and worst state (none when no row
+	// has a customer).
+	Customers []asCustomerSummary `json:"customers,omitempty"`
 }
 
 // asInput is everything the list is built from.
@@ -161,7 +169,9 @@ type asInput struct {
 	// Tasks are this computer's one-off tasks, already as rows (kind task,
 	// with Method set).
 	Tasks []asRow
-	Now   time.Time
+	// Customers are the customer and site labels (customers.go).
+	Customers customerTags
+	Now       time.Time
 }
 
 // asTaskRow is a one-off task of this computer: running, or finished or
@@ -478,11 +488,14 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 				row.State, row.Reason = asUnreachable, "The agent does not answer. "+agent.Live.Hint
 			}
 			row.StateText = asStateText[row.State]
+			row.Customer, row.CustomerTag = in.Customers.ForAgent(agent.ID), customerTagKey(customerKindAgent, agent.ID)
 			rows = append(rows, row)
 			continue
 		}
 		for _, job := range agent.Live.Jobs {
-			rows = append(rows, asJobRow(agent, job, in))
+			row := asJobRow(agent, job, in)
+			row.Customer, row.CustomerTag = in.Customers.ForAgent(agent.ID), customerTagKey(customerKindAgent, agent.ID)
+			rows = append(rows, row)
 		}
 	}
 	inPlan := map[string]bool{}
@@ -490,7 +503,9 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 		for _, vm := range plan.VMs {
 			inPlan[vm.ID] = true
 			note(vm.Name)
-			rows = append(rows, asPlanRow(plan, vm, in.Now))
+			row := asPlanRow(plan, vm, in.Now)
+			row.Customer, row.CustomerTag = in.Customers.ForPlan(plan.ID, plan.Server), customerTagKey(customerKindPlan, plan.ID)
+			rows = append(rows, row)
 		}
 	}
 	// Move VMs copies, one row per VM (a transfer per disk).
@@ -546,6 +561,9 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 		agg := moves[id]
 		row := agg.row
 		note(row.Name)
+		if in.Inventory != nil {
+			row.Customer, row.CustomerTag = in.Customers.ForServer(in.Inventory.Server), customerTagKey(customerKindServer, in.Inventory.Server)
+		}
 		switch {
 		case agg.running > 0:
 			row.State, row.StateText = asSeeding, "Copying"
@@ -584,6 +602,7 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 			}
 			row := asRow{Key: asKey(asKindVM, vm.ID), Kind: asKindVM, Name: vm.Name, Detail: in.Inventory.Server, VM: vm.ID, Host: host, OS: vm.GuestOS,
 				State: asNotConfigured, StateText: asStateText[asNotConfigured], Percent: -1, LagSeconds: -1, Wave: in.VMWaves[vm.ID], Actions: []string{}}
+			row.Customer, row.CustomerTag = in.Customers.ForServer(in.Inventory.Server), customerTagKey(customerKindServer, in.Inventory.Server)
 			row.Reason = "Nothing moves this VM yet. Add it to a Migration plan (nothing installed in it), or install the agent to replicate it."
 			if host != "" && strings.EqualFold(vm.PowerState, "poweredOn") {
 				row.Actions = append(row.Actions, asActInstall)
@@ -624,6 +643,7 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 			summary.Scheduled++
 		}
 	}
+	summary.Customers = asCustomerSummaries(rows)
 	return rows, summary
 }
 
@@ -759,7 +779,7 @@ type asRunner struct {
 
 // asActionLabels name each bulk action in results and refusals.
 var asActionLabels = map[string]string{
-	asActInstall: "Install agents", asActCreateJob: "Create replication jobs", asActSync: "Sync now", asActPause: "Pause", asActResume: "Resume",
+	asActInstall: "Set up agents", asActCreateJob: "Create replication jobs", asActSync: "Sync now", asActPause: "Pause", asActResume: "Resume",
 	asActTest: "Test failover", asActEndTest: "End test", asActWave: "Set wave", asActCutover: "Cut over", asActCancelCut: "Cancel scheduled cutover",
 }
 

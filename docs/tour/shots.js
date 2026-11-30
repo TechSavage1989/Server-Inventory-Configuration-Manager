@@ -532,29 +532,29 @@ window.TOUR_SHOTS = {
   },
   "hvbuild": {
    "screen": "Migration and replication → Build Hyper-V hosts",
-   "sha256": "1e6d035e681dc1830132cb19f8ea6964e304b61620572e154ba918f6732f8a5d",
+   "sha256": "a0992f221b1ae5e7df2bfcadb7ea826a3f1940cecfe1c92c674adf7f00071ad1",
    "selectors": [
     "#hbModeNew",
-    "#hbSourceCluster",
-    "#hbEditor *@@What the VMware data says",
-    "#hbEditor *@@Node 1 (replaces"
+    "#hbModeCluster",
+    "#hbUseVmware",
+    "#hbBlank"
    ],
    "pins": [
     [
-     20.7,
-     32.6
+     20.8,
+     37.7
     ],
     [
-     22.4,
-     43.4
+     40.2,
+     37.7
     ],
     [
-     22.4,
-     54.8
+     20.2,
+     44.8
     ],
     [
-     22.4,
-     77.1
+     22.5,
+     48.3
     ]
    ]
   },
@@ -593,10 +593,10 @@ window.TOUR_SHOTS = {
   },
   "replicate": {
    "screen": "Migration and replication → Replicate servers",
-   "sha256": "ccd7ac7319206776111c309e2bf29e8a0a56fc49e3aad3669cd5214442c429ba",
+   "sha256": "4593e6c686560b831392993acc3a8d3c2ee639d515bf6105c9ebcfdfde83f876",
    "selectors": [
     "#rpSummary",
-    "#rpPlatform",
+    "#rpSetup",
     "#rpReceiverLink",
     "#rpAlertsTitle",
     "#rpRunbook",
@@ -609,10 +609,10 @@ window.TOUR_SHOTS = {
     ],
     [
      22.4,
-     37.8
+     36.1
     ],
     [
-     56.7,
+     54.7,
      32.9
     ],
     [
@@ -621,11 +621,11 @@ window.TOUR_SHOTS = {
     ],
     [
      21.7,
-     79.6
+     72
     ],
     [
-     34.7,
-     95.6
+     34.8,
+     88
     ]
    ]
   },
@@ -778,7 +778,7 @@ window.TOUR_SHOTS = {
   },
   "all-servers": {
    "screen": "Migration and replication → All jobs and servers",
-   "sha256": "ba75f9a31c0064e65fd12256f848c99ad3a1912bec77a5645cb7d406cbb49b50",
+   "sha256": "fc5918db06bf55c1e9f3cb7244153ae39c1dc0fbcdd8d57361ac4407256945da",
    "selectors": [
     "#asSummary",
     "#asMethod",
@@ -790,27 +790,27 @@ window.TOUR_SHOTS = {
    "pins": [
     [
      21.7,
-     28
+     26.3
     ],
     [
-     55.2,
-     33
+     54.9,
+     31.3
     ],
     [
      21.7,
-     36.6
+     34.9
     ],
     [
-     34.9,
-     65
+     34.4,
+     63.7
     ],
     [
-     33.5,
-     42.9
+     32.9,
+     41.2
     ],
     [
-     84.8,
-     46.2
+     85.2,
+     44.5
     ]
    ]
   },

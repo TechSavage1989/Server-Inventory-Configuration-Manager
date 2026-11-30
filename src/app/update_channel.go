@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -34,6 +35,23 @@ const (
 
 // repositoryURL is the public source and release repository.
 const repositoryURL = "https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager"
+
+// tourURL is the public feature tour (docs/tour, GitHub Pages). Help from
+// an error opens one of its chapters in the default browser, beside the
+// application (2026-11-30, comparison report UX idea 9).
+const tourURL = "https://migrationmanager.techsavage3d.com/tour/"
+
+var tourChapterPattern = regexp.MustCompile(`^tour:([a-z0-9-]{1,40})$`)
+
+// tourChapterURL turns /api/open kind "tour:<chapter>" into the chapter's
+// address; anything else is not a tour kind.
+func tourChapterURL(kind string) (string, bool) {
+	m := tourChapterPattern.FindStringSubmatch(kind)
+	if m == nil {
+		return "", false
+	}
+	return tourURL + "#" + m[1], true
+}
 
 type updateAsset struct {
 	Name   string `json:"name"`

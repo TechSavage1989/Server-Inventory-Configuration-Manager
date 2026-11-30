@@ -113,6 +113,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		a.mu.Lock()
 		folder := a.vmwareDiscoveryFolderLocked(root, "HyperV", inventory.Server)
 		a.mu.Unlock()
+		inventory.Customer = a.customerForServer(inventory.Server)
 		reportPath, writeErr := writeDiscoveryOutputs(folder, inventory)
 		plan := a.loadVMwarePlan(inventory)
 		a.mu.Lock()

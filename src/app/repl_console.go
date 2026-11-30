@@ -394,7 +394,7 @@ func replAgentErrorHint(err error) string {
 	case strings.Contains(text, "actively refused") || strings.Contains(text, "connection refused"):
 		return "The server answers, but nothing is listening on the agent's port, so the agent service is not running. " +
 			"If it stopped during a round, security software may have ended it: look in SentinelOne, Microsoft Defender or CrowdStrike for a detection or quarantine of SIMM-Agent.exe, release it and add the exclusions in the endpoint protection guide. " +
-			"Then start the service on the server (Start-Service SIMMReplicationAgent), or run Install agents for it again. Its jobs carry on where they stopped."
+			"Then start the service on the source server, or run local agent setup there again and pair it in Replicate servers. Its jobs carry on where they stopped."
 	case strings.Contains(text, "timeout") || strings.Contains(text, "deadline exceeded") || strings.Contains(text, "did not properly respond"):
 		return "The server did not answer in time: it may be off, unreachable from this computer, or a firewall drops the agent's port."
 	case strings.Contains(text, "no such host"):

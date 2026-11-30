@@ -103,6 +103,10 @@ type mbSettings struct {
 	// Node is the node of RemoteHost that runs the new VMs; empty is the
 	// connected host itself.
 	Node string `json:"node,omitempty"`
+	// CutoverActions are what each VM's cutover does besides the move
+	// (cutover_actions.go): a new address, DNS records, services, a command
+	// and scripts before and after.
+	CutoverActions *cxSettings `json:"cutoverActions,omitempty"`
 	// Points is how many recovery points this plan's copies keep
 	// (vmpoints.go); nil uses this computer's setting (Help > Settings).
 	Points *vmPointPolicy `json:"points,omitempty"`
@@ -285,6 +289,12 @@ type mbPlan struct {
 const mbMinSyncMinutes = 5
 
 func mbValidateSettings(s *mbSettings) error {
+	if err := cxCheck(s.CutoverActions); err != nil {
+		return err
+	}
+	if cxEmpty(s.CutoverActions) && s.CutoverActions != nil && len(s.CutoverActions.DNS.Approved) == 0 {
+		s.CutoverActions = nil
+	}
 	if s.SyncMinutes == 0 {
 		s.SyncMinutes = 60
 	}
@@ -744,7 +754,10 @@ type mbRunner struct {
 	reclaim func(mbClaim)
 	log     func(string)
 	// logVM, when set, also gets each line about one VM (its own log).
-	logVM     func(vm, text string)
+	logVM func(vm, text string)
+	// act, when set, records the outcome of a cutover among the VM's
+	// recent actions (vmactions.go).
+	act       func(vm, plan, result, text string)
 	now       func() time.Time
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
@@ -775,6 +788,16 @@ type mbRunner struct {
 	// names where a VM is read and written for its caps. Both may be nil.
 	guard  *pgGuard
 	locate func(plan *mbPlan, vm *mbVM) pgSlotKeys
+	// hooks run the plan's cutover actions that come before the cutover
+	// (the operator's script); nil runs none.
+	hooks mbHooks
+}
+
+// mbHooks run a plan's cutover actions around one VM's cutover.
+type mbHooks interface {
+	// BeforeCutover runs before the guest is shut down; an error stops the
+	// cutover with nothing changed on the source.
+	BeforeCutover(ctx context.Context, plan *mbPlan, vm *mbVM, log func(string)) error
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
@@ -922,6 +945,15 @@ func (r *mbRunner) Create(name, server string, settings mbSettings, vms []mbVM) 
 		}
 		plan.VMs = append(plan.VMs, vm)
 	}
+	if actions := plan.Settings.CutoverActions; actions != nil {
+		kept := actions.VMs[:0]
+		for _, vm := range actions.VMs {
+			if mbFindVM(plan, vm.VMID) != nil {
+				kept = append(kept, vm)
+			}
+		}
+		actions.VMs = kept
+	}
 	r.plans = append(r.plans, plan)
 	if err := r.saveLocked(); err != nil {
 		r.plans = r.plans[:len(r.plans)-1]
@@ -942,6 +974,11 @@ func (r *mbRunner) Update(id string, settings mbSettings) error {
 	plan, err := r.planLocked(id)
 	if err != nil {
 		return err
+	}
+	if settings.CutoverActions == nil {
+		// The settings form does not carry them: they change through
+		// SetCutoverActions.
+		settings.CutoverActions = plan.Settings.CutoverActions
 	}
 	if !strings.EqualFold(settings.RemoteHost, plan.Settings.RemoteHost) {
 		return errors.New("the Hyper-V host a plan runs against cannot change; make a new plan for another host")
@@ -1140,6 +1177,32 @@ func mbCanCutOver(vm *mbVM) string {
 // being copied, cut over or tested keeps its method until that ends.
 // Switching to offline clears a failed round (nothing more is copied until
 // the cutover); switching back to live asks for a round at once.
+// SetCutoverActions replaces a plan's cutover actions. VMs already cutting
+// over keep the actions they started with.
+func (r *mbRunner) SetCutoverActions(id string, actions *cxSettings) error {
+	if err := cxCheck(actions); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		return err
+	}
+	for _, vm := range actions.VMs {
+		if mbFindVM(plan, vm.VMID) == nil {
+			return errors.New(vmNonEmpty(vm.Name, vm.VMID) + " is not in the plan")
+		}
+	}
+	if cxEmpty(actions) && len(actions.DNS.Approved) == 0 {
+		actions = nil
+	}
+	plan.Settings.CutoverActions = actions
+	r.log(fmt.Sprintf("%s: the cutover actions were changed.", plan.Name))
+	r.saveLocked()
+	return nil
+}
+
 func (r *mbRunner) SetMethod(id string, ids []string, method string) error {
 	if err := mbCheckMethod(method); err != nil {
 		return err
@@ -1613,6 +1676,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			// A cutover is never stopped half way by a pause: the guest may
 			// already be shut down.
 			log("Cutting over.")
+			if r.hooks != nil {
+				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
+					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
+					return
+				}
+			}
 			result, err = r.target.Round(vmWithStage(context.Background(), stage), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
@@ -1681,6 +1750,9 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.LastSync = finished.UTC()
 		vm.Notes = append(vm.Notes, notes...)
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
+		}
 	case err == nil:
 		vm.State, vm.Seeded, vm.Failures, vm.LastSync = mbReady, true, 0, finished.UTC()
 		vm.Disks = result.Disks
@@ -1717,6 +1789,9 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			vm.CutoverAt = time.Time{}
 			if result != nil && result.ShutDown {
 				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
+			}
+			if r.act != nil {
+				r.act(vm.Name, plan.Name, vmActionFailed, "Cutover failed: "+err.Error())
 			}
 		}
 		r.logFor(vm.Name, err.Error())

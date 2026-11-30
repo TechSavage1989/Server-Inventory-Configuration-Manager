@@ -633,6 +633,9 @@ func (p *vmPDF) render() {
 	p.f.SetX(vmPDFMargin)
 	p.f.CellFormat(p.width, 8, p.clean(inv.ServerType+" "+inv.Server), "", 1, "L", false, 0, "")
 	p.f.SetY(82)
+	if inv.Customer != "" {
+		p.kv([][2]string{{"Customer", inv.Customer}})
+	}
 	p.kv([][2]string{
 		{"Source", strings.TrimSpace(inv.ServerType + " " + inv.Server)}, {"Product", inv.Product},
 		{"Read", strings.TrimSpace(vmReportDate(inv.CollectedAt) + " by " + inv.CollectedBy)}, {"Written", vmReportDate(model.Generated)},

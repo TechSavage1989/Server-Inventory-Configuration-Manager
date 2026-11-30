@@ -45,6 +45,28 @@ function planView(p){
   return o;});
  return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
 }
+// Cutover actions (rule 119): each cut-over VM of a plan with actions shows
+// them done; the demo's DNS server answers with the A and PTR changes.
+function cutoverList(){var out=[];PLANS.forEach(function(p){var a=p.settings.cutoverActions;if(!a){return;}p.vms.forEach(function(v){if(v.state!=='done'){return;}var mine=(a.vms||[]).filter(function(x){return x.vmId===v.id;})[0]||{},steps=[];
+  if(a.preScript){steps.push({key:'pre',title:'Before cutover: '+a.preScript.split('\\').pop(),state:'done'});}
+  if(a.dns&&a.dns.enabled&&mine.address){steps.push({key:'dns',title:'DNS records on '+a.dns.server,state:'done',message:'Moved the A and PTR records to '+mine.address.split('/')[0]+'. The old records were saved first.'});}
+  if(a.postScript){steps.push({key:'post',title:'After cutover: '+a.postScript.split('\\').pop(),state:'done'});}
+  if(steps.length){out.push({vm:v.name,vmId:v.id,planId:p.id,plan:p.name,started:v.cutOver||iso(),steps:steps});}});});return out;}
+on('/api/cutover',function(q){var d=q.data||{};
+ if(q.method==='GET'){return ok({cutovers:cutoverList()});}
+ if(d.action==='preview'){return ok({previews:(d.vms||[]).map(function(v){var m=invVM(v.vmId)||{},name=String(v.name).toLowerCase(),zone=(d.dns&&d.dns.zone)||'corp.example.com',old=(m.ipAddress||'10.20.0.50'),nw=String(v.address).split('/')[0],rev=function(ip){var o=ip.split('.');return {zone:o[2]+'.'+o[1]+'.'+o[0]+'.in-addr.arpa',name:o[3]};},ro=rev(old),rn=rev(nw);
+   return {key:v.vmId,vm:v.name,fqdn:name+'.'+zone,old:old,new:nw,hash:'demo-'+v.vmId+'-'+nw,changes:[{op:'add',type:'A',zone:zone,name:name,data:nw},{op:'remove',type:'A',zone:zone,name:name,data:old},{op:'add',type:'PTR',zone:rn.zone,name:rn.name,data:name+'.'+zone},{op:'remove',type:'PTR',zone:ro.zone,name:ro.name,data:name+'.'+zone}],notes:[]};})});}
+ if(d.action==='applyDNS'||d.action==='runPost'){return ok();}
+ if(d.action==='previewVM'){return ok({preview:{key:d.vm,vm:d.vm,changes:[],notes:['The DNS server already holds the new records.']}});}
+ return bad('Unknown action.');});
+// Dry run (rule 122): an estimate from the fictional inventory, assuming
+// 100 MB/s per copy and 3% change a day. Nothing moves.
+on('/api/plans/dryrun',function(q){var d=q.data||{},rate=104857600,conc=Math.max(1,d.concurrency||2),vms=[],lanes=[],seed=0,day=0,longest=0,need=0;for(var i=0;i<conc;i++){lanes.push(0);}
+ (d.vmIds||[]).forEach(function(id){var m=invVM(id);if(!m.name){return;}var used=m.usedBytes||GB(40),off=(d.methods||{})[id]==='offline',secs=Math.round(used/rate),change=Math.round(used*0.03),cut=off?secs+480:Math.round(change*(d.syncMinutes||60)/1440/rate)+Math.round(used/(300*1048576))+480;
+   if(!off){lanes.sort(function(a,b){return a-b;});lanes[0]+=secs;seed+=used;day+=change;}longest=Math.max(longest,cut);need+=Math.round(used*1.05)+GB(1);
+   vms.push({id:id,name:m.name,method:off?'offline':'',usedBytes:used,changePerDay:change,changeMeasured:false,seedSeconds:off?0:secs,syncBytes:off?0:Math.round(change*(d.syncMinutes||60)/1440),syncSeconds:off?0:Math.max(1,Math.round(change*(d.syncMinutes||60)/1440/rate)),cutoverSeconds:cut,copyNeed:Math.round(used*1.05)+GB(1)});});
+ var free=GB(2048);
+ return ok({dryRun:{vms:vms,rate:rate,rateMeasured:false,rateFrom:0,limitMbps:0,concurrency:conc,seedBytes:seed,seedSeconds:Math.max.apply(null,lanes),syncBytesPerDay:day,syncMbps:day*8/86400/1e6,longestCutover:longest,copyFolder:d.copyRoot||'D:\\Hyper-V\\Disks',copyNeed:need,copyFree:free,copyOk:need<=free,datastores:[],assumptions:['No earlier copies to measure: 100 MB/s per copy assumed.','Each VM changes about 3% of its used data a day.','A cutover takes 2 minutes to shut down, a verify of the copy at 300 MB/s, 1 minute to create the VM and 5 minutes of fix-up.'],warnings:[]}});});
 // Recovery points: one per finished round, as many as the setting keeps.
 function demoPoints(p,v){
  if(!v.seeded||v.state==='done'||v.method==='offline'||!v.lastEnded){return [];}
@@ -55,7 +77,7 @@ function demoPoints(p,v){
 function planById(id){return PLANS.filter(function(p){return p.id===id;})[0];}
 on('/api/plans',function(q){var d=q.data;
  if(q.method==='GET'){var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
-  var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false};
+  var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false,cutovers:cutoverList()};
   if(q.query.get('switches')==='1'){out.switches=[{name:'SET-vSwitch0',type:'External'},{name:'Isolated test',type:'Private'}];}
   return J(200,out);}
  if(d.action==='importList'){var used={};PLANS.forEach(function(pl){pl.vms.forEach(function(v){used[v.id]=pl.name;});});var rows=[],line=2;
@@ -79,6 +101,7 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='method'){pick().forEach(function(v){v.method=d.method||'';if(v.method==='offline'&&v.state==='failed'){v.state='waiting';v.error='';}});return ok();}
  if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
  if(d.action==='oldvm'){var ov=pick()[0];if(!ov||ov.state!=='done'){return bad('Choose one cut-over VM.');}ov.oldVM=oldVMDone(now(),ov.name);vlog('[INFO] Set the network adapters of '+ov.name+'\'s old VM to not connect and renamed it MIGRATED - DO NOT POWER ON - '+ov.name+'. Records were saved first, so Roll back puts them back.');return ok();}
+ if(d.action==='cutoverActions'){p.settings.cutoverActions=d.cutoverActions||null;vlog('[INFO] Saved the cutover actions of '+p.name+'.');return ok();}
  if(d.action==='verify'){var vv=pick()[0];if(!vv||!vv.seeded||vv.state==='done'){return bad('Only a VM with a finished copy that is not cut over can be verified.');}vv.verify={running:true,started:iso(),percent:0};vlog('[INFO] '+vv.name+': verifying the copy: every chunk is read back and compared with its record; nothing is changed.');return ok();}
  if(d.action==='stopVerify'){var vx=pick()[0];if(vx&&vx.verify&&vx.verify.running){vx.verify={started:vx.verify.started,ended:iso(),passed:false,summary:'Stopped before every disk was read; nothing was changed.'};}return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
@@ -197,12 +220,7 @@ function agentById(id){return REPL.agents.filter(function(a){return a.id===id;})
 on('/api/repl/state',function(){return J(200,replView());});
 on('/api/repl/local',function(){return ok({selected:true,path:'C:\\ClusterStorage\\Volume2\\Replicas'});});
 on('/api/repl/runbook',function(){return ok({path:'D:\\Reports\\Replication-Runbook.html',docx:'D:\\Reports\\Replication-Runbook.docx'});});
-on('/api/repl/push',function(q){var hosts=(q.data.hosts||String(q.data.host||'').split(/[\s,;]+/)).filter(Boolean);if(!hosts.length){return bad('Type at least one server.');}
- REPL.pushing=true;REPL.pushLog=[hhmmss()+'  Installing the agent on '+hosts.length+' server(s) with the account you typed (not saved).'];REPL.pushResults=null;var lines=[];
- hosts.forEach(function(h){lines.push(h+': connected to \\\\'+h+'\\IPC$.',h+': copied the signed agent through the administrative share.',h+': created the service SIMMReplicationAgent and its firewall rule.',h+': the agent answers; its certificate is pinned.');});
- var i=0;var iv=setInterval(function(){if(i<lines.length){REPL.pushLog.push(hhmmss()+'  '+lines[i]);i++;return;}clearInterval(iv);REPL.pushing=false;REPL.pushResults=hosts.map(function(h){return {host:h,ok:true,text:'Installed.'};});
-  hosts.forEach(function(h){var short=h.split('.')[0].toUpperCase();REPL.agents.push({id:'ag'+(REPL.agents.length+1),name:short,address:h+':44390',thumbprint:'',os:'windows',pushed:true,live:{reachable:true,checked:iso(),version:'3.3.0',computer:short,platform:'Windows Server 2022 Standard',jobs:[],alerts:[]}});});REPL.serial++;},700);
- return J(202,{ok:true});});
+on('/api/repl/push',function(){return bad('Remote agent installation is disabled. Set up the agent locally on each source server, then use Add an existing agent to pair it with this console.');});
 on('/api/repl/agent',function(q){var d=q.data,a=agentById(d.id||d.agent);
  if(d.action==='disks'){return ok({disks:[{id:'0',size:GB(80),system:true,volumes:[{name:'v1',mounts:[],fileSystem:'FAT32',length:104857600},{name:'v2',mounts:['C:\\'],fileSystem:'NTFS',length:GB(79.9)}]},{id:'1',size:GB(400),system:false,volumes:[{name:'v3',mounts:['D:\\'],fileSystem:'NTFS',length:GB(399.9)}]}]});}
  if(d.action==='receiverdisks'){return ok({from:'agent',address:d.address,folder:true,disks:[]});}
@@ -301,8 +319,29 @@ function rows(){var out=[],known={};
  var r=S.restore;if(r.status==='running'||(r.endedAtUnixMs&&r.endedAtUnixMs>now()-12*3600000)){out.push({key:'task:restore',kind:'task',method:'Restore',name:(r.scan&&r.scan.sourceComputer)||'Restore',detail:'To '+X.COMPUTER,state:r.status==='running'?'running':r.status==='failed'?'failed':'finished',reason:r.message,percent:-1,lagSeconds:-1,wave:0,actions:[]});}
  out.forEach(function(x){if(!x.stateText){x.stateText=stateText[x.state]||x.state;}if(!x.actions){x.actions=[];}});
  out.sort(function(a,b){if(a.wave!==b.wave){if(!a.wave||!b.wave){return b.wave?1:-1;}return a.wave-b.wave;}return a.name.toLowerCase()<b.name.toLowerCase()?-1:1;});
- var sum={total:out.length,states:{},scheduled:0,methods:{}};Object.keys(stateText).forEach(function(k){sum.states[k]=0;});out.forEach(function(x){sum.states[x.state]=(sum.states[x.state]||0)+1;sum.methods[x.kind]=(sum.methods[x.kind]||0)+1;if(x.cutoverAt&&x.state!=='cutover'){sum.scheduled++;}});return {rows:out,summary:sum};}
+ out.forEach(function(x){var t=x.kind==='plan'?'plan:'+x.plan:(x.kind==='job'||x.kind==='agent')?'agent:'+x.agent:(x.kind==='vm'||x.kind==='move')&&VM.inventory?'server:'+VM.inventory.server:'';if(t){x.customerTag=t;x.customer=custOf(t);}});
+ var sum={total:out.length,states:{},scheduled:0,methods:{}};Object.keys(stateText).forEach(function(k){sum.states[k]=0;});out.forEach(function(x){sum.states[x.state]=(sum.states[x.state]||0)+1;sum.methods[x.kind]=(sum.methods[x.kind]||0)+1;if(x.cutoverAt&&x.state!=='cutover'){sum.scheduled++;}});sum.customers=custSummaries(out);return {rows:out,summary:sum};}
 X.rows=rows;
+/* Customers and sites (customers.go): labels on plans, agents and Discovery servers. */
+var CUST={plans:{},agents:{},servers:{'vcenter.example.com':'Contoso'}};
+function custMap(k){return k==='plan'?CUST.plans:k==='agent'?CUST.agents:CUST.servers;}
+function custOf(tag){var i=tag.indexOf(':'),k=tag.slice(0,i),id=tag.slice(i+1);var own=custMap(k)[k==='server'?id.toLowerCase():id]||'';if(!own&&k==='plan'){var p=planById(id);if(p){own=CUST.servers[String(p.server||'').toLowerCase()]||'';}}return own;}
+function custNames(){var seen={};['plans','agents','servers'].forEach(function(k){Object.keys(CUST[k]).forEach(function(id){seen[CUST[k][id]]=1;});});return Object.keys(seen).sort();}
+var custRank=['failed','unreachable','behind','paused','cuttingover','testing','seeding','syncing','running','atcutover','agent','notconfigured','insync','finished','cutover'];
+function custSummaries(out){var by={},order=[],any=false;out.forEach(function(r){var k=(r.customer||'').toLowerCase();if(r.customer){any=true;}if(!by[k]){by[k]={name:r.customer||'',total:0,states:{},worst:''};order.push(k);}var c=by[k];c.total++;c.states[r.state]=(c.states[r.state]||0)+1;if(!c.worst||custRank.indexOf(r.state)<custRank.indexOf(c.worst)){c.worst=r.state;}});
+ if(!any){return null;}order.sort(function(a,b){if(!a!==!b){return a?-1:1;}return a<b?-1:1;});return order.map(function(k){var c=by[k];c.worstText=stateText[c.worst]||c.worst;c.worstCount=c.states[c.worst];return c;});}
+on('/api/customers',function(q){var d=q.data||{};if(q.method==='POST'){var name=String(d.customer||'').trim().slice(0,64),same=custNames().filter(function(n){return n.toLowerCase()===name.toLowerCase();})[0];if(same){name=same;}
+ (d.tags||[]).forEach(function(t){var i=t.indexOf(':'),k=t.slice(0,i),id=t.slice(i+1);if(k==='server'){id=id.toLowerCase();}if(name){custMap(k)[id]=name;}else{delete custMap(k)[id];}});return J(200,{ok:true,customer:name,names:custNames(),tags:CUST});}
+ return J(200,{ok:true,names:custNames(),tags:CUST});});
+var SUPPORT={running:false,path:'',files:0,started:0};
+on('/api/support/bundle',function(q){
+  if(q.method==='POST'){SUPPORT={running:true,path:'',files:0,started:Date.now()};}
+  if(SUPPORT.running){var n=Math.floor((Date.now()-SUPPORT.started)/400),total=48;
+    if(n<total){return J(200,{ok:true,running:true,step:'Adding Logs/VMs/APP'+String(n%12+1).padStart(2,'0')+'.log',done:n,total:total});}
+    SUPPORT.running=false;SUPPORT.path='C:\\Reports\\Support\\SIMM-Support-ADMIN01-'+new Date().toISOString().replace(/\D/g,'').slice(0,8)+'-'+new Date().toISOString().replace(/\D/g,'').slice(8,14)+'.zip';SUPPORT.files=total;}
+  return J(200,{ok:true,running:false,path:SUPPORT.path,files:SUPPORT.files});
+});
+on('/api/servers/report',function(q){var who=(q.data&&q.data.customer)||'';var list=rows().rows.filter(function(r){return !who||(who==='\u0000none'?!r.customer:String(r.customer||'').toLowerCase()===who.toLowerCase());});return J(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-'+(who&&who!=='\u0000none'?who.replace(/[^A-Za-z0-9]+/g,'-'):'All-servers')+'.html',rows:list.length});});
 on('/api/servers',function(q){var d=q.data;
  if(q.method==='GET'){var r=rows();return J(200,{ok:true,local:{hyperV:true,computer:X.COMPUTER,running:V.receiver.running,folder:V.receiver.folder||'',defaultFolder:'C:\\ClusterStorage\\Volume2\\Replicas',port:44380,addresses:['192.0.2.40']},rows:r.rows,summary:r.summary,bulk:BULK,hyperVHere:true,isAdministrator:true,inventory:VM.inventory?VM.inventory.server:'',console:true,now:iso()});}
  if(d.action==='stop'){BULK.stop=true;return ok();}
