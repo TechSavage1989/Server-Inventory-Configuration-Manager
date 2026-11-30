@@ -36,6 +36,8 @@ type vmMoveRequest struct {
 	Stage func(stage, detail string)
 	// EjectMedia: see vmReplicaOptions.EjectMedia.
 	EjectMedia bool
+	// LeavePhysicalRDM: see vmReplicaOptions.LeavePhysicalRDM.
+	LeavePhysicalRDM bool
 	// Space checks and watches free space for copy rounds (never for the
 	// cutover, whose source is already shut down); see vmReplicaOptions.
 	Space        *pgGuard
@@ -121,22 +123,23 @@ func vmMoveRound(parent context.Context, options vmConnectOptions, request vmMov
 	}
 	progressLog := newVMProgressLogger(log)
 	round, err := vmReplicateRound(ctx, vsphere.client, ref, vmReplicaOptions{
-		VDDK:         vddk,
-		VDDKFolder:   vddkFolder,
-		Datacenter:   request.Datacenter,
-		Folder:       request.CopyFolder,
-		EnableCBT:    true,
-		Quiesce:      request.Quiesce && !request.Cutover,
-		Verify:       request.Cutover,
-		RecordFolder: request.RecordFolder,
-		NewSink:      request.NewSink,
-		Throttle:     request.Throttle,
-		Stage:        request.Stage,
-		EjectMedia:   request.EjectMedia,
-		Space:        space,
-		SpaceOwner:   request.SpaceOwner,
-		TargetVolume: request.TargetVolume,
-		Log:          log,
+		LeavePhysicalRDM: request.LeavePhysicalRDM || vmLeavePhysicalRDMFrom(ctx),
+		VDDK:             vddk,
+		VDDKFolder:       vddkFolder,
+		Datacenter:       request.Datacenter,
+		Folder:           request.CopyFolder,
+		EnableCBT:        true,
+		Quiesce:          request.Quiesce && !request.Cutover,
+		Verify:           request.Cutover,
+		RecordFolder:     request.RecordFolder,
+		NewSink:          request.NewSink,
+		Throttle:         request.Throttle,
+		Stage:            request.Stage,
+		EjectMedia:       request.EjectMedia,
+		Space:            space,
+		SpaceOwner:       request.SpaceOwner,
+		TargetVolume:     request.TargetVolume,
+		Log:              log,
 		Progress: func(disk string, p vmCopyProgress) {
 			if request.Progress != nil {
 				request.Progress(disk, p)

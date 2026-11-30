@@ -3767,6 +3767,38 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
  }finally{await f.close();}});
+ await check('New migration: a VM with a physical-mode RDM can be ticked, and Review leaves the RDM out with a pass-through disk or sends the VM to the agent',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
+  const base={label:'Hard disk 1',controller:'SCSI 0',bus:0,unit:0,capacityBytes:107374182400,datastore:'DS-SSD-01',provisioning:'thin',mode:'persistent',rdm:''};
+  const lun={label:'Hard disk 2',controller:'SCSI 1',bus:1,unit:0,capacityBytes:536870912000,datastore:'DS-SSD-01',provisioning:'raw device mapping',mode:'persistent',rdm:'physical'};
+  const rdmBlock={severity:'blocker',code:'rdm-physical',message:'Physical-mode raw device mappings: Hard disk 2. Their data is on a SAN LUN, not in a virtual disk.',action:'In New migration, leave it out of the copy and pass the LUN through to the Hyper-V VM.'};
+  f.vm.inventory.vms.push(vmFixtureVM('FS20',{hv:'blocked',hvFindings:[rdmBlock],vm:{disks:[base,Object.assign({},lun)]}}));
+  f.vm.inventory.vms.push(vmFixtureVM('FS21',{hv:'blocked',hvFindings:[rdmBlock],vm:{disks:[base,Object.assign({},lun)]}}));
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:false,volumes:[{path:'D:\\',freeBytes:4398046511104,totalBytes:8796093022208,csv:false}]}});
+  await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
+  assert(!(await f.page.locator('[data-nw-pick="vm-fs20"]').isDisabled()),'a VM blocked only by a physical RDM can be ticked');
+  assert((await f.page.locator('#nwVmList').textContent()).includes('Physical-mode RDM: choose in Review how its LUN moves'));
+  await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-fs20"]').check();await f.page.locator('[data-nw-pick="vm-fs21"]').check();
+  await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');
+  await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
+  await f.page.waitForSelector('[data-nw-rdm-leave="vm-fs20"]');
+  let checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('FS20 has physical-mode raw device mappings: Hard disk 2')&&checks.includes('Its other disks are copied either way'),checks);
+  await f.page.locator('#nwConfirmTick').check();assert(await f.page.locator('#nwNext').isDisabled(),'Start waits for a choice');
+  // FS21 goes to the agent instead: it leaves this migration.
+  await f.page.locator('[data-nw-rdm-agent="vm-fs21"]').click();
+  await f.page.waitForFunction(()=>document.querySelector('.nw-checks').textContent.includes('FS21 was taken out of this migration to be replicated with the agent'),null,{timeout:15000});
+  assert(await f.page.locator('[data-nw-rdm-open]').isVisible());
+  // FS20 leaves its RDM out with host disk 5 passed through.
+  await f.page.locator('[data-nw-rdm-leave="vm-fs20"]').click();await f.page.waitForSelector('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]');
+  checks=await f.page.locator('.nw-checks').textContent();assert(checks.includes('Without a host disk number the data is not on the new VM'),checks);
+  await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').fill('5x');assert.equal(await f.page.locator('[data-nw-rdm-pt="vm-fs20|Hard disk 2"]').inputValue(),'5');
+  const apart=await apartControls(f.page);assert.deepEqual(apart,[],apart.join('; '));
+  await f.page.screenshot({path:out+'/new-migration-rdm-review-1440x1000.png'});
+  await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
+  for(let i=0;i<100&&!f.planCalls.find(c=>c.body.action==='create');i++){await new Promise(r=>setTimeout(r,50));}
+  const created=f.planCalls.find(c=>c.body.action==='create');assert(created,'the plan was created');
+  assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-fs20']);assert.deepEqual(created.body.rdms,{'vm-fs20':{mode:'leave',passThrough:{'Hard disk 2':5}}});
+ }finally{await f.close();}});
  await check('New migration: a VM with encrypted disks is flagged in What, blocks Start in Review and is decrypted there with a tick box and live progress',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
   const encDisk={label:'Hard disk 1',controller:'SCSI 0',bus:0,unit:0,capacityBytes:107374182400,datastore:'DS-SSD-01',provisioning:'thin',mode:'persistent',rdm:'',encrypted:true};

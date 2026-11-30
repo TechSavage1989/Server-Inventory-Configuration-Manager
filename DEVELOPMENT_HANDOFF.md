@@ -2,6 +2,8 @@
 
 Source work for the next release (AGENTS.md rule 106): fixed-size VHDX and VirtualBox VDI (dynamic and fixed) in the Disk converter, Fast/Normal/Best compression for agent jobs and Send, and Verify copy with a pass or fail report on migration plan VMs. Go tests (including qemu-img cross-checks) and the new workspace checks pass on Linux; the Windows mount of a fixed VHDX runs in CI. Also plans from a CSV list and saved defaults as template files (rule 107), and the `--cli` command line with JSON output and exit codes (rule 108). Not field-validated: VirtualBox-written VDI files beyond qemu-img's, a verify of a large copy over a real administrative share, and lists from real CMDB or RMM exports.
 
+Raw device mappings (AGENTS.md rule 109): virtual-mode RDMs are copied as VHDX through VDDK or the snapshot export (never the datastore read); physical-mode RDMs are refused with the ways out, or, per migration plan VM chosen in New migration's Review, left out of the copies with optional pass-through host disks checked (exists, offline, not boot or system, same size) before the Hyper-V VM is made, or the VM is sent to the agent. Tests: `vmrdm_test.go`, the workspace check "a VM with a physical-mode RDM". Not field-validated: real virtual RDM reads and pass-through of a real LUN.
+
 ## 3.4.5 published — 2026-11-30
 
 - [Release v3.4.5](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.5), published 12:21 UTC (7:21 AM ET) from `main` at `4d21368957398359f7b7cf6922cadc496dc10c20` (version PR #408). Batch #406 (#397 remembered places, #405 prep) reached `main` as merge commit `b1313cf`, and `release/next` was fast-forwarded to it.

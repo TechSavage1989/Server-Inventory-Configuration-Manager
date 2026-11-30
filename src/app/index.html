@@ -11332,7 +11332,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // through Migration plans; every other way hands off to its tool with the
   // selection carried over, and says so.
   var nwStepNames=['What','Where','How','When','Review','Status'];
-  var nw={step:0,reached:0,source:'',picks:{},methods:{},vddkFolder:'',vddkMsg:'',vddkBusy:false,filter:'',target:'',copyRoot:'',vmFolder:'',cluster:false,node:'',hvHost:'',hvUser:'',net:{},method:'',
+  var nw={step:0,reached:0,source:'',picks:{},methods:{},rdm:{},rdmAgent:[],vddkFolder:'',vddkMsg:'',vddkBusy:false,filter:'',target:'',copyRoot:'',vmFolder:'',cluster:false,node:'',hvHost:'',hvUser:'',net:{},method:'',
     opts:{syncMinutes:60,concurrency:2,quiesce:false,keepMac:true,keepIdentity:true,timeSyncOff:true,startVms:true,disconnectSource:true,markSource:true,ejectMedia:true,fixUp:true,testSwitch:'',bizMbps:'0',offMbps:'0',bizStart:8,bizEnd:18,waveConc:0},
     startMode:'now',startAt:'',waveMode:'',waves:{},cut:{},name:'',confirm:'',planId:'',busy:false,error:'',filled:'',statusFilter:'',statusKind:'',
     srv:{picks:{},folder:'',interval:15,rpo:'30',services:'',compress:true,shutdown:true,fullRead:false,live:false,limit:'0',biz:'0',bizStart:0,bizEnd:0,confirm:'',agents:[],hosts:'',user:'',watch:false,instError:'',action:'sync',cutAt:''}};
@@ -11412,7 +11412,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var cut=vmCutOverBy(vm);if(cut){return cut.replace(/\.$/,'');}
     if(vm.template){return 'A template: not moved';}
     if(r.status==='skip'){return 'A system VM: not moved';}
-    if(r.status==='blocked'&&nwDecryptable(vm)){return '';}
+    if(r.status==='blocked'&&(nwDecryptable(vm)||nwRdmOnly(vm))){return '';}
     if(r.status==='blocked'){var f=vmArr(r.findings).filter(function(x){return x.severity==='blocker';})[0];return 'Blocked: '+(f?f.message:'see its readiness in Discovery')+(vmDisksEncrypted(vm)?' Replicate servers can copy it with an agent.':'');}
     return '';
   }
@@ -11423,6 +11423,19 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var blockers=vmArr(nwHyperVReadiness(vm).findings).filter(function(x){return x.severity==='blocker';});
     return blockers.length>0&&blockers.every(function(x){return x.code==='encrypted';});
   }
+  // Physical-mode raw device mappings (rule 109): a VMware VM whose only
+  // blocker is them can be picked; Review asks how each moves: left out of
+  // the copy with the LUN passed through to the Hyper-V VM (mbVM.RDM and
+  // PassThrough), or replicated with the agent instead.
+  function nwPhysicalRdms(vm){return vm&&vm.source!=='hyperv'?vmArr(vm.disks).filter(function(d){return d.rdm==='physical';}):[];}
+  function nwRdmOnly(vm){
+    if(!vm||vm.template||!nwPhysicalRdms(vm).length){return false;}
+    var blockers=vmArr(nwHyperVReadiness(vm).findings).filter(function(x){return x.severity==='blocker';});
+    return blockers.length>0&&blockers.every(function(x){return x.code==='rdm-physical';});
+  }
+  function nwRdmChoice(vm){return nw.rdm[vm.id]||null;}
+  // The RDM choices sent with the plan (movebatch_windows.go rdms).
+  function nwRdmBody(){var out={};nwPickedVMs().forEach(function(vm){var c=nwRdmChoice(vm);if(!c||c.mode!=='leave'||!nwPhysicalRdms(vm).length){return;}var pt={};Object.keys(c.pt||{}).forEach(function(l){var n=parseInt(c.pt[l],10);if(!isNaN(n)&&String(c.pt[l]).trim()!==''){pt[l]=n;}});out[vm.id]={mode:'leave',passThrough:pt};});return out;}
   // A short encryption note for a VM row, or ''.
   function nwEncryptionNote(vm){
     if(!vm||!vm.encrypted||vm.source==='hyperv'){return '';}
@@ -11486,7 +11499,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function nwFullPath(p){return /^[A-Za-z]:\\/.test(p)||(!nwRemote()&&/^\\\\/.test(p));}
   // Checks that block or warn before Start. s: ok, warn or block.
   function nwChecks(){
-    var v=vmwareState()||{},list=[],add=function(s,t,fix){list.push({s:s,t:t,fix:fix||''});};
+    var v=vmwareState()||{},list=[],add=function(s,t,fix,vm){list.push({s:s,t:t,fix:fix||'',vm:vm||null});};
     var picked=nwPickedVMs(),used=nwInPlans();
     if(nwRemote()){var hvr=nwHvr();
       if(!hvr){add('block','Connect to the Hyper-V host or cluster (in Where).','where');}
@@ -11520,6 +11533,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       else if(!nwVddk){add('block','Checking whether VDDK is set up, which '+names(vtLive)+' need'+(vtLive.length===1?'s':'')+' to be copied while running\u2026');}
       else{add('block',names(vtLive)+' '+(vtLive.length===1?'runs':'run')+' with a virtual TPM, so '+(vtLive.length===1?'its':'their')+' own files are encrypted. vSphere will not export an encrypted VM and the ESXi host locks a running disk, so '+(vtLive.length===1?'it':'they')+' cannot be copied while running without VDDK. Choose one: set up VDDK below to copy '+(vtLive.length===1?'it':'them')+' live like the others, or copy '+(vtLive.length===1?'it':'them')+' at the cutover while shut down. The other VMs are not affected.','vtpm');}}
     if(vtOff.length){var gb=0;vtOff.forEach(function(vm){gb+=vm.usedBytes||0;});add('ok',names(vtOff)+': copied at '+(vtOff.length===1?'its':'their')+' cutover, while shut down (about '+formatBytesShort(gb)+' in all). Each one is off for as long as its whole copy takes, and has no test cutover before then. Schedule '+(vtOff.length===1?'its':'their')+' wave in a maintenance window.','vtpmoff');}
+    picked.filter(function(vm){return nwPhysicalRdms(vm).length;}).forEach(function(vm){
+      var rd=nwPhysicalRdms(vm),c=nwRdmChoice(vm),labels=rd.map(function(d){return d.label+' ('+formatBytesShort(d.capacityBytes||0)+')';}).join(', ');
+      if(!c||c.mode!=='leave'){add('block',vm.name+' has physical-mode raw device mappings: '+labels+'. vSphere cannot snapshot or export their LUNs, so choose how they move. Its other disks are copied either way.','rdm',vm);return;}
+      var given=rd.filter(function(d){return c.pt&&String(c.pt[d.label]||'').trim()!=='';});
+      add(given.length===rd.length?'ok':'warn',vm.name+': '+labels+' '+(rd.length===1?'is':'are')+' left out of the copy. '+(given.length?'At cutover the Hyper-V VM gets '+given.map(function(d){return 'host disk '+c.pt[d.label]+' for '+d.label;}).join(', ')+'; each must be the same LUN, offline on the host and not its boot disk, or the cutover stops before the VM is made. ':'')+(given.length<rd.length?'Without a host disk number the data is not on the new VM: present the LUN to the host and attach it after the cutover, or to Windows inside the VM over iSCSI.':''),'rdmleave',vm);});
+    if(nw.rdmAgent.length){add('ok',nw.rdmAgent.join(', ')+' '+(nw.rdmAgent.length===1?'was':'were')+' taken out of this migration to be replicated with the agent, which copies the LUN\'s data into a virtual disk from inside Windows.','rdmagent');}
     var off=picked.filter(function(vm){return vm.powerState!=='poweredOn';}).length;if(off){add('ok',vmPlural(off,'VM')+' '+(off===1?'is':'are')+' turned off: '+(off===1?'it is':'they are')+' copied as they are.');}
     return list;
   }
@@ -11739,7 +11758,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var nm=el('td','nw-vm-name');nm.appendChild(el('strong','',vm.name));tr.appendChild(nm);
       tr.appendChild(el('td','',vm.host||''));tr.appendChild(el('td','',vmPower(vm)));tr.appendChild(el('td','nw-num',vm.usedBytes?formatBytesShort(vm.usedBytes):''));
       var rd=el('td');rd.appendChild(vmChip(nwHyperVReadiness(vm).status));tr.appendChild(rd);
-      var note=el('td','nw-vm-note');if(r.why){note.appendChild(el('span','vm-note',r.why));}else{var enc=nwEncryptionNote(vm);if(enc){note.appendChild(el('span','nw-enc'+(nwDecryptable(vm)?' need':''),enc));}else{var rr=nwHyperVReadiness(vm),warn=rr.status==='review'?vmArr(rr.findings).filter(function(x){return x.severity==='warning';})[0]:null;if(warn){note.appendChild(el('span','vm-note',warn.message));}}}tr.appendChild(note);
+      var note=el('td','nw-vm-note');if(r.why){note.appendChild(el('span','vm-note',r.why));}else if(nwPhysicalRdms(vm).length){note.appendChild(el('span','nw-enc'+(nwRdmOnly(vm)?' need':''),'Physical-mode RDM: choose in Review how its LUN moves'));}else{var enc=nwEncryptionNote(vm);if(enc){note.appendChild(el('span','nw-enc'+(nwDecryptable(vm)?' need':''),enc));}else{var rr=nwHyperVReadiness(vm),warn=rr.status==='review'?vmArr(rr.findings).filter(function(x){return x.severity==='warning';})[0]:null;if(warn){note.appendChild(el('span','vm-note',warn.message));}}}tr.appendChild(note);
       body.appendChild(tr);});
     table.appendChild(body);return table;
   }
@@ -12057,6 +12076,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         if(nw.vddkMsg||(nwVddk&&nwVddk.folder&&!nwVddk.ready)){vb.appendChild(el('div','helper'+(nwVddk&&nwVddk.ready?'':' error'),nw.vddkMsg||nwVddk.message||''));}
         var cnt=nwPickedVMs().filter(function(vm){return nwNeedsOffline(vm)&&nw.methods[vm.id]!=='offline';}).length,ob=el('button','secondary-button','Copy '+(cnt===1?'it':'these '+cnt)+' at cutover, while shut down');ob.type='button';ob.id='nwVtpmOffline';vb.appendChild(ob);
         vb.appendChild(el('span','vm-note',' Or take '+(cnt===1?'it':'them')+' out in What.'));li.appendChild(vb);}
+      if(c.fix==='rdm'&&c.vm){var rb=el('div','nw-fix nw-rdm');
+        var lv=el('button','secondary-button','Leave them out and pass the LUN through');lv.type='button';lv.setAttribute('data-nw-rdm-leave',c.vm.id);rb.appendChild(lv);
+        var ag=el('button','secondary-button','Replicate it with the agent instead');ag.type='button';ag.setAttribute('data-nw-rdm-agent',c.vm.id);rb.appendChild(ag);li.appendChild(rb);}
+      if(c.fix==='rdmleave'&&c.vm){var pb=el('div','nw-fix nw-rdm'),ch=nwRdmChoice(c.vm)||{pt:{}};
+        nwPhysicalRdms(c.vm).forEach(function(d){var pi=nwInput('nwRdm-'+c.vm.id+'-'+d.label.replace(/[^A-Za-z0-9]/g,''),(ch.pt||{})[d.label]||'','');pi.inputMode='numeric';pi.className='nw-rdm-disk';pi.setAttribute('data-nw-rdm-pt',c.vm.id+'|'+d.label);pi.setAttribute('aria-label','Host disk number for '+d.label);
+          pb.appendChild(nwField('Host disk number for '+d.label+' (optional)',pi,'The number Disk Management shows for the LUN on '+(nwRemote()?(nw.node||'the Hyper-V node'):'this host')+'.'));});
+        var un=el('button','link-button','Choose again');un.type='button';un.setAttribute('data-nw-rdm-undo',c.vm.id);pb.appendChild(un);li.appendChild(pb);}
+      if(c.fix==='rdmagent'){var ob2=el('button','secondary-button','Open Replicate servers');ob2.type='button';ob2.setAttribute('data-nw-rdm-open','');li.appendChild(ob2);}
       if(c.fix==='vtpmoff'){var lb=el('button','link-button','Copy them while they run instead');lb.type='button';lb.id='nwVtpmLive';li.appendChild(lb);}
       if(c.fix==='reread'){var rr=el('button','secondary-button','Read vCenter again');rr.type='button';rr.setAttribute('data-nw-step','0');li.appendChild(rr);}
       if(c.fix==='where'){var gw=el('button','secondary-button',/switch/i.test(c.t)?'Choose the switch in Where':'Connect in Where');gw.type='button';gw.setAttribute('data-nw-step','1');li.appendChild(gw);}
@@ -12153,7 +12180,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var name=trimText(nw.name),confirm=cfmSend(nw.confirm,nw.name);
     var create=function(){
       var methods={};nwOfflineVMs().forEach(function(vm){methods[vm.id]='offline';});
-      request('POST','/api/plans',{action:'create',name:name,settings:settings,vmIds:ids,methods:methods},function(err,data){
+      request('POST','/api/plans',{action:'create',name:name,settings:settings,vmIds:ids,methods:methods,rdms:nwRdmBody()},function(err,data){
         if(err){fail(err);return;}
         nw.planId=data.id||'';nwStorePlan(nw.planId);nw.statusKind='plan';
         var timed=nwWaveList().filter(function(w){var c=nw.cut[w];return c&&c.mode==='at';}),errors=[];
@@ -12498,7 +12525,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     nw.busy=true;nwSyncCut();var m=byId('nwStatusMsg');
     request('POST','/api/plans',body,function(err){nw.busy=false;if(m){m.setAttribute('data-sticky','1');m.textContent=err||'';m.className='migrate-inline-status'+(err?' error':'');setTimeout(function(){if(m){m.removeAttribute('data-sticky');}},6000);}if(done){done(err);}nwStatusSig='';nwLoadPlans(false);});
   }
-  function nwReset(){var keep={reached:0};nw.step=0;nw.reached=0;nw.picks={};nw.filter='';nw.target='';nw.method='';nw.net={};nw.waves={};nw.cut={};nw.waveMode='';nw.name='';nw.confirm='';nw.planId='';nw.error='';nw.filled='';nw.startMode='now';nw.startAt='';nwRowsChosen={};nw.statusFilter='';nw.statusKind='';nw.srv.picks={};nw.srv.confirm='';nw.srv.folder='';nwSrvChosen={};return keep;}
+  function nwReset(){var keep={reached:0};nw.step=0;nw.reached=0;nw.picks={};nw.filter='';nw.target='';nw.method='';nw.net={};nw.waves={};nw.cut={};nw.waveMode='';nw.name='';nw.confirm='';nw.planId='';nw.error='';nw.filled='';nw.startMode='now';nw.startAt='';nwRowsChosen={};nw.statusFilter='';nw.statusKind='';nw.srv.picks={};nw.srv.confirm='';nw.srv.folder='';nwSrvChosen={};nw.rdm={};nw.rdmAgent=[];return keep;}
   function nwGo(step){nw.error='';nw.step=step;if(step>nw.reached){nw.reached=step;}renderNw();var top=byId('nwStepper');if(top&&top.scrollIntoView&&top.getBoundingClientRect().top<0){top.scrollIntoView({block:'start'});}}
   byId('nwNext').addEventListener('click',function(){
     if(nw.step===5){nwReset();nwGo(0);return;}
@@ -12544,6 +12571,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.id==='nwDecrypt'){nwDecrypt();return;}
     if(t.id==='nwVddkSave'){nwVddkSave();return;}
     if(t.id==='nwVtpmOffline'){nwPickedVMs().forEach(function(vm){if(nwNeedsOffline(vm)){nw.methods[vm.id]='offline';}});renderNw();return;}
+    if(t.hasAttribute('data-nw-rdm-leave')){var lid=t.getAttribute('data-nw-rdm-leave');nw.rdm[lid]={mode:'leave',pt:(nw.rdm[lid]&&nw.rdm[lid].pt)||{}};renderNw();return;}
+    if(t.hasAttribute('data-nw-rdm-undo')){delete nw.rdm[t.getAttribute('data-nw-rdm-undo')];renderNw();return;}
+    if(t.hasAttribute('data-nw-rdm-agent')){var aid=t.getAttribute('data-nw-rdm-agent'),avm=vmFind(aid);delete nw.picks[aid];delete nw.rdm[aid];if(avm&&nw.rdmAgent.indexOf(avm.name)<0){nw.rdmAgent.push(avm.name);}renderNw();return;}
+    if(t.hasAttribute('data-nw-rdm-open')){showTool('replicate');return;}
     if(t.id==='nwVtpmLive'){nwPickedVMs().forEach(function(vm){delete nw.methods[vm.id];});renderNw();return;}
     if(t.hasAttribute('data-mp-offline')||t.hasAttribute('data-mp-live')){var mpl=nwPlan();if(mpl){mpMethodSwitch(mpl,t,function(body,done){nwPlanAction(body,done);});}return;}
     if(t.hasAttribute('data-mp-vddk')){openVddkSettings();return;}
@@ -12583,6 +12614,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(t.id==='nwCopyRoot'){nw.copyRoot=trimText(t.value);renderNwNav();return;}
     if(t.id==='nwVMFolder'){nw.vmFolder=trimText(t.value);renderNwNav();return;}
     if(t.id==='nwVddkFolder'){nw.vddkFolder=t.value;return;}
+    if(t.hasAttribute('data-nw-rdm-pt')){var pk=t.getAttribute('data-nw-rdm-pt'),bar=pk.indexOf('|'),pid=pk.slice(0,bar),plabel=pk.slice(bar+1),pclean=t.value.replace(/[^0-9]/g,'').slice(0,4);if(pclean!==t.value){t.value=pclean;}var pc=nw.rdm[pid];if(pc){pc.pt=pc.pt||{};pc.pt[plabel]=pclean;}return;}
     if(t.hasAttribute('data-nw-vlan')){var name=t.getAttribute('data-nw-vlan'),cur=nw.net[name],clean=t.value.replace(/[^0-9]/g,'');if(clean!==t.value){t.value=clean;}if(cur){cur.vlan=clean;}return;}
     if(t.id==='nwName'){nw.name=t.value;var nc=byId('nwConfirm');if(nc){cfmOk(nc,nw.name);if(cfmStyle()==='tick'){nw.confirm=nc.value;}}renderNwNav();return;}
     if(t.id==='nwConfirm'){nw.confirm=t.value;renderNwNav();return;}
@@ -12930,6 +12962,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     else{td.appendChild(el('span','mp-chip '+({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||''),label));}
     if(!v.live&&(v.held||v.waiting)){var hd=el('div','mp-held',v.held||v.waiting);td.appendChild(hd);if(v.held){var po=el('button','link-button','Production protection settings');po.type='button';po.setAttribute('data-pg-open','1');hd.appendChild(document.createTextNode(' '));hd.appendChild(po);}}
     if(v.method==='offline'&&v.state!=='done'){var on=el('div','vm-note','Copied at its cutover, while shut down: vSphere cannot read it while it runs, so it is off for its whole copy. ');if(v.state!=='cutting'){var lv=el('button','link-button','Copy it while it runs instead');lv.type='button';lv.setAttribute('data-mp-live',v.id);lv.title='Needs VDDK for a VM with a virtual TPM';on.appendChild(lv);}td.appendChild(on);}
+    if(v.rdm==='leave'&&v.state!=='done'){var ptl=Object.keys(v.passThrough||{}).sort();td.appendChild(el('div','vm-note','Physical-mode RDMs are left out of the copy'+(ptl.length?'; at cutover the new VM gets '+ptl.map(function(l){return 'host disk '+v.passThrough[l]+' for '+l;}).join(', ')+'.':'; no host disk is passed through, so attach their LUNs after the cutover.')));}
     if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}
     if(v.error){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;

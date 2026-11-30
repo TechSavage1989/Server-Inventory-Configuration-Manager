@@ -60,9 +60,9 @@ func TestHyperVPlanMapsFirmwareDisksAdaptersAndVLANs(t *testing.T) {
 	}
 
 	for name, options := range map[string]vmHyperVOptions{
-		"no copied disks": {Folder: `D:\VMs`},
-		"2 disks but 1":   {Folder: `D:\VMs`, Disks: []string{`D:\a.vhdx`}},
-		"not a VHDX":      {Folder: `D:\VMs`, Disks: []string{`D:\a.vmdk`, `D:\b.vhdx`}},
+		"no copied disks":       {Folder: `D:\VMs`},
+		"2 disks to copy but 1": {Folder: `D:\VMs`, Disks: []string{`D:\a.vhdx`}},
+		"not a VHDX":            {Folder: `D:\VMs`, Disks: []string{`D:\a.vmdk`, `D:\b.vhdx`}},
 	} {
 		if _, err := vmHyperVPlanFor(vmMachine{Name: "x", Disks: []vmDisk{{}, {}}}, nil, options); err == nil || !strings.Contains(err.Error(), name) {
 			t.Fatalf("%s: %v", name, err)

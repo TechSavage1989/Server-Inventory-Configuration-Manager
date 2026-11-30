@@ -56,7 +56,7 @@ on('/api/plans',function(q){var d=q.data;
   var taken=rows.filter(function(r){return r.ok;}).length;return ok({list:{rows:rows,taken:taken,skipped:rows.length-taken,columns:['name','wave','method']}});}
  if(d.action==='create'){if(!d.vmIds||!d.vmIds.length){return bad('Choose at least one VM.');}var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
   var bad1=d.vmIds.filter(function(id){var m=invVM(id);return m.encrypted&&(m.disks||[]).some(function(x){return x.encrypted;});});
-  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:(d.waves&&id in d.waves)?d.waves[id]:(waves[id]||0),method:(d.methods||{})[id]||''});})};
+  var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:(d.waves&&id in d.waves)?d.waves[id]:(waves[id]||0),method:(d.methods||{})[id]||'',rdm:((d.rdms||{})[id]||{}).mode||'',passThrough:((d.rdms||{})[id]||{}).passThrough||null});})};
   if(!p.settings.startAt||p.settings.startAt===X.ZERO){p.settings.startAt=iso();}
   PLANS.push(p);vlog('[INFO] Created the migration plan '+p.name+' with '+p.vms.length+' VM(s).');return ok({id:p.id});}
  var p=planById(d.id);if(!p){return bad('That plan no longer exists.');}
