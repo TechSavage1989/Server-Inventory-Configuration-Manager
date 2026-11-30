@@ -386,6 +386,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .dc-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:calc(8*var(--sp));margin:calc(6*var(--sp)) 0}.dc-phase{border:1px solid #d9e1ec;border-radius:8px;padding:calc(8*var(--sp))}.dc-phase.current{border-color:#7aa7e8}.dc-steps{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin-top:calc(4*var(--sp))}.dc-step{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline}.dc-step>.mp-err,.dc-step>.vm-note{flex-basis:100%}.dc-roles{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(14*var(--sp))}.dc-why-tick{margin:0 0 calc(4*var(--sp)) 23px}.dc-schedule input[type=datetime-local]{min-width:14em}.dc-rb-pass{min-width:16em}.dc-checks summary{cursor:pointer;font-weight:650}.dc-checks{margin:calc(6*var(--sp)) 0}.dc-guide{margin-top:calc(6*var(--sp))}
 .sq-cut input[type=text]{width:6em}.sq-alias-row{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center;margin-top:calc(8*var(--sp))}.sq-plan .link-button{align-self:flex-start;margin-top:calc(8*var(--sp))}
 .rb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp))}.rb-headrow{display:flex;align-items:flex-end;justify-content:space-between;gap:calc(12*var(--sp));flex-wrap:wrap}.rb-headrow .rb-heading{margin:0}.rb-sort{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(13*var(--fz)));color:#334156}.rb-heading{margin:calc(8*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#23334b}
+.al-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.al-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.al-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(4*var(--sp))}.al-item.off{background:#f8fafc}.al-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(12*var(--sp))}.al-head strong{font-size:max(10.5px,calc(13*var(--fz)));color:#1b2942}.al-head .vm-check{margin-top:0}.al-head .secondary-button{margin-left:auto}.al-ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:calc(2*var(--sp)) calc(12*var(--sp))}.al-ticks .vm-check{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.al-sub{margin-top:calc(6*var(--sp));font-weight:700;font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.al-why{display:block;min-height:1.4em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c;overflow-wrap:anywhere}.al-why.error{color:#a33b3b;font-weight:600}.al-why.good{color:#1f6a3a;font-weight:600}.al-actions{align-items:center;margin-top:calc(8*var(--sp))}.al-days{display:flex;flex-wrap:wrap;gap:calc(2*var(--sp)) calc(10*var(--sp))}.al-days .vm-check{margin-top:calc(3*var(--sp))}.al-redirect{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.al-table td{vertical-align:top}.al-table .mp-err{display:block}
 .bk-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.bk-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.bk-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(6*var(--sp))}.bk-item.fail{border-color:#f1b3ad}.bk-item.warn{border-color:#f0cf8a}.bk-check-head{display:flex;align-items:center;gap:calc(8*var(--sp))}.bk-facts{display:grid;grid-template-columns:max-content 1fr;gap:calc(2*var(--sp)) calc(12*var(--sp));margin:0;font-size:max(10.5px,calc(12.5*var(--fz)))}.bk-facts dt{color:#52647c}.bk-facts dd{margin:0;overflow-wrap:anywhere}.bk-fields{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.bk-first{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.bk-path{grid-column:1/-1}
 .rb-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.rb-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}.rb-item.done{background:#f6fbf8}.rb-item.failed,.rb-item.partial{border-color:#f0cf8a}
 .rb-item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(6*var(--sp)) calc(10*var(--sp))}.rb-item-head strong{font-size:max(10.5px,calc(14*var(--fz)))}
@@ -1282,7 +1283,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     </section>
 
     <section class="tab-panel" id="tabMigration" role="tabpanel" aria-labelledby="tabButtonMigration">
-      <div class="tool-layout"><nav class="tool-nav" id="migrationNav" aria-label="Migration and replication tools"><div class="tool-group"><div class="tool-group-title">Start here</div><button class="tool-item tool-guide tool-wizard" type="button" data-tool="wizard" aria-pressed="false"><span class="tool-name">New migration</span><span class="tool-desc">Pick what you are moving, where it goes and when, on one set of screens. Start it and watch it here, or follow the steps for any other way.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="servers" aria-pressed="false"><span class="tool-name">All jobs and servers<span class="tab-badge tool-badge hidden" id="serversBadge"></span></span><span class="tool-desc">Every server, VM and job being moved, replicated, converted or restored, with live status. Act on many at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer, or the Hyper-V host for plans and tests</span></button><button class="tool-item" type="button" data-tool="rollback" aria-pressed="false"><span class="tool-name">Roll back<span class="tab-badge tool-badge hidden" id="rollbackBadge"></span></span><span class="tool-desc">The migrated server does not work? Turn the new VM off and start the original again, or follow the steps for any other way of moving.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer that cut it over</span></button></div><div class="tool-section-title" id="toolsAdvancedTitle">Tools (advanced): each part on its own</div><div class="tool-group"><div class="tool-group-title">Plan</div><button class="tool-item" type="button" data-tool="plan" aria-pressed="false"><span class="tool-name">Plan and runbook</span><span class="tool-desc">Waves, network map and the runbook (HTML and Word).</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="hvbuild" aria-pressed="false"><span class="tool-name">Build Hyper-V hosts<span class="tab-badge tool-badge hidden" id="hvbuildBadge"></span></span><span class="tool-desc">Set up Hyper-V, switches, storage and a failover cluster from the VMware data.</span><span class="tool-runs"><b>Runs on</b> your admin computer, changing the new Hyper-V nodes</span></button></div><div class="tool-group"><div class="tool-group-title">Move servers</div><button class="tool-item" type="button" data-tool="movevms" aria-pressed="false"><span class="tool-name">Move VMs<span class="tab-badge tool-badge" id="movevmsBadge">Ready</span></span><span class="tool-desc">VMware or Hyper-V VMs, nothing installed in them. Copy, then cut over.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or your admin computer</span></button><button class="tool-item" type="button" data-tool="plans" aria-pressed="false"><span class="tool-name">Migration plans<span class="tab-badge tool-badge hidden" id="plansBadge"></span></span><span class="tool-desc">Many VMs at once: scheduled seeding, automatic syncs, test and scheduled cutover.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="replicate" aria-pressed="false"><span class="tool-name">Replicate servers<span class="tab-badge tool-badge" id="replicationTabBadge">Ready</span></span><span class="tool-desc">Any Windows or Linux server, physical or virtual, kept in sync by an agent until cutover.</span><span class="tool-runs"><b>Runs on</b> your admin computer; agent on each source server</span></button><button class="tool-item" type="button" data-tool="diskcopy" aria-pressed="false"><span class="tool-name">Receive and send disks<span class="tab-badge tool-badge" id="diskcopyBadge">Ready</span></span><span class="tool-desc">The receiver every copy goes to, and Send by hand without the agent.</span><span class="tool-runs"><b>Runs on</b> the receiving computer; Send inside the source</span></button><button class="tool-item" type="button" data-tool="failover" aria-pressed="false"><span class="tool-name">Start VMs from copies</span><span class="tool-desc">Test failover or the production VM on Hyper-V.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host receiving the copies</span></button><button class="tool-item" type="button" data-tool="shares" aria-pressed="false"><span class="tool-name">Move file shares<span class="tab-badge tool-badge" id="migrateTabBadge">Ready</span></span><span class="tool-desc">Shares, files and permissions from an old file server.</span><span class="tool-runs"><b>Runs on</b> the new file server, or any admin computer</span></button><button class="tool-item" type="button" data-tool="sqlmove" aria-pressed="false"><span class="tool-name">Move SQL databases<span class="tab-badge tool-badge hidden" id="sqlBadge"></span></span><span class="tool-desc">Databases, logins and jobs to a new SQL Server: backup and restore, log shipping or a distributed availability group.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the SQL Servers</span></button><button class="tool-item" type="button" data-tool="dcmove" aria-pressed="false"><span class="tool-name">Move a domain controller<span class="tab-badge tool-badge hidden" id="dcBadge"></span></span><span class="tool-desc">Build a new DC like the old one, promote it, move the FSMO roles and demote the old DC, with checks before every change.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the DCs</span></button></div><div class="tool-group"><div class="tool-group-title">Disks</div><button class="tool-item" type="button" data-tool="convert" aria-pressed="false"><span class="tool-name">Convert disk images<span class="tab-badge tool-badge" id="convertTabBadge">Ready</span></span><span class="tool-desc">VMDK, VHD(X), qcow2, raw: convert, fix up drivers, send to a host, P2V.</span><span class="tool-runs"><b>Runs on</b> any Windows computer that reaches the files</span></button></div><div class="tool-group"><div class="tool-group-title">Inside the machine</div><button class="tool-item" type="button" data-tool="guest" aria-pressed="false"><span class="tool-name">Prepare and fix up</span><span class="tool-desc">Record settings before the move; fix the machine up after it, from outside.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer; nothing in the machine</span></button><button class="tool-item" type="button" data-tool="compare" aria-pressed="false"><span class="tool-name">Compare before and after</span><span class="tool-desc">What changed between two inventories.</span><span class="tool-runs"><b>Runs on</b> any computer</span></button></div><div class="tool-group"><div class="tool-group-title">After the move</div><button class="tool-item" type="button" data-tool="backups" aria-pressed="false"><span class="tool-name">Backups and identity<span class="tab-badge tool-badge hidden" id="backupsBadge"></span></span><span class="tool-desc">Is each migrated VM still backed up, and why does it show twice in Acronis or the RMM?</span><span class="tool-runs"><b>Runs on</b> your admin computer; reads Acronis and an RMM export</span></button></div></nav>
+      <div class="tool-layout"><nav class="tool-nav" id="migrationNav" aria-label="Migration and replication tools"><div class="tool-group"><div class="tool-group-title">Start here</div><button class="tool-item tool-guide tool-wizard" type="button" data-tool="wizard" aria-pressed="false"><span class="tool-name">New migration</span><span class="tool-desc">Pick what you are moving, where it goes and when, on one set of screens. Start it and watch it here, or follow the steps for any other way.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="servers" aria-pressed="false"><span class="tool-name">All jobs and servers<span class="tab-badge tool-badge hidden" id="serversBadge"></span></span><span class="tool-desc">Every server, VM and job being moved, replicated, converted or restored, with live status. Act on many at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer, or the Hyper-V host for plans and tests</span></button><button class="tool-item" type="button" data-tool="alerts" aria-pressed="false"><span class="tool-name">Alerts<span class="tab-badge tool-badge hidden" id="alertsBadge"></span></span><span class="tool-desc">E-mail, Teams, Slack or a webhook when a job fails, a copy falls behind, a cutover ends or an agent stops answering.</span><span class="tool-runs"><b>Runs on</b> the computer that runs the jobs and plans, while this application is open</span></button><button class="tool-item" type="button" data-tool="rollback" aria-pressed="false"><span class="tool-name">Roll back<span class="tab-badge tool-badge hidden" id="rollbackBadge"></span></span><span class="tool-desc">The migrated server does not work? Turn the new VM off and start the original again, or follow the steps for any other way of moving.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer that cut it over</span></button></div><div class="tool-section-title" id="toolsAdvancedTitle">Tools (advanced): each part on its own</div><div class="tool-group"><div class="tool-group-title">Plan</div><button class="tool-item" type="button" data-tool="plan" aria-pressed="false"><span class="tool-name">Plan and runbook</span><span class="tool-desc">Waves, network map and the runbook (HTML and Word).</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="hvbuild" aria-pressed="false"><span class="tool-name">Build Hyper-V hosts<span class="tab-badge tool-badge hidden" id="hvbuildBadge"></span></span><span class="tool-desc">Set up Hyper-V, switches, storage and a failover cluster from the VMware data.</span><span class="tool-runs"><b>Runs on</b> your admin computer, changing the new Hyper-V nodes</span></button></div><div class="tool-group"><div class="tool-group-title">Move servers</div><button class="tool-item" type="button" data-tool="movevms" aria-pressed="false"><span class="tool-name">Move VMs<span class="tab-badge tool-badge" id="movevmsBadge">Ready</span></span><span class="tool-desc">VMware or Hyper-V VMs, nothing installed in them. Copy, then cut over.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or your admin computer</span></button><button class="tool-item" type="button" data-tool="plans" aria-pressed="false"><span class="tool-name">Migration plans<span class="tab-badge tool-badge hidden" id="plansBadge"></span></span><span class="tool-desc">Many VMs at once: scheduled seeding, automatic syncs, test and scheduled cutover.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host that will run the VMs</span></button><button class="tool-item" type="button" data-tool="replicate" aria-pressed="false"><span class="tool-name">Replicate servers<span class="tab-badge tool-badge" id="replicationTabBadge">Ready</span></span><span class="tool-desc">Any Windows or Linux server, physical or virtual, kept in sync by an agent until cutover.</span><span class="tool-runs"><b>Runs on</b> your admin computer; agent on each source server</span></button><button class="tool-item" type="button" data-tool="diskcopy" aria-pressed="false"><span class="tool-name">Receive and send disks<span class="tab-badge tool-badge" id="diskcopyBadge">Ready</span></span><span class="tool-desc">The receiver every copy goes to, and Send by hand without the agent.</span><span class="tool-runs"><b>Runs on</b> the receiving computer; Send inside the source</span></button><button class="tool-item" type="button" data-tool="failover" aria-pressed="false"><span class="tool-name">Start VMs from copies</span><span class="tool-desc">Test failover or the production VM on Hyper-V.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host receiving the copies</span></button><button class="tool-item" type="button" data-tool="shares" aria-pressed="false"><span class="tool-name">Move file shares<span class="tab-badge tool-badge" id="migrateTabBadge">Ready</span></span><span class="tool-desc">Shares, files and permissions from an old file server.</span><span class="tool-runs"><b>Runs on</b> the new file server, or any admin computer</span></button><button class="tool-item" type="button" data-tool="sqlmove" aria-pressed="false"><span class="tool-name">Move SQL databases<span class="tab-badge tool-badge hidden" id="sqlBadge"></span></span><span class="tool-desc">Databases, logins and jobs to a new SQL Server: backup and restore, log shipping or a distributed availability group.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the SQL Servers</span></button><button class="tool-item" type="button" data-tool="dcmove" aria-pressed="false"><span class="tool-name">Move a domain controller<span class="tab-badge tool-badge hidden" id="dcBadge"></span></span><span class="tool-desc">Build a new DC like the old one, promote it, move the FSMO roles and demote the old DC, with checks before every change.</span><span class="tool-runs"><b>Runs on</b> your admin computer; nothing installed on the DCs</span></button></div><div class="tool-group"><div class="tool-group-title">Disks</div><button class="tool-item" type="button" data-tool="convert" aria-pressed="false"><span class="tool-name">Convert disk images<span class="tab-badge tool-badge" id="convertTabBadge">Ready</span></span><span class="tool-desc">VMDK, VHD(X), qcow2, raw: convert, fix up drivers, send to a host, P2V.</span><span class="tool-runs"><b>Runs on</b> any Windows computer that reaches the files</span></button></div><div class="tool-group"><div class="tool-group-title">Inside the machine</div><button class="tool-item" type="button" data-tool="guest" aria-pressed="false"><span class="tool-name">Prepare and fix up</span><span class="tool-desc">Record settings before the move; fix the machine up after it, from outside.</span><span class="tool-runs"><b>Runs on</b> the Hyper-V host or admin computer; nothing in the machine</span></button><button class="tool-item" type="button" data-tool="compare" aria-pressed="false"><span class="tool-name">Compare before and after</span><span class="tool-desc">What changed between two inventories.</span><span class="tool-runs"><b>Runs on</b> any computer</span></button></div><div class="tool-group"><div class="tool-group-title">After the move</div><button class="tool-item" type="button" data-tool="backups" aria-pressed="false"><span class="tool-name">Backups and identity<span class="tab-badge tool-badge hidden" id="backupsBadge"></span></span><span class="tool-desc">Is each migrated VM still backed up, and why does it show twice in Acronis or the RMM?</span><span class="tool-runs"><b>Runs on</b> your admin computer; reads Acronis and an RMM export</span></button></div></nav>
       <div class="tool-host" id="migrationHost"><div class="tool-current" id="migrationCurrent"></div>
     <div class="pg-banner hidden" id="pgBanner" role="status" aria-live="polite"><span id="pgBannerText"></span><button class="secondary-button" id="pgBannerOpen" type="button">Production protection settings</button></div>
     <section class="tool-pane" id="tabWizard" aria-labelledby="nwTitle">
@@ -1912,6 +1913,32 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <h3 class="rb-heading">Every way of moving</h3>
           <div class="rb-guide-pick"><label for="rbMethod">How was it moved?</label><select id="rbMethod"></select></div>
           <div class="rb-guide" id="rbGuide"></div>
+        </div>
+      </div></div>
+    </section>
+    <section class="tool-pane" id="tabAlerts" aria-label="Alerts">
+      <div class="restore-wrap"><div class="card">
+        <div class="card-header"><div><div class="card-title">Alerts</div><div class="card-subtitle">Send an e-mail or a message to Teams, Slack or your own webhook when something needs you: a failed job or copy, a copy older than its RPO, a cutover done or failed, a test ready, a failed check after a build, or an agent that stopped answering. Alerts are sent while this application is open on this computer. Passwords, sign-ins and webhook addresses are kept encrypted for your Windows account on this computer.</div></div></div>
+        <div class="card-body al-body">
+          <div class="restore-alert danger hidden" id="alError" role="alert"></div>
+          <section class="migrate-card" aria-labelledby="alMainTitle">
+            <h4 id="alMainTitle">Sending</h4>
+            <label class="vm-check"><input type="checkbox" id="alEnabled"> Send alerts</label>
+            <div class="hb-grid field-row">
+              <label class="vm-field hb-field"><span>Send the same alert again after (minutes)</span><input id="alRepeat" type="number" min="1" max="1440" step="1"></label>
+              <label class="vm-field hb-field"><span>An agent counts as offline after (minutes)</span><input id="alOffline" type="number" min="1" max="1440" step="1"></label>
+            </div>
+            <div class="vm-move-actions al-actions"><button class="primary-button" id="alSave" type="button">Save</button><span class="al-why" id="alStatus" role="status"></span></div>
+          </section>
+          <h3 class="rb-heading">Where alerts go</h3>
+          <div class="al-list" id="alChannels"></div>
+          <div class="vm-move-actions"><button class="secondary-button" type="button" data-al-add="smtp">Add e-mail</button><button class="secondary-button" type="button" data-al-add="teams">Add Microsoft Teams</button><button class="secondary-button" type="button" data-al-add="slack">Add Slack</button><button class="secondary-button" type="button" data-al-add="webhook">Add webhook (JSON)</button></div>
+          <h3 class="rb-heading">What is sent where</h3>
+          <div class="al-list" id="alRules"></div>
+          <div class="vm-move-actions"><button class="secondary-button" type="button" id="alAddRule">Add rule</button></div>
+          <h3 class="rb-heading">Sent recently</h3>
+          <div class="vm-table-wrap"><table class="vm-table al-table"><thead><tr><th>When</th><th>Channel</th><th>Message</th><th>Result</th></tr></thead><tbody id="alHistory"></tbody></table></div>
+          <div class="vm-move-actions"><button class="secondary-button" type="button" id="alHistoryClear">Clear the list</button></div>
         </div>
       </div></div>
     </section>
@@ -2639,6 +2666,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     servers:{tab:'migration',pane:'tabServers',legacy:'servers'},
     rollback:{tab:'migration',pane:'tabRollback',legacy:'rollback'},
     backups:{tab:'migration',pane:'tabBackups',legacy:'backups'},
+    alerts:{tab:'migration',pane:'tabAlerts',legacy:'alerts'},
     replicate:{tab:'migration',pane:'tabReplication',legacy:'replication'},
     plans:{tab:'migration',pane:'tabPlans',legacy:'plans'},
     diskcopy:{tab:'migration',pane:'tabVmware',view:'disks',legacy:'vmware',title:'Receive and send disks',subtitle:'Set up the receiver that every copy goes to, or send one machine\'s disks by hand without the replication agent.',runs:'Receive and receiver media on the computer getting the disks; Send inside the machine being moved.'},
@@ -2679,7 +2707,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     rollback:{works:'Built in for Move VMs, Migration plans and New migration (VMware or Hyper-V to this Hyper-V host or a remote host or cluster), moves to HyperCore, Nutanix AHV or Proxmox VE, and production VMs started from agent replication copies; steps for P2V, V2P, conversions, file shares, restores and rebuilt hosts',when:'a migrated server does not work after its cutover and you need the original back',tags:[]},
     guest:{works:'Windows Server 2008 R2 and later, and Windows clients, on any platform: from vCenter, PowerShell Direct, PowerShell remoting, or inside the machine as a fallback',tags:['agentless']},
     compare:{works:'Two inventories collected by this application',tags:['readonly']},
-    backups:{works:'Acronis Cyber Protect cloud or on-premises management (API v4) and an RMM device export in CSV, for every VM cut over from this computer',when:'a migrated VM must stay backed up and its backup and RMM records need explaining after the cutover',tags:['readonly']}
+    backups:{works:'Acronis Cyber Protect cloud or on-premises management (API v4) and an RMM device export in CSV, for every VM cut over from this computer',when:'a migrated VM must stay backed up and its backup and RMM records need explaining after the cutover',tags:['readonly']},
+    alerts:{works:'Agent replication jobs, Migration plans, Move VMs copies, conversions, restores, file share moves and the checks after a Hyper-V build on this computer; e-mail over SMTP (a password, an app password, or a Microsoft 365 or Google sign-in), Microsoft Teams and Slack webhooks, and any webhook that takes JSON',when:'you want to know at once when a job fails, falls behind, is cut over or an agent stops answering, without watching the screen',tags:['readonly']}
   };
   var modeTargetNames={hyperv:'Hyper-V',scale:'Scale HyperCore',nutanix:'Nutanix AHV',proxmox:'Proxmox VE',physical:'a physical server',vsphere:'VMware ESXi or vCenter',fileserver:'a new Windows file server',fileremote:'another Windows file server',sqlserver:'a new SQL Server',winserver:'a new Windows server',dcnew:'a new domain controller'};
   var modeTagNames={agentless:'Agentless',agent:'Agent on the source',inguest:'Run inside the source',live:'Live, source keeps running',offline:'Offline, source shut down',readonly:'Read only',hyperv:'Hyper-V only'};
@@ -2847,6 +2876,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(id==='servers'){asOpen();}
     if(id==='rollback'){rbOpen();}
     if(id==='backups'){bkOpen();}
+    if(id==='alerts'){alOpen();}
     if(id==='sqlmove'){sqOpen();}
     if(id==='dcmove'){dcOpen();}
     if(id==='wizard'){nwOpen();}
@@ -4897,6 +4927,176 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // Acronis, the next-morning first-backup check and the identity map that
   // explains duplicate Acronis and RMM records. Reads only; the one fix adds
   // a new VM to its source's plan after the confirmation of Help > Settings.
+  // Alerts (rule 107): channels (e-mail, Teams, Slack, webhook), rules that
+  // pick events and plans for each, quiet hours, Send test, and what was sent.
+  // The page keeps a draft of the settings; Save sends it whole, with any
+  // secret typed (blank keeps the saved one). Secrets never come back.
+  var al={state:null,draft:null,dirty:false,timer:null,busy:false,testing:{},chMsg:{}};
+  var alKindName={smtp:'E-mail',teams:'Microsoft Teams',slack:'Slack',webhook:'Webhook (JSON)'};
+  var alProviders={m365:{host:'smtp.office365.com',port:587,security:'starttls',auth:'microsoft'},gmail:{host:'smtp.gmail.com',port:587,security:'starttls',auth:'password'}};
+  var alDayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var alDefaultEvents=['jobfailed','rpo','cutoverdone','cutoverfailed','testready','verifyfailed','agentoffline'];
+  function alOpen(){alLoad();if(!al.timer){al.timer=setInterval(function(){var p=byId('tabAlerts');if(p&&p.classList.contains('active')){alLoad();}},5000);}}
+  function alLoad(){request('GET','/api/alerts',null,function(err,data){if(err){alShowError(err);return;}alShowError('');al.state=data;if(!al.draft||!al.dirty){alTakeDraft(data.alerts.settings);alRender();}alRenderLive();});}
+  function alShowError(t){var e=byId('alError');e.textContent=t||'';e.classList.toggle('hidden',!t);}
+  function alTakeDraft(s){al.draft=JSON.parse(JSON.stringify(s||{channels:[],rules:[]}));al.draft.channels=vmArr(al.draft.channels);al.draft.rules=vmArr(al.draft.rules);for(var i=0;i<al.draft.channels.length;i++){var c=al.draft.channels[i];c.secrets={};c.clear=[];c.to=vmArr(c.to);c.quiet=c.quiet||{enabled:false,start:'22:00',end:'07:00',urgent:true};c.quiet.days=vmArr(c.quiet.days);}for(var j=0;j<al.draft.rules.length;j++){var r=al.draft.rules[j];r.events=vmArr(r.events);r.channels=vmArr(r.channels);r.plans=vmArr(r.plans);}al.dirty=false;}
+  function alSetDirty(){al.dirty=true;alRenderLive();}
+  function alNewId(){var s='';for(var i=0;i<16;i++){s+='0123456789abcdef'.charAt(Math.floor(Math.random()*16));}return s;}
+  function alProviderOf(c){var h=String(c.host||'').toLowerCase();if(h==='smtp.office365.com'){return 'm365';}if(h==='smtp.gmail.com'){return 'gmail';}return 'other';}
+  function alHas(c,name){var v=null;var cs=al.state&&al.state.alerts?vmArr(al.state.alerts.settings.channels):[];for(var i=0;i<cs.length;i++){if(cs[i].id===c.id){v=cs[i];}}return !!(v&&v.has&&v.has[name])&&c.clear.indexOf(name)<0;}
+  function alSaved(id){var cs=al.state&&al.state.alerts?vmArr(al.state.alerts.settings.channels):[];for(var i=0;i<cs.length;i++){if(cs[i].id===id){return cs[i];}}return null;}
+  function alField(label,input,cls){var l=el('label','vm-field hb-field'+(cls?' '+cls:''));l.appendChild(el('span','',label));l.appendChild(input);return l;}
+  function alInput(type,value,set,o){o=o||{};var i=document.createElement('input');i.type=type;if(type!=='checkbox'){i.value=value===undefined||value===null?'':String(value);}else{i.checked=!!value;}if(o.max){i.maxLength=o.max;}if(o.min!==undefined){i.min=o.min;}if(o.maxNum){i.max=o.maxNum;}if(o.placeholder){i.placeholder=o.placeholder;}i.spellcheck=false;i.autocomplete=type==='password'?'new-password':'off';if(o.id){i.id=o.id;}if(o.disabled){i.disabled=true;}i.addEventListener(type==='checkbox'?'change':'input',function(){set(type==='checkbox'?i.checked:i.value,i);alSetDirty();});return i;}
+  function alSelect(options,value,set){var s=document.createElement('select');for(var i=0;i<options.length;i++){var o=document.createElement('option');o.value=options[i][0];o.textContent=options[i][1];s.appendChild(o);}s.value=value;s.addEventListener('change',function(){set(s.value,s);alSetDirty();});return s;}
+  function alTick(text,value,set,o){var l=el('label','vm-check');var i=alInput('checkbox',value,set,o);l.appendChild(i);l.appendChild(document.createTextNode(' '+text));if(o&&o.title){l.title=o.title;}return l;}
+  function alSecret(c,name,label,o){o=o||{};var has=alHas(c,name);var i=alInput('password',c.secrets[name]||'',function(v){c.secrets[name]=v;},{max:4096,placeholder:has?'Saved. Type to replace':(o.placeholder||'')});i.setAttribute('data-al-secret',name);return alField(label,i,o.cls);}
+  function alRender(){
+    var d=al.draft;if(!d){return;}
+    byId('alEnabled').checked=!!d.enabled;byId('alRepeat').value=d.repeatMinutes||60;byId('alOffline').value=d.offlineMinutes||5;
+    var list=byId('alChannels');list.innerHTML='';
+    if(!d.channels.length){list.appendChild(emptyState('No channels yet','Add an e-mail address, a Teams or Slack channel, or a webhook. Each can have its own quiet hours.',[]));}
+    for(var i=0;i<d.channels.length;i++){list.appendChild(alChannelCard(d.channels[i]));}
+    var rl=byId('alRules');rl.innerHTML='';
+    if(!d.rules.length){rl.appendChild(emptyState('No rules yet','A rule sends the events you tick, for every server or only some plans or names, to the channels you tick.',[]));}
+    for(var j=0;j<d.rules.length;j++){rl.appendChild(alRuleCard(d.rules[j]));}
+    alRenderLive();
+  }
+  function alChannelCard(c){
+    var card=el('div','al-item'+(c.enabled?'':' off'));card.setAttribute('data-al-ch',c.id);
+    var head=el('div','al-head');head.appendChild(el('strong','',alKindName[c.kind]||c.kind));
+    head.appendChild(alTick('On',c.enabled,function(v){c.enabled=v;card.classList.toggle('off',!v);}));
+    var rm=el('button','secondary-button','Remove');rm.type='button';rm.setAttribute('data-al-remove-ch',c.id);head.appendChild(rm);card.appendChild(head);
+    var g=el('div','hb-grid field-row');g.appendChild(alField('Name',alInput('text',c.name,function(v){c.name=v;},{max:80,placeholder:'Ops team'})));card.appendChild(g);
+    if(c.kind==='smtp'){
+      var g1=el('div','hb-grid field-row');
+      g1.appendChild(alField('Mail service',alSelect([['m365','Microsoft 365'],['gmail','Gmail or Google Workspace'],['other','Another mail server']],alProviderOf(c),function(v){var p=alProviders[v];if(p){c.host=p.host;c.port=p.port;c.security=p.security;c.auth=p.auth;}else{c.host='';}alRender();})));
+      g1.appendChild(alField('Mail server',alInput('text',c.host,function(v){c.host=trimText(v);},{max:253,placeholder:'smtp.example.com'})));
+      g1.appendChild(alField('Port',alInput('number',c.port||587,function(v){c.port=parseInt(v,10)||0;},{min:1,maxNum:65535})));
+      g1.appendChild(alField('Encryption',alSelect([['starttls','STARTTLS (usually 587)'],['tls','TLS (usually 465)'],['none','None (an internal relay, usually 25)']],c.security||'starttls',function(v){c.security=v;if(v==='none'&&c.auth!=='none'){c.auth='none';}alRender();})));
+      card.appendChild(g1);
+      var g2=el('div','hb-grid field-row');
+      g2.appendChild(alField('Sign in with',alSelect([['none','Nothing (the relay accepts this computer)'],['password','A password or app password'],['microsoft','Microsoft 365 sign-in (OAuth)'],['google','Google sign-in (OAuth)']],c.auth||'none',function(v){c.auth=v;alRender();})));
+      if(c.auth==='password'){g2.appendChild(alField('Account',alInput('text',c.user,function(v){c.user=trimText(v);},{max:256,placeholder:'alerts@example.com'})));g2.appendChild(alSecret(c,'password','Password or app password'));}
+      if(c.auth==='microsoft'||c.auth==='google'){
+        g2.appendChild(alField('Mailbox',alInput('text',c.user,function(v){c.user=trimText(v);},{max:256,placeholder:'alerts@example.com'})));
+        g2.appendChild(alField('Application (client) ID',alInput('text',c.clientId,function(v){c.clientId=trimText(v);},{max:200})));
+        if(c.auth==='microsoft'){g2.appendChild(alField('Tenant',alInput('text',c.tenant||'organizations',function(v){c.tenant=trimText(v);},{max:253,placeholder:'organizations'})));}
+        else{g2.appendChild(alSecret(c,'clientSecret','Client secret (desktop app)'));}
+      }
+      card.appendChild(g2);
+      if(c.auth==='microsoft'||c.auth==='google'){
+        var redirect=al.state&&al.state.redirect?al.state.redirect[c.auth]:'';
+        var rd=el('div','al-redirect');rd.appendChild(el('span','vm-note','Register this redirect address in the app registration ('+(c.auth==='microsoft'?'Mobile and desktop applications, with the SMTP.Send permission':'a Desktop app client')+'):'));rd.appendChild(el('code','selectable',redirect));var cp=el('button','secondary-button','Copy');cp.type='button';cp.addEventListener('click',function(){copyText(redirect,function(ok){cp.textContent=ok?'Copied':'Copy failed';});});rd.appendChild(cp);card.appendChild(rd);
+        var sa=el('div','vm-move-actions al-actions');var sb=el('button','secondary-button',c.auth==='microsoft'?'Sign in with Microsoft':'Sign in with Google');sb.type='button';sb.setAttribute('data-al-oauth',c.id);sa.appendChild(sb);var ss=el('span','al-why');ss.setAttribute('data-al-oauth-status',c.id);sa.appendChild(ss);card.appendChild(sa);
+      }
+      var g3=el('div','hb-grid field-row');
+      g3.appendChild(alField('From',alInput('text',c.from,function(v){c.from=trimText(v);},{max:256,placeholder:'alerts@example.com'})));
+      g3.appendChild(alField('To (separate addresses with commas)',alInput('text',c.to.join(', '),function(v){c.to=String(v).split(/[,;]/).map(trimText).filter(function(x){return x;});},{max:2000,placeholder:'ops@example.com'}),'bk-path'));
+      card.appendChild(g3);
+    }else{
+      var g4=el('div','hb-grid field-row');
+      var saved=alSaved(c.id);
+      g4.appendChild(alSecret(c,'url','Webhook address',{placeholder:c.kind==='teams'?'https://…webhook.office.com/… or a Workflows address':(c.kind==='slack'?'https://hooks.slack.com/services/…':'https://example.com/alerts'),cls:'bk-path'}));
+      card.appendChild(g4);
+      if(saved&&saved.urlHint&&alHas(c,'url')){card.appendChild(el('div','vm-note','Saved address: '+saved.urlHint));}
+      if(c.kind==='webhook'){
+        var g5=el('div','hb-grid field-row');
+        g5.appendChild(alField('Extra header (optional)',alInput('text',c.headerName,function(v){c.headerName=trimText(v);},{max:64,placeholder:'Authorization'})));
+        g5.appendChild(alSecret(c,'headerValue','Header value'));
+        g5.appendChild(alSecret(c,'signingKey','Signing key (optional)'));
+        card.appendChild(g5);
+        card.appendChild(el('div','vm-note','With a signing key, each request carries X-SIMM-Timestamp and X-SIMM-Signature (sha256= HMAC of the timestamp, a dot and the body), so the receiver can check it came from here.'));
+      }
+    }
+    card.appendChild(el('div','al-sub','Quiet hours'));
+    var q=c.quiet;var qrow=el('div','hb-grid field-row');
+    var qs=alInput('time',q.start||'22:00',function(v){q.start=v;},{disabled:!q.enabled});var qe=alInput('time',q.end||'07:00',function(v){q.end=v;},{disabled:!q.enabled});
+    var qd=el('div','al-days');var dayBoxes=[];
+    var qt=alTick('Hold alerts during quiet hours and send them together when they end',q.enabled,function(v){q.enabled=v;qs.disabled=qe.disabled=!v;qu.querySelector('input').disabled=!v;for(var k=0;k<dayBoxes.length;k++){dayBoxes[k].disabled=!v;}});
+    card.appendChild(qt);
+    qrow.appendChild(alField('From',qs));qrow.appendChild(alField('Until',qe));card.appendChild(qrow);
+    for(var dI=0;dI<7;dI++){(function(n){var t=alTick(alDayNames[n],q.days.indexOf(n)>=0,function(v){var at=q.days.indexOf(n);if(v&&at<0){q.days.push(n);}if(!v&&at>=0){q.days.splice(at,1);}},{disabled:!q.enabled,title:'Quiet periods that start on '+alDayNames[n]+' (none ticked: every day)'});dayBoxes.push(t.querySelector('input'));qd.appendChild(t);})(dI);}
+    card.appendChild(qd);
+    var qu=alTick('Still send failures straight away (failed jobs, cutovers and checks, offline agents)',q.urgent,function(v){q.urgent=v;},{disabled:!q.enabled});card.appendChild(qu);
+    var act=el('div','vm-move-actions al-actions');var tb=el('button','secondary-button','Send test');tb.type='button';tb.setAttribute('data-al-test',c.id);act.appendChild(tb);var st=el('span','al-why');st.setAttribute('data-al-ch-status',c.id);act.appendChild(st);card.appendChild(act);
+    return card;
+  }
+  function alRuleCard(r){
+    var d=al.draft;var card=el('div','al-item'+(r.enabled?'':' off'));card.setAttribute('data-al-rule',r.id);
+    var head=el('div','al-head');head.appendChild(el('strong','',r.name||'Rule'));head.appendChild(alTick('On',r.enabled,function(v){r.enabled=v;card.classList.toggle('off',!v);}));
+    var rm=el('button','secondary-button','Remove');rm.type='button';rm.setAttribute('data-al-remove-rule',r.id);head.appendChild(rm);card.appendChild(head);
+    var g=el('div','hb-grid field-row');g.appendChild(alField('Name',alInput('text',r.name,function(v){r.name=v;head.firstChild.textContent=v||'Rule';},{max:80})));
+    g.appendChild(alField('Only servers, VMs or plans whose name contains (optional)',alInput('text',r.match,function(v){r.match=v;},{max:80,placeholder:'A customer name or prefix'})));card.appendChild(g);
+    card.appendChild(el('div','al-sub','Events'));var ev=el('div','al-ticks');var cat=al.state&&al.state.alerts?vmArr(al.state.alerts.events):[];
+    for(var i=0;i<cat.length;i++){(function(e){ev.appendChild(alTick(e.title,r.events.indexOf(e.id)>=0,function(v){var at=r.events.indexOf(e.id);if(v&&at<0){r.events.push(e.id);}if(!v&&at>=0){r.events.splice(at,1);}},{title:e.desc}));})(cat[i]);}
+    card.appendChild(ev);
+    card.appendChild(el('div','al-sub','Send to'));var ch=el('div','al-ticks');
+    if(!d.channels.length){ch.appendChild(el('span','vm-note','Add a channel above first.'));}
+    for(var j=0;j<d.channels.length;j++){(function(c){ch.appendChild(alTick(c.name||alKindName[c.kind],r.channels.indexOf(c.id)>=0,function(v){var at=r.channels.indexOf(c.id);if(v&&at<0){r.channels.push(c.id);}if(!v&&at>=0){r.channels.splice(at,1);}}));})(d.channels[j]);}
+    card.appendChild(ch);
+    var plans=al.state?vmArr(al.state.plans):[];
+    card.appendChild(el('div','al-sub','Only these migration plans (none ticked: every plan, job and task)'));var pl=el('div','al-ticks');
+    if(!plans.length){pl.appendChild(el('span','vm-note','No migration plans on this computer.'));}
+    var known={};for(var k=0;k<plans.length;k++){known[plans[k].id]=1;(function(p){pl.appendChild(alTick(p.name,r.plans.indexOf(p.id)>=0,function(v){var at=r.plans.indexOf(p.id);if(v&&at<0){r.plans.push(p.id);}if(!v&&at>=0){r.plans.splice(at,1);}}));})(plans[k]);}
+    for(var m=0;m<r.plans.length;m++){if(!known[r.plans[m]]){(function(id){pl.appendChild(alTick('A deleted plan',true,function(v){var at=r.plans.indexOf(id);if(!v&&at>=0){r.plans.splice(at,1);}if(v&&at<0){r.plans.push(id);}}));})(r.plans[m]);}}
+    card.appendChild(pl);
+    return card;
+  }
+  function alRenderLive(){
+    var s=al.state;if(!s){return;}var v=s.alerts;var saved=vmArr(v.settings.channels);
+    var status=byId('alStatus');if(!al.busy){status.className='al-why'+(v.warning||v.loadError?' error':'');status.textContent=al.dirty?'Changes are not saved yet.':(v.loadError||v.warning||(v.settings.enabled?'On. '+(v.queued?v.queued+' waiting to be sent.':''):'Off. Nothing is sent.'));}
+    var problems=0;
+    for(var i=0;i<saved.length;i++){var c=saved[i];var line=document.querySelector('[data-al-ch-status="'+c.id+'"]');if(c.enabled&&c.problem){problems++;}
+      if(line&&al.testing[c.id]){line.className='al-why';line.textContent='Sending a test…';}else if(line){var msg=al.chMsg[c.id];line.className='al-why'+(msg?(msg.error?' error':' good'):(c.problem?' error':''));line.textContent=msg?msg.text:(c.problem||(c.quietNow?'In quiet hours'+(c.held?': '+c.held+' held.':'.'):(c.held?c.held+' held.':'')));}
+      var os=document.querySelector('[data-al-oauth-status="'+c.id+'"]');if(os){var o=v.oauth&&v.oauth.channel===c.id?v.oauth:null;os.className='al-why'+(o&&o.state==='failed'?' error':(c.has&&c.has.refreshToken?' good':''));
+        os.textContent=o&&o.state==='waiting'?'Waiting for the sign-in in your browser. '+(o.message||''):(o&&o.state==='failed'?o.message:(c.has&&c.has.refreshToken?'Signed in as '+(c.oauthUser||'the mailbox')+(c.oauthAt?' on '+new Date(c.oauthAt).toLocaleString():'')+'.':'Not signed in.'));
+        var ob=document.querySelector('[data-al-oauth="'+c.id+'"]');if(ob){ob.textContent=o&&o.state==='waiting'?'Stop the sign-in':(c.auth==='microsoft'?'Sign in with Microsoft':'Sign in with Google');ob.setAttribute('data-al-waiting',o&&o.state==='waiting'?'1':'');}
+        if(o&&o.state==='waiting'&&o.url){var cp=os.querySelector('button');if(!cp){var a=el('button','secondary-button','Copy the sign-in address');a.type='button';a.addEventListener('click',function(u){return function(){copyText(u,function(){});};}(o.url));os.appendChild(document.createTextNode(' '));os.appendChild(a);}}}
+    }
+    setToolBadge('alertsBadge',v.settings.enabled?(problems?'Check':'On'):'');
+    var tb=byId('alHistory');tb.innerHTML='';var h=vmArr(v.history);
+    if(!h.length){var tr=el('tr');var td=el('td','vm-note','Nothing sent yet.');td.colSpan=4;tr.appendChild(td);tb.appendChild(tr);}
+    for(var j=0;j<h.length&&j<50;j++){var x=h[j];var row=el('tr');row.appendChild(el('td','',new Date(x.time).toLocaleString()));row.appendChild(el('td','',x.name));var m=el('td','selectable',x.subject+(x.count>1?' ('+x.count+')':''));row.appendChild(m);var r=el('td','');r.appendChild(el('span','mp-chip'+(x.result==='sent'?' good':(x.result==='failed'?' danger':' warning')),{sent:'Sent',failed:'Failed',retrying:'Trying again',held:'Held for quiet hours'}[x.result]||x.result));if(x.test){r.appendChild(el('span','vm-note',' Test'));}if(x.error){r.appendChild(errLine(x.error,'mp-err','alh'+j));}row.appendChild(r);tb.appendChild(row);}
+  }
+  function alBody(){var d=al.draft;var out={enabled:byId('alEnabled').checked,repeatMinutes:parseInt(byId('alRepeat').value,10)||0,offlineMinutes:parseInt(byId('alOffline').value,10)||0,channels:[],rules:d.rules};
+    for(var i=0;i<d.channels.length;i++){var c=d.channels[i];var x={};for(var k in c){if(c.hasOwnProperty(k)&&k!=='secrets'&&k!=='clear'){x[k]=c[k];}}x.secrets={};for(var n in c.secrets){if(c.secrets.hasOwnProperty(n)&&c.secrets[n]){x.secrets[n]=c.secrets[n];}}x.clear=c.clear;out.channels.push(x);}return out;}
+  function alSave(then){
+    if(al.busy){return;}al.busy=true;var status=byId('alStatus');status.className='al-why';status.textContent='Saving…';byId('alSave').disabled=true;
+    var sent=JSON.stringify(alBody());
+    request('POST','/api/alerts/save',JSON.parse(sent),function(err,data){al.busy=false;byId('alSave').disabled=false;if(err){status.className='al-why error';status.textContent=err;if(then){al.testing={};alRenderLive();}return;}
+      al.state.alerts=data.alerts;
+      // A change made while the save was on its way stays in the form, still unsaved.
+      if(JSON.stringify(alBody())!==sent){alRenderLive();}else{alTakeDraft(data.alerts.settings);alRender();}if(then){then();}});
+  }
+  byId('alSave').addEventListener('click',function(){alSave();});
+  byId('alEnabled').addEventListener('change',function(){al.draft.enabled=this.checked;alSetDirty();});
+  byId('alRepeat').addEventListener('input',function(){al.draft.repeatMinutes=parseInt(this.value,10)||0;alSetDirty();});
+  byId('alOffline').addEventListener('input',function(){al.draft.offlineMinutes=parseInt(this.value,10)||0;alSetDirty();});
+  byId('tabAlerts').addEventListener('click',function(e){
+    var t=e.target.closest?e.target.closest('button'):null;if(!t||!al.draft){return;}var d=al.draft;
+    var kind=t.getAttribute('data-al-add');
+    if(kind){var c={id:alNewId(),name:'',kind:kind,enabled:true,secrets:{},clear:[],to:[],quiet:{enabled:false,start:'22:00',end:'07:00',days:[],urgent:true}};
+      if(kind==='smtp'){var p=alProviders.m365;c.host=p.host;c.port=p.port;c.security=p.security;c.auth=p.auth;c.tenant='organizations';}
+      c.name={smtp:'E-mail',teams:'Teams',slack:'Slack',webhook:'Webhook'}[kind]+(d.channels.length?' '+(d.channels.length+1):'');d.channels.push(c);
+      if(!d.rules.length){d.rules.push({id:alNewId(),name:'Failures, cutovers and tests',enabled:true,events:alDefaultEvents.slice(),channels:[c.id],plans:[],match:''});if(!d.enabled){d.enabled=true;}}
+      else if(d.rules.length===1&&d.rules[0].channels.indexOf(c.id)<0){d.rules[0].channels.push(c.id);}
+      al.dirty=true;alRender();return;}
+    var rmc=t.getAttribute('data-al-remove-ch');
+    if(rmc){d.channels=d.channels.filter(function(c){return c.id!==rmc;});for(var i=0;i<d.rules.length;i++){d.rules[i].channels=d.rules[i].channels.filter(function(id){return id!==rmc;});}al.dirty=true;alRender();return;}
+    var rmr=t.getAttribute('data-al-remove-rule');
+    if(rmr){d.rules=d.rules.filter(function(r){return r.id!==rmr;});al.dirty=true;alRender();return;}
+    if(t.id==='alAddRule'){d.rules.push({id:alNewId(),name:'Rule '+(d.rules.length+1),enabled:true,events:alDefaultEvents.slice(),channels:d.channels.length===1?[d.channels[0].id]:[],plans:[],match:''});al.dirty=true;alRender();return;}
+    var test=t.getAttribute('data-al-test');
+    if(test){if(al.busy){return;}al.testing[test]=true;delete al.chMsg[test];var tl=document.querySelector('[data-al-ch-status="'+test+'"]');if(tl){tl.className='al-why';tl.textContent='Sending a test…';}
+      var go=function(){var line=document.querySelector('[data-al-ch-status="'+test+'"]');al.testing[test]=true;delete al.chMsg[test];if(line){line.className='al-why';line.textContent='Sending a test…';}
+        request('POST','/api/alerts/test',{channel:test},function(err,data){delete al.testing[test];al.chMsg[test]=err?{error:true,text:err}:{text:'Test sent. Check that it arrived.'};if(data&&data.alerts){al.state.alerts=data.alerts;alRenderLive();}else{alRenderLive();alLoad();}});};
+      if(al.dirty){alSave(go);}else{go();}return;}
+    var oc=t.getAttribute('data-al-oauth');
+    if(oc){if(t.getAttribute('data-al-waiting')){request('POST','/api/alerts/oauth/cancel',{},function(){alLoad();});return;}
+      var start=function(){request('POST','/api/alerts/oauth',{channel:oc},function(err){if(err){al.chMsg[oc]={error:true,text:err};alRenderLive();return;}delete al.chMsg[oc];alLoad();});};
+      if(al.dirty){alSave(start);}else{start();}return;}
+    if(t.id==='alHistoryClear'){request('POST','/api/alerts/history/clear',{},function(err,data){if(err){notice(err,true);return;}al.state.alerts=data.alerts;alRenderLive();});}
+  });
   var bkState=null,bkTimer=null,bkSig='',bkFilled=false;
   var bkStatusText={pass:'Pass',warn:'Warn',fail:'Fail',skip:'Not checked'};
   var bkStatusCls={pass:' good',warn:' warning',fail:' danger',skip:''};

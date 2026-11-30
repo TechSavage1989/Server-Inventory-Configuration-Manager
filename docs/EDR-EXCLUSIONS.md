@@ -338,6 +338,17 @@ installed in the new VM or on the DNS server.
 | `CredWriteW`, `CredReadW`, `CredDeleteW` (advapi32) for one generic credential of the current user | Computer running the application | Keep the Acronis API secret when Keep is ticked |
 | Reads one CSV file the operator picked | Computer running the application | RMM device list for the identity map |
 
+### Alerts (e-mail and webhooks, optional)
+
+**Alerts** runs inside the application while it is open. It starts no PowerShell, program, service or task, and installs nothing anywhere.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| Outbound SMTP (587 STARTTLS, 465 TLS, or the port typed) to the mail server the operator chose | Computer running the application | E-mail alerts |
+| Outbound HTTPS (443) to the Teams, Slack or other webhook address the operator pasted, and to `login.microsoftonline.com` or `oauth2.googleapis.com` for a mail sign-in | Computer running the application | Webhook alerts and the Microsoft 365 or Gmail token |
+| A listening loopback port (`127.0.0.1`, and `[::1]` for Microsoft) on a random port for at most 5 minutes, plus the default browser opened at the sign-in page | Computer running the application | **Sign in with Microsoft** or **Sign in with Google**, only when the operator chooses it |
+| `CryptProtectData` and `CryptUnprotectData` (DPAPI, current user) | Computer running the application | Seal the channel passwords, tokens and webhook addresses in `Settings\alerts.json` |
+
 ### Copying running Hyper-V VMs (Move VMs and Migration plans)
 
 | Behaviour | Where | Why |
