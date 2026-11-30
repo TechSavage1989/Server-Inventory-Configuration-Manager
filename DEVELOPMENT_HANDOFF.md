@@ -4,6 +4,10 @@ Source work for the next release (AGENTS.md rule 106): fixed-size VHDX and Virtu
 
 Raw device mappings (AGENTS.md rule 109): virtual-mode RDMs are copied as VHDX through VDDK or the snapshot export (never the datastore read); physical-mode RDMs are refused with the ways out, or, per migration plan VM chosen in New migration's Review, left out of the copies with optional pass-through host disks checked (exists, offline, not boot or system, same size) before the Hyper-V VM is made, or the VM is sent to the agent. Tests: `vmrdm_test.go`, the workspace check "a VM with a physical-mode RDM". Not field-validated: real virtual RDM reads and pass-through of a real LUN.
 
+## 3.4.6 release preparation — 2026-11-30
+
+Patch release (the coordinator assigned it on 2026-11-30 and the owner's standing approval covers publishing). 3.4.6 carries sortable tables (#407, AGENTS.md rule 105): every table whose header row is plain text sorts by any column (ascending, descending, original order) with natural orders for dates, ages, sizes, durations, percentages, IPv4 addresses and lifecycle states, keyboard-accessible header buttons and a fixed-width CSS indicator so nothing moves; sorts are re-applied by a MutationObserver after every redraw and saved per table in `Settings\ui-place.json` (`place.sort`). Roll back's cards gained a Sort by select. Validation: `scripts/test_workspace.cjs` check "Every table sorts by its columns" plus the full three-shard workspace suite passed locally in Chromium; CI on #407 passed. The published-upgrade job upgrades from v3.4.5. Not field-validated: sorting very large live lists on a real installation.
+
 ## 3.4.5 published — 2026-11-30
 
 - [Release v3.4.5](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.5), published 12:21 UTC (7:21 AM ET) from `main` at `4d21368957398359f7b7cf6922cadc496dc10c20` (version PR #408). Batch #406 (#397 remembered places, #405 prep) reached `main` as merge commit `b1313cf`, and `release/next` was fast-forwarded to it.
