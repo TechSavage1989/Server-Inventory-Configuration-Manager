@@ -1607,6 +1607,65 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.keyboard.press('Alt+1');await f.page.waitForFunction(()=>document.querySelector('[data-tool="environment"]').getAttribute('aria-pressed')==='true');
   await waitTitle('SQL01');assert.equal(await view(),'vms');assert.equal(await objTab(),tab);
  }finally{await f.close();}});
+ await check('Every table sorts by its columns in natural order, keeps the layout still and remembers the sort after a restart',async()=>{const f=await fixture(browser);try{
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  // Natural order by what a column holds: dates, sizes, addresses, states.
+  await f.page.evaluate(()=>{const t=document.createElement('table');t.id='tsProbe';t.innerHTML='<thead><tr><th>Name</th><th>When</th><th>Size</th><th>Address</th><th>State</th><th>Last copy</th></tr></thead><tbody>'+
+   [['srv10','2026-11-30 06:15','1.5 TB','192.0.2.100','Cut over','5 min ago'],['srv9','2026-01-02 10:00','90 GB','192.0.2.9','Initial copy','2 h ago'],['SRV2','','512 MB','10.0.0.2','Failed','None yet'],['srv1','2025-12-31 23:59','2.0 GB','192.0.2.10','In sync, ready to cut over','under a minute']].map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>';
+   document.querySelector('.tab-panel.active').appendChild(t);});
+  const probe=col=>f.page.evaluate(col=>[...document.querySelectorAll('#tsProbe tbody tr')].map(r=>r.cells[col].textContent),col);
+  const head=label=>f.page.locator('#tsProbe th[data-tsort="'+label+'"] [data-tsort-button]');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#tsProbe [data-tsort-button]').length===6);
+  await head('Name').click();assert.deepEqual(await probe(0),['srv1','SRV2','srv9','srv10'],'names sort with numbers in order, any case');
+  await head('When').click();assert.deepEqual(await probe(1),['2025-12-31 23:59','2026-01-02 10:00','2026-11-30 06:15',''],'dates by time, empty last');
+  await head('When').click();assert.deepEqual(await probe(1),['2026-11-30 06:15','2026-01-02 10:00','2025-12-31 23:59',''],'empty stays last going down');
+  await head('Size').click();assert.deepEqual(await probe(2),['512 MB','2.0 GB','90 GB','1.5 TB'],'sizes by bytes');
+  await head('Address').click();assert.deepEqual(await probe(3),['10.0.0.2','192.0.2.9','192.0.2.10','192.0.2.100'],'addresses by number');
+  await head('State').click();assert.deepEqual(await probe(4),['Failed','Initial copy','In sync, ready to cut over','Cut over'],'states in lifecycle order, problems first');
+  await head('Last copy').click();assert.deepEqual(await probe(5),['2 h ago','5 min ago','under a minute','None yet'],'relative times by when');
+  assert.equal(await f.page.locator('#tsProbe th[data-tsort="Last copy"]').getAttribute('aria-sort'),'ascending');
+  await head('Last copy').click();await head('Last copy').click();
+  assert.equal(await f.page.locator('#tsProbe th[data-tsort="Last copy"]').getAttribute('aria-sort'),'none','the third click returns to the usual order');
+  assert.deepEqual(await probe(0),['srv10','srv9','SRV2','srv1']);
+  await f.page.evaluate(()=>document.querySelector('#tsProbe').remove());
+  // The Discovery VM list: by keyboard, nothing moves, every match is sorted.
+  await vmwareConnected(f);
+  await f.page.locator('#vmObjTabs [data-obj-tab="vms"]').click();
+  const names=()=>f.page.locator('#vmTableBody tr.vm-row strong').allTextContents();
+  assert.deepEqual(await names(),['APP01','SQL01','LEGACY03','WEB02']);
+  const heads=()=>f.page.locator('#vmTableBody').evaluate(b=>[...b.closest('table').tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [Math.round(r.left),Math.round(r.width)];}));
+  const before=await heads();
+  await f.page.locator('table:has(#vmTableBody) th[data-tsort="Readiness"] [data-tsort-button]').focus();await f.page.keyboard.press('Enter');
+  assert.deepEqual(await names(),['LEGACY03','SQL01','APP01','WEB02'],'readiness sorts Blocked, Review first, then Ready');
+  assert.deepEqual(await heads(),before,'sorting moves no header');
+  await f.page.keyboard.press('Enter');const desc=await names();assert.deepEqual(desc,['APP01','WEB02','SQL01','LEGACY03'],'Enter again sorts the other way: '+desc);
+  assert.equal(await f.page.locator('table:has(#vmTableBody) th[data-tsort="Readiness"]').getAttribute('aria-sort'),'descending');
+  await f.page.locator('table:has(#vmTableBody) th[data-tsort="VM"] [data-tsort-button]').click();assert.deepEqual(await names(),['APP01','LEGACY03','SQL01','WEB02']);
+  // A redraw (a search, a new poll) keeps the order.
+  await f.page.locator('#vmSearch').fill('0');await f.page.locator('#vmSearch').fill('');
+  assert.deepEqual(await names(),['APP01','LEGACY03','SQL01','WEB02'],'a redraw keeps the sort');
+  // Every table on every tool has sortable headers.
+  const unsorted=()=>f.page.evaluate(()=>{const bad=[];for(const t of document.querySelectorAll('.tab-panel.active table')){if(!t.getClientRects().length||t.hasAttribute('data-nosort')){continue;}const h=t.tHead&&t.tHead.rows.length?t.tHead.rows[t.tHead.rows.length-1]:t.rows[0];if(!h||![...h.cells].every(c=>c.tagName==='TH')){continue;}if([...h.cells].some(c=>c.hasAttribute('aria-sort')&&!c.hasAttribute('data-tsort'))){continue;}
+   for(const c of h.cells){if(c.querySelector('input,select,button:not([data-tsort-button]),textarea,a')){continue;}let x=c.textContent;for(const s of c.querySelectorAll('.sr-only')){x=x.replace(s.textContent,'');}if(x.trim()&&!c.querySelector('[data-tsort-button]')){bad.push((t.id||t.className)+': '+x.trim());}}}return bad;});
+  const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  for(const id of ['server','environment',...migration]){await goTool(f,id);await f.page.waitForTimeout(60);assert.deepEqual(await unsorted(),[],id+' has a header that does not sort');}
+  for(const key of ['Alt+2','Alt+3','Alt+4']){await f.page.keyboard.press(key);await f.page.waitForTimeout(60);assert.deepEqual(await unsorted(),[],key+' has a header that does not sort');}
+  // Roll back lists cards; Sort by orders them.
+  const rbBase={method:'move',state:'ready',planned:[{key:'stop',title:'Shut the new VM down'}],window:'Roll back works while the old VM is kept.',dataWarning:'',source:{kind:'vmware',server:'vc01.example.com',vmId:'vm-1',name:'X'},new:{kind:'hyperv',id:'6f1c7a3e-1b2c-4d5e-8f90-0a1b2c3d4e5f',name:'X'}};
+  f.state.vmware.rollback={running:'',serial:1,records:[Object.assign({},rbBase,{id:'a',name:'WEB10',cutoverAt:'2026-11-27T08:00:00Z'}),Object.assign({},rbBase,{id:'b',name:'APP02',cutoverAt:'2026-11-29T08:00:00Z',state:'failed'}),Object.assign({},rbBase,{id:'c',name:'WEB9',cutoverAt:'2026-11-28T08:00:00Z',state:'done'})]};
+  await goTool(f,'rollback');await f.page.waitForFunction(()=>document.querySelectorAll('#rbList .rb-item').length===3);
+  const rbOrder=()=>f.page.locator('#rbList .rb-item').evaluateAll(n=>n.map(x=>x.getAttribute('data-rb-item')).join(''));
+  assert.equal(await rbOrder(),'bca','newest cutover first by default');
+  await f.page.locator('#rbSort').selectOption('old');assert.equal(await rbOrder(),'acb','oldest first');
+  await f.page.locator('#rbSort').selectOption('name');assert.equal(await rbOrder(),'bca','APP02, WEB9, WEB10 by name with numbers in order');
+  // Remembered across a restart.
+  await f.page.waitForTimeout(1600);
+  const sort=f.uiPlace.saved.sort||{};assert.deepEqual(sort.vmTableBody,['VM',1],'the VM list sort is saved');assert.deepEqual(sort['own:rb'],['name',1],'the Roll back order is saved');
+  await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await goTool(f,'environment');
+  await f.page.waitForFunction(()=>{const h=document.querySelector('#vmTableBody')&&document.querySelector('#vmTableBody').closest('table').querySelector('th[data-tsort="VM"]');return h&&h.getAttribute('aria-sort')==='ascending';});
+  await goTool(f,'rollback');await f.page.waitForFunction(()=>document.querySelector('#rbSort').value==='name'&&document.querySelectorAll('#rbList .rb-item').length===3);assert.equal(await rbOrder(),'bca');
+ }finally{await f.close();}});
  await check('Discovery offers an Add tab for the other kind of connection, with only its own read section',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3,ready:2,review:1,blocked:1}]});
