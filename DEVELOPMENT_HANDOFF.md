@@ -1,3 +1,7 @@
+## Compression controls after the spacing integration - 2026-11-30
+
+PR #417 was refreshed from release/next at 3372c795c6df7841f58534858fbe5e76c540e24b. The compression controls brought in by PR #409 now use the standard 8 px floor for row gaps and top margins, matching AGENTS.md rule 108. This preserves the compression selector and its enabled state. The demo was rebuilt. Static layout, baseline provenance, demo, tour and JavaScript syntax checks pass. Browser workspace checks could not run locally: Chromium is absent and its download is blocked; CI must pass before merging. No field validation is claimed.
+
 ## Converter formats, compression levels, Verify copy and plans from a list — 2026-11-30
 
 Source work for the next release (AGENTS.md rule 109): fixed-size VHDX and VirtualBox VDI (dynamic and fixed) in the Disk converter, Fast/Normal/Best compression for agent jobs and Send, and Verify copy with a pass or fail report on migration plan VMs. Go tests (including qemu-img cross-checks) and the new workspace checks pass on Linux; the Windows mount of a fixed VHDX runs in CI. Also plans from a CSV list and saved defaults as template files (rule 107), and the `--cli` command line with JSON output and exit codes (rule 108). Not field-validated: VirtualBox-written VDI files beyond qemu-img's, a verify of a large copy over a real administrative share, and lists from real CMDB or RMM exports.
