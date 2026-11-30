@@ -126,18 +126,6 @@ func vmConnMatches(c vmConnection, server, kind string) bool {
 	return c.kind() == vmConnKindHyperV && (hypervSameHost(vmConnServer(c), server) || hypervSameHost(c.server, server))
 }
 
-// hypervSameHost is true when two Hyper-V host names name the same
-// computer: equal, or the same short name (addresses only when equal).
-func hypervSameHost(a, b string) bool {
-	if strings.EqualFold(a, b) {
-		return true
-	}
-	if a == "" || b == "" || strings.Trim(a, "0123456789.") == "" || strings.Trim(b, "0123456789.") == "" {
-		return false
-	}
-	return strings.EqualFold(strings.SplitN(a, ".", 2)[0], strings.SplitN(b, ".", 2)[0])
-}
-
 // waitingIndex is the place in v.others of server's connection, or -1.
 func (v *vmConnFields) waitingIndex(server, kind string) int {
 	for i := range v.others {

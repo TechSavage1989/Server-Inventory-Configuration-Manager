@@ -34,7 +34,7 @@ type discoveryLastFile struct {
 	// versions that know only two connections; Open is the full list.
 	Also *discoveryLastConn `json:"also,omitempty"`
 	// Open lists every other connection whose tab was open beside the last
-	// one, in the order they were opened (rule 101).
+	// one, in the order they were opened (rule 102).
 	Open []discoveryLastConn `json:"open,omitempty"`
 }
 
@@ -145,7 +145,7 @@ func (d *discoveryLast) Note(server, user, folder string, hyperV bool, now time.
 	if folder == "" && strings.EqualFold(d.data.Server, server) && d.data.HyperV == hyperV {
 		folder = d.data.Folder
 	}
-	// Every other connection stays open beside this one (rule 101): the
+	// Every other connection stays open beside this one (rule 102): the
 	// one read before moves into Open, and this one leaves it.
 	if d.data.Server != "" && !(strings.EqualFold(d.data.Server, server) && d.data.HyperV == hyperV) {
 		d.data.Open = append(d.data.Open, discoveryLastConn{Server: d.data.Server, User: d.data.User, Folder: d.data.Folder, HyperV: d.data.HyperV})

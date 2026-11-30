@@ -33,10 +33,38 @@ type hypervReport struct {
 	Switches []hypervSwitchReport `json:"switches"`
 	VMs      []hypervVMReport     `json:"vms"`
 	Warnings []string             `json:"warnings"`
+	// The other nodes of the host's failover cluster, each read with the
+	// same account (2026-11-30, owner: "why is host 2 not showing?"), and
+	// every clustered VM role with its owner node.
+	Nodes      []hypervNodeReport      `json:"nodes"`
+	ClusterVMs []hypervClusterVMReport `json:"clusterVMs"`
+	// NodesRead is true once the script listed the cluster's nodes.
+	NodesRead bool `json:"clusterNodesRead"`
+}
+
+type hypervNodeReport struct {
+	Name      string               `json:"name"`
+	State     string               `json:"state"`
+	Addresses []string             `json:"addresses"`
+	OK        bool                 `json:"ok"`
+	Error     string               `json:"error"`
+	Host      hypervHostReport     `json:"host"`
+	Switches  []hypervSwitchReport `json:"switches"`
+	VMs       []hypervVMReport     `json:"vms"`
+}
+
+type hypervClusterVMReport struct {
+	Name      string `json:"name"`
+	OwnerNode string `json:"ownerNode"`
+	State     int    `json:"state"`
 }
 
 type hypervHostReport struct {
-	Name        string               `json:"name"`
+	Name         string `json:"name"`
+	ComputerName string `json:"computerName"`
+	IsLocal      bool   `json:"isLocal"`
+	// ReachedAs is the name or address a cluster node answered on.
+	ReachedAs   string               `json:"reachedAs"`
 	Account     string               `json:"account"`
 	DNSName     string               `json:"dnsName"`
 	Domain      string               `json:"domain"`
@@ -261,21 +289,24 @@ func hypervAtoi(value string) int {
 }
 
 // hypervInventoryFromReport converts the script's report. local is true
-// when the host is the computer the application runs on, so disk paths
-// open directly; otherwise they open through administrative shares.
+// when the host read was asked for as this computer, so disk paths open
+// directly; otherwise they open through administrative shares. A cluster
+// member's report also holds the cluster's other nodes, each a host of the
+// same cluster; a node that could not be read is listed with why.
 func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, version string) *vmInventory {
 	host := report.Host
-	hostName := vmNonEmpty(strings.TrimSpace(host.Name), "Hyper-V host")
+	server := vmNonEmpty(strings.TrimSpace(host.Name), "Hyper-V host")
+	dcName := server
 	inventory := &vmInventory{
 		Schema:      1,
-		Server:      hostName,
+		Server:      server,
 		ServerType:  hypervServerType,
 		Product:     vmNonEmpty(host.OSName, "Microsoft Hyper-V"),
 		APIVersion:  host.OSVersion,
 		Build:       host.OSBuild,
 		CollectedAt: now.UTC(),
 		CollectedBy: host.Account,
-		Datacenters: []string{hostName},
+		Datacenters: []string{dcName},
 		Clusters:    []vmCluster{},
 		Datastores:  []vmDatastore{},
 		Networks:    []vmNetwork{},
@@ -283,30 +314,62 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 		Warnings:    append([]string{}, report.Warnings...),
 		AppVersion:  version,
 	}
-	if host.Cluster != "" {
-		inventory.Clusters = append(inventory.Clusters, vmCluster{Name: host.Cluster, Datacenter: hostName, Hosts: 1, CPUCores: host.Cores, MemoryBytes: host.MemoryBytes})
-		inventory.Warnings = append(inventory.Warnings, "This host is a member of failover cluster "+host.Cluster+". Only its own VMs were read; read each cluster node to see every VM.")
+	type hostPart struct {
+		host     hypervHostReport
+		switches []hypervSwitchReport
+		vms      []hypervVMReport
+		local    bool
 	}
-	inventory.Hosts = []vmHost{{
-		Name: hostName, Datacenter: hostName, Cluster: host.Cluster, Vendor: host.Vendor, Model: host.Model, CPUModel: host.CPUModel,
-		Sockets: host.Sockets, Cores: host.Cores, Threads: host.Threads, CPUMhz: host.CPUMhz, MemoryBytes: host.MemoryBytes,
-		Version: vmNonEmpty(host.OSName, "Windows"), Build: host.OSBuild, ConnectionState: "connected", PowerState: "poweredOn", VMCount: len(report.VMs),
-		Details: hypervHostDetails(host),
-	}}
+	parts := []hostPart{{host: host, switches: report.Switches, vms: report.VMs, local: local || host.IsLocal}}
+	failed := []hypervNodeReport{}
+	for _, node := range report.Nodes {
+		if !node.OK {
+			failed = append(failed, node)
+			continue
+		}
+		parts = append(parts, hostPart{host: node.Host, switches: node.Switches, vms: node.VMs, local: node.Host.IsLocal})
+	}
+	multi := len(parts) > 1 || len(failed) > 0
+	// The name each host is listed under: its own computer name when the
+	// read was by address or by the cluster's name, so every node shows as
+	// itself, not as the address typed.
+	nameOf := func(h hypervHostReport) string {
+		if multi || host.Cluster != "" {
+			return vmNonEmpty(strings.TrimSpace(h.ComputerName), vmNonEmpty(strings.TrimSpace(h.Name), "Hyper-V host"))
+		}
+		return vmNonEmpty(strings.TrimSpace(h.Name), "Hyper-V host")
+	}
+	if host.Cluster != "" {
+		cluster := vmCluster{Name: host.Cluster, Datacenter: dcName}
+		for _, part := range parts {
+			cluster.Hosts++
+			cluster.CPUCores += part.host.Cores
+			cluster.MemoryBytes += part.host.MemoryBytes
+		}
+		cluster.Hosts += len(failed)
+		inventory.Clusters = append(inventory.Clusters, cluster)
+	}
 
 	datastores := map[string]*vmDatastore{}
 	datastoreOrder := []string{}
-	addDatastore := func(name string) *vmDatastore {
+	// A volume that is not shared (C:, D:) is named after its host when more
+	// than one host is read, so two nodes' C: drives stay apart.
+	storeName := func(name string) string { return name }
+	addDatastore := func(name, owner string, volumes []hypervVolumeReport) *vmDatastore {
 		key := strings.ToLower(name)
 		if existing, ok := datastores[key]; ok {
+			if !vmContainsFold(existing.Hosts, owner) {
+				existing.Hosts = append(existing.Hosts, owner)
+			}
 			return existing
 		}
-		store := &vmDatastore{Name: name, Datacenter: hostName, Type: "SMB", Accessible: true, Shared: true, Hosts: []string{hostName}}
-		for _, volume := range host.Volumes {
-			if strings.EqualFold(strings.TrimRight(volume.Name, `\`), name) {
-				store.Type = vmNonEmpty(volume.FileSystem, "Volume")
-				store.CapacityBytes, store.FreeBytes = volume.CapacityBytes, volume.FreeBytes
-				store.Shared = strings.Contains(strings.ToLower(name), `\clusterstorage\`)
+		store := &vmDatastore{Name: name, Datacenter: dcName, Type: "SMB", Accessible: true, Shared: true, Hosts: []string{owner}}
+		volume := strings.TrimSuffix(name, " on "+owner)
+		for _, candidate := range volumes {
+			if strings.EqualFold(strings.TrimRight(candidate.Name, `\`), volume) {
+				store.Type = vmNonEmpty(candidate.FileSystem, "Volume")
+				store.CapacityBytes, store.FreeBytes = candidate.CapacityBytes, candidate.FreeBytes
+				store.Shared = strings.Contains(strings.ToLower(volume), `\clusterstorage\`)
 				if store.Shared {
 					store.Type = "CSV"
 				}
@@ -318,7 +381,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 	}
 	networks := map[string]*vmNetwork{}
 	networkOrder := []string{}
-	addNetwork := func(name string, vlan int) *vmNetwork {
+	addNetwork := func(name string, vlan int, owner string) *vmNetwork {
 		label := name
 		if vlan > 0 {
 			label = fmt.Sprintf("%s (VLAN %d)", name, vlan)
@@ -327,7 +390,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 		if existing, ok := networks[key]; ok {
 			return existing
 		}
-		network := &vmNetwork{Name: label, Datacenter: hostName, Kind: hypervNetworkKind, Switch: name}
+		network := &vmNetwork{Name: label, Datacenter: dcName, Kind: hypervNetworkKind, Switch: name}
 		if vlan > 0 {
 			network.VLAN = fmt.Sprint(vlan)
 		}
@@ -335,115 +398,164 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 		networkOrder = append(networkOrder, key)
 		return network
 	}
-	for _, sw := range report.Switches {
-		if strings.TrimSpace(sw.Name) != "" {
-			addNetwork(sw.Name, 0)
+	for _, part := range parts {
+		host := part.host
+		hostName := nameOf(host)
+		partLocal := part.local
+		// Disks of a remote host open through that host's administrative
+		// shares, by the name it was reached under.
+		// A cluster's own name or address moves between nodes, so each
+		// node is reached by its own name, or the address it answered on.
+		reach := vmNonEmpty(strings.TrimSpace(host.ReachedAs), vmNonEmpty(strings.TrimSpace(host.Name), hostName))
+		if host.Cluster != "" {
+			reach = vmNonEmpty(strings.TrimSpace(host.ReachedAs), hostName)
 		}
-	}
-
-	for _, source := range report.VMs {
-		vm := vmMachine{
-			Name: vmNonEmpty(source.Name, source.ID), ID: source.ID, InstanceUUID: source.ID,
-			BIOSUUID: strings.Trim(source.BIOSGUID, "{}"), BIOSSerial: source.BIOSSerial,
-			Datacenter: hostName, Cluster: host.Cluster, Host: hostName,
-			PowerState: hypervPowerState(source.EnabledState), GuestOS: source.GuestOS, GuestOSRunning: source.GuestOS,
-			GuestHostName: source.GuestHostName, CPUs: source.CPUs, CoresPerSocket: 0, MemoryMB: source.MemoryMB,
-			SecureBoot: source.SecureBoot, VTPM: source.TPM, Encrypted: source.Shielded,
-			Disks: []vmDisk{}, NICs: []vmNIC{}, Snapshots: []vmSnapshot{}, ConnectedMedia: []string{}, Passthrough: []string{}, GuestDisks: []vmGuestDisk{},
-			Source: vmSourceHyperV, Generation: source.Generation, ConfigVersion: source.Version,
-			IntegrationServices: source.Heartbeat, IntegrationVersion: source.IntegrationVersion, DynamicMemory: source.DynamicMemory,
-		}
-		if source.Generation >= 2 {
-			vm.Firmware = "efi"
-		} else {
-			vm.Firmware = "bios"
-		}
-		if source.Version != "" {
-			vm.HardwareVersion = "Hyper-V " + source.Version
-		}
-		if strings.Contains(strings.ToLower(source.GuestOS), "windows") && strings.HasPrefix(source.GuestOSVersion, "6.") {
-			vm.GuestID = "windows"
-		}
-		bootSet := false
-		for index, disk := range source.Disks {
-			entry := vmDisk{
-				Label: hypervDiskLabel(disk, index), Controller: disk.Controller, Bus: hypervAtoi(disk.ControllerNumber), Unit: hypervAtoi(disk.Location),
-				CapacityBytes: disk.MaxInternalSize, File: disk.Path, Provisioning: hypervDiskProvisioning(disk), Mode: "persistent", Sharing: "sharingNone",
+		if multi {
+			storeName = func(name string) string {
+				if name == "" || strings.HasPrefix(name, `\\`) || strings.Contains(strings.ToLower(name), `\clusterstorage\`) {
+					return name
+				}
+				return name + " on " + hostName
 			}
-			if disk.Passthrough {
-				entry.RDM = "physical"
-				entry.Label += " (pass-through disk " + vmNonEmpty(disk.HostDisk, "of the host") + ")"
+		}
+		inventory.Hosts = append(inventory.Hosts, vmHost{
+			Name: hostName, Datacenter: dcName, Cluster: host.Cluster, Vendor: host.Vendor, Model: host.Model, CPUModel: host.CPUModel,
+			Sockets: host.Sockets, Cores: host.Cores, Threads: host.Threads, CPUMhz: host.CPUMhz, MemoryBytes: host.MemoryBytes,
+			Version: vmNonEmpty(host.OSName, "Windows"), Build: host.OSBuild, ConnectionState: "connected", PowerState: "poweredOn", VMCount: len(part.vms),
+			Details: hypervHostDetails(host), Reach: reach,
+		})
+		for _, sw := range part.switches {
+			if strings.TrimSpace(sw.Name) != "" {
+				addNetwork(sw.Name, 0, hostName)
+			}
+		}
+		for _, source := range part.vms {
+			vm := vmMachine{
+				Name: vmNonEmpty(source.Name, source.ID), ID: source.ID, InstanceUUID: source.ID,
+				BIOSUUID: strings.Trim(source.BIOSGUID, "{}"), BIOSSerial: source.BIOSSerial,
+				Datacenter: dcName, Cluster: host.Cluster, Host: hostName,
+				PowerState: hypervPowerState(source.EnabledState), GuestOS: source.GuestOS, GuestOSRunning: source.GuestOS,
+				GuestHostName: source.GuestHostName, CPUs: source.CPUs, CoresPerSocket: 0, MemoryMB: source.MemoryMB,
+				SecureBoot: source.SecureBoot, VTPM: source.TPM, Encrypted: source.Shielded,
+				Disks: []vmDisk{}, NICs: []vmNIC{}, Snapshots: []vmSnapshot{}, ConnectedMedia: []string{}, Passthrough: []string{}, GuestDisks: []vmGuestDisk{},
+				Source: vmSourceHyperV, Generation: source.Generation, ConfigVersion: source.Version,
+				IntegrationServices: source.Heartbeat, IntegrationVersion: source.IntegrationVersion, DynamicMemory: source.DynamicMemory,
+			}
+			if source.Generation >= 2 {
+				vm.Firmware = "efi"
 			} else {
-				entry.Datastore = hypervVolumeFor(disk.Path, host.Volumes)
-				entry.LocalPath = hypervReachablePath(disk.Path, hostName, local)
-				entry.ParentPath = disk.ParentPath
-				entry.Format = strings.TrimPrefix(strings.ToLower(filepath.Ext(strings.ReplaceAll(disk.Path, `\`, "/"))), ".")
+				vm.Firmware = "bios"
 			}
-			if disk.Shared {
-				entry.Sharing = "sharingMultiWriter"
+			if source.Version != "" {
+				vm.HardwareVersion = "Hyper-V " + source.Version
 			}
-			if disk.Error != "" {
-				inventory.Warnings = append(inventory.Warnings, source.Name+": "+disk.Path+": "+disk.Error)
+			if strings.Contains(strings.ToLower(source.GuestOS), "windows") && strings.HasPrefix(source.GuestOSVersion, "6.") {
+				vm.GuestID = "windows"
 			}
-			if !bootSet && ((source.Generation < 2 && strings.EqualFold(disk.Controller, "IDE")) || source.Generation >= 2) {
-				entry.BootCandidate, bootSet = true, true
+			bootSet := false
+			for index, disk := range source.Disks {
+				entry := vmDisk{
+					Label: hypervDiskLabel(disk, index), Controller: disk.Controller, Bus: hypervAtoi(disk.ControllerNumber), Unit: hypervAtoi(disk.Location),
+					CapacityBytes: disk.MaxInternalSize, File: disk.Path, Provisioning: hypervDiskProvisioning(disk), Mode: "persistent", Sharing: "sharingNone",
+				}
+				if disk.Passthrough {
+					entry.RDM = "physical"
+					entry.Label += " (pass-through disk " + vmNonEmpty(disk.HostDisk, "of the host") + ")"
+				} else {
+					entry.Datastore = storeName(hypervVolumeFor(disk.Path, host.Volumes))
+					entry.LocalPath = hypervReachablePath(disk.Path, reach, partLocal)
+					entry.ParentPath = disk.ParentPath
+					entry.Format = strings.TrimPrefix(strings.ToLower(filepath.Ext(strings.ReplaceAll(disk.Path, `\`, "/"))), ".")
+				}
+				if disk.Shared {
+					entry.Sharing = "sharingMultiWriter"
+				}
+				if disk.Error != "" {
+					inventory.Warnings = append(inventory.Warnings, source.Name+": "+disk.Path+": "+disk.Error)
+				}
+				if !bootSet && ((source.Generation < 2 && strings.EqualFold(disk.Controller, "IDE")) || source.Generation >= 2) {
+					entry.BootCandidate, bootSet = true, true
+				}
+				if entry.Datastore != "" {
+					store := addDatastore(entry.Datastore, hostName, host.Volumes)
+					store.ProvisionedBytes += disk.MaxInternalSize
+				}
+				vm.ProvisionedBytes += disk.MaxInternalSize
+				vm.UsedBytes += disk.FileSize
+				vm.Disks = append(vm.Disks, entry)
 			}
-			if entry.Datastore != "" {
-				store := addDatastore(entry.Datastore)
-				store.ProvisionedBytes += disk.MaxInternalSize
+			if !bootSet && len(vm.Disks) > 0 {
+				vm.Disks[0].BootCandidate = true
 			}
-			vm.ProvisionedBytes += disk.MaxInternalSize
-			vm.UsedBytes += disk.FileSize
-			vm.Disks = append(vm.Disks, entry)
-		}
-		if !bootSet && len(vm.Disks) > 0 {
-			vm.Disks[0].BootCandidate = true
-		}
-		counted := map[string]bool{}
-		for _, disk := range vm.Disks {
-			if disk.Datastore != "" && !counted[strings.ToLower(disk.Datastore)] {
-				counted[strings.ToLower(disk.Datastore)] = true
-				datastores[strings.ToLower(disk.Datastore)].VMCount++
-			}
-		}
-		seenNetworks := map[string]bool{}
-		for index, nic := range source.NICs {
-			adapter := vmNonEmpty(nic.Name, fmt.Sprintf("Network adapter %d", index+1))
-			kind := "Synthetic"
-			if nic.Legacy {
-				kind = "Legacy (emulated)"
-			}
-			entry := vmNIC{Label: adapter, AdapterType: kind, MAC: hypervMAC(nic.MAC), ManualMAC: nic.StaticMAC, Connected: nic.Connected && nic.Switch != "",
-				IPAddresses: hypervAddressList(nic), Static: nic.GuestKnown && !nic.DHCP, GuestKnown: nic.GuestKnown}
-			hypervNoteGuestSettings(&entry, nic)
-			if nic.Switch != "" {
-				network := addNetwork(nic.Switch, nic.VLAN)
-				entry.Network = network.Name
-				if !seenNetworks[strings.ToLower(network.Name)] {
-					seenNetworks[strings.ToLower(network.Name)] = true
-					network.VMCount++
+			counted := map[string]bool{}
+			for _, disk := range vm.Disks {
+				if disk.Datastore != "" && !counted[strings.ToLower(disk.Datastore)] {
+					counted[strings.ToLower(disk.Datastore)] = true
+					datastores[strings.ToLower(disk.Datastore)].VMCount++
 				}
 			}
-			if vm.IPAddress == "" {
-				for _, address := range nic.Addresses {
-					if !strings.Contains(address, ":") {
-						vm.IPAddress = address
-						break
+			seenNetworks := map[string]bool{}
+			for index, nic := range source.NICs {
+				adapter := vmNonEmpty(nic.Name, fmt.Sprintf("Network adapter %d", index+1))
+				kind := "Synthetic"
+				if nic.Legacy {
+					kind = "Legacy (emulated)"
+				}
+				entry := vmNIC{Label: adapter, AdapterType: kind, MAC: hypervMAC(nic.MAC), ManualMAC: nic.StaticMAC, Connected: nic.Connected && nic.Switch != "",
+					IPAddresses: hypervAddressList(nic), Static: nic.GuestKnown && !nic.DHCP, GuestKnown: nic.GuestKnown}
+				hypervNoteGuestSettings(&entry, nic)
+				if nic.Switch != "" {
+					network := addNetwork(nic.Switch, nic.VLAN, hostName)
+					entry.Network = network.Name
+					if !seenNetworks[strings.ToLower(network.Name)] {
+						seenNetworks[strings.ToLower(network.Name)] = true
+						network.VMCount++
 					}
 				}
+				if vm.IPAddress == "" {
+					for _, address := range nic.Addresses {
+						if !strings.Contains(address, ":") {
+							vm.IPAddress = address
+							break
+						}
+					}
+				}
+				vm.NICs = append(vm.NICs, entry)
 			}
-			vm.NICs = append(vm.NICs, entry)
+			for _, checkpoint := range source.Checkpoints {
+				created, _ := time.Parse(time.RFC3339Nano, checkpoint.Created)
+				vm.Snapshots = append(vm.Snapshots, vmSnapshot{Name: checkpoint.Name, Created: created})
+			}
+			sort.SliceStable(vm.Snapshots, func(i, j int) bool { return vm.Snapshots[i].Created.Before(vm.Snapshots[j].Created) })
+			for index := range vm.Snapshots {
+				vm.Snapshots[index].Depth = index + 1
+			}
+			vm.ConnectedMedia = append(vm.ConnectedMedia, source.Media...)
+			inventory.VMs = append(inventory.VMs, vm)
 		}
-		for _, checkpoint := range source.Checkpoints {
-			created, _ := time.Parse(time.RFC3339Nano, checkpoint.Created)
-			vm.Snapshots = append(vm.Snapshots, vmSnapshot{Name: checkpoint.Name, Created: created})
+	}
+	for _, node := range failed {
+		state := "notResponding"
+		if node.State == "down" {
+			state = "disconnected"
 		}
-		sort.SliceStable(vm.Snapshots, func(i, j int) bool { return vm.Snapshots[i].Created.Before(vm.Snapshots[j].Created) })
-		for index := range vm.Snapshots {
-			vm.Snapshots[index].Depth = index + 1
+		inventory.Hosts = append(inventory.Hosts, vmHost{Name: vmNonEmpty(node.Name, "Cluster node"), Datacenter: dcName, Cluster: host.Cluster, Version: "Windows",
+			ConnectionState: state, PowerState: "unknown", ReadError: vmNonEmpty(node.Error, "It could not be read."), Addresses: node.Addresses})
+		owned := []string{}
+		for _, vm := range report.ClusterVMs {
+			if hypervSameHost(vm.OwnerNode, node.Name) {
+				owned = append(owned, vm.Name)
+			}
 		}
-		vm.ConnectedMedia = append(vm.ConnectedMedia, source.Media...)
-		inventory.VMs = append(inventory.VMs, vm)
+		if len(owned) > 0 {
+			sort.Strings(owned)
+			inventory.Warnings = append(inventory.Warnings, fmt.Sprintf("%s owns %s, which are not listed until it is read.", node.Name, strings.Join(owned, ", ")))
+		}
+	}
+	if host.Cluster != "" && !report.NodesRead {
+		// A read made with -SkipClusterNodes, or by a version that read
+		// only one node.
+		inventory.Warnings = append(inventory.Warnings, "This host is a member of failover cluster "+host.Cluster+". Only its own VMs were read; read it again with Read every node of its cluster ticked to see every VM.")
 	}
 	sort.SliceStable(inventory.VMs, func(i, j int) bool {
 		return strings.ToLower(inventory.VMs[i].Name) < strings.ToLower(inventory.VMs[j].Name)
@@ -573,4 +685,45 @@ func hypervMaskPrefix(mask string) (int, bool) {
 		return 0, false
 	}
 	return ones, true
+}
+
+// hypervSameHost compares two names of a Hyper-V host, full or short.
+func hypervSameHost(a, b string) bool {
+	if strings.EqualFold(a, b) {
+		return true
+	}
+	if strings.Trim(a, "0123456789.") == "" || strings.Trim(b, "0123456789.") == "" {
+		return false
+	}
+	return strings.EqualFold(strings.SplitN(a, ".", 2)[0], strings.SplitN(b, ".", 2)[0])
+}
+
+func vmContainsFold(list []string, value string) bool {
+	for _, item := range list {
+		if strings.EqualFold(item, value) {
+			return true
+		}
+	}
+	return false
+}
+
+// hypervHostOf names the Hyper-V computer that runs a VM of an inventory:
+// its node, reached as the read reached it, or the inventory's server for
+// an inventory read before nodes were read one by one.
+func hypervHostOf(inventory *vmInventory, vm vmMachine) string {
+	if inventory == nil {
+		return vm.Host
+	}
+	for _, host := range inventory.Hosts {
+		if strings.EqualFold(host.Name, vm.Host) && host.Name != "" {
+			return vmNonEmpty(host.Reach, host.Name)
+		}
+	}
+	return vmNonEmpty(vm.Host, inventory.Server)
+}
+
+// hypervSourceHost is the Hyper-V computer of a recorded source VM: its
+// node when recorded, else the server it was read from.
+func hypervSourceHost(server, host string) string {
+	return vmNonEmpty(strings.TrimSpace(host), server)
 }

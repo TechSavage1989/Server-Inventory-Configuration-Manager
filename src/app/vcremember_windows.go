@@ -96,7 +96,7 @@ func (a *application) tryVCAutoSignIn(tried map[string]time.Time, now time.Time)
 	}
 	a.mu.Lock()
 	runner := a.plans.runner
-	// Every server signs in in its own tab (rule 101): a server whose
+	// Every server signs in in its own tab (rule 102): a server whose
 	// sign-in is held is skipped, and a sign-in for a server not shown
 	// reads into a waiting tab, leaving the page as it is.
 	busy := a.vmware.action != ""

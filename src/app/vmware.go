@@ -226,7 +226,7 @@ func vmPluralText(n int, word string) string {
 
 // vmSessionSwitchRefusalLocked says why a Discovery step may not replace
 // or close server's connection now, or "". Every connection has its own
-// tab (rule 101), so reading or opening another server never touches the
+// tab (rule 102), so reading or opening another server never touches the
 // session a migration plan copies with; only closing that server's tab, or
 // opening a saved inventory over it, waits until the copy round ends.
 // Caller holds a.mu.
@@ -679,7 +679,7 @@ func (a *application) handleVMwareConnect(response http.ResponseWriter, request 
 func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thumbprint string, auto bool) (int, string) {
 	// Reading a server already open refreshes its session; another one
 	// opens in a tab of its own and every connection open stays open, so a
-	// migration plan keeps the session it copies with (rule 101).
+	// migration plan keeps the session it copies with (rule 102).
 	if status, message := a.startVMwareActionWith("connect", func() string {
 		return a.vmware.roomFor(endpoint.Host, vmConnKindVSphere)
 	}); status != 0 {
@@ -774,7 +774,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 		placedWaiting := intoWaiting && !vmConnMatches(a.vmware.activeConn(), endpoint.Host, vmConnKindVSphere)
 		if placedWaiting {
 			// The connection shown stays shown; this one waits in its own
-			// tab with its sign-in, so plans carry on (rule 101).
+			// tab with its sign-in, so plans carry on (rule 102).
 			waiting := vmConnection{server: endpoint.Host, account: user, password: signIn, thumbprint: thumbprint, inventory: inventory, plan: &plan, outputFolder: kept, reportPath: report}
 			if writeErr != nil {
 				waiting.reportPath = ""
@@ -875,7 +875,7 @@ func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, re
 	}
 	a.mu.Lock()
 	// A saved inventory opens in its own tab, or replaces the tab of the
-	// same server; every other connection stays open (rule 101).
+	// same server; every other connection stays open (rule 102).
 	why := a.vmware.roomFor(inventory.Server, kind)
 	if why == "" && a.vmware.isOpen(inventory.Server, kind) {
 		why = a.vmSessionSwitchRefusalLocked("Opening a saved inventory of "+inventory.Server, inventory.Server)
@@ -1087,7 +1087,7 @@ func (a *application) handleVMwareReset(response http.ResponseWriter, request *h
 	serial := a.vmware.inventorySerial + 1
 	forgotten := vmConnServer(a.vmware.activeConn())
 	// Forget forgets the connection being reviewed; the tab beside it, if
-	// any, is shown instead (rule 101). Logs and results stay.
+	// any, is shown instead (rule 102). Logs and results stay.
 	conns := a.vmware.vmConnFields
 	conns.forgetActive()
 	a.vmware = vmwareRuntime{logs: logs, nextLog: next, guestResult: guest, guestSerial: guestSerial, guestMessage: guestMessage, compare: compare, compareSerial: compareSerial, compareFolder: compareFolder, vmConnFields: conns}
@@ -1999,7 +1999,7 @@ func (a *application) discoveryLastStore() *discoveryLast {
 }
 
 // reopenLastDiscovery opens the inventory Discovery read last, and every
-// tab that was open beside it (rule 101), once, when the application starts
+// tab that was open beside it (rule 102), once, when the application starts
 // and nothing else is open. It only reads the saved files: signing in again
 // is the remembered sign-in's job.
 func (a *application) reopenLastDiscovery() {

@@ -1291,6 +1291,25 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!labels.some(t=>/Not in the live read/.test(t)),labels.join(' | '));
   assert(/^50% of 96/.test(labels[1]),labels[1]);assert(/^250 GB of 500 GB|^250/.test(labels[3]),labels[3]);
  }finally{await f.close();}});
+ await check('Hyper-V cluster: every node is listed with its own VMs, and a node not read offers Read the cluster again right there',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture(),ip='192.0.2.45';Object.assign(inv,{server:ip,serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',warnings:['NODE03 owns DB01, which are not listed until it is read.']});
+  const base=inv.hosts[0];
+  inv.hosts=[Object.assign({},base,{name:'NODE01',datacenter:ip,cluster:'HVCL01',reach:'NODE01'}),Object.assign({},base,{name:'NODE02',datacenter:ip,cluster:'HVCL01',reach:'192.0.2.33'}),
+   {name:'NODE03',datacenter:ip,cluster:'HVCL01',version:'Windows',connectionState:'notResponding',powerState:'unknown',readError:'Could not connect to NODE03: WinRM cannot complete the operation.',addresses:['192.0.2.34'],vmCount:0}];
+  inv.clusters=[{name:'HVCL01',datacenter:ip,hosts:3,cpuCores:48,memoryBytes:512*2**30}];
+  inv.vms.forEach((x,i)=>{x.host=i%2?'NODE02':'NODE01';x.datacenter=ip;x.cluster='HVCL01';x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:ip,account:'',summary:Object.assign(vmwareSummaryFixture(),{server:ip,serverType:'Hyper-V host'}),inventorySerial:7});
+  await f.page.waitForFunction(()=>Array.from(document.querySelectorAll('#vmInvTree .vm-inv-label')).some(e=>e.textContent==='NODE03'));
+  const lines=await treeLines(f);assert(lines.includes('3 NODE01')&&lines.includes('3 NODE02')&&lines.includes('3 NODE03'),lines.join(' | '));
+  assert(await f.page.locator('#vmHvAllNodes').isChecked(),'every node is read by default');
+  await f.page.locator('#vmInvTree li.vm-inv-item',{hasText:'NODE03'}).last().locator('> .vm-inv-row .vm-inv-label').click();
+  const box=f.page.locator('[data-hv-node-retry="NODE03"]');await box.waitFor();assert(/WinRM/.test(await box.textContent()));assert(/192\.0\.2\.34/.test(await box.textContent()));
+  await box.locator('button',{hasText:'Read the cluster again'}).click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
+  assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:ip,user:'',password:'',onlyThisHost:false},'the cluster is read again with the same sign-in');
+ }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
   const inv=f.vm.inventory,vmA=inv.vms[0],vmB=inv.vms[1],pts=n=>Array.from({length:n},(_,i)=>15+i%6*6);
@@ -1544,12 +1563,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmHvUser').fill('EXAMPLE\\admin');await f.page.locator('#vmHvRead').click();
   assert.equal(await f.page.locator('#vmHvStatus').textContent(),'Type the password for EXAMPLE\\admin, or choose your current sign-in.');assert.equal(vmwareCalls(f,'hyperv').length,0);
   await f.page.locator('#vmHvUser').fill('');await f.page.locator('#vmHvRead').click();await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
-  assert.deepEqual(vmwareCalls(f,'hyperv').map(c=>c.body),[{host:'',user:'',password:''}],'an empty host reads this computer as the current user');
+  assert.deepEqual(vmwareCalls(f,'hyperv').map(c=>c.body),[{host:'',user:'',password:'',onlyThisHost:false}],'an empty host reads this computer as the current user');
   assert(await f.page.locator('#vmStop').isVisible());assert(await f.page.locator('#vmHvHost').isDisabled());
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});await f.page.waitForFunction(()=>!document.querySelector('#vmHvHost').disabled);
   await f.page.locator('#vmHvHost').fill('hv01.example.com');await f.page.locator('#vmHvUser').fill('EXAMPLE\\admin');await f.page.locator('#vmHvPassword').fill('Synthetic-Pa55');await f.page.locator('#vmHvPassword').press('Enter');
   await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
-  assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:'hv01.example.com',user:'EXAMPLE\\admin',password:'Synthetic-Pa55'});assert.equal(await f.page.locator('#vmHvPassword').inputValue(),'','the password leaves the page');
+  assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:'hv01.example.com',user:'EXAMPLE\\admin',password:'Synthetic-Pa55',onlyThisHost:false});assert.equal(await f.page.locator('#vmHvPassword').inputValue(),'','the password leaves the page');
   const inventory=vmwareInventoryFixture();Object.assign(inventory,{server:'hv01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2022 Datacenter'});
   const app=inventory.vms.find(v=>v.id==='vm-app01');Object.assign(app,{source:'hyperv',generation:2,integrationServices:'ok',integrationVersion:'10.0.20348',dynamicMemory:true,toolsStatus:'',toolsVersion:'',toolsRunning:false});
   app.disks=[{label:'Hard drive on SCSI controller 0 location 0',controller:'SCSI',capacityBytes:136365211648,datastore:'D:',file:'D:\\VMs\\APP01\\APP01.vhdx',localPath:'\\\\hv01.example.com\\D$\\VMs\\APP01\\APP01.vhdx',provisioning:'dynamic',mode:'persistent',sharing:'sharingNone'}];
@@ -2901,7 +2920,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmServer').value==='vc01.example.com'&&document.querySelector('#vmUser').value==='reader@vsphere.local');
   assert.equal(await f.page.locator('#vmPassword').getAttribute('placeholder'),'Password');
   const box=f.page.locator('#vmRemember');assert(await box.isVisible()&&!(await box.isChecked())&&!(await box.isDisabled()),'Remember this sign-in is offered, unticked');
-  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember').textContent()));
+  assert(/encrypted by Windows for your account/.test(await f.page.locator('.vm-remember:has(#vmRemember)').textContent()));
   assert(!/never saved/.test(await f.page.locator('#vmConnectTitle').locator('xpath=..').textContent()),'the screen no longer says the password is never saved');
   await f.page.locator('#vmConnect').click();
   await f.page.waitForFunction(()=>/Type the password for reader@vsphere.local/.test(document.querySelector('#vmConnectStatus').textContent));
@@ -2959,7 +2978,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,
    planCopy:{plans:['Wave 1'],servers:['vc01.example.com'],vms:4,cutover:false}});
   await goTool(f,'environment');await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Plan copying');
-  // Every server reads into its own tab (rule 101): nothing waits for the copy.
+  // Every server reads into its own tab (rule 102): nothing waits for the copy.
   assert(await f.page.locator('#vmReadNotice').isHidden(),'no notice says reading waits for the plan');
   await openReads(f);await f.page.locator('#vmServer').fill('vc01.example.com');await f.page.locator('#vmUser').fill('readonly@vsphere.local');
   assert(await f.page.locator('#vmConnect').isEnabled(),'reading the same vCenter again stays available');

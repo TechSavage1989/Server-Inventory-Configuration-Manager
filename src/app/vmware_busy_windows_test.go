@@ -23,7 +23,7 @@ func TestPlanCopyKeepsDiscoveryReadsAndCollectionsAvailable(t *testing.T) {
 		t.Fatal("a read of the same server was refused:", text)
 	}
 	a.finishVMwareAction("connected", "")
-	// Another server opens in its own tab (rule 101): only closing the tab
+	// Another server opens in its own tab (rule 102): only closing the tab
 	// of the server the plan copies with waits.
 	if why := a.vmSessionSwitchRefusalLocked("Reading vc02.example.com", "vc02.example.com"); why != "" {
 		t.Fatal("a read of another server was refused:", why)

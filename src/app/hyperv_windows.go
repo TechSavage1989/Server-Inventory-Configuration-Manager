@@ -47,6 +47,9 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		Host     string `json:"host"`
 		User     string `json:"user"`
 		Password string `json:"password"`
+		// OnlyThisHost reads the host alone, not the other nodes of its
+		// cluster (the tick Read every node of its cluster, on by default).
+		OnlyThisHost bool `json:"onlyThisHost"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -69,7 +72,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 	}
 	// Reading a Hyper-V host already open refreshes its tab; any other
 	// host opens in a tab of its own beside every connection already open
-	// (rule 101), so nothing waits for a migration plan copy.
+	// (rule 102), so nothing waits for a migration plan copy.
 	if status, message := a.startVMwareActionWith("hyperv", func() string {
 		return a.vmware.roomFor(vmNonEmpty(host, a.computerName), vmConnKindHyperV)
 	}); status != 0 {
@@ -86,7 +89,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 	a.mu.Unlock()
 	go func() {
 		defer cancel()
-		report, err := a.runHyperVRead(ctx, host, user, password)
+		report, err := a.runHyperVRead(ctx, host, user, password, input.OnlyThisHost)
 		password = ""
 		if err != nil {
 			a.mu.Lock()
@@ -139,7 +142,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 
 // runHyperVRead runs Read-HyperVHost.ps1. The account, when given, reaches
 // the script only as one JSON line on standard input.
-func (a *application) runHyperVRead(ctx context.Context, host, user, password string) (*hypervReport, error) {
+func (a *application) runHyperVRead(ctx context.Context, host, user, password string, onlyThisHost bool) (*hypervReport, error) {
 	runtimeRoot := filepath.Join(a.update.appDataRoot, "Runtime")
 	if err := os.MkdirAll(runtimeRoot, 0700); err != nil {
 		return nil, err
@@ -157,6 +160,9 @@ func (a *application) runHyperVRead(ctx context.Context, host, user, password st
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-ResultPath", resultPath}
 	if host != "" {
 		arguments = append(arguments, "-ComputerName", host)
+	}
+	if onlyThisHost {
+		arguments = append(arguments, "-SkipClusterNodes")
 	}
 	command := exec.CommandContext(ctx, a.powerShellPath, arguments...)
 	if user != "" {
