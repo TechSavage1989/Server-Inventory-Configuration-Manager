@@ -43,10 +43,32 @@ function planView(p){
   return o;});
  return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
 }
+// Cutover actions (rule 106): each cut-over VM of a plan with actions shows
+// them done; the demo's DNS server answers with the A and PTR changes.
+function cutoverList(){var out=[];PLANS.forEach(function(p){var a=p.settings.cutoverActions;if(!a){return;}p.vms.forEach(function(v){if(v.state!=='done'){return;}var mine=(a.vms||[]).filter(function(x){return x.vmId===v.id;})[0]||{},steps=[];
+  if(a.preScript){steps.push({key:'pre',title:'Before cutover: '+a.preScript.split('\\').pop(),state:'done'});}
+  if(a.dns&&a.dns.enabled&&mine.address){steps.push({key:'dns',title:'DNS records on '+a.dns.server,state:'done',message:'Moved the A and PTR records to '+mine.address.split('/')[0]+'. The old records were saved first.'});}
+  if(a.postScript){steps.push({key:'post',title:'After cutover: '+a.postScript.split('\\').pop(),state:'done'});}
+  if(steps.length){out.push({vm:v.name,vmId:v.id,planId:p.id,plan:p.name,started:v.cutOver||iso(),steps:steps});}});});return out;}
+on('/api/cutover',function(q){var d=q.data||{};
+ if(q.method==='GET'){return ok({cutovers:cutoverList()});}
+ if(d.action==='preview'){return ok({previews:(d.vms||[]).map(function(v){var m=invVM(v.vmId)||{},name=String(v.name).toLowerCase(),zone=(d.dns&&d.dns.zone)||'corp.example.com',old=(m.ipAddress||'10.20.0.50'),nw=String(v.address).split('/')[0],rev=function(ip){var o=ip.split('.');return {zone:o[2]+'.'+o[1]+'.'+o[0]+'.in-addr.arpa',name:o[3]};},ro=rev(old),rn=rev(nw);
+   return {key:v.vmId,vm:v.name,fqdn:name+'.'+zone,old:old,new:nw,hash:'demo-'+v.vmId+'-'+nw,changes:[{op:'add',type:'A',zone:zone,name:name,data:nw},{op:'remove',type:'A',zone:zone,name:name,data:old},{op:'add',type:'PTR',zone:rn.zone,name:rn.name,data:name+'.'+zone},{op:'remove',type:'PTR',zone:ro.zone,name:ro.name,data:name+'.'+zone}],notes:[]};})});}
+ if(d.action==='applyDNS'||d.action==='runPost'){return ok();}
+ if(d.action==='previewVM'){return ok({preview:{key:d.vm,vm:d.vm,changes:[],notes:['The DNS server already holds the new records.']}});}
+ return bad('Unknown action.');});
+// Dry run (rule 107): an estimate from the fictional inventory, assuming
+// 100 MB/s per copy and 3% change a day. Nothing moves.
+on('/api/plans/dryrun',function(q){var d=q.data||{},rate=104857600,conc=Math.max(1,d.concurrency||2),vms=[],lanes=[],seed=0,day=0,longest=0,need=0;for(var i=0;i<conc;i++){lanes.push(0);}
+ (d.vmIds||[]).forEach(function(id){var m=invVM(id);if(!m.name){return;}var used=m.usedBytes||GB(40),off=(d.methods||{})[id]==='offline',secs=Math.round(used/rate),change=Math.round(used*0.03),cut=off?secs+480:Math.round(change*(d.syncMinutes||60)/1440/rate)+Math.round(used/(300*1048576))+480;
+   if(!off){lanes.sort(function(a,b){return a-b;});lanes[0]+=secs;seed+=used;day+=change;}longest=Math.max(longest,cut);need+=Math.round(used*1.05)+GB(1);
+   vms.push({id:id,name:m.name,method:off?'offline':'',usedBytes:used,changePerDay:change,changeMeasured:false,seedSeconds:off?0:secs,syncBytes:off?0:Math.round(change*(d.syncMinutes||60)/1440),syncSeconds:off?0:Math.max(1,Math.round(change*(d.syncMinutes||60)/1440/rate)),cutoverSeconds:cut,copyNeed:Math.round(used*1.05)+GB(1)});});
+ var free=GB(2048);
+ return ok({dryRun:{vms:vms,rate:rate,rateMeasured:false,rateFrom:0,limitMbps:0,concurrency:conc,seedBytes:seed,seedSeconds:Math.max.apply(null,lanes),syncBytesPerDay:day,syncMbps:day*8/86400/1e6,longestCutover:longest,copyFolder:d.copyRoot||'D:\\Hyper-V\\Disks',copyNeed:need,copyFree:free,copyOk:need<=free,datastores:[],assumptions:['No earlier copies to measure: 100 MB/s per copy assumed.','Each VM changes about 3% of its used data a day.','A cutover takes 2 minutes to shut down, a verify of the copy at 300 MB/s, 1 minute to create the VM and 5 minutes of fix-up.'],warnings:[]}});});
 function planById(id){return PLANS.filter(function(p){return p.id===id;})[0];}
 on('/api/plans',function(q){var d=q.data;
  if(q.method==='GET'){var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
-  var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false};
+  var out={ok:true,plans:PLANS.map(planView),sweeping:Object.keys(live).length>0,blocked:'',hyperVHere:true,inventory:{open:!!VM.inventory,server:VM.inventory&&VM.inventory.server,serverType:VM.inventory&&VM.inventory.serverType,live:true},waves:waves,testing:false,cutovers:cutoverList()};
   if(q.query.get('switches')==='1'){out.switches=[{name:'SET-vSwitch0',type:'External'},{name:'Isolated test',type:'Private'}];}
   return J(200,out);}
  if(d.action==='create'){if(!d.vmIds||!d.vmIds.length){return bad('Choose at least one VM.');}var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
@@ -65,6 +87,7 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='method'){pick().forEach(function(v){v.method=d.method||'';if(v.method==='offline'&&v.state==='failed'){v.state='waiting';v.error='';}});return ok();}
  if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
  if(d.action==='oldvm'){var ov=pick()[0];if(!ov||ov.state!=='done'){return bad('Choose one cut-over VM.');}ov.oldVM=oldVMDone(now(),ov.name);vlog('[INFO] Set the network adapters of '+ov.name+'\'s old VM to not connect and renamed it MIGRATED - DO NOT POWER ON - '+ov.name+'. Records were saved first, so Roll back puts them back.');return ok();}
+ if(d.action==='cutoverActions'){p.settings.cutoverActions=d.cutoverActions||null;vlog('[INFO] Saved the cutover actions of '+p.name+'.');return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
  if(d.action==='test'){var v=pick()[0];if(!v||v.state!=='ready'){return bad('Only a VM that is in sync can be tested.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='findTest'){var vf=pick()[0];if(!vf||!vf.test){return bad('That VM has no test VM.');}if(!vf.test.vmId){vf.test.vmId=uuid();}return ok({vmId:vf.test.vmId,state:vf.test.off?'Off':'Running'});}

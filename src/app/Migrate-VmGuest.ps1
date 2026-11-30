@@ -1139,6 +1139,46 @@ function Get-AutoAdapterPairs {
     return $pairs
 }
 
+# The plan's new address for one recorded adapter, in the recording's form:
+# the IPv4 manual addresses, IPv4 gateways and (when given) DNS servers are
+# replaced; everything else (IPv6, suffix, WINS) stays as recorded.
+function ConvertTo-NewAddressConfig {
+    param([object]$Source, [object]$Entry)
+    $copy = $Source | Select-Object *
+    $copy.Static = $true
+    $copy.Dhcp = $false
+    $copy.Addresses = @(@($Source.Addresses | Where-Object { [string]$_.Address -match ':' }) + @([pscustomobject]@{ Address = [string]$Entry.address; PrefixLength = [int]$Entry.prefix; Family = 'IPv4'; Origin = 'Manual' }))
+    if ([string]$Entry.gateway) {
+        $copy.Gateways = @(@($Source.Gateways | Where-Object { [string]$_.NextHop -match ':' }) + @([pscustomobject]@{ NextHop = [string]$Entry.gateway; Metric = 0; Family = 'IPv4' }))
+    } else {
+        $copy.Gateways = @($Source.Gateways | Where-Object { [string]$_.NextHop -match ':' })
+    }
+    if (@($Entry.dns | Where-Object { $_ }).Count -gt 0) { $copy.DnsServers = @($Entry.dns | Where-Object { $_ }) }
+    return $copy
+}
+
+# Runs the plan's one command with cmd.exe and waits for it (at most the
+# plan's limit). Its output goes to files in the run folder, read back and
+# cut to the last 2000 characters. A command still running at the limit is
+# left running and reported.
+function Invoke-CutoverCommand {
+    param([string]$Text, [int]$Seconds)
+    if ($Seconds -le 0) { $Seconds = 300 }
+    $out = Join-Path $WorkPath 'Cutover-Command-Output.txt'
+    $err = Join-Path $WorkPath 'Cutover-Command-Errors.txt'
+    $cmd = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    Write-GuestLog ('Running the cutover command: ' + $Text)
+    $process = Start-Process -FilePath $cmd -ArgumentList @('/d', '/c', $Text) -WorkingDirectory $env:SystemRoot -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow -PassThru
+    $finished = $process.WaitForExit($Seconds * 1000)
+    $output = ''
+    foreach ($file in @($out, $err)) { if (Test-Path -LiteralPath $file) { $output += [IO.File]::ReadAllText($file) } }
+    $output = $output.Trim()
+    if ($output.Length -gt 2000) { $output = '...' + $output.Substring($output.Length - 2000) }
+    if (-not $finished) { return [pscustomobject]@{ Status = 'warning'; Message = ('The command was still running after ' + $Seconds + ' seconds and was left running. ' + $output).Trim() } }
+    if ($process.ExitCode -ne 0) { return [pscustomobject]@{ Status = 'warning'; Message = ('The command ended with exit code ' + $process.ExitCode + '. ' + $output).Trim() } }
+    return [pscustomobject]@{ Status = 'done'; Message = ('The command finished. ' + $output).Trim() }
+}
+
 function Invoke-AutoFixup {
     $platform = Get-Platform
     if ($platform.Name -eq 'VMware') { throw 'This computer still runs on VMware. The automatic fix-up runs only on the new VM after the cutover.' }
@@ -1174,6 +1214,19 @@ function Invoke-AutoFixup {
         $capture = Get-Capture
         $static = @()
         if ($capture) { $static = @($capture.State.Adapters | Where-Object { $_.Static }) }
+        # New addresses chosen in the plan's cutover actions, by the adapter's
+        # MAC address inside the old guest. An adapter recorded with DHCP
+        # takes its new static address too.
+        $reip = @()
+        if ($plan -and $plan.reip) { $reip = @($plan.reip) }
+        if ($capture) {
+            foreach ($entry in $reip) {
+                $key = ConvertTo-MacKey $entry.capture
+                if (@($static | Where-Object { (ConvertTo-MacKey $_.MacAddress) -eq $key }).Count -eq 0) {
+                    $static += @($capture.State.Adapters | Where-Object { (ConvertTo-MacKey $_.MacAddress) -eq $key } | Select-Object -First 1)
+                }
+            }
+        }
         if (-not $capture) {
             $networkOk = $false
             & $step 'IP settings' 'failed' $(if ($oldPlatform -eq 'Hyper-V') { 'No recording of the old VM''s network settings was found. Read the old Hyper-V host again while the VM runs and copy once more, or put the settings back in Prepare and fix up.' } else { 'No recording of the old VM''s network settings was found. Read vCenter again and copy once more, or put the settings back in Prepare and fix up.' })
@@ -1183,6 +1236,10 @@ function Invoke-AutoFixup {
             try {
                 $present = @(Get-PresentAdapters)
                 $pairs = @(Get-AutoAdapterPairs -Static $static -Present $present -Map $map)
+                foreach ($pair in $pairs) {
+                    $entry = @($reip | Where-Object { (ConvertTo-MacKey $_.capture) -eq (ConvertTo-MacKey $pair.Source.MacAddress) }) | Select-Object -First 1
+                    if ($entry) { $pair.Source = ConvertTo-NewAddressConfig -Source $pair.Source -Entry $entry }
+                }
                 foreach ($pair in $pairs) {
                     foreach ($address in @($pair.Source.Addresses | Where-Object { $_.Origin -eq 'Manual' })) {
                         $owner = @($present | Where-Object { $_.InterfaceIndex -ne $pair.Target.InterfaceIndex -and @($_.Addresses | Where-Object { $_.Address -eq $address.Address }).Count -gt 0 })
@@ -1216,7 +1273,9 @@ function Invoke-AutoFixup {
                         $reached = [bool](Test-Connection -ComputerName ([string]$gateway[0].NextHop) -Count 2 -Quiet -ErrorAction SilentlyContinue)
                         $answer = $(if ($reached) { ' The gateway ' + $gateway[0].NextHop + ' answers.' } else { ' The gateway ' + $gateway[0].NextHop + ' does not answer yet: check the switch and VLAN.' })
                     }
-                    & $step 'IP settings' 'done' ('Put back ' + ($done -join '; ') + ' with the recorded gateway and DNS servers.' + $answer)
+                    $what = 'Put back '
+                    if ($reip.Count -gt 0) { $what = 'Put on (new addresses from the plan where chosen) ' }
+                    & $step 'IP settings' 'done' ($what + ($done -join '; ') + ' with the gateway and DNS servers.' + $answer)
                 }
             } catch {
                 $networkOk = $false
@@ -1263,7 +1322,28 @@ function Invoke-AutoFixup {
         } catch { & $step 'Activation' 'warning' ('Activation could not be checked: ' + $_.Exception.Message) }
     }
 
-    # 6. A restart to finish removing VMware Tools, after the result is back.
+    # 6. Services restarted in the order the plan lists them, then one
+    # command of the operator's own (cutover actions, rule 106). Neither
+    # fails the fix-up: they run after the network is right.
+    if ($plan -and $plan.services) {
+        $restarted = @(); $problems = @()
+        foreach ($name in @($plan.services)) {
+            try {
+                $service = Get-Service -Name ([string]$name) -ErrorAction Stop
+                if ([string]$service.Status -eq 'Running') { Restart-Service -Name $service.Name -Force -ErrorAction Stop } else { Start-Service -Name $service.Name -ErrorAction Stop }
+                $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(120))
+                $restarted += $service.Name
+            } catch { $problems += ([string]$name + ': ' + $_.Exception.Message) }
+        }
+        if ($problems.Count -gt 0) { & $step 'Services' 'warning' ('Restarted ' + $(if ($restarted.Count) { $restarted -join ', ' } else { 'none' }) + '. Not running: ' + ($problems -join '; ')) }
+        else { & $step 'Services' 'done' ('Restarted in order: ' + ($restarted -join ', ') + '.') }
+    }
+    if ($plan -and $plan.command -and [string]$plan.command.text) {
+        try { $ran = Invoke-CutoverCommand -Text ([string]$plan.command.text) -Seconds ([int]$plan.command.seconds); & $step 'Command' $ran.Status $ran.Message }
+        catch { & $step 'Command' 'warning' ('The command did not run: ' + $_.Exception.Message) }
+    }
+
+    # 7. A restart to finish removing VMware Tools, after the result is back.
     $restarting = $false
     if ($restart -and $want.restart -and $networkOk) {
         try {
