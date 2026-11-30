@@ -65,6 +65,8 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='method'){pick().forEach(function(v){v.method=d.method||'';if(v.method==='offline'&&v.state==='failed'){v.state='waiting';v.error='';}});return ok();}
  if(d.action==='checkOldVM'){p.vms.forEach(function(v){if(v.state==='done'&&v.oldVM){v.oldVM.checked=iso();}});return ok();}
  if(d.action==='oldvm'){var ov=pick()[0];if(!ov||ov.state!=='done'){return bad('Choose one cut-over VM.');}ov.oldVM=oldVMDone(now(),ov.name);vlog('[INFO] Set the network adapters of '+ov.name+'\'s old VM to not connect and renamed it MIGRATED - DO NOT POWER ON - '+ov.name+'. Records were saved first, so Roll back puts them back.');return ok();}
+ if(d.action==='verify'){var vv=pick()[0];if(!vv||!vv.seeded||vv.state==='done'){return bad('Only a VM with a finished copy that is not cut over can be verified.');}vv.verify={running:true,started:iso(),percent:0};vlog('[INFO] '+vv.name+': verifying the copy: every chunk is read back and compared with its record; nothing is changed.');return ok();}
+ if(d.action==='stopVerify'){var vx=pick()[0];if(vx&&vx.verify&&vx.verify.running){vx.verify={started:vx.verify.started,ended:iso(),passed:false,summary:'Stopped before every disk was read; nothing was changed.'};}return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
  if(d.action==='test'){var v=pick()[0];if(!v||v.state!=='ready'){return bad('Only a VM that is in sync can be tested.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='findTest'){var vf=pick()[0];if(!vf||!vf.test){return bad('That VM has no test VM.');}if(!vf.test.vmId){vf.test.vmId=uuid();}return ok({vmId:vf.test.vmId,state:vf.test.off?'Off':'Running'});}
@@ -124,6 +126,7 @@ X.afterCutover=function(vm,o){
  V.fixups=V.fixups.filter(function(x){return x.vm!==vm.name;});V.fixups.push(f);X.runFixup(f);
 };
 X.runFixup=function(f){f.state='waiting';f.message='Waiting for Windows in '+f.vm+' to start.';f.steps=[];f._t=0;f._run=true;delete f.finished;};
+tickers.push(function(){PLANS.forEach(function(p){p.vms.forEach(function(v){var f=v.verify;if(!f||!f.running){return;}f.percent=Math.min(100,(f.percent||0)+20);if(f.percent>=100){v.verify={started:f.started,ended:iso(),passed:true,percent:100,summary:'Passed: every chunk of '+(v.name.length%3+1)*40+' GB on 1 disk matches its record.',report:'D:\\Reports\\Verification\\'+p.name+'\\'+v.name+'-verify.html'};vlog('[INFO] '+v.name+': verify passed.');}});});});
 tickers.push(function(){V.fixups.forEach(function(f){if(!f._run){return;}f._t++;var all=fixSteps(f.vm,true);
  if(f._t<4){return;}if(f._t===4){f.state='running';f.message='Fixing up '+f.vm+' through PowerShell Direct.';}
  var n=Math.min(all.length,Math.floor((f._t-4)/2)+1);f.steps=all.slice(0,n);

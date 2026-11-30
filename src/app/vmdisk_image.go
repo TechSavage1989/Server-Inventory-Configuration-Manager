@@ -20,13 +20,16 @@ import (
 // reading it. Nothing here writes to a source image.
 
 const (
-	vmDiskFormatRaw      = "raw"
-	vmDiskFormatVHD      = "vhd"
-	vmDiskFormatVHDFixed = "vhd-fixed"
-	vmDiskFormatVHDX     = "vhdx"
-	vmDiskFormatQCOW2    = "qcow2"
-	vmDiskFormatVMDK     = "vmdk"
-	vmDiskFormatVMDKFlat = "vmdk-flat"
+	vmDiskFormatRaw       = "raw"
+	vmDiskFormatVHD       = "vhd"
+	vmDiskFormatVHDFixed  = "vhd-fixed"
+	vmDiskFormatVHDX      = "vhdx"
+	vmDiskFormatVHDXFixed = "vhdx-fixed"
+	vmDiskFormatVDI       = "vdi"
+	vmDiskFormatVDIFixed  = "vdi-fixed"
+	vmDiskFormatQCOW2     = "qcow2"
+	vmDiskFormatVMDK      = "vmdk"
+	vmDiskFormatVMDKFlat  = "vmdk-flat"
 
 	// vmDiskChainLimit stops a parent chain that loops or is absurdly long.
 	vmDiskChainLimit = 64
@@ -60,11 +63,14 @@ var vmDiskFormatNames = []struct {
 	ID, Name, Extension, Use string
 }{
 	{vmDiskFormatVHDX, "VHDX (dynamic)", ".vhdx", "Hyper-V, Scale HyperCore, Nutanix AHV"},
+	{vmDiskFormatVHDXFixed, "VHDX (fixed)", ".vhdx", "Hyper-V disks that should never grow, such as busy databases"},
 	{vmDiskFormatQCOW2, "qcow2", ".qcow2", "Proxmox VE, Nutanix AHV, Scale HyperCore, KVM"},
 	{vmDiskFormatVMDK, "VMDK (monolithic sparse)", ".vmdk", "VMware Workstation, vmkfstools -i on ESXi, Nutanix AHV"},
 	{vmDiskFormatVMDKFlat, "VMDK (ESXi flat)", ".vmdk", "ESXi datastores (descriptor plus -flat.vmdk)"},
 	{vmDiskFormatVHD, "VHD (dynamic)", ".vhd", "Older Hyper-V, Scale HyperCore, Virtual PC"},
 	{vmDiskFormatVHDFixed, "VHD (fixed)", ".vhd", "Azure uploads and tools that need a fixed VHD"},
+	{vmDiskFormatVDI, "VDI (dynamic)", ".vdi", "Oracle VirtualBox"},
+	{vmDiskFormatVDIFixed, "VDI (fixed)", ".vdi", "Oracle VirtualBox, pre-allocated"},
 	{vmDiskFormatRaw, "Raw image", ".img", "dd, physical disks (V2P), Proxmox, any hypervisor"},
 }
 
@@ -91,8 +97,10 @@ func vmDiskFormatLimit(format string) int64 {
 	switch format {
 	case vmDiskFormatVHD, vmDiskFormatVHDFixed:
 		return vhdMaxSize
-	case vmDiskFormatVHDX:
+	case vmDiskFormatVHDX, vmDiskFormatVHDXFixed:
 		return vhdxMaxSize
+	case vmDiskFormatVDI, vmDiskFormatVDIFixed:
+		return vdiMaxSize
 	case vmDiskFormatVMDK:
 		return vmdkSparseMaxSize
 	}
@@ -148,6 +156,8 @@ func openDiskImageDepth(path, format string, depth int) (vmDiskImage, error) {
 		image, err = openQCOW2Image(file, absolute, info.Size(), depth)
 	case vmDiskFormatVMDK:
 		image, err = openVMDKImage(file, absolute, info.Size(), depth)
+	case vmDiskFormatVDI:
+		image, err = openVDIImage(file, absolute, info.Size())
 	default:
 		err = fmt.Errorf("the disk format %q is not supported", format)
 	}
@@ -180,6 +190,8 @@ func vmProbeDiskFormat(file *os.File, size int64, name string) (string, error) {
 		return "", errors.New("this is an ESXi VMFS snapshot delta; remove all snapshots (Prepare source) so the disk is consolidated, then convert the base disk")
 	case has("conectix"):
 		return vmDiskFormatVHD, nil
+	case vmLooksLikeVDI(head):
+		return vmDiskFormatVDI, nil
 	}
 	if size >= 512 {
 		footer := make([]byte, 512)
@@ -204,6 +216,8 @@ func vmProbeDiskFormat(file *os.File, size int64, name string) (string, error) {
 		return "", errors.New("the file is named like a qcow2 image but has no qcow2 signature")
 	case strings.HasSuffix(lower, ".vmdk") && !strings.HasSuffix(lower, "-flat.vmdk"):
 		return "", errors.New("this VMDK is neither a descriptor nor a sparse disk; for a -flat.vmdk choose the small descriptor beside it, or this file as a raw image")
+	case strings.HasSuffix(lower, ".vdi"):
+		return "", errors.New("the file is named like a VirtualBox VDI but has no VDI signature")
 	case strings.HasSuffix(lower, ".iso"):
 		return "", errors.New("this is an ISO image, not a virtual disk")
 	}

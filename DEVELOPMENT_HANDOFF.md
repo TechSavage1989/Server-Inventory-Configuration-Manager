@@ -1,3 +1,7 @@
+## Converter formats, compression levels and Verify copy — 2026-11-30
+
+Source work for the next release (AGENTS.md rule 106): fixed-size VHDX and VirtualBox VDI (dynamic and fixed) in the Disk converter, Fast/Normal/Best compression for agent jobs and Send, and Verify copy with a pass or fail report on migration plan VMs. Go tests (including qemu-img cross-checks) and the new workspace checks pass on Linux; the Windows mount of a fixed VHDX runs in CI. Not field-validated: VirtualBox-written VDI files beyond qemu-img's, and a verify of a large copy over a real administrative share.
+
 ## 3.4.5 release preparation — 2026-11-30
 
 Patch release (owner approved the merge on 2026-11-30 and the standing approval covers publishing). 3.4.5 carries remembered places (#397, AGENTS.md rule 104): each Discovery connection keeps its tree view, open branches, open page and tab, filters and scroll by server and server type, every tab and tool keeps its scroll, and the top tab, tools and places are saved in `Settings\ui-place.json` through `/api/ui-place` so they come back after a restart or update. The published-upgrade check starts from v3.4.4 (SHA-256 `4525344342d48fd1eb7c7e4cfb52ea2358d69f1cd396259ce96836b5bf693226`). Not field-validated: remembered places across an update of a real installation with many open connections.

@@ -496,6 +496,7 @@ func (a *application) handleVMwareAgentSend(response http.ResponseWriter, reques
 		// a disk not listed is sent as a VHDX file.
 		Targets   map[string]string `json:"targets"`
 		Compress  bool              `json:"compress"`
+		Level     string            `json:"compressLevel"`
 		LimitMbps int               `json:"limitMbps"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
@@ -503,6 +504,12 @@ func (a *application) handleVMwareAgentSend(response http.ResponseWriter, reques
 	}
 	fail := func(message string) {
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": message})
+	}
+	if level, err := vmCleanCompressLevel(input.Level); err != nil {
+		fail(err.Error())
+		return
+	} else {
+		input.Level = level
 	}
 	address, err := vmReceiverAddress(input.Address)
 	if err != nil {
@@ -600,7 +607,7 @@ func (a *application) handleVMwareAgentSend(response http.ResponseWriter, reques
 				if err != nil {
 					return err
 				}
-				sink.Compress, sink.Throttle = input.Compress, throttle
+				sink.Compress, sink.Throttle, sink.Level = input.Compress, throttle, vmCompressFlateLevel(input.Level)
 				last := -1
 				id := fmt.Sprintf("send-%d", disk)
 				board.Begin(vmTransfer{ID: id, Kind: "send", Label: fmt.Sprintf("Disk %d", disk), Source: fmt.Sprintf("%s, disk %d", host, disk), Target: result.Name, Peer: address, Size: source.Size()})

@@ -890,6 +890,8 @@ type vmRemoteSink struct {
 	// Compress deflates chunks on the wire; the receiver inflates and
 	// checks each against its hash as before.
 	Compress bool
+	// Level is the deflate level (repl_compress.go); 0 is flate.BestSpeed.
+	Level int
 	// Throttle paces what is sent (after compression); nil sends at full speed.
 	Throttle *vmThrottle
 	// Rescan rebuilds the receiver's record from the target before copying.
@@ -1184,7 +1186,11 @@ func (s *vmRemoteSink) Write(index int, data []byte, hash string) (int64, error)
 		body = nil
 	} else if s.Compress {
 		var packed bytes.Buffer
-		writer, _ := flate.NewWriter(&packed, flate.BestSpeed)
+		level := s.Level
+		if level == 0 {
+			level = flate.BestSpeed
+		}
+		writer, _ := flate.NewWriter(&packed, level)
 		writer.Write(data)
 		writer.Close()
 		if packed.Len() < len(data) {

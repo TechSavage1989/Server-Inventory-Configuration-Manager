@@ -516,6 +516,20 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "verify", "stopVerify":
+		// Read the VM's copies back against their records and write a pass
+		// or fail report (movebatch_verify.go); nothing is changed.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.Action == "stopVerify" {
+			if !stopPlanVerify(input.ID, input.VMIDs[0]) {
+				err = errors.New("that VM's copy is not being verified")
+			}
+		} else {
+			err = a.startPlanVerify(runner, input.ID, input.VMIDs[0])
+		}
 	case "oldvm":
 		// Disconnect and rename now: finish what the plan chose for a
 		// cut-over VM's old VM (movebatch_oldvm_windows.go).

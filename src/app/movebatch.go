@@ -179,6 +179,8 @@ type mbVM struct {
 	// TestedAt is when the operator last ended a test VM of this VM, so the
 	// status track and the go/no-go check can say it was tested.
 	TestedAt time.Time `json:"testedAt,omitempty"`
+	// Verify is the last on-demand verification of the copies (movebatch_verify.go).
+	Verify   *mbVerify `json:"verify,omitempty"`
 	HyperVID string    `json:"hyperVId,omitempty"`
 	CutOver  time.Time `json:"cutOver,omitempty"`
 	// Notes are results worth keeping (cluster role, source adapters).
@@ -456,6 +458,10 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				waveBusy[vm.Wave]++
 				continue
 			case mbDone, mbTesting:
+				continue
+			}
+			if mbVerifyRunning(vm) {
+				// Its copies are being read back; it syncs once that ends.
 				continue
 			}
 			if !vm.CutoverAt.IsZero() && !now.Before(vm.CutoverAt) && (vm.Seeded || mbOffline(vm)) {
@@ -751,6 +757,9 @@ func (r *mbRunner) Load() error {
 	}
 	for _, plan := range plans {
 		for _, vm := range plan.VMs {
+			if mbVerifyRunning(vm) {
+				vm.Verify = &mbVerify{Started: vm.Verify.Started, Ended: vm.Verify.Started, Summary: "The application stopped while the copy was being verified; verify it again."}
+			}
 			switch vm.State {
 			case mbCopying:
 				vm.State, vm.Error = mbFailed, "The application stopped while this VM was being copied; the next round resumes where it stopped."
@@ -1597,6 +1606,9 @@ func (r *mbRunner) StartTest(ctx context.Context, id, vmID string) error {
 	case vm.State == mbTesting:
 		r.mu.Unlock()
 		return errors.New(vm.Name + " already has a test VM")
+	case mbVerifyRunning(vm):
+		r.mu.Unlock()
+		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
 	case vm.State != mbReady:
 		r.mu.Unlock()
 		return errors.New(vm.Name + " must be in sync (its last round finished) to test it")
