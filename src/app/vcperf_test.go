@@ -166,3 +166,63 @@ func TestVSphereUtilizationMapsStatesAndReadyTime(t *testing.T) {
 		t.Fatalf("a host in maintenance still reports %+v", totals)
 	}
 }
+
+func TestVSphereUtilizationShowsQuickStatisticsFirstAndReadsCountersOnce(t *testing.T) {
+	options, done := vcPerfTestServer(t)
+	defer done()
+	vcPerfCounterMu.Lock()
+	vcPerfCounterCache = map[string]map[string]int32{}
+	vcPerfCounterMu.Unlock()
+	run := func() []hvPerfSample {
+		var mu sync.Mutex
+		lines := []hvPerfSample{}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		_ = vcPerfRun(ctx, options, time.Hour, time.Hour, func(line string) {
+			sample, ok, err := parseHVPerfLine(line)
+			if !ok || err != nil {
+				t.Errorf("line %q: %v", line, err)
+				return
+			}
+			mu.Lock()
+			lines = append(lines, sample)
+			whole := !sample.Partial && !sample.ProgressOnly
+			mu.Unlock()
+			if whole {
+				cancel()
+			}
+		})
+		mu.Lock()
+		defer mu.Unlock()
+		return lines
+	}
+	steps := func(lines []hvPerfSample) string {
+		out := []string{}
+		for _, line := range lines {
+			switch {
+			case line.ProgressOnly:
+				out = append(out, line.Progress.Step)
+			case line.Partial:
+				out = append(out, "partial")
+			default:
+				out = append(out, "whole")
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	first := run()
+	if got := steps(first); got != "signin,counters,inventory,partial,rates,whole" {
+		t.Fatalf("first run %s", got)
+	}
+	partial := first[3]
+	if len(partial.Hosts) != 3 || partial.Hosts[0].RatesRead {
+		t.Fatalf("partial %+v", partial.Hosts)
+	}
+	if !first[5].Hosts[0].RatesRead {
+		t.Fatal("whole sample without rates")
+	}
+	// The counter list is read once per server: the next run skips it.
+	if got := steps(run()); got != "signin,inventory,partial,rates,whole" {
+		t.Fatalf("second run %s", got)
+	}
+}
