@@ -1,6 +1,6 @@
 ## 3.4.1 release preparation — 2026-11-30
 
-Patch release (owner's standing approval to publish once merged). 3.4.1 carries plan syncs that run while another VM of the plan is still seeding (#384, AGENTS.md rule 41; urgent for the owner's running plan), every node of a Hyper-V cluster in Discovery (#380, rule 101), many Discovery connections in tabs (#383, rule 102), faster Utilization with live progress (#381, rules 92 and 93) and the Consoles button docked in the status bar (#382, rule 69). The published-upgrade check starts from v3.4.0 (SHA-256 `5182028a8d9d5df20f3b2a44374d666270a23181e134bd7df1f25d1df08ec757`). Not field-validated: a real cluster read by name and address, several real vCenters at once, runspace-pool CIM reads and vCenter counter timings.
+Patch release (owner's standing approval to publish once merged). 3.4.1 carries plan syncs that run while another VM of the plan is still seeding (#384, AGENTS.md rule 41; urgent for the owner's running plan), every node of a Hyper-V cluster in Discovery (#380, rule 101), faster Utilization with live progress (#381, rules 92 and 93) and the Consoles button docked in the status bar (#382, rule 69). The published-upgrade check starts from v3.4.0 (SHA-256 `5182028a8d9d5df20f3b2a44374d666270a23181e134bd7df1f25d1df08ec757`). Not field-validated: a real cluster read by name and address, runspace-pool CIM reads and vCenter counter timings.
 
 ## 3.4.0 published and verified — 2026-11-30
 
