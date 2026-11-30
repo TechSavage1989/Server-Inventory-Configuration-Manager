@@ -89,3 +89,11 @@ func TestHyperVClusterReadOfOneNodeSaysSo(t *testing.T) {
 		t.Fatal("source host")
 	}
 }
+
+func TestSavedOneNodeReadIsReworded(t *testing.T) {
+	inventory := vmInventory{ServerType: hypervServerType, Warnings: []string{"This host is a member of failover cluster MCHC. Only its own VMs were read; read each cluster node to see every VM.", "Other."}}
+	hypervUpdateOldWarnings(&inventory)
+	if inventory.Warnings[0] != hypervOneNodeWarning("MCHC") || inventory.Warnings[1] != "Other." {
+		t.Fatalf("warnings: %v", inventory.Warnings)
+	}
+}

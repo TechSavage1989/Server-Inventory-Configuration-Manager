@@ -393,6 +393,7 @@ async function fixture(browser,old=false){
    if(req.method==='GET'){send(200,Object.assign({ok:true,sweeping:false,blocked:'',hyperVHere:true,testing:false,waves:{},switches:[{name:'Isolated',type:'Private'}]},plans));return;}
    if(data.action==='sync'){send(200,{ok:true,sync:plans.syncAnswer||{queued:(data.vmIds&&data.vmIds.length)||1}});return;}
    if(data.action==='create'){plans.plans.push({id:'p1',name:data.name,server:'vc01.example.com',paused:false,settings:data.settings,throttle:'no limit',summary:{total:data.vmIds.length,waiting:data.vmIds.length,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:data.vmIds.map(id=>({id,name:id.replace('vm-','').toUpperCase(),wave:0,state:'waiting',seeded:false,failures:0}))});send(200,{ok:true,id:'p1'});return;}
+   if(plans.answers&&plans.answers[data.action]){send(200,plans.answers[data.action]);return;}
    send(200,{ok:true});return;
   }
   if(url.pathname==='/api/output-root'){let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);outputRootCalls.push(data);if(data.outputRoot==='Q:\\NoSuchDrive'){send(400,{ok:false,error:'Reports cannot be saved there: synthetic failure.'});return;}state.defaultOutputRoot=data.outputRoot;send(200,{ok:true,outputRoot:data.outputRoot,saved:true});return;}
@@ -1359,6 +1360,78 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await box.locator('button',{hasText:'Read the cluster again'}).click();
   await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
   assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:ip,user:'',password:'',onlyThisHost:false},'the cluster is read again with the same sign-in');
+ }finally{await f.close();}});
+ await check('Hyper-V: an inventory of one cluster node, saved by an older version, offers Read the cluster again on its Summary and cluster page',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture(),ip='192.0.2.33';Object.assign(inv,{server:ip,serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',collectedAt:'2026-11-30T07:11:00Z',warnings:['This host is a member of failover cluster HVCL01. Only its own VMs were read; read each cluster node to see every VM.']});
+  inv.hosts=[Object.assign(inv.hosts[0],{name:ip,datacenter:ip,cluster:'HVCL01'})];inv.clusters=[{name:'HVCL01',datacenter:ip,hosts:1,cpuCores:16,memoryBytes:96*2**30}];
+  inv.vms.forEach(x=>{x.host=ip;x.datacenter=ip;x.cluster='HVCL01';x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:ip,account:'',summary:Object.assign(vmwareSummaryFixture(),{server:ip,serverType:'Hyper-V host',collectedAt:'2026-11-30 09:43'}),inventorySerial:9});
+  await f.page.waitForFunction(ip=>document.querySelector('#vmDrawerTitle').textContent===ip,ip);
+  const one=f.page.locator('#vmDrawerBody [data-hv-one-node]');await one.waitFor();
+  const local=await f.page.evaluate(()=>{const d=new Date('2026-11-30T07:11:00Z'),p=n=>(n<10?'0':'')+n;return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());});
+  assert((await f.page.locator('#vmDrawerBody').textContent()).includes('Read at'+local),'Read at is the inventory\'s own time, not another connection\'s');
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'HVCL01'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='HVCL01');
+  const cl=f.page.locator('#vmDrawerBody [data-hv-one-node]');assert(/Only the node that was read is shown/.test(await cl.textContent()));
+  await cl.locator('[data-hv-read-cluster]').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Reading');
+  assert.deepEqual(vmwareCalls(f,'hyperv').at(-1).body,{host:ip,user:'',password:'',onlyThisHost:false});
+ }finally{await f.close();}});
+ await check('vCenter and ESXi: the top page, cluster, host and VM Summary show live Capacity and usage while the sign-in is held',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  const inv=f.vm.inventory,vmA=inv.vms[0];
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3}],inventorySerial:2});
+  const host=(n,cpu)=>({name:n,state:'up',error:'',cluster:'Prod-Cluster',datacenter:'DC-East',cpuSource:'vSphere',logicalProcessors:64,cpuPercent:cpu,memoryTotal:512*2**30,memoryFree:256*2**30,netRxBps:12e6,netTxBps:3e6,netLinkBps:4e10});
+  f.vcperf.view={status:'live',interval:20,at:'2026-11-29T09:30:00Z',warming:false,hosts:[host('esx01.example.com',40),host('esx02.example.com',20),host('esx03.example.com',0)],
+   vms:[{id:vmA.id,name:vmA.name,host:'esx01.example.com',state:'running',vcpus:4,cpuPercent:50,memoryMB:16384,activeMB:4096,uptimeSeconds:3600,heartbeat:'ok'}],
+   volumes:[{path:'DS-SSD-01',label:'DS-SSD-01',fileSystem:'VMFS',capacity:4*2**40,free:1*2**40,datacenter:'DC-East',hostNames:['esx01.example.com','esx02.example.com']}],history:{},warnings:[]};
+  const rows=()=>f.page.locator('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').allTextContents();
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .hvs-row').length===5&&!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  assert(f.vcperf.calls.some(c=>c.method==='GET'&&c.server==='vc01.example.com'),'the live read is the Discovery sign-in\'s');
+  let r=await rows();assert.equal(r[0],'20% of 192 threads',r.join(' | '));assert(/^3(\.0)? TB of 4(\.0)? TB/.test(r[3]),r[3]);
+  // The same cards as a host's Summary, the hosts added up (rule 103).
+  const cards=()=>f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents();
+  assert.deepEqual(await cards(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues']);
+  const hw=await f.page.locator('#vmDrawerBody .vm-card').first().textContent();assert(/3 of 3 hosts connected/.test(hw)&&/3 x Example R760/.test(hw)&&/1\.5 TB/.test(hw),hw);
+  const conf=await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent();assert(/3 x 8\.0\.2 build 22380479/.test(conf)&&/vSphere 8 Enterprise Plus/.test(conf),conf);
+  assert.equal(await f.page.locator('#vmHostsWatch').count(),1);
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'Prod-Cluster'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='Prod-Cluster'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
+  await f.page.waitForFunction(()=>!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  assert.deepEqual(await cards(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues'],'a cluster too');
+  assert(/HA|High availability/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent()));
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx01.example.com'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx01.example.com'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
+  await f.page.waitForFunction(()=>/^40%/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  await openVm(f,vmA.id);
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .hvs-row').length===2);
+  await f.page.waitForFunction(()=>/active of/.test(document.querySelectorAll('#vmDrawerBody .hvs-row .vm-usage-label span:last-child')[1].textContent));
+  // Without the sign-in (a saved inventory) the figures of the read stay.
+  Object.assign(f.state.vmware,{connections:[{server:'vc01.example.com',kind:'vsphere',signedIn:false,active:true}],inventorySerial:3});
+  await f.page.waitForTimeout(2500);
+  await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx02.example.com'}).first().click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx02.example.com');
+  await f.page.waitForTimeout(400);assert.equal(await f.page.locator('#vmDrawerBody .hvs-row').count(),0);
+ }finally{await f.close();}});
+ await check('ESXi: a read of one host opens at that host\'s Summary, like a Hyper-V host',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  // A vCenter without its sign-in keeps the read's figures in the same cards.
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .vm-card').length>=5);
+  assert.deepEqual(await f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues']);
+  assert(/Figures from the read/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(2).textContent()));
+  const inv=vmwareInventoryFixture();Object.assign(inv,{server:'esx01.example.com',serverType:'ESXi host',product:'VMware ESXi 8.0.2',clusters:[],hosts:[inv.hosts[0]]});inv.hosts[0].cluster='';inv.hosts[0].details.alarms=['Host memory usage'];
+  inv.vms.forEach(v=>{v.host='esx01.example.com';v.cluster='';});
+  f.vm.inventory=inv;f.vm.attention=['Host esx01.example.com alarm: Host memory usage.'];Object.assign(f.state.vmware,{server:'esx01.example.com',summary:Object.assign(vmwareSummaryFixture(),{server:'esx01.example.com',serverType:'ESXi host'}),inventorySerial:5});
+  await f.page.waitForFunction(()=>/esx01\.example\.com/.test(document.querySelector('#vmInvTree .vm-inv-row .vm-inv-label').textContent));
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerBody .vm-card'));
+  assert.deepEqual(await f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents(),['Hardware','Configuration','Capacity and usage','Related objects','Alarms and issues']);
+  assert(/Read at/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent()),'the root says when it was read');
+  assert.deepEqual(await f.page.locator('#vmHostsWatch li').allTextContents(),['Host esx01.example.com alarm: Host memory usage.'],'the root lists discovery\'s attention items once');
  }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
@@ -2477,10 +2550,6 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   let saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
   assert.equal(saved.settings.numaSpanning,'off');assert.equal(saved.settings.enhancedSession,'on');assert.equal(saved.settings.macBase,'00-15-5D-0A');
   assert(saved.suggested.includes('!set:numaSpanning')&&saved.suggested.includes('set:enhancedSession'),'the operator\'s value is recorded as theirs, the rest stay suggestions');
-  assert(await f.page.locator('#hbMgmtTools').isChecked(),'Install roles installs Hyper-V Manager and Failover Cluster Manager by default');assert(!saved.skipManagementTools);
-  await f.page.locator('#hbMgmtTools').uncheck();await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
-  assert.equal(vmwareCalls(f,'hvbuild/save').at(-1).body.plan.skipManagementTools,true,'unticking leaves the desktop tools out');
-  await f.page.locator('#hbMgmtTools').check();await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
   // Join: the cluster's current node can take the settings, unticked until chosen.
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
@@ -2731,7 +2800,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const facts=await f.page.locator('#vmDrawerBody').textContent();assert(facts.includes('High availabilityOn')&&facts.includes('DRSOn')&&facts.includes('vSphere 8 Enterprise Plus'),facts);
   await f.page.locator('#vmObjTab-configure').click();const licRow=await f.page.locator('#vmDrawerBody .vm-drawer-section',{hasText:'Licensing'}).locator('tbody tr').textContent();assert(licRow.includes('AB12C-*****-*****-*****-MN90P')&&licRow.includes('4 / 8 cpuPackage')&&licRow.includes('2026-12-15'),licRow);
   await openTree(f,'esx01.example.com');const kv=await f.page.locator('#vmDrawerBody').textContent();
-  assert(kv.includes('SVC1234')&&kv.includes('8.0.2 build 22380479')&&kv.includes('192.0.2.21')&&kv.includes('vSphere 8 Enterprise Plus')&&kv.includes('health yellow')&&kv.includes('1 item reported by the host.'),kv);
+  assert(kv.includes('SVC1234')&&kv.includes('8.0.2 build 22380479')&&kv.includes('192.0.2.21')&&kv.includes('vSphere 8 Enterprise Plus')&&kv.includes('health yellow')&&kv.includes('Host hardware sensor <b>warning</b>'),kv);
   await f.page.setViewportSize({width:1440,height:1000});await f.page.evaluate(()=>document.activeElement.blur());await f.page.locator('#vmInv').evaluate(e=>e.scrollIntoView({block:'start'}));await f.page.screenshot({path:shots+'/vmware-hosts-1440x1000.png'});
   await f.page.locator('#vmObjTab-monitor').click();const mon=await f.page.locator('#vmDrawerBody').textContent();assert(mon.includes('Host hardware sensor <b>warning</b>')&&mon.includes('1 of 2 running'),mon);
   await f.page.locator('#vmObjTab-configure').click();const fold=re=>f.page.locator('#vmDrawerBody details > summary').filter({hasText:re}).first().locator('..');
@@ -3927,6 +3996,32 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await tile.click();await f.page.waitForTimeout(200);
   const shown=await f.page.locator('#asRows tr .as-name').allTextContents();assert.deepEqual(shown.sort(),['DC02','EPIC01']);
   assert((await f.page.locator('#asRows').textContent()).includes('this one brings it up to date'),'overdue is a detail of the Syncing row');
+ }finally{await f.close();}});
+ await check('Migration plans and All jobs and servers: a VM in test has Test VM console on the plan\'s node, found and started when its creation stopped part way',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  const testVMID='66666666-2222-3333-4444-555555555555';
+  f.plans.plans.push({id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{remoteHost:'hvc.example.com',node:'HV-NODE02',syncMinutes:5,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:1,scheduled:0,done:0,failed:0},
+   vms:[{id:'vm-app01',name:'APP01',wave:1,state:'testing',seeded:true,failures:0,test:{name:'APP01-TEST',vmId:'',folder:'C:\\ClusterStorage\\Volume1\\Migrations\\APP01',error:'the test VM was not made: Start-VM failed on HV-NODE02'}}]});
+  f.plans.answers={findTest:{ok:true,vmId:testVMID,state:'Off'},startTestVM:{ok:true,state:'Running'}};
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===1,null,{timeout:15000});
+  assert((await f.page.locator('#mpRows').textContent()).includes('Start-VM failed on HV-NODE02'),'the row keeps why the test VM was not made');
+  const btn=f.page.locator('#mpRows .console-button',{hasText:'Test VM console'});assert.equal(await btn.count(),1,'a test without a recorded ID still has its console button');
+  await btn.click();
+  await f.page.waitForSelector('#cfmDialog[open]',{timeout:15000});
+  assert((await f.page.locator('#cfmDialogText').textContent()).includes('is Off'),'an off test VM is offered Start first');
+  await f.page.locator('#cfmDialogGo').click();
+  for(let i=0;i<50&&!f.consoleCalls.some(c=>c.action==='open');i++){await new Promise(r=>setTimeout(r,100));}
+  const find=f.planCalls.find(c=>c.body.action==='findTest');assert.deepEqual(find.body.vmIds,['vm-app01']);assert.equal(find.body.id,'p1');
+  assert(f.planCalls.some(c=>c.body.action==='startTestVM'),'Start was asked for');
+  const opened=f.consoleCalls.find(c=>c.action==='open');assert(opened,'the console opened');
+  assert.equal(opened.body.platform,'hyperv');assert.equal(opened.body.id,testVMID);assert.equal(opened.body.host,'HV-NODE02','the console goes to the plan\'s node, not the cluster address');
+  // All jobs and servers: the row's Test VM console reads the test VM through the plan too.
+  f.plans.answers={findTest:{ok:true,vmId:testVMID,state:'Running'}};const finds=f.planCalls.filter(c=>c.body.action==='findTest').length;
+  f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Wave 1',state:'testing',stateText:'Testing',reason:'A test VM runs on differencing disks; syncs wait until the test ends.',percent:-1,lagSeconds:-1,wave:1,plan:'p1',vm:'vm-app01',actions:['endtest'],
+   consoles:[{label:'Test VM',target:{platform:'hyperv',id:'',name:'APP01-TEST',host:'HV-NODE02'},findPlan:'p1',findVm:'vm-app01',error:'the test VM was not made'}]}];
+  await f.page.locator('#cnHide').click();await goTool(f,'servers');const asBtn=f.page.locator('#tabServers .console-button',{hasText:'Test VM console'});await asBtn.waitFor({timeout:15000});await asBtn.click();
+  for(let i=0;i<50&&f.planCalls.filter(c=>c.body.action==='findTest').length===finds;i++){await new Promise(r=>setTimeout(r,100));}
+  assert.equal(f.planCalls.filter(c=>c.body.action==='findTest').pop().body.id,'p1','All jobs and servers reads the test VM through its plan');
  }finally{await f.close();}});
  await check('Migration plans: VMs are picked from the inventory, tiles filter the list, live progress shows speed and time left, and cutover needs selected in-sync VMs and the typed plan name',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
