@@ -2533,6 +2533,7 @@ func (a *application) serve(listener net.Listener) error {
 	go a.startDCMig()
 	mux.HandleFunc("/api/dc/", a.handleDC)
 	go a.runMigrateScheduler()
+	go a.runHVCheckWatch()
 	go a.resumeVMReceiver()
 	mux.HandleFunc("/api/hvremote/", a.handleHVRemote)
 	mux.HandleFunc("/api/console/", a.handleConsole)

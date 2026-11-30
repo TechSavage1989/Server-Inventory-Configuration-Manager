@@ -80,6 +80,10 @@ func hvBuildCheckSettings(plan *hvBuildPlan) error {
 	if settings.TimeZone != "" && !hvBuildTimeZonePattern.MatchString(settings.TimeZone) {
 		return fmt.Errorf("%q is not a Windows time zone name such as Eastern Standard Time", settings.TimeZone)
 	}
+	settings.UpdatePackage = strings.TrimSpace(settings.UpdatePackage)
+	if err := hvBuildCheckUpdatePackage(settings.UpdatePackage); err != nil {
+		return err
+	}
 	base, err := hvBuildCleanMACBase(settings.MACBase)
 	if err != nil {
 		return err

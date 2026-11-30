@@ -246,6 +246,15 @@ func TestReportsAndRunbookRenderEscapedAndSafe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(mustRead(t, runbook), "Hyper-V host verification") {
+		t.Fatal("a runbook without verification shows the section")
+	}
+	verified := filepath.Join(folder, "verified")
+	if withChecks, _, err := writeVMwarePlanOutputs(verified, inventory, plan, "HV-HOST02: Fail (3 passed, 1 failed).", "    Fail: <b>MTU</b>"); err != nil {
+		t.Fatal(err)
+	} else if page := mustRead(t, withChecks); !strings.Contains(page, "Hyper-V host verification") || !strings.Contains(page, "HV-HOST02: Fail") || strings.Contains(page, "<b>MTU") {
+		t.Fatal("the runbook lacks the verification or does not escape it")
+	}
 	text, _ := os.ReadFile(runbook)
 	for _, expected := range []string{"Wave 1", "Wave 2", "On hold (resolve blockers first)", "Generation 2", "Record settings", "Disconnect the old VM", "Where each part runs", "The Hyper-V host that will run the VM", "On the Hyper-V host, run this application", "choose Cut over in the VM&#39;s details (Move to Hyper-V)", `class="step" data-step="`, "Clear all ticks", "script-src '" + strings.ReplaceAll(vmRunbookScriptHash(), "+", "&#43;") + "'", "<script>" + vmRunbookScript + "</script>"} {
 		if !strings.Contains(string(text), expected) {
@@ -578,4 +587,13 @@ func TestReadinessFlagsADriveNamingAnImageThatIsNotConnected(t *testing.T) {
 func vmAssessPtr(vm vmMachine) *vmReadiness {
 	r := assessVM(vm, vmTargetHyperV, time.Now())
 	return &r
+}
+
+func mustRead(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
