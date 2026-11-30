@@ -294,7 +294,8 @@ window.TOUR_STEPS = [
    "Click from a host to a datastore to a VM and back (Escape goes back).",
    "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change.",
    "Open the vCenter's Utilization tab, then a cluster, a datastore and a VM, each with its own live figures.",
-   "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it."
+   "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it.",
+   "Read a cluster by its name or address: every node is listed with its own VMs, and the first figures show with a progress bar while the nodes are read side by side."
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
