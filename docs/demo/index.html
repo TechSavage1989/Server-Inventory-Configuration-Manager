@@ -2789,6 +2789,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function switchTab(name) {
     if(legacyTabs.hasOwnProperty(name)){showTool(name==='vmware'?(tools[activeTool.migration].pane==='tabVmware'&&activeTop==='migration'?activeTool.migration:'environment'):legacyTabs[name]);return;}
     if(tools[name]){showTool(name);return;}
+    placeMoved=true;placeLeave();
     activeTop=name;document.body.classList.toggle('on-migration',name==='migration');
     for (var i=0;i<topTabs.length;i++) {
       var n=topTabs[i];
@@ -2796,17 +2797,18 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var button=byId('tabButton'+n.charAt(0).toUpperCase()+n.slice(1));
       button.className='tab-button'+(n===name?' active':'');button.setAttribute('aria-selected',n===name?'true':'false');button.tabIndex=n===name?0:-1;
     }
-    if(name==='discovery'||name==='migration'){showToolPane(activeTool[name]);}else{activeTab=name;renderActivity();}
+    if(name==='discovery'||name==='migration'){showToolPane(activeTool[name]);}else{activeTab=name;renderActivity();placeArrive('tab:'+name,byId('tab'+name.charAt(0).toUpperCase()+name.slice(1)));placeSave();}
   }
   function showTool(id){
     if(id==='guide'){id='wizard';}// Guided migration is now part of New migration.
     if(id==='restore'){switchTab('restore');return;}// Restore is a top tab, not a tool.
     var t=tools[id];if(!t){return;}
-    activeTool[t.tab]=id;
+    placeMoved=true;activeTool[t.tab]=id;
     if(activeTop!==t.tab){switchTab(t.tab);}else{showToolPane(id);}
   }
   function showToolPane(id){
     var t=tools[id],host=byId(t.tab+'Host'),pane=byId(t.pane);
+    placeLeave();
     if(pane.parentNode!==host){host.appendChild(pane);}
     var panes=host.querySelectorAll('.tool-pane');for(var i=0;i<panes.length;i++){panes[i].classList.toggle('active',panes[i]===pane);}
     var items=byId(t.tab+'Nav').querySelectorAll('[data-tool]');
@@ -2826,6 +2828,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(id==='wizard'){nwOpen();}
     // A Build Hyper-V hosts editor marked stale (a new inventory) is drawn now, not at the next state poll.
     if(id==='hvbuild'){ncLoad();var hbEd=byId('hbEditor');if(hbEd&&(hbEd.getAttribute('data-stale')||!hbEd.childNodes.length)){hbRenderEditor();}}
+    placeArrive('tool:'+id,pane);if(t.view==='env'&&vmInventory&&placeKey&&place.inv[placeKey]){placeInvScroll(place.inv[placeKey]);}placeSave();
   }
   function getCheckedValues(selector){ var nodes=document.querySelectorAll(selector+':checked'), out=[]; for(var i=0;i<nodes.length;i++){out.push(nodes[i].value);} return out; }
   function setCheckedValues(selector, values){ var lookup={}; for(var i=0;i<values.length;i++){lookup[values[i]]=true;} var nodes=document.querySelectorAll(selector); for(var j=0;j<nodes.length;j++){nodes[j].checked=!!lookup[nodes[j].value];} syncCategoryState(); }
@@ -7344,7 +7347,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     body.setAttribute('aria-labelledby','vmObjTab-'+tab.id);
     body.textContent='';var box=el('div','vm-detail vm-tab-'+tab.id);if(ref.kind==='vm'){box.id='vmDetail';}body.appendChild(box);
     tab.render(box);
-    body.scrollTop=scroll;
+    body.scrollTop=scroll;placeInvSnapshot(false);
     if(focus){byId('vmDrawerTitle').focus();}
   }
   function vmShowTab(id){var b=byId('vmObjTab-'+id);if(b){b.click();}}
@@ -8298,6 +8301,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(hidden){note.textContent='Showing the first '+formatCount(vmInvLimit)+' items. Type more of a name to narrow the tree.';}
     var focus=focusId&&vmInvItemById(focusId)||tree.querySelector('li[aria-selected="true"]')||tree.querySelector('li.vm-inv-item');
     if(focus){focus.tabIndex=0;}
+    placeInvSnapshot(false);
   }
   // What kind of connection it is, for the tree and the read bar.
   function vmConnKindText(c){return c.kind==='hyperv'?'Hyper-V':(c.serverType||'').indexOf('ESX')>=0?'ESXi':c.kind==='vsphere'?'vCenter':'';}
@@ -8410,6 +8414,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     renderVmBulk();
     var toReview=vmArr(vmInventory.vms).filter(function(vm){return vmReadiness(vm).status==='review';}),ackAll=byId('vmAckAll');
     ackAll.classList.toggle('hidden',!toReview.length||!vmPlan);ackAll.disabled=vmPlanLocked();ackAll.textContent='Acknowledge all '+formatCount(toReview.length)+' to review';
+    placeInvSnapshot(false);
     byId('vmTableNote').textContent=total>shown?'Showing '+shown+' of '+formatCount(total)+'. Search to narrow the list.':vmPlural(total,'VM')+(vmFilter==='all'&&!query?'':' shown');
   }
   function renderVmDetail(){renderVmDrawer(false,false);}
@@ -8418,8 +8423,102 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var vmInvLoadedKey='';
   function vmInvKeyOf(inv){return inv?[inv.server,inv.serverType,inv.collectedAt].join('|'):'';}
   function vmInvRefresh(fresh){
-    vmInvTreeCache=null;if(fresh){vmInvLoadedKey=vmInvKeyOf(vmInventory);vmInvDefaults();}
+    vmInvTreeCache=null;var back=null;
+    if(fresh){placeInvSnapshot(true);vmInvLoadedKey=vmInvKeyOf(vmInventory);vmInvDefaults();placeKey=placeKeyOf(vmInventory);back=placeKey&&place.inv[placeKey];if(back){placeInvApply(back);}}
     renderVmTable();renderVmInvTree();renderVmDrawer(!!fresh,false);if(!fresh){vmInvMarkSelected();}
+    if(back){placeInvScroll(back);}
+  }
+  // ---- Remembered places (rule 104). Each Discovery connection keeps its
+  // tree view, open branches, open page and tab, searches, filters and
+  // scroll; each screen keeps its scroll; the tab and tools shown last are
+  // kept too. Switching back, or opening the application again, returns to
+  // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
+  // guest browser profile is disposable.
+  var place={inv:{},scroll:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
+  function placeVisible(n){return !!(n&&n.getClientRects().length);}
+  // Copies the shown connection's place; force is for the moment a new
+  // inventory has replaced it but the page still shows the old one.
+  function placeInvSnapshot(force){
+    if(!placeKey||(!force&&placeKey!==placeKeyOf(vmInventory))){return;}
+    var old=place.inv[placeKey]||{},tree=byId('vmInvTree'),body=byId('vmDrawerBody');
+    place.inv[placeKey]={view:vmInvView,open:vmInvOpen,showAll:vmInvShowAll,stack:vmDrawerStack.slice(-12),tabs:vmObjTab,find:byId('vmInvSearch').value,filter:vmFilter,search:byId('vmSearch').value,
+      treeTop:placeVisible(tree)?tree.scrollTop:(old.treeTop||0),pageTop:placeVisible(body)?body.scrollTop:(old.pageTop||0),at:Date.now()};
+    placeSave();
+  }
+  function placeObj(x){return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}
+  function placeInvApply(p){
+    if(vmInvViews[p.view]){vmInvView=p.view;}
+    vmInvOpen=Object.assign({root:true},placeObj(p.open));vmInvShowAll=Object.assign({},placeObj(p.showAll));vmObjTab=Object.assign({},placeObj(p.tabs));
+    var stack=vmArr(p.stack).filter(function(r){return r&&typeof r==='object'&&typeof r.kind==='string';});vmDrawerStack=stack.length?stack:[{kind:'root'}];
+    byId('vmInvSearch').value=typeof p.find==='string'?p.find:'';byId('vmSearch').value=typeof p.search==='string'?p.search:'';
+    var f=typeof p.filter==='string'?p.filter:'all';vmFilter=f;Array.prototype.forEach.call(document.querySelectorAll('[data-vmfilter]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vmfilter')===f?'true':'false');});
+  }
+  // Pages that fill in later (live figures) are scrolled again until they
+  // are tall enough, unless the person scrolls or clicks first. The first
+  // try is at once, so a script that scrolls the box right after wins.
+  function placeLater(fn){var since=placeInput,tries=[60,150,500,1200,2500];fn();tries.forEach(function(ms){window.setTimeout(function(){if(placeInput===since){fn();}},ms);});}
+  // Within one restore a box is scrolled only while it is still at its top
+  // (never touched) or where the restore put it: once anything else moves it
+  // (a link to a section, scrollIntoView), the restore leaves it alone.
+  function placeScrollTo(seen,n,top,left){
+    if(!n||(!top&&!left)){return;}var was=seen.get(n),y=n.scrollTop,x=n.scrollLeft;
+    if(was?(was[0]!==y||was[1]!==x||was[2]):(y!==0||x!==0)){if(!was){seen.set(n,[y,x,true]);}else{was[2]=true;}return;}
+    if(top){n.scrollTop=top;}if(left){n.scrollLeft=left;}seen.set(n,[n.scrollTop,n.scrollLeft,false]);
+  }
+  function placeInvScroll(p){var tree=byId('vmInvTree'),body=byId('vmDrawerBody'),key=placeKey,page=vmCurrentRef(),tab=vmObjCurrentTab,seen=new Map();
+    placeLater(function(){if(placeKey!==key||!vmRefEq(vmCurrentRef(),page)||vmObjCurrentTab!==tab){return;}placeScrollTo(seen,tree,Number(p.treeTop)||0,0);placeScrollTo(seen,body,Number(p.pageTop)||0,0);});}
+  ['wheel','pointerdown','keydown','touchstart'].forEach(function(t){window.addEventListener(t,function(){placeInput++;},true);});
+  // Screens: where each scrolling box of a tool or tab was. The inventory's
+  // tree and page belong to the connection's place instead.
+  function placePath(root,n){
+    var parts=[];while(n&&n!==root){if(n.id){parts.unshift('#'+n.id);return parts.join('>');}var p=n.parentNode;if(!p){return null;}parts.unshift(String(Array.prototype.indexOf.call(p.children,n)));n=p;}
+    return parts.length?parts.join('>'):'';
+  }
+  function placeFind(root,path){
+    if(path===''){return root;}var parts=path.split('>'),n=root;
+    for(var i=0;i<parts.length&&n;i++){var x=parts[i];n=x.charAt(0)==='#'?(root.querySelector('[id="'+x.slice(1).replace(/["\\]/g,'')+'"]')||(root.id===x.slice(1)?root:null)):n.children[Number(x)];}
+    return n||null;
+  }
+  function placeKeepScroll(key,root){
+    if(!placeVisible(root)){return;}
+    var list=[],all=[root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
+    all.forEach(function(n){if((n.scrollTop>0||n.scrollLeft>0)&&n.id!=='vmInvTree'&&n.id!=='vmDrawerBody'){var p=placePath(root,n);if(p!==null){list.push([p,n.scrollTop,n.scrollLeft]);}}});
+    if(list.length){place.scroll[key]=list.slice(0,40);}else{delete place.scroll[key];}
+    placeSave();
+  }
+  function placeLeave(){if(placeShown){placeKeepScroll(placeShown.key,placeShown.root);}}
+  function placeArrive(key,root){
+    placeShown={key:key,root:root};var list=vmArr(place.scroll[key]),seen=new Map();if(!list.length){return;}
+    placeLater(function(){if(!placeShown||placeShown.key!==key){return;}list.forEach(function(x){placeScrollTo(seen,placeFind(root,String(x[0])),Number(x[1])||0,Number(x[2])||0);});});
+  }
+  // Saved a moment after the last change; only once the saved places have
+  // been read, so a slow start never overwrites them with empty ones.
+  function placeSave(){
+    if(!placeLoaded){return;}
+    if(placeTimer!==null){window.clearTimeout(placeTimer);}
+    placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
+      var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll},text=JSON.stringify(body);
+      while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
+      if(text===placeSent){return;}placeSent=text;
+      request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
+    },1200);
+  }
+  function placeLoad(){
+    request('GET','/api/ui-place',null,function(err,data){
+      if(err){return;}// No saved places (or an older backend): nothing is remembered across a restart.
+      var saved=placeObj(data&&data.place);placeLoaded=true;
+      var inv=placeObj(saved.inv);Object.keys(inv).forEach(function(k){if(!place.inv[k]){place.inv[k]=placeObj(inv[k]);}});
+      var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
+      if(!placeMoved){
+        var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
+        if(topTabs.indexOf(saved.top)>=0){switchTab(saved.top==='report'?'discovery':saved.top);}
+        // An inventory already drawn at its top goes to its remembered place.
+        var back=placeKey&&place.inv[placeKey];if(back&&vmInventory){placeInvApply(back);vmInvTreeCache=null;renderVmTable();renderVmInvTree();renderVmDrawer(true,false);placeInvScroll(back);}
+      }
+      placeMoved=true;
+    });
   }
   // Move to Hyper-V: copy rounds while the VM runs, then the cutover. Runs on
   // the Hyper-V host; the plan's network map names each Hyper-V switch.
@@ -13361,7 +13460,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   setInterval(function(){if(activeTab==='plans'?Date.now()-mpLastPoll>=3000:Date.now()-mpLastPoll>=30000){mpLoad();}},1500);
   setInterval(function(){if(activeTab==='replication'?Date.now()-rpLastPoll>=4500:Date.now()-rpLastPoll>=30000){rpRefresh();}},1500);
   rpRefresh();
-  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll();
+  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); placeLoad();
+  byId('vmInvTree').addEventListener('scroll',function(){placeInvSnapshot(false);});
+  byId('vmDrawerBody').addEventListener('scroll',function(){placeInvSnapshot(false);});
   // ---- VM consoles (rule 68) ----
   // One console window for every platform: the backend reads each platform's
   // own console (VNC for VMware, Proxmox VE, Nutanix and HyperCore; Hyper-V's
