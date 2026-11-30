@@ -157,6 +157,26 @@ func (t *replLinuxTracker) basesOf(vg string) []string {
 	return list
 }
 
+// freeVG removes a volume group's bases to make room for a round's
+// snapshot; their volumes are read in full this round and tracked again
+// from it. It reports whether any base was removed.
+func (t *replLinuxTracker) freeVG(vg string) bool {
+	removed := false
+	for key, entry := range t.state.Volumes {
+		if entry.Name == "" || strings.SplitN(key, "/", 2)[0] != vg {
+			continue
+		}
+		replExec("lvremove", "-f", vg+"/"+entry.Name)
+		entry.Name = ""
+		t.state.Volumes[key] = entry
+		removed = true
+	}
+	if removed {
+		t.log(fmt.Sprintf("Volume group %s: the snapshots kept for change tracking were removed to make room for this round's snapshot, so its volumes are read in full this round.", vg))
+	}
+	return removed
+}
+
 // dropVG removes a volume group's bases before its metadata is read again,
 // and stops tracking its volumes (the metadata cannot be rewritten).
 func (t *replLinuxTracker) dropVG(vg, reason string) {

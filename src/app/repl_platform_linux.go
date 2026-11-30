@@ -466,7 +466,19 @@ func (p replLinuxPlatform) OpenDisks(ctx context.Context, job string, sources []
 				size = 512 << 20
 			}
 			free, _ := replExec("vgs", "--noheadings", "--units", "b", "--nosuffix", "-o", "vg_free", lv.VG)
-			if available, err := replLVMBytes(free); err == nil && available < size {
+			available, freeErr := replLVMBytes(free)
+			if freeErr == nil && available < 64<<20 && tracker != nil && tracker.freeVG(lv.VG) {
+				// The kept bases hold the space this round needs: drop them
+				// (their volumes are read in full) rather than fail.
+				free, _ = replExec("vgs", "--noheadings", "--units", "b", "--nosuffix", "-o", "vg_free", lv.VG)
+				available, freeErr = replLVMBytes(free)
+			}
+			if freeErr == nil && tracker != nil {
+				// This round's snapshot is kept as the next base, so leave
+				// the next round as much room as it takes now.
+				available /= 2
+			}
+			if freeErr == nil && available < size {
 				size = available / (4 << 20) * (4 << 20)
 			}
 			var reader io.ReaderAt
