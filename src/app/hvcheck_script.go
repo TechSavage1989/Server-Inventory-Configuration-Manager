@@ -190,6 +190,14 @@ Try-Read 'Windows' {
     $cv = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     $id.edition = [string]$cv.EditionID; $id.ubr = [int]$cv.UBR; $id.displayVersion = [string]$cv.DisplayVersion
 }
+Try-Read 'Management tools' {
+    $t = @{ serverCore = $false; features = @{} }
+    $t.serverCore = ([string](Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').InstallationType -eq 'Server Core')
+    if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) {
+        foreach ($feature in @(Get-WindowsFeature -Name Hyper-V, Hyper-V-Tools, Hyper-V-PowerShell, Failover-Clustering, RSAT-Clustering-Mgmt, RSAT-Clustering-PowerShell)) { $t.features[[string]$feature.Name] = [string]$feature.InstallState }
+    }
+    $result.tools = $t
+}
 Try-Read 'Time zone' { $id.timeZone = [string]([TimeZoneInfo]::Local.Id) }
 Try-Read 'BIOS' { $bios = Get-CimInstance -ClassName Win32_BIOS; $id.biosVersion = [string]$bios.SMBIOSBIOSVersion; if ($bios.ReleaseDate) { $id.biosDate = ([datetime]$bios.ReleaseDate).ToString('yyyy-MM-dd') } }
 Try-Read 'Processors' {

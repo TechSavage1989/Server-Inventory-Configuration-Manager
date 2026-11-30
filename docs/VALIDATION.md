@@ -1,3 +1,7 @@
+## 3.4.3 release preparation — 2026-11-30
+
+Patch release (owner's standing approval to publish once merged). 3.4.3 carries the management tools on built Hyper-V hosts and check 18 with its per-computer Fix (#392, AGENTS.md rule 43). The published-upgrade check starts from v3.4.2 (SHA-256 `085cb902f4843f58479e618dd844080038e8fcf1123fdf532f4b0a5d6133454e`). Not field-validated: the Fix over remoting on a real node.
+
 ## 3.4.2 published and verified — 2026-11-30
 
 Release v3.4.2, tag target `6bbf069` (#390, after batch #387, merge commit `b3ca2e6`; preparation #388). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46388145823): build, signing (Valid, timestamped), the release's Windows tests, publish and the published upgrade from v3.4.1 all passed. Published 09:23 UTC, upgrade check finished 09:35 UTC. EXE 33,745,192 bytes, SHA-256 `085cb902f4843f58479e618dd844080038e8fcf1123fdf532f4b0a5d6133454e` (the next release's upgrade baseline). Carries #383 (any number of Discovery connections in tabs, rule 102). The batch and publication CI reused the Windows pass of #388's tree (rule 85 fingerprint). README, tour and demo already described and showed the tabs from #383; the demo and tour were checked against 3.4.2 (`build_demo.py --check`, `check_tour.py`).
