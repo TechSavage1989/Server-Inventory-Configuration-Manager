@@ -204,6 +204,17 @@ account** or exit. If your EDR watches remote PowerShell, allow
 `wsmprovhost.exe` running the cmdlets above on new Hyper-V nodes while they
 are being built.
 
+### Switches and storage array (Build Hyper-V hosts, optional)
+
+The connectors start no PowerShell and install nothing anywhere. They run
+inside the application's own process on the admin computer.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| Outbound SSH (TCP 22 or the port typed) from the application's EXE, host key pinned | Admin computer to each switch the operator adds | Read the MAC table, LLDP neighbours and port VLANs with `show` commands only; switch configuration is never changed |
+| Outbound HTTPS (TCP 443) from the application's EXE, certificate checked or pinned | Admin computer to the storage array | Read hosts, initiators, host groups, volumes and mappings; after an approved preview, create the new node's host, name its initiator, map volumes and add it to the host group |
+| `CredWriteW`, `CredReadW`, `CredDeleteW` (Windows Credential Manager, generic credentials named `Server Inventory and Migration Manager/...`) | Admin computer | The switch and array passwords, for the signed-in Windows user only |
+
 ### Domain controller and SQL Server checks (optional, read only)
 
 The optional **SQL and DC checks** in readiness read a server from the
