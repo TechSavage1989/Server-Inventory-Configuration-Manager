@@ -107,6 +107,7 @@ async function fixture(browser,old=false){
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
  const backups={view:null,calls:[],reject:{}};
+ const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
  const ncCalls=[];const nc={switchVendors:[{id:'procurve',label:'HPE Aruba ProCurve / ArubaOS-Switch'},{id:'ios',label:'Cisco IOS / IOS-XE'}],arrayVendors:[{id:'me',label:'Dell PowerVault ME4 / ME5',ready:true},{id:'pure',label:'Pure Storage FlashArray',ready:false}],switches:[],arrays:[],log:[]};
@@ -272,6 +273,19 @@ async function fixture(browser,old=false){
    send(404,{});return;
   }
   if(url.pathname==='/api/vcperf'){vcperf.calls.push({method:req.method,server:url.searchParams.get('server')});send(200,Object.assign({ok:true,host:url.searchParams.get('server'),account:'readonly@vsphere.local'},vcperf.view||{status:'starting'}));return;}
+  if(url.pathname.startsWith('/api/alerts')){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};alerts.calls.push({method:req.method,path:url.pathname,body:data});
+   const view=()=>({settings:{enabled:alerts.settings.enabled,repeatMinutes:alerts.settings.repeatMinutes,offlineMinutes:alerts.settings.offlineMinutes,rules:alerts.settings.rules,channels:alerts.settings.channels.map(c=>{const sec=alerts.secrets[c.id]||{};const has={};for(const k of ['password','clientSecret','refreshToken','url','headerValue','signingKey']){has[k]=!!sec[k];}let problem='';if(c.kind==='smtp'&&c.auth==='password'&&!sec.password){problem='Type the password or app password.';}if(c.kind==='smtp'&&(c.auth==='microsoft'||c.auth==='google')&&!sec.refreshToken){problem='Sign in with '+(c.auth==='microsoft'?'Microsoft':'Google')+' first.';}if(c.kind!=='smtp'&&!sec.url){problem='Paste the webhook address.';}return Object.assign({},c,{has,problem,held:0,quietNow:false,urlHint:sec.url?sec.url.replace(/^(https?:\/\/[^/]+).*$/,'$1/…'):''});})},events:[{id:'jobfailed',title:'Job or copy failed',desc:'',severity:'error'},{id:'rpo',title:'Copy older than its RPO',desc:'',severity:'warning'},{id:'cutoverdone',title:'Cutover done',desc:'',severity:'success'},{id:'cutoverfailed',title:'Cutover failed',desc:'',severity:'error'},{id:'testready',title:'Test ready',desc:'',severity:'info'},{id:'verifyfailed',title:'Verification failed',desc:'',severity:'error'},{id:'agentoffline',title:'Agent offline',desc:'',severity:'error'},{id:'cleared',title:'Problem cleared',desc:'',severity:'success'}],history:alerts.history,queued:0,oauth:alerts.oauth||undefined});
+   const reply=()=>send(200,{ok:true,alerts:view(),plans:alerts.plans,computer:'HV01',redirect:{microsoft:'http://localhost',google:'http://127.0.0.1'}});
+   if(req.method==='GET'){reply();return;}
+   if(url.pathname==='/api/alerts/save'){if(alerts.saveDelay){await new Promise(r=>setTimeout(r,alerts.saveDelay));}for(const c of data.channels){if(c.kind==='smtp'&&!/^[^@\s]+@[^@\s]+$/.test(c.from||'')){send(400,{ok:false,error:(c.name||'E-mail')+': type the sender\'s e-mail address, for example alerts@example.com.'});return;}}
+    for(const c of data.channels){const sec=alerts.secrets[c.id]||{};for(const k of c.clear||[]){delete sec[k];}for(const k in (c.secrets||{})){if(c.secrets[k]){sec[k]=c.secrets[k];}}alerts.secrets[c.id]=sec;}
+    alerts.settings={enabled:data.enabled,repeatMinutes:data.repeatMinutes||60,offlineMinutes:data.offlineMinutes||5,rules:data.rules,channels:data.channels.map(c=>{const x=Object.assign({},c);delete x.secrets;delete x.clear;return x;})};reply();return;}
+   if(url.pathname==='/api/alerts/test'){const c=alerts.settings.channels.find(x=>x.id===data.channel);if(!c){send(400,{ok:false,error:'Save the channel first.'});return;}const fail=alerts.testFail[c.name];alerts.history.unshift({time:'2026-11-30T12:00:00Z',channel:c.id,name:c.name,subject:'[SIMM] Test message: Alert channel '+c.name,kinds:['test'],count:1,result:fail?'failed':'sent',error:fail||'',test:true});if(fail){send(502,{ok:false,error:'The test was not sent: '+fail});return;}reply();return;}
+   if(url.pathname==='/api/alerts/oauth'){alerts.oauth={channel:data.channel,state:'waiting',url:'https://login.example.com/authorize?x=1',started:'2026-11-30T12:00:00Z'};send(200,{ok:true,oauth:alerts.oauth});return;}
+   if(url.pathname==='/api/alerts/oauth/cancel'){if(alerts.oauth){alerts.oauth.state='failed';alerts.oauth.message='The sign-in was stopped.';}send(200,{ok:true});return;}
+   if(url.pathname==='/api/alerts/history/clear'){alerts.history=[];reply();return;}
+   send(404,{});return;
+  }
   if(url.pathname.startsWith('/api/backups')){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};backups.calls.push({method:req.method,path:url.pathname,body:data});
    if(req.method==='POST'&&backups.reject[url.pathname]){send(400,{ok:false,error:backups.reject[url.pathname]});return;}
    if(url.pathname==='/api/backups/fix'&&!data.hash){const v=backups.view;const row=v&&v.coverage.find(r=>r.vm.key===data.key);const x=row&&row.fixes.find(z=>z.planId===data.planId);if(!x){send(409,{ok:false,error:'That fix is no longer offered.'});return;}send(200,{ok:true,preview:{title:'Add '+x.resourceName+' to '+x.planName,steps:['Apply the Acronis plan '+x.planName+' to the resource '+x.resourceName+'.'],hash:'h-'+data.key,expected:x.resourceName,key:data.key,planId:x.planId,resourceId:x.resourceId}});return;}
@@ -466,7 +480,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {pointCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {pointCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -4506,6 +4520,89 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(save.body.name,'DC01 to DC03');
   for(const c of f.dcCalls){assert(!JSON.stringify(c.body).match(/"password":"[^"]/),'no password is sent with the current sign-in');}
   assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
+  await check('Alerts: add an e-mail and a Teams channel, a rule per event and plan, quiet hours that hold without moving anything, secrets never come back, Send test saves first and says what happened, and the OAuth sign-in waits for the browser',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'alerts');
+  await f.page.waitForSelector('#alChannels .empty-state, #alChannels .nw-empty, #alChannels');
+  assert.equal(await f.page.locator('#alEnabled').isChecked(),false,'alerts start off');
+  await f.page.locator('[data-al-add="smtp"]').click();
+  const mail=f.page.locator('#alChannels [data-al-ch]').first();
+  assert.equal(await mail.locator('input[type=text]').nth(1).inputValue(),'smtp.office365.com','Microsoft 365 is filled in');
+  assert(/Sign in with Microsoft/.test(await mail.textContent()),'Microsoft 365 suggests its own sign-in');
+  assert(/http:\/\/localhost/.test(await mail.textContent()),'the redirect to register is shown');
+  // Gmail with an app password.
+  await mail.locator('select').first().selectOption('gmail');
+  const mail2=f.page.locator('#alChannels [data-al-ch]').first();
+  assert.equal(await mail2.locator('select').nth(2).inputValue(),'password');
+  await mail2.locator('label:has-text("Account") input').fill('alerts@example.com');
+  await mail2.locator('[data-al-secret="password"]').fill('app pass 1234');
+  await mail2.locator('label:has-text("From") input').first().fill('alerts@example.com');
+  await mail2.locator('label:has-text("To (separate") input').fill('ops@example.com, noc@example.com');
+  assert.equal(await f.page.locator('#alEnabled').isChecked(),true,'adding the first channel turns alerts on with a rule');
+  const rule=f.page.locator('#alRules [data-al-rule]');assert.equal(await rule.count(),1);
+  assert.equal(await rule.locator('label:has-text("Cutover failed") input').isChecked(),true);
+  assert.equal(await rule.locator('label:has-text("Problem cleared") input').isChecked(),false);
+  // Quiet hours: the fields stay in place and turn on.
+  const before=await mail2.boundingBox();
+  assert.equal(await mail2.locator('input[type=time]').first().isDisabled(),true);
+  await mail2.locator('label:has-text("Hold alerts during quiet hours") input').check();
+  const after=await mail2.boundingBox();assert.equal(Math.round(before.height),Math.round(after.height),'ticking quiet hours adds no row');
+  assert.equal(await mail2.locator('input[type=time]').first().isDisabled(),false);
+  await mail2.locator('label:has-text("Sat") input').check();
+  // A Teams channel goes into the one rule; the rule is narrowed to a plan.
+  await f.page.locator('[data-al-add="teams"]').click();
+  const teams=f.page.locator('#alChannels [data-al-ch]').nth(1);
+  await teams.locator('[data-al-secret="url"]').fill('https://contoso.webhook.office.com/webhookb2/token-123');
+  assert.equal(await rule.locator('label:has-text("Teams") input').isChecked(),true,'the new channel joins the only rule');
+  await rule.locator('label:has-text("Fabrikam") input').check();
+  await rule.locator('label:has-text("name contains") input').fill('FAB-');
+  assert(/not saved/.test(await f.page.locator('#alStatus').textContent()));
+  await f.page.locator('#alSave').click();
+  await f.page.waitForFunction(()=>/^On/.test(document.querySelector('#alStatus').textContent));
+  const save=f.alerts.calls.filter(c=>c.path==='/api/alerts/save').pop().body;
+  assert.equal(save.enabled,true);assert.equal(save.channels[0].secrets.password,'app pass 1234');assert.deepEqual(save.channels[0].to,['ops@example.com','noc@example.com']);
+  assert.deepEqual(save.channels[0].quiet,{enabled:true,start:'22:00',end:'07:00',days:[6],urgent:true});
+  assert.equal(save.channels[1].secrets.url,'https://contoso.webhook.office.com/webhookb2/token-123');
+  assert.deepEqual(save.rules[0].plans,['p2']);assert.equal(save.rules[0].match,'FAB-');assert.equal(save.rules[0].channels.length,2);
+  // Secrets are never shown again.
+  assert.equal(await f.page.locator('[data-al-secret="password"]').inputValue(),'');
+  assert(/Saved/.test(await f.page.locator('[data-al-secret="password"]').getAttribute('placeholder')));
+  assert(/contoso\.webhook\.office\.com\/…/.test(await f.page.locator('#alChannels').textContent()),'only the webhook host is shown');
+  assert(!/token-123/.test(await f.page.content()),'the webhook token is not in the page');
+  // Send test: sent, then a failure explained inline and in the list.
+  await f.page.locator('[data-al-test]').first().click();
+  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('[data-al-ch-status]').textContent));
+  f.alerts.testFail['Teams 2']='the webhook answered 404 Not Found. The webhook may have been removed; make a new one and paste its address.';
+  await f.page.locator('[data-al-test]').nth(1).click();
+  await f.page.waitForFunction(()=>/404/.test(document.querySelectorAll('[data-al-ch-status]')[1].textContent));
+  assert(/Failed/.test(await f.page.locator('#alHistory').textContent())&&/Sent/.test(await f.page.locator('#alHistory').textContent()));
+  if(process.env.SIMM_README_SHOTS){await f.page.evaluate(()=>{document.querySelector('#tabAlerts .al-body').scrollTop=0;});}await readmeShot(f,'alerts.png');
+  // A change and Send test: the test saves first.
+  await f.page.locator('#alRepeat').fill('30');
+  const saves=f.alerts.calls.filter(c=>c.path==='/api/alerts/save').length;
+  await f.page.locator('[data-al-test]').first().click();
+  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('[data-al-ch-status]').textContent));
+  assert.equal(f.alerts.calls.filter(c=>c.path==='/api/alerts/save').length,saves+1,'Send test saved the change first');
+  assert.equal(f.alerts.calls.filter(c=>c.path==='/api/alerts/save').pop().body.repeatMinutes,30);
+  // Microsoft 365 OAuth: start, wait, stop.
+  // A change made while a save is on its way stays in the form, unsaved.
+  f.alerts.saveDelay=700;await f.page.locator('#alRepeat').fill('45');await f.page.locator('#alSave').click();
+  await f.page.locator('[data-al-ch]').first().locator('select').first().selectOption('m365');
+  await f.page.waitForFunction(()=>/not saved/.test(document.querySelector('#alStatus').textContent)&&!document.querySelector('#alSave').disabled);
+  f.alerts.saveDelay=0;
+  assert.equal(await f.page.locator('[data-al-ch]').first().locator('select').first().inputValue(),'m365','the change made during the save is kept');
+  await f.page.locator('[data-al-ch]').first().locator('label:has-text("client) ID") input').fill('11111111-2222-3333-4444-555555555555');
+  await f.page.locator('[data-al-oauth]').click();
+  await f.page.waitForFunction(()=>/Waiting for the sign-in/.test(document.querySelector('[data-al-oauth-status]').textContent));
+  assert.equal(await f.page.locator('[data-al-oauth]').textContent(),'Stop the sign-in');
+  await f.page.locator('[data-al-oauth]').click();
+  await f.page.waitForFunction(()=>/stopped/.test(document.querySelector('[data-al-oauth-status]').textContent));
+  // A refused save is explained beside Save.
+  await f.page.locator('[data-al-ch]').first().locator('label:has-text("From") input').first().fill('nope');
+  await f.page.locator('#alSave').click();
+  await f.page.waitForFunction(()=>/sender's e-mail address/.test(document.querySelector('#alStatus').textContent));
+  assert.equal(await f.page.locator('#alertsBadge').textContent(),'Check','a channel that cannot send shows on the tool');
+  await layoutAt(f,'Alerts');
  }finally{await f.close();}});
  await check('Backups and identity: Acronis sign-in, coverage with expected and actual, the add-to-plan fix confirmed first, first-backup check and an identity map that explains duplicate records',async()=>{const f=await fixture(browser);try{
   const vm={key:'rb-1',name:'APP01',newName:'APP01',cutoverAt:'2026-11-28T22:00:00Z',hostname:'app01.corp.example.com',ips:['10.0.0.11/24'],macs:['00:50:56:AA:BB:11'],biosSerial:'VMware-42 10 aa bb'};
