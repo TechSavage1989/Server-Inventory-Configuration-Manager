@@ -228,6 +228,12 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/watch'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}hb.checks=hb.checks||{plan:hb.plan.name,runs:{}};if(data.days){const now=Date.now();hb.checks.watch={started:new Date(now).toISOString(),until:new Date(now+data.days*864e5).toISOString(),minutes:data.minutes};hb.watchText='Checking every '+data.minutes+' minutes until later, while this plan is open in the application.';}else{delete hb.checks.watch;hb.watchText='';}hb.serial++;send(200,{ok:true});return;}
    if(action==='hvbuild/testfix'){if(!data.hash){send(200,{preview:{steps:['Map LUN 4 to HV2 on ARRAY'],hash:'h1',req:{node:'HV2'}}});return;}send(200,{ok:true,message:'Applied.'});return;}
    if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
+   if(action==='hvbuild/firstboot/preview'){const fb={node:data.node,computerName:'HV1',mac:'00-15-5D-00-01-01',ip:'192.0.2.51/24',gateway:'192.0.2.1',dns:['192.0.2.5'],vlan:'120',timeZone:'Eastern Standard Time',locale:'en-US',imageIndex:4,firmware:'uefi',installDisk:0,eraseDisk:false,joinDomain:true,domain:'corp.example.com',folder:'D:\\SIMM\\HyperV-Build-FirstBoot',suggested:['computerName','mac','ip','gateway','dns','vlan','timeZone','domain','joinDomain','folder'],...(hb.firstBootSaved||{})};send(200,{ok:true,preview:{firstBoot:fb,why:{mac:'Was vmnic0 (vSwitch0), the port that carried management under ESXi (esx01.example.com).',ip:'The management address the host had under ESXi.'},ports:[{device:'vmnic0',mac:'00:15:5d:00:01:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']},{device:'vmnic1',mac:'00:15:5d:00:01:02',speedMb:25000,link:true,switch:'vSwitch0',roles:['vm']}],layout:'esx01.example.com',files:[{path:'Autounattend.xml',text:'<unattend>********</unattend>'},{path:'SIMM-FirstBoot/FirstBoot.ps1',text:"$mac = '00-15-5D-00-01-01'"}],changes:['Create the computer account HV1 in corp.example.com with your sign-in (djoin.exe /provision on this computer).','Write the answer ISO SIMM-FirstBoot-HV1.iso in D:\\SIMM\\HyperV-Build-FirstBoot (a new file; an existing file is never replaced).'],blocks:[],notes:['Setup stops at the disk page so you choose where Windows goes.'],hash:'f'.repeat(64)}});return;}
+   if(action==='hvbuild/firstboot/build'){if(data.confirm!=='HV1'||!data.adminPassword||data.hash!=='f'.repeat(64)){send(400,{error:'Confirm with the computer name HV1.'});return;}hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};hb.firstBoot.built[data.node.toUpperCase()]='D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso';send(200,{ok:true,path:'D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso'});return;}
+   if(action==='hvbuild/firstboot/isohash'){hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};if(!data.stop){hb.firstBoot.hashes[data.node.toUpperCase()]={node:data.node,path:'\\\\files.example.com\\iso\\WS2025.iso',expected:'a'.repeat(64),actual:'a'.repeat(64),done:5e9,total:5e9,running:false,match:true};}send(200,{ok:true});return;}
+   if(action==='hvbuild/bmc/read'){if(!data.thumbprint){send(200,{ok:false,error:'The certificate of 192.0.2.80 is not trusted.',certificate:{thumbprint:'AB:CD'}});return;}send(200,{ok:true,view:{address:'192.0.2.80',model:'Example R760',serial:'SN123',power:'Off',slots:[{id:'CD1'},{id:'CD2'}]},plan:{changes:['Insert the Windows Server ISO into Virtual CD1 (read only).','Insert the answer ISO into Virtual CD2 (read only).','Start once from the virtual CD/DVD at the next start (later starts boot as before).','Power on the server, so it starts Windows Setup.'],met:[],blocks:[],notes:[],hash:'c'.repeat(64)}});return;}
+   if(action==='hvbuild/bmc/apply'){if(data.confirm!=='HV1'||data.hash!=='c'.repeat(64)){send(400,{error:'Confirm with the computer name HV1.'});return;}send(200,{ok:true,done:['Insert the Windows Server ISO into Virtual CD1 (read only).']});return;}
+   if(action==='hvbuild/bmc/forget'){send(200,{ok:true});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
    send(404,{});return;
   }
@@ -1931,6 +1937,43 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('Prod');await f.page.locator('#migrateConfirmButton').click();
   await f.page.waitForFunction(()=>document.querySelector('#hvbuildBadge').textContent==='Working');
   const body=vmwareCalls(f,'hvbuild/apply').at(-1).body;assert.equal(body.step,'roles');assert.equal(body.confirm,'Prod');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Build Hyper-V hosts: a node\'s answer ISO is filled in from its ESXi layout, previewed, built only after approval, and attached through the controller after the Windows ISO\'s hash matches',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbSuggest').click();
+  await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
+  await f.page.locator('#hbFbNode').waitFor();const first=await f.page.locator('#hbFbNode option').nth(1).getAttribute('value');
+  await f.page.locator('#hbFbNode').selectOption(first);
+  await f.page.locator('#hbFbPreview').click();
+  await f.page.waitForFunction(()=>document.querySelector('#hbFbMac'));
+  assert.equal(vmwareCalls(f,'hvbuild/firstboot/preview').at(-1).body.node,first);
+  assert.equal(await f.page.locator('#hbFbMac').inputValue(),'00-15-5D-00-01-01','the management port comes from the ESXi layout');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('vmnic0'),'the port says what it was under ESXi');
+  assert((await f.page.locator('#hbFbIp').inputValue()).includes('255.255.255.0'),'the address shows its full subnet mask');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('Suggested'),'filled values are tagged');
+  assert(await f.page.locator('#hbFbBuild').isDisabled(),'nothing is built without a password and confirmation');
+  await f.page.locator('#hbFbPassword').fill('Good-Pass-2026');await f.page.locator('#hbFbPassword2').fill('Good-Pass-2027');
+  assert((await f.page.locator('#hbFbBuildWhy').textContent()).includes('differ'),'mismatched passwords are named');
+  await f.page.locator('#hbFbPassword2').fill('Good-Pass-2026');await f.page.locator('#hbFbConfirm').fill('HV1');
+  await f.page.waitForFunction(()=>!document.querySelector('#hbFbBuild').disabled);
+  await layoutAt(f,'Build Hyper-V hosts answer ISO');
+  await f.page.locator('#hbFbBuild').click();
+  await f.page.waitForFunction(()=>!document.querySelector('#hbFbBuilt').classList.contains('hidden'));
+  const built=vmwareCalls(f,'hvbuild/firstboot/build').at(-1).body;assert.equal(built.confirm,'HV1');assert.equal(built.adminPassword,'Good-Pass-2026');assert.equal(built.hash,'f'.repeat(64));
+  assert.equal(await f.page.locator('#hbFbPassword').inputValue(),'','the password is cleared after the build');
+  await f.page.locator('#hbFbIso').fill('\\\\files.example.com\\iso\\WS2025.iso');await f.page.locator('#hbFbSha').fill('a'.repeat(64));
+  await f.page.locator('#hbFbHashGo').click();await f.page.waitForFunction(()=>document.querySelector('#hbFbHash').getAttribute('data-hb-fb-hash')==='match');
+  await f.page.locator('#hbFbBmc').fill('192.0.2.80');await f.page.locator('#hbFbBmcUser').fill('root');await f.page.locator('#hbFbBmcPassword').fill('controller-secret');await f.page.locator('#hbFbPower').selectOption('on');
+  await f.page.locator('#hbFbBmcRead').click();await f.page.locator('#hbFbTrust').waitFor();
+  assert.equal(await f.page.locator('#hbFbBmcPassword').inputValue(),'','the controller password is cleared from the page');
+  await f.page.locator('#hbFbTrust').click();await f.page.locator('#hbFbApply').waitFor();
+  assert.equal(vmwareCalls(f,'hvbuild/bmc/read').at(-1).body.thumbprint,'AB:CD','the trusted thumbprint is sent');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('Start once from the virtual CD/DVD'),'the controller changes are listed before approval');
+  assert(await f.page.locator('#hbFbApply').isDisabled(),'attaching needs a confirmation');
+  await f.page.locator('#hbFbBmcConfirm').fill('HV1');await f.page.waitForFunction(()=>!document.querySelector('#hbFbApply').disabled);
+  await f.page.locator('#hbFbApply').click();await f.page.waitForFunction(()=>document.querySelector('#hbFbStatus').textContent.includes('Done'));
+  const applied=vmwareCalls(f,'hvbuild/bmc/apply').at(-1).body;assert.equal(applied.confirm,'HV1');assert.equal(applied.power,'on');assert.equal(applied.hash,'c'.repeat(64));
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: saved plans are labelled, say what each is and when it was saved, and one can be deleted after a confirmation',async()=>{const f=await fixture(browser);try{
