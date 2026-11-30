@@ -70,6 +70,9 @@ on('/api/state',function(q){
  return J(200,out);
 });
 on('/api/preferences',function(q){savedPrefs={schema:1,options:q.data};return ok({preferencesSaved:true});});
+// Remembered places (ui_place.go): kept for this visit only.
+var uiPlace={};
+on('/api/ui-place',function(q){if(q.method==='GET'){return ok({place:uiPlace});}uiPlace=q.data||{};return ok();});
 on('/api/ui-settings',function(q){if(['none','tick','prompt','typed'].indexOf(q.data.confirmStyle)<0){return bad('Choose how changes are confirmed.');}S.ui={schema:1,confirmStyle:q.data.confirmStyle};return ok({ui:S.ui});});
 on('/api/output-root',function(q){S.defaultOutputRoot=q.data.outputRoot;S.outputRoot=q.data.outputRoot;return ok({outputRoot:q.data.outputRoot,saved:true});});
 var vddk={folder:'C:\\VDDK\\vmware-vix-disklib-distrib',ready:true,version:'8.0.3 build 24022515',signer:'Broadcom Inc.',loaded:true,message:'VDDK 8.0.3 build 24022515 (signed by Broadcom Inc.) is ready. Copies of running VMware VMs read only changed blocks through it.'};

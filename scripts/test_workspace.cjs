@@ -102,7 +102,7 @@ hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT'
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
  const serverMoveCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
- const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
+ const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
@@ -159,6 +159,14 @@ async function fixture(browser,old=false){
    let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);productionCalls.push(data);
    if(data.stopPercent>data.reservePercent){send(400,{ok:false,error:'The stop level must not be above the free space kept for production.'});return;}
    state.production=Object.assign({},state.production||{},{settings:data,limit:'set'});send(200,{ok:true,production:state.production});return;
+  }
+  if(url.pathname==='/api/ui-place'){
+   // Remembered places (ui_place.go): off (404, as an older backend) until a check turns it on.
+   let body='';for await(const chunk of req)body+=chunk;
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   if(uiPlace.saved===null){send(404,{});return;}
+   if(req.method==='GET'){send(200,{ok:true,place:uiPlace.saved});return;}
+   uiPlace.saved=JSON.parse(body);uiPlace.posts++;send(200,{ok:true});return;
   }
   if(url.pathname==='/api/ui-settings'){
    let body='';for await(const chunk of req)body+=chunk;
@@ -449,7 +457,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {ncCalls,nc,hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {uiPlace,ncCalls,nc,hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -1473,6 +1481,58 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmConnTabs [data-conn-add="vsphere"]').click();
   assert(!(await f.page.locator('#vmConnect').isDisabled())||!(await f.page.locator('#vmServer').inputValue()),'a new vCenter can be read while the plan copies');
   assert.equal(await f.page.locator('#vmServer').inputValue(),'','the server field starts empty for a new tab');
+ }finally{await f.close();}});
+ await check('Each Discovery connection, tab and tool returns to its last place, also after a restart',async()=>{const f=await fixture(browser);try{
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await vmwareConnected(f);
+  const hv=vmwareInventoryFixture();Object.assign(hv,{server:'hv01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2022 Datacenter'});
+  const vcConn={server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3};
+  const hvConn={server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:false,vms:4,hosts:3};
+  f.vm.others={'hv01.example.com':{inventory:hv,plan:f.vm.plan,conn:hvConn}};Object.assign(f.state.vmware,{connections:[vcConn,hvConn]});
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===2);
+  const title=()=>f.page.locator('#vmDrawerTitle').textContent(),view=()=>f.page.locator('[data-inv-view][aria-selected="true"]').getAttribute('data-inv-view'),objTab=()=>f.page.locator('#vmObjTabs [aria-selected="true"]').getAttribute('data-obj-tab');
+  const waitTitle=t=>f.page.waitForFunction(t=>document.querySelector('#vmDrawerTitle').textContent===t,t);
+  // A place in vc01: the VMs view, SQL01 open on its Readiness tab.
+  await f.page.setViewportSize({width:1904,height:1000});
+  await f.page.locator('[data-inv-view="vms"]').click();await openVm(f,'vm-sql01');await waitTitle('SQL01');
+  await f.page.locator('#vmObjTabs [data-obj-tab="readiness"]').click();const tab=await objTab();
+
+  const tree=await treeLines(f);
+  // Another connection opens at its own top and comes back to vc01's place.
+  await f.page.locator('#vmConnTabs [data-conn-server="hv01.example.com"]').click();await waitTitle('hv01.example.com');
+  assert.equal(await f.page.locator('#vmDrawerKind').textContent(),'Hyper-V host','a connection never opened before starts at its top');
+  await f.page.locator('[data-inv-view="storage"]').click();
+  await f.page.locator('#vmConnTabs [data-conn-server="vc01.example.com"]').click();await waitTitle('SQL01');
+  assert.equal(await view(),'vms');assert.equal(await objTab(),tab,'the page tab is kept');assert.deepEqual(await treeLines(f),tree,'the same branches are open');
+  await f.page.locator('#vmConnTabs [data-conn-server="hv01.example.com"]').click();await waitTitle('hv01.example.com');
+  assert.equal(await view(),'storage','each connection keeps its own place');
+  await f.page.locator('#vmConnTabs [data-conn-server="vc01.example.com"]').click();await waitTitle('SQL01');
+  // Other top tabs and tools leave the place as it was.
+  await f.page.keyboard.press('Alt+2');await f.page.keyboard.press('Alt+1');
+  assert.equal(await title(),'SQL01');assert.equal(await view(),'vms');
+  await goTool(f,'plans');await goTool(f,'environment');
+  assert.equal(await title(),'SQL01');assert.equal(await objTab(),tab);
+  // A tool's own scroll comes back too, also once its pane has moved between tabs.
+  await goTool(f,'server');
+  const cfg=await f.page.evaluate(()=>{const b=document.querySelector('#configBody');b.scrollTop=400;return b.scrollTop;});assert(cfg>0,'This server scrolls at this size');
+  await goTool(f,'environment');await goTool(f,'movevms');await f.page.keyboard.press('Alt+3');await f.page.keyboard.press('Alt+1');await goTool(f,'server');
+  await f.page.waitForFunction(y=>document.querySelector('#configBody').scrollTop===y,cfg);
+  await goTool(f,'environment');await waitTitle('SQL01');
+  // The VM page's own scroll comes back after Move VMs borrowed the pane.
+  await f.page.setViewportSize({width:1008,height:690});
+  const page=await f.page.evaluate(()=>{const b=document.querySelector('#vmwareBody');b.scrollTop=220;return b.scrollTop;});assert(page>0,'the VM page scrolls at this size');
+  await goTool(f,'movevms');await goTool(f,'environment');
+  await f.page.waitForFunction(y=>document.querySelector('#vmwareBody').scrollTop===y,page);
+  await goTool(f,'plans');
+  // Saved on this computer, so a restart opens the same tool and place.
+  await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(1600);
+  const saved=f.uiPlace.saved;assert.equal(saved.top,'migration');assert.equal(saved.tools.migration,'plans');
+  assert.equal(saved.inv['vc01.example.com|vCenter Server'].view,'vms');assert.equal(saved.inv['hv01.example.com|Hyper-V host'].view,'storage');
+  assert(!JSON.stringify(saved).includes('Synthetic-Pa55'),'no password is remembered');
+  await f.page.reload();
+  await f.page.waitForFunction(()=>document.querySelector('[data-tool="plans"]').getAttribute('aria-pressed')==='true'&&document.querySelector('#tabButtonMigration').getAttribute('aria-selected')==='true');
+  await f.page.keyboard.press('Alt+1');await f.page.waitForFunction(()=>document.querySelector('[data-tool="environment"]').getAttribute('aria-pressed')==='true');
+  await waitTitle('SQL01');assert.equal(await view(),'vms');assert.equal(await objTab(),tab);
  }finally{await f.close();}});
  await check('Discovery offers an Add tab for the other kind of connection, with only its own read section',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
