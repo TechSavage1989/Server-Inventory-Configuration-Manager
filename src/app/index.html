@@ -148,7 +148,6 @@ img, svg { -webkit-user-drag: none; }
 .footer { margin-top: calc(18*var(--sp)); color: #8490a2; font-size: max(10.5px,calc(11*var(--fz))); }
 .status-bar { display:flex; align-items:center; gap:calc(14*var(--sp)); padding-top:calc(4*var(--sp)); border-top:1px solid #e3e8ef; white-space:nowrap; overflow:hidden; }
 .status-bar .status-note { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.status-bar .shortcuts-link { margin-left:auto; }
 .status-bar strong { color:#5d6a7e; font-weight:600; }
 .status-bar .shortcuts-link { font-size:inherit; }
 .locked { opacity: .64; pointer-events: none; }
@@ -1026,7 +1025,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .cn-status{display:flex;flex-wrap:wrap;gap:calc(12*var(--sp));align-items:center;padding:calc(4*var(--sp)) calc(10*var(--sp));background:#111c33;border-top:1px solid #24324d;font-size:max(10.5px,calc(12*var(--fz)));color:#94a3b8;flex:0 0 auto}
 .cn-status strong{color:#e2e8f0;font-weight:600}
 .cn-badge{display:inline-block;min-width:16px;padding:0 5px;border-radius:999px;background:#f59e0b;color:#111;font-size:max(10.5px,calc(11*var(--fz)));margin-left:4px}
-.cn-reopen{position:fixed;right:16px;bottom:16px;z-index:40;box-shadow:0 8px 24px rgba(15,23,42,.3)}
+.status-bar .status-end{margin-left:auto;display:inline-flex;align-items:center;gap:calc(10*var(--sp));flex:none}.status-bar .status-end .shortcuts-link{margin-left:0}.status-bar .cn-reopen{height:18px;margin:-2px 0;padding:0 9px;border:0;border-radius:9px;background:#1f5fbf;color:#fff;font:inherit;font-weight:600;line-height:18px;cursor:pointer}.status-bar .cn-reopen:hover{background:#174b99}.status-bar .cn-reopen:focus-visible{outline:2px solid #1f5fbf;outline-offset:2px}
 .console-button{white-space:nowrap}
 .console-buttons{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media (max-width:1100px){.cn-side{position:absolute;right:0;top:0;bottom:0;z-index:6;width:min(360px,90vw);box-shadow:-10px 0 30px rgba(0,0,0,.45)}.cn-main{position:relative}}
@@ -2288,7 +2287,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="/app-icon.svg?v=327" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v__APP_VERSION__</strong> · Collector <strong>v__COLLECTOR_VERSION__</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="/app-icon.svg?v=327" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v__APP_VERSION__</strong> · Collector <strong>v__COLLECTOR_VERSION__</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2464,7 +2463,6 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   </div>
   <div class="cn-status" id="cnStatus" role="status"></div>
 </dialog>
-<button class="primary-button cn-reopen hidden" id="cnReopen" type="button">Consoles</button>
 <script>
 (function () {
   var token = '__TOKEN__';
