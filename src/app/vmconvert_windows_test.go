@@ -88,8 +88,8 @@ func TestWindowsMountsConvertedVHDs(t *testing.T) {
 	if err := os.WriteFile(source, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, format := range []string{vmDiskFormatVHD, vmDiskFormatVHDFixed} {
-		target := filepath.Join(folder, format+".vhd")
+	for _, format := range []string{vmDiskFormatVHD, vmDiskFormatVHDFixed, vmDiskFormatVHDXFixed} {
+		target := filepath.Join(folder, format+map[bool]string{true: ".vhdx", false: ".vhd"}[format == vmDiskFormatVHDXFixed])
 		if _, err := vmConvertDisk(context.Background(), source, target, format, vmConvertOptions{Verify: true}); err != nil {
 			t.Fatal(err)
 		}

@@ -169,7 +169,9 @@ func (m *vmVHDXImage) Info() vmDiskInfo {
 		}
 	}
 	info.DataBytes = present * m.disk.blockSize
-	if present == blocks && !m.disk.differencing {
+	if m.disk.fixed && !m.disk.differencing {
+		info.Variant = "fixed"
+	} else if present == blocks && !m.disk.differencing {
 		info.Variant = "fixed or fully allocated"
 	}
 	if m.disk.logical == 4096 {

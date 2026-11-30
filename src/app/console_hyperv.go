@@ -86,6 +86,7 @@ type consoleHyperVBackend struct {
 	kick     chan struct{}
 	moveMu   sync.Mutex
 	move     map[string]any
+	moveGen  int // raised by every click or wheel, so a move taken before it is dropped
 	moveWake chan struct{}
 	done     chan struct{}
 	lastIn   time.Time
@@ -249,7 +250,24 @@ func (b *consoleHyperVBackend) useInputLink(link consoleHVLink) {
 // sendInput sends one input request in order with the others and asks for
 // a new picture, so the result of a key or click shows at once.
 func (b *consoleHyperVBackend) sendInput(request map[string]any) error {
+	return b.sendInputIf(request, -1)
+}
+
+// sendInputIf sends request unless gen (when not -1) is no longer the
+// current move generation: a plain move taken before a click must never
+// reach Hyper-V after that click, or it moves the pointer away from where
+// the click landed (and drags while a button is held).
+func (b *consoleHyperVBackend) sendInputIf(request map[string]any, gen int) error {
 	b.inputMu.Lock()
+	if gen >= 0 {
+		b.moveMu.Lock()
+		stale := gen != b.moveGen
+		b.moveMu.Unlock()
+		if stale {
+			b.inputMu.Unlock()
+			return nil
+		}
+	}
 	var answer consoleHVAnswer
 	err := b.input.call(request, &answer)
 	b.inputMu.Unlock()
@@ -280,11 +298,11 @@ func (b *consoleHyperVBackend) sendMoves() {
 		case <-b.moveWake:
 		}
 		b.moveMu.Lock()
-		request := b.move
+		request, gen := b.move, b.moveGen
 		b.move = nil
 		b.moveMu.Unlock()
 		if request != nil && !b.isClosed() {
-			_ = b.sendInput(request)
+			_ = b.sendInputIf(request, gen)
 		}
 	}
 }
@@ -714,6 +732,7 @@ func (b *consoleHyperVBackend) Pointer(x, y int, buttons byte) error {
 	}
 	b.moveMu.Lock()
 	b.move = nil // this request moves the pointer there too
+	b.moveGen++  // and a move already taken by sendMoves is now stale
 	b.moveMu.Unlock()
 	return b.sendInput(request)
 }

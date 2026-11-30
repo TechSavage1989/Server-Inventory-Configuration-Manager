@@ -65,7 +65,7 @@ func (t *mbHostTarget) remotePlace(plan *mbPlan, vm *mbVM, info *hvRemoteInfo, c
 
 // remoteDraft plans the Hyper-V VM with the paths it will get, so a switch
 // the host lacks is refused before the guest is shut down.
-func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMachine, info *hvRemoteInfo, vmLocal string, disks []string, log func(string)) (*vmHyperVPlan, []vmNetwork, vmHyperVOptions, error) {
+func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMachine, vm *mbVM, info *hvRemoteInfo, vmLocal string, disks []string, log func(string)) (*vmHyperVPlan, []vmNetwork, vmHyperVOptions, error) {
 	a := t.a
 	a.mu.Lock()
 	switches, networks := vmMoveNetworkMap(inventory, a.vmware.plan)
@@ -76,7 +76,8 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 			log(note)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points)}
+	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points),
+		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough}
 	draft, err := vmHyperVPlanFor(m, networks, options)
 	if err != nil {
 		return nil, nil, options, err
@@ -87,8 +88,8 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 	return draft, networks, options, nil
 }
 
-func (t *mbHostTarget) remoteDisks(m vmMachine, copyLocal string) []string {
-	count := len(m.Disks)
+func (t *mbHostTarget) remoteDisks(m vmMachine, vm *mbVM, copyLocal string) []string {
+	count := len(vmCopiedDisks(m, mbLeavesRDM(vm)))
 	if count == 0 {
 		count = 1
 	}
@@ -119,7 +120,7 @@ func (t *mbHostTarget) remoteCheck(plan *mbPlan, vm *mbVM, m vmMachine) error {
 	t.a.mu.Lock()
 	inventory := t.a.vmware.inventoryFor(plan.Server)
 	t.a.mu.Unlock()
-	_, _, _, err = t.remoteDraft(plan, inventory, m, hv.info, vmLocal, t.remoteDisks(m, copyLocal), nil)
+	_, _, _, err = t.remoteDraft(plan, inventory, m, vm, hv.info, vmLocal, t.remoteDisks(m, vm, copyLocal), nil)
 	return err
 }
 
@@ -137,7 +138,7 @@ func (t *mbHostTarget) remoteRound(ctx context.Context, plan *mbPlan, vm *mbVM, 
 		return nil, err
 	}
 	if cutover {
-		if _, _, _, err := t.remoteDraft(plan, inventory, m, hv.info, vmLocal, t.remoteDisks(m, copyLocal), nil); err != nil {
+		if _, _, _, err := t.remoteDraft(plan, inventory, m, vm, hv.info, vmLocal, t.remoteDisks(m, vm, copyLocal), nil); err != nil {
 			return nil, fmt.Errorf("%v; nothing was shut down", err)
 		}
 	}
@@ -149,6 +150,7 @@ func (t *mbHostTarget) remoteRound(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	a.mu.Lock()
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
+	ctx = vmWithLeavePhysicalRDM(ctx, mbLeavesRDM(vm))
 	result, err := a.hvRemoteRound(ctx, hv, m, node, copyLocal, copyAdmin, cutover, plan.Settings.Quiesce && !cutover, plan.Settings.EjectMedia, need, false, vmReceiverLink{}, nil, copyLocal+" on "+node, connect, throttle, progress, log)
 	connect.Password = ""
 	if result != nil {
@@ -173,7 +175,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 	if err != nil {
 		return "", nil, err
 	}
-	_, networks, options, err := t.remoteDraft(plan, inventory, m, hv.info, vmLocal, result.Disks, log)
+	_, networks, options, err := t.remoteDraft(plan, inventory, m, vm, hv.info, vmLocal, result.Disks, log)
 	if err != nil {
 		return "", nil, err
 	}
@@ -205,7 +207,7 @@ func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info 
 	for _, nic := range m.NICs {
 		switches[nic.Network] = plan.Settings.TestSwitch
 	}
-	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true})
+	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
 		return nil, err
 	}

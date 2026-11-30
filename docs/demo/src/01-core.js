@@ -123,12 +123,14 @@ on('/api/vmlog',function(q){
  var acts=vm?[{at:iso(12),vm:vm,action:'Sync now',by:'CONTOSO\\admin',result:'started',where:'Wave 1'},{at:iso(95),vm:vm,action:'Start test cutover',by:'CONTOSO\\admin',result:'done',where:'Wave 1'},{at:iso(70),vm:vm,action:'End test',by:'CONTOSO\\admin',result:'done',where:'Wave 1'}].sort(function(a,b){return a.at<b.at?1:-1;}):[];
  return ok({vm:vm,text:lines.join('\n')+'\n',path:vm?base+'VMs\\'+name+'.log':base+'VMware.log',exists:true,actions:acts});
 });
-on('/api/pick',function(q){var k=q.data.kind;return ok({selected:true,path:k==='remote'?'C:\\ClusterStorage\\Volume1\\Hyper-V':k==='file'?'D:\\Media\\SIMM-Receiver.iso':'D:\\Migration'});});
+on('/api/pick',function(q){var k=q.data.kind;return ok({selected:true,path:k==='remote'?'C:\\ClusterStorage\\Volume1\\Hyper-V':k==='file'?(q.data.filter==='csv'?'C:\\Lists\\wave-1.csv':'D:\\Media\\SIMM-Receiver.iso'):'D:\\Migration'});});
 on('/api/browse',function(){return ok({selected:true,path:'D:\\Reports'});});
 on('/api/browse-report',function(){S.loadedReportSerial++;S.loadedReportAvailable=true;S.loadedReportName='HV01_2026-11-27_1810';return ok({selected:true,path:S.loadedReportPath});});
 var profiles=[{name:'Example Co (head office)',description:'Copies on CSV1, 5-minute syncs, 2 at a time',copyRoot:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Copies',vmFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V',syncMinutes:5,concurrency:2,keepMac:false,startVms:true,cluster:true,disconnectSource:true,fixUp:true,ejectMedia:true,networks:[]}];
 on('/api/profiles',function(q){var d=q.data;if(q.method==='GET'){return ok({profiles:profiles});}
  if(d.action==='save'){if(!d.profile||!d.profile.name){return bad('Name the defaults.');}profiles=profiles.filter(function(p){return p.name.toLowerCase()!==d.profile.name.toLowerCase();});profiles.push(d.profile);profiles.sort(function(a,b){return a.name.localeCompare(b.name);});return ok({profiles:profiles});}
+ if(d.action==='export'){var ep=profiles.filter(function(p){return p.name===d.name;})[0];if(!ep){return bad('Those defaults no longer exist.');}return ok({path:'C:\\Users\\admin\\Documents\\'+ep.name.replace(/[^A-Za-z0-9 -]/g,'_')+'.simm-template.json',profiles:profiles});}
+ if(d.action==='import'){var nm='Example Co (branch office)',n=2;while(profiles.some(function(p){return p.name===nm;})){nm='Example Co (branch office) ('+(n++)+')';}profiles.push(Object.assign(clone(profiles[0]||{}),{name:nm,syncMinutes:15}));profiles.sort(function(a,b){return a.name.localeCompare(b.name);});return ok({imported:nm,path:'branch-office.simm-template.json',profiles:profiles});}
  if(d.action==='delete'){profiles=profiles.filter(function(p){return p.name!==d.name;});return ok({profiles:profiles});}
  return bad('Unknown action.');});
 
