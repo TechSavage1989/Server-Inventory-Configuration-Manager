@@ -43,10 +43,14 @@ type vmCopyState struct {
 	// come from the same moment before a VM is started from them.
 	Round string `json:"round,omitempty"`
 	// Machine describes the computer the copy came from (replication).
-	Machine  *vmSourceMachine `json:"machine,omitempty"`
-	Complete bool             `json:"complete"`
-	Verified bool             `json:"verified"`
-	Updated  time.Time        `json:"updated"`
+	Machine *vmSourceMachine `json:"machine,omitempty"`
+	// PointAt is when the round that made the finished copy began (its
+	// snapshot), the same for every disk of the round: the recovery point
+	// the copy holds (vmpoints.go).
+	PointAt  time.Time `json:"pointAt,omitempty"`
+	Complete bool      `json:"complete"`
+	Verified bool      `json:"verified"`
+	Updated  time.Time `json:"updated"`
 }
 
 type vmCopyProgress struct {
@@ -96,6 +100,9 @@ type vmCopyOptions struct {
 	Round string
 	// Machine is recorded with the round (see vmCopyState.Machine).
 	Machine *vmSourceMachine
+	// PointAt is recorded when the pass completes (vmCopyState.PointAt);
+	// zero is when this pass began.
+	PointAt time.Time
 	// Activity, when set, is called after every chunk ("copying") and
 	// before the receiver finishes the copy ("finishing"), so a watchdog
 	// can tell a stalled pass from a slow one.
@@ -170,6 +177,129 @@ type vmLocalSink struct {
 	target string
 	disk   *vhdxFile
 	state  *vmCopyState
+	// points keeps recovery points (vmpoints.go); nil or Keep 0 keeps none
+	// and removes any left from earlier rounds, which a round without its
+	// journal would make wrong.
+	points *vmPointOptions
+	// pointAt replaces the finished copy's PointAt (going back to a point).
+	pointAt time.Time
+	// keepAtLeast journals survive pruning (going back keeps its own).
+	keepAtLeast int
+	journal     *vmUndoJournal
+	// prior is the whole copy this round started from, the point the
+	// round's journal restores; nil when there is none to keep.
+	prior     *vmPointMark
+	noPoints  bool
+	sinceFree int64
+}
+
+// startPoints decides, once a copy is open, whether this round keeps the
+// point it starts from.
+func (s *vmLocalSink) startPoints(state *vmCopyState) error {
+	if !s.points.enabled() {
+		return vmDropCopyPoints(s.target)
+	}
+	open := filepath.Join(vmPointsDir(s.target), vmPointsOpenName)
+	if state.Complete {
+		os.Remove(open) // a leftover of a round whose record was saved after
+		at := state.PointAt
+		if at.IsZero() {
+			at = state.Updated
+		}
+		s.prior = &vmPointMark{At: at, Round: state.Round, Verified: state.Verified}
+		return nil
+	}
+	if _, err := os.Stat(open); err == nil {
+		journal, err := vmOpenUndoJournal(open, true)
+		if err != nil {
+			// Without it the earlier points no longer match the copy.
+			s.points.log(fmt.Sprintf("%s: the recovery points were removed because the open journal could not be read: %v", filepath.Base(s.target), err))
+			return vmDropCopyPoints(s.target)
+		}
+		s.journal = journal
+		mark := journal.header.Restores
+		s.prior = &mark
+		return nil
+	}
+	// Part way through a round that kept nothing: older points no longer
+	// match what the copy will hold.
+	return vmDropCopyPoints(s.target)
+}
+
+// keepOriginal saves a chunk's content before Write replaces it.
+func (s *vmLocalSink) keepOriginal(index int, offset int64, length int64, hash string) error {
+	if s.prior == nil || s.noPoints {
+		return nil
+	}
+	previous := s.state.Hashes[index]
+	if previous == "" || previous == hash {
+		return nil
+	}
+	if s.journal == nil {
+		journal, err := vmCreateUndoJournal(s.target, vmPointHeader{Source: s.state.Source, Size: s.state.Size, ChunkSize: s.state.ChunkSize, Restores: *s.prior, Created: s.points.clock().UTC()})
+		if err != nil {
+			return fmt.Errorf("keeping the recovery point: %w", err)
+		}
+		s.journal = journal
+	}
+	if _, saved := s.journal.records[index]; saved {
+		return nil
+	}
+	s.sinceFree += length
+	if s.sinceFree >= vmPointsCheckFree {
+		s.sinceFree = 0
+		folder := filepath.Dir(s.target)
+		if s.points.short(folder) {
+			vmPruneCopyPoints(s.target, &vmPointOptions{Policy: vmPointPolicy{Keep: 0, MinFreePercent: s.points.Policy.MinFreePercent, MinFreeGB: s.points.Policy.MinFreeGB}, Free: s.points.Free, Log: s.points.Log, now: s.points.now}, 0)
+			if s.points.short(folder) {
+				// No room even without the older points: stop keeping
+				// points rather than fill the volume. The copy goes on.
+				s.journal.Close()
+				s.journal, s.noPoints = nil, true
+				vmDropCopyPoints(s.target)
+				s.points.log(fmt.Sprintf("%s: recovery points were turned off for this round and removed, because the volume of %s is short of free space.", filepath.Base(s.target), folder))
+				return nil
+			}
+		}
+	}
+	data := make([]byte, length)
+	actual := vmCopyZeroHash
+	if previous != vmCopyZeroHash {
+		if _, err := s.disk.ReadAt(data, offset); err != nil && err != io.EOF {
+			return fmt.Errorf("reading %s to keep its recovery point: %w", s.target, err)
+		}
+		if !vmIsZero(data) {
+			sum := sha256.Sum256(data)
+			actual = hex.EncodeToString(sum[:])
+		}
+	}
+	if err := s.journal.save(index, data, actual); err != nil {
+		return fmt.Errorf("keeping the recovery point: %w", err)
+	}
+	return nil
+}
+
+// finishPoints seals the round's journal (an empty one when nothing
+// changed, so every disk of the VM has the point) and prunes.
+func (s *vmLocalSink) finishPoints() {
+	if s.prior == nil || s.noPoints {
+		return
+	}
+	if s.journal == nil {
+		journal, err := vmCreateUndoJournal(s.target, vmPointHeader{Source: s.state.Source, Size: s.state.Size, ChunkSize: s.state.ChunkSize, Restores: *s.prior, Created: s.points.clock().UTC()})
+		if err != nil {
+			s.points.log(fmt.Sprintf("%s: the recovery point before this round was not kept: %v", filepath.Base(s.target), err))
+			vmDropCopyPoints(s.target)
+			return
+		}
+		s.journal = journal
+	}
+	if err := s.journal.seal(); err != nil {
+		s.points.log(fmt.Sprintf("%s: the recovery point before this round was not kept: %v", filepath.Base(s.target), err))
+		vmDropCopyPoints(s.target)
+	}
+	s.journal = nil
+	vmPruneCopyPoints(s.target, s.points, s.keepAtLeast)
 }
 
 func (s *vmLocalSink) Open(source string, size, chunkSize int64) (*vmCopyState, bool, error) {
@@ -197,6 +327,11 @@ func (s *vmLocalSink) Open(source string, size, chunkSize int64) (*vmCopyState, 
 			return nil, false, fmt.Errorf("%s does not match its copy record", target)
 		}
 		s.disk, s.state = disk, state
+		if err := s.startPoints(state); err != nil {
+			disk.Close()
+			s.disk = nil
+			return nil, false, err
+		}
 		return vmCopyStateClone(state), true, nil
 	case targetErr == nil:
 		return nil, false, fmt.Errorf("%s already exists and was not created by this copy; choose a new file name so nothing is overwritten", target)
@@ -218,6 +353,7 @@ func (s *vmLocalSink) Open(source string, size, chunkSize int64) (*vmCopyState, 
 		return nil, false, err
 	}
 	s.disk, s.state = disk, state
+	vmDropCopyPoints(target) // never left by a copy of another disk
 	return vmCopyStateClone(state), false, nil
 }
 
@@ -238,6 +374,9 @@ func (s *vmLocalSink) Write(index int, data []byte, hash string) (int64, error) 
 	}
 	if int64(len(data)) != want {
 		return 0, fmt.Errorf("chunk %d is %d bytes, not %d", index, len(data), want)
+	}
+	if err := s.keepOriginal(index, offset, want, hash); err != nil {
+		return 0, err
 	}
 	written := int64(0)
 	if hash != vmCopyZeroHash || s.disk.blockOffset(offset/s.disk.blockSize) != 0 {
@@ -270,6 +409,13 @@ func (s *vmLocalSink) Finish(ctx context.Context, state *vmCopyState, verify boo
 	}
 	s.state.Passes, s.state.ChangeID, s.state.Round, s.state.Complete, s.state.Verified = state.Passes, state.ChangeID, state.Round, true, false
 	s.state.Machine = state.Machine
+	s.state.PointAt = state.PointAt
+	if !s.pointAt.IsZero() {
+		s.state.PointAt = s.pointAt
+	}
+	if s.state.PointAt.IsZero() {
+		s.state.PointAt = time.Now().UTC()
+	}
 	if verify {
 		if err := vmVerifyCopy(ctx, s.disk, s.state); err != nil {
 			saveVMCopyState(s.state)
@@ -285,6 +431,7 @@ func (s *vmLocalSink) Finish(ctx context.Context, state *vmCopyState, verify boo
 	if err := saveVMCopyState(s.state); err != nil {
 		return nil, err
 	}
+	s.finishPoints()
 	return vmCopyStateClone(s.state), nil
 }
 
@@ -295,6 +442,8 @@ func (s *vmLocalSink) Close() error {
 	if s.state != nil {
 		saveVMCopyState(s.state)
 	}
+	s.journal.Close()
+	s.journal = nil
 	err := s.disk.Close()
 	s.disk = nil
 	return err
@@ -324,6 +473,7 @@ func vmCopyTo(ctx context.Context, source vmCopySource, sink vmCopySink, options
 	if size%vhdxLogicalSector != 0 {
 		return nil, fmt.Errorf("the source is %d bytes, not a whole number of 512-byte sectors", size)
 	}
+	passStarted := time.Now().UTC()
 	state, resumed, err := sink.Open(source.Describe(), size, options.ChunkSize)
 	if err != nil {
 		return nil, err
@@ -437,6 +587,10 @@ func vmCopyTo(ctx context.Context, source vmCopySource, sink vmCopySink, options
 	}
 	state.Complete = true
 	state.ChangeID, state.Round = options.ChangeID, options.Round
+	state.PointAt = options.PointAt
+	if state.PointAt.IsZero() {
+		state.PointAt = passStarted
+	}
 	if options.Machine != nil {
 		state.Machine = options.Machine
 	}
@@ -674,5 +828,10 @@ func (s *vmLocalSink) Rescan(ctx context.Context, progress func(done, total int)
 	if err := vmRescanHashes(ctx, s.disk, s.state, progress); err != nil {
 		return err
 	}
+	// The record now comes from the disk, not from rounds: older points
+	// may not match it.
+	s.journal.Close()
+	s.journal, s.prior = nil, nil
+	vmDropCopyPoints(s.target)
 	return saveVMCopyState(s.state)
 }

@@ -323,18 +323,31 @@ func replFailoverPlan(request replFailoverRequest, folder, testFolder string) (*
 // replFailoverScript returns the PowerShell that makes the test disks (for a
 // test) and creates the VM. It refuses existing test disks and VM names.
 func replFailoverScript(plan *vmHyperVPlan, folder string, copies, children []string) string {
+	return replFailoverScriptWith(plan, folder, copies, children, false)
+}
+
+// replFailoverScriptWith, with prebuilt, uses test disks this application
+// already wrote at a recovery point (vmBuildPointDisk): each must exist
+// and be a differencing disk of its copy.
+func replFailoverScriptWith(plan *vmHyperVPlan, folder string, copies, children []string, prebuilt bool) string {
 	var s strings.Builder
 	if len(children) > 0 {
 		// A test VM runs beside its source, so it never gets the source's
 		// BIOS identity (vmidentity.go).
 		test := *plan
 		test.BIOSGUID, test.BIOSSerial = "", ""
+		test.Checkpoint = false
 		plan = &test
 		s.WriteString("$ErrorActionPreference = 'Stop'\nImport-Module Hyper-V\n")
 		fmt.Fprintf(&s, "if (Hyper-V\\Get-VM -Name %s -ErrorAction SilentlyContinue) { throw ('A Hyper-V VM named ' + %s + ' already exists; nothing was changed.') }\n", vmPSQuote(plan.Name), vmPSQuote(plan.Name))
 		fmt.Fprintf(&s, "New-Item -ItemType Directory -Force -Path %s | Out-Null\n", vmPSQuote(filepath.Dir(children[0])))
 		for index, child := range children {
 			parent := filepath.Join(folder, copies[index])
+			if prebuilt {
+				fmt.Fprintf(&s, "$vhd = Hyper-V\\Get-VHD -Path %s\n", vmPSQuote(child))
+				fmt.Fprintf(&s, "if ($vhd.VhdType -ne 'Differencing' -or ($vhd.ParentPath -replace '^\\\\\\\\\\?\\\\','') -ne %s) { throw ('The test disk ' + %s + ' is not a differencing disk of its copy; nothing was created.') }\n", vmPSQuote(parent), vmPSQuote(child))
+				continue
+			}
 			fmt.Fprintf(&s, "if (Test-Path -LiteralPath %s) { throw ('The test disk ' + %s + ' already exists; end the earlier test first.') }\n", vmPSQuote(child), vmPSQuote(child))
 			fmt.Fprintf(&s, "Hyper-V\\New-VHD -Path %s -ParentPath %s -Differencing | Out-Null\n", vmPSQuote(child), vmPSQuote(parent))
 		}
@@ -366,7 +379,7 @@ func replFailoverEndScript(f replFailover, folder string) string {
 		parent := filepath.Join(folder, f.Copies[index])
 		line("if (Test-Path -LiteralPath %s) {", vmPSQuote(child))
 		line("  $vhd = Hyper-V\\Get-VHD -Path %s", vmPSQuote(child))
-		line("  if ($vhd.VhdType -ne 'Differencing' -or $vhd.ParentPath -ne %s) { throw ('%s is not the test disk this application made; it was left in place.') }", vmPSQuote(parent), strings.ReplaceAll(child, "'", "''"))
+		line("  if ($vhd.VhdType -ne 'Differencing' -or ($vhd.ParentPath -replace '^\\\\\\\\\\?\\\\','') -ne %s) { throw ('%s is not the test disk this application made; it was left in place.') }", vmPSQuote(parent), strings.ReplaceAll(child, "'", "''"))
 		line("  Remove-Item -LiteralPath %s -Force", vmPSQuote(child))
 		line("}")
 	}
