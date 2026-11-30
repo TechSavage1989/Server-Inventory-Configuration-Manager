@@ -321,6 +321,9 @@ type application struct {
 	// consoles are the open VM consoles (console_windows.go, rule 68).
 	consoles *consoleManager
 	hvBuild  hvBuildRuntime
+	// netconn is the read-only switch and array connectors (rule 97,
+	// netconn.go); passwords live in Windows Credential Manager only.
+	netconn *connManager
 	// guestRemote is where Prepare and fix up runs (guest_remote_windows.go);
 	// its password stays in memory until Forget or exit.
 	guestRemote guestTarget
@@ -1252,6 +1255,7 @@ func newApplication() (*application, error) {
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
 	setVDDKFolder(loadVDDKSettings(app.update.settingsDir).Folder)
+	app.connectors()
 	return app, nil
 }
 
@@ -2534,6 +2538,8 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/hvremote/", a.handleHVRemote)
 	mux.HandleFunc("/api/console/", a.handleConsole)
 	mux.HandleFunc("/api/hvbuild/", a.handleHVBuild)
+	mux.HandleFunc("/api/netconn/", a.handleNetconn)
+	mux.HandleFunc("/api/san/", a.handleNetconn)
 	mux.HandleFunc("/api/vmware/target/", a.handleVMwareTarget)
 	mux.HandleFunc("/api/vmware/receiver", a.handleVMwareReceiver)
 	mux.HandleFunc("/api/vmware/receiver/pair", a.handleVMwareReceiverPair)

@@ -238,6 +238,9 @@ type hvBuildRuntime struct {
 	verifying    bool
 	verifyCancel context.CancelFunc
 	verifyStep   string
+	// firstBoot holds answer ISO approvals, hash checks and controller
+	// sessions (hvbuild_firstboot_windows.go), in memory only.
+	firstBoot hvBuildFirstBootRuntime
 	// verifyReport is the last verification report written (HTML; the
 	// Word file sits beside it).
 	verifyReport string
@@ -280,6 +283,9 @@ type hvBuildStateResponse struct {
 	ReportScopes []string `json:"reportScopes"`
 	// WatchText says what the watch after the build does now.
 	WatchText string `json:"watchText,omitempty"`
+	// FirstBoot is the hands-off first boot state (answer ISOs, hash
+	// checks and controllers).
+	FirstBoot *hvBuildFirstBootState `json:"firstBoot"`
 }
 
 func (a *application) hvBuildRoot() string {
@@ -304,6 +310,7 @@ func (a *application) hvBuildStateLocked() *hvBuildStateResponse {
 		response.WatchText = hvCheckWatchText(response.Checks.Watch, time.Now())
 	}
 	response.SourceHosts = []hvBuildSourceHost{}
+	response.FirstBoot = a.hvBuildFirstBootStateLocked()
 	if r.plan != nil {
 		response.Revision = hvBuildRevision(*r.plan)
 		response.Steps = hvBuildSteps(*r.plan)
@@ -455,6 +462,8 @@ func (a *application) handleHVBuild(response http.ResponseWriter, request *http.
 		a.handleHVCheckVerify(response, request)
 	case "verifystop":
 		a.handleHVCheckStop(response, request)
+	case "firstboot/preview", "firstboot/build", "firstboot/isohash", "bmc/read", "bmc/apply", "bmc/forget":
+		a.handleHVBuildFirstBoot(response, request, strings.TrimPrefix(request.URL.Path, "/api/hvbuild/"))
 	case "watch":
 		a.handleHVCheckWatch(response, request)
 	case "verifyreport":

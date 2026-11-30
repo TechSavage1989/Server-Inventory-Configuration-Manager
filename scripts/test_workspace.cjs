@@ -108,6 +108,7 @@ async function fixture(browser,old=false){
  const hvperf={view:null,calls:[],account:''};
  const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
+ const ncCalls=[];const nc={switchVendors:[{id:'procurve',label:'HPE Aruba ProCurve / ArubaOS-Switch'},{id:'ios',label:'Cisco IOS / IOS-XE'}],arrayVendors:[{id:'me',label:'Dell PowerVault ME4 / ME5',ready:true},{id:'pure',label:'Pure Storage FlashArray',ready:false}],switches:[],arrays:[],log:[]};
  const sqlCalls=[];
  const dcCalls=[];
  const dcFix=dcFixture();
@@ -121,6 +122,22 @@ async function fixture(browser,old=false){
   if(url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':policy});res.end(html);return;}
   const send=(code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
   if(url.pathname==='/api/state'){const since=Number(url.searchParams.get('since')||0);send(200,{...state,collectionPreferences:saved,logs:logs.slice(since).map((text,i)=>({index:since+i,text})),nextLogIndex:logs.length});return;}
+  if(url.pathname.startsWith('/api/netconn/')||url.pathname.startsWith('/api/san/')){
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};ncCalls.push({path:url.pathname,body:data});
+   const p=url.pathname;
+   if(p.endsWith('/state')){send(200,{ok:true,state:nc});return;}
+   if(p==='/api/netconn/connect'){if(!data.hostKey){send(400,{error:'not trusted yet',trust:'SHA256:q2Fz0kE7cW1example',state:nc});return;}
+    nc.switches=[{host:data.host,vendor:data.vendor,user:data.user,label:'HPE Aruba ProCurve / ArubaOS-Switch',saved:true,readAt:new Date().toISOString(),ports:52,macs:118,lldp:6}];nc.log.push('Switch '+data.host+': 52 ports');send(200,{ok:true,state:nc});return;}
+   if(p==='/api/san/connect'){if(!data.thumbprint){send(400,{error:'The array\'s certificate is not trusted by this computer.',trust:'46:81:74:FD:18:AE',state:nc});return;}
+    nc.arrays=[{host:data.host,vendor:'me',user:data.user,label:'Dell PowerVault ME4 / ME5',saved:true,readAt:new Date().toISOString(),system:'ME5-01',model:'ME5024',hosts:1,groups:1,volumes:2}];send(200,{ok:true,state:nc});return;}
+   if(p==='/api/san/apply'){const node=String(data.target||'').split(' on ')[0];
+    if(!data.hash){send(200,{ok:true,state:nc,preview:{array:'me5-a.example.com',node,hash:'h1',req:{node},steps:[{kind:'host',text:'Create host '+node,command:'create host initiators iqn.x '+node},{kind:'map',text:'Map volume CSV01 to host '+node+' as LUN 1',command:'map volume access read-write lun 1 ports A0,B0 initiator '+node+'.* CSV01'},{kind:'group',text:'Add host '+node+' to host group HVCL01',command:'add host-group-members hosts '+node+' HVCL01'}]}});return;}
+    if(data.confirm!==node){send(400,{error:'Confirm with the node\'s name.',state:nc});return;}
+    send(200,{ok:true,state:nc,done:[{},{},{}]});return;}
+   if(p.endsWith('/forget')){nc.switches=nc.switches.filter(x=>x.host!==data.host);nc.arrays=nc.arrays.filter(x=>x.host!==data.host);send(200,{ok:true,state:nc});return;}
+   send(200,{ok:true,state:nc});return;
+  }
   if(url.pathname==='/api/update/channel'){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    let body='';for await(const chunk of req)body+=chunk;const data=JSON.parse(body);channelCalls.push(data);
@@ -211,6 +228,12 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/watch'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}hb.checks=hb.checks||{plan:hb.plan.name,runs:{}};if(data.days){const now=Date.now();hb.checks.watch={started:new Date(now).toISOString(),until:new Date(now+data.days*864e5).toISOString(),minutes:data.minutes};hb.watchText='Checking every '+data.minutes+' minutes until later, while this plan is open in the application.';}else{delete hb.checks.watch;hb.watchText='';}hb.serial++;send(200,{ok:true});return;}
    if(action==='hvbuild/testfix'){if(!data.hash){send(200,{preview:{steps:['Map LUN 4 to HV2 on ARRAY'],hash:'h1',req:{node:'HV2'}}});return;}send(200,{ok:true,message:'Applied.'});return;}
    if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
+   if(action==='hvbuild/firstboot/preview'){const fb={node:data.node,computerName:'HV1',mac:'00-15-5D-00-01-01',ip:'192.0.2.51/24',gateway:'192.0.2.1',dns:['192.0.2.5'],vlan:'120',timeZone:'Eastern Standard Time',locale:'en-US',imageIndex:4,firmware:'uefi',installDisk:0,eraseDisk:false,joinDomain:true,domain:'corp.example.com',folder:'D:\\SIMM\\HyperV-Build-FirstBoot',suggested:['computerName','mac','ip','gateway','dns','vlan','timeZone','domain','joinDomain','folder'],...(hb.firstBootSaved||{})};send(200,{ok:true,preview:{firstBoot:fb,why:{mac:'Was vmnic0 (vSwitch0), the port that carried management under ESXi (esx01.example.com).',ip:'The management address the host had under ESXi.'},ports:[{device:'vmnic0',mac:'00:15:5d:00:01:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']},{device:'vmnic1',mac:'00:15:5d:00:01:02',speedMb:25000,link:true,switch:'vSwitch0',roles:['vm']}],layout:'esx01.example.com',files:[{path:'Autounattend.xml',text:'<unattend>********</unattend>'},{path:'SIMM-FirstBoot/FirstBoot.ps1',text:"$mac = '00-15-5D-00-01-01'"}],changes:['Create the computer account HV1 in corp.example.com with your sign-in (djoin.exe /provision on this computer).','Write the answer ISO SIMM-FirstBoot-HV1.iso in D:\\SIMM\\HyperV-Build-FirstBoot (a new file; an existing file is never replaced).'],blocks:[],notes:['Setup stops at the disk page so you choose where Windows goes.'],hash:'f'.repeat(64)}});return;}
+   if(action==='hvbuild/firstboot/build'){if(data.confirm!=='HV1'||!data.adminPassword||data.hash!=='f'.repeat(64)){send(400,{error:'Confirm with the computer name HV1.'});return;}hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};hb.firstBoot.built[data.node.toUpperCase()]='D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso';send(200,{ok:true,path:'D:\\SIMM\\HyperV-Build-FirstBoot\\SIMM-FirstBoot-HV1.iso'});return;}
+   if(action==='hvbuild/firstboot/isohash'){hb.firstBoot=hb.firstBoot||{hashes:{},built:{},bmc:{}};if(!data.stop){hb.firstBoot.hashes[data.node.toUpperCase()]={node:data.node,path:'\\\\files.example.com\\iso\\WS2025.iso',expected:'a'.repeat(64),actual:'a'.repeat(64),done:5e9,total:5e9,running:false,match:true};}send(200,{ok:true});return;}
+   if(action==='hvbuild/bmc/read'){if(!data.thumbprint){send(200,{ok:false,error:'The certificate of 192.0.2.80 is not trusted.',certificate:{thumbprint:'AB:CD'}});return;}send(200,{ok:true,view:{address:'192.0.2.80',model:'Example R760',serial:'SN123',power:'Off',slots:[{id:'CD1'},{id:'CD2'}]},plan:{changes:['Insert the Windows Server ISO into Virtual CD1 (read only).','Insert the answer ISO into Virtual CD2 (read only).','Start once from the virtual CD/DVD at the next start (later starts boot as before).','Power on the server, so it starts Windows Setup.'],met:[],blocks:[],notes:[],hash:'c'.repeat(64)}});return;}
+   if(action==='hvbuild/bmc/apply'){if(data.confirm!=='HV1'||data.hash!=='c'.repeat(64)){send(400,{error:'Confirm with the computer name HV1.'});return;}send(200,{ok:true,done:['Insert the Windows Server ISO into Virtual CD1 (read only).']});return;}
+   if(action==='hvbuild/bmc/forget'){send(200,{ok:true});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
    send(404,{});return;
   }
@@ -415,7 +438,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {ncCalls,nc,hvperf,vcperf,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -1916,6 +1939,43 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const body=vmwareCalls(f,'hvbuild/apply').at(-1).body;assert.equal(body.step,'roles');assert.equal(body.confirm,'Prod');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Build Hyper-V hosts: a node\'s answer ISO is filled in from its ESXi layout, previewed, built only after approval, and attached through the controller after the Windows ISO\'s hash matches',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbSuggest').click();
+  await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
+  await f.page.locator('#hbFbNode').waitFor();const first=await f.page.locator('#hbFbNode option').nth(1).getAttribute('value');
+  await f.page.locator('#hbFbNode').selectOption(first);
+  await f.page.locator('#hbFbPreview').click();
+  await f.page.waitForFunction(()=>document.querySelector('#hbFbMac'));
+  assert.equal(vmwareCalls(f,'hvbuild/firstboot/preview').at(-1).body.node,first);
+  assert.equal(await f.page.locator('#hbFbMac').inputValue(),'00-15-5D-00-01-01','the management port comes from the ESXi layout');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('vmnic0'),'the port says what it was under ESXi');
+  assert((await f.page.locator('#hbFbIp').inputValue()).includes('255.255.255.0'),'the address shows its full subnet mask');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('Suggested'),'filled values are tagged');
+  assert(await f.page.locator('#hbFbBuild').isDisabled(),'nothing is built without a password and confirmation');
+  await f.page.locator('#hbFbPassword').fill('Good-Pass-2026');await f.page.locator('#hbFbPassword2').fill('Good-Pass-2027');
+  assert((await f.page.locator('#hbFbBuildWhy').textContent()).includes('differ'),'mismatched passwords are named');
+  await f.page.locator('#hbFbPassword2').fill('Good-Pass-2026');await f.page.locator('#hbFbConfirm').fill('HV1');
+  await f.page.waitForFunction(()=>!document.querySelector('#hbFbBuild').disabled);
+  await layoutAt(f,'Build Hyper-V hosts answer ISO');
+  await f.page.locator('#hbFbBuild').click();
+  await f.page.waitForFunction(()=>!document.querySelector('#hbFbBuilt').classList.contains('hidden'));
+  const built=vmwareCalls(f,'hvbuild/firstboot/build').at(-1).body;assert.equal(built.confirm,'HV1');assert.equal(built.adminPassword,'Good-Pass-2026');assert.equal(built.hash,'f'.repeat(64));
+  assert.equal(await f.page.locator('#hbFbPassword').inputValue(),'','the password is cleared after the build');
+  await f.page.locator('#hbFbIso').fill('\\\\files.example.com\\iso\\WS2025.iso');await f.page.locator('#hbFbSha').fill('a'.repeat(64));
+  await f.page.locator('#hbFbHashGo').click();await f.page.waitForFunction(()=>document.querySelector('#hbFbHash').getAttribute('data-hb-fb-hash')==='match');
+  await f.page.locator('#hbFbBmc').fill('192.0.2.80');await f.page.locator('#hbFbBmcUser').fill('root');await f.page.locator('#hbFbBmcPassword').fill('controller-secret');await f.page.locator('#hbFbPower').selectOption('on');
+  await f.page.locator('#hbFbBmcRead').click();await f.page.locator('#hbFbTrust').waitFor();
+  assert.equal(await f.page.locator('#hbFbBmcPassword').inputValue(),'','the controller password is cleared from the page');
+  await f.page.locator('#hbFbTrust').click();await f.page.locator('#hbFbApply').waitFor();
+  assert.equal(vmwareCalls(f,'hvbuild/bmc/read').at(-1).body.thumbprint,'AB:CD','the trusted thumbprint is sent');
+  assert((await f.page.locator('#hbFirstBoot').textContent()).includes('Start once from the virtual CD/DVD'),'the controller changes are listed before approval');
+  assert(await f.page.locator('#hbFbApply').isDisabled(),'attaching needs a confirmation');
+  await f.page.locator('#hbFbBmcConfirm').fill('HV1');await f.page.waitForFunction(()=>!document.querySelector('#hbFbApply').disabled);
+  await f.page.locator('#hbFbApply').click();await f.page.waitForFunction(()=>document.querySelector('#hbFbStatus').textContent.includes('Done'));
+  const applied=vmwareCalls(f,'hvbuild/bmc/apply').at(-1).body;assert.equal(applied.confirm,'HV1');assert.equal(applied.power,'on');assert.equal(applied.hash,'c'.repeat(64));
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('Build Hyper-V hosts: saved plans are labelled, say what each is and when it was saved, and one can be deleted after a confirmation',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};await vmwareConnected(f);
   f.state.vmware.hvBuild={plan:null,revision:'',steps:[],results:{},serial:1,here:'ADMIN01',saved:['Prod','Old-lab'],savedPlans:[
@@ -2119,6 +2179,38 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#hbLoadBalance').selectOption('');assert((await f.page.locator('#hbLoadBalanceWhy').textContent()).includes('Left alone, Windows picks a policy for each disk'));
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
+ await check('Build Hyper-V hosts: switches and the storage array are read only, keys are trusted first, passwords are cleared, and array changes run only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
+  await vmwareConnected(f);await goTool(f,'hvbuild');
+  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
+  await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
+  assert(f.ncCalls.some(c=>c.path==='/api/netconn/state'),'the connectors are read when the tool opens');
+  assert(await f.page.locator('#ncSwVendor option').count()>=2,'the switch systems are offered');
+  assert(await f.page.locator('#ncSanVendor option[value="pure"]').evaluate(o=>o.disabled),'an array not supported yet cannot be chosen');
+  await f.page.locator('#ncSwHost').fill('core-sw1.example.com');await f.page.locator('#ncSwUser').fill('manager');await f.page.locator('#ncSwPass').fill('sw-secret');
+  await f.page.locator('#ncSwConnect').click();await f.page.locator('#ncSwTrust').waitFor({state:'visible'});
+  assert((await f.page.locator('#ncSwTrustText').textContent()).includes('SHA256:q2Fz0kE7cW1example'),'the host key is shown before anything is trusted');
+  await f.page.locator('#ncSwTrustButton').click();await f.page.locator('[data-nc-switch="core-sw1.example.com"]').waitFor();
+  assert.equal(f.ncCalls.at(-1).body.hostKey,'SHA256:q2Fz0kE7cW1example');assert.equal(await f.page.locator('#ncSwPass').inputValue(),'','the password field is cleared once read');
+  assert(await f.page.locator('#ncSwTrust').isHidden());assert((await f.page.locator('[data-nc-switch="core-sw1.example.com"]').textContent()).includes('52 ports'));
+  await f.page.locator('#ncSanHost').fill('me5-a.example.com');await f.page.locator('#ncSanUser').fill('manage');await f.page.locator('#ncSanPass').fill('array-secret');
+  await f.page.locator('#ncSanConnect').click();await f.page.locator('#ncSanTrust').waitFor({state:'visible'});await f.page.locator('#ncSanTrustButton').click();
+  await f.page.locator('[data-nc-array="me5-a.example.com"]').waitFor();assert.equal(f.ncCalls.at(-1).body.thumbprint,'46:81:74:FD:18:AE');
+  await f.page.locator('#ncJoin').waitFor({state:'visible'});
+  await layoutAt(f,'Build Hyper-V hosts connectors');
+  const before=f.ncCalls.filter(c=>c.path==='/api/san/apply').length;
+  await f.page.locator('#ncJoinRows button').first().click();await f.page.locator('#migrateDialog').waitFor({state:'visible'});
+  const text=await f.page.locator('#migrateDialog').textContent();assert(/1\. Create host[\s\S]*2\. Map volume CSV01[\s\S]*3\. Add host/.test(text),'the dialog lists the steps in the array\'s order: '+text);
+  const preview=f.ncCalls.filter(c=>c.path==='/api/san/apply');assert.equal(preview.length,before+1);assert(!preview.at(-1).body.hash,'the first call only previews');
+  const node=preview.at(-1).body.target.split(' on ')[0];
+  await f.page.locator('#migrateConfirmInput').fill('wrong');assert(await f.page.locator('#migrateConfirmButton').isDisabled());
+  await f.page.locator('#migrateConfirmInput').fill(node);await f.page.locator('#migrateConfirmButton').click();
+  await f.page.waitForFunction(()=>document.querySelector('#ncJoinStatus').textContent.includes('3 step'));
+  const apply=f.ncCalls.at(-1);assert.equal(apply.body.hash,'h1');assert.equal(apply.body.confirm,node);
+  assert(!JSON.stringify(f.ncCalls.filter(c=>c.path.endsWith('/state')||c.path.endsWith('/apply'))).includes('secret'),'no password is sent outside the connect request');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a rebuilt host keeps its ESXi ports by MAC, ports show their address, a VLAN or APIPA mismatch is named and the layout of the next host can be saved first',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));hvBuildJoinOverride.switches[0].managementVlan='';hvBuildJoinOverride.existing.managementVlans={SETswitch:'120'};try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
@@ -2271,9 +2363,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await field('#hbEnhancedSession').locator('.hb-tag').textContent(),'Suggested');
   assert((await field('#hbEnhancedSession').locator('.hb-why').textContent()).includes('clipboard'),'the reason is shown under the value');
   assert.equal(await f.page.locator('#hbPowerPlan').inputValue(),'high');assert.equal(await f.page.locator('#hbNumaSpanning').inputValue(),'on');
-  const box=await f.page.locator('#hbNumaSpanning').boundingBox();
+  // Measure once the row's labels have been aligned (alignFieldRow runs after layout).
+  const frames=()=>f.page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  let box=null;for(let i=0;i<20;i++){await frames();const b=await f.page.locator('#hbNumaSpanning').boundingBox();if(box&&Math.round(b.y)===Math.round(box.y)){break;}box=b;}
   await f.page.locator('#hbNumaSpanning').selectOption('off');assert.equal(await field('#hbNumaSpanning').locator('.hb-tag').textContent(),'Set by you');
-  const after=await f.page.locator('#hbNumaSpanning').boundingBox();assert.equal(Math.round(after.y),Math.round(box.y),'changing a value moves nothing');
+  await frames();const after=await f.page.locator('#hbNumaSpanning').boundingBox();assert.equal(Math.round(after.y),Math.round(box.y),'changing a value moves nothing');
   await f.page.locator('#hbMacBase').fill('00-15-5D-0A');
   await f.page.locator('#hbName').fill('Settings');await f.page.locator('#hbSave').click();await f.page.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
   let saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;

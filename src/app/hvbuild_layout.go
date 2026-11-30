@@ -85,6 +85,10 @@ type hvBuildESXiLayout struct {
 	ISCSIAdapter  string   `json:"iscsiAdapter,omitempty"`
 	ISCSIPortals  []string `json:"iscsiPortals,omitempty"`
 	ISCSIInferred bool     `json:"iscsiInferred,omitempty"`
+	// DNSServers and SearchDomains are the host's DNS settings, so a hands-off
+	// first boot (hvbuild_firstboot.go) gives the rebuilt server the same.
+	DNSServers    []string `json:"dnsServers,omitempty"`
+	SearchDomains []string `json:"searchDomains,omitempty"`
 	// SavedAt is when vCenter reported this layout (the inventory's read
 	// time); From is "inventory", or "history" for an earlier inventory
 	// found in a discovery folder's History.
@@ -101,6 +105,14 @@ func hvBuildLayoutFromHost(host vmHost, server string, at time.Time) (hvBuildESX
 		return hvBuildESXiLayout{}, false
 	}
 	layout := hvBuildESXiLayout{Host: host.Name, Server: server, Cluster: host.Cluster, ManagementIP: details.ManagementIP, Gateway: details.DefaultGateway, NICs: []hvBuildLayoutNIC{}, VMkernel: []hvBuildLayoutVMK{}, SavedAt: at, From: "inventory"}
+	for _, dns := range details.DNSServers {
+		if ip := net.ParseIP(strings.TrimSpace(dns)).To4(); ip != nil {
+			layout.DNSServers = hvBuildAddUnique(layout.DNSServers, ip.String())
+		}
+	}
+	for _, domain := range details.SearchDomains {
+		layout.SearchDomains = hvBuildAddUnique(layout.SearchDomains, strings.TrimSpace(domain))
+	}
 	// Portals and the iSCSI adapter.
 	portals := []string{}
 	for _, adapter := range details.StorageAdapters {

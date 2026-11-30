@@ -204,6 +204,26 @@ account** or exit. If your EDR watches remote PowerShell, allow
 `wsmprovhost.exe` running the cmdlets above on new Hyper-V nodes while they
 are being built.
 
+### Build Hyper-V hosts: hands-off first boot (optional)
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `djoin.exe /provision` (from System32, no window) with the signed-in account, its data file in `%LOCALAPPDATA%\Server Inventory Configuration Manager\HyperV-Build\FirstBoot-Temp` deleted at once | Admin computer | Prepares the new node's computer account for an offline domain join, only when the answer ISO asks to join the domain |
+| Writes `SIMM-FirstBoot-<NAME>.iso` (a new file only) | Admin computer, the folder chosen | The answer ISO attached beside the Windows Server ISO |
+| HTTPS to the iDRAC or iLO (Redfish, Basic authentication): reads, `VirtualMedia.InsertMedia` (or a PATCH of the slot), one PATCH of the next boot to CD/DVD once, and only when chosen `ComputerSystem.Reset` with `On` or `GracefulRestart` | Admin computer to the server's controller | Attaches the ISOs and starts setup; never ejects media, never forces a reset |
+| Windows Setup runs `SetupComplete.cmd`, which runs `powershell.exe -ExecutionPolicy RemoteSigned -File %WINDIR%\Setup\Scripts\FirstBoot.ps1` once as SYSTEM | The new server, at the end of its own setup | Sets the management port's VLAN, address, gateway and DNS, Remote Desktop, WinRM and the iSCSI service; no hidden or encoded flags |
+
+### Switches and storage array (Build Hyper-V hosts, optional)
+
+The connectors start no PowerShell and install nothing anywhere. They run
+inside the application's own process on the admin computer.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| Outbound SSH (TCP 22 or the port typed) from the application's EXE, host key pinned | Admin computer to each switch the operator adds | Read the MAC table, LLDP neighbours and port VLANs with `show` commands only; switch configuration is never changed |
+| Outbound HTTPS (TCP 443) from the application's EXE, certificate checked or pinned | Admin computer to the storage array | Read hosts, initiators, host groups, volumes and mappings; after an approved preview, create the new node's host, name its initiator, map volumes and add it to the host group |
+| `CredWriteW`, `CredReadW`, `CredDeleteW` (Windows Credential Manager, generic credentials named `Server Inventory and Migration Manager/...`) | Admin computer | The switch and array passwords, for the signed-in Windows user only |
+
 ### Domain controller and SQL Server checks (optional, read only)
 
 The optional **SQL and DC checks** in readiness read a server from the
