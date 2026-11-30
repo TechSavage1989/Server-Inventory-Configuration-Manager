@@ -166,6 +166,7 @@ func replUninstallLinux() error {
 	if record, err := os.ReadFile(filepath.Join(replLinuxDataDir, replLinuxFirewall)); err == nil {
 		replLinuxCloseFirewall(string(record))
 	}
+	replRemoveLinuxBases("") // change tracking snapshots of every job
 	if err := os.RemoveAll(replLinuxDataDir); err != nil {
 		return err
 	}
@@ -204,7 +205,7 @@ func runReplAgentLinuxCommand(args []string) int {
 			}
 			log(prefix + label + alert.Kind + ": " + alert.Text)
 		}
-		if err := runReplAgentWith(ctx, replLinuxDataDir, replLinuxPlatform{}, replAgentVersion(), log, notify); err != nil {
+		if err := runReplAgentWith(ctx, replLinuxDataDir, replLinuxPlatform{TrackDir: filepath.Join(replLinuxDataDir, "Tracking")}, replAgentVersion(), log, notify); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}

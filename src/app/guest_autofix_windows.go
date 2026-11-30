@@ -368,6 +368,11 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 	if !fixUp {
 		return notes
 	}
+	if lxIsLinux(vm) {
+		// A Linux guest is fixed up over SSH (linux_fixup_windows.go).
+		a.startLinuxAfterCutover(vm, hyperVID, host, started)
+		return notes
+	}
 	a.mu.Lock()
 	user := a.guestAuto.user
 	a.mu.Unlock()

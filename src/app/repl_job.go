@@ -332,6 +332,16 @@ type replOpenedDisks struct {
 	Close  func()
 }
 
+// releaseTrackingLocked lets the platform drop what it keeps between rounds
+// (the Linux agent's tracking snapshots) once a job is cut over and no round
+// follows. It runs in the background, outside the lock.
+func (a *replAgent) releaseTrackingLocked(job *replJob) {
+	if releaser, ok := a.platform.(interface{ ReleaseTracking(job string) }); ok {
+		id := job.spec.ID
+		go releaser.ReleaseTracking(id)
+	}
+}
+
 // replPlatform is what the agent needs from the operating system.
 type replPlatform interface {
 	Name() string
@@ -966,6 +976,7 @@ func (a *replAgent) Action(id, action string) error {
 			a.clearAlertsLocked(job, kind)
 		}
 		a.logLocked(job, "The operator marked the cutover as finished by hand; replication stopped. Nothing on this server was changed.")
+		a.releaseTrackingLocked(job)
 	case "rollback":
 		// Roll back a finished cutover (rollback.go): the console has turned
 		// the new VM off. Start the services the cutover stopped and pause
@@ -1592,6 +1603,7 @@ func (a *replAgent) runCutover(ctx context.Context, job *replJob, spec replJobSp
 	a.clearAlertsLocked(job, "rpo")
 	a.clearAlertsLocked(job, "cutover")
 	a.logLocked(job, "Cutover finished; every disk was verified.")
+	a.releaseTrackingLocked(job)
 	shutdown := spec.ShutdownAfterCutover
 	if shutdown {
 		job.status.Message += " This server shuts down in 30 seconds."
