@@ -382,7 +382,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .sq-plans{display:flex;flex-direction:column;gap:calc(12*var(--sp))}.sq-plan-head{margin-bottom:calc(6*var(--sp))}.sq-signin{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:flex-end;margin-bottom:calc(8*var(--sp))}.sq-signin>div{flex-basis:100%}
 .dc-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:calc(8*var(--sp));margin:calc(6*var(--sp)) 0}.dc-phase{border:1px solid #d9e1ec;border-radius:8px;padding:calc(8*var(--sp))}.dc-phase.current{border-color:#7aa7e8}.dc-steps{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin-top:calc(4*var(--sp))}.dc-step{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline}.dc-step>.mp-err,.dc-step>.vm-note{flex-basis:100%}.dc-roles{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(14*var(--sp))}.dc-why-tick{margin:0 0 calc(4*var(--sp)) 23px}.dc-schedule input[type=datetime-local]{min-width:14em}.dc-rb-pass{min-width:16em}.dc-checks summary{cursor:pointer;font-weight:650}.dc-checks{margin:calc(6*var(--sp)) 0}.dc-guide{margin-top:calc(6*var(--sp))}
 .sq-cut input[type=text]{width:6em}.sq-alias-row{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center;margin-top:calc(8*var(--sp))}.sq-plan .link-button{align-self:flex-start;margin-top:calc(8*var(--sp))}
-.rb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp))}.rb-heading{margin:calc(8*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#23334b}
+.rb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp))}.rb-headrow{display:flex;align-items:flex-end;justify-content:space-between;gap:calc(12*var(--sp));flex-wrap:wrap}.rb-headrow .rb-heading{margin:0}.rb-sort{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(13*var(--fz)));color:#334156}.rb-heading{margin:calc(8*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#23334b}
 .bk-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.bk-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.bk-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(6*var(--sp))}.bk-item.fail{border-color:#f1b3ad}.bk-item.warn{border-color:#f0cf8a}.bk-check-head{display:flex;align-items:center;gap:calc(8*var(--sp))}.bk-facts{display:grid;grid-template-columns:max-content 1fr;gap:calc(2*var(--sp)) calc(12*var(--sp));margin:0;font-size:max(10.5px,calc(12.5*var(--fz)))}.bk-facts dt{color:#52647c}.bk-facts dd{margin:0;overflow-wrap:anywhere}.bk-fields{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.bk-first{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.bk-path{grid-column:1/-1}
 .rb-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.rb-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}.rb-item.done{background:#f6fbf8}.rb-item.failed,.rb-item.partial{border-color:#f0cf8a}
 .rb-item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(6*var(--sp)) calc(10*var(--sp))}.rb-item-head strong{font-size:max(10.5px,calc(14*var(--fz)))}
@@ -913,6 +913,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .nw-vm-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp))}.nw-vm-head input[type=search]{flex:1;min-width:200px}
 .nw-vm-list{max-height:52vh;overflow:auto;border:1px solid #dbe3ed;border-radius:8px;background:#fff}
 .nw-vm-table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12.5*var(--fz)))}.nw-vm-table th{position:sticky;top:0;background:#f5f8fc;z-index:1;text-align:left;padding:calc(4*var(--sp)) calc(8*var(--sp));border-bottom:1px solid #dbe3ed}.nw-vm-table td{padding:calc(4*var(--sp)) calc(8*var(--sp));border-bottom:1px solid #eef2f7;vertical-align:middle}
+.tsort{font:inherit;font-weight:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;display:inline}.tsort::after{content:'\21C5';display:inline-block;width:1.1em;margin-left:3px;text-align:center;opacity:.35;font-size:.85em;font-weight:400}.tsort:hover::after{opacity:.7}.tsort.on{color:#1f4f9d}.tsort.on::after{opacity:1}[aria-sort=ascending]>.tsort::after{content:'\25B2'}[aria-sort=descending]>.tsort::after{content:'\25BC'}.tsort:focus-visible{outline:2px solid #1f4f9d;outline-offset:2px;border-radius:2px}
 .nw-vm-table th:first-child,.nw-vm-table td:first-child{width:24px}.nw-sort{font:inherit;font-weight:700;color:#334156;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}.nw-sort.on{color:#1f4f9d}
 .nw-vm.chosen{background:#f2f7ff}.nw-vm:hover{background:#f3f6fb}.nw-vm.disabled{opacity:.8}.nw-vm-name strong{white-space:nowrap}.nw-num{white-space:nowrap;text-align:right}.nw-vm-note{min-width:180px;font-size:max(10.5px,calc(11.5*var(--fz)))}
 .nw-vm-off{margin:0;border-top:1px solid #dbe3ed}.nw-vm-off>summary{cursor:pointer;padding:calc(6*var(--sp)) calc(10*var(--sp));color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.nw-vm-off th{position:static}
@@ -1900,7 +1901,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
         <div class="card-body rb-body">
           <div class="migrate-help"><strong>Why the original still works.</strong> A cutover only shuts the original down (through VMware Tools or the Hyper-V shutdown service) and, when ticked, sets its network adapters to not connect so it cannot clash with the new VM. Unless you untick it, it is renamed MIGRATED - DO NOT POWER ON with a note saying where it moved. Nothing else about it changes: it is not deleted or edited inside, and its disks stay where they were. The IP settings, VMware Tools removal and other fix-ups happen only in the new VM. Roll back gives it its own name back, puts the adapters back exactly as they were and starts it. Nothing is deleted: the new VM stays for review.</div>
           <div class="restore-alert danger hidden" id="rbError" role="alert"></div>
-          <h3 class="rb-heading">Cutovers you can roll back</h3>
+          <div class="rb-headrow"><h3 class="rb-heading">Cutovers you can roll back</h3><label class="rb-sort" for="rbSort">Sort by <select id="rbSort"><option value="new">Newest cutover first</option><option value="old">Oldest cutover first</option><option value="name">Name</option><option value="state">State, problems first</option></select></label></div>
           <div class="rb-list" id="rbList" aria-live="polite"></div>
           <h3 class="rb-heading">Every way of moving</h3>
           <div class="rb-guide-pick"><label for="rbMethod">How was it moved?</label><select id="rbMethod"></select></div>
@@ -4823,7 +4824,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var slots=document.querySelectorAll('[data-rb-slot]');for(var i=0;i<slots.length;i++){rbFillSlot(slots[i]);}
     var err=byId('rbError');err.textContent=rb.error?'The rollback records could not be read: '+rb.error:'';err.classList.toggle('hidden',!rb.error);
     if(rbDialogRec){var cur=rbFind(rbDialogRec.id);if(cur){rbDialogRec=cur;}rbSyncDialog();}
-    var sig=JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
+    // Roll back lists cards, not a table: Sort by orders them (rule 105) and is remembered.
+    var by=byId('rbSort').value,rank={failed:0,partial:1,ready:2,running:3,done:4},when=function(r){var t=new Date(r.cutoverAt).getTime();return isNaN(t)?0:t;};
+    records=records.slice().sort(function(a,b){return by==='old'?when(a)-when(b):by==='name'?String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}):by==='state'?((rank[a.state]===undefined?9:rank[a.state])-(rank[b.state]===undefined?9:rank[b.state]))||when(b)-when(a):when(b)-when(a);});
+    var sig=by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
     var list=byId('rbList');list.textContent='';
     if(!records.length){list.appendChild(el('div','vm-note','No cutover has been made from this computer yet. Each cutover made with Move VMs, a migration plan, New migration, a move to HyperCore, Nutanix AHV or Proxmox VE, or a production VM started from copies appears here with its Roll back button. For any other way of moving, pick it below for its steps.'));return;}
     records.forEach(function(r){
@@ -7782,7 +7786,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   function hvuSkeleton(){var s=el('div','hvu-tiles hvu-wait');['CPU','Memory','Storage','Network','Virtual machines'].forEach(function(l){hvuTile(s,{id:'wait-'+l,label:l,value:'—',sub:'Reading…'});});return s;}
   function hvuSection(box,id,title,sub){var s=vmDrawerSection(box,title,sub);s.id=id;return s;}
   function hvuSortHead(tr,label,key){var th=el('th',''),b=el('button','vm-link hvu-sort'+(hvu.sort===key?' on':''),label+(hvu.sort===key?(hvu.dir<0?' ▾':' ▴'):''));b.type='button';b.setAttribute('data-hvu-sort',key);th.setAttribute('aria-sort',hvu.sort===key?(hvu.dir<0?'descending':'ascending'):'none');
-    b.addEventListener('click',function(){if(hvu.sort===key){hvu.dir=-hvu.dir;}else{hvu.sort=key;hvu.dir=key==='name'?1:-1;}hvuDraw();var again=hvu.data.querySelector('[data-hvu-sort="'+key+'"]');if(again){again.focus();}});th.appendChild(b);tr.appendChild(th);}
+    b.addEventListener('click',function(){if(hvu.sort===key){hvu.dir=-hvu.dir;}else{hvu.sort=key;hvu.dir=key==='name'?1:-1;}tsSet('own:hvu',key,hvu.dir);hvuDraw();var again=hvu.data.querySelector('[data-hvu-sort="'+key+'"]');if(again){again.focus();}});th.appendChild(b);tr.appendChild(th);}
   function hvuTable(section,heads){var wrap=el('div','vm-table-wrap'),t=el('table','vm-table hvu-table'+(hvuVC()?' hvu-vc':'')),hr=el('tr','');heads(hr);var thead=document.createElement('thead');thead.appendChild(hr);t.appendChild(thead);var tb=document.createElement('tbody');t.appendChild(tb);wrap.appendChild(t);section.appendChild(wrap);return tb;}
   function hvuCell(tr,content,cls){var td=el('td',cls||'');if(content&&content.nodeType){td.appendChild(content);}else{td.textContent=content==null?'':String(content);}tr.appendChild(td);return td;}
   function hvuTwo(a,b){var w=el('span','hvu-two');w.appendChild(el('span','',a));w.appendChild(el('span','',b));return w;}
@@ -8395,10 +8399,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var body=byId('vmTableBody');body.textContent='';
     if(!vmInventory){return;}
     var query=trimText(byId('vmSearch').value).toLowerCase(),shown=0,total=0,fragment=document.createDocumentFragment();
-    vmPickReset();vmEnsurePlans();vmTableMatches=[];vmTableShown=[];var picked=0;
+    vmPickReset();vmEnsurePlans();vmTableMatches=[];vmTableShown=[];var picked=0,sorted=tsActive(body.closest('table')),limit=sorted?Infinity:vmRowLimit;
     vmArr(vmInventory.vms).forEach(function(vm){
       var r=vmReadiness(vm);if(vmFilter!=='all'&&r.status!==vmFilter){return;}if(!vmMatches(vm,query)){return;}
-      total++;vmTableMatches.push(vm.id);if(shown>=vmRowLimit){return;}shown++;vmTableShown.push(vm.id);var moved=vmMovedReason(vm);if(vmPicked[vm.id]){picked++;}
+      total++;vmTableMatches.push(vm.id);if(shown>=limit){return;}shown++;vmTableShown.push(vm.id);var moved=vmMovedReason(vm);if(vmPicked[vm.id]){picked++;}
       var tr=el('tr','vm-row'+(vm.id===vmSelectedVM?' selected':'')+(vmPicked[vm.id]?' picked':''));tr.setAttribute('data-vm-id',vm.id);tr.tabIndex=0;tr.title='Show '+vm.name+': readiness, disks, networks and actions';
       var pick=el('td','vm-pick-col');pick.appendChild(vmPickBox(vm.id,vm.name));tr.appendChild(pick);
       var name=el('td','');name.appendChild(el('strong','',vm.name));if(moved){name.appendChild(el('span','vm-sub vm-moved',moved));}if(vm.template){name.appendChild(el('span','vm-sub','Template'));}else if(vm.cluster||vm.host){name.appendChild(el('span','vm-sub',vm.cluster||vm.host));}
@@ -8409,6 +8413,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       fragment.appendChild(tr);
     });
     body.appendChild(fragment);
+    // A sorted list sorts every match, then keeps the first ones shown.
+    if(sorted){tsApply(body.closest('table'));var keep=Array.prototype.slice.call(body.rows);keep.slice(vmRowLimit).forEach(function(r){body.removeChild(r);});keep=keep.slice(0,vmRowLimit);
+      vmTableShown=keep.map(function(r){return r.getAttribute('data-vm-id');});shown=vmTableShown.length;picked=vmTableShown.filter(function(id){return vmPicked[id];}).length;}
     if(!total){var empty=el('tr','');var cell=el('td','',query||vmFilter!=='all'?'No VMs match.':'No VMs were found.');cell.colSpan=8;empty.appendChild(cell);body.appendChild(empty);}
     var pickable=vmGroupPick(vmTableShown),onPage=pickable.filter(function(id){return vmPicked[id];}).length,all=byId('vmPickShown');
     all.checked=pickable.length>0&&onPage===pickable.length;all.indeterminate=picked>0&&!all.checked;all.disabled=!pickable.length;
@@ -8436,7 +8443,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -8501,7 +8508,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -8513,6 +8520,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       var saved=placeObj(data&&data.place);placeLoaded=true;
       var inv=placeObj(saved.inv);Object.keys(inv).forEach(function(k){if(!place.inv[k]){place.inv[k]=placeObj(inv[k]);}});
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
+      var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
         if(topTabs.indexOf(saved.top)>=0){switchTab(saved.top==='report'?'discovery':saved.top);}
@@ -8521,6 +8529,154 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       }
       placeMoved=true;
     });
+  }
+  // ---- Sortable tables (rule 105). Every table whose header row is plain
+  // text gets a sort button in each header cell: one click sorts up, the
+  // next down, the third returns to the order the screen chose. Values are
+  // compared by what they are (dates and "5 min ago", addresses, sizes,
+  // durations, percentages, numbers, states in lifecycle order, else text
+  // with numbers in order); empty cells stay last either way. The sort is
+  // kept per table in the remembered places (ui-place.json), so it survives
+  // a redraw, a switch of screen and a restart. A renderer can give a cell
+  // its exact value in data-sort, keep a table out with data-nosort, or name
+  // it with data-sort-key. Tables that sort their own data (New migration's
+  // VM picker, Utilization) are left to their own buttons.
+  var tsBusy=false,tsFocus=null,tsDayFirst=(function(){try{var s=new Date(2001,1,13).toLocaleDateString();return s.indexOf('13')>=0&&s.indexOf('13')<s.indexOf('2');}catch(e){return false;}}());
+  var tsBlank=/^(|-|–|—|none|none yet|never|n\/a|not set|not reported|unknown|nothing here\.?)$/i;
+  // Lifecycle order: problems first, then from nothing yet to finished.
+  var tsStates=[[/fail|error|blocked|not answering|unreachable|refused/i,0],[/not configured|not moved|not started|nothing/i,1],[/in sync|up to date|current/i,7],[/cutting over/i,10],[/cut over|migrated/i,11],[/^test(ed)?\b|tested/i,9],[/testing|in test/i,8],[/review/i,3],[/ready|^ok\b|^pass/i,4],[/waiting|queued|pending|agent installed|held|scheduled/i,2],[/initial copy|seeding|copying|copies at cutover|running|reading|starting/i,5],[/syncing|behind|paused|stalled/i,6],[/fixed up|finished|done|complete|succeeded/i,12]];
+  function tsStateRank(t){for(var i=0;i<tsStates.length;i++){if(tsStates[i][0].test(t)){return tsStates[i][1];}}return -1;}
+  var tsUnits={b:1,byte:1,bytes:1,kb:1024,kib:1024,mb:1048576,mib:1048576,gb:1073741824,gib:1073741824,tb:1099511627776,tib:1099511627776,pb:1125899906842624};
+  var tsDur={s:1,sec:1,secs:1,second:1,seconds:1,m:60,min:60,mins:60,minute:60,minutes:60,h:3600,hr:3600,hrs:3600,hour:3600,hours:3600,d:86400,day:86400,days:86400,w:604800,week:604800,weeks:604800};
+  function tsNum(s){return Number(String(s).replace(/,/g,''));}
+  function tsTime(t){
+    var m=/(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?/.exec(t);
+    if(m){return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime();}
+    m=/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4}),?(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?\s*([AaPp][Mm])?)?/.exec(t);
+    if(m){var h=+(m[4]||0);if(m[7]){h=h%12+(/p/i.test(m[7])?12:0);}var day=tsDayFirst?+m[1]:+m[2],mon=tsDayFirst?+m[2]:+m[1];return new Date(+m[3],mon-1,day,h,+(m[5]||0),+(m[6]||0)).getTime();}
+    var d=tsDuration(t);if(d!==null){if(/\bago\b|\bold\b/i.test(t)){return Date.now()-d*1000;}if(/^\s*in\s/i.test(t)){return Date.now()+d*1000;}}
+    if(/^just now$/i.test(t)){return Date.now();}
+    return null;
+  }
+  function tsDuration(t){
+    if(/under a minute/i.test(t)){return 30;}
+    var re=/(\d[\d,]*(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|[smhdw])(?![a-z])/gi,m,sum=0,any=false;
+    while((m=re.exec(t))){var u=tsDur[m[2].toLowerCase()];if(u){sum+=tsNum(m[1])*u;any=true;}}
+    return any?sum:null;
+  }
+  function tsIP(t){var m=/(?:^|[^\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])/.exec(' '+t);if(!m){return null;}for(var i=1;i<5;i++){if(+m[i]>255){return null;}}return ((+m[1]*256+ +m[2])*256+ +m[3])*256+ +m[4];}
+  function tsSize(t){var m=/(\d[\d,]*(?:\.\d+)?)\s*(bytes|byte|[KMGTP]i?B|B)\b/.exec(t);if(!m){return null;}var u=tsUnits[m[2].toLowerCase()];return u?tsNum(m[1])*u:null;}
+  function tsPercent(t){var m=/^\s*(-?\d[\d,]*(?:\.\d+)?)\s*%/.exec(t);return m?tsNum(m[1]):null;}
+  function tsNumber(t){var m=/^\s*[#$€£]?\s*(-?\d[\d,]*(?:\.\d+)?)/.exec(t);return m&&!/^\s*\d{1,3}\.\d{1,3}\.\d/.test(t)?tsNum(m[1]):null;}
+  var tsTypes=[['time',tsTime],['ip',tsIP],['size',tsSize],['duration',tsDuration],['percent',tsPercent],['number',tsNumber]];
+  function tsCellText(td){
+    if(!td){return '';}var own=td.getAttribute('data-sort');if(own!==null){return own;}
+    var f=td.querySelector('select,input:not([type=checkbox]):not([type=radio]),textarea');
+    if(f){return f.tagName==='SELECT'?(f.options[f.selectedIndex]||{}).text||'':f.value;}
+    return String(td.textContent||'').replace(/\s+/g,' ').trim();
+  }
+  function tsCellAt(tr,col){var at=0;for(var i=0;i<tr.cells.length;i++){var c=tr.cells[i];if(col>=at&&col<at+(c.colSpan||1)){return c;}at+=c.colSpan||1;}return null;}
+  function tsHeadRow(table){
+    if(table.tHead&&table.tHead.rows.length){return table.tHead.rows[table.tHead.rows.length-1];}
+    var first=table.rows[0];return first&&first.cells.length&&Array.prototype.every.call(first.cells,function(c){return c.tagName==='TH';})?first:null;
+  }
+  function tsLabel(th){var own=th.getAttribute('data-tsort')||th.getAttribute('data-sort-label');if(own){return own;}var t=th.textContent||'';Array.prototype.forEach.call(th.querySelectorAll('.sr-only'),function(x){t=t.replace(x.textContent,'');});return t.replace(/\s+/g,' ').trim();}
+  function tsKeyOf(table,head){
+    var k=table.getAttribute('data-sort-key')||table.id;if(k){return k;}
+    for(var i=0;i<table.tBodies.length;i++){if(table.tBodies[i].id){return table.tBodies[i].id;}}
+    var cls=String(table.className||'').split(/\s+/).filter(function(c){return c&&c!=='vm-table';}).join('.');
+    return (cls||'table')+'|'+Array.prototype.map.call(head.cells,tsLabel).join('|').slice(0,180);
+  }
+  // A header cell is sortable when it holds only text (no tick box or other control).
+  function tsSortable(th){if(th.querySelector('input,select,button,textarea,a')){return false;}return tsLabel(th)!=='';}
+  function tsOwnSort(head){return Array.prototype.some.call(head.cells,function(c){return c.hasAttribute('aria-sort')&&!c.hasAttribute('data-tsort');});}
+  function tsSaved(key){var s=place.sort&&place.sort[key];return Array.isArray(s)&&typeof s[0]==='string'&&(s[1]===1||s[1]===-1)?s:null;}
+  function tsSet(key,label,dir){if(!place.sort){place.sort={};}if(dir){delete place.sort[key];place.sort[key]=[label,dir];var keys=Object.keys(place.sort);if(keys.length>200){delete place.sort[keys[0]];}}else{delete place.sort[key];}placeSave();}
+  function tsEnhance(table){
+    if(table.hasAttribute('data-nosort')){return null;}var head=tsHeadRow(table);if(!head||tsOwnSort(head)){return null;}
+    var key=tsKeyOf(table,head),saved=tsSaved(key);table.setAttribute('data-tsort-key',key);
+    Array.prototype.forEach.call(head.cells,function(th){
+      var label=tsLabel(th),on=saved&&saved[0]===label,dir=on?saved[1]:0;
+      if(!th.hasAttribute('data-tsort')){
+        if(!tsSortable(th)){return;}
+        var b=document.createElement('button');b.type='button';b.className='tsort';b.setAttribute('data-tsort-button','');b.setAttribute('aria-label',label);
+        while(th.firstChild){b.appendChild(th.firstChild);}th.appendChild(b);th.setAttribute('data-tsort',label);
+      }
+      var btn=th.querySelector('[data-tsort-button]');if(!btn){return;}
+      th.setAttribute('aria-sort',dir>0?'ascending':dir<0?'descending':'none');btn.classList.toggle('on',!!dir);
+      btn.title=dir>0?'Sorted by '+label+', lowest first. Click to sort highest first.':dir<0?'Sorted by '+label+', highest first. Click to return to the usual order.':'Sort by '+label;
+      if(tsFocus&&tsFocus[0]===key&&tsFocus[1]===label&&(document.activeElement===document.body||!document.activeElement)){btn.focus();}
+    });
+    return {key:key,saved:saved,head:head};
+  }
+  // Rows that span the whole table belong to the row above (details, advice),
+  // unless the table starts with one: then they head groups sorted inside.
+  function tsSortBody(rows,col,dir,label){
+    var wide=function(tr){return tr.cells.length===1&&(tr.cells[0].colSpan||1)>1;};
+    if(!rows.length||rows.every(wide)){return null;}
+    var grouped=wide(rows[0]),groups=[],cur=null,units=[];
+    rows.forEach(function(tr){if(wide(tr)){if(grouped){cur={head:tr,units:[]};groups.push(cur);}else if(units.length){units[units.length-1].push(tr);}else{units.push([tr]);}}else{var u=[tr];if(grouped){cur.units.push(u);}else{units.push(u);}}});
+    if(!grouped){groups=[{head:null,units:units}];}
+    var all=[];groups.forEach(function(g){all=all.concat(g.units);});
+    var texts=all.map(function(u){return tsCellText(tsCellAt(u[0],col));}),filled=texts.filter(function(t){return !tsBlank.test(t);});
+    var parse=null,stateCol=/state|status|readiness|result|phase|stage|health/i.test(label);
+    if(stateCol&&filled.length&&filled.every(function(t){return tsStateRank(t)>=0;})){parse=tsStateRank;}
+    for(var i=0;!parse&&i<tsTypes.length;i++){var fn=tsTypes[i][1],ok=filled.filter(function(t){return fn(t)!==null;}).length;if(filled.length&&ok>=Math.max(1,Math.ceil(filled.length*0.8))){parse=fn;}}
+    // Ages ("5 min ago", "under a minute") sort by when: a longer age is earlier.
+    if(parse===tsDuration&&filled.some(function(t){return /\bago\b|\bold\b/i.test(t);})){parse=function(t){var d=tsDuration(t);return d===null?null:-d;};}
+    var keyOf=function(t){if(tsBlank.test(t)){return [2,0,t];}var v=parse?parse(t):null;return v===null||v===undefined||v<0&&parse===tsStateRank?[1,0,t]:[0,v,t];};
+    var cmp=function(a,b){if(a[0]!==b[0]){return a[0]-b[0];}if(a[0]===2){return 0;}if(a[0]===0&&a[1]!==b[1]){return (a[1]-b[1])*dir;}return a[2].localeCompare(b[2],undefined,{numeric:true,sensitivity:'base'})*(a[0]===1||a[1]===b[1]?dir:1);};
+    groups.forEach(function(g){var keyed=g.units.map(function(u,i){return {u:u,k:keyOf(tsCellText(tsCellAt(u[0],col))),i:i};});keyed.sort(function(a,b){return cmp(a.k,b.k)||a.i-b.i;});g.units=keyed.map(function(x){return x.u;});});
+    var out=[];groups.forEach(function(g){if(g.head){out.push(g.head);}g.units.forEach(function(u){out=out.concat(u);});});
+    return out;
+  }
+  function tsBodies(table,head){
+    var list=Array.prototype.slice.call(table.tBodies).map(function(b){return {box:b,rows:Array.prototype.slice.call(b.rows)};});
+    var loose=Array.prototype.filter.call(table.children,function(n){return n.tagName==='TR'&&n!==head;});if(loose.length){list.push({box:table,rows:loose});}
+    return list;
+  }
+  function tsApply(table){
+    var info=tsEnhance(table);if(!info||!info.saved){return;}tsRenumber(table);
+    var col=-1,at=0;Array.prototype.forEach.call(info.head.cells,function(c){if(c.getAttribute('data-tsort')===info.saved[0]){col=at;}at+=c.colSpan||1;});if(col<0){return;}
+    tsBusy=true;
+    tsBodies(table,info.head).forEach(function(b){var sorted=tsSortBody(b.rows,col,info.saved[1],info.saved[0]);if(!sorted){return;}
+      var same=sorted.every(function(r,i){return r===b.rows[i];});if(same){return;}
+      var anchor=b.rows[b.rows.length-1].nextSibling,frag=document.createDocumentFragment();sorted.forEach(function(r){frag.appendChild(r);});b.box.insertBefore(frag,anchor);});
+    tsBusy=false;if(tsObserver){tsObserver.takeRecords();}
+  }
+  function tsActive(table){var k=table&&table.getAttribute('data-tsort-key')||(table&&tsHeadRow(table)?tsKeyOf(table,tsHeadRow(table)):'');return !!(k&&tsSaved(k));}
+  function tsScan(root){var list=root.tagName==='TABLE'?[root]:Array.prototype.slice.call((root.getElementsByTagName?root:document).getElementsByTagName('table'));list.forEach(tsApply);}
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest&&e.target.closest('[data-tsort-button]');if(!b){return;}e.stopPropagation();
+    var th=b.closest('th'),table=th.closest('table'),key=table.getAttribute('data-tsort-key'),label=th.getAttribute('data-tsort'),saved=tsSaved(key);
+    var dir=!saved||saved[0]!==label?1:saved[1]===1?-1:0;tsSet(key,label,dir);tsFocus=[key,label];
+    if(!dir){Array.prototype.forEach.call(table.querySelectorAll('[data-tsort]'),function(h){h.setAttribute('aria-sort','none');});tsEnhance(table);tsRestore(table);}else{tsApply(table);}
+    // Every table with the same key (one per agent card, say) follows.
+    Array.prototype.forEach.call(document.querySelectorAll('table[data-tsort-key]'),function(t){if(t!==table&&t.getAttribute('data-tsort-key')===key){if(dir){tsApply(t);}else{tsEnhance(t);tsRestore(t);}}});
+  },true);
+  // Back to the screen's own order: the renderer's next redraw brings it, so
+  // the rows are asked for again now where the screen offers a redraw.
+  function tsRestore(table){tsBusy=true;tsBodies(table,tsHeadRow(table)).forEach(function(b){b.rows.slice().sort(function(a,c){return (+a.getAttribute('data-tsort-i')||0)-(+c.getAttribute('data-tsort-i')||0);}).forEach(function(r){b.box.appendChild(r);});});tsBusy=false;if(tsObserver){tsObserver.takeRecords();}}
+  var tsObserver=window.MutationObserver?new MutationObserver(function(records){
+    if(tsBusy){return;}var tables=new Set();
+    records.forEach(function(r){
+      var t=r.target;if(t.nodeType!==1){return;}
+      if(t.tagName==='TABLE'||t.tagName==='TBODY'||t.tagName==='THEAD'||t.tagName==='TR'){var tb=t.closest('table');if(tb){tables.add(tb);}}
+      Array.prototype.forEach.call(r.addedNodes,function(n){if(n.nodeType!==1){return;}if(n.tagName==='TABLE'){tables.add(n);}else if(n.getElementsByTagName){Array.prototype.forEach.call(n.getElementsByTagName('table'),function(x){tables.add(x);});}});
+    });
+    tables.forEach(function(t){if(t.isConnected){tsRenumber(t);tsApply(t);}});
+  }):null;
+  // Rows drawn by the screen just now get their place in its own order.
+  function tsRenumber(table){var head=tsHeadRow(table);if(!head){return;}tsBodies(table,head).forEach(function(b){var fresh=b.rows.some(function(r){return !r.hasAttribute('data-tsort-i');});if(!fresh){return;}b.rows.forEach(function(r,i){r.setAttribute('data-tsort-i',String(i));});});}
+  if(tsObserver){tsObserver.observe(document.body,{childList:true,subtree:true});}
+  byId('rbSort').addEventListener('change',function(){tsSet('own:rb',this.value,1);rbListSig='';renderRollback();});
+  // Saved sorts are read: tables already drawn follow them, and the two
+  // tables that sort their own data take theirs.
+  function tsLoaded(){
+    var n=tsSaved('own:nw-vms');if(n&&nwSortCols.some(function(c){return c[0]===n[0];})){nwSort={key:n[0],dir:n[1]};}
+    var h=tsSaved('own:hvu');if(h){hvu.sort=h[0];hvu.dir=h[1];}
+    var r=tsSaved('own:rb'),sel=byId('rbSort');if(r&&sel&&sel.querySelector('option[value="'+r[0].replace(/["\\]/g,'')+'"]')){sel.value=r[0];rbListSig='';renderRollback();}
+    tsScan(document.body);
   }
   // Move to Hyper-V: copy rounds while the VM runs, then the cutover. Runs on
   // the Hyper-V host; the plan's network map names each Hyper-V switch.
@@ -12539,7 +12695,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('nwStepper').addEventListener('click',function(e){var b=e.target.closest('[data-nw-step]');if(b&&!b.disabled){nwGo(Number(b.getAttribute('data-nw-step')));}});
   byId('tabWizard').addEventListener('click',function(e){
     var t=e.target.closest('button');if(!t||!byId('nwStep').contains(t)){return;}
-    if(t.hasAttribute('data-nw-sort')){var k=t.getAttribute('data-nw-sort');nwSort=nwSort.key===k?{key:k,dir:-nwSort.dir}:{key:k,dir:1};renderNwVmList();return;}
+    if(t.hasAttribute('data-nw-sort')){var k=t.getAttribute('data-nw-sort');nwSort=nwSort.key===k?{key:k,dir:-nwSort.dir}:{key:k,dir:1};tsSet('own:nw-vms',k,nwSort.dir);renderNwVmList();return;}
     if(t.hasAttribute('data-nw-drophidden')){var f=nw.filter.toLowerCase();nwPickedVMs().forEach(function(vm){if(f&&[vm.name,vm.host,vm.cluster,vm.folder].join(' ').toLowerCase().indexOf(f)<0){delete nw.picks[vm.id];}});renderNwVmList();return;}
     if(t.hasAttribute('data-nw-source')){var s=t.getAttribute('data-nw-source');if(s!==nw.source){nw.source=s;nw.target='';nw.method='';nw.filled='';nw.reached=0;}if(s==='servers'){nwSrvLoad();}renderNw();return;}
     if(t.id==='nwSrvOpenStatus'){nw.statusKind='servers';nw.source='servers';nw.step=5;nw.reached=5;nwSrvChosen={};nwSrvLoad();renderNw();return;}
@@ -13658,7 +13814,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   setInterval(function(){if(activeTab==='plans'?Date.now()-mpLastPoll>=3000:Date.now()-mpLastPoll>=30000){mpLoad();}},1500);
   setInterval(function(){if(activeTab==='replication'?Date.now()-rpLastPoll>=4500:Date.now()-rpLastPoll>=30000){rpRefresh();}},1500);
   rpRefresh();
-  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); placeLoad();
+  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); placeLoad();
   byId('vmInvTree').addEventListener('scroll',function(){placeInvSnapshot(false);});
   byId('vmDrawerBody').addEventListener('scroll',function(){placeInvSnapshot(false);});
   // ---- VM consoles (rule 68) ----
