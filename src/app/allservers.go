@@ -138,6 +138,10 @@ type asRow struct {
 	// owner that label belongs to, so the page can change it.
 	Customer    string `json:"customer,omitempty"`
 	CustomerTag string `json:"customerTag,omitempty"`
+	// UsableAt is the newest whole, consistent copy that a test or cutover
+	// can start from; EarlierPoints counts the older points kept beside it.
+	UsableAt      time.Time `json:"usableAt,omitempty"`
+	EarlierPoints int       `json:"earlierPoints,omitempty"`
 }
 
 type asSummary struct {
@@ -227,11 +231,15 @@ func asJobRow(agent replAgentRow, job replJobView, in asInput) asRow {
 	st := job.Status
 	row := asRow{Key: asKey(asKindJob, agent.ID, job.Spec.ID), Kind: asKindJob, Name: name, Detail: "Job " + job.Spec.Name + " on " + agent.Address,
 		Agent: agent.ID, Job: job.Spec.ID, Host: asHostOf(agent.Address), OS: agent.Live.Platform, Percent: -1, LagSeconds: -1,
-		LimitMins: job.Spec.RPOMinutes, Wave: in.JobWaves[agent.ID+"|"+job.Spec.ID], NextSync: st.NextRun, LastSync: st.RecoveryPoint}
+		LimitMins: job.Spec.RPOMinutes, Wave: in.JobWaves[agent.ID+"|"+job.Spec.ID], NextSync: st.NextRun, LastSync: st.RecoveryPoint,
+		UsableAt: st.RecoveryPoint}
 	if job.Spec.CutoverAt != nil {
 		row.CutoverAt = *job.Spec.CutoverAt
 	}
 	seeded := asSeeded(st)
+	if st.State == replStateCutDone {
+		row.UsableAt = time.Time{}
+	}
 	if !st.RecoveryPoint.IsZero() {
 		row.LagSeconds = job.RPOSecond
 	}
@@ -330,6 +338,17 @@ type asLastRound struct {
 func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	row := asRow{Key: asKey(asKindPlan, plan.ID, vm.ID), Kind: asKindPlan, Name: vm.Name, Detail: "Plan " + plan.Name, Plan: plan.ID, VM: vm.ID, Tested: !vm.TestedAt.IsZero(),
 		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: plan.Settings.SyncMinutes}
+	row.UsableAt = vm.UsableAt
+	if len(vm.Points) > 1 {
+		row.EarlierPoints = len(vm.Points) - 1
+	}
+	if row.UsableAt.IsZero() && vm.Seeded && vm.State != mbFailed && vm.State != mbDone && !mbOffline(&vm.mbVM) {
+		// A target that keeps no points: the last finished round.
+		row.UsableAt = vm.LastSync
+	}
+	if vm.State == mbDone {
+		row.UsableAt, row.EarlierPoints = time.Time{}, 0
+	}
 	if vm.LastMode != "" {
 		row.LastRound = &asLastRound{Mode: vm.LastMode, Via: vm.LastVia, Tracked: vm.LastTracked, Read: vm.LastRead, Written: vm.LastWritten, Seconds: vm.LastSeconds, Why: vm.LastWhy}
 	}

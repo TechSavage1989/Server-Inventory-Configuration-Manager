@@ -140,6 +140,25 @@ type vmReceiver struct {
 	freeBytes func() uint64
 	version   string
 	hostName  string
+	// points is how many recovery points received copies keep
+	// (vmpoints.go); nil keeps the defaults.
+	points *vmPointOptions
+}
+
+// SetPoints changes the recovery points kept for copies opened from now on.
+func (r *vmReceiver) SetPoints(points *vmPointOptions) {
+	r.mu.Lock()
+	r.points = points
+	r.mu.Unlock()
+}
+
+func (r *vmReceiver) pointOptions() *vmPointOptions {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.points != nil {
+		return r.points
+	}
+	return &vmPointOptions{Policy: vmDefaultPointPolicy(), Log: r.log}
 }
 
 // errVMReceiverHeld is wrapped by the sender when the receiver refuses a disk
@@ -638,7 +657,7 @@ claim:
 			sink = rawSink
 		}
 	} else {
-		local := &vmLocalSink{target: filepath.Join(r.folder, body.Name)}
+		local := &vmLocalSink{target: filepath.Join(r.folder, body.Name), points: r.pointOptions()}
 		state, resumed, err = local.Open(body.Source, body.Size, body.ChunkSize)
 		sink = local
 	}

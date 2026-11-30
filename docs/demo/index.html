@@ -324,6 +324,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* Workspace polish: grouped categories, quick actions, shortcuts */
 .vm-ack{display:inline-block;margin-top:calc(3*var(--sp))}
 .vl-dialog{width:min(1100px,94vw);max-width:94vw}
+.pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}
+.cut-slots{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot:empty{display:none}
+.usable-badge{display:inline-flex;align-items:center;gap:calc(6*var(--sp));margin-top:calc(4*var(--sp));padding:1px calc(8*var(--sp));border:1px solid #a7d8b8;border-radius:10px;background:#f2fbf5;color:#1f6a3a;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:nowrap;cursor:pointer;min-height:0;width:auto}.usable-badge.none{border-color:#d6e0ee;background:#f5f8fd;color:#52647c;cursor:default}.usable-badge:hover:not(.none){border-color:#1d8a52}.usable-badge:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.usable-badge small{color:#3c5a48;font-size:inherit;opacity:.85}
 .vl-body{display:flex;flex-direction:column;gap:calc(8*var(--sp))}
 .vl-actions{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp));margin:calc(4*var(--sp)) 0}
 .vl-follow{display:inline-flex;align-items:center;gap:6px}
@@ -1837,6 +1840,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
               <label class="vm-field">VMs copied at once<select id="mpConcurrency"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
             </div>
             <div class="mp-three">
+              <label class="vm-field">Earlier recovery points to keep<select id="mpPoints"><option value="">This computer's setting (Help &gt; Settings)</option><option value="0">None, only the newest copy</option><option value="4">4</option><option value="8">8</option><option value="12">12</option><option value="24">24</option><option value="48">48</option><option value="96">96</option></select></label>
+            </div>
+            <div class="mp-three">
               <label class="vm-field">Limit during business hours (Mbps, 0 for none)<input id="mpBizMbps" type="text" inputmode="numeric" maxlength="6" value="0"></label>
               <label class="vm-field">Limit at other times (Mbps, 0 for none)<input id="mpOffMbps" type="text" inputmode="numeric" maxlength="6" value="0"></label>
               <label class="vm-field">Business hours, Monday to Friday<span class="rp-two"><select id="mpBizStart" aria-label="Business hours start"></select><select id="mpBizEnd" aria-label="Business hours end"></select></span></label>
@@ -2400,6 +2406,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <pre class="log-view vl-text" id="vmLogText" tabindex="0" aria-label="Log"></pre>
   </div>
 </dialog>
+<dialog class="shortcuts-dialog pt-dialog" id="ptDialog" aria-labelledby="ptTitle">
+  <div class="shortcuts-head"><h2 id="ptTitle">Recovery points</h2><button class="secondary-button" id="ptClose" type="button">Close</button></div>
+  <div class="about-body">
+    <div class="helper" id="ptIntro"></div>
+    <div class="pt-list" id="ptList" role="radiogroup" aria-labelledby="ptTitle"></div>
+    <div class="about-actions"><button class="secondary-button" id="ptTest" type="button">Test from this point</button><button class="primary-button" id="ptCut" type="button">Cut over to this point&hellip;</button></div>
+    <div class="helper pt-why" id="ptWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
 <dialog class="shortcuts-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
   <div class="shortcuts-head"><h2 id="settingsTitle">Settings</h2><button class="secondary-button" id="settingsClose" type="button">Close</button></div>
   <div class="about-body">
@@ -2436,6 +2451,22 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       <div class="about-actions"><button class="primary-button" id="pgSave" type="button">Save</button><button class="secondary-button" id="pgDefaultsButton" type="button">Use the recommended values</button></div>
       <div class="helper" id="pgStatus" role="status" aria-live="polite"></div>
       <div id="pgHolds" class="pg-holds" role="status" aria-live="polite"></div>
+    </fieldset>
+    <fieldset class="cfm-styles" id="ptSettings"><legend>Recovery points of copies</legend>
+      <div class="helper">Each copy round keeps the blocks it overwrites, so a test or cutover can start from an earlier copy, for example one taken before a problem reached the source. Only the blocks that changed are kept. The oldest points are removed first when there are too many, when they are too old, or when the copies' volume runs short of free space. Migration plans can set their own.</div>
+      <div class="mp-three">
+        <label class="vm-field">Earlier points to keep (0 keeps only the newest copy)<input id="ptKeep" type="text" inputmode="numeric" maxlength="2"></label>
+        <label class="vm-field">Remove points older than (hours, 0 for no limit)<input id="ptHours" type="text" inputmode="numeric" maxlength="4"></label>
+        <label class="vm-field">Points of a disk use at most (% of its size, 0 for no limit)<input id="ptMaxPct" type="text" inputmode="numeric" maxlength="4"></label>
+      </div>
+      <div class="mp-three">
+        <label class="vm-field">Keep free on the copies' volume (% of its size)<input id="ptFreePct" type="text" inputmode="numeric" maxlength="2"></label>
+        <label class="vm-field">and at least (GB)<input id="ptFreeGB" type="text" inputmode="numeric" maxlength="6"></label>
+        <label class="vm-field">Keep checkpoints of new VMs for (hours)<input id="ptCpHours" type="text" inputmode="numeric" maxlength="3"></label>
+      </div>
+      <label class="cfm-style"><input type="checkbox" id="ptCheckpoint"><span><strong>Checkpoint each new Hyper-V VM before its first start, and before Fix up now</strong><small>A cutover takes a checkpoint of the new VM just before it starts, so Go back returns it to the moment before Windows first ran on Hyper-V and before the fix-up changed anything. Going back shuts the guest down (never turns it off), applies the checkpoint and starts the VM again. The checkpoint is removed by itself after the hours above, once the VM's fix-up has finished; one whose fix-up failed stays until you remove it.</small></span></label>
+      <div class="about-actions"><button class="primary-button" id="ptSave" type="button">Save</button><button class="secondary-button" id="ptDefaultsButton" type="button">Use the recommended values</button></div>
+      <div class="helper" id="ptStatus" role="status" aria-live="polite"></div>
     </fieldset>
     <fieldset class="cfm-styles hidden" id="updateChannelSettings"><legend>Updates</legend>
       <label class="cfm-style"><input type="checkbox" id="updateTestChannel"><span><strong>Also offer test builds (Test channel)</strong><small>Test builds hold new features before they reach a stable release. They are signed like stable releases but are tried by fewer people. With this ticked, the update bar offers whichever is newer: the newest test build or the newest stable release. Untick it to go back to stable releases only; if a test build is installed, the newest stable release is offered in its place. Nothing downloads or installs until you choose to.</small></span></label>
@@ -4838,7 +4869,29 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   var rbMethodText={move:'Moved to this Hyper-V host',hvremote:'Moved to a remote Hyper-V host',platform:'Moved to another platform',copies:'Replicated (agent)'};
   function rbWhen(t){return mpTime(t)||'';}
   // A slot beside a cut-over VM; renderRollback fills it on every state.
-  function rbSlot(name){var s=el('span','rb-slot');s.setAttribute('data-rb-slot',String(name||''));rbFillSlot(s);return s;}
+  function rbSlot(name){var w=el('span','cut-slots'),s=el('span','rb-slot');s.setAttribute('data-rb-slot',String(name||''));rbFillSlot(s);w.appendChild(s);w.appendChild(tcSlot(name));return w;}
+  // Checkpoints of new VMs (tcheckpoint.go): the one kept for a cut-over VM,
+  // with Go back (shut down, apply, start again) and Remove now.
+  function tcFor(name){var list=vmArr(latestState&&latestState.targetCheckpoints),n=String(name||'').toLowerCase();for(var i=0;i<list.length;i++){var c=list[i];if(String(c.vm).toLowerCase()===n&&(c.state==='kept'||c.state==='restored')){return c;}}return null;}
+  function tcSlot(name){var s=el('span','tc-slot');s.setAttribute('data-tc-slot',String(name||''));tcFillSlot(s);return s;}
+  function tcFillSlot(slot){
+    var c=tcFor(slot.getAttribute('data-tc-slot')),sig=c?[c.id,c.state,c.busy||'',c.note||'',c.removeAfter].join('|'):'';
+    if(slot.getAttribute('data-sig')===sig){return;}slot.setAttribute('data-sig',sig);slot.textContent='';if(!c){return;}
+    var label=c.busy==='going back'?'Going back to its checkpoint…':(c.busy==='removing'?'Removing its checkpoint…':'Checkpoint "'+c.name+'" kept until '+mpTime(c.removeAfter));
+    var chip=el('span','mp-chip'+(c.busy?' warning':''),label);chip.title=c.note||('Taken '+mpTime(c.created)+' on '+(c.host||'this host')+'.');slot.appendChild(chip);
+    if(!c.busy){
+      var b=el('button','secondary-button','Go back to it…');b.type='button';b.setAttribute('data-tc-restore',c.id);b.title='Shut '+c.vm+' down through Windows, return it to "'+c.name+'" and start it again';
+      b.addEventListener('click',function(){openMigrateDialog({title:'Go back to "'+c.name+'"',path:'/api/target-checkpoints',field:'confirm',expected:c.vm,label:"Type the VM's name to confirm",button:'Shut down and go back',
+        understand:'I understand '+c.vm+' is shut down and loses everything since '+mpTime(c.created),alert:'Everything written in '+c.vm+' since '+mpTime(c.created)+' is lost, including the fix-up. Run Fix up now afterwards.',
+        paragraphs:['Windows in '+c.vm+' is asked to shut down; it is never turned off. Once it is off, the checkpoint "'+c.name+'" is applied and the VM is started again. A VM that does not shut down within ten minutes is left running and unchanged.'],
+        body:{action:'restore',id:c.id}});});
+      slot.appendChild(b);
+      var r=el('button','link-button','Remove now');r.type='button';r.setAttribute('data-tc-remove',c.id);r.title='Hyper-V merges the checkpoint into '+c.vm+'\'s disks; there is then nothing to go back to';
+      r.addEventListener('click',function(){cfmAsk({title:'Remove the checkpoint of '+c.vm+'?',text:['Hyper-V merges "'+c.name+'" into the VM\'s disks while it runs. You cannot go back to it afterwards.'],button:'Remove checkpoint'},function(){request('POST','/api/target-checkpoints',{action:'remove',id:c.id},function(err){if(err){notice('The checkpoint was not removed: '+err,true);}});});});
+      slot.appendChild(r);
+    }
+    if(c.note&&/failed|Not removed/.test(c.note)){slot.appendChild(errLine(c.note,'mp-why','tc:'+c.id));}
+  }
   function rbFillSlot(slot){
     var r=rbFor(slot.getAttribute('data-rb-slot')),sig=r?r.id+'|'+r.state:'';
     if(slot.getAttribute('data-sig')===sig){return;}slot.setAttribute('data-sig',sig);slot.textContent='';
@@ -4865,6 +4918,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var rb=rbStateNow(),records=vmArr(rb.records),open=records.filter(function(r){return r.state==='ready'||r.state==='partial'||r.state==='failed';}).length;
     setToolBadge('rollbackBadge',rb.running?'Running':(open?String(open):''));
     var slots=document.querySelectorAll('[data-rb-slot]');for(var i=0;i<slots.length;i++){rbFillSlot(slots[i]);}
+    var tcs=document.querySelectorAll('[data-tc-slot]');for(var j=0;j<tcs.length;j++){tcFillSlot(tcs[j]);}
     var err=byId('rbError');err.textContent=rb.error?'The rollback records could not be read: '+rb.error:'';err.classList.toggle('hidden',!rb.error);
     if(rbDialogRec){var cur=rbFind(rbDialogRec.id);if(cur){rbDialogRec=cur;}rbSyncDialog();}
     // Roll back lists cards, not a table: Sort by orders them (rule 105) and is remembered.
@@ -5613,10 +5667,21 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('settingsClose').focus();
     pgDirty=false;pgFill(pgSettings());pgShow('');renderPgHolds();
     byId('updateTestChannel').checked=!!(latestUpdateState&&latestUpdateState.channel==='test');byId('updateChannelStatus').textContent=channelText(latestUpdateState);byId('updateChannelStatus').className='helper';
-    vcRememberLoad();
+    vcRememberLoad();ptSetFill();
     vddkShow(null,'Checking the VDDK folder\u2026');
     request('GET','/api/vddk',null,function(err,data){if(err){vddkShow(null,err,true);return;}byId('vddkFolder').value=(data.vddk&&data.vddk.folder)||'';vddkShow(data.vddk);});
   }
+  // Recovery points of copies (vmpoints.go, /api/recovery-points).
+  var ptDefaults={keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,noCheckpoint:false,checkpointHours:72};
+  function ptSetFill(p){p=p||(latestState&&latestState.recoveryPoints)||ptDefaults;byId('ptKeep').value=String(p.keep);byId('ptHours').value=String(p.maxHours);byId('ptMaxPct').value=String(p.maxPercent);byId('ptFreePct').value=String(p.minFreePercent);byId('ptFreeGB').value=String(p.minFreeGB);byId('ptCpHours').value=String(p.checkpointHours||72);byId('ptCheckpoint').checked=!p.noCheckpoint;byId('ptStatus').textContent='';byId('ptStatus').className='helper';}
+  function ptSetSave(){
+    var v={keep:pgNum('ptKeep'),maxHours:pgNum('ptHours'),maxPercent:pgNum('ptMaxPct'),minFreePercent:pgNum('ptFreePct'),minFreeGB:pgNum('ptFreeGB'),checkpointHours:pgNum('ptCpHours'),noCheckpoint:!byId('ptCheckpoint').checked},st=byId('ptStatus');
+    for(var k in v){if(typeof v[k]==='number'&&isNaN(v[k])){st.textContent='Type each value as a whole number.';st.className='helper error';return;}}
+    byId('ptSave').disabled=true;st.textContent='Saving…';st.className='helper';
+    request('POST','/api/recovery-points',v,function(err){byId('ptSave').disabled=false;if(err){st.textContent=err;st.className='helper error';return;}if(latestState){latestState.recoveryPoints=v;}st.textContent=v.keep?'Saved. The next copy rounds keep up to '+v.keep+' earlier points.':'Saved. Copies keep only the newest copy; earlier points are removed after the next round.';});
+  }
+  byId('ptSave').addEventListener('click',ptSetSave);
+  byId('ptDefaultsButton').addEventListener('click',function(){ptSetFill(ptDefaults);});
   // Production protection (prodguard.go): free space kept for production,
   // the stop level, copy caps and this computer's bandwidth limit.
   (function(){var a=byId('pgBizStart'),b=byId('pgBizEnd');for(var h=0;h<=24;h++){var label=(h<10?'0':'')+h+':00';a.appendChild(new Option(label,String(h)));b.appendChild(new Option(label,String(h)));}
@@ -11170,7 +11235,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';name.appendChild(ct);}tr.appendChild(name);
     var cu=el('td','',r.customer||'');cu.setAttribute('data-col','customer');tr.appendChild(cu);var me=el('td','',r.method||'');me.setAttribute('data-col','method');tr.appendChild(me);
-    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
+    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
     var pg=el('td','as-progress');pg.setAttribute('data-col','progress');
     if(r.percent>=0){
       var pct=Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active'));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
@@ -12877,7 +12942,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(ph!=='copy'&&elapsed){bits.push(elapsed);}
     return {text:text,pct:pct,busy:busy,bits:bits};}
   function mpDuration(sec){sec=Math.round(Number(sec)||0);if(sec<60){return sec+' s';}if(sec<3600){return Math.round(sec/60)+' min';}var m=Math.round(sec%3600/60);return Math.floor(sec/3600)+' h'+(m?' '+m+' min':'');}
-  function mpLoad(){mpLastPoll=Date.now();var q=mpSwitchesLoaded?'':'?switches=1';request('GET','/api/plans'+q,null,function(err,data){if(err){return;}mpState=data||{};if(!mpSwitchesLoaded&&mpState.switches){mpSwitchesLoaded=true;mpFillSwitches();}if(!mpSelected&&vmArr(mpState.plans).length){mpSelected=mpState.plans[0].id;}renderMp();});}
+  function mpLoad(){mpLastPoll=Date.now();var q=mpSwitchesLoaded?'':'?switches=1';request('GET','/api/plans'+q,null,function(err,data){if(err){return;}mpState=data||{};if(byId('ptDialog').open&&!pt.busy){ptRender();}if(!mpSwitchesLoaded&&mpState.switches){mpSwitchesLoaded=true;mpFillSwitches();}if(!mpSelected&&vmArr(mpState.plans).length){mpSelected=mpState.plans[0].id;}renderMp();});}
   function mpFillSwitches(){var sel=byId('mpTestSwitch'),keep=sel.value;while(sel.options.length>1){sel.remove(1);}vmArr(mpState.switches).forEach(function(s){sel.appendChild(new Option(s.name+' ('+s.type+')',s.name));});sel.value=keep;}
   function mpOpen(){mpLoad();if(!vmInventory&&!vmInvLoading){loadVmInventory(0);}}
   function mpPost(body,statusId,done){if(mpBusy){return;}mpBusy=true;syncMpButtons();request('POST','/api/plans',body,function(err,data){mpBusy=false;if(statusId){vmSetStatus(statusId,err||'',!!err);}if(done){done(err,data||{});}mpLoad();});}
@@ -13062,6 +13127,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var s={syncMinutes:Number(byId('mpSync').value),concurrency:Number(byId('mpConcurrency').value),copyRoot:trimText(byId('mpCopyRoot').value),vmFolder:trimText(byId('mpVMFolder').value),testSwitch:byId('mpTestSwitch').value,keepMac:byId('mpKeepMac').checked,newIdentity:!byId('mpKeepIdentity').checked,keepTimeSync:!byId('mpTimeSyncOff').checked,startVms:byId('mpStartVMs').checked,cluster:byId('mpCluster').checked,quiesce:byId('mpQuiesce').checked,disconnectSource:byId('mpDisconnect').checked,keepSourceName:!byId('mpMarkSource').checked,ejectMedia:byId('mpEject').checked,fixUp:byId('mpFixUp').checked,
       throttle:{businessMbps:Number(trimText(byId('mpBizMbps').value)||0),limitMbps:Number(trimText(byId('mpOffMbps').value)||0),businessStart:Number(byId('mpBizStart').value),businessEnd:Number(byId('mpBizEnd').value)},
       waves:mpWaveLimitsFromForm()};
+    if(byId('mpPoints').value!==''){var gp=(latestState&&latestState.recoveryPoints)||ptDefaults;s.points={keep:Number(byId('mpPoints').value),maxHours:gp.maxHours,minFreePercent:gp.minFreePercent,minFreeGB:gp.minFreeGB,maxPercent:gp.maxPercent,noCheckpoint:!!gp.noCheckpoint,checkpointHours:gp.checkpointHours||72};}
     if(byId('mpStartMode').value==='at'&&byId('mpStartAt').value){s.startAt=new Date(byId('mpStartAt').value).toISOString();}
     // A plan run against another Hyper-V host keeps its host and node.
     if(mpEditing&&mpEditing.remoteHost){s.remoteHost=mpEditing.remoteHost;s.node=mpEditing.node||'';}
@@ -13069,6 +13135,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function mpFillForm(p){
     var s=(p&&p.settings)||{};byId('mpName').value=p?p.name:'';
+    var mpPt=byId('mpPoints'),ptk=s.points?String(s.points.keep):'';if(ptk&&!Array.prototype.some.call(mpPt.options,function(o){return o.value===ptk;})){mpPt.appendChild(new Option(ptk,ptk));}mpPt.value=ptk;
     byId('mpSync').value=String(s.syncMinutes||60);byId('mpConcurrency').value=String(s.concurrency||2);byId('mpCopyRoot').value=s.copyRoot||'';byId('mpVMFolder').value=s.vmFolder||'';byId('mpTestSwitch').value=s.testSwitch||'';
     byId('mpKeepMac').checked=p?!!s.keepMac:true;byId('mpKeepIdentity').checked=!s.newIdentity;byId('mpTimeSyncOff').checked=!s.keepTimeSync;byId('mpStartVMs').checked=p?!!s.startVms:true;byId('mpCluster').checked=!!s.cluster;byId('mpQuiesce').checked=!!s.quiesce;byId('mpDisconnect').checked=p?!!s.disconnectSource:true;byId('mpMarkSource').checked=!s.keepSourceName;byId('mpEject').checked=p?!!s.ejectMedia:true;byId('mpFixUp').checked=p?!!s.fixUp:true;var gaHost=byId('mpGaHost');gaHost.textContent='';vmGuestAutoPanel(gaHost,'mpGa');var ph=byId('mpProfileHost');ph.textContent='';if(!p||!p.id){ph.appendChild(profileBar('mpProfile',function(){return profileFromSettings(mpSettingsFromForm(),mpNetmapFromPlan());},mpUseProfile));}
     mpRenderWaveLimits(vmArr(s.waves));byId('mpWaveLimits').open=vmArr(s.waves).length>0;
@@ -13168,8 +13235,63 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var c=el('button','link-button','Check again');c.type='button';c.setAttribute('data-mp-oldcheck',v.id);c.title='Reads the old VM from vCenter again (checked '+(mpTime(o.checked)||'never')+')';row.appendChild(c);
     box.appendChild(row);return box;
   }
+  // Recovery points (vmpoints.go): each copy keeps earlier points; the
+  // badge names the newest whole copy a test or cutover can start from and
+  // opens the list, where a test or cutover can pick an earlier one.
+  function ptClock(t){var full=mpTime(t);if(!full){return '';}var d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?full.slice(11):full;}
+  function usableBadge(at,earlier,open){
+    var when=ptClock(at);if(!when){return null;}
+    var b=el(open?'button':'span','usable-badge'+(open?'':' none'));if(open){b.type='button';}b.setAttribute('data-usable',at);
+    b.appendChild(el('span','','Usable copy from '+when));if(earlier){b.appendChild(el('small','','+'+earlier+' earlier'));}
+    b.title=open?'The newest whole copy a test or cutover can start from. Open it to test or cut over from an earlier recovery point.':'The newest whole copy a test or cutover can start from.';
+    if(open){b.addEventListener('click',function(e){e.stopPropagation();open();});}
+    return b;
+  }
+  var pt={plan:'',vm:'',chosen:''};
+  function ptVM(){var list=vmArr(mpState&&mpState.plans);for(var i=0;i<list.length;i++){if(list[i].id===pt.plan){var vms=vmArr(list[i].vms);for(var j=0;j<vms.length;j++){if(vms[j].id===pt.vm){return {plan:list[i],vm:vms[j]};}}}}return null;}
+  function ptOpen(planId,vmId){
+    pt={plan:planId,vm:vmId,chosen:'',busy:false};
+    var go=function(){var d=byId('ptDialog');ptRender();if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('ptClose').focus();};
+    if(ptVM()){go();return;}
+    request('GET','/api/plans',null,function(err,data){if(err){notice('The recovery points could not be read: '+err,true);return;}mpState=data||{};go();});
+  }
+  function ptCanTest(v){if(v.test){return v.name+' already has a test VM. End it first.';}if(mpTime(v.cutoverAt)){return v.name+' is scheduled to cut over; cancel that first.';}if(v.state==='ready'||(v.state==='failed'&&v.seeded)){return '';}return v.state==='done'?v.name+' is cut over.':v.name+' can be tested once a copy round finishes.';}
+  function ptCanCut(v){if(v.method==='offline'){return v.name+' is copied at its cutover only.';}if(v.test){return 'End the test of '+v.name+' first.';}if(v.state==='done'||v.state==='cutting'){return v.name+' is '+(v.state==='done'?'cut over.':'cutting over now.');}if(!v.seeded){return v.name+' has no whole copy yet.';}return '';}
+  function ptRender(){
+    var f=ptVM(),list=byId('ptList');list.textContent='';
+    if(!f){byId('ptIntro').textContent='This VM is no longer in the plan.';byId('ptTest').disabled=true;byId('ptCut').disabled=true;return;}
+    var v=f.vm,points=vmArr(v.points);byId('ptTitle').textContent='Recovery points of '+v.name;
+    byId('ptIntro').textContent=points.length?'Newest first. A test VM starts on differencing disks of the point you pick, so the copies keep syncing afterwards. A cutover to an earlier point shuts the source down and copies its last changes as usual, then starts the new VM as the copy was at that point.':'No recovery points are kept for '+v.name+' yet. They appear after its next copy round, unless Help > Settings or the plan keeps none.';
+    if(!pt.chosen&&points.length){pt.chosen=points[0].at;}
+    points.forEach(function(p,i){
+      var row=el('label','pt-row'+(p.at===pt.chosen?' pt-chosen':'')),r=el('input');r.type='radio';r.name='ptPoint';r.value=p.at;r.checked=p.at===pt.chosen;r.setAttribute('data-pt-point',p.at);
+      row.appendChild(r);row.appendChild(el('strong','',mpTime(p.at)));
+      row.appendChild(el('span','',p.latest?'Newest copy':(p.pending?'Last whole copy (the round after it stopped part way)':(i===0?'Newest whole copy':'Earlier copy'))));
+      row.appendChild(el('span','pt-size',p.latest?'':formatBytesShort(p.bytes)+' kept'));
+      r.addEventListener('change',function(){pt.chosen=p.at;ptRender();});list.appendChild(row);
+    });
+    var whyT=points.length?ptCanTest(v):'No point to start from.',whyC=points.length?ptCanCut(v):'No point to start from.';
+    byId('ptTest').disabled=!!whyT;byId('ptCut').disabled=!!whyC;
+    byId('ptWhy').textContent=whyT&&whyC?whyT:(whyT||whyC);
+  }
+  function ptChosenPoint(){var f=ptVM();if(!f){return null;}var ps=vmArr(f.vm.points);for(var i=0;i<ps.length;i++){if(ps[i].at===pt.chosen){return ps[i];}}return null;}
+  function ptClose(){var d=byId('ptDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  byId('ptClose').addEventListener('click',ptClose);
+  byId('ptTest').addEventListener('click',function(){
+    var f=ptVM(),p=ptChosenPoint();if(!f||!p||this.disabled){return;}var b=this;b.disabled=true;pt.busy=true;byId('ptWhy').textContent='Making the test VM from the copy of '+mpTime(p.at)+'…';
+    request('POST','/api/plans',{action:'test',id:f.plan.id,vmIds:[f.vm.id],point:p.latest?'':p.at},function(err){pt.busy=false;if(err){byId('ptWhy').textContent=err;b.disabled=false;return;}ptClose();if(typeof mpLoad==='function'){mpLoad();}});
+  });
+  byId('ptCut').addEventListener('click',function(){
+    var f=ptVM(),p=ptChosenPoint();if(!f||!p||this.disabled){return;}var v=f.vm,when=mpTime(p.at);ptClose();
+    openMigrateDialog({title:'Cut over '+v.name+(p.latest?'':' to '+when),path:'/api/plans',field:'confirm',expected:f.plan.name,label:"Type the plan's name to confirm",button:'Shut down and cut over',
+      understand:p.latest?'I understand '+v.name+' is shut down and moved now':'I understand '+v.name+' is shut down and starts on Hyper-V as it was at '+when,
+      alert:p.latest?'':'Everything written on '+v.name+' after '+when+' will not be on the new VM. The source is left off and unchanged, so Roll back can start it again.',
+      paragraphs:[v.name+'\'s guest is shut down now and its last changes are copied and verified.'+(p.latest?' Then the Hyper-V VM is created.':' The copies then go back to the point of '+when+' (the newest copy is kept as a point, so this can be undone) and the Hyper-V VM is created from them.')],
+      body:{action:'cutover',id:f.plan.id,vmIds:[v.id],at:'now',point:p.latest?'':p.at},after:function(){if(typeof mpLoad==='function'){mpLoad();}}});
+  });
   function mpStateCell(v){
     var td=el('td'),label=v.method==='offline'&&(v.state==='waiting'||v.state==='ready')?'Copies at cutover':(mpStateNames[v.state]||v.state);td.appendChild(planTrack(v,mpPlanOfVM(v)));
+    if(v.state!=='done'){var owner0=mpPlanOfVM(v),ub=usableBadge(v.usableAt,Math.max(0,vmArr(v.points).length-1),owner0?function(){ptOpen(owner0.id,v.id);}:null);if(ub){td.appendChild(ub);}}
     if(v.live){var ph=mpLivePhase(v.live,v.seeded),box=el('div','mp-progress'),bar=el('div','mp-bar active'+(ph.busy?' busy':'')),fill=el('span','mp-bar-fill');fill.style.width=ph.pct+'%';bar.appendChild(fill);box.appendChild(el('div','mp-phase',ph.text));box.appendChild(bar);
       box.appendChild(el('div','mp-progress-text',ph.bits.join(' · ')));td.appendChild(box);}
     else{td.appendChild(el('span','mp-chip '+({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||''),label));}

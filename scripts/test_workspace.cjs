@@ -102,7 +102,7 @@ hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT'
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
  const serverMoveCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
- const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
+ const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
@@ -155,6 +155,14 @@ async function fixture(browser,old=false){
    if(data.folder==='C:\\Bad'){send(400,{ok:false,error:'Not saved: zlib1.dll: its signature is not valid.'});return;}
    vddk=data.folder?{folder:data.folder,ready:true,version:'8.0.3 build 23950268',signer:'Broadcom Inc',loaded:false,message:'VDDK 8.0.3 build 23950268 (signed by Broadcom Inc) is ready. Copies of running VMware VMs read only changed blocks through it.'}:{folder:'',ready:false,loaded:false,message:'Off.'};
    send(200,{ok:true,vddk});return;
+  }
+  if(url.pathname==='/api/recovery-points'||url.pathname==='/api/target-checkpoints'){
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};pointCalls.push({path:url.pathname,method:req.method,body:data});
+   if(url.pathname==='/api/recovery-points'){if(data.keep>96){send(400,{ok:false,error:'Keep 0 to 96 earlier recovery points.'});return;}state.recoveryPoints=data;send(200,{ok:true,recoveryPoints:data});return;}
+   const c=(state.targetCheckpoints||[]).find(x=>x.id===data.id);if(!c){send(400,{ok:false,error:'That checkpoint is not recorded here.'});return;}
+   if(data.action==='restore'&&data.confirm!==c.vm){send(400,{ok:false,error:'Confirm with the VM\'s name, '+c.vm+'.'});return;}
+   c.busy=data.action==='restore'?'going back':'removing';send(200,{ok:true,checkpoints:state.targetCheckpoints});return;
   }
   if(url.pathname==='/api/production'){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
@@ -478,7 +486,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -4279,6 +4287,45 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#cnHide').click();await goTool(f,'servers');const asBtn=f.page.locator('#tabServers .console-button',{hasText:'Test VM console'});await asBtn.waitFor({timeout:15000});await asBtn.click();
   for(let i=0;i<50&&f.planCalls.filter(c=>c.body.action==='findTest').length===finds;i++){await new Promise(r=>setTimeout(r,100));}
   assert.equal(f.planCalls.filter(c=>c.body.action==='findTest').pop().body.id,'p1','All jobs and servers reads the test VM through its plan');
+ }finally{await f.close();}});
+ await check('Recovery points: the usable copy badge opens the points, tests and cutovers pick one, and a new VM can go back to its first start checkpoint',async()=>{const f=await fixture(browser);try{
+  const at=m=>new Date(Date.now()-m*60000).toISOString();
+  const pts=[{at:at(6),latest:true,seqs:[0]},{at:at(66),bytes:314572800,seqs:[1]},{at:at(126),bytes:209715200,seqs:[2]}];
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-app01',name:'APP01',wave:1,state:'ready',seeded:true,lastSync:at(5),lastMode:'changed',lastVia:'vddk',lastRead:1048576,lastWritten:1048576,lastSeconds:30,failures:0,points:pts,usableAt:pts[0].at},
+   {id:'vm-web02',name:'WEB02',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:at(30)}]}];
+  f.state.targetCheckpoints=[{id:'tc1',vm:'WEB02',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',checkpointId:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'SIMM before first start',why:'first start',created:at(30),removeAfter:new Date(Date.now()+71*3600000).toISOString(),state:'kept'}];
+  await vmwareConnected(f);
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-usable]');
+  const badge=f.page.locator('#mpRows [data-usable]');const hhmm=new Date(pts[0].at);const p2=n=>(n<10?'0':'')+n;
+  assert.equal(await badge.textContent(),'Usable copy from '+p2(hhmm.getHours())+':'+p2(hhmm.getMinutes())+'+2 earlier');
+  await badge.click();await f.page.waitForSelector('#ptDialog[open]');
+  assert.equal(await f.page.locator('#ptList [data-pt-point]').count(),3);
+  await f.page.locator('#ptList [data-pt-point]').nth(1).check();
+  await f.page.locator('#ptTest').click();await f.page.waitForFunction(()=>!document.querySelector('#ptDialog').open);
+  const test=f.planCalls.find(c=>c.body.action==='test');assert(test&&test.body.point===pts[1].at&&test.body.vmIds[0]==='vm-app01',JSON.stringify(test&&test.body));
+  await badge.click();await f.page.waitForSelector('#ptDialog[open]');await f.page.locator('#ptList [data-pt-point]').nth(2).check();
+  await f.page.locator('#ptCut').click();await f.page.waitForSelector('#migrateDialog[open]');
+  assert((await f.page.locator('#migrateDialogAlert').textContent()).includes('will not be on the new VM'),'a cutover to an earlier point says what is lost');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
+  const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
+  // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
+  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('[data-tc-restore="tc1"]').waitFor();
+  assert((await web.textContent()).includes('Checkpoint "SIMM before first start" kept until'));
+  await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
+  await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
+  const back=f.pointCalls.find(c=>c.path==='/api/target-checkpoints');assert(back&&back.body.action==='restore'&&back.body.confirm==='WEB02'&&back.body.id==='tc1',JSON.stringify(back));
+  // All jobs and servers shows the same badge on the plan row.
+  f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Wave 1',plan:'p1',vm:'vm-app01',state:'insync',stateText:'In sync',percent:-1,lagSeconds:300,wave:1,actions:[],usableAt:pts[0].at,earlierPoints:2}];f.servers.summary={total:1,states:{insync:1},scheduled:0,methods:{}};
+  await goTool(f,'servers');await f.page.waitForSelector('#tabServers [data-usable]');
+  assert((await f.page.locator('#tabServers [data-usable]').textContent()).startsWith('Usable copy from '));
+  // Help > Settings keeps the number of points and the checkpoint setting.
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.waitForSelector('#settingsDialog[open]');
+  assert.equal(await f.page.locator('#ptKeep').inputValue(),'8');assert(await f.page.locator('#ptCheckpoint').isChecked());
+  await f.page.locator('#ptKeep').fill('12');await f.page.locator('#ptCpHours').fill('24');await f.page.locator('#ptSave').click();
+  await f.page.waitForFunction(()=>document.querySelector('#ptStatus').textContent.startsWith('Saved'));
+  const saved=f.pointCalls.find(c=>c.path==='/api/recovery-points'&&c.method==='POST');assert(saved&&saved.body.keep===12&&saved.body.checkpointHours===24&&saved.body.noCheckpoint===false,JSON.stringify(saved&&saved.body));
+  assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Migration plans: VMs are picked from the inventory, tiles filter the list, live progress shows speed and time left, and cutover needs selected in-sync VMs and the typed plan name',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});

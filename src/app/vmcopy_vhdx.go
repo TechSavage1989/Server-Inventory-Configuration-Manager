@@ -9,6 +9,7 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf16"
 )
@@ -502,4 +503,218 @@ func vmIsZero(p []byte) bool {
 		}
 	}
 	return true
+}
+
+// vhdxParentLocatorType is the VHDX parent locator type Hyper-V writes.
+var vhdxParentLocatorType = vhdxGUID("B04AEFB7-D19E-4A81-B789-25B8E9445913")
+
+// createDifferencingVHDX writes an empty differencing VHDX whose parent is
+// the dynamic VHDX at parentPath. locator is the parent's path as the host
+// that opens the child sees it (a full Windows path such as
+// C:\ClusterStorage\Volume1\Copies\APP01\APP01-disk0.vhdx); it is written as
+// the absolute path and, relative to the child's own folder in that same
+// form, as the relative path. The parent's current data write GUID is the
+// linkage, so Windows refuses the child once the parent changes. The parent
+// is only read. Every write into the child (writeDifferencing) marks its
+// sectors present, zeros included, so they hide the parent's.
+func createDifferencingVHDX(path, parentPath, locator string) (*vhdxFile, error) {
+	parent, err := openVHDX(parentPath, true)
+	if err != nil {
+		return nil, err
+	}
+	size, linkage := parent.size, parent.dataGUID
+	parent.Close()
+	if locator == "" {
+		locator = parentPath
+	}
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return nil, err
+	}
+	blocks, _, ratio := vhdxBATEntries(size, vhdxBlockSize)
+	chunks := (blocks + ratio - 1) / ratio
+	entries := chunks * (ratio + 1)
+	batLength := (entries*8 + vhdxMB - 1) / vhdxMB * vhdxMB
+	v := &vhdxFile{file: file, path: path, size: size, blockSize: vhdxBlockSize, batAt: vhdxBATOffset, chunkRatio: ratio, bat: make([]uint64, entries), end: vhdxBATOffset + batLength,
+		allowDifferencing: true, differencing: true, logical: vhdxLogicalSector, metaOffset: vhdxMetadataOffset}
+	fail := func(err error) (*vhdxFile, error) {
+		file.Close()
+		os.Remove(path)
+		return nil, err
+	}
+	if err := file.Truncate(v.end); err != nil {
+		return fail(err)
+	}
+	identifier := make([]byte, 64<<10)
+	copy(identifier, vhdxSignature)
+	for i, unit := range utf16.Encode([]rune(vhdxCreator)) {
+		binary.LittleEndian.PutUint16(identifier[8+i*2:], unit)
+	}
+	if _, err := file.WriteAt(identifier, 0); err != nil {
+		return fail(err)
+	}
+	regions := make([]byte, 64<<10)
+	copy(regions, "regi")
+	binary.LittleEndian.PutUint32(regions[8:], 2)
+	putRegion := func(at int, id [16]byte, offset int64, length int64) {
+		copy(regions[at:], id[:])
+		binary.LittleEndian.PutUint64(regions[at+16:], uint64(offset))
+		binary.LittleEndian.PutUint32(regions[at+24:], uint32(length))
+		binary.LittleEndian.PutUint32(regions[at+28:], 1)
+	}
+	putRegion(16, vhdxRegionBAT, vhdxBATOffset, batLength)
+	putRegion(48, vhdxRegionMeta, vhdxMetadataOffset, vhdxMetadataLength)
+	binary.LittleEndian.PutUint32(regions[4:], crc32.Checksum(regions, vhdxCRC))
+	for _, offset := range []int64{vhdxRegion1Offset, vhdxRegion2Offset} {
+		if _, err := file.WriteAt(regions, offset); err != nil {
+			return fail(err)
+		}
+	}
+	// The child sits in a folder under the copy's, reached through the same
+	// drive or share, so its relative path holds on the host that opens it.
+	relative := filepath.Base(parentPath)
+	if rel, err := filepath.Rel(filepath.Dir(path), parentPath); err == nil {
+		relative = strings.ReplaceAll(filepath.ToSlash(rel), "/", `\`)
+	}
+	meta, err := vhdxDifferencingMetadata(size, linkage, locator, relative)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := file.WriteAt(meta, vhdxMetadataOffset); err != nil {
+		return fail(err)
+	}
+	if err := v.writeHeaders(); err != nil {
+		return fail(err)
+	}
+	return v, nil
+}
+
+func vhdxDifferencingMetadata(size int64, linkage [16]byte, absolute, relative string) ([]byte, error) {
+	pairs := [][2]string{
+		{"parent_linkage", "{" + strings.ToLower(vhdxGUIDText(linkage)) + "}"},
+		{"relative_path", relative},
+	}
+	if vmWindowsAbsolute(absolute) {
+		pairs = append(pairs, [2]string{"absolute_win32_path", `\\?\` + strings.TrimPrefix(absolute, `\\?\`)})
+	}
+	locator := make([]byte, 20+12*len(pairs))
+	copy(locator, vhdxParentLocatorType[:])
+	binary.LittleEndian.PutUint16(locator[18:], uint16(len(pairs)))
+	for i, pair := range pairs {
+		key, value := vhdxUTF16(pair[0]), vhdxUTF16(pair[1])
+		entry := 20 + i*12
+		binary.LittleEndian.PutUint32(locator[entry:], uint32(len(locator)))
+		locator = append(locator, key...)
+		binary.LittleEndian.PutUint32(locator[entry+4:], uint32(len(locator)))
+		locator = append(locator, value...)
+		binary.LittleEndian.PutUint16(locator[entry+8:], uint16(len(key)))
+		binary.LittleEndian.PutUint16(locator[entry+10:], uint16(len(value)))
+	}
+	if len(locator) > 32<<10 {
+		return nil, errors.New("the parent disk's path is too long for a differencing disk")
+	}
+	meta := make([]byte, 64<<10+64<<10)
+	copy(meta, "metadata")
+	diskID := vhdxRandomGUID()
+	items := []struct {
+		id    [16]byte
+		value []byte
+		flags uint32
+	}{
+		{vhdxMetaFile, vhdxUint32s(vhdxBlockSize, 2), 4},
+		{vhdxMetaSize, vhdxUint64(uint64(size)), 6},
+		{vhdxMetaDiskID, diskID[:], 6},
+		{vhdxMetaLogical, vhdxUint32s(vhdxLogicalSector), 6},
+		{vhdxMetaPhysical, vhdxUint32s(vhdxPhysicalSector), 6},
+		{vhdxMetaParent, locator, 4},
+	}
+	binary.LittleEndian.PutUint16(meta[10:], uint16(len(items)))
+	offset := 64 << 10
+	for i, item := range items {
+		entry := 32 + i*32
+		copy(meta[entry:], item.id[:])
+		binary.LittleEndian.PutUint32(meta[entry+16:], uint32(offset))
+		binary.LittleEndian.PutUint32(meta[entry+20:], uint32(len(item.value)))
+		binary.LittleEndian.PutUint32(meta[entry+24:], item.flags)
+		copy(meta[offset:], item.value)
+		offset += len(item.value)
+	}
+	return meta, nil
+}
+
+func vhdxUTF16(text string) []byte {
+	units := utf16.Encode([]rune(text))
+	out := make([]byte, len(units)*2)
+	for i, unit := range units {
+		binary.LittleEndian.PutUint16(out[i*2:], unit)
+	}
+	return out
+}
+
+// writeDifferencing writes whole sectors into a differencing disk made by
+// createDifferencingVHDX and marks them present in the block's sector
+// bitmap, zeros included. A write stays inside one block.
+func (v *vhdxFile) writeDifferencing(off int64, p []byte) error {
+	if !v.differencing || v.readOnly {
+		return errors.New("not a writable differencing disk")
+	}
+	sector := v.logical
+	if off < 0 || off%sector != 0 || int64(len(p))%sector != 0 || off+int64(len(p)) > v.size {
+		return fmt.Errorf("write at %d+%d is not whole sectors inside the disk", off, len(p))
+	}
+	for len(p) > 0 {
+		block, inside := off/v.blockSize, off%v.blockSize
+		n := int64(len(p))
+		if n > v.blockSize-inside {
+			n = v.blockSize - inside
+		}
+		chunk := block / v.chunkRatio
+		payload := chunk*(v.chunkRatio+1) + block%v.chunkRatio
+		bitmap := chunk*(v.chunkRatio+1) + v.chunkRatio
+		allocate := func(index int64, length int64, state uint64) (int64, error) {
+			at := v.end
+			if err := v.file.Truncate(at + length); err != nil {
+				return 0, err
+			}
+			entry := state | uint64(at/vhdxMB)<<20
+			if _, err := v.file.WriteAt(vhdxUint64(entry), v.batAt+index*8); err != nil {
+				return 0, err
+			}
+			v.bat[index] = entry
+			v.end = at + length
+			return at, nil
+		}
+		at := int64(v.bat[payload]>>20) * vhdxMB
+		if v.bat[payload]&7 == vhdxBlockNotPresent {
+			var err error
+			if at, err = allocate(payload, v.blockSize, vhdxBlockPartPresent); err != nil {
+				return err
+			}
+		}
+		bitsAt := int64(v.bat[bitmap]>>20) * vhdxMB
+		if v.bat[bitmap]&7 != vhdxBlockFullPresent {
+			var err error
+			if bitsAt, err = allocate(bitmap, vhdxMB, vhdxBlockFullPresent); err != nil {
+				return err
+			}
+		}
+		if _, err := v.file.WriteAt(p[:n], at+inside); err != nil {
+			return err
+		}
+		first := (block%v.chunkRatio)*v.blockSize/sector + inside/sector
+		last := first + n/sector - 1
+		bits := make([]byte, last/8-first/8+1)
+		if _, err := v.file.ReadAt(bits, bitsAt+first/8); err != nil {
+			return err
+		}
+		for s := first; s <= last; s++ {
+			i := s - first/8*8
+			bits[i/8] |= 1 << uint(i%8)
+		}
+		if _, err := v.file.WriteAt(bits, bitsAt+first/8); err != nil {
+			return err
+		}
+		p, off = p[n:], off+n
+	}
+	return nil
 }
