@@ -8400,8 +8400,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var f=typeof p.filter==='string'?p.filter:'all';vmFilter=f;Array.prototype.forEach.call(document.querySelectorAll('[data-vmfilter]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-vmfilter')===f?'true':'false');});
   }
   // Pages that fill in later (live figures) are scrolled again until they
-  // are tall enough, unless the person scrolls or clicks first.
-  function placeLater(fn){var since=placeInput,tries=[0,150,500,1200,2500];tries.forEach(function(ms){window.setTimeout(function(){if(placeInput===since){fn();}},ms);});}
+  // are tall enough, unless the person scrolls or clicks first. The first
+  // try is at once, so a script that scrolls the box right after wins.
+  function placeLater(fn){var since=placeInput,tries=[60,150,500,1200,2500];fn();tries.forEach(function(ms){window.setTimeout(function(){if(placeInput===since){fn();}},ms);});}
   // Within one restore a box is scrolled only while it is still at its top
   // (never touched) or where the restore put it: once anything else moves it
   // (a link to a section, scrollIntoView), the restore leaves it alone.
