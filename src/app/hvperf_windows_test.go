@@ -36,6 +36,9 @@ func TestHyperVUtilizationScriptReadsThisComputer(t *testing.T) {
 				if err != nil {
 					t.Fatalf("sample line does not parse: %v: %s", err, line)
 				}
+				if sample.ProgressOnly || sample.Partial {
+					continue
+				}
 				return sample, text
 			}
 		}
@@ -55,6 +58,16 @@ func TestHyperVUtilizationScriptReadsThisComputer(t *testing.T) {
 	}
 	if !host.HyperVMissing && host.VMError != "" {
 		t.Fatalf("VMs: %s", host.VMError)
+	}
+	// The first sample says what it is doing, shows the node as soon as it
+	// is read, and reads it in the runspace pool (no fallback).
+	for _, want := range []string{`"step":"connect"`, `"step":"cluster"`, `"step":"nodes"`, `"partial":true`} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("no %s line: %s", want, text)
+		}
+	}
+	if strings.Contains(text, "side by side did not work") {
+		t.Fatalf("the node was not read in the runspace pool: %s", text)
 	}
 	// An account for a host that does not exist: one fatal line, no secret.
 	sample, text = run("-ComputerName", "simm-no-such-host.invalid", "-CredentialFromInput")

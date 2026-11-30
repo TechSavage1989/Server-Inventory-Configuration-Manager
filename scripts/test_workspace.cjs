@@ -1218,6 +1218,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Leaving the tab stops asking.
   await f.page.locator('#vmObjTab-vms').click();await f.page.waitForTimeout(300);const n=f.hvperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.hvperf.calls.length,n,'nothing is polled while no live figures are shown');
  }finally{await f.close();}});
+ await check('Utilization: the first reading shows its steps and progress, the nodes read so far, and is asked for every second',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const inv=vmwareInventoryFixture();Object.assign(inv,{server:'hvcl01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter'});
+  inv.hosts=inv.hosts.slice(0,2);inv.hosts[0].name='HV-A.example.com';inv.hosts[1].name='HV-B.example.com';
+  inv.vms.forEach((x,i)=>{x.host=inv.hosts[i%2].name;x.source='hyperv';});
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{running:false,action:'',status:'connected',server:'hvcl01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hvcl01.example.com',serverType:'Hyper-V host'}),inventorySerial:3});
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hvcl01.example.com');
+  const hostA={name:'HV-A',state:'up',error:'',logicalProcessors:48,cpuPercent:52,memoryTotal:256*2**30,memoryFree:100*2**30,vmsRunning:0,vmsTotal:0};
+  const base={host:'hvcl01.example.com',interval:10,cluster:'HVCL01',totals:{},hosts:[],vms:[],volumes:[],times:[],history:{},warnings:[]};
+  f.hvperf.view=Object.assign({},base,{status:'starting',startedAt:new Date(Date.now()-4000).toISOString(),progress:{step:'nodes',done:1,total:2}});
+  await f.page.locator('#vmObjTab-utilization').click();
+  await f.page.locator('#hvuStatus [data-hvu-progress="nodes"]').waitFor();
+  assert(/Reading hosts: 1 of 2 done/.test(await f.page.locator('#hvuStatus').textContent()));
+  assert.equal(await f.page.locator('#hvuStatus [role="progressbar"]').getAttribute('aria-valuenow'),'58');
+  assert(await f.page.locator('#hvuData .hvu-wait').count()===1,'the tiles wait with Reading…');
+  const statusH=await f.page.locator('#hvuStatus').evaluate(e=>e.getBoundingClientRect().height);
+  const n0=f.hvperf.calls.filter(c=>c.method==='GET').length;await f.page.waitForTimeout(2600);
+  assert(f.hvperf.calls.filter(c=>c.method==='GET').length-n0>=2,'the first reading is asked for every second');
+  // The nodes read so far show at once, with the progress still in the status line.
+  f.hvperf.view=Object.assign({},base,{status:'live',partial:true,at:'2026-11-30T07:00:02Z',startedAt:new Date(Date.now()-5000).toISOString(),progress:{step:'nodes',done:1,total:2},hosts:[hostA],totals:{cpuPercent:52,memoryUsed:156*2**30,memoryTotal:256*2**30,processors:48,hostsUp:1,hosts:1}});
+  await f.page.waitForFunction(()=>!document.querySelector('#hvuData .hvu-wait')&&document.querySelector('#hvuHosts'),null,{timeout:4000});
+  assert(/First reading in progress/.test(await f.page.locator('#hvuStatus').textContent()));assert(await f.page.locator('#hvuStatus [data-hvu-progress]').count()===1);
+  // The whole reading ends the progress; the status line keeps its height.
+  f.hvperf.view=Object.assign({},base,{status:'live',warming:false,at:'2026-11-30T07:00:04Z',hosts:[hostA,Object.assign({},hostA,{name:'HV-B',cpuPercent:20})],totals:{cpuPercent:36,memoryUsed:300*2**30,memoryTotal:512*2**30,processors:96,hostsUp:2,hosts:2},times:[1],history:{'total:cpu':[36]}});
+  await f.page.waitForFunction(()=>!document.querySelector('#hvuStatus [data-hvu-progress]')&&/^Live/.test(document.querySelector('#hvuStatus').textContent),null,{timeout:4000});
+  assert.equal(await f.page.locator('#hvuStatus').evaluate(e=>e.getBoundingClientRect().height),statusH,'the status line does not change height');
+  const n1=f.hvperf.calls.filter(c=>c.method==='GET').length;await f.page.waitForTimeout(2600);
+  assert(f.hvperf.calls.filter(c=>c.method==='GET').length-n1<=1,'once live it goes back to every 5 seconds');
+ }finally{await f.close();}});
  await check('Hyper-V Summary: hardware, configuration, live usage bars, related objects and issues for the host, cluster and VMs, still between readings',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   const inv=vmwareInventoryFixture();Object.assign(inv,{server:'HV-A.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter',warnings:['This host is a member of failover cluster HVCL01. Only its own VMs were read; read each cluster node to see every VM.']});
@@ -2163,7 +2193,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await ticked('SLOT 1 Port 1'),'a new read keeps the port the operator ticked');assert.equal(await lm.locator('input').inputValue(),'10.0.30.40 / 255.255.255.0','and the address they typed, with its full subnet mask');
   await f.page.locator('#hbNextName').fill('HV3.example.com');await f.page.locator('#hbNextReady').waitFor();assert(!await f.page.locator('#hbNextReady').isDisabled());
   const reads=vmwareCalls(f,'hvbuild/read').length;await f.page.locator('#hbNextReady').click();
-  await f.page.waitForTimeout(400);
+  // Saving and then reading are two requests in a row: wait for the read, not a fixed time.
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/read').length<=reads;i++){await f.page.waitForTimeout(100);}
   const after=vmwareCalls(f,'hvbuild/save').at(-1).body.plan.nodes[1];assert.equal(after.name,'HV3.example.com');assert(!after.later,'the converted host is ready');assert(after.suggested.includes('!later'));
   assert.equal(vmwareCalls(f,'hvbuild/read').length,reads+1,'and it is read');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);

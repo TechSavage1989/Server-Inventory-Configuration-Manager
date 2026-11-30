@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vmware/govmomi/performance"
@@ -57,6 +58,33 @@ type vcPerfSampler struct {
 	sample   int
 	// counterErr is why the real-time counters cannot be read, if so.
 	counterErr string
+	// progress, when set, hears the step the first sample is on, and
+	// partial gets the first sample's quick statistics before its
+	// real-time counters are read, so the page shows figures early.
+	progress func(step string)
+	partial  func(hvPerfSample)
+}
+
+// The counter keys of each vCenter or ESXi host (by its instance UUID and
+// address) are read once per run of the application: the full counter
+// list is large, and a busy vCenter answers it slowly.
+var (
+	vcPerfCounterMu    sync.Mutex
+	vcPerfCounterCache = map[string]map[string]int32{}
+)
+
+func (s *vcPerfSampler) cacheKey() string {
+	key := s.client.ServiceContent.About.InstanceUuid
+	if u := s.client.URL(); u != nil {
+		key += "@" + strings.ToLower(u.Host)
+	}
+	return key
+}
+
+func (s *vcPerfSampler) step(name string) {
+	if s.progress != nil && s.sample == 0 {
+		s.progress(name)
+	}
 }
 
 func newVCPerfSampler(client *vim25.Client) *vcPerfSampler {
@@ -126,35 +154,46 @@ type vcPerfRates struct {
 	interval int32
 }
 
-// queryRates reads the latest real-time sample of counters for entities,
-// vcPerfQueryBatch at a time. An entity without real-time statistics is
-// left out; a failed call is returned as a warning and the rest are kept.
-func (s *vcPerfSampler) queryRates(ctx context.Context, entities []types.ManagedObjectReference, counters []string) (map[string]vcPerfRates, string) {
+// vcPerfQuery is a set of entities and the counters read for them.
+type vcPerfQuery struct {
+	entities []types.ManagedObjectReference
+	counters []string
+}
+
+// queryRates reads the latest real-time sample of each query's counters
+// for its entities, hosts and VMs together, vcPerfQueryBatch entities per
+// call, so a sample costs as few calls as possible. An entity without
+// real-time statistics is left out; a failed call is returned as a warning
+// and the rest are kept.
+func (s *vcPerfSampler) queryRates(ctx context.Context, queries ...vcPerfQuery) (map[string]vcPerfRates, string) {
 	out := map[string]vcPerfRates{}
-	if s.counterErr != "" || len(entities) == 0 {
+	if s.counterErr != "" {
 		return out, ""
 	}
-	ids := []types.PerfMetricId{}
 	names := map[int32]string{}
-	for _, name := range counters {
-		if key, ok := s.counters[name]; ok {
-			ids = append(ids, types.PerfMetricId{CounterId: key, Instance: ""})
-			names[key] = name
+	all := []types.PerfQuerySpec{}
+	for _, query := range queries {
+		ids := []types.PerfMetricId{}
+		for _, name := range query.counters {
+			if key, ok := s.counters[name]; ok {
+				ids = append(ids, types.PerfMetricId{CounterId: key, Instance: ""})
+				names[key] = name
+			}
 		}
-	}
-	if len(ids) == 0 {
-		return out, ""
+		if len(ids) == 0 {
+			continue
+		}
+		for _, entity := range query.entities {
+			all = append(all, types.PerfQuerySpec{Entity: entity, MetricId: ids, IntervalId: 20, MaxSample: 1})
+		}
 	}
 	warning := ""
-	for start := 0; start < len(entities); start += vcPerfQueryBatch {
+	for start := 0; start < len(all); start += vcPerfQueryBatch {
 		end := start + vcPerfQueryBatch
-		if end > len(entities) {
-			end = len(entities)
+		if end > len(all) {
+			end = len(all)
 		}
-		specs := []types.PerfQuerySpec{}
-		for _, entity := range entities[start:end] {
-			specs = append(specs, types.PerfQuerySpec{Entity: entity, MetricId: ids, IntervalId: 20, MaxSample: 1})
-		}
+		specs := all[start:end]
 		series, err := s.perf.Query(ctx, specs)
 		if err != nil {
 			warning = "Network, disk and CPU ready figures could not be read: " + err.Error()
@@ -187,11 +226,21 @@ func (s *vcPerfSampler) queryRates(ctx context.Context, entities []types.Managed
 	return out, warning
 }
 
-// loadCounters reads the counter keys once per session.
+// loadCounters reads the counter keys once per server and run of the
+// application (vcPerfCounterCache).
 func (s *vcPerfSampler) loadCounters(ctx context.Context) {
 	if s.counters != nil {
 		return
 	}
+	key := s.cacheKey()
+	vcPerfCounterMu.Lock()
+	cached, ok := vcPerfCounterCache[key]
+	vcPerfCounterMu.Unlock()
+	if ok {
+		s.counters = cached
+		return
+	}
+	s.step("counters")
 	info, err := s.perf.CounterInfoByName(ctx)
 	s.counters = map[string]int32{}
 	if err != nil {
@@ -203,13 +252,18 @@ func (s *vcPerfSampler) loadCounters(ctx context.Context) {
 			s.counters[name] = counter.Key
 		}
 	}
+	vcPerfCounterMu.Lock()
+	vcPerfCounterCache[key] = s.counters
+	vcPerfCounterMu.Unlock()
 }
 
 // Sample reads one sample of every datacenter.
 func (s *vcPerfSampler) Sample(ctx context.Context) (hvPerfSample, error) {
 	s.loadCounters(ctx)
+	first := s.sample == 0
+	s.step("inventory")
 	sample := hvPerfSample{At: time.Now().UTC(), Entry: "vSphere", Sample: s.sample, Volumes: true, Hosts: []hvPerfHost{}, Warnings: []string{}, Datastores: []hvPerfVolume{}}
-	s.sample++
+	defer func() { s.sample++ }()
 	if s.counterErr != "" {
 		sample.Warnings = append(sample.Warnings, s.counterErr)
 	}
@@ -233,12 +287,20 @@ func (s *vcPerfSampler) Sample(ctx context.Context) (hvPerfSample, error) {
 			return sample, err
 		}
 	}
-	hostRates, warning := s.queryRates(ctx, hostRefs, vcPerfHostCounters)
+	if first && s.partial != nil {
+		// The quick statistics are already here; show them while the
+		// real-time counters are read.
+		early := sample
+		early.Partial = true
+		s.partial(early)
+	}
+	s.step("rates")
+	all, warning := s.queryRates(ctx, vcPerfQuery{entities: hostRefs, counters: vcPerfHostCounters}, vcPerfQuery{entities: vmRefs, counters: vcPerfVMCounters})
 	if warning != "" {
 		sample.Warnings = append(sample.Warnings, warning)
 	}
 	for ref, index := range hostIndex {
-		rates, ok := hostRates[ref]
+		rates, ok := all[ref]
 		if !ok {
 			continue
 		}
@@ -249,12 +311,8 @@ func (s *vcPerfSampler) Sample(ctx context.Context) (hvPerfSample, error) {
 		host.DiskReadBps = float64(rates.values["disk.read.average"]) * 1024
 		host.DiskWriteBps = float64(rates.values["disk.write.average"]) * 1024
 	}
-	vmRates, warning := s.queryRates(ctx, vmRefs, vcPerfVMCounters)
-	if warning != "" && (len(sample.Warnings) == 0 || sample.Warnings[len(sample.Warnings)-1] != warning) {
-		sample.Warnings = append(sample.Warnings, warning)
-	}
 	for ref, at := range vmIndex {
-		rates, ok := vmRates[ref]
+		rates, ok := all[ref]
 		if !ok {
 			continue
 		}
@@ -404,6 +462,14 @@ func vcPerfRun(ctx context.Context, options vmConnectOptions, interval, maxRun t
 	if options.Password == "" {
 		return fmt.Errorf("Sign in to %s in Discovery to read live utilization.", options.Server)
 	}
+	emitLine := func(sample hvPerfSample) {
+		line, _ := json.Marshal(sample)
+		emit(hvPerfLinePrefix + string(line))
+	}
+	progress := func(step string) {
+		emitLine(hvPerfSample{ProgressOnly: true, Progress: &hvPerfProgress{Step: step}})
+	}
+	progress("signin")
 	connect, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	vsphere, err := openVSphereSession(connect, options, func(string) {})
 	cancel()
@@ -417,6 +483,7 @@ func vcPerfRun(ctx context.Context, options vmConnectOptions, interval, maxRun t
 	}
 	defer vsphere.logout()
 	sampler := newVCPerfSampler(vsphere.client)
+	sampler.progress, sampler.partial = progress, emitLine
 	deadline := time.Now().Add(maxRun)
 	failures := 0
 	for {
@@ -433,8 +500,7 @@ func vcPerfRun(ctx context.Context, options vmConnectOptions, interval, maxRun t
 			}
 		} else {
 			failures = 0
-			line, _ := json.Marshal(sample)
-			emit(hvPerfLinePrefix + string(line))
+			emitLine(sample)
 		}
 		if time.Now().After(deadline) {
 			return nil
