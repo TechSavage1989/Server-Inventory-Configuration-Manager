@@ -428,18 +428,22 @@ func replLVMRemoveVolumes(text string, cows []string) (string, error) {
 		}
 		pos = next
 	}
-	if found == 0 {
-		return text, nil
+	if found > 0 {
+		var b strings.Builder
+		last := 0
+		for _, c := range cuts {
+			b.WriteString(text[last:c.from])
+			last = c.to
+		}
+		b.WriteString(text[last:])
+		text = b.String()
 	}
-	var b strings.Builder
-	last := 0
-	for _, c := range cuts {
-		b.WriteString(text[last:c.from])
-		last = c.to
-	}
-	b.WriteString(text[last:])
-	return b.String(), nil
+	// LVM records the command that wrote the metadata ("lvrename vg0
+	// simmsnap_... simmbase_..."), which would name our snapshots.
+	return replLVMDescriptionPattern.ReplaceAllString(text, `description = ""`), nil
 }
+
+var replLVMDescriptionPattern = regexp.MustCompile(`(?m)^description = "[^"\n]*simm(?:base|snap)_[^"\n]*"`)
 
 // replLVMSection finds the inside of "name {" ... "}" at the first level of
 // any block after from: it returns the index after "{" and of the "}".

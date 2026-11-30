@@ -209,10 +209,13 @@ func TestReplLVMMetadataLeavesOutTheBaseSnapshot(t *testing.T) {
 		if strings.Contains(got, "snapshot0") || strings.Contains(got, "cow_store") || strings.Contains(got, "Mn78Op") {
 			t.Fatalf("the snapshot is still in the metadata:\n%s", got)
 		}
-		for _, keep := range []string{"\t\tdata {", "\"pv0\", 0", "tags = [\"note {not a block}\"]", "seqno = 7", "description = \"Write from lvcreate -s -n simmbase_0123456789abcdef_3 vg0/data.\""} {
+		for _, keep := range []string{"\t\tdata {", "\"pv0\", 0", "tags = [\"note {not a block}\"]", "seqno = 7"} {
 			if !strings.Contains(got, keep) {
 				t.Fatalf("lost %q:\n%s", keep, got)
 			}
+		}
+		if strings.Contains(got, "simmbase") || !strings.Contains(got, "description = \"\"") {
+			t.Fatalf("the description still names the snapshot:\n%s", got)
 		}
 		if bytes.Contains(mda[replLVMMDAHeader:], []byte("seqno = 6")) {
 			t.Fatal("an older metadata version is left in the ring")
