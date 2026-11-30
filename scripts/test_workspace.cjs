@@ -1391,9 +1391,17 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .hvs-row').length===5&&!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
   assert(f.vcperf.calls.some(c=>c.method==='GET'&&c.server==='vc01.example.com'),'the live read is the Discovery sign-in\'s');
   let r=await rows();assert.equal(r[0],'20% of 192 threads',r.join(' | '));assert(/^3(\.0)? TB of 4(\.0)? TB/.test(r[3]),r[3]);
+  // The same cards as a host's Summary, the hosts added up (rule 103).
+  const cards=()=>f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents();
+  assert.deepEqual(await cards(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues']);
+  const hw=await f.page.locator('#vmDrawerBody .vm-card').first().textContent();assert(/3 of 3 hosts connected/.test(hw)&&/3 x Example R760/.test(hw)&&/1\.5 TB/.test(hw),hw);
+  const conf=await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent();assert(/3 x 8\.0\.2 build 22380479/.test(conf)&&/vSphere 8 Enterprise Plus/.test(conf),conf);
+  assert.equal(await f.page.locator('#vmHostsWatch').count(),1);
   await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'Prod-Cluster'}).first().click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='Prod-Cluster'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
   await f.page.waitForFunction(()=>!/Reading/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
+  assert.deepEqual(await cards(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues'],'a cluster too');
+  assert(/HA|High availability/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent()));
   await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx01.example.com'}).first().click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx01.example.com'&&document.querySelectorAll('#vmDrawerBody .hvs-row').length===5);
   await f.page.waitForFunction(()=>/^40%/.test(document.querySelector('#vmDrawerBody .hvs-row .vm-usage-label span:last-child').textContent));
@@ -1406,6 +1414,23 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmInvTree .vm-inv-label',{hasText:'esx02.example.com'}).first().click();
   await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx02.example.com');
   await f.page.waitForTimeout(400);assert.equal(await f.page.locator('#vmDrawerBody .hvs-row').count(),0);
+ }finally{await f.close();}});
+ await check('ESXi: a read of one host opens at that host\'s Summary, like a Hyper-V host',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);
+  // A vCenter without its sign-in keeps the read's figures in the same cards.
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmDrawerBody .vm-card').length>=5);
+  assert.deepEqual(await f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents(),['Hardware','Configuration','Capacity and usage','Related objects','Resources given to VMs','Alarms and issues']);
+  assert(/Figures from the read/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(2).textContent()));
+  const inv=vmwareInventoryFixture();Object.assign(inv,{server:'esx01.example.com',serverType:'ESXi host',product:'VMware ESXi 8.0.2',clusters:[],hosts:[inv.hosts[0]]});inv.hosts[0].cluster='';inv.hosts[0].details.alarms=['Host memory usage'];
+  inv.vms.forEach(v=>{v.host='esx01.example.com';v.cluster='';});
+  f.vm.inventory=inv;Object.assign(f.state.vmware,{server:'esx01.example.com',summary:Object.assign(vmwareSummaryFixture(),{server:'esx01.example.com',serverType:'ESXi host'}),inventorySerial:5});
+  await f.page.waitForFunction(()=>/esx01\.example\.com/.test(document.querySelector('#vmInvTree .vm-inv-row .vm-inv-label').textContent));
+  await f.page.locator('#vmInvTree .vm-inv-row').first().locator('.vm-inv-label').click();
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerBody .vm-card'));
+  assert.deepEqual(await f.page.locator('#vmDrawerBody .vm-card h4 > span:first-child').allTextContents(),['Hardware','Configuration','Capacity and usage','Related objects','Alarms and issues']);
+  assert(/Read at/.test(await f.page.locator('#vmDrawerBody .vm-card').nth(1).textContent()),'the root says when it was read');
+  assert.deepEqual(await f.page.locator('#vmHostsWatch li').allTextContents(),['Host memory usage'],'the host\'s alarms are its issues');
  }finally{await f.close();}});
  await check('VMware utilization: live tiles for vCenter, clusters, hosts, VMs and datastores, every item clickable, read with the Discovery sign-in',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
