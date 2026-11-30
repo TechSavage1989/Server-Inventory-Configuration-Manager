@@ -1150,6 +1150,11 @@ window.TOUR_STEPS = [
       "\"Seeded and kept in sync. Test it, then cut over\", with the status track and how the last copy was read."
      ],
      [
+      ".as-table [data-tsort-button]@@State",
+      "Sort by any column",
+      "Click a header to sort, again to reverse, a third time for the usual order. States sort in the order a migration goes through them, problems first; dates, sizes and addresses by value. The sort is kept after a restart."
+     ],
+     [
       "#asRows button@@Open plan",
       "Open and console",
       "Open takes you to the tool that owns the row; the console buttons open the source or the new VM."
@@ -1159,7 +1164,8 @@ window.TOUR_STEPS = [
   ],
   "say": [
    "Tick DC01 and FS01 and press Sync now: each runs through its own plan.",
-   "Point out a bulk action skips rows it does not apply to and says why, and never stops at one failure."
+   "Point out a bulk action skips rows it does not apply to and says why, and never stops at one failure.",
+   "Click the State header to bring problems to the top; every table in the app sorts the same way."
   ],
   "guard": [
    "Cutover, test and end test confirm the number of servers.",
