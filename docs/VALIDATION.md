@@ -1,6 +1,13 @@
 ## 3.4.6 release preparation — 2026-11-30
 
 Patch release (the coordinator assigned it on 2026-11-30 and the owner's standing approval covers publishing). 3.4.6 carries sortable tables (#407, AGENTS.md rule 105): every table whose header row is plain text sorts by any column (ascending, descending, original order) with natural orders for dates, ages, sizes, durations, percentages, IPv4 addresses and lifecycle states, keyboard-accessible header buttons and a fixed-width CSS indicator so nothing moves; sorts are re-applied by a MutationObserver after every redraw and saved per table in `Settings\ui-place.json` (`place.sort`). Roll back's cards gained a Sort by select. Validation: `scripts/test_workspace.cjs` check "Every table sorts by its columns" plus the full three-shard workspace suite passed locally in Chromium; CI on #407 passed. The published-upgrade job upgrades from v3.4.5. Not field-validated: sorting very large live lists on a real installation.
+## 3.4.5 published — 2026-11-30
+
+- [Release v3.4.5](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.5), published 12:21 UTC (7:21 AM ET) from `main` at `4d21368957398359f7b7cf6922cadc496dc10c20` (version PR #408). Batch #406 (#397 remembered places, #405 prep) reached `main` as merge commit `b1313cf`, and `release/next` was fast-forwarded to it.
+- Executable SHA-256 `afa6cc8033f407795bd57b627bb5ffb1a7a5b5c312350df72768fa8f1d441c11`, signed with Azure Artifact Signing.
+- [Publish run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46416289997) passed every job: build and signing, native tests, the four Go shards, the browser workspace and report checks, publication, and the published-upgrade job from v3.4.4.
+- Limitations: remembered places are not yet field-validated across an update of a real installation with many open Discovery connections.
+
 
 ## 3.4.5 release preparation — 2026-11-30
 
