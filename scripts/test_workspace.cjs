@@ -594,13 +594,58 @@ function apartControls(page){return page.evaluate(()=>{
  }
  return [...new Set(bad)];
 });}
+// crampedControls finds controls with too little room (2026-11-30, owner:
+// the Connect and sync button sat against the Connect as choice above it,
+// and the panel's title ran into its text): controls stacked with less
+// than 6 px between them (4 px inside one table cell), a control less than 4 px from the inside edge of
+// the bordered box that holds it, and a title or bold lead-in that runs
+// into the text after it on the same line with no space.
+function crampedControls(page){return page.evaluate(()=>{
+ const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
+ const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}for(let p=e;p&&p!==root;p=p.parentElement){const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.opacity==='0'){return false;}}return true;};
+ const clip=e=>{const r=e.getBoundingClientRect();let L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T,full:r};};
+ const skip='.toggle,.path-pick,.path-row,.tool-nav,.nw-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
+ const ctl='button,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])';
+ const option=e=>e.matches('label')&&!!e.querySelector('input[type=checkbox],input[type=radio]');
+ // A control, or the label of a tick box or radio (the whole label is the control).
+ const items=[...root.querySelectorAll(ctl+',label')].filter(e=>(e.matches(ctl)?!e.closest('label')||!option(e.closest('label')):option(e)&&!e.querySelector(ctl))&&vis(e)&&!e.closest(skip)&&!e.matches('[data-tsort-button],.link-button')).map(e=>({e,r:clip(e)})).filter(b=>b.r.width>4&&b.r.height>4);
+ // 1. Stacked with less than 6 px between them (a list of tick boxes or radios may sit closer).
+ for(const a of items){for(const b of items){if(a===b||a.e.contains(b.e)||b.e.contains(a.e)){continue;}
+  const ox=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left);if(ox<4){continue;}
+  const gap=b.r.top-a.r.bottom,cell=a.e.closest('td,th');if(gap<-1||gap>=(cell&&cell===b.e.closest('td,th')?4:6)){continue;}
+  if(option(a.e)&&option(b.e)){continue;}
+  if(a.e.closest('td,th')&&a.e.closest('td,th')!==b.e.closest('td,th')){continue;}
+  bad.push(name(b.e)+' is '+Math.max(0,Math.round(gap))+' px below '+name(a.e));
+ }}
+ // 2. Less than 4 px from the inside edge of the bordered box that holds it.
+ const boxed=e=>{const cs=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none')&&cs.borderTopColor!==cs.backgroundColor;};
+ for(const it of items){if(it.e.matches(ctl)&&it.e.closest('label')||it.e.closest('table')){continue;}
+  let box=it.e.parentElement;while(box&&box!==root&&!boxed(box)){box=box.parentElement;}if(!box||box===root||box.matches('td,th,table,fieldset.seg')||box.closest(skip)){continue;}
+  const cs=getComputedStyle(box),q=box.getBoundingClientRect(),r=it.r.full;
+  const inner={left:q.left+parseFloat(cs.borderLeftWidth),right:q.right-parseFloat(cs.borderRightWidth),top:q.top+parseFloat(cs.borderTopWidth),bottom:q.bottom-parseFloat(cs.borderBottomWidth)};
+  const d={left:r.left-inner.left,right:inner.right-r.right,top:r.top-inner.top,bottom:inner.bottom-r.bottom};
+  // Only sides the box draws itself (a box scrolled past or wider than its content does not count).
+  if(box.scrollHeight>box.clientHeight+2){d.top=d.bottom=99;}if(box.scrollWidth>box.clientWidth+2){d.left=d.right=99;}
+  const near=Object.keys(d).filter(k=>d[k]>-1&&d[k]<4);
+  if(near.length){bad.push(name(it.e)+' is '+near.map(k=>Math.max(0,Math.round(d[k]))+' px from the '+k).join(', ')+' edge of '+name(box).replace(/ ".*$/,''));}
+ }
+ // 3. A title or bold lead-in that runs into the text after it.
+ for(const t of root.querySelectorAll('strong,b,h3,h4,h5,[class*="title"]')){
+  if(!vis(t)||t.closest(skip+',button,label,summary,a,th')){continue;}const n=t.nextSibling;if(!n||n.nodeType!==1){continue;}
+  if(!vis(n)||getComputedStyle(n).display.indexOf('inline')<0&&getComputedStyle(t).display.indexOf('inline')<0){continue;}
+  if(/^\s/.test(n.textContent)||/\s$/.test(t.textContent)){continue;}const a=t.getClientRects(),b=n.getClientRects();if(!a.length||!b.length){continue;}const A=a[a.length-1],B=b[0];
+  if(Math.abs((A.top+A.bottom)/2-(B.top+B.bottom)/2)<A.height/2&&B.left-A.right<2&&B.left>=A.right-1){bad.push(name(t)+' runs into '+name(n));}
+ }
+ return [...new Set(bad)];
+});}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
 // 1366x768, 1920x1080, and the wide 2300 and 2560 px windows where a row of
 // seven host settings fits on one line) and fails on anything apart, touching
 // or out of line; SIMM_SWEEP only lists it. Field rows line up a frame or two
 // after a resize (alignFieldRow runs from a ResizeObserver), so it looks again
 // for up to 1.5 seconds before failing.
-async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);let apart=await apartControls(f.page);for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await apartControls(f.page);}
+async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const both=async()=>[...await apartControls(f.page),...await crampedControls(f.page)];let apart=await both();for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await both();}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
@@ -807,12 +852,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
   // and the steps of a way that continues in its own tool.
-  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
+  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED nw',label,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close on New migration '+label+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-sql01"]').check();await screens('What');
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await screens('Where');
@@ -4179,6 +4224,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.rows=[{key:'plan:p1|vm-app01',kind:'plan',method:'Migration plan',name:'APP01',detail:'Plan Remote wave',plan:'p1',vm:'vm-app01',state:'failed',stateText:'Failed',reason:'The last round failed: something odd happened.',percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave']}];
   f.state.vmware.hvRemote={connected:false,serial:4,waiting:[{host,text:blocked}]};
   await goTool(f,'servers');await f.page.waitForSelector('#asHvConnect:not(.hidden)');
+  // Room around the box's controls (2026-11-30, owner: Connect and sync sat against the choice above it and the title ran into its text).
+  await layoutAt(f,'All jobs and servers waiting for a Hyper-V host');
+  assert(await f.page.locator('#asHvConnect').evaluate(b=>{const t=b.querySelector('strong').getBoundingClientRect(),n=b.querySelector('[data-hv-wait-text]').getBoundingClientRect(),go=b.querySelector('button.primary-button').getBoundingClientRect(),ch=b.querySelector('.sign-in-choice').getBoundingClientRect();return n.top>=t.bottom-1&&go.top-ch.bottom>=8;}),'the title sits above its text and Connect and sync has room below the Connect as choice');
   await f.page.locator('[data-as-retry="plan:p1|vm-app01"]').click();await f.page.waitForTimeout(300);
   assert.deepEqual(f.serverCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>c.body.keys),[['plan:p1|vm-app01']]);
  }finally{await f.close();}});
