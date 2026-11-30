@@ -5002,7 +5002,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var status=byId('alStatus');if(!al.busy){status.className='al-why'+(v.warning||v.loadError?' error':'');status.textContent=al.dirty?'Changes are not saved yet.':(v.loadError||v.warning||(v.settings.enabled?'On. '+(v.queued?v.queued+' waiting to be sent.':''):'Off. Nothing is sent.'));}
     var problems=0;
     for(var i=0;i<saved.length;i++){var c=saved[i];var line=document.querySelector('[data-al-ch-status="'+c.id+'"]');if(c.enabled&&c.problem){problems++;}
-      if(line&&!al.testing[c.id]){var msg=al.chMsg[c.id];line.className='al-why'+(msg?(msg.error?' error':' good'):(c.problem?' error':''));line.textContent=msg?msg.text:(c.problem||(c.quietNow?'In quiet hours'+(c.held?': '+c.held+' held.':'.'):(c.held?c.held+' held.':'')));}
+      if(line&&al.testing[c.id]){line.className='al-why';line.textContent='Sending a test…';}else if(line){var msg=al.chMsg[c.id];line.className='al-why'+(msg?(msg.error?' error':' good'):(c.problem?' error':''));line.textContent=msg?msg.text:(c.problem||(c.quietNow?'In quiet hours'+(c.held?': '+c.held+' held.':'.'):(c.held?c.held+' held.':'')));}
       var os=document.querySelector('[data-al-oauth-status="'+c.id+'"]');if(os){var o=v.oauth&&v.oauth.channel===c.id?v.oauth:null;os.className='al-why'+(o&&o.state==='failed'?' error':(c.has&&c.has.refreshToken?' good':''));
         os.textContent=o&&o.state==='waiting'?'Waiting for the sign-in in your browser. '+(o.message||''):(o&&o.state==='failed'?o.message:(c.has&&c.has.refreshToken?'Signed in as '+(c.oauthUser||'the mailbox')+(c.oauthAt?' on '+new Date(c.oauthAt).toLocaleString():'')+'.':'Not signed in.'));
         var ob=document.querySelector('[data-al-oauth="'+c.id+'"]');if(ob){ob.textContent=o&&o.state==='waiting'?'Stop the sign-in':(c.auth==='microsoft'?'Sign in with Microsoft':'Sign in with Google');ob.setAttribute('data-al-waiting',o&&o.state==='waiting'?'1':'');}
@@ -5017,8 +5017,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     for(var i=0;i<d.channels.length;i++){var c=d.channels[i];var x={};for(var k in c){if(c.hasOwnProperty(k)&&k!=='secrets'&&k!=='clear'){x[k]=c[k];}}x.secrets={};for(var n in c.secrets){if(c.secrets.hasOwnProperty(n)&&c.secrets[n]){x.secrets[n]=c.secrets[n];}}x.clear=c.clear;out.channels.push(x);}return out;}
   function alSave(then){
     if(al.busy){return;}al.busy=true;var status=byId('alStatus');status.className='al-why';status.textContent='Saving…';byId('alSave').disabled=true;
-    request('POST','/api/alerts/save',alBody(),function(err,data){al.busy=false;byId('alSave').disabled=false;if(err){status.className='al-why error';status.textContent=err;return;}
-      al.state.alerts=data.alerts;alTakeDraft(data.alerts.settings);alRender();if(then){then();}});
+    var sent=JSON.stringify(alBody());
+    request('POST','/api/alerts/save',JSON.parse(sent),function(err,data){al.busy=false;byId('alSave').disabled=false;if(err){status.className='al-why error';status.textContent=err;if(then){al.testing={};alRenderLive();}return;}
+      al.state.alerts=data.alerts;
+      // A change made while the save was on its way stays in the form, still unsaved.
+      if(JSON.stringify(alBody())!==sent){alRenderLive();}else{alTakeDraft(data.alerts.settings);alRender();}if(then){then();}});
   }
   byId('alSave').addEventListener('click',function(){alSave();});
   byId('alEnabled').addEventListener('change',function(){al.draft.enabled=this.checked;alSetDirty();});
@@ -5039,7 +5042,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     if(rmr){d.rules=d.rules.filter(function(r){return r.id!==rmr;});al.dirty=true;alRender();return;}
     if(t.id==='alAddRule'){d.rules.push({id:alNewId(),name:'Rule '+(d.rules.length+1),enabled:true,events:alDefaultEvents.slice(),channels:d.channels.length===1?[d.channels[0].id]:[],plans:[],match:''});al.dirty=true;alRender();return;}
     var test=t.getAttribute('data-al-test');
-    if(test){var go=function(){var line=document.querySelector('[data-al-ch-status="'+test+'"]');al.testing[test]=true;delete al.chMsg[test];if(line){line.className='al-why';line.textContent='Sending a test…';}
+    if(test){if(al.busy){return;}al.testing[test]=true;delete al.chMsg[test];var tl=document.querySelector('[data-al-ch-status="'+test+'"]');if(tl){tl.className='al-why';tl.textContent='Sending a test…';}
+      var go=function(){var line=document.querySelector('[data-al-ch-status="'+test+'"]');al.testing[test]=true;delete al.chMsg[test];if(line){line.className='al-why';line.textContent='Sending a test…';}
         request('POST','/api/alerts/test',{channel:test},function(err,data){delete al.testing[test];al.chMsg[test]=err?{error:true,text:err}:{text:'Test sent. Check that it arrived.'};if(data&&data.alerts){al.state.alerts=data.alerts;alRenderLive();}else{alRenderLive();alLoad();}});};
       if(al.dirty){alSave(go);}else{go();}return;}
     var oc=t.getAttribute('data-al-oauth');
