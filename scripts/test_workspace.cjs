@@ -2748,6 +2748,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await f.page.locator('#nwNext').click();
   const methods=()=>f.page.locator('[data-nw-method]').evaluateAll(n=>n.map(x=>x.getAttribute('data-nw-method')));
   assert.deepEqual(await methods(),['plans','movevms','replicate']);assert.equal(await f.page.locator('#gdSteps').count(),0,'a way that runs here from start to finish needs no step list');
+  {const other=f.page.locator('#nwOtherWays');assert.equal(await other.evaluate(d=>d.open),false,'other ways are folded by default');
+   assert.equal(await other.locator('summary').textContent(),'Other ways (3)');
+   assert.deepEqual(await other.locator('[data-nw-other]').evaluateAll(n=>n.map(x=>x.getAttribute('data-nw-other'))),['onevmhv','sendbyhand','convert']);
+   await other.locator('summary').click();assert((await other.locator('[data-nw-other="onevmhv"]').textContent()).includes('the target here is this Hyper-V host'));
+   assert((await other.locator('[data-nw-other="convert"]').textContent()).includes('choose Disk image files as what to move'));
+   await other.locator('summary').click();}
   await f.page.locator('[data-nw-method="movevms"]').click();await f.page.waitForSelector('#gdSteps li.gd-step');
   assert.equal(await f.page.locator('#gdPlanTitle').textContent(),'Moving a VMware VM to Hyper-V: the steps, in order');assert.equal(await f.page.locator('#nwNext').textContent(),'Continue in Move VMs');
   const titles=await f.page.locator('#gdSteps .gd-head strong').allTextContents();
@@ -3755,6 +3761,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-wave="vm-sql01"]').selectOption(String(Math.max(...waves.map(Number))+1));await f.page.screenshot({path:out+'/new-migration-when-1440x1000.png'});
   await f.page.locator('#nwNext').click();
   assert((await f.page.locator('.nw-checks').textContent()).includes('VMware snapshots'),'snapshots are caught before Start');assert(await f.page.locator('#nwNext').isDisabled());
+  {const kinds=await f.page.locator('#nwChecks > li').evaluateAll(n=>n.map(x=>x.classList.contains('block')?0:x.classList.contains('warn')?1:2));assert.deepEqual(kinds,kinds.slice().sort(),'blockers first, then notes, then passes');
+   assert(/^\d+ checks? to fix, \d+ notes?, \d+ passed$/.test(await f.page.locator('#nwChecksHead .nw-checks-count').textContent()));
+   assert.equal(await f.page.locator('#nwFixAll').textContent(),'Fix all (1)');assert((await f.page.locator('#nwChecksHead .nw-fixall-why').textContent()).includes('remove VMware snapshots (the VMs keep running)'));
+   const y=await f.page.locator('#nwChecks').evaluate(e=>e.getBoundingClientRect().top);
+   await f.page.locator('#nwRecheck').click();await f.page.waitForFunction(()=>/checked again at/.test(document.querySelector('#nwChecksHead').textContent));
+   assert(Math.abs(y-await f.page.locator('#nwChecks').evaluate(e=>e.getBoundingClientRect().top))<1,'Recheck moves nothing');
+   await f.page.locator('#nwFixAll').click();assert((await f.page.locator('#migrateConfirmTickLabel').textContent()).includes('every snapshot of 1 VM'),'Fix all removes snapshots through the usual confirmation');await f.page.locator('#migrateDialogCancel').click();}
   await f.page.locator('#nwSnapshots').click();assert(await f.page.locator('#migrateDialog').isVisible());assert(!await f.page.locator('#migrateConfirmInput').isVisible());assert((await f.page.locator('#migrateConfirmTickLabel').textContent()).includes('every snapshot of 1 VM'));assert(await f.page.locator('#migrateConfirmButton').isDisabled());await f.page.locator('#migrateDialogCancel').click();
   f.vm.inventory.vms[1].snapshots=[];f.state.vmware.inventorySerial=2;
   await f.page.waitForFunction(()=>!document.querySelector('#nwSnapshots'),null,{timeout:15000});
@@ -3784,6 +3797,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='cutover').length<2;i++){await new Promise(r=>setTimeout(r,50));}const now=f.planCalls.filter(c=>c.body.action==='cutover').pop();assert.equal(now.body.at,'now');assert.equal(now.body.confirm,name);
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
+  await f.page.setViewportSize({width:1440,height:1000});
+  {const before={sync:await f.page.evaluate(()=>1)};await f.page.locator('#nwAnother').click();
+   await f.page.waitForSelector('[data-nw-source="vms"][aria-pressed="true"], [data-nw-source="vms"].selected, #nwVmList',{timeout:5000});
+   assert.equal(await f.page.locator('#nwVmList [data-nw-pick]:checked').count(),0,'another migration starts with nothing ticked');
+   await f.page.locator('[data-nw-pick="vm-web02"]').check();await f.page.locator('#nwNext').click();
+   assert.equal(await f.page.locator('[data-nw-target="here"]').getAttribute('aria-pressed'),'true','the target is kept');
+   assert.equal(await f.page.locator('[data-nw-switch="VM-Servers"]').count(),0);await f.page.locator('[data-nw-switch="VM-DMZ"]').selectOption('Isolated');assert.equal(await f.page.locator('#nwWhy').textContent(),'');
+   await f.page.locator('#nwNext').click();assert.equal(await f.page.locator('[data-nw-method="plans"]').getAttribute('aria-pressed'),'true','the way is kept');
+   await f.page.locator('#nwAdvanced summary').click();assert.equal(await f.page.locator('#nwSync').inputValue(),'30','the options are kept');}
  }finally{await f.close();}});
  await check('New migration: a VM with encrypted disks is flagged in What, blocks Start in Review and is decrypted there with a tick box and live progress',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
