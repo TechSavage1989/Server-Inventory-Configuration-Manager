@@ -269,6 +269,9 @@ type hvBuildSizing struct {
 type hvBuildPlan struct {
 	Schema int    `json:"schema"`
 	Name   string `json:"name"`
+	// Windows-only builds do not import ESXi layouts from Discovery or its history.
+	// Older saved plans retain their existing matching behavior.
+	NoVMware bool `json:"noVmware,omitempty"`
 	// Source and SourceCluster name the VMware inventory it came from.
 	Source        string           `json:"source"`
 	SourceCluster string           `json:"sourceCluster"`
@@ -373,6 +376,21 @@ func hvBuildSourceHosts(inventory *vmInventory, cluster string) []vmHost {
 	}
 	sort.Slice(hosts, func(i, j int) bool { return strings.ToLower(hosts[i].Name) < strings.ToLower(hosts[j].Name) })
 	return hosts
+}
+
+// hvBuildSingleHostInventory scopes a standalone import before drafting its
+// switches, storage, nodes and saved layouts. Discovery retains the full read.
+func hvBuildSingleHostInventory(inventory *vmInventory, name string) (*vmInventory, error) {
+	if inventory != nil {
+		for _, host := range inventory.Hosts {
+			if strings.EqualFold(host.Name, strings.TrimSpace(name)) {
+				single := *inventory
+				single.Hosts = []vmHost{host}
+				return &single, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("the selected ESXi host %q is no longer in the open VMware inventory", name)
 }
 
 // hvBuildSuggest drafts a plan from the inventory for one VMware cluster.

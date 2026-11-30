@@ -70,6 +70,33 @@ func hvLayoutHostFC(name, mgmt string, number int) vmHost {
 	return host
 }
 
+func TestHVBuildWindowsOnlyPlanAndExplicitHostImport(t *testing.T) {
+	host := hvLayoutHost42("ESX01", "192.0.2.10", 1)
+	inventory := &vmInventory{Server: "vc.example.com", Hosts: []vmHost{host, hvLayoutHost2("ESX02", "192.0.2.11", 2)}}
+	selected, err := hvBuildSingleHostInventory(inventory, "esx01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := hvBuildSuggest(selected, "")
+	if err != nil || len(draft.Nodes) != 1 || len(draft.Layouts) != 1 || draft.Cluster.Enabled || len(inventory.Hosts) != 2 {
+		t.Fatalf("standalone import = %+v, err = %v", draft, err)
+	}
+	if _, err := hvBuildSingleHostInventory(inventory, "missing"); err == nil {
+		t.Fatal("an unavailable host must not draft the entire inventory")
+	}
+	manual := hvBuildPlan{NoVMware: true, Nodes: []hvBuildNode{{Name: "192.0.2.10"}}, Layouts: draft.Layouts}
+	reads := map[string]hvBuildReadIdentity{"192.0.2.10": {Computer: "HV01", MACs: []string{hvLayoutMAC(1, 0)}}}
+	notes, ambiguous := hvBuildAttachReads(&manual, reads)
+	if manual.Nodes[0].Computer != "HV01" || manual.Nodes[0].ESXi != "" || len(notes)+len(ambiguous) != 0 {
+		t.Fatalf("Windows-only read = %+v, %v, %v", manual.Nodes[0], notes, ambiguous)
+	}
+	raw, err := json.Marshal(manual)
+	var reopened hvBuildPlan
+	if err != nil || json.Unmarshal(raw, &reopened) != nil || !reopened.NoVMware {
+		t.Fatal("a reopened Windows-only plan must keep its source choice")
+	}
+}
+
 func TestHVBuildSavesEachESXiHostLayout(t *testing.T) {
 	at := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	layout, ok := hvBuildLayoutFromHost(hvLayoutHost42("VMHOST002.example.com", "192.0.2.33", 2), "vcenter.example.com", at)

@@ -1,3 +1,9 @@
+## Guided Hyper-V builds for 3.4.7
+
+Build Hyper-V hosts starts with one Windows server, a new two-node cluster, a cluster join, or a cluster around an existing Hyper-V host. Guided setup shows one page at a time and a review of the actual node ports, VM storage and cluster choices. Show all steps opens the same editor. A new Windows-only plan keeps its source choice on save, read and reopen. An optional VMware import can use one selected ESXi host or a selected cluster, with a separate choice for rolling hardware reuse. Existing saved plans and the rolling conversion entry point remain supported. The README, tour and interactive demo use the new start screen.
+
+Regression coverage includes Windows-only planning with Discovery empty or populated, older saved plans, standalone ESXi import, and node identity matching. Cluster verification and the live migration test still use the existing preview and approval flow. Field validation on physical Windows hosts, storage arrays and live clusters remains outstanding.
+
 ## Migration plan action spacing after integration - 2026-11-30
 
 The combined cutover-actions and spacing check exposed 6 px between Migration plans' cutover time and the buttons below it at 1904x1000. The shared .mp-actions row now uses the standard spacing tokens for its row gap, column gap and top margin, preserving the 8 px floor required by rule 108 as the interface scales. The demo was rebuilt. No behavior, confirmation or test threshold changed. Baseline provenance, repository layout and demo freshness pass; the combined cutover workspace check remains the integration gate.

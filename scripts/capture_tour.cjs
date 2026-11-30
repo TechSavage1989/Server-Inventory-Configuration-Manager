@@ -77,7 +77,7 @@ R['new-migration-status']={go:async p=>{await R['new-migration-review'].go(p);aw
 R['migration-plans']={go:async p=>{await tool(p,'plans');}};
 R['migration-plans-waves']={go:async p=>{await tool(p,'plans');await scrollTo(p,'#mpGoNoGo',true);}};
 R['plan-rolling']={go:async p=>{await tool(p,'plan');await p.locator('#vmScenarios input[type=radio]').nth(1).check();await sleep(1500);await scrollTo(p,'#vmCapacityTitle',true);}};
-R['hvbuild']={go:async p=>{await quiet(p);await tool(p,'hvbuild');await click(p,'#hbSuggest');await sleep(2000);}};
+R['hvbuild']={go:async p=>{await quiet(p);await tool(p,'hvbuild');await p.locator('#hbModeNew').check();if(await p.locator('#hbUseVmware').isChecked()){await p.locator('#hbUseVmware').uncheck();}await p.locator('#hbBlank').scrollIntoViewIfNeeded();}};
 R['move-vms']={go:async p=>{await tool(p,'movevms');await openTree(p,'APP02');await p.locator('#vmObjTabs').getByText(/^Move/).first().click();await sleep(1200);await scrollTo(p,'#vmPrepareButton',true);await p.evaluate(()=>window.scrollBy(0,-120));await p.evaluate(()=>{var b=document.querySelector('#vmPrepareButton');var s=b;while(s&&s.scrollHeight<=s.clientHeight+2){s=s.parentElement;}if(s){s.scrollTop-=140;}});await sleep(500);}};
 R['sql']={go:async p=>{await tool(p,'sqlmove');}};
 R['dc']={go:async p=>{await tool(p,'dcmove');}};
