@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -38,13 +39,25 @@ const (
 // stay out.
 var supportFolders = []string{"Logs", "Settings", "VMware", "Replication", "Rollback", "SQL", "Domain-Controllers", "HyperV-Build", "Health", "Updates", "Migrations", "Backups", "Guest-Migration"}
 
-var supportExtensions = map[string]bool{".log": true, ".json": true, ".txt": true, ".csv": true}
+var supportExtensions = map[string]bool{".log": true, ".json": true, ".jsonl": true, ".txt": true, ".csv": true}
 
 // supportSkipNames are files that hold sealed passwords, keys, pairing codes
 // or customer device lists, never read.
-var supportSkipNames = map[string]bool{"vcenter-signins.json": true, "identity.json": true, "agents.json": true, "rmm-devices.json": true}
+var supportSkipNames = map[string]bool{"vcenter-signins.json": true, "alerts.json": true, "identity.json": true, "agents.json": true, "rmm-devices.json": true}
 
-var supportSkipPattern = regexp.MustCompile(`(?i)secret|credential|bitlocker|recovery-?key|password|\.simmsec$|\.pfx$`)
+var supportSkipPattern = regexp.MustCompile(`(?i)secret|credential|bitlocker|recovery[ _-]?key|private[ _-]?key|password|\.simmsec$|\.pfx$`)
+
+// Private working folders can contain unnamed secret data, including an
+// offline domain join blob. Do not descend into them or rely on the name of
+// each file to identify its contents.
+func supportPrivatePath(rel string) bool {
+	for _, part := range strings.Split(rel, "/") {
+		if supportSkipPattern.MatchString(part) || strings.EqualFold(part, "FirstBoot-Temp") {
+			return true
+		}
+	}
+	return false
+}
 
 // supportSkipFile says whether a file (path relative to the LocalAppData
 // folder, with forward slashes) stays out, and why.
@@ -63,7 +76,7 @@ func supportSkipFile(rel string, size int64) (bool, string) {
 	if !known {
 		return true, "outside the folders read"
 	}
-	if supportSkipNames[base] || supportSkipPattern.MatchString(base) {
+	if supportSkipNames[base] || supportPrivatePath(rel) {
 		return true, "may hold a password, key or pairing code"
 	}
 	if !supportExtensions[strings.ToLower(filepath.Ext(base))] {
@@ -81,9 +94,10 @@ var supportSecretKey = regexp.MustCompile(`(?i)(password|passphrase|passwd|secre
 // supportSecretText finds "password: value", "token=value" and similar in
 // plain text, and Windows product keys.
 var supportSecretText = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\b(password|passphrase|secret|token|pairing code|api key|authorization)(\s*[:=]\s*|\s+is\s+)("[^"]*"|'[^']*'|\S+)`),
+	regexp.MustCompile(`(?i)\b(password|passphrase|passwd|secret|client[ _-]?secret|token|refresh[ _-]?token|access[ _-]?token|pairing[ _-]?code|api[ _-]?key|private[ _-]?key)(["']?\s*[:=]\s*|\s+is\s+)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S+)`),
 	regexp.MustCompile(`\b[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}\b`),
-	regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`),
+	regexp.MustCompile(`(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+`),
+	regexp.MustCompile(`(?i)\b(authorization)(["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:Bearer|Basic)\s+\S+|\S+)`),
 }
 
 func supportRedactValue(v any) any {
@@ -117,24 +131,63 @@ func supportRedactValue(v any) any {
 }
 
 func supportRedactString(s string) string {
+	s = supportSecretText[3].ReplaceAllString(s, "${1}${2}"+supportRemoved)
 	s = supportSecretText[0].ReplaceAllString(s, "${1}${2}"+supportRemoved)
 	s = supportSecretText[1].ReplaceAllString(s, "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX")
-	s = supportSecretText[2].ReplaceAllString(s, "Bearer "+supportRemoved)
+	s = supportSecretText[2].ReplaceAllString(s, "${1} "+supportRemoved)
 	return s
 }
 
 // supportRedact returns the file's text with secrets removed: JSON is
-// parsed and rewritten, anything else is redacted line by line.
+// parsed and rewritten. A partial JSON file (a tail or a write in progress)
+// must never fall back to plain text, because its quoted keys and nested
+// values might bypass text redaction. JSON-lines logs keep each safe entry.
 func supportRedact(name string, raw []byte) []byte {
+	if bytes.HasPrefix(raw, []byte{0xFF, 0xFE}) || bytes.HasPrefix(raw, []byte{0xFE, 0xFF}) {
+		text, err := vmDecodeUTF16(raw)
+		if err != nil {
+			return []byte(`{"omitted":"Incomplete Unicode text was left out to protect secret values."}`)
+		}
+		raw = []byte(text)
+	}
+	// Logs written by PowerShell can be UTF-16. A tail with no BOM, a
+	// binary file or an unknown encoding is not safe for text redaction.
+	if !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		return []byte(`{"omitted":"Unrecognized text encoding was left out to protect secret values."}`)
+	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
-	if strings.EqualFold(filepath.Ext(name), ".json") || (len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[')) {
+	if strings.EqualFold(filepath.Ext(name), ".jsonl") {
+		var out bytes.Buffer
+		for _, line := range bytes.Split(trimmed, []byte{'\n'}) {
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			clean := supportRedact("entry.json", line)
+			var compact bytes.Buffer
+			if json.Compact(&compact, clean) == nil {
+				out.Write(compact.Bytes())
+			} else {
+				out.Write(clean)
+			}
+			out.WriteByte('\n')
+		}
+		return out.Bytes()
+	}
+	structured := strings.EqualFold(filepath.Ext(name), ".json")
+	if structured || (len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[')) {
 		var v any
 		decoder := json.NewDecoder(bytes.NewReader(trimmed))
 		decoder.UseNumber()
 		if decoder.Decode(&v) == nil {
-			if out, err := json.MarshalIndent(supportRedactValue(v), "", "  "); err == nil {
-				return out
+			var trailing any
+			if decoder.Decode(&trailing) == io.EOF {
+				if out, err := json.MarshalIndent(supportRedactValue(v), "", "  "); err == nil {
+					return out
+				}
 			}
+		}
+		if structured {
+			return []byte(`{"omitted":"Incomplete or invalid JSON was left out to protect secret values."}`)
 		}
 	}
 	return []byte(supportRedactString(string(raw)))
@@ -162,14 +215,18 @@ func supportListFiles(root string) (keep []string, skipped map[string]string) {
 			if err != nil {
 				return nil
 			}
-			if d.IsDir() {
-				return nil
-			}
 			rel, relErr := filepath.Rel(root, path)
 			if relErr != nil {
 				return nil
 			}
 			rel = filepath.ToSlash(rel)
+			if d.IsDir() {
+				if supportPrivatePath(rel) {
+					skipped[rel] = "may hold a password, key or pairing code"
+					return fs.SkipDir
+				}
+				return nil
+			}
 			info, infoErr := d.Info()
 			if infoErr != nil || !info.Mode().IsRegular() {
 				return nil

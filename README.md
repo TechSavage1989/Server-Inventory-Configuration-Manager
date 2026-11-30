@@ -226,7 +226,7 @@ Every migration and replication tool lives in one **Migration and replication** 
 
 **Customers and sites.** Label a Discovery connection, a migration plan or a replication agent with the customer or site it belongs to (**Customer or site…** in Discovery's read line, in a plan, or on rows you tick in All jobs and servers). A plan takes its vCenter's or Hyper-V host's customer until it has its own. All jobs and servers then shows one card per customer with the state that needs attention first, a **Customer** filter that the activity strip follows on every screen, and **Write status report**, which saves an HTML and CSV report of that customer's servers. Discovery reports read afterwards carry the customer's name. Labels change nothing on any server.
 
-**Support bundle.** Help > Export support bundle writes one ZIP of the logs, settings and current state, with passwords, keys and pairing codes kept out, to send when something goes wrong.
+**Support bundle.** Help > Export support bundle writes one ZIP of the logs, recent actions, settings and current state. Secret stores and private working folders are left out, passwords, keys and pairing codes are removed, and incomplete JSON entries are omitted safely.
 
 **Checks before Start.** New migration's Review lists what must be fixed first, then notes, then what passed, with Recheck and a Fix all that runs only the fixes that keep every VM running. How also folds away the other ways of moving, with why each one does not fit this target, and Status has Start another like this, which keeps the target, way and options for the next batch.
 
