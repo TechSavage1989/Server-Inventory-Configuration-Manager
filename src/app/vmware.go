@@ -1001,7 +1001,7 @@ func (a *application) handleVMwareExportPlan(response http.ResponseWriter, reque
 	if folder == "" {
 		folder = filepath.Join(a.vmwareOutputRoot(), "VMware_"+safeName(inventory.Server))
 	}
-	runbook, planCSV, err := writeVMwarePlanOutputs(folder, inventory, *plan)
+	runbook, planCSV, err := writeVMwarePlanOutputs(folder, inventory, *plan, a.hvCheckRunbookVerification()...)
 	if err != nil {
 		a.finishVMwareAction("connected", "")
 		writeJSON(response, http.StatusInternalServerError, map[string]any{"ok": false, "error": "The runbook could not be written: " + err.Error()})
@@ -1645,6 +1645,13 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return a.vmware.runbookPath, false, true
 	case "hvbuildreport":
 		return a.hvBuild.report, false, true
+	case "hvcheckreport":
+		return a.hvBuild.verifyReport, false, true
+	case "hvcheckreportdocx":
+		if a.hvBuild.verifyReport == "" {
+			return "", false, true
+		}
+		return strings.TrimSuffix(a.hvBuild.verifyReport, ".html") + ".docx", false, true
 	case "hvbuildstoragereport":
 		return a.hvBuild.storageReport, false, true
 	case "hvbuildfolder":

@@ -42,25 +42,26 @@ func init() {
 		{ID: hvFixTimeZone, Title: "Use this time zone and preview Host settings", Kind: "step", Step: "hostsettings"},
 		{ID: hvFixSVMCerts, Title: "Preview Copy Shielded VM local certificates", Kind: "step", Step: "svmcerts"},
 		{ID: hvFixRestart, Title: "Preview Restart nodes that need it", Kind: "step", Step: "restart"},
-		{ID: hvFixUpdates, Title: "What to do", Kind: "guidance"},
+		{ID: hvFixUpdates, Title: "Install updates on this node", Kind: "step", Step: "updates:%s"},
 		{ID: hvFixGuidance, Title: "What to do", Kind: "guidance"},
 	} {
 		hvRegisterCheckFix(fix)
 	}
 	read := hvCheckGate{Step: hvCheckStepRead, Phase: hvCheckPre}
+	watch := hvCheckGate{Step: hvCheckStepWatch, Phase: hvCheckPost}
 	hvRegisterCheck(hvCheckDef{ID: "identity", Number: 1, Title: "Computer identity", Gates: []hvCheckGate{read, {"cluster", hvCheckPre}, {"validate", hvCheckPre}, {"hostsettings", hvCheckPost}}, Run: hvCheckIdentityRun})
 	hvRegisterCheck(hvCheckDef{ID: "updates", Number: 2, Title: "Windows updates", Gates: []hvCheckGate{read, {"restart", hvCheckPre}, {"cluster", hvCheckPre}}, Run: hvCheckUpdatesRun})
 	hvRegisterCheck(hvCheckDef{ID: "iscsi-name", Number: 3, Title: "iSCSI initiator", Gates: []hvCheckGate{read, {"storage", hvCheckPre}}, Run: hvCheckISCSINameRun})
-	hvRegisterCheck(hvCheckDef{ID: "adapters", Number: 4, Title: "Network adapters", Gates: []hvCheckGate{read, {"network", hvCheckPost}, {"storage", hvCheckPost}}, Run: hvCheckAdaptersRun})
-	hvRegisterCheck(hvCheckDef{ID: "management", Number: 6, Title: "Management network", Gates: []hvCheckGate{read, {"network", hvCheckPost}, {"cluster", hvCheckPre}}, Run: hvCheckManagementRun})
+	hvRegisterCheck(hvCheckDef{ID: "adapters", Number: 4, Title: "Network adapters", Gates: []hvCheckGate{read, {"network", hvCheckPost}, {"storage", hvCheckPost}, watch}, Run: hvCheckAdaptersRun})
+	hvRegisterCheck(hvCheckDef{ID: "management", Number: 6, Title: "Management network", Gates: []hvCheckGate{read, {"network", hvCheckPost}, {"cluster", hvCheckPre}, watch}, Run: hvCheckManagementRun})
 	hvRegisterCheck(hvCheckDef{ID: "jumbo", Number: 7, Title: "Jumbo frames end to end", Gates: []hvCheckGate{{"network", hvCheckPost}, {"storage", hvCheckPost}}, Run: hvCheckJumboRun})
-	hvRegisterCheck(hvCheckDef{ID: "iscsi-paths", Number: 8, Title: "iSCSI sessions and persistent logins", Gates: []hvCheckGate{{"storage", hvCheckPost}}, Run: hvCheckISCSIPathsRun})
-	hvRegisterCheck(hvCheckDef{ID: "disks", Number: 9, Title: "Each SAN disk seen once", Gates: []hvCheckGate{{"storage", hvCheckPost}, {"csv", hvCheckPre}}, Run: hvCheckDisksRun})
-	hvRegisterCheck(hvCheckDef{ID: "mpio", Number: 10, Title: "Multipath I/O", Gates: []hvCheckGate{{"storage", hvCheckPost}}, Run: hvCheckMPIORun})
+	hvRegisterCheck(hvCheckDef{ID: "iscsi-paths", Number: 8, Title: "iSCSI sessions and persistent logins", Gates: []hvCheckGate{{"storage", hvCheckPost}, watch}, Run: hvCheckISCSIPathsRun})
+	hvRegisterCheck(hvCheckDef{ID: "disks", Number: 9, Title: "Each SAN disk seen once", Gates: []hvCheckGate{{"storage", hvCheckPost}, {"csv", hvCheckPre}, watch}, Run: hvCheckDisksRun})
+	hvRegisterCheck(hvCheckDef{ID: "mpio", Number: 10, Title: "Multipath I/O", Gates: []hvCheckGate{{"storage", hvCheckPost}, watch}, Run: hvCheckMPIORun})
 	hvRegisterCheck(hvCheckDef{ID: "host-settings", Number: 12, Title: "Hyper-V host settings", Gates: []hvCheckGate{read, {"hostsettings", hvCheckPost}, {"cluster", hvCheckPre}}, Run: hvCheckHostSettingsRun})
-	hvRegisterCheck(hvCheckDef{ID: "svm-certs", Number: 13, Title: "Shielded VM local certificates", Gates: []hvCheckGate{read, {"cluster", hvCheckPre}, {"svmcerts", hvCheckPost}}, Run: hvCheckSVMCertsRun})
+	hvRegisterCheck(hvCheckDef{ID: "svm-certs", Number: 13, Title: "Shielded VM local certificates", Gates: []hvCheckGate{read, {"cluster", hvCheckPre}, {"svmcerts", hvCheckPost}, watch}, Run: hvCheckSVMCertsRun})
 	hvRegisterCheck(hvCheckDef{ID: "validation", Number: 14, Title: "Cluster validation", Gates: []hvCheckGate{{"validate", hvCheckPost}}, Run: hvCheckValidationRun})
-	hvRegisterCheck(hvCheckDef{ID: "cluster-health", Number: 15, Title: "Cluster health", Gates: []hvCheckGate{{"cluster", hvCheckPost}, {"csv", hvCheckPost}, {"quorum", hvCheckPost}, {"clusternetworks", hvCheckPost}}, Run: hvCheckClusterRun})
+	hvRegisterCheck(hvCheckDef{ID: "cluster-health", Number: 15, Title: "Cluster health", Gates: []hvCheckGate{{"cluster", hvCheckPost}, {"csv", hvCheckPost}, {"quorum", hvCheckPost}, {"clusternetworks", hvCheckPost}, watch}, Run: hvCheckClusterRun})
 	hvRegisterCheck(hvCheckDef{ID: "restart", Number: 17, Title: "Restart happened", Gates: []hvCheckGate{{"restart", hvCheckPost}}, Run: hvCheckRestartRun})
 }
 
@@ -282,7 +283,9 @@ func hvCheckUpdatesRun(in *hvCheckInput) []hvCheckResult {
 			// A different Windows version is check 1's Fail.
 			out = append(out, hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixGuidance, append(evidence, "This is another Windows version; see Computer identity.")...))
 		case id.UBR < best:
-			out = append(out, hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixUpdates, append(evidence, "Behind the most updated computer. Install the same cumulative update (Settings > Windows Update, or sconfig option 6), restart, then verify again. Validation warns about different update levels.")...))
+			r := hvCheckR(target, "Update level", hvCheckWarn, want, have, hvFixUpdates, append(evidence, "Behind the most updated computer. Install updates adds the same cumulative update from a package you choose in Host settings (Windows Update cannot install from a remote session), then restart and verify again. Validation warns about different update levels.")...)
+			r.Node = s.name
+			out = append(out, r)
 		default:
 			out = append(out, hvCheckR(target, "Update level", hvCheckPass, want, have, "", evidence...))
 		}

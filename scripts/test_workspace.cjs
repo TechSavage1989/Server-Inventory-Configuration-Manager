@@ -207,6 +207,9 @@ async function fixture(browser,old=false){
    if(action==='hvbuild/layout'){if(!hb.plan||!data.host){send(400,{error:'Choose the ESXi host.'});return;}const plan=JSON.parse(JSON.stringify(hb.plan));plan.layouts=(plan.layouts||[]).filter(l=>l.host!==data.host).concat([{host:data.host,managementIp:'192.0.2.53/24',nics:[{device:'vmnic2',mac:'00:15:5d:00:02:01',speedMb:25000,link:true,switch:'vSwitch0',roles:['management','vm']}],vmkernel:[{device:'vmk0',portgroup:'Management Network',switch:'vSwitch0',ip:'192.0.2.53/24',role:'management'}],savedAt:'2026-11-29T10:00:00Z',from:'inventory'}]);Object.assign(hb,{plan,serial:hb.serial+1});send(200,{ok:true,plan});return;}
    if(action==='hvbuild/networkmap'){send(200,{ok:true,changed:2});return;}
    if(action==='hvbuild/verify'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifying:true,verifyStep:data.step,serial:hb.serial+1});send(202,{ok:true});return;}
+   if(action==='hvbuild/verifyreport'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}Object.assign(hb,{verifyReport:'C:\\Out\\Verification-'+(data.scope||'Cluster')+'.html',serial:hb.serial+1});send(200,{ok:true,path:hb.verifyReport,note:'Verification of '+(data.scope||'cluster')+'\n- Result: 3 passed, 1 failed\n- Failed on HV2: ARRAY LUN 4 TB, found Seen 2 times'});return;}
+   if(action==='hvbuild/watch'){if(!hb.plan){send(400,{error:'Save the plan first.'});return;}hb.checks=hb.checks||{plan:hb.plan.name,runs:{}};if(data.days){const now=Date.now();hb.checks.watch={started:new Date(now).toISOString(),until:new Date(now+data.days*864e5).toISOString(),minutes:data.minutes};hb.watchText='Checking every '+data.minutes+' minutes until later, while this plan is open in the application.';}else{delete hb.checks.watch;hb.watchText='';}hb.serial++;send(200,{ok:true});return;}
+   if(action==='hvbuild/testfix'){if(!data.hash){send(200,{preview:{steps:['Map LUN 4 to HV2 on ARRAY'],hash:'h1',req:{node:'HV2'}}});return;}send(200,{ok:true,message:'Applied.'});return;}
    if(action==='hvbuild/verifystop'){Object.assign(hb,{verifying:false,verifyStep:'',serial:hb.serial+1});send(200,{ok:true});return;}
    if(action==='hvbuild/account'){hb.user=data.forget?'':data.user;hb.serial++;send(200,{ok:true});return;}
    send(404,{});return;
@@ -1972,6 +1975,68 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const saved=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert.equal(saved.settings.timeZone,'Eastern Standard Time','the time zone fix fills the plan from the existing node');
   assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'hostsettings');
   Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  // The report for one node, the ticket note, and an endpoint fix that previews first.
+  hb.reportScopes=['HV1','HV2'];hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbReportScope option').length===3);
+  assert(await f.page.locator('#hbReportOpen').isDisabled(),'nothing to open before a report is written');
+  await f.page.locator('#hbReportScope').selectOption('HV2');await f.page.locator('#hbReportWrite').click();
+  assert.deepEqual(vmwareCalls(f,'hvbuild/verifyreport').at(-1).body,{scope:'HV2'});
+  await f.page.waitForFunction(()=>!document.querySelector('#hbReportOpen').disabled&&!document.querySelector('#hbReportNoteText').classList.contains('hidden'));
+  const note=await f.page.locator('#hbReportNoteText').textContent();assert(note.startsWith('Verification of HV2')&&note.includes('- Failed on HV2'),'the ticket note is shown: '+note);
+  assert.equal(await f.page.locator('#hbReportScope').inputValue(),'HV2','the chosen computer stays chosen');
+  await layoutAt(f,'Build Hyper-V hosts verification report');
+  hb.checkFixes.testfix={id:'testfix',title:'Map the LUN on the array',kind:'endpoint',endpoint:'/api/hvbuild/testfix'};hb.checks.runs.all.results[4].fixId='testfix';hb.serial++;
+  await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-checks="all"] [data-hb-fix="testfix"]'));
+  await f.page.locator('[data-hb-checks="all"] [data-hb-fix="testfix"]').click();
+  await f.page.locator('#migrateDialog').waitFor({state:'visible'});
+  assert((await f.page.locator('#migrateDialogText').textContent()).includes('Map LUN 4 to HV2'),'the endpoint fix shows its preview');
+  assert.equal(vmwareCalls(f,'hvbuild/testfix').length,1,'nothing is applied before approval');
+  await f.page.locator('#migrateConfirmInput').fill('HV2');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<30&&vmwareCalls(f,'hvbuild/testfix').length<2;i++){await f.page.waitForTimeout(100);}
+  const applied=vmwareCalls(f,'hvbuild/testfix').at(-1).body;assert.equal(applied.hash,'h1');assert.equal(applied.confirm,'HV2');
+  // Install updates: the Fix asks for the package first, then previews the per-node step.
+  hb.checkFixes.updates={id:'updates',title:'Install updates on this node',kind:'step',step:'updates:%s'};hb.checks.runs.all.results.push(r({id:'updates',number:2,title:'Windows updates',target:'HV2',item:'Update level',node:'HV2',status:'warn',expected:'26100.2894',actual:'26100.2605',fixId:'updates'}));hb.serial++;
+  await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-checks="all"] [data-hb-fix="updates"]'));
+  const previews=vmwareCalls(f,'hvbuild/preview').length;
+  await f.page.locator('[data-hb-checks="all"] [data-hb-fix="updates"]').click();
+  assert.equal(vmwareCalls(f,'hvbuild/preview').length,previews,'nothing is previewed before the package is chosen');
+  assert.equal(await f.page.evaluate(()=>document.activeElement&&document.activeElement.id),'hbUpdatePackage','the package field is shown');
+  await f.page.locator('#hbUpdatePackage').fill('D:\\Updates\\windows-kb.msu');
+  await f.page.locator('[data-hb-checks="all"] [data-hb-fix="updates"]').click();
+  for(let i=0;i<50&&vmwareCalls(f,'hvbuild/preview').at(-1).body.step!=='updates:HV2';i++){await f.page.waitForTimeout(100);}
+  assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,'updates:HV2');assert.equal(vmwareCalls(f,'hvbuild/save').at(-1).body.plan.settings.updatePackage,'D:\\Updates\\windows-kb.msu');
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.serial++;
+  // The watch after the build: off, then every hour for 7 days, then the newly failing item.
+  assert(await f.page.locator('#hbWatchSave').isDisabled(),'nothing to stop while the watch is off');
+  await f.page.locator('#hbWatchDays').selectOption('7');await f.page.locator('#hbWatchMinutes').selectOption('60');
+  await f.page.locator('#hbWatchSave').click();assert.deepEqual(vmwareCalls(f,'hvbuild/watch').at(-1).body,{days:7,minutes:60});
+  await f.page.waitForFunction(()=>/Checking every 60 minutes/.test(document.querySelector('#hbWatchStatus').textContent)&&document.querySelector('#hbWatchSave').textContent==='Change the watch');
+  hb.checks.watch.new=['Fail: HV2 Network adapters: ISCSI-A.'];hb.watchText+=' New since the run before: Fail: HV2 Network adapters: ISCSI-A.';hb.checks.runs.watch={key:'watch',step:'watch',phase:'post',revision:hb.revision,at,worst:'fail',counts:{fail:1},results:[r({id:'adapters',number:4,title:'Network adapters',target:'HV2',item:'ISCSI-A',status:'fail',expected:'Up',actual:'Disconnected'})]};hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelector('#hbWatchStatus').classList.contains('hb-warn')&&!!document.querySelector('#hbWatchRun [data-hb-checks="watch"]'));
+  await layoutAt(f,'Build Hyper-V hosts watch');
+  await f.page.locator('#hbWatchDays').selectOption('0');assert.equal(await f.page.locator('#hbWatchSave').textContent(),'Stop watching');
+  await f.page.locator('#hbWatchSave').click();assert.deepEqual(vmwareCalls(f,'hvbuild/watch').at(-1).body,{days:0,minutes:60});
+  // The live migration test: a running VM role, a plan node, preview, approve, and check 16's result.
+  assert(await f.page.locator('#hbLmPreview').isDisabled()||!(hb.plan.cluster&&hb.plan.cluster.enabled),'no test before the cluster\'s VMs are known');
+  hb.plan.cluster=Object.assign({},hb.plan.cluster,{enabled:true,name:'HVCL01'});hb.checks.clusterVMs=[{name:'APP01',type:'VirtualMachine',state:'Online',owner:'HV1'},{name:'OLD01',type:'VirtualMachine',state:'Offline',owner:'HV1'}];hb.serial++;
+  await f.page.waitForFunction(()=>document.querySelectorAll('#hbLmVm option').length===1&&!document.querySelector('#hbLmPreview').disabled);
+  assert(await f.page.locator('#hbLmApply').isDisabled(),'nothing runs before a preview');
+  const lmNode=await f.page.locator('#hbLmNode').inputValue();const lmId='lmtest:'+lmNode+'|APP01';
+  await f.page.locator('#hbLmPreview').click();assert.equal(vmwareCalls(f,'hvbuild/preview').at(-1).body.step,lmId);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  hb.results[lmId]={step:lmId,revision:hb.revision,mode:'preview',approvable:true,changes:1,runs:[{computer:'.',ok:true,output:{changes:['Live migrate APP01 from HV1 to '+lmNode+', then back to HV1, pinging 10.0.10.50'],notes:[],blocks:[]}}]};hb.serial++;
+  await f.page.waitForFunction(()=>!document.querySelector('#hbLmApply').disabled);
+  assert((await f.page.locator('#hbLmStatus').textContent()).includes('Live migrate APP01'),'the preview lists the move');
+  await f.page.locator('#hbLmApply').click();await f.page.locator('#migrateDialog').waitFor({state:'visible'});
+  assert((await f.page.locator('#migrateDialogAlert').textContent()).includes('keeps running'));
+  await f.page.locator('#migrateConfirmInput').fill(hb.plan.name);await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<30&&!vmwareCalls(f,'hvbuild/apply').length;i++){await f.page.waitForTimeout(100);}
+  assert.equal(vmwareCalls(f,'hvbuild/apply').at(-1).body.step,lmId);
+  Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});
+  hb.checks.runs[lmId]={key:lmId,step:lmId,phase:'post',revision:hb.revision,at,worst:'warn',counts:{pass:1,warn:1},results:[r({id:'live-migration',number:16,title:'Live migration test',target:'cluster',item:'APP01: HV1 to '+lmNode,status:'pass',expected:'Moves while running',actual:'Moved'}),r({id:'live-migration',number:16,title:'Live migration test',target:'cluster',item:'APP01: '+lmNode+' to HV1',status:'warn',expected:'Moves while running',actual:'Moved; replies stopped for 4.5 s',evidence:['Pinged 10.0.10.50 80 times, 9 without a reply, longest gap 4.5 s.']})]};hb.serial++;
+  await f.page.waitForFunction(id=>!!document.querySelector('#hbLmTest [data-hb-checks="'+id+'"]'),lmId);
+  assert((await f.page.locator('#hbLmTest').textContent()).includes('replies stopped for 4.5 s'));
+  await layoutAt(f,'Build Hyper-V hosts live migration test');
   await f.page.locator('#hbVerifyAll').click();
   assert.deepEqual(vmwareCalls(f,'hvbuild/verify').at(-1).body,{step:'all'});
   await f.page.waitForFunction(()=>document.querySelector('#hbVerifyAll').disabled&&!document.querySelector('#hbVerifyStop').disabled);

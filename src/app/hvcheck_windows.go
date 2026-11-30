@@ -56,7 +56,7 @@ func (a *application) hvCheckSave(record *hvCheckRecord) {
 
 // hvCheckRunNow reads what the checks need and runs them. It never changes
 // anything on any computer.
-func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step, phase, user, password string) *hvCheckRunView {
+func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step, phase, user, password string, facts ...func(*hvCheckInput)) *hvCheckRunView {
 	defs := hvCheckDefsFor(step, phase)
 	run := func(results []hvCheckResult, err error) *hvCheckRunView {
 		view := hvCheckNewRun(step, phase, hvBuildRevision(plan), time.Now(), results)
@@ -110,8 +110,18 @@ func (a *application) hvCheckRunNow(ctx context.Context, plan hvBuildPlan, step,
 	if step != hvCheckStepRead && step != hvCheckStepAll && step != "" && step != "restart" {
 		in.BootBefore = nil
 	}
+	for _, add := range facts {
+		add(in)
+	}
 	in.Sources, in.Errors = hvCheckSourcesFor(ctx, plan, defs)
 	view := run(hvRunChecks(defs, in), nil)
+	if roles := hvCheckVMRoles(in.Cluster); roles != nil {
+		a.mu.Lock()
+		if record := a.hvCheckRecordLocked(); record != nil {
+			record.ClusterVMs = roles
+		}
+		a.mu.Unlock()
+	}
 	if step == "restart" && phase == hvCheckPre {
 		a.mu.Lock()
 		if record := a.hvCheckRecordLocked(); record != nil {
@@ -272,7 +282,7 @@ func (a *application) handleHVCheckStop(response http.ResponseWriter, request *h
 // hvCheckPreviewGate runs a step's pre-checks after its preview: a Fail
 // keeps the preview from being approved, with the reason in the message.
 func (a *application) hvCheckPreviewGate(ctx context.Context, plan hvBuildPlan, step hvBuildStepInfo, result *hvBuildStepResult, user, password string) string {
-	if len(hvChecksFor(step.ID, hvCheckPre)) == 0 {
+	if len(hvChecksFor(hvCheckGateKey(step.ID), hvCheckPre)) == 0 {
 		return ""
 	}
 	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPre, user, password)
@@ -291,10 +301,20 @@ func (a *application) hvCheckPreviewGate(ctx context.Context, plan hvBuildPlan, 
 // hvCheckPostGate runs a step's post-checks after it was applied: a Fail
 // keeps the step from Done.
 func (a *application) hvCheckPostGate(ctx context.Context, plan hvBuildPlan, step hvBuildStepInfo, result *hvBuildStepResult, user, password string) string {
-	if len(hvChecksFor(step.ID, hvCheckPost)) == 0 || !result.Done {
+	if len(hvChecksFor(hvCheckGateKey(step.ID), hvCheckPost)) == 0 || (!result.Done && !strings.HasPrefix(step.ID, hvBuildLMTestPrefix)) {
 		return ""
 	}
-	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPost, user, password)
+	// The live migration test reports even when it stopped part way.
+	lm := func(in *hvCheckInput) {
+		for _, run := range result.Runs {
+			if run.Output != nil {
+				if found := hvCheckDecodeLM(run.Output.LiveMigration); found != nil {
+					in.LiveMigration = found
+				}
+			}
+		}
+	}
+	view := a.hvCheckRunNow(ctx, plan, step.ID, hvCheckPost, user, password, lm)
 	if view == nil {
 		return ""
 	}
@@ -315,4 +335,167 @@ func hvCheckFirstFailure(view *hvCheckRunView) string {
 		return line
 	}
 	return ""
+}
+
+// handleHVCheckReport writes the verification report (HTML and Word) for the
+// cluster or one node into the plan's output folder and returns the ticket
+// note. It reads only the saved record.
+func (a *application) handleHVCheckReport(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Scope string `json:"scope"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	a.mu.Lock()
+	planPointer := a.hvBuild.plan
+	var record hvCheckRecord
+	if r := a.hvCheckRecordLocked(); r != nil {
+		record = *r
+	}
+	a.mu.Unlock()
+	if planPointer == nil {
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	plan := *planPointer
+	scope := strings.TrimSpace(input.Scope)
+	if scope != "" {
+		known := false
+		for _, name := range hvCheckReportScopes(plan, &record) {
+			known = known || strings.EqualFold(name, scope)
+		}
+		if !known {
+			hvBuildFail(response, http.StatusBadRequest, "That computer is not in this plan's checks.")
+			return
+		}
+	}
+	if len(record.Latest()) == 0 {
+		hvBuildFail(response, http.StatusBadRequest, "Verify first: there are no results to report yet.")
+		return
+	}
+	folder, err := a.hvBuildOutputFolder(plan)
+	if err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The output folder could not be made: "+err.Error())
+		return
+	}
+	now := time.Now()
+	name := "Verification-" + safeName(hvCheckEmpty(scope, "Cluster")) + "-" + now.Format("20060102-150405")
+	page, err := hvCheckReportHTML(plan, &record, scope, now)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(folder, name+".html"), []byte(page), 0600)
+	}
+	if err == nil {
+		err = hvCheckReportDocx(plan, &record, scope, now, filepath.Join(folder, name+".docx"))
+	}
+	if err != nil {
+		hvBuildFail(response, http.StatusInternalServerError, "The report could not be written: "+err.Error())
+		return
+	}
+	a.mu.Lock()
+	a.hvBuild.verifyReport = filepath.Join(folder, name+".html")
+	a.hvBuild.serial++
+	a.mu.Unlock()
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "path": filepath.Join(folder, name+".html"), "note": hvCheckTicketNote(plan, &record, scope, now)})
+}
+
+// hvCheckRunbookVerification is the open Build Hyper-V hosts plan's latest
+// verification for the migration runbook, or nothing.
+func (a *application) hvCheckRunbookVerification() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	record := a.hvCheckRecordLocked()
+	if record == nil || a.hvBuild.plan == nil {
+		return nil
+	}
+	lines := hvCheckRunbookLines(*a.hvBuild.plan, record)
+	if len(lines) == 0 {
+		return nil
+	}
+	return append([]string{"Plan " + a.hvBuild.plan.Name + "."}, lines...)
+}
+
+// handleHVCheckWatch starts (days and minutes) or stops (days 0) the watch
+// after the build. It changes nothing on any computer.
+func (a *application) handleHVCheckWatch(response http.ResponseWriter, request *http.Request) {
+	var input struct {
+		Days    int `json:"days"`
+		Minutes int `json:"minutes"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	watch, err := hvCheckNewWatch(input.Days, input.Minutes, time.Now())
+	if err != nil {
+		hvBuildFail(response, http.StatusBadRequest, err.Error()+".")
+		return
+	}
+	a.mu.Lock()
+	record := a.hvCheckRecordLocked()
+	if record == nil {
+		a.mu.Unlock()
+		hvBuildFail(response, http.StatusBadRequest, "Save the plan first.")
+		return
+	}
+	record.Watch = watch
+	copyOf := *record
+	a.hvBuild.serial++
+	a.mu.Unlock()
+	a.hvCheckSave(&copyOf)
+	if watch == nil {
+		a.vmwareLog("Stopped the watch after the build of %s.", copyOf.Plan)
+	} else {
+		a.vmwareLog("Watching %s every %d minutes until %s.", copyOf.Plan, watch.Minutes, watch.Until.Local().Format("2006-01-02 15:04"))
+	}
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
+}
+
+// runHVCheckWatch runs the watch's checks when they are due, while the
+// application is open with the plan, and never beside a verification or an
+// apply.
+func (a *application) runHVCheckWatch() {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		a.mu.Lock()
+		record := a.hvCheckRecordLocked()
+		planPointer := a.hvBuild.plan
+		due := record != nil && planPointer != nil && record.Watch.Due(time.Now()) && !a.hvBuild.verifying && a.hvBuild.live == nil
+		var plan hvBuildPlan
+		var user, password string
+		if due {
+			plan, user, password = *planPointer, a.hvBuild.user, a.hvBuild.password
+			a.hvBuild.verifying, a.hvBuild.verifyStep = true, hvCheckStepWatch
+			a.hvBuild.serial++
+		}
+		a.mu.Unlock()
+		if !due {
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		a.mu.Lock()
+		a.hvBuild.verifyCancel = cancel
+		a.mu.Unlock()
+		view := a.hvCheckRunNow(ctx, plan, hvCheckStepWatch, hvCheckPost, user, password)
+		cancel()
+		var previous *hvCheckRunView
+		a.mu.Lock()
+		if r := a.hvCheckRecordLocked(); r != nil && strings.EqualFold(r.Plan, plan.Name) {
+			previous = r.Runs[hvCheckStepWatch]
+			if r.Watch != nil {
+				r.Watch.Last = time.Now()
+				r.Watch.New = hvCheckNewFailures(previous, view)
+			}
+		}
+		a.hvBuild.verifying, a.hvBuild.verifyCancel, a.hvBuild.verifyStep = false, nil, ""
+		a.hvBuild.serial++
+		a.mu.Unlock()
+		if view == nil {
+			view = hvCheckNewRun(hvCheckStepWatch, hvCheckPost, hvBuildRevision(plan), time.Now(), nil)
+		}
+		a.hvCheckKeep(plan, view)
+		for _, line := range hvCheckNewFailures(previous, view) {
+			a.vmwareLog("Watch after the build of %s found a new failure: %s", plan.Name, line)
+		}
+	}
 }
