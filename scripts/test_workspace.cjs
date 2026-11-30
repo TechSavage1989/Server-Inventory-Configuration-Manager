@@ -272,7 +272,7 @@ async function fixture(browser,old=false){
    const v=state.vmware;
    if(action==='inventory'){send(200,vm.inventory?{ok:true,serial:v.inventorySerial,inventory:vm.inventory,plan:vm.plan,sizing:vm.sizing,attention:vm.attention||[]}:{ok:true,inventory:null});return;}
    if(action==='hyperv'){Object.assign(v,{running:true,action:'hyperv',status:'connecting'});send(202,{ok:true});return;}
-   if(action==='switch'){const o=vm.other;if(!o||o.inventory.server!==data.server){send(400,{ok:false,error:data.server+' is not open in Discovery.'});return;}vm.other={inventory:vm.inventory,plan:vm.plan,conn:(v.connections||[]).find(c=>c.active)};vm.inventory=o.inventory;vm.plan=o.plan;v.inventorySerial++;v.server=o.inventory.server;v.connections=[Object.assign({},o.conn,{active:true}),Object.assign({},vm.other.conn,{active:false})];send(200,{ok:true,serial:v.inventorySerial});return;}
+   if(action==='switch'){vm.others=vm.others||{};if(vm.other){vm.others[vm.other.inventory.server]=vm.other;vm.other=null;}const o=vm.others[data.server];if(!o){send(400,{ok:false,error:data.server+' is not open in Discovery.'});return;}const cur=(v.connections||[]).find(c=>c.active);delete vm.others[data.server];if(cur){vm.others[cur.server]={inventory:vm.inventory,plan:vm.plan,conn:cur};}vm.inventory=o.inventory;vm.plan=o.plan;v.inventorySerial++;v.server=o.inventory.server;v.connections=(v.connections||[]).map(c=>Object.assign({},c,{active:c.server===data.server}));send(200,{ok:true,serial:v.inventorySerial});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
    if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
    if(action==='guest-auto/identity'){send(200,{ok:true,notes:["The new VM kept the old VM's BIOS UUID {421C5E6F-0A1B-2C3D-4E5F-607182930010}."]});return;}
@@ -284,7 +284,11 @@ async function fixture(browser,old=false){
    if(action==='connect'){Object.assign(v,{running:true,action:'connect',status:'connecting',server:data.server,account:data.user,certificate:null});send(202,{ok:true});return;}
    if(action==='plan'){vm.plan=JSON.parse(JSON.stringify(data.plan));if(data.suggest){vm.plan.vms.forEach((p,i)=>{if(p.manual&&!data.resetManual){return;}p.manual=false;p.hold=i===2;p.wave=i===2?0:(i===3?1:2);p.why=i===2?'Blocked for Hyper-V.':(i===3?'Powered off, so nobody is using it.':'A running server with no special role in its name.');});vm.plan.waves=[{wave:1,title:'Pilot',reason:'Powered-off, test and development VMs go first.'},{wave:2,title:'General servers',reason:'Running servers with no special role in their names.'}];vm.plan.waveSize=data.waveSize||2;}if(vm.plan.scenario==='rolling'){vm.plan.rolling=vm.plan.rolling||{autoCapacity:true,stages:[],sourceCluster:''};if(!vm.plan.rolling.sourceCluster){vm.plan.rolling.sourceCluster='Prod-Cluster';}if(data.suggestStages){vm.plan.rolling.stages=['esx03.example.com','esx01.example.com','esx02.example.com'].map((h,i)=>({host:h,wave:i+1,moveFirst:i===2,notes:''}));}if(vm.plan.rolling.autoCapacity){Object.assign(vm.plan.capacity,{nodes:3,coresPerNode:32,memoryGbPerNode:512,usableStorageTb:4,reserveNodes:1});}}vm.sizing=['azure','aws'].includes(vm.plan.target)?Object.assign(vmwareSizingFixture(false),{status:'quota',notes:['Check the subscription quota covers 14 vCPUs.']}):vmwareSizingFixture(!!vm.plan.capacity.coresPerNode);send(200,{ok:true,plan:vm.plan,sizing:vm.sizing,rolling:vm.plan.scenario==='rolling'?vmRollingFixture(vm.plan):null,saved:true});return;}
    if(action==='export-plan'){v.runbookPath='C:\\Reports\\VMware_vc01\\Migration-Runbook.html';v.planCsvPath='C:\\Reports\\VMware_vc01\\Migration-Plan.csv';v.runbookDocxPath='C:\\Reports\\VMware_vc01\\Migration-Runbook.docx';send(200,{ok:true});return;}
-   if(action==='reset'){state.vmware=Object.assign(vmwareIdle(),{inventorySerial:v.inventorySerial+1,logs:v.logs});vm.inventory=null;vm.plan=null;send(200,{ok:true});return;}
+   if(action==='reset'){const cur=(v.connections||[]).find(c=>c.active);if(data&&data.server&&cur&&data.server!==cur.server){vm.others=vm.others||{};if(vm.other){vm.others[vm.other.inventory.server]=vm.other;vm.other=null;}delete vm.others[data.server];v.connections=v.connections.filter(c=>c.server!==data.server);v.inventorySerial++;send(200,{ok:true,serial:v.inventorySerial});return;}
+    const rest=(v.connections||[]).filter(c=>!c.active);vm.others=vm.others||{};if(vm.other){vm.others[vm.other.inventory.server]=vm.other;vm.other=null;}const next=rest.length?vm.others[rest[rest.length-1].server]:null;
+    state.vmware=Object.assign(vmwareIdle(),{inventorySerial:v.inventorySerial+1,logs:v.logs});vm.inventory=null;vm.plan=null;
+    if(next){delete vm.others[next.inventory.server];vm.inventory=next.inventory;vm.plan=next.plan;Object.assign(state.vmware,{status:'connected',server:next.inventory.server,summary:v.summary,connections:rest.map(c=>Object.assign({},c,{active:c.server===next.inventory.server}))});}
+    send(200,{ok:true,serial:state.vmware.inventorySerial});return;}
    if(action==='prepare'){Object.assign(v,{running:true,action:'prepare',status:'preparing'});send(202,{ok:true});return;}
    if(action==='move'){Object.assign(v,{running:true,action:'move',status:'moving'});send(202,{ok:true});return;}
    if(action==='target/connect'){v.target=Object.assign(v.target||{},{platform:data.platform,server:data.server,user:data.user,node:data.node||'pve1',connected:true,inventory:{platform:data.platform,version:'Proxmox VE 8.3.0',nodes:[{id:'pve1',name:'pve1',detail:'online'}],storages:[{id:'local-lvm',name:'local-lvm',detail:'lvmthin, images, 1.0 TB free'},{id:'ceph-vm',name:'ceph-vm',detail:'rbd, images, 9.0 TB free'}],networks:[{id:'vmbr0',name:'vmbr0',detail:'bridge'},{id:'vmbr1',name:'vmbr1',detail:'bridge'}]},serial:(v.target&&v.target.serial||0)+1});send(200,{ok:true,inventory:v.target.inventory});return;}
@@ -1342,25 +1346,31 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>/91%/.test(document.querySelector('#hvuHosts').textContent),null,{timeout:8000});assert.deepEqual(await hvuBox(f),before,'a new reading moves nothing');
   await f.page.locator('#vmObjTab-summary').click();const n=f.vcperf.calls.length;await f.page.waitForTimeout(6000);assert.equal(f.vcperf.calls.length,n,'nothing is polled while the tab is not shown');
  }finally{await f.close();}});
- await check('Discovery keeps a vCenter and a Hyper-V host open at once and switches between them without reading again',async()=>{const f=await fixture(browser);try{
+ await check('Discovery keeps any number of vCenter, ESXi and Hyper-V connections open in tabs grouped by platform, switches without reading again and closes tabs',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
-  // A Hyper-V host read beside it: vCenter waits in the tree.
+  // Two vCenters and two Hyper-V hosts: the second Hyper-V host is shown.
   const hv=vmwareInventoryFixture();Object.assign(hv,{server:'hv01.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2022 Datacenter'});
-  f.vm.other={inventory:f.vm.inventory,plan:f.vm.plan,conn:{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,vms:4,hosts:3}};
-  f.vm.inventory=hv;
-  Object.assign(f.state.vmware,{server:'hv01.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hv01.example.com',serverType:'Hyper-V host'}),inventorySerial:2,
-   connections:[{server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:true,vms:4,hosts:3},{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:false,vms:4,hosts:3}]});
-  f.vm.other.conn.active=false;
-  // Each connection has its own tab with its own counts; the tree holds only
-  // the connection shown.
-  const tabs=f.page.locator('#vmConnTabs .vm-conn-tab');
-  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===2);
-  assert.equal(await tabs.count(),2,'one tab per connection and no Add tab once both kinds are open');
-  assert.deepEqual(await tabs.evaluateAll(l=>l.map(t=>[t.getAttribute('data-conn-server'),t.getAttribute('aria-selected'),t.querySelector('.vm-conn-kind').textContent])),[['vc01.example.com','false','vCenter'],['hv01.example.com','true','Hyper-V']]);
-  assert(/3 hosts · 4 VMs/.test(await tabs.nth(0).locator('.vm-conn-sub').textContent()),'the waiting tab shows its own counts');
-  assert.equal(await f.page.locator('#vmInvTree li.vm-inv-conn').count(),0,'the other connection is no longer an item in the tree');
-  assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'hv01.example.com');
-  assert(!/Also open/.test(await f.page.locator('#vmReadBarText').textContent()),'the tabs name the other connection, not the read bar');
+  const hv2=vmwareInventoryFixture();Object.assign(hv2,{server:'hv02.example.com',serverType:'Hyper-V host',product:'Microsoft Windows Server 2025 Datacenter'});
+  const vc2=vmwareInventoryFixture();Object.assign(vc2,{server:'esx02.example.com',serverType:'ESXi host'});
+  const vcConn={server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:false,vms:4,hosts:3};
+  const esxConn={server:'esx02.example.com',kind:'vsphere',serverType:'ESXi host',account:'root',signedIn:false,active:false,vms:4,hosts:3};
+  const hvConn={server:'hv01.example.com',kind:'hyperv',serverType:'Hyper-V host',active:false,vms:4,hosts:3};
+  const hv2Conn={server:'hv02.example.com',kind:'hyperv',serverType:'Hyper-V host',active:true,vms:4,hosts:3};
+  f.vm.others={'vc01.example.com':{inventory:f.vm.inventory,plan:f.vm.plan,conn:vcConn},'esx02.example.com':{inventory:vc2,plan:f.vm.plan,conn:esxConn},'hv01.example.com':{inventory:hv,plan:f.vm.plan,conn:hvConn}};
+  f.vm.inventory=hv2;
+  Object.assign(f.state.vmware,{server:'hv02.example.com',account:'',summary:Object.assign(vmwareSummaryFixture(),{server:'hv02.example.com',serverType:'Hyper-V host'}),inventorySerial:2,
+   connections:[vcConn,hvConn,esxConn,hv2Conn]});
+  // Each connection has its own tab with its own counts, in a row per
+  // platform; the tree holds only the connection shown.
+  const tabs=f.page.locator('#vmConnTabs [data-conn-server]');
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===4);
+  const rows=await f.page.locator('#vmConnTabs .vm-conn-group').evaluateAll(l=>l.map(r=>[r.querySelector('.vm-conn-group-label span').textContent,[...r.querySelectorAll('[data-conn-server]')].map(t=>t.getAttribute('data-conn-server')),!!r.querySelector('[data-conn-add]')]));
+  assert.deepEqual(rows,[['VMware',['vc01.example.com','esx02.example.com'],true],['Hyper-V',['hv01.example.com','hv02.example.com'],true]],'VMware and Hyper-V tabs are separate, in the order they were opened, each row with an Add tab');
+  assert.deepEqual(await tabs.evaluateAll(l=>l.map(t=>[t.getAttribute('aria-selected'),t.querySelector('.vm-conn-kind').textContent])),[['false','vCenter'],['false','ESXi'],['false','Hyper-V'],['true','Hyper-V']]);
+  assert(/3 hosts · 4 VMs/.test(await tabs.nth(0).locator('.vm-conn-sub').textContent()),'a waiting tab shows its own counts');
+  assert(/not signed in/.test(await tabs.nth(1).locator('.vm-conn-sub').textContent()),'a waiting tab without a sign-in says so');
+  assert.equal(await f.page.locator('#vmInvTree li.vm-inv-conn').count(),0,'the other connections are not items in the tree');
+  assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'hv02.example.com');
   // Change or read again opens only the shown connection's read section.
   await f.page.locator('#vmReadBarToggle').click();
   assert.equal(await f.page.locator('#vmReadPanels').getAttribute('data-kind'),'hyperv');
@@ -1372,13 +1382,28 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(vmwareCalls(f,'switch').map(c=>c.body),[{server:'vc01.example.com'}]);
   assert.equal(f.vmwareCalls.filter(c=>c.action==='connect'||c.action==='hyperv').length,reads,'switching reads nothing');
   await f.page.waitForFunction(()=>{const t=document.querySelector('#vmConnTabs [data-conn-server="vc01.example.com"]');return t&&t.getAttribute('aria-selected')==='true';});
-  // Keyboard: arrow to the Hyper-V tab and Enter switches back.
+  assert.deepEqual(await tabs.evaluateAll(l=>l.map(t=>t.getAttribute('data-conn-server'))),['vc01.example.com','esx02.example.com','hv01.example.com','hv02.example.com'],'tabs keep their places when another is shown');
+  // Keyboard: arrows move along every tab and Enter switches.
   await f.page.locator('#vmConnTabs [aria-selected="true"]').focus();await f.page.keyboard.press('ArrowRight');
-  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'hv01.example.com');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'esx02.example.com');
   await f.page.keyboard.press('Enter');
-  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='hv01.example.com');
+  await f.page.waitForFunction(()=>document.querySelector('#vmDrawerTitle').textContent==='esx02.example.com');
   assert.equal(vmwareCalls(f,'switch').length,2);
   await layoutAt(f,'connection tabs');
+  // Closing a waiting tab leaves the one shown alone.
+  await f.page.locator('#vmConnTabs [data-conn-close="hv01.example.com"]').click();
+  await f.page.waitForFunction(()=>document.querySelectorAll('#vmConnTabs [data-conn-server]').length===3);
+  assert.deepEqual(vmwareCalls(f,'reset').map(c=>c.body),[{server:'hv01.example.com',tab:true}]);
+  assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'esx02.example.com');
+  // A plan copying with vc01's session keeps its tab from closing, and blocks no read.
+  f.state.vmware.planCopy={plans:['Wave 1'],servers:['vc01.example.com'],vms:1};
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#vmConnTabs [data-conn-close="vc01.example.com"]');return x&&x.disabled;});
+  assert(/plan copying/.test(await tabs.nth(0).locator('.vm-conn-sub').textContent()));
+  assert(!(await f.page.locator('#vmConnTabs [data-conn-close="esx02.example.com"]').isDisabled()),'other tabs still close');
+  assert(await f.page.locator('#vmReadNotice').isHidden(),'no banner says reading another vCenter waits');
+  await f.page.locator('#vmConnTabs [data-conn-add="vsphere"]').click();
+  assert(!(await f.page.locator('#vmConnect').isDisabled())||!(await f.page.locator('#vmServer').inputValue()),'a new vCenter can be read while the plan copies');
+  assert.equal(await f.page.locator('#vmServer').inputValue(),'','the server field starts empty for a new tab');
  }finally{await f.close();}});
  await check('Discovery offers an Add tab for the other kind of connection, with only its own read section',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
@@ -2933,17 +2958,17 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
   f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,
    planCopy:{plans:['Wave 1'],servers:['vc01.example.com'],vms:4,cutover:false}});
-  await goTool(f,'environment');await f.page.waitForFunction(()=>!document.querySelector('#vmReadNotice').classList.contains('hidden'));
-  const notice=await f.page.locator('#vmReadNotice').textContent();
-  assert(notice.includes('Migration plan “Wave 1” is copying 4 VMs from vc01.example.com')&&notice.includes('read vc01.example.com again'),notice);
-  assert.equal(await f.page.locator('#vmwareTabBadge').textContent(),'Plan copying');
+  await goTool(f,'environment');await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Plan copying');
+  // Every server reads into its own tab (rule 101): nothing waits for the copy.
+  assert(await f.page.locator('#vmReadNotice').isHidden(),'no notice says reading waits for the plan');
   await openReads(f);await f.page.locator('#vmServer').fill('vc01.example.com');await f.page.locator('#vmUser').fill('readonly@vsphere.local');
   assert(await f.page.locator('#vmConnect').isEnabled(),'reading the same vCenter again stays available');
-  await f.page.locator('#vmServer').fill('vc02.example.com');assert(await f.page.locator('#vmConnect').isDisabled(),'reading another vCenter waits for the copy');
-  assert(await f.page.locator('#vmOpenInventory').isDisabled()&&await f.page.locator('#vmReset').isDisabled(),'reads that replace the session wait');
-  assert(await f.page.locator('#vmHvRead').isEnabled(),'a Hyper-V host can be read beside the vCenter the plan copies with (rule 91)');
+  await f.page.locator('#vmServer').fill('vc02.example.com');assert(await f.page.locator('#vmConnect').isEnabled(),'reading another vCenter opens a new tab while the copy runs');
+  assert(await f.page.locator('#vmOpenInventory').isEnabled(),'a saved inventory opens in a tab of its own');
+  assert(await f.page.locator('#vmReset').isDisabled(),'the session the plan copies with cannot be forgotten');
+  assert(/copying/.test(await f.page.locator('#vmReset').getAttribute('title')),'Forget says why it waits');
+  assert(await f.page.locator('#vmHvRead').isEnabled(),'a Hyper-V host can be read beside the vCenter the plan copies with');
   assert(await f.page.locator('#vmOutputRoot').isEnabled(),'the save folder can still be changed');
-  await f.page.locator('#vmReadNoticeOpen').click();await f.page.waitForFunction(()=>!document.querySelector('#tabPlans').classList.contains('hidden'));
   await goTool(f,'server');assert(await f.page.locator('#startButton').isEnabled(),'This server can collect while a plan copies');assert(await f.page.locator('#configLockNotice').isHidden());
   await goTool(f,'movevms');await f.page.waitForFunction(()=>!document.querySelector('#vmBusyNotice').classList.contains('hidden'));
   assert((await f.page.locator('#vmBusyNotice').textContent()).includes('Wave 1'),'Move VMs says why its steps wait');assert(await f.page.locator('#vmReadNotice').isHidden());

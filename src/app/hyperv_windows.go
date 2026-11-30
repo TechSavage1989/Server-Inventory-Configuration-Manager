@@ -67,16 +67,11 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Type the password for " + user + ", or choose your current sign-in."})
 		return
 	}
-	// Reading the Hyper-V host already open refreshes it. A vCenter or
-	// ESXi connection stays open beside it (rule 91); reading another
-	// Hyper-V host replaces the one open, which waits while a migration
-	// plan copies.
+	// Reading a Hyper-V host already open refreshes its tab; any other
+	// host opens in a tab of its own beside every connection already open
+	// (rule 101), so nothing waits for a migration plan copy.
 	if status, message := a.startVMwareActionWith("hyperv", func() string {
-		current, open := a.vmware.connOfKind(vmConnKindHyperV)
-		if !open || current.inventory == nil || hypervSameHost(vmNonEmpty(host, a.computerName), current.inventory.Server) {
-			return ""
-		}
-		return a.vmSessionSwitchRefusalLocked("Reading Hyper-V host " + vmNonEmpty(host, a.computerName))
+		return a.vmware.roomFor(vmNonEmpty(host, a.computerName), vmConnKindHyperV)
 	}); status != 0 {
 		writeJSON(response, status, map[string]any{"ok": false, "error": message})
 		return
@@ -118,7 +113,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		reportPath, writeErr := writeDiscoveryOutputs(folder, inventory)
 		plan := a.loadVMwarePlan(inventory)
 		a.mu.Lock()
-		a.vmware.bringForward(vmConnKindHyperV)
+		a.vmware.bringForward(inventory.Server, vmConnKindHyperV)
 		a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint, a.vmware.certificate = inventory.Server, user, "", "", nil
 		a.vmware.inventory = inventory
 		a.vmware.inventorySerial++
@@ -187,15 +182,4 @@ func (a *application) runHyperVRead(ctx context.Context, host, user, password st
 		return nil, errors.New("the Hyper-V host's report is too large")
 	}
 	return parseHypervResult(data)
-}
-
-// hypervSameHost compares two names of a Hyper-V host, full or short.
-func hypervSameHost(a, b string) bool {
-	if strings.EqualFold(a, b) {
-		return true
-	}
-	if strings.Trim(a, "0123456789.") == "" || strings.Trim(b, "0123456789.") == "" {
-		return false
-	}
-	return strings.EqualFold(strings.SplitN(a, ".", 2)[0], strings.SplitN(b, ".", 2)[0])
 }

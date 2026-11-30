@@ -1840,10 +1840,7 @@ func (a *application) hvBuildAttachRead(facts *hvBuildFacts) string {
 	}
 	plan := *a.hvBuild.plan
 	plan.Nodes = append([]hvBuildNode{}, plan.Nodes...)
-	folders := []string{a.vmware.outputFolder}
-	if a.vmware.other != nil {
-		folders = append(folders, a.vmware.other.outputFolder)
-	}
+	folders := a.vmware.outputFolders()
 	root := a.defaultOutputRoot
 	a.mu.Unlock()
 	if strings.TrimSpace(root) == "" {

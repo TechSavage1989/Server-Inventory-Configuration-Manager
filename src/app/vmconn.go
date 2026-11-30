@@ -1,16 +1,22 @@
 package main
 
-import "strings"
+import (
+	"fmt"
+	"sort"
+	"strings"
+)
 
-// Two Discovery connections at once (rule 91). Discovery keeps one vCenter or
-// ESXi connection and one Hyper-V host or cluster connection. The one being
-// reviewed is the active connection, held in vmwareRuntime's own fields as
-// before, so every tool that reads a.vmware.inventory works on what the
-// operator has open. The other kind waits in vmwareRuntime.other with its
-// inventory, plan, report paths and, for vSphere, its sign-in, so switching
-// back needs no new read. Migration plans, rollback, the old-VM checks and
-// the consoles find the vSphere sign-in in either place (vsphereConn), so a
-// plan keeps copying while the operator reviews the Hyper-V side.
+// Discovery connections (rules 91 and 101). Discovery keeps any number of
+// vCenter, ESXi and Hyper-V host or cluster connections open, each in its
+// own tab, grouped by platform on the page. The one being reviewed is the
+// active connection, held in vmwareRuntime's own fields as before, so every
+// tool that reads a.vmware.inventory works on what the operator has open.
+// The others wait in vmwareRuntime.others with their inventory, plan,
+// report paths and, for vSphere, their sign-in, so switching back needs no
+// new read. Migration plans, rollback, the old-VM checks and the consoles
+// find each server's sign-in and inventory wherever it waits (signInFor,
+// inventoryFor), so a plan keeps copying with its own session while the
+// operator reads, opens or reviews any other server.
 
 const (
 	vmConnKindVSphere = "vsphere"
@@ -33,10 +39,20 @@ type vmConnFields struct {
 	runbookPath     string
 	planCSVPath     string
 	plan            *vmPlan
-	// other is the connection of the other kind, waiting while this one
-	// is reviewed.
-	other *vmConnection
+	// order places the active connection's tab among the others; tabs
+	// keep their places when another one is shown.
+	order uint64
+	// others are the connections waiting while the active one is
+	// reviewed, in no particular order (connections sorts them).
+	others []vmConnection
+	// lastOrder hands out tab places; parked is the server shown before
+	// the active one, which a failed first sign-in shows again.
+	lastOrder uint64
+	parked    string
 }
+
+// vmMaxConnections is how many connections Discovery keeps open at once.
+const vmMaxConnections = 16
 
 // vmConnection is one Discovery connection.
 type vmConnection struct {
@@ -45,6 +61,7 @@ type vmConnection struct {
 	plan                                  *vmPlan
 	outputFolder, reportPath              string
 	runbookPath, planCSVPath              string
+	order                                 uint64
 }
 
 // kind is vmConnKindHyperV for a Hyper-V inventory, vmConnKindVSphere for
@@ -65,13 +82,20 @@ func (c vmConnection) kind() string {
 
 func (c vmConnection) empty() bool { return c.server == "" && c.inventory == nil }
 
-// activeConn is the connection being reviewed.
+// activeConn is the connection being reviewed. A connection that has no
+// tab place yet gets the next one.
 func (v *vmConnFields) activeConn() vmConnection {
-	return vmConnection{
+	c := vmConnection{
 		server: v.server, account: v.account, password: v.password, thumbprint: v.thumbprint,
 		inventory: v.inventory, plan: v.plan,
 		outputFolder: v.outputFolder, reportPath: v.reportPath, runbookPath: v.runbookPath, planCSVPath: v.planCSVPath,
 	}
+	if !c.empty() && v.order == 0 {
+		v.lastOrder++
+		v.order = v.lastOrder
+	}
+	c.order = v.order
+	return c
 }
 
 // setActive makes c the connection being reviewed. The page reads the
@@ -80,66 +104,155 @@ func (v *vmConnFields) setActive(c vmConnection) {
 	v.server, v.account, v.password, v.thumbprint = c.server, c.account, c.password, c.thumbprint
 	v.inventory, v.plan = c.inventory, c.plan
 	v.outputFolder, v.reportPath, v.runbookPath, v.planCSVPath = c.outputFolder, c.reportPath, c.runbookPath, c.planCSVPath
+	v.order = c.order
+	if c.empty() {
+		v.order = 0
+	}
 	v.certificate = nil
 	v.inventorySerial++
 }
 
-// makeRoomFor gets the active slot ready for a connection of kind: when the
-// active connection is the other kind it waits in v.other (replacing what
-// waited there, which is of kind), and the active slot is emptied. It
-// returns the connection that was dropped, if any. A connection of the same
-// kind stays active, so the caller replaces or refreshes it as before.
-func (v *vmConnFields) makeRoomFor(kind string) (dropped vmConnection) {
-	active := v.activeConn()
-	if active.empty() || active.kind() == kind {
-		return vmConnection{}
+// vmConnMatches is true when c is the connection of server and kind ("" is
+// any kind). A Hyper-V host matches by its short name too (read by its
+// full name once and by its short name later).
+func vmConnMatches(c vmConnection, server, kind string) bool {
+	server = strings.TrimSpace(server)
+	if c.empty() || server == "" || (kind != "" && c.kind() != kind) {
+		return false
 	}
-	if v.other != nil {
-		dropped = *v.other
+	if strings.EqualFold(vmConnServer(c), server) || strings.EqualFold(c.server, server) {
+		return true
 	}
-	parked := active
-	v.other = &parked
-	v.setActive(vmConnection{})
-	return dropped
+	return c.kind() == vmConnKindHyperV && (hypervSameHost(vmConnServer(c), server) || hypervSameHost(c.server, server))
 }
 
-// waiting is the connection not being reviewed, or nil.
-func (v *vmConnFields) waiting() *vmConnection { return v.other }
-
-// connOfKind returns the connection of kind, active or waiting.
-func (v *vmConnFields) connOfKind(kind string) (vmConnection, bool) {
-	if active := v.activeConn(); !active.empty() && active.kind() == kind {
-		return active, true
+// hypervSameHost is true when two Hyper-V host names name the same
+// computer: equal, or the same short name (addresses only when equal).
+func hypervSameHost(a, b string) bool {
+	if strings.EqualFold(a, b) {
+		return true
 	}
-	if v.other != nil && v.other.kind() == kind {
-		return *v.other, true
+	if a == "" || b == "" || strings.Trim(a, "0123456789.") == "" || strings.Trim(b, "0123456789.") == "" {
+		return false
+	}
+	return strings.EqualFold(strings.SplitN(a, ".", 2)[0], strings.SplitN(b, ".", 2)[0])
+}
+
+// waitingIndex is the place in v.others of server's connection, or -1.
+func (v *vmConnFields) waitingIndex(server, kind string) int {
+	for i := range v.others {
+		if vmConnMatches(v.others[i], server, kind) {
+			return i
+		}
+	}
+	return -1
+}
+
+// isOpen is true when server (of kind, "" for any) is open, shown or not.
+func (v *vmConnFields) isOpen(server, kind string) bool {
+	return vmConnMatches(v.activeConn(), server, kind) || v.waitingIndex(server, kind) >= 0
+}
+
+// count is how many connections are open.
+func (v *vmConnFields) count() int {
+	n := len(v.others)
+	if !v.activeConn().empty() {
+		n++
+	}
+	return n
+}
+
+// roomFor says why server cannot be opened as a new tab, or "".
+func (v *vmConnFields) roomFor(server, kind string) string {
+	if v.isOpen(server, kind) || v.count() < vmMaxConnections {
+		return ""
+	}
+	return fmt.Sprintf("Discovery already has %d connections open. Close a tab you no longer need, then read %s.", vmMaxConnections, vmNonEmpty(server, "the server"))
+}
+
+// parkActive moves the active connection aside, keeping its tab. A
+// connection that holds nothing to come back to (a sign-in that never
+// read) is dropped.
+func (v *vmConnFields) parkActive() {
+	active := v.activeConn()
+	if !active.empty() && (active.inventory != nil || active.password != "") {
+		v.others = append(v.others, active)
+		v.parked = vmConnServer(active)
+	}
+	v.setActive(vmConnection{})
+}
+
+// bringForward makes the active slot the place for server's connection:
+// its tab is shown when it is open (the active one waits), otherwise the
+// active connection waits and the slot is emptied for a new one. It reports
+// whether the connection is new.
+func (v *vmConnFields) bringForward(server, kind string) bool {
+	if vmConnMatches(v.activeConn(), server, kind) {
+		return false
+	}
+	if i := v.waitingIndex(server, kind); i >= 0 {
+		v.switchToIndex(i)
+		return false
+	}
+	v.parkActive()
+	return true
+}
+
+// keepWaiting puts c beside the active connection, replacing the waiting
+// connection of the same server (whose tab place it keeps).
+func (v *vmConnFields) keepWaiting(c vmConnection) {
+	if i := v.waitingIndex(vmConnServer(c), c.kind()); i >= 0 {
+		c.order = v.others[i].order
+		v.others[i] = c
+		return
+	}
+	v.lastOrder++
+	c.order = v.lastOrder
+	v.others = append(v.others, c)
+}
+
+// waiting lists the connections not being reviewed.
+func (v *vmConnFields) waiting() []vmConnection { return v.others }
+
+// all lists every open connection, the active one first.
+func (v *vmConnFields) all() []vmConnection {
+	list := []vmConnection{}
+	if active := v.activeConn(); !active.empty() {
+		list = append(list, active)
+	}
+	return append(list, v.others...)
+}
+
+// vsphereConnFor is server's vCenter or ESXi connection, shown or waiting.
+func (v *vmConnFields) vsphereConnFor(server string) (vmConnection, bool) {
+	for _, c := range v.all() {
+		if vmConnMatches(c, server, vmConnKindVSphere) {
+			return c, true
+		}
 	}
 	return vmConnection{}, false
 }
 
-// vsphereConn is the vCenter or ESXi connection, active or waiting.
-func (v *vmConnFields) vsphereConn() (vmConnection, bool) {
-	return v.connOfKind(vmConnKindVSphere)
-}
-
-// vsphereSignIn is the vSphere sign-in held for server (empty password when
-// none is held). Migration plans, rollback and consoles use it whichever
-// connection is being reviewed.
+// vsphereSignIn is the vSphere sign-in held for server. With server "" it
+// is the one shown when it is signed in, else the first one signed in.
+// Migration plans, rollback and consoles use it whichever connection is
+// being reviewed.
 func (v *vmConnFields) vsphereSignIn(server string) (vmConnection, bool) {
-	c, ok := v.vsphereConn()
-	if !ok || c.password == "" || (server != "" && !strings.EqualFold(c.server, server)) {
-		return vmConnection{}, false
+	for _, c := range v.all() {
+		if c.kind() == vmConnKindVSphere && c.password != "" && (server == "" || vmConnMatches(c, server, vmConnKindVSphere)) {
+			return c, true
+		}
 	}
-	return c, true
+	return vmConnection{}, false
 }
 
-// inventoryFor is the inventory of server, active first, then waiting.
+// inventoryFor is the inventory of server, active first, then waiting;
+// with server "" the active one, else the first open.
 func (v *vmConnFields) inventoryFor(server string) *vmInventory {
-	if v.inventory != nil && (server == "" || strings.EqualFold(v.inventory.Server, server)) {
-		return v.inventory
-	}
-	if v.other != nil && v.other.inventory != nil && (server == "" || strings.EqualFold(v.other.inventory.Server, server)) {
-		return v.other.inventory
+	for _, c := range v.all() {
+		if c.inventory != nil && (server == "" || strings.EqualFold(c.inventory.Server, server)) {
+			return c.inventory
+		}
 	}
 	return nil
 }
@@ -147,11 +260,21 @@ func (v *vmConnFields) inventoryFor(server string) *vmInventory {
 // inventories lists every open inventory, the active one first.
 func (v *vmConnFields) inventories() []*vmInventory {
 	list := []*vmInventory{}
-	if v.inventory != nil {
-		list = append(list, v.inventory)
+	for _, c := range v.all() {
+		if c.inventory != nil {
+			list = append(list, c.inventory)
+		}
 	}
-	if v.other != nil && v.other.inventory != nil {
-		list = append(list, v.other.inventory)
+	return list
+}
+
+// outputFolders lists the discovery folders of every open connection.
+func (v *vmConnFields) outputFolders() []string {
+	list := []string{}
+	for _, c := range v.all() {
+		if c.outputFolder != "" {
+			list = append(list, c.outputFolder)
+		}
 	}
 	return list
 }
@@ -180,43 +303,72 @@ func (v *vmConnFields) markVMPoweredOff(vmID string) {
 	}
 }
 
+func (v *vmConnFields) switchToIndex(i int) {
+	next := v.others[i]
+	v.others = append(v.others[:i:i], v.others[i+1:]...)
+	v.parkActive()
+	v.setActive(next)
+}
+
 // switchTo makes the waiting connection whose server is server the active
 // one, and the active one waits. It reports whether it switched.
 func (v *vmConnFields) switchTo(server string) bool {
-	if v.other == nil || !strings.EqualFold(vmConnServer(*v.other), server) {
+	i := v.waitingIndex(server, "")
+	if i < 0 {
 		return false
 	}
-	next := *v.other
-	active := v.activeConn()
-	if active.empty() {
-		v.other = nil
-	} else {
-		v.other = &active
-	}
-	v.setActive(next)
+	v.switchToIndex(i)
 	return true
 }
 
-// forgetActive forgets the active connection; the waiting one, if any,
-// becomes active.
-func (v *vmConnFields) forgetActive() {
-	next := vmConnection{}
-	if v.other != nil {
-		next = *v.other
-		v.other = nil
+// closeWaiting closes the tab of a connection that is not shown.
+func (v *vmConnFields) closeWaiting(server string) bool {
+	i := v.waitingIndex(server, "")
+	if i < 0 {
+		return false
 	}
+	v.others = append(v.others[:i:i], v.others[i+1:]...)
+	return true
+}
+
+// forgetActive closes the active connection's tab; the tab beside it (the
+// one before it, else the one after), if any, is shown.
+func (v *vmConnFields) forgetActive() {
+	order, before, after := v.order, -1, -1
+	for i, c := range v.others {
+		if c.order < order && (before < 0 || c.order > v.others[before].order) {
+			before = i
+		}
+		if c.order >= order && (after < 0 || c.order < v.others[after].order) {
+			after = i
+		}
+	}
+	best := before
+	if best < 0 {
+		best = after
+	}
+	if best < 0 {
+		v.setActive(vmConnection{})
+		return
+	}
+	next := v.others[best]
+	v.others = append(v.others[:best:best], v.others[best+1:]...)
 	v.setActive(next)
 }
 
-// restoreWaitingIfEmpty makes the waiting connection active again when the
-// active slot holds nothing usable (a sign-in that failed after the Hyper-V
-// side was moved aside for it).
+// restoreWaitingIfEmpty shows again the connection that was shown before a
+// first sign-in when that sign-in failed (the active slot holds no
+// inventory).
 func (v *vmConnFields) restoreWaitingIfEmpty() bool {
-	if v.inventory != nil || v.other == nil {
+	if v.inventory != nil || len(v.others) == 0 {
 		return false
 	}
-	next := *v.other
-	v.other = nil
+	i := v.waitingIndex(v.parked, "")
+	if i < 0 {
+		return false
+	}
+	next := v.others[i]
+	v.others = append(v.others[:i:i], v.others[i+1:]...)
 	v.setActive(next)
 	return true
 }
@@ -303,38 +455,25 @@ func vmConnCountReadiness(state *vmConnectionState, inv *vmInventory, plan *vmPl
 	}
 }
 
-// connections lists the open connections for the page, the active first.
+// connections lists the open connections for the page in tab order.
 func (v *vmConnFields) connections() []vmConnectionState {
 	list := []vmConnectionState{}
-	if active := v.activeConn(); !active.empty() {
-		list = append(list, vmConnStateOf(active, true))
-	}
-	if v.other != nil && !v.other.empty() {
-		list = append(list, vmConnStateOf(*v.other, false))
+	conns := v.all()
+	sort.SliceStable(conns, func(i, j int) bool { return conns[i].order < conns[j].order })
+	activeOrder := v.order
+	for _, c := range conns {
+		list = append(list, vmConnStateOf(c, c.order == activeOrder && !v.activeConn().empty()))
 	}
 	return list
 }
 
-// planFor is the migration plan (network map, waves) of server's inventory,
-// active first, then waiting.
+// planFor is the migration plan (network map, waves) of server's
+// inventory, active first, then waiting.
 func (v *vmConnFields) planFor(server string) *vmPlan {
-	if v.inventory != nil && strings.EqualFold(v.inventory.Server, server) {
-		return v.plan
-	}
-	if v.other != nil && v.other.inventory != nil && strings.EqualFold(v.other.inventory.Server, server) {
-		return v.other.plan
+	for _, c := range v.all() {
+		if c.inventory != nil && strings.EqualFold(c.inventory.Server, server) {
+			return c.plan
+		}
 	}
 	return nil
-}
-
-// bringForward makes the active slot the place for a connection of kind:
-// the waiting connection of that kind comes forward (the active one waits),
-// or the active connection of the other kind moves aside. It returns the
-// connection that was dropped, if any.
-func (v *vmConnFields) bringForward(kind string) vmConnection {
-	if v.other != nil && v.other.kind() == kind {
-		v.switchTo(vmConnServer(*v.other))
-		return vmConnection{}
-	}
-	return v.makeRoomFor(kind)
 }

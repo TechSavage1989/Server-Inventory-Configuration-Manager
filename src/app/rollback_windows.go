@@ -531,14 +531,21 @@ func (a *application) markSourceAfterFixup(name string) {
 	name = strings.TrimSpace(name)
 	a.mu.Lock()
 	store := a.rbStoreLocked()
-	signIn, _ := a.vmware.vsphereConn()
-	server, user, password, thumbprint := signIn.server, signIn.account, signIn.password, signIn.thumbprint
 	a.mu.Unlock()
 	list, err := store.List()
 	if err != nil {
 		return
 	}
 	rec, why := fxRenameCandidate(list, name)
+	// The sign-in of the old VM's own server, whichever tab holds it.
+	server, user, password, thumbprint := "", "", "", ""
+	if rec != nil {
+		a.mu.Lock()
+		if signIn, ok := a.vmware.vsphereSignIn(rec.Source.Server); ok {
+			server, user, password, thumbprint = signIn.server, signIn.account, signIn.password, signIn.thumbprint
+		}
+		a.mu.Unlock()
+	}
 	note := func(status, message string) {
 		a.fixups.NoteStep(name, guestAutoFixStep{Step: fxRenameStep, Status: status, Message: message})
 		a.vmwareLogFor(name, "%s", message)

@@ -613,16 +613,26 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .hvu-meter{display:flex;align-items:center;gap:8px;white-space:nowrap}.hvu-two{display:flex;flex-direction:column}.hvu-bar{display:inline-block;width:70px;flex:0 0 70px;margin-top:0}.hvu-meter-text{min-width:3.2em}
 .hvu-table td.hvu-num,.hvu-table td:first-child{white-space:nowrap}.hvu-table td.hvu-hot{color:#a12a1f;font-weight:600}.hvu-vc td{white-space:nowrap}.hvu-sort{font-weight:600}.hvu-warn{margin-bottom:calc(6*var(--sp))}
 .hvu-account{margin-top:calc(12*var(--sp))}.hvu-account summary{cursor:pointer;color:#516178}.hvu-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:calc(6*var(--sp))}.hvu-fields input{width:200px}.hvu-why{min-height:calc(16*var(--fz));font-size:max(10.5px,calc(12*var(--fz)));color:#516178}
-.vm-conn-tabs{display:flex;align-items:stretch;gap:calc(6*var(--sp));margin-bottom:calc(8*var(--sp));border-bottom:1px solid #d3dce8;min-width:0}
-.vm-conn-tab{flex:0 1 calc(340*var(--fz));min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:calc(8*var(--sp));align-items:center;text-align:left;padding:calc(6*var(--sp)) calc(12*var(--sp));margin-bottom:-1px;border:1px solid #d3dce8;border-bottom-color:#d3dce8;border-radius:8px 8px 0 0;background:#f2f5f9;color:#3d5170;font:inherit;cursor:pointer}
+.vm-conn-tabs{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin-bottom:calc(8*var(--sp));min-width:0}
+.vm-conn-group{display:flex;align-items:stretch;min-width:0;border-bottom:1px solid #d3dce8}
+.vm-conn-group-label{flex:0 0 calc(92*var(--fz));display:flex;flex-direction:column;justify-content:center;padding:0 calc(8*var(--sp)) calc(4*var(--sp)) 0;font-weight:600;font-size:max(10.5px,calc(12*var(--fz)));color:#3d5170;white-space:nowrap}
+.vm-conn-group-label small{font-weight:400;color:#6b7c91;font-size:max(10.5px,calc(11*var(--fz)))}
+.vm-conn-strip{flex:1 1 auto;min-width:0;display:flex;align-items:stretch;gap:calc(6*var(--sp));overflow-x:auto;overflow-y:hidden;padding-top:2px;scrollbar-width:thin}
+.vm-conn-slot{flex:0 0 auto;display:flex;align-items:stretch;min-width:0;margin-bottom:-1px}
+.vm-conn-tab{flex:0 0 auto;width:calc(236*var(--fz));min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:calc(8*var(--sp));align-items:center;text-align:left;padding:calc(5*var(--sp)) calc(10*var(--sp));border:1px solid #d3dce8;border-bottom-color:#d3dce8;border-radius:8px 8px 0 0;background:#f2f5f9;color:#3d5170;font:inherit;cursor:pointer}
+.vm-conn-slot .vm-conn-tab{border-right:0;border-top-right-radius:0;padding-right:calc(4*var(--sp))}
+.vm-conn-close{flex:0 0 auto;width:26px;border:1px solid #d3dce8;border-left:0;border-radius:0 8px 0 0;background:#f2f5f9;color:#5a6d86;font:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0}
+.vm-conn-close:hover:not(:disabled){color:#b3261e;background:#e9eef5}.vm-conn-close:disabled{cursor:default;color:#b5c0ce}
+.vm-conn-close:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2px}
+.vm-conn-slot.sel .vm-conn-tab,.vm-conn-slot.sel .vm-conn-close{background:#fff;border-bottom-color:#fff;color:#16263d}
 .vm-conn-tab:hover{background:#e9eef5}.vm-conn-tab[aria-selected=true]{background:#fff;border-bottom-color:#fff;color:#16263d}.vm-conn-tab:disabled{cursor:default;opacity:.7}
 .vm-conn-tab:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2px}
 .vm-conn-tab .vm-ico{grid-row:1 / span 2;width:calc(18*var(--fz));height:calc(18*var(--fz))}
 .vm-conn-name{display:flex;gap:calc(6*var(--sp));align-items:baseline;min-width:0;font-weight:600;font-size:max(10.5px,calc(13*var(--fz)))}
 .vm-conn-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.vm-conn-kind{flex:0 0 auto;font-weight:500;color:#5a6d86;font-size:max(10.5px,calc(11.5*var(--fz)))}
 .vm-conn-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#5a6d86;font-size:max(10.5px,calc(11.5*var(--fz)))}
-.vm-conn-sub b{font-weight:600}.vm-conn-sub .ok{color:#1e7b45}.vm-conn-sub .warn{color:#9a6200}.vm-conn-sub .bad{color:#b3261e}
-.vm-conn-add{flex:0 1 calc(230*var(--fz));border-style:dashed;background:none;color:#2f5e9e}.vm-conn-add[aria-selected=true]{border-style:solid}
+.vm-conn-sub b{font-weight:600}.vm-conn-sub .ok{color:#1e7b45}.vm-conn-sub .warn{color:#9a6200}.vm-conn-sub .bad{color:#b3261e}.vm-conn-sub .live{color:#2f5e9e;font-weight:600}
+.vm-conn-add{flex:0 0 auto;width:calc(168*var(--fz));margin-bottom:-1px;border-style:dashed;background:none;color:#2f5e9e}.vm-conn-add[aria-selected=true]{border-style:solid}
 .vm-conn-add .vm-conn-plus{grid-row:1 / span 2;font-size:max(12px,calc(18*var(--fz)));line-height:1;font-weight:600}
 #vmReadPanels[data-kind=vsphere] .vm-read-hv,#vmReadPanels[data-kind=hyperv] .vm-read-vc{display:none}
 #vmReadPanels[data-kind] .vm-read-pair{display:block}
@@ -6750,35 +6760,32 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   }
   function vmHostKey(name){name=trimText(name).toLowerCase().replace(/^[a-z]+:\/\//,'').replace(/[\/?#].*$/,'').replace(/:\d+$/,'');return /^[\d.]+$/.test(name)?name:name.split('.')[0];}
   // What a Discovery read may do now, and why not: busy while another
-  // VMware step runs; while a migration plan copies, only a read of the same
-  // server (a refresh) may run, because the plan uses that session.
+  // VMware step runs. Every server opens in its own tab (rule 101), so a
+  // migration plan copying with one session blocks no read; only closing
+  // that server's tab waits (vmConnPlanBusy).
   function vmDiscoveryReadState(v){
-    var r={busy:vmBusy||!!v.running,keep:false,vc:false,hv:false,why:null,tone:''},plan=v.planCopy;
+    var r={busy:vmBusy||!!v.running,keep:false,vc:false,hv:false,why:null,tone:''};
     if(v.running){var tool=vmActionTools[v.action]||(/^guest-/.test(v.action||'')?'guest':'environment');
       r.why=vmReadActions[v.action]?null:{text:'A VMware step is running: '+vmActionName(v.action)+'. Reading waits until it ends; This server and the reports below stay available.',label:'Open it',open:tool==='environment'?null:function(){showTool(tool);}};return r;}
-    if(!plan){return r;}
-    var hyperV=!!(v.summary&&v.summary.serverType==='Hyper-V host'),cur=vmHostKey(v.server||'');
-    var typed=vmHostKey(byId('vmServer').value),hvTyped=vmHostKey(byId('vmHvHost').value)||vmHostKey(vmComputer()||'');
-    // Only a read that replaces the connection of its own kind waits (rule
-    // 91): a Hyper-V host can be read beside the vCenter a plan copies with.
-    var kinds={};vmArr(v.connections).forEach(function(c){kinds[c.kind]=vmHostKey(c.server||'');});
-    if(!v.connections){kinds[hyperV?'hyperv':'vsphere']=cur;}
-    r.keep=true;r.vc=!!kinds.vsphere&&(!typed||typed!==kinds.vsphere);r.hv=!!kinds.hyperv&&hvTyped!==kinds.hyperv;r.tone='info';
-    var srv=vmArr(plan.servers)[0]||v.server;
-    r.why={text:vmPlanCopyText(plan)+' and uses the session to '+(srv||'that server')+'. You can still read '+(srv||'the same server')+' again to refresh it, browse everything below, write reports and use This server. Reading another vCenter or ESXi host, opening a saved inventory and Forget would replace that session, so they are available again when this copy round ends. A Hyper-V host can be read beside it.',label:'Open Migration plans',open:function(){showTool('plans');}};
     return r;
+  }
+  // The server a migration plan copies with right now, when it is c's.
+  function vmConnPlanBusy(v,server){
+    var plan=v&&v.planCopy;if(!plan||!server){return '';}
+    var key=String(server).toLowerCase();
+    return vmArr(plan.servers).some(function(x){return String(x).toLowerCase()===key;})?vmPlanCopyText(plan)+' with this session. Its tab can be closed when this copy round ends.':'';
   }
   // Once an inventory is open, the read sections fold into one line so the
   // inventory starts near the top (owner, 2026-11-27); they open again for
   // Change or read again, a running read, a certificate to trust or a
   // failed read.
-  var vmReadOpen=false,vmReadInvKey='',vmAddKind='';
+  var vmReadOpen=false,vmReadInvKey='',vmAddKind='',vmAddFrom='';
   function syncVmReadPanels(v){
     var bar=byId('vmReadBar'),panels=byId('vmReadPanels'),inv=vmInventory,key=inv?vmInvKeyOf(inv):'';
     if(key!==vmReadInvKey){vmReadInvKey=key;vmReadOpen=false;}
     var conns=vmConnList(v),active=conns.filter(function(c){return c.active;})[0];
-    // A connection of the kind being added is open and shown: adding is done.
-    if(vmAddKind&&(active&&active.kind===vmAddKind||!inv)){vmAddKind='';}
+    // A new tab is shown (or nothing is open): adding is done.
+    if(vmAddKind&&(!inv||active&&active.server!==vmAddFrom)){vmAddKind='';}
     var must=!inv||!!v.running&&vmReadActions[v.action]||!!v.certificate||v.status==='connectfailed';
     var open=must||vmReadOpen||!!vmAddKind;
     bar.classList.toggle('hidden',!inv||must||!!vmAddKind);panels.classList.toggle('hidden',!open);
@@ -6795,64 +6802,110 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     renderVmConnTabs(v,conns);
   }
   // Discovery's connection tabs (owner, 2026-11-29: "hyper-V and Vmware, or
-  // any other hypervisor connection should have its own tab"). One tab per
-  // open connection (at most one vCenter or ESXi and one Hyper-V host, rule
-  // 91) with its own counts; the tab shown owns the tree, the summary, the
-  // readiness counts and the reports below. Switching reads nothing. A kind
-  // that is not open yet gets an Add tab that opens only its read section.
+  // any other hypervisor connection should have its own tab"; 2026-11-30:
+  // "open as many as you want each in it's own tab? hyper-v, and Vmware or
+  // other systems should be separate"). One row per platform, each with a
+  // tab per open connection (any number, rule 101) in the order they were
+  // opened, a close button and its own counts, then an Add tab. The tab
+  // shown owns the tree, the summary, the readiness counts and the reports
+  // below. Switching reads nothing.
+  var vmConnGroups=[{kind:'vsphere',label:'VMware',add:'Add vCenter or ESXi',addWhy:'Read a vCenter Server or ESXi host'},{kind:'hyperv',label:'Hyper-V',add:'Add a Hyper-V host',addWhy:'Read a Hyper-V host or cluster'}];
   function vmConnList(v){
     var list=vmArr(v.connections).filter(function(c){return c&&c.server;});
     if(!list.length&&vmInventory){list=[{server:vmInventory.server,kind:vmInventory.serverType==='Hyper-V host'?'hyperv':'vsphere',serverType:vmInventory.serverType,active:true,vms:vmArr(vmInventory.vms).length,hosts:vmArr(vmInventory.hosts).length}];}
     return list;
   }
-  var vmConnTabsSig='';
+  var vmConnTabsSig='',vmConnClosing='';
   function renderVmConnTabs(v,conns){
-    var box=byId('vmConnTabs'),busy=!!v.running||vmSwitching;
+    var box=byId('vmConnTabs'),busy=!!v.running||vmSwitching||!!vmConnClosing;
     // Only in the inventory view: the other views of the pane act on the
     // connection shown without offering to switch it.
     var show=conns.length&&vmView==='env';box.classList.toggle('hidden',!show);
     if(!show){box.textContent='';vmConnTabsSig='';return;}
-    var kinds={};conns.forEach(function(c){kinds[c.kind]=true;});
-    var items=conns.slice().sort(function(a,b){return (a.kind==='hyperv')-(b.kind==='hyperv');});
-    ['vsphere','hyperv'].forEach(function(k){if(!kinds[k]){items.push({add:k});}});
-    var sig=JSON.stringify([items,vmAddKind,busy]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
+    var reading=v.running&&(v.action==='connect'||v.action==='hyperv')?(v.action==='hyperv'?'hyperv':'vsphere'):'';
+    var plan=v.planCopy?vmArr(v.planCopy.servers):[];
+    var sig=JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
     var focused=box.contains(document.activeElement)?document.activeElement.getAttribute('data-conn-key'):'';
-    box.textContent='';
-    items.forEach(function(c){
-      var b=el('button','vm-conn-tab'+(c.add?' vm-conn-add':''));b.type='button';b.setAttribute('role','tab');
-      var key=c.add?'add:'+c.add:'conn:'+c.server,sel=c.add?vmAddKind===c.add:(!!c.active&&!vmAddKind);
-      b.setAttribute('data-conn-key',key);b.setAttribute('aria-selected',sel?'true':'false');b.tabIndex=sel?0:-1;b.setAttribute('aria-controls','vmViewEnv');
-      if(c.add){
-        b.appendChild(el('span','vm-conn-plus','+'));
-        b.appendChild(el('span','vm-conn-name',c.add==='hyperv'?'Add a Hyper-V host':'Add vCenter or ESXi'));
-        b.appendChild(el('span','vm-conn-sub','Opens beside '+conns[0].server));
-        b.title=(c.add==='hyperv'?'Read a Hyper-V host or cluster':'Read a vCenter Server or ESXi host')+' in its own tab. '+conns[0].server+' stays open, so nothing is read again.';
-        b.setAttribute('data-conn-add',c.add);
-      }else{
+    var keepScroll={};Array.prototype.forEach.call(box.querySelectorAll('.vm-conn-strip'),function(st){keepScroll[st.getAttribute('data-kind')]=st.scrollLeft;});
+    box.textContent='';var selEl=null;
+    vmConnGroups.forEach(function(g){
+      var mine=conns.filter(function(c){return c.kind===g.kind;});
+      var row=el('div','vm-conn-group');row.setAttribute('data-kind',g.kind);
+      var label=el('div','vm-conn-group-label');label.appendChild(el('span','',g.label));label.appendChild(el('small','',mine.length?vmPlural(mine.length,'connection'):'none open'));row.appendChild(label);
+      var strip=el('div','vm-conn-strip');strip.setAttribute('role','tablist');strip.setAttribute('aria-label',g.label+' connections');strip.setAttribute('data-kind',g.kind);
+      mine.forEach(function(c){
+        var key='conn:'+c.server,sel=!!c.active&&!vmAddKind;
+        var slot=el('div','vm-conn-slot'+(sel?' sel':''));
+        var b=el('button','vm-conn-tab');b.type='button';b.setAttribute('role','tab');
+        b.setAttribute('data-conn-key',key);b.setAttribute('aria-selected',sel?'true':'false');b.tabIndex=sel?0:-1;b.setAttribute('aria-controls','vmViewEnv');
         b.appendChild(vmIcon('root'));
         var name=el('span','vm-conn-name');name.appendChild(el('span','',c.server));name.appendChild(el('span','vm-conn-kind',vmConnKindText(c)));b.appendChild(name);
-        var sub=el('span','vm-conn-sub');
-        var bits=[[c.hosts,c.hosts===1?'host':'hosts',''],[c.vms,c.vms===1?'VM':'VMs','']];
-        if(c.vms){bits.push([c.ready||0,'ready','ok']);if(c.review){bits.push([c.review,'review','warn']);}if(c.blocked){bits.push([c.blocked,'blocked','bad']);}}
-        bits.forEach(function(x,i){if(i){sub.appendChild(document.createTextNode(' · '));}var n=el('b',x[2],formatCount(x[0]||0));sub.appendChild(n);sub.appendChild(document.createTextNode(' '+x[1]));});
-        if(c.kind==='vsphere'&&!c.signedIn&&!c.active){sub.appendChild(document.createTextNode(' · not signed in'));}
+        var sub=el('span','vm-conn-sub'),planBusy=vmConnPlanBusy(v,c.server);
+        if(c.active&&reading===c.kind){sub.appendChild(el('span','live','Reading…'));}
+        else{
+          var bits=[[c.hosts,c.hosts===1?'host':'hosts',''],[c.vms,c.vms===1?'VM':'VMs','']];
+          if(c.vms){bits.push([c.ready||0,'ready','ok']);if(c.review){bits.push([c.review,'review','warn']);}if(c.blocked){bits.push([c.blocked,'blocked','bad']);}}
+          bits.forEach(function(x,i){if(i){sub.appendChild(document.createTextNode(' · '));}var n=el('b',x[2],formatCount(x[0]||0));sub.appendChild(n);sub.appendChild(document.createTextNode(' '+x[1]));});
+          if(planBusy){sub.appendChild(document.createTextNode(' · '));sub.appendChild(el('span','live','plan copying'));}
+          else if(c.kind==='vsphere'&&!c.signedIn){sub.appendChild(document.createTextNode(' · not signed in'));}
+        }
         b.appendChild(sub);b.setAttribute('data-conn-server',c.server);
         b.title=c.server+' ('+vmConnKindText(c)+')'+(c.collectedAt?', read '+vmWhen(c.collectedAt):'')+(c.active?'':'. Show it: already read, so nothing is read again'+(c.kind==='vsphere'&&c.signedIn?' and the sign-in stays held':''))+'.';
-      }
-      b.disabled=busy&&!sel;if(b.disabled){b.title='A VMware step is running. Switching waits until it ends.';}
-      box.appendChild(b);
-      if(focused===key){b.focus();}
+        b.disabled=busy&&!sel;if(b.disabled){b.title='A VMware step is running. Switching waits until it ends.';}
+        var x=el('button','vm-conn-close','\u00d7');x.type='button';x.setAttribute('data-conn-close',c.server);x.setAttribute('aria-label','Close '+c.server);
+        x.disabled=!!planBusy||busy&&(sel||!!vmConnClosing);
+        x.title=planBusy||(x.disabled?'A VMware step is running. Closing waits until it ends.':'Close this tab. The reports stay in its folder; read it again to open it.');
+        slot.appendChild(b);slot.appendChild(x);strip.appendChild(slot);
+        if(sel){selEl=slot;}
+        if(focused===key){b.focus();}
+      });
+      var add=el('button','vm-conn-tab vm-conn-add');add.type='button';add.setAttribute('role','tab');
+      var akey='add:'+g.kind,asel=vmAddKind===g.kind;
+      add.setAttribute('data-conn-key',akey);add.setAttribute('aria-selected',asel?'true':'false');add.tabIndex=asel?0:-1;add.setAttribute('data-conn-add',g.kind);
+      add.appendChild(el('span','vm-conn-plus','+'));add.appendChild(el('span','vm-conn-name',g.add));
+      add.appendChild(el('span','vm-conn-sub',mine.length?'Opens in a new tab':'Opens beside the others'));
+      add.title=g.addWhy+' in a tab of its own. Every tab open stays open, so nothing is read again.';
+      add.disabled=busy&&!asel;if(add.disabled){add.title='A VMware step is running. Adding waits until it ends.';}
+      strip.appendChild(add);if(asel){selEl=add;}
+      if(focused===akey){add.focus();}
+      row.appendChild(strip);box.appendChild(row);
+      if(keepScroll[g.kind]){strip.scrollLeft=keepScroll[g.kind];}
     });
+    // The tab shown stays in view in its row.
+    if(selEl){var st=selEl.parentNode,l=selEl.offsetLeft-st.offsetLeft,r=l+selEl.offsetWidth;if(l<st.scrollLeft){st.scrollLeft=l;}else if(r>st.scrollLeft+st.clientWidth){st.scrollLeft=r-st.clientWidth;}}
   }
   function vmConnTabChoose(b){
     if(!b||b.disabled){return;}
     var add=b.getAttribute('data-conn-add'),server=b.getAttribute('data-conn-server');
-    if(add){vmAddKind=vmAddKind===add?'':add;vmConnTabsSig='';syncVmReadPanels(vmwareState()||{});
+    var v=vmwareState()||{},conns=vmConnList(v);
+    if(add){
+      var active=conns.filter(function(c){return c.active;})[0];
+      vmAddKind=vmAddKind===add?'':add;vmAddFrom=active?active.server:'';vmConnTabsSig='';
+      if(vmAddKind){
+        // The fields start empty when they still name a server already open,
+        // so the new tab is not a read of an open one.
+        var open=function(f){var k=vmHostKey(f.value);return k&&conns.some(function(c){return c.kind===add&&vmHostKey(c.server)===k;});};
+        if(add==='vsphere'&&open(byId('vmServer'))){byId('vmServer').value='';byId('vmPassword').value='';}
+        if(add==='hyperv'&&open(byId('vmHvHost'))){byId('vmHvHost').value='';byId('vmHvPassword').value='';}
+      }
+      syncVmReadPanels(v);
       if(vmAddKind){var f=byId(add==='hyperv'?'vmHvHost':'vmServer');if(f&&!f.disabled){f.focus();}}return;}
     var wasAdding=!!vmAddKind;vmAddKind='';vmConnTabsSig='';
-    var c=vmConnList(vmwareState()||{}).filter(function(x){return x.server===server;})[0];
+    var c=conns.filter(function(x){return x.server===server;})[0];
     if(c&&!c.active){vmSwitchConn(server);}
-    if(wasAdding||c&&c.active){syncVmReadPanels(vmwareState()||{});}
+    if(wasAdding||c&&c.active){syncVmReadPanels(v);}
+  }
+  // Closes one tab. The tab shown is replaced by the one before it.
+  function vmConnClose(server){
+    var v=vmwareState()||{},c=vmConnList(v).filter(function(x){return x.server===server;})[0];
+    if(!c||vmConnClosing){return;}
+    vmConnClosing=server;vmConnTabsSig='';syncVmReadPanels(v);
+    request('POST','/api/vmware/reset',{server:server,tab:true},function(err,data){vmConnClosing='';vmConnTabsSig='';
+      if(err){notice(err,true);syncVmReadPanels(vmwareState()||{});return;}
+      var st=vmwareState();
+      if(st){st.connections=vmArr(st.connections).filter(function(x){return x.server!==server;});if(data&&data.serial){st.inventorySerial=data.serial;}}
+      if(c.active){vmAfterForget(false);}else{syncVmReadPanels(st||{});}
+    });
   }
   function syncVmButtons(){
     var v=vmwareState()||{},locked=vmLocked(),running=!!v.running,admin=!!(latestState&&latestState.isAdministrator);
@@ -6864,7 +6917,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     byId('vmHvRead').disabled=read.busy||read.hv;
     byId('vmConnect').disabled=read.busy||read.vc||!trimText(byId('vmServer').value)||!trimText(byId('vmUser').value);
     byId('vmOpenInventory').disabled=read.busy||read.keep;byId('vmCertTrust').disabled=read.busy||read.vc;
-    byId('vmReset').classList.toggle('hidden',!v.server&&!v.summary);byId('vmReset').disabled=read.busy||read.keep;
+    byId('vmReset').classList.toggle('hidden',!v.server&&!v.summary);byId('vmReset').disabled=read.busy||!!vmConnPlanBusy(v,v.server);byId('vmReset').title=vmConnPlanBusy(v,v.server)||'Close the connection shown and forget the trust in its certificate. Other tabs stay open.';
     renderBusyNotice('vmReadNotice','vmReadNoticeText','vmReadNoticeOpen',read.why,read.tone);syncVmReadPanels(v);
     var stop=byId('vmStop');stop.classList.toggle('hidden',!(running&&(v.action==='connect'||v.action==='hyperv'||v.action==='compare'||v.action==='move'||v.action==='hvconnect'||v.action==='hvmove'||v.action==='media'||v.action==='upload'||v.action==='target-create'||v.action==='send')));stop.disabled=!!v.cancelRequested;stop.textContent=v.cancelRequested?'Stopping...':'Stop';
     byId('vmTargetSelect').disabled=vmBusy||running;
@@ -8849,7 +8902,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     var server=trimText(byId('vmServer').value),user=trimText(byId('vmUser').value),password=byId('vmPassword').value,v=vmwareState()||{};
     if(!server){vmSetStatus('vmConnectStatus','Type the vCenter or ESXi host name.',true);byId('vmServer').focus();return;}
     if(!user){vmSetStatus('vmConnectStatus','Type a user name, for example readonly@vsphere.local or root.',true);byId('vmUser').focus();return;}
-    var held=String(v.account||'').toLowerCase()===user.toLowerCase()&&String(v.server||'').toLowerCase()===server.toLowerCase();
+    // Any tab of this server whose sign-in is held for this user (rule 101).
+    var held=vmArr(v.connections).some(function(c){return c.kind==='vsphere'&&c.signedIn&&String(c.account||'').toLowerCase()===user.toLowerCase()&&vmHostKey(c.server)===vmHostKey(server);})||String(v.account||'').toLowerCase()===user.toLowerCase()&&String(v.server||'').toLowerCase()===server.toLowerCase()&&!vmArr(v.connections).length;
     if(!password&&!held&&!vmRememberedFor(v,server,user)){vmSetStatus('vmConnectStatus','Type the password for '+user+'.',true);byId('vmPassword').focus();return;}
     var body={server:server,user:user,password:password};if(thumbprint){body.thumbprint=thumbprint;}
     if(byId('vmRemember').checked&&!byId('vmRemember').disabled){body.remember=true;}
@@ -9554,7 +9608,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   ['vmHvHost','vmHvUser','vmHvPassword'].forEach(function(id){byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();readHyperV();}});});
   byId('vmCertTrust').addEventListener('click',function(){var v=vmwareState()||{};if(v.certificate){connectVmware(v.certificate.thumbprint);}});
   byId('vmOpenInventory').addEventListener('click',function(){vmPost('/api/vmware/open-inventory',{},'vmConnectStatus');});
-  byId('vmReset').addEventListener('click',function(){vmPost('/api/vmware/reset',{},'vmConnectStatus',function(err){if(err){return;}byId('vmServer').value='';byId('vmUser').value='';byId('vmPassword').value='';vmInventory=null;vmAttention=[];vmPlan=null;vmSizing=null;vmSelectedVM='';var v=vmwareState();if(v){v.server='';v.account='';v.summary=null;v.certificate=null;v.message='';v.status='idle';}vmInvRefresh(true);renderVmPlan();if(latestState){renderVMware(latestState);}byId('vmServer').focus();});});
+  // After the tab shown closes: the page drops it and the state's next
+  // answer shows the tab beside it (the inventory serial changed).
+  function vmAfterForget(clearFields){
+    if(clearFields){byId('vmServer').value='';byId('vmUser').value='';byId('vmPassword').value='';}
+    vmInventory=null;vmAttention=[];vmPlan=null;vmSizing=null;vmSelectedVM='';var v=vmwareState();if(v){v.server='';v.account='';v.summary=null;v.certificate=null;v.message='';v.status='idle';}vmInvRefresh(true);renderVmPlan();if(latestState){renderVMware(latestState);}
+    if(v&&v.inventorySerial&&!vmInvLoading&&vmArr(v.connections).length){loadVmInventory(v.inventorySerial);}
+  }
+  byId('vmReset').addEventListener('click',function(){vmPost('/api/vmware/reset',{},'vmConnectStatus',function(err,data){if(err){return;}var v=vmwareState();if(v){var shown=v.server;v.connections=vmArr(v.connections).filter(function(x){return !x.active&&x.server!==shown;});if(data&&data.serial){v.inventorySerial=data.serial;}}vmAfterForget(true);byId('vmServer').focus();});});
   byId('vmStop').addEventListener('click',function(){var button=this;button.disabled=true;request('POST','/api/vmware/cancel',{},function(err){if(err){button.disabled=false;notice(err,true);return;}var v=vmwareState();if(v){v.cancelRequested=true;}syncVmButtons();});});
   byId('vmSearch').addEventListener('input',renderVmTable);
   byId('vmTableBody').addEventListener('click',function(e){if(e.target.closest('button,input,.vm-pick-col')){return;}selectVmRow(e.target.closest('tr'),true);});
@@ -9612,7 +9673,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
   byId('vmAddStage').addEventListener('click',function(){if(!vmPlan||!vmPlan.rolling){return;}var st=vmArr(vmPlan.rolling.stages),wave=0;st.forEach(function(x){if(x.wave>wave){wave=x.wave;}});vmPlan.rolling.stages=st.concat([{host:'',wave:wave+1,moveFirst:true,notes:''}]);vmMarkPlanDirty();renderVmStages();});
   byId('vmWaveSearch').addEventListener('input',renderVmWaves);
   byId('vmSavePlan').addEventListener('click',function(){saveVmPlan(null,'Plan saved.');});
-  byId('vmConnTabs').addEventListener('click',function(e){vmConnTabChoose(e.target.closest('.vm-conn-tab'));});
+  byId('vmConnTabs').addEventListener('click',function(e){var x=e.target.closest('.vm-conn-close');if(x){if(!x.disabled){vmConnClose(x.getAttribute('data-conn-close'));}return;}vmConnTabChoose(e.target.closest('.vm-conn-tab'));});
   byId('vmConnTabs').addEventListener('keydown',function(e){
     var tabs=Array.prototype.slice.call(byId('vmConnTabs').querySelectorAll('.vm-conn-tab:not(:disabled)')),i=tabs.indexOf(document.activeElement),to=-1;
     if(i<0){return;}

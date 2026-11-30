@@ -275,7 +275,7 @@ window.TOUR_STEPS = [
      [
       "#vmConnTabs [data-conn-server]:not([aria-selected=\"true\"])",
       "One tab per connection",
-      "A vCenter and a Hyper-V host or cluster stay open together, each in its own tab with its own counts; click the other tab to show it without reading again."
+      "Any number of vCenters, ESXi hosts and Hyper-V hosts or clusters stay open together, each in its own tab with its own counts, VMware and Hyper-V in separate rows; click a tab to show it without reading again, or close it with its ×."
      ],
      [
       "#hvuData [data-hvu-tile=\"cpu\"]",
