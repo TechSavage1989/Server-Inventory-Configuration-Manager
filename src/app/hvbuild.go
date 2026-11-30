@@ -298,6 +298,10 @@ type hvBuildPlan struct {
 	// instead of matching the existing node's jumbo frame, VLAN ID and DHCP
 	// settings (hvbuild_match.go); off by default, so plans match.
 	SkipAdapterMatch bool `json:"skipAdapterMatch,omitempty"`
+	// SkipManagementTools leaves Hyper-V Manager and Failover Cluster
+	// Manager out of Install roles (hvbuild_mgmttools.go); off by default,
+	// so nodes get the management tools with their roles.
+	SkipManagementTools bool `json:"skipManagementTools,omitempty"`
 	// Layouts are the ESXi hosts' network layouts as vCenter reported them
 	// (hvbuild_layout.go), kept so a host rebuilt with Windows after it left
 	// vCenter is matched and filled from the layout it had.

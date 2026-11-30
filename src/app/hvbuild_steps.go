@@ -654,8 +654,14 @@ func hvBuildSteps(full hvBuildPlan) []hvBuildStepInfo {
 		add("localtools", "Cluster tools on this computer", "The Failover Cluster Module for Windows PowerShell, which the cluster steps use from here.", hvWhereHere, "")
 	}
 	roles := "Hyper-V and its PowerShell module"
+	if !plan.SkipManagementTools {
+		roles += " and Hyper-V Manager"
+	}
 	if clustered {
 		roles += ", Failover Clustering"
+		if !plan.SkipManagementTools {
+			roles += " and Failover Cluster Manager"
+		}
 	}
 	if plan.Storage.MPIO && plan.Storage.Kind != "none" {
 		roles += ", Multipath I/O"
@@ -859,6 +865,9 @@ func hvBuildStepByID(plan hvBuildPlan, id string) (hvBuildStepInfo, bool) {
 	if hvBuildUpdatesNode(id) != "" {
 		return hvBuildUpdatesStep(plan, id)
 	}
+	if hvBuildMgmtToolsNode(id) != "" {
+		return hvBuildMgmtToolsStep(plan, id)
+	}
 	for _, step := range hvBuildSteps(plan) {
 		if step.ID == id {
 			return step, true
@@ -876,6 +885,14 @@ func hvBuildStepComputers(plan hvBuildPlan, step hvBuildStepInfo) []string {
 		// Install updates runs on that one computer: a node or a host of
 		// SettingsHosts.
 		return []string{name}
+	}
+	if name := hvBuildMgmtToolsNode(step.ID); name != "" {
+		// Install management tools runs on that one computer: a node, an
+		// existing member or a host of SettingsHosts.
+		if computer, _, found := hvBuildMgmtToolsComputer(plan, name); found {
+			return []string{computer}
+		}
+		return []string{}
 	}
 	if name := hvBuildISCSIStepNode(step.ID) + hvBuildISCSIDedupeNode(step.ID); name != "" {
 		// The per-node iSCSI steps run on that node only.
@@ -1097,6 +1114,12 @@ func hvBuildScript(plan hvBuildPlan, stepID, computer string) (string, error) {
 		}
 		return hvBuildPrelude + hvBuildUpdatesScript(full.Settings.UpdatePackage) + hvBuildEpilogue, nil
 	}
+	if name := hvBuildMgmtToolsNode(step.ID); name != "" {
+		if !strings.EqualFold(name, computer) {
+			return "", fmt.Errorf("this step runs only on %s", name)
+		}
+		return hvBuildPrelude + hvBuildMgmtToolsScript(full, computer) + hvBuildEpilogue, nil
+	}
 	if strings.HasPrefix(stepID, hvBuildLMTestPrefix) {
 		if computer != hvBuildHere {
 			return "", errors.New("the live migration test runs on this computer")
@@ -1183,6 +1206,14 @@ func hvBuildRolesScript(plan hvBuildPlan) string {
 	if plan.Storage.MPIO && plan.Storage.Kind != "none" {
 		features = append(features, "Multipath-IO")
 	}
+	// The management tools go with the roles (Hyper-V Manager, Failover
+	// Cluster Manager) unless the plan leaves them out.
+	tools := hvBuildMgmtToolsFor(plan, plan.Cluster.Enabled)
+	for _, tool := range tools {
+		if tool.GUI {
+			features = append(features, tool.Name)
+		}
+	}
 	return `
 if (-not (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue)) { Block 'This is not Windows Server: Hyper-V hosts must run Windows Server 2012 R2 or later (Install-WindowsFeature is missing).' }
 else {
@@ -1196,16 +1227,7 @@ else {
 			return "    if (-not $system.PartOfDomain) { Block 'This node is not joined to a domain. Join every node to the same Active Directory domain before creating a failover cluster.' }\n"
 		}
 		return ""
-	}() + `    foreach ($name in ` + psList(features) + `) {
-        $feature = Get-WindowsFeature -Name $name
-        if (-not $feature) { Note ($name + ' is not available on this edition.'); continue }
-        if ([string]$feature.InstallState -eq 'InstallPending') { Note ($feature.DisplayName + ' is installed and waits for a restart.'); $state.restart = $true }
-        elseif ($feature.Installed) { Note ($feature.DisplayName + ' is installed.') }
-        else {
-            Plan-Change ('Install the Windows feature ' + $feature.DisplayName + ' (' + $name + ')') { param($n) $r = Install-WindowsFeature -Name $n; if ([string]$r.RestartNeeded -eq 'Yes') { $state.restart = $true } } $name
-        }
-    }
-}
+	}() + hvBuildFeatureInstallScript(features, hvBuildMgmtToolNames(tools, true)) + `}
 `
 }
 
