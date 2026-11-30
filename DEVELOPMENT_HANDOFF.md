@@ -1,3 +1,7 @@
+## 3.4.1 release preparation — 2026-11-30
+
+Patch release (owner's standing approval to publish once merged). 3.4.1 carries plan syncs that run while another VM of the plan is still seeding (#384, AGENTS.md rule 41; urgent for the owner's running plan), every node of a Hyper-V cluster in Discovery (#380, rule 101), faster Utilization with live progress (#381, rules 92 and 93) and the Consoles button docked in the status bar (#382, rule 69). The published-upgrade check starts from v3.4.0 (SHA-256 `5182028a8d9d5df20f3b2a44374d666270a23181e134bd7df1f25d1df08ec757`). Not field-validated: a real cluster read by name and address, runspace-pool CIM reads and vCenter counter timings.
+
 ## 3.4.0 published and verified — 2026-11-30
 
 Release v3.4.0, tag target `9a29774` (#377, after batch #373, merge commit `c0153de`; preparation #376). [Release run](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46334270942): build, signing (Valid, timestamped), the four Go shards, the three workspace parts, reports, native and publish all passed. Published 01:29 UTC 2026-11-30; the published upgrade from v3.3.17 passed at 01:42 UTC. EXE SHA-256 `5182028a8d9d5df20f3b2a44374d666270a23181e134bd7df1f25d1df08ec757` (the next release's upgrade baseline). README and tour text for the built-in checks, connectors and hands-off install added afterwards (rule 81). Not field-validated: as listed in the preparation entry below.
