@@ -70,6 +70,13 @@ type mbPlaceInput struct {
 	// MinWhat what needs it; used to warn about Start with less memory.
 	MinMB   int64
 	MinWhat string
+	// SourceMB is the memory the VM had on the source; DynamicOK is false
+	// for guests that keep their own memory (mbKeepsOwnMemory), and
+	// DynMinMB the least memory dynamic memory may take it to (what the
+	// guest needs, mbGuestMinMB).
+	SourceMB  int64
+	DynamicOK bool
+	DynMinMB  int64
 	// Storage names the volume holding the copies and its free space.
 	Storage     string
 	StorageFree uint64
@@ -105,6 +112,12 @@ type mbPlacement struct {
 	FitMB   int64  `json:"fitMB,omitempty"`
 	FitNode string `json:"fitNode,omitempty"`
 	FitWarn string `json:"fitWarn,omitempty"`
+	// FitDynamic offers Turn on Dynamic Memory: the VM starts with FitMB
+	// and may grow to FitMaxMB or drop to FitMinMB. Not offered for guests
+	// that keep their own memory.
+	FitDynamic bool  `json:"fitDynamic,omitempty"`
+	FitMinMB   int64 `json:"fitMinMB,omitempty"`
+	FitMaxMB   int64 `json:"fitMaxMB,omitempty"`
 }
 
 // errMBNoRoom stops a cutover before it changes anything.
@@ -182,6 +195,19 @@ func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mb
 			p.Why += fmt.Sprintf(" It would start on %s with %s of memory.", p.FitNode, vmMemText(p.FitMB))
 			if in.MinMB > 0 && p.FitMB < in.MinMB {
 				p.FitWarn = fmt.Sprintf("%s is below the %s %s needs to run well; it may be slow or fail to start.", vmMemText(p.FitMB), vmMemText(in.MinMB), in.MinWhat)
+			}
+			if in.DynamicOK && in.SourceMB > p.FitMB {
+				p.FitDynamic = true
+				p.FitMinMB, p.FitMaxMB = p.FitMB/2, in.SourceMB
+				if p.FitMinMB < mbSizeMinMB {
+					p.FitMinMB = mbSizeMinMB
+				}
+				if in.DynMinMB > p.FitMinMB {
+					p.FitMinMB = in.DynMinMB
+				}
+				if p.FitMinMB > p.FitMB {
+					p.FitMinMB = p.FitMB
+				}
 			}
 		}
 	}

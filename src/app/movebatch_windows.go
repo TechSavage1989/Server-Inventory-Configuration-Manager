@@ -749,7 +749,12 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			size = &checked
 		}
 		minMB, minWhat := mbGuestMinMB(*m)
-		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "source": map[string]any{"memoryMB": m.MemoryMB, "cpus": m.CPUs}, "size": size, "minMB": minMB, "minWhat": minWhat, "warnings": mbSizeWarnings(*m, size), "text": mbSizeText(*m, size)})
+		start := m.MemoryMB
+		if size != nil && size.MemoryMB > 0 {
+			start = size.MemoryMB
+		}
+		dynMin, dynMax := mbDynamicRange(start, m.MemoryMB, *m)
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "source": map[string]any{"memoryMB": m.MemoryMB, "cpus": m.CPUs}, "size": size, "minMB": minMB, "minWhat": minWhat, "warnings": mbSizeWarnings(*m, size), "text": mbSizeText(*m, size), "dynamic": map[string]any{"minMB": dynMin, "maxMB": dynMax, "fixed": mbKeepsOwnMemory(*m)}})
 		return
 	case "setSize":
 		// Size on Hyper-V; nothing changes on any host or the VMware VM.
@@ -781,6 +786,11 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		size := mbSize{MemoryMB: input.Size.MemoryMB}
 		if current.Size != nil {
 			size.CPUs, size.Dynamic = current.Size.CPUs, current.Size.Dynamic
+		}
+		if input.Size.Dynamic {
+			// Turn on Dynamic Memory: starts with what fits, grows to the
+			// range the placement offered.
+			size.Dynamic, size.MinMB, size.MaxMB = true, input.Size.MinMB, input.Size.MaxMB
 		}
 		if _, err = runner.SetSize(input.ID, input.VMIDs, size); err == nil && strings.TrimSpace(input.Node) != "" {
 			_, err = runner.SetNode(input.ID, input.VMIDs, input.Node)

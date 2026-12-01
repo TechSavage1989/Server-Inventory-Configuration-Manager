@@ -25,6 +25,10 @@ type mbSize struct {
 	// MemoryMB, may drop to half of it (at least 512 MB) when idle and may
 	// grow to the memory it had on the source.
 	Dynamic bool `json:"dynamic,omitempty"`
+	// MinMB and MaxMB are the dynamic memory range the operator chose; 0
+	// uses mbDynamicRange's default for the VM's role.
+	MinMB int64 `json:"minMB,omitempty"`
+	MaxMB int64 `json:"maxMB,omitempty"`
 }
 
 const (
@@ -34,7 +38,7 @@ const (
 )
 
 func (s *mbSize) empty() bool {
-	return s == nil || (s.MemoryMB == 0 && s.CPUs == 0 && !s.Dynamic)
+	return s == nil || (s.MemoryMB == 0 && s.CPUs == 0 && !s.Dynamic && s.MinMB == 0 && s.MaxMB == 0)
 }
 
 // mbCheckSize checks a size the operator typed. Memory is rounded up to an
@@ -46,7 +50,27 @@ func mbCheckSize(s mbSize) (mbSize, error) {
 	if s.CPUs < 0 || s.CPUs > mbSizeMaxCPUs {
 		return s, fmt.Errorf("give the VM between 1 and %d processors", mbSizeMaxCPUs)
 	}
+	if !s.Dynamic {
+		s.MinMB, s.MaxMB = 0, 0
+	}
+	if s.MinMB != 0 && (s.MinMB < mbSizeMinMB || s.MinMB > mbSizeMaxMB) {
+		return s, fmt.Errorf("give dynamic memory a minimum between %s and 12 TB", vmMemText(mbSizeMinMB))
+	}
+	if s.MaxMB != 0 && (s.MaxMB < mbSizeMinMB || s.MaxMB > mbSizeMaxMB) {
+		return s, fmt.Errorf("give dynamic memory a maximum between %s and 12 TB", vmMemText(mbSizeMinMB))
+	}
+	if s.MemoryMB > 0 && s.MinMB > s.MemoryMB {
+		return s, errors.New("the minimum memory is above the startup memory: make it the same or less")
+	}
+	if s.MemoryMB > 0 && s.MaxMB > 0 && s.MaxMB < s.MemoryMB {
+		return s, errors.New("the maximum memory is below the startup memory: make it the same or more")
+	}
+	if s.MinMB > 0 && s.MaxMB > 0 && s.MinMB > s.MaxMB {
+		return s, errors.New("the minimum memory is above the maximum")
+	}
 	s.MemoryMB += s.MemoryMB % 2
+	s.MinMB += s.MinMB % 2
+	s.MaxMB += s.MaxMB % 2
 	return s, nil
 }
 
@@ -75,23 +99,53 @@ func mbSized(m vmMachine, s *mbSize) (vmMachine, *vmDynamicMemory) {
 	if !s.Dynamic {
 		return m, nil
 	}
-	start := m.MemoryMB
-	if start < 32 {
-		start = 32
+	min, max := mbDynamicRange(m.MemoryMB, source, m)
+	if s.MinMB > 0 {
+		min = s.MinMB
 	}
-	dyn := &vmDynamicMemory{MinMB: start / 2, MaxMB: source}
-	if dyn.MinMB < mbSizeMinMB {
-		dyn.MinMB = mbSizeMinMB
+	if s.MaxMB > 0 {
+		max = s.MaxMB
 	}
-	if dyn.MinMB > start {
-		dyn.MinMB = start
+	if min > m.MemoryMB {
+		min = m.MemoryMB
 	}
-	if dyn.MaxMB < start {
-		dyn.MaxMB = start
+	if max < m.MemoryMB {
+		max = m.MemoryMB
 	}
-	dyn.MinMB += dyn.MinMB % 2
-	dyn.MaxMB += dyn.MaxMB % 2
+	dyn := &vmDynamicMemory{MinMB: min + min%2, MaxMB: max + max%2}
 	return m, dyn
+}
+
+// mbDynamicRange is the default dynamic memory range for a VM that starts
+// with start MB and had source MB: down to half of the startup memory, but
+// never below 512 MB or what the guest's operating system and role need
+// (mbGuestMinMB), and up to what it had on the source.
+func mbDynamicRange(start, source int64, m vmMachine) (int64, int64) {
+	if start < mbSizeMinMB {
+		start = mbSizeMinMB
+	}
+	min := start / 2
+	if min < mbSizeMinMB {
+		min = mbSizeMinMB
+	}
+	if need, _ := mbGuestMinMB(m); need > min {
+		min = need
+	}
+	if min > start {
+		min = start
+	}
+	max := source
+	if max < start {
+		max = start
+	}
+	return min + min%2, max + max%2
+}
+
+// mbKeepsOwnMemory is true for guests that manage their own memory (SQL
+// Server, Exchange) and should get a fixed amount rather than dynamic
+// memory.
+func mbKeepsOwnMemory(m vmMachine) bool {
+	return mbLooksSQL(m) || strings.Contains(strings.ToLower(m.Name), "exch")
 }
 
 // mbGuestMinMB is the least memory the guest should get, and what needs
@@ -146,7 +200,7 @@ func mbSizeWarnings(m vmMachine, s *mbSize) []string {
 	if m.CPUs > 0 && sized.CPUs < m.CPUs {
 		out = append(out, fmt.Sprintf("It had %d processors on VMware; busy times will be slower with %d.", m.CPUs, sized.CPUs))
 	}
-	if dyn != nil && (mbLooksSQL(m) || strings.Contains(strings.ToLower(m.Name), "exch")) {
+	if dyn != nil && mbKeepsOwnMemory(m) {
 		out = append(out, "SQL Server and Exchange keep their own memory: give them a fixed amount rather than dynamic memory.")
 	}
 	return out
@@ -157,7 +211,7 @@ func mbSizeText(m vmMachine, s *mbSize) string {
 	sized, dyn := mbSized(m, s)
 	text := fmt.Sprintf("%s of memory and %d processors", vmMemText(sized.MemoryMB), max1(sized.CPUs))
 	if dyn != nil {
-		text = fmt.Sprintf("%s of memory (dynamic, %s to %s) and %d processors", vmMemText(sized.MemoryMB), vmMemText(dyn.MinMB), vmMemText(dyn.MaxMB), max1(sized.CPUs))
+		text = fmt.Sprintf("%s of memory at startup (dynamic, %s to %s) and %d processors", vmMemText(sized.MemoryMB), vmMemText(dyn.MinMB), vmMemText(dyn.MaxMB), max1(sized.CPUs))
 	}
 	return text
 }
@@ -276,4 +330,12 @@ func (r *mbRunner) VMFor(id, vmID string) (string, mbVM, error) {
 // mbLooksSQL is true when a check found SQL Server or the name says so.
 func mbLooksSQL(m vmMachine) bool {
 	return m.Preflight.sqlServer() || strings.Contains(strings.ToLower(m.Name), "sql")
+}
+
+// mbMBText is vmMemText, or "" for 0.
+func mbMBText(mb int64) string {
+	if mb <= 0 {
+		return ""
+	}
+	return vmMemText(mb)
 }

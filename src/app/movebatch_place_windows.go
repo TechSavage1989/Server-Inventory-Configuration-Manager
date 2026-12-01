@@ -61,6 +61,8 @@ func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM
 	}
 	in := mbPlaceInput{}
 	in.MinMB, in.MinWhat = mbGuestMinMB(m)
+	in.SourceMB, in.DynamicOK = int64(m.MemoryMB), !mbKeepsOwnMemory(m)
+	in.DynMinMB = in.MinMB
 	m, _ = mbSized(m, vm.Size)
 	in.NeedMB, in.NeedCPUs = int64(m.MemoryMB), m.CPUs
 	if !mbRemote(plan) {
