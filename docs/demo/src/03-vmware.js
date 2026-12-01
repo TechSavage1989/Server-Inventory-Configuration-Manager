@@ -461,3 +461,27 @@ on('/api/vmware/guest-target/vms',function(q){var mode=q.query.get('mode')||'dir
  ['HV-TEST01','JUMP01'].forEach(function(n){if(!seen[n.toLowerCase()]){list.push({name:n,id:uuid(),state:'Running',host:mode==='hostdirect'?'HV01':''});}});
  return ok({vms:list});});
 })();
+
+// A Linux machine, over SSH (linux_fixup_windows.go): trust the host key
+// first, then the steps arrive one a second, as the real engine reports them.
+(function(){
+'use strict';
+ var X=window.__DEMO_INTERNAL__,V=X.S.vmware,on=X.on,ok=X.ok,J=X.J,iso=X.iso;
+ V.linuxFix={accounts:[],runs:[]};var trusted={};
+ var steps={
+  check:[['Detect','done','Ubuntu 22.04.4 LTS (debian family) on vmware.'],['Adapter names','note','ens192 (00:50:56:aa:bb:21) is not named by its MAC address yet.'],['IP settings','done','192.0.2.21/24 is in /etc/netplan/50-cloud-init.yaml.'],['Disk names','done','Every disk in /etc/fstab is named by UUID or label.'],['Hyper-V drivers','warning','Not in the initramfs of 5.15.0-112-generic: hv_storvsc hv_netvsc hv_vmbus.']],
+  prepare:[['Detect','done','Ubuntu 22.04.4 LTS (debian family) on vmware.'],['Backup','done','Files are saved to /var/lib/simm-fixup/20261130-101500 before any change.'],['Adapter names','done','ens192 (00:50:56:aa:bb:21) keeps its name by MAC address.'],['IP settings','done','192.0.2.21/24 is in /etc/netplan/50-cloud-init.yaml.'],['Disk names','done','Every disk in /etc/fstab is named by UUID or label.'],['VMware Tools','skipped','Kept: this computer still runs on VMware.'],['Hyper-V drivers','done','Added to the initramfs of 5.15.0-112-generic: hv_storvsc hv_netvsc hv_vmbus.']],
+  fixup:[['Detect','done','Ubuntu 22.04.4 LTS (debian family) on microsoft.'],['Backup','done','Files are saved to /var/lib/simm-fixup/20261130-103000 before any change.'],['Adapter names','done','ens192 (00:50:56:aa:bb:21) keeps its name by MAC address.'],['IP settings','done','192.0.2.21/24 is in /etc/netplan/50-cloud-init.yaml.'],['Disk names','done','Every disk in /etc/fstab is named by UUID or label.'],['VMware Tools','done','Removed open-vm-tools.'],['Hyper-V daemons','done','Installed linux-cloud-tools-virtual.'],['Hyper-V drivers','done','Already in the initramfs of 5.15.0-112-generic.']]};
+ steps.offline=steps.fixup;steps.undo=[['Undo','done','Put back 4 files from /var/lib/simm-fixup/20261130-103000 and rebuilt the initramfs.']];
+ var titles={check:'Check',prepare:'Prepare before the cutover',fixup:'Fix up after the cutover',offline:'Fix up an attached disk',undo:'Undo the last fix-up'};
+ on('/api/linuxfix',function(q){var d=q.data||{};if(q.method==='GET'){return ok({linuxFix:V.linuxFix});}
+  var key=d.vm?'vm:'+d.vm.toLowerCase():'host:'+String(d.address||'').toLowerCase();
+  if(d.action==='forget'){V.linuxFix.accounts=V.linuxFix.accounts.filter(function(a){return a.key!==key;});return ok();}
+  if(!trusted[key]&&!d.hostKey){return ok({ok:false,error:'The SSH host key of '+d.address+' is not trusted yet.',hostKey:'SHA256:ex4mpleHostKeyForTheDemoOnlyZm9vYmFy',changed:false});}
+  trusted[key]=true;V.linuxFix.accounts=V.linuxFix.accounts.filter(function(a){return a.key!==key;}).concat([{key:key,vm:d.vm||'',user:d.user||'root',address:d.address,port:d.port||22}]);
+  var run={key:key,vm:d.vm||'',address:d.address,mode:d.mode,modeTitle:titles[d.mode]||d.mode,state:'running',message:'Connected to '+d.address+' over SSH.',steps:[],started:iso(),finished:''};
+  V.linuxFix.runs=[run].concat(V.linuxFix.runs.filter(function(r){return r.key!==key;}));
+  var list=(steps[d.mode]||steps.check).slice();
+  var tick=function(){if(run.state!=='running'){return;}var s=list.shift();if(s){run.steps.push({step:s[0],status:s[1],message:s[2]});run.message=s[2];return;}run.state=run.steps.some(function(x){return x.status==='warning';})?'warning':'done';run.finished=iso();run.message=(d.vm||d.address)+': '+titles[d.mode]+(d.mode==='check'?' found what is listed; nothing was changed.':' finished.');};
+  X.tickers=X.tickers||[];X.tickers.push(tick);return J(202,{ok:true});});
+})();

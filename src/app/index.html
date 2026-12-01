@@ -1535,6 +1535,25 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <div class="migrate-detail" id="vmGuestIdentityMsg" aria-live="polite"></div>
               </details>
             </section>
+            <section class="migrate-section" aria-labelledby="lxTitle" id="lxSection">
+              <h3 class="migrate-section-title" id="lxTitle">A Linux machine, over SSH</h3>
+              <p class="migrate-help">For RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS, Fedora, Debian, Ubuntu and SUSE. Nothing is installed: the fix-up runs the distribution's own tools as root over SSH and saves every file it changes under <span class="vm-mono">/var/lib/simm-fixup</span> first, so Undo can put it back. <strong>Prepare</strong> on the running source adds the Hyper-V drivers to every kernel's initramfs and names each adapter by its MAC address, so its IP settings still apply on Hyper-V; the fix-up after the cutover then runs by itself with the same account. <strong>Fix up an attached disk</strong> runs on any Linux helper computer that has the moved disk attached, for a VM that does not start.</p>
+              <div class="vm-two field-row">
+                <label class="vm-field">VM (its recorded IP settings are used)<select id="lxVm"></select></label>
+                <label class="vm-field">What to do<select id="lxMode"><option value="check">Check (changes nothing)</option><option value="prepare">Prepare before the cutover (the running source)</option><option value="fixup">Fix up after the cutover (the new VM)</option><option value="offline">Fix up an attached disk (a Linux helper computer)</option><option value="undo">Undo the last fix-up</option></select></label>
+                <label class="vm-field" id="lxAddressField">Address of the machine (DNS name or IP address)<input id="lxAddress" type="text" spellcheck="false" autocomplete="off" maxlength="253"></label>
+                <label class="vm-field">SSH port<input id="lxPort" type="text" inputmode="numeric" value="22" maxlength="5"></label>
+                <label class="vm-field">Linux account (root, or an account that may use sudo)<input id="lxUser" type="text" spellcheck="false" autocomplete="off" maxlength="64" placeholder="root"></label>
+                <label class="vm-field">Password (kept in memory only)<input id="lxPassword" type="password" autocomplete="off" maxlength="1024"></label>
+                <label class="vm-field">Moved disk on the helper computer<input id="lxDisk" type="text" spellcheck="false" autocomplete="off" maxlength="120" placeholder="/dev/sdb"></label>
+              </div>
+              <div class="vm-checks"><label class="vm-check"><input id="lxRemoveTools" type="checkbox" checked> Remove VMware Tools (open-vm-tools) once it runs on Hyper-V</label><label class="vm-check"><input id="lxDaemons" type="checkbox" checked> Install the Hyper-V daemons from the distribution's repositories</label><label class="vm-check"><input id="lxRestart" type="checkbox" checked> Restart once when an adapter name or IP setting changes</label></div>
+              <div class="restore-alert hidden" id="lxTrust"><span id="lxTrustText"></span> <button class="secondary-button" id="lxTrustButton" type="button">Trust this key and run</button></div>
+              <label class="vm-field" id="lxConfirmField">Type the VM's name (or the address) to confirm<input id="lxConfirm" type="text" spellcheck="false" autocomplete="off" maxlength="253"></label>
+              <div class="migrate-row"><button class="primary-button" id="lxRunButton" type="button">Run</button><button class="secondary-button" id="lxForget" type="button">Forget the account</button><span id="lxLogSlot"></span><span class="vm-note as-why" id="lxWhy"></span></div>
+              <div class="migrate-inline-status" id="lxStatus" role="status" aria-live="polite"></div>
+              <div id="lxRunBox" aria-live="polite"></div>
+            </section>
             <section class="migrate-section" aria-labelledby="vmGuestBeforeTitle">
               <h3 class="migrate-section-title" id="vmGuestBeforeTitle">Before cutover: record its settings (optional)</h3>
               <p class="migrate-help">Optional for a VMware VM moved with Move VMs, which records its IP settings from vCenter. <strong>Record settings</strong> reads more while it still runs on the old platform: IP settings, disks, drivers, running services and activation. It changes nothing.</p>
@@ -7186,6 +7205,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('vmGuestHere').textContent=vmComputer()?'This computer: '+vmComputer()+'.':'';
     var guestMessage=byId('vmGuestMessage');guestMessage.textContent=v.guestMessage||'';guestMessage.className='migrate-inline-status'+(v.guestError?' error':'');
     renderVmGuestTarget();
+    renderLx();
     if(v.compareError&&!v.running){vmSetStatus('vmCompareStatus',v.compareError,true);}
     byId('vmOpenRunbook').classList.toggle('hidden',!v.runbookPath);byId('vmOpenRunbookDocx').classList.toggle('hidden',!v.runbookDocxPath);byId('vmOpenPlanCsv').classList.toggle('hidden',!v.planCsvPath);
     byId('vmOpenReport').classList.toggle('hidden',!v.reportPath);var disc=byId('vmOpenDiscovery');if(disc){disc.classList.toggle('hidden',!v.discoveryPath);}byId('vmOpenFolder').classList.toggle('hidden',!v.outputFolder);
@@ -10283,6 +10303,82 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       after:function(data){var notes=vmArr(data&&data.notes);vmSetStatus('vmGuestIdentityMsg',notes.length?notes.join(' '):'Nothing needed changing.',notes.some(function(n){return /was not given/.test(n);}));}});
   });
   byId('vmGuestVcenter').addEventListener('click',function(){var id=byId('vmGuestVcVm').value;if(!id){return;}vmPost('/api/vmware/guest-target/vcenter',{vmId:id},'vmGuestMessage',function(err,data){if(!err){vmSetStatus('vmGuestMessage',data.message||'Recorded.',false);}});});
+  // ---- A Linux machine, over SSH (linux_fixup_windows.go) ----
+  var lxHostKey='',lxTrustOffered='',lxRunKey='';
+  var lxLinuxRe=/linux|ubuntu|debian|red ?hat|rhel|centos|rocky|alma|suse|sles|oracle|fedora/i;
+  function lxLinuxVMs(){return vmInventory?vmArr(vmInventory.vms).filter(function(m){return !m.template&&!/^vCLS/i.test(m.name||'')&&lxLinuxRe.test(String(m.guestOsRunning||'')+' '+String(m.guestOs||'')+' '+String(m.guestId||''))&&!/windows/i.test(String(m.guestOsRunning||m.guestOs||''));}):[];}
+  function lxVmAddress(m){var a='';vmArr(m&&m.nics).some(function(n){return vmArr(n.staticAddresses).concat(vmArr(n.ipAddresses)).some(function(x){x=String(x).split('/')[0];if(/^[0-9.]+$/.test(x)){a=x;return true;}return false;});});return a;}
+  function lxKey(){var vm=byId('lxVm').value;return vm?'vm:'+vm.toLowerCase():'host:'+trimText(byId('lxAddress').value).toLowerCase();}
+  function lxState(){var v=vmwareState()||{};return v.linuxFix||{};}
+  function lxExpected(){return byId('lxVm').value||trimText(byId('lxAddress').value);}
+  function lxRenderVMs(){
+    var select=byId('lxVm'),keep=select.value,vms=lxLinuxVMs(),sig=vms.map(function(m){return m.name;}).join('|');
+    if(select.getAttribute('data-sig')!==sig){select.setAttribute('data-sig',sig);select.textContent='';var none=el('option','',vms.length?'None: type the address':'No Linux VM in the open inventory');none.value='';select.appendChild(none);
+      vms.forEach(function(m){var o=el('option','',m.name+(m.guestOsRunning||m.guestOs?' ('+(m.guestOsRunning||m.guestOs)+')':''));o.value=m.name;select.appendChild(o);});
+      select.value=keep;if(select.value!==keep){select.value='';}}
+  }
+  function lxSync(){
+    var mode=byId('lxMode').value,changes=mode!=='check',fix=mode==='fixup'||mode==='offline',held=null,st=lxState(),key=lxKey();
+    vmArr(st.accounts).forEach(function(x){if(x.key===key){held=x;}});
+    byId('lxDisk').disabled=mode!=='offline';byId('lxRemoveTools').disabled=!fix;byId('lxDaemons').disabled=mode!=='fixup';byId('lxRestart').disabled=mode!=='fixup';
+    byId('lxAddressField').firstChild.nodeValue=mode==='offline'?'Address of the Linux helper computer (DNS name or IP address)':'Address of the machine (DNS name or IP address)';
+    var exp=lxExpected(),conf=byId('lxConfirm');
+    if(changes){cfmOk(conf,exp,mode+'|'+key);}else if(conf._cfm){conf._cfm.field.classList.add('hidden');conf._cfm.tick.classList.add('hidden');}
+    byId('lxPassword').placeholder=held&&held.user&&held.user===trimText(byId('lxUser').value)?'Held for '+held.user+' (leave empty)':'';
+    byId('lxForget').disabled=!held;
+    var run=null;vmArr(st.runs).forEach(function(r){if(r.key===key&&!run){run=r;}});
+    var busy=run&&(run.state==='running'||run.state==='waiting'),why='';
+    if(busy){why='This machine\'s fix-up is running.';}
+    else if(!trimText(byId('lxAddress').value)){why='Type the address.';}
+    else if(!trimText(byId('lxUser').value)){why='Type the Linux account.';}
+    else if(!byId('lxPassword').value&&!(held&&held.user===trimText(byId('lxUser').value))){why='Type the account\'s password.';}
+    else if(mode==='offline'&&!/^\/dev\//.test(trimText(byId('lxDisk').value))){why='Name the moved disk, such as /dev/sdb.';}
+    else if(changes&&!cfmOk(conf,exp,mode+'|'+key)){why=cfmStyle()==='typed'?'Type '+exp+' to confirm.':'Tick the box to confirm.';}
+    byId('lxRunButton').disabled=!!why;byId('lxWhy').textContent=why;
+    lxRenderRun(run);
+  }
+  function lxRenderRun(run){
+    var box=byId('lxRunBox'),sig=run?JSON.stringify([run.key,run.state,run.message,vmArr(run.steps).length,run.finished]):'';
+    if(box.getAttribute('data-sig')===sig){return;}box.setAttribute('data-sig',sig);box.textContent='';
+    var slot=byId('lxLogSlot');slot.textContent='';
+    if(!run){return;}
+    slot.appendChild(vmLogButton(run.vm||run.address));
+    var wrap=el('div','vm-fixup '+(run.state==='failed'?'failed':(run.state==='done'?'done':''))),head=el('div','vm-fixup-head');
+    head.appendChild(el('strong','',run.modeTitle||run.mode));head.appendChild(el('span','',(run.vm?run.vm+' at ':'')+run.address));
+    var live=run.state==='running'||run.state==='waiting';
+    if(live){var t=el('span','vm-note');t.setAttribute('data-elapsed-since',run.started);t.textContent=vmElapsedText(run.started);head.appendChild(t);}
+    wrap.appendChild(head);
+    if(live){var bar=el('div','vm-progress'),fill=el('div','vm-progress-fill');fill.style.width=Math.min(95,8+vmArr(run.steps).length*10)+'%';bar.appendChild(fill);wrap.appendChild(bar);}
+    wrap.appendChild(errLine(run.message,'vm-sub','lxmsg:'+run.key));
+    var steps=vmArr(run.steps);
+    if(steps.length){var check=steps.filter(function(x){return x.status==='warning'||x.status==='failed';}).length,fold=el('details','vm-fixup-steps');fold.appendChild(el('summary','',steps.length+' step'+(steps.length===1?'':'s')+(check?' · '+check+' to check':'')));
+      var list=el('ul','vm-findings');steps.forEach(function(x){list.appendChild(el('li',x.status==='failed'||x.status==='warning'?'warning':(x.status==='note'||x.status==='skipped'?'note':'good'),x.step+': '+x.message));});fold.appendChild(list);keepOpen(fold,'lxsteps:'+run.key);wrap.appendChild(fold);}
+    box.appendChild(wrap);
+  }
+  function renderLx(){if(!byId('lxSection')){return;}lxRenderVMs();lxSync();}
+  function lxRun(trust){
+    var mode=byId('lxMode').value,exp=lxExpected(),conf=byId('lxConfirm');
+    var body={action:'run',vm:byId('lxVm').value,address:trimText(byId('lxAddress').value),port:Number(trimText(byId('lxPort').value)||'22'),user:trimText(byId('lxUser').value),password:byId('lxPassword').value,hostKey:trust||'',mode:mode,disk:trimText(byId('lxDisk').value),removeTools:byId('lxRemoveTools').checked,installDaemons:byId('lxDaemons').checked,restart:byId('lxRestart').checked,confirm:mode==='check'?'':cfmVal(conf,exp)};
+    var go=function(){vmSetStatus('lxStatus','Connecting to '+body.address+'.',false);
+      request('POST','/api/linuxfix',body,function(err,data){
+        byId('lxTrust').classList.add('hidden');
+        if(err){vmSetStatus('lxStatus',err,true);return;}
+        if(data&&data.hostKey){lxTrustOffered=data.hostKey;byId('lxTrustText').textContent=(data.changed?'The SSH host key of '+body.address+' changed: ':'The SSH host key of '+body.address+' is not trusted yet: ')+data.hostKey+'. Check it on the machine (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before trusting it.';byId('lxTrust').classList.remove('hidden');vmSetStatus('lxStatus','',false);return;}
+        if(data&&data.ok===false){vmSetStatus('lxStatus',data.error||'The fix-up did not start.',true);return;}
+        byId('lxPassword').value='';vmSetStatus('lxStatus',(lxModeName(mode))+' started on '+body.address+'.',false);if(mode!=='check'){cfmClear(conf);}
+      });};
+    if(mode==='check'){go();return;}
+    cfmAsk({title:lxModeName(mode)+'?',text:mode==='undo'?'Puts back every file the last fix-up of '+exp+' changed and rebuilds its initramfs.':'Changes '+exp+' as listed above; every file is saved first so Undo can put it back.',button:'Run'},go);
+  }
+  function lxModeName(mode){var o=byId('lxMode').querySelector('option[value="'+mode+'"]');return o?o.textContent.replace(/ \(.*$/,''):mode;}
+  if(byId('lxSection')){
+    cfmBox(byId('lxConfirm'),{what:function(x){return 'I understand the fix-up changes '+(x||'this machine')+' (every file is saved first)';}});
+    byId('lxVm').addEventListener('change',function(){var m=null;lxLinuxVMs().forEach(function(x){if(x.name===byId('lxVm').value){m=x;}});var a=lxVmAddress(m);if(a){byId('lxAddress').value=a;}var st=lxState();vmArr(st.accounts).forEach(function(x){if(x.key===lxKey()){byId('lxUser').value=x.user;if(x.address){byId('lxAddress').value=x.address;}}});lxSync();});
+    ['lxMode','lxAddress','lxPort','lxUser','lxPassword','lxDisk','lxConfirm'].forEach(function(id){byId(id).addEventListener('input',lxSync);byId(id).addEventListener('change',lxSync);});
+    byId('lxRunButton').addEventListener('click',function(){lxRun('');});
+    byId('lxTrustButton').addEventListener('click',function(){lxRun(lxTrustOffered);});
+    byId('lxForget').addEventListener('click',function(){request('POST','/api/linuxfix',{action:'forget',vm:byId('lxVm').value,address:trimText(byId('lxAddress').value)},function(err){vmSetStatus('lxStatus',err||'The account was forgotten.',!!err);});});
+  }
   function renderVmGuest(){
     var g=vmGuest,state=g&&g.State,capture=g&&g.Capture;
     byId('vmGuestFacts').classList.toggle('hidden',!state);byId('vmGuestEmpty').classList.toggle('hidden',!!state);byId('vmGuestCards').classList.toggle('hidden',!state);

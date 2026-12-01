@@ -341,7 +341,10 @@ type application struct {
 	// in memory only, until Forget or exit; fixups is each VM's result.
 	guestAuto guestAutoAccount
 	fixups    guestFixBoard
-	cutovers  cxBoard
+	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
+	// its passwords stay in memory only.
+	linuxFix linuxFixRuntime
+	cutovers cxBoard
 	// preflight is the optional domain controller and SQL Server checks
 	// (preflight_windows.go); its password stays in memory only.
 	preflight preflightRuntime
@@ -2603,6 +2606,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/guest/", a.handleVMwareGuest)
 	mux.HandleFunc("/api/vmware/guest-load", a.handleVMwareGuestLoad)
 	mux.HandleFunc("/api/vmware/guest-auto", a.handleGuestAuto)
+	mux.HandleFunc("/api/linuxfix", a.handleLinuxFix)
 	mux.HandleFunc("/api/rollback/", a.handleRollback)
 	mux.HandleFunc("/api/vmware/preflight/", a.handlePreflight)
 	mux.HandleFunc("/api/vmware/guest-auto/", a.handleGuestAuto)

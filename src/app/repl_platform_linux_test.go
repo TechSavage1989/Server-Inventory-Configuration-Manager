@@ -176,6 +176,134 @@ func TestLinuxAgentCopiesAnLVMVolumeFromASnapshot(t *testing.T) {
 	}
 }
 
+// With change tracking a logical volume's second round reads only the
+// chunks written since the first: the first round's snapshot is kept as the
+// base, the copied LVM metadata never names it (with checksums LVM accepts),
+// the replica still holds the latest data, and Forget removes the base.
+func TestLinuxAgentReadsOnlyWhatChangedInAnLVMVolume(t *testing.T) {
+	disk, vg, mount, cleanup := replLinuxTestDisk(t)
+	defer cleanup()
+	os.WriteFile(filepath.Join(mount, "orders.txt"), []byte("round one"), 0600)
+	big := bytes.Repeat([]byte("steady data "), 8<<20/12)
+	os.WriteFile(filepath.Join(mount, "steady.bin"), big, 0600)
+	replLinuxSh(t, "sync")
+	platform := replLinuxPlatform{TrackDir: t.TempDir()}
+	job := "0123456789abcdef"
+	target := filepath.Join(t.TempDir(), "copy.vhdx")
+	logs := []string{}
+	// Boot, metadata and untracked space must be reread on every round.
+	// Measure incremental ranges inside the test LV separately.
+	diskLayout, err := replLinuxReadDisk(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	volumes, err := replLinuxLVs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var extents []vmCopyRange
+	for _, volume := range volumes {
+		if volume.VG == vg && volume.LV == "data" {
+			for _, segment := range volume.Segments {
+				_, start, ok := replLinuxLocate(map[string]replLinuxDisk{disk: diskLayout}, segment.Device, segment.Offset)
+				if !ok {
+					t.Fatal("test volume segment missing from disk")
+				}
+				extents = append(extents, vmCopyRange{Start: start, Length: segment.Length})
+			}
+		}
+	}
+	var plannedLVBytes []int64
+	round := func(final bool) *vmCopyResult {
+		t.Helper()
+		opened, err := platform.OpenDisks(context.Background(), job, []string{disk}, false, func(s string) { t.Log(s); logs = append(logs, s) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer opened.Close()
+		if opened.Ranges[disk] == nil || opened.Commit == nil {
+			t.Fatal("tracking did not plan the round")
+		}
+		var selected int64
+		for _, extent := range extents {
+			for _, r := range opened.Ranges[disk] {
+				start, end := extent.Start, extent.Start+extent.Length
+				if start < r.Start {
+					start = r.Start
+				}
+				if end > r.Start+r.Length {
+					end = r.Start + r.Length
+				}
+				if end > start {
+					selected += end - start
+				}
+			}
+		}
+		plannedLVBytes = append(plannedLVBytes, selected)
+		result, err := vmCopyDisk(context.Background(), opened.Sources[disk], target, vmCopyOptions{Verify: final, Ranges: opened.Ranges[disk]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := opened.Commit(map[string]*vmCopyResult{disk: result}); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	first := round(false)
+	lvNames := func() string { return replLinuxSh(t, "lvs", "--noheadings", "-o", "lv_name", vg) }
+	if out := lvNames(); !strings.Contains(out, replLVMBaseName(job, 1)) || strings.Contains(out, "simmsnap") {
+		t.Fatalf("after the first round: %s", out)
+	}
+	if disks, err := platform.ListDisks(); err != nil || strings.Contains(fmt.Sprint(disks), "simmbase") {
+		t.Fatalf("the disk list shows the base snapshot: %v %v", disks, err)
+	}
+	os.WriteFile(filepath.Join(mount, "orders.txt"), []byte("round two"), 0600)
+	replLinuxSh(t, "sync")
+	second := round(true)
+	if out := lvNames(); !strings.Contains(out, replLVMBaseName(job, 2)) || strings.Contains(out, replLVMBaseName(job, 1)) {
+		t.Fatalf("after the second round: %s", out)
+	}
+	if plannedLVBytes[0] != 300<<20 || plannedLVBytes[1] >= plannedLVBytes[0]/4 {
+		t.Fatalf("planned LV bytes: first %d, incremental %d", plannedLVBytes[0], plannedLVBytes[1])
+	}
+	if second.Progress.BytesRead >= first.Progress.BytesRead {
+		t.Fatalf("the second round read %s of the first round's %s", vmFormatBytes(second.Progress.BytesRead), vmFormatBytes(first.Progress.BytesRead))
+	}
+	if !strings.Contains(strings.Join(logs, "\n"), "changed since the last round") {
+		t.Fatal("the round did not follow the base's change table")
+	}
+	copy := vmReadVHDX(t, target)
+	if got := replLinuxDebugfsCat(t, replLinuxLVBytes(t, copy, disk, vg), "orders.txt"); got != "round two" {
+		t.Fatalf("the replica holds %q", got)
+	}
+	if got := replLinuxDebugfsCat(t, replLinuxLVBytes(t, copy, disk, vg), "steady.bin"); got != string(big) {
+		t.Fatal("the replica lost data that did not change")
+	}
+	// The copied metadata: checksums verify and no snapshot is named.
+	disks := map[string]replLinuxDisk{}
+	disks[disk], _ = replLinuxReadDisk(disk)
+	start := int64(-1)
+	for _, partition := range disks[disk].Partitions {
+		if strings.HasSuffix(partition.Name, "p2") {
+			start = partition.Start
+		}
+	}
+	if start < 0 {
+		t.Fatal("no LVM partition")
+	}
+	areas := []replPVArea{{Start: 0, Data: append([]byte{}, copy[start:start+1<<20]...)}}
+	if err := replLVMRemoveFromMetadata(areas, nil); err != nil {
+		t.Fatalf("the copied metadata does not verify: %v", err)
+	}
+	if bytes.Contains(areas[0].Data, []byte("simmbase")) || bytes.Contains(areas[0].Data, []byte("cow_store")) {
+		t.Fatal("the copied metadata names the tracking snapshot")
+	}
+	platform.Forget(job)
+	if out := lvNames(); strings.Contains(out, "simmbase") {
+		t.Fatalf("Forget left the base: %s", out)
+	}
+}
+
 // A replication job on Linux sends rounds to a receiver and cuts over.
 func TestLinuxReplicationJobRunsAndCutsOver(t *testing.T) {
 	disk, vg, mount, cleanup := replLinuxTestDisk(t)

@@ -297,6 +297,18 @@ async function fixture(browser,old=false){
   if(url.pathname==='/api/hvperf'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};hvperf.calls.push({method:req.method,host:url.searchParams.get('host')||data.host,body:data});
    if(req.method==='POST'){hvperf.account=data.user||'';send(200,{ok:true});return;}
    send(200,Object.assign({ok:true,host:url.searchParams.get('host'),account:hvperf.account},hvperf.view||{status:'starting'}));return;}
+  if(url.pathname==='/api/linuxfix'){
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};
+   if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   if(req.method==='GET'){send(200,{ok:true,linuxFix:state.vmware.linuxFix||{}});return;}
+   vmwareCalls.push({action:'linuxfix',method:'POST',body:data});
+   const lx=state.vmware.linuxFix=state.vmware.linuxFix||{accounts:[],runs:[]};
+   const key=data.vm?'vm:'+data.vm.toLowerCase():'host:'+String(data.address||'').toLowerCase();
+   if(data.action==='forget'){lx.accounts=lx.accounts.filter(x=>x.key!==key);send(200,{ok:true});return;}
+   if(!data.hostKey&&!lx.accounts.some(x=>x.key===key)){send(200,{ok:false,error:'The SSH host key is not trusted yet.',hostKey:'SHA256:Zm9vYmFyZXhhbXBsZWtleWZvcnRlc3Rz',changed:false});return;}
+   lx.accounts=lx.accounts.filter(x=>x.key!==key).concat([{key,vm:data.vm||'',user:data.user,address:data.address,port:data.port||22}]);
+   lx.runs=[{key,vm:data.vm||'',address:data.address,mode:data.mode,modeTitle:data.mode==='check'?'Check':'Fix up',state:'done',message:data.vm+' was checked; nothing was changed.',steps:[{step:'Detect',status:'done',message:'Rocky Linux 9.4 (rhel family) on vmware.'},{step:'Hyper-V drivers',status:'warning',message:'Not in the initramfs of 5.14.0-427: hv_storvsc hv_netvsc.'}],started:'2026-11-30T10:00:00Z',finished:'2026-11-30T10:00:20Z'}].concat(lx.runs.filter(r=>r.key!==key));
+   send(202,{ok:true});return;}
   if(url.pathname.startsWith('/api/vmware/')){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{},action=url.pathname.slice(12);vmwareCalls.push({action,method:req.method,body:data,token:req.headers['x-app-token']});
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
@@ -3531,6 +3543,37 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('A Linux machine over SSH: the fix-up trusts the host key first, follows the confirmation style, keeps the password out of the page and shows each step',async()=>{const f=await fixture(browser);try{
+  const inv=vmwareInventoryFixture();inv.vms.push(vmFixtureVM('WEB-LNX01',{vm:{guestId:'rhel9_64Guest',guestOs:'Red Hat Enterprise Linux 9 (64-bit)',guestOsRunning:'Rocky Linux 9.4 (Blue Onyx)',ipAddress:'192.0.2.60',nics:[{label:'Network adapter 1',mac:'00:50:56:aa:bb:01',network:'VM-Servers',connected:true,staticAddresses:['192.0.2.60/24'],ipAddresses:['192.0.2.60']}]}}));
+  f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
+  Object.assign(f.state.vmware,{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,hyperVHere:true});
+  await goTool(f,'environment');await goTool(f,'guest');
+  await f.page.waitForFunction(()=>[...document.querySelectorAll('#lxVm option')].some(o=>o.value==='WEB-LNX01'));
+  const names=await f.page.locator('#lxVm option').evaluateAll(o=>o.map(x=>x.value));assert(!names.includes('APP01'),'Windows VMs are not offered');
+  await f.page.locator('#lxVm').selectOption('WEB-LNX01');assert.equal(await f.page.locator('#lxAddress').inputValue(),'192.0.2.60');
+  assert(await f.page.locator('#lxRunButton').isDisabled());assert((await f.page.locator('#lxWhy').textContent()).includes('Linux account'));
+  await f.page.locator('#lxUser').fill('simm');await f.page.locator('#lxPassword').fill('Secr3t-Example');
+  assert(await f.page.locator('#lxDisk').isDisabled(),'the disk is only for an attached disk');assert(await f.page.locator('#lxRemoveTools').isDisabled(),'Check changes nothing');
+  assert(!await f.page.locator('#lxRunButton').isDisabled());await f.page.locator('#lxRunButton').click();
+  await f.page.waitForFunction(()=>!document.querySelector('#lxTrust').classList.contains('hidden'));
+  assert((await f.page.locator('#lxTrustText').textContent()).includes('SHA256:Zm9vYmFyZXhhbXBsZWtleWZvcnRlc3Rz'));
+  await f.page.locator('#lxTrustButton').click();await f.page.waitForTimeout(300);
+  const sent=vmwareCalls(f,'linuxfix').at(-1).body;assert.equal(sent.hostKey,'SHA256:Zm9vYmFyZXhhbXBsZWtleWZvcnRlc3Rz');assert.equal(sent.mode,'check');assert.equal(sent.confirm,'');assert.equal(sent.vm,'WEB-LNX01');
+  assert.equal(await f.page.locator('#lxPassword').inputValue(),'','the password is cleared once sent');
+  await f.page.waitForFunction(()=>document.querySelector('#lxRunBox').textContent.includes('Hyper-V drivers'),null,{timeout:5000}).catch(()=>{});
+  await f.page.locator('#lxRunBox .vm-fixup-steps summary').click();
+  assert((await f.page.locator('#lxRunBox').textContent()).includes('Not in the initramfs'));
+  assert(await f.page.locator('#lxLogSlot [data-vm-log="WEB-LNX01"]').count()===1,'the VM\'s log is one click away');
+  // A changing mode needs the confirmation (this fixture uses the typed style).
+  await f.page.locator('#lxMode').selectOption('prepare');
+  assert(await f.page.locator('#lxRunButton').isDisabled(),'Prepare needs the confirmation');
+  assert.equal(await f.page.locator('#lxPassword').getAttribute('placeholder'),'Held for simm (leave empty)');
+  await f.page.locator('#lxConfirm').fill('WEB-LNX01');assert(!await f.page.locator('#lxRunButton').isDisabled());
+  await f.page.locator('#lxRunButton').click();await f.page.waitForTimeout(300);
+  const prep=vmwareCalls(f,'linuxfix').at(-1).body;assert.equal(prep.mode,'prepare');assert.equal(prep.confirm,'WEB-LNX01');assert.equal(prep.password,'');
+  await f.page.locator('#lxMode').selectOption('offline');assert(!await f.page.locator('#lxDisk').isDisabled());assert((await f.page.locator('#lxWhy').textContent()).includes('/dev/sdb'));
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hardware identity: cutover keeps the old BIOS UUID, serial number and MAC addresses by default, and Prepare and fix up gives a moved VM the old identity',async()=>{const f=await fixture(browser);try{
