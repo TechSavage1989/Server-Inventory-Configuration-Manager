@@ -336,6 +336,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .vl-follow{display:inline-flex;align-items:center;gap:6px}
 .vl-status{min-height:1.2em;color:var(--muted,#667)}
 .vl-path{font-size:max(10.5px,calc(12*var(--fz)));color:var(--muted,#667);word-break:break-all;min-height:1.2em}
+.vl-acts-box{max-height:30vh;overflow:auto}.vl-acts-table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12*var(--fz)))}.vl-acts-table th,.vl-acts-table td{text-align:left;vertical-align:top;padding:calc(3*var(--sp)) calc(6*var(--sp));border-bottom:1px solid #e6ebf2}.vl-acts-table td:first-child{white-space:nowrap}.vl-act-failed{color:#9b2c22;font-weight:650}.vl-act-done{color:#1f6a3a}.vl-act-started{color:#1f4fa8}
 .vl-text{height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;user-select:text}
 .vm-fixup-wait,.vm-fixup-try{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-fixup{margin-top:calc(10*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.vm-fixup.failed{border-color:#e7b4ae;background:#fdf6f5}.vm-fixup.done{border-color:#b9dcc4;background:#f5fbf7}.vm-fixup-steps{margin-top:calc(4*var(--sp))}.vm-fixup-steps>summary{cursor:pointer;color:#3d4f66;font-size:max(10.5px,calc(12*var(--fz)))}.vm-findings li.note{color:#5b6b80}.vm-fixup-head{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-ga{margin:calc(6*var(--sp)) 0}.vm-ga .vm-move-actions{margin-top:calc(10*var(--sp))}.vm-ga-remember{margin-top:calc(8*var(--sp))}.vm-ga .vm-field input{box-sizing:border-box}
 .mp-signin{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2);margin:var(--s2) 0;padding:var(--s3);border:1px solid #e0c98a;border-radius:8px;background:#fffaf0}.mp-signin.hidden{display:none}.hv-wait{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}.hv-wait+.hv-wait{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid #ecdcb0}.hv-wait .sign-in-choice .migrate-account{margin-top:0}.mp-signin-remember{display:flex;gap:calc(6*var(--sp));align-items:flex-start;font-size:max(10.5px,calc(12*var(--fz)))}.mp-signin-remember input{flex:none;width:15px;height:15px;margin-top:2px}.vm-remember{margin-top:var(--s2);color:#3b4a61;user-select:none}.vc-remember-list{display:flex;flex-direction:column;gap:calc(4*var(--sp))}.vc-remember-row{display:flex;gap:calc(8*var(--sp));align-items:center;flex-wrap:wrap}.mp-signin-row{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.mp-signin-row input{width:16em;max-width:100%}
@@ -854,7 +855,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tool-nav .tool-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tool-nav .tool-item.active .tool-desc{display:block}
 .tool-about{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.tool-about>summary{cursor:pointer;color:#1f4f9d;font-weight:600;width:max-content;max-width:100%}.tool-about[open]>summary{margin-bottom:calc(3*var(--sp))}.tool-about .tool-pane-works{margin-top:0}
 /* An empty screen says what it is for and offers the next step. */
-.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}
+.err-help{margin:calc(4*var(--sp)) 0 2px;padding:calc(6*var(--sp)) calc(9*var(--sp));border-left:3px solid #c0392b;background:#fff6f5;border-radius:0 6px 6px 0;font-size:max(10.5px,calc(12*var(--fz)));color:#3b2420;line-height:1.4}.err-help strong{color:#8f1d14}.err-help .err-fix{display:block;margin-top:calc(5*var(--sp));min-height:0;padding:calc(3*var(--sp)) calc(10*var(--sp))}.err-help .err-tour{display:block;margin-top:calc(4*var(--sp))}.col-off-customer [data-col=customer],.col-off-method [data-col=method],.col-off-progress [data-col=progress],.col-off-last [data-col=last],.col-off-next [data-col=next],.col-off-wave [data-col=wave]{display:none}.as-table:not(.col-off-customer) .as-cust-tag,.as-table:not(.col-off-method) .as-method{display:none}.cols-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:calc(6*var(--sp)) calc(14*var(--sp))}.cols-list label{display:flex;align-items:center;gap:8px}
 .mp-err.explained,.xfer-error.explained,.as-reason.explained{font-size:max(10.5px,calc(11*var(--fz)));color:#6b4a46}
 .vm-track{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 calc(4*var(--sp))}.vm-track-step{position:relative;display:inline-block;padding:1px calc(7*var(--sp)) 1px calc(9*var(--sp));font-size:10.5px;line-height:1.5;background:#eef1f5;color:#7a889b;clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%,5px 50%)}.vm-track-step:first-child{clip-path:polygon(0 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,0 100%);padding-left:calc(7*var(--sp))}
 .vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.warn{background:#fdf0d5;color:#8a5a00;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
@@ -935,13 +936,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .nw-method:hover{border-color:#9db8e6}.nw-method[aria-pressed="true"]{border-color:#2563eb;background:#eef4ff;box-shadow:inset 0 0 0 1px #2563eb}
 .nw-method-top{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.nw-method-top strong{font-size:max(10.5px,calc(13.5*var(--fz)));color:#1f2a3a;margin-right:auto}
 .nw-badge{padding:1px calc(8*var(--sp));border-radius:999px;background:#e8f0fe;color:#1f4f9d;font-size:max(10.5px,calc(11*var(--fz)));font-weight:700}.nw-badge.good{background:#e9f6ee;color:#1d6b43}.nw-badge.handoff{background:#f1f4f8;color:#596b80}
-.nw-advanced{border:1px solid #dbe3ed;border-radius:8px;padding:calc(6*var(--sp)) calc(10*var(--sp));background:#fbfcfe}.nw-advanced summary{cursor:pointer;font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:650;color:#334156}.nw-advanced[open] summary{margin-bottom:calc(8*var(--sp))}
+.nw-advanced{border:1px solid #dbe3ed;border-radius:8px;padding:calc(6*var(--sp)) calc(10*var(--sp));background:#fbfcfe}.nw-advanced summary{cursor:pointer;font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:650;color:#334156}.nw-advanced[open] summary{margin-bottom:calc(8*var(--sp))}.nw-other{margin-top:calc(10*var(--sp))}.nw-other-list{margin:0;padding-left:calc(18*var(--sp));color:#334156}.nw-other-list li{margin:calc(3*var(--sp)) 0}
 .nw-radios{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}
 .nw-wave-vms{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(6*var(--sp))}.nw-wave-vm{display:inline-flex;align-items:center;gap:calc(4*var(--sp));padding:2px calc(4*var(--sp)) 2px calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:999px;background:#f8fafc;font-size:max(10.5px,calc(12*var(--fz)))}.nw-wave-vm select{font-size:max(10.5px,calc(11.5*var(--fz)));padding:1px 2px}
 .nw-summary{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:calc(6*var(--sp)) calc(14*var(--sp));margin:0;padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;font-size:max(10.5px,calc(12.5*var(--fz)))}.nw-summary dt{font-weight:700;color:#334156}.nw-summary dd{margin:0;color:#3d4c61}
 .nw-steps{margin:2px 0 calc(10*var(--sp));padding-left:calc(22*var(--sp));line-height:1.5}.nw-steps li{margin:2px 0}
 .nw-checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(5*var(--sp))}
 .nw-check{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(6*var(--sp)) calc(9*var(--sp));border-radius:7px;background:#f1f4f8;font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.nw-check.ok{background:#e9f6ee;color:#1d6b43}.nw-check.warn{background:#fff4e2;color:#8a5610}.nw-check.block{background:#fdecec;color:#8f2f2f}
+.nw-checks-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));margin:0 0 calc(8*var(--sp))}.nw-checks-count{font-weight:650;color:#334156;font-size:max(10.5px,calc(12.5*var(--fz)))}.nw-fixall-why{flex-basis:100%}.nw-check-text{flex:1 1 320px;min-width:0}.nw-check .nw-check-more{flex-basis:100%}
 .nw-check-icon{min-width:34px;font-weight:700;font-size:max(10.5px,calc(11*var(--fz)));text-transform:uppercase}
 .nw-status-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(4*var(--sp)) calc(12*var(--sp))}.nw-status-title strong{font-size:max(10.5px,calc(15*var(--fz)))}.nw-status-tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}
 .nw-tiles{margin:calc(8*var(--sp)) 0 calc(4*var(--sp))}
@@ -984,7 +986,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
  .scope-note #scopeHint{display:none}
 }
 
-.rp-target{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin:2px 0 calc(6*var(--sp))}.rp-folder-row{display:flex;gap:calc(6*var(--sp));align-items:center}.rp-folder-row input{flex:1 1 auto;min-width:0}.rp-folder-row button{min-width:0;width:auto;flex:0 0 auto}.as-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.as-help{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.as-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.as-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.as-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.as-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.as-stat.good{border-color:#a7d8b8;background:#f2fbf5}.as-stat.warning{border-color:#f0cf8a;background:#fff9ea}.as-stat.danger{border-color:#f1b3ad;background:#fff4f3}.as-stat.active{border-color:#b9cdf2;background:#f5f8ff}.as-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.as-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-toolbar{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}.as-toolbar input[type=search]{flex:1 1 220px;min-width:160px;max-width:420px}.as-toolbar input[type=search],.as-toolbar select,.nw-vm-head input[type=search],.nw-vm-head select{height:calc(32*var(--fz));min-height:0;box-sizing:border-box}.as-inline{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-inline select{width:auto;max-width:220px}.as-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:center}.as-actions button{min-width:0;width:auto;height:auto;min-height:calc(30*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-why{min-height:1.45em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.as-form h4{margin:0 0 calc(4*var(--sp))}.as-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.as-narrow{max-width:260px}.as-preview{margin:calc(4*var(--sp)) 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-preview:empty{display:none}.as-results-head{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.as-results-head h4{margin:0;flex:1 1 auto}.as-results-head button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list{margin:calc(6*var(--sp)) 0 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list li.good{color:#1f6a3a}.as-result-list li.danger{color:#9b2c22}.as-log{max-height:160px;overflow:auto;margin:calc(6*var(--sp)) 0 0;padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:6px;background:#f8fafc;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:pre-wrap}.as-table-wrap{overflow-x:auto;border:1px solid #e3e9f2;border-radius:8px;flex:0 0 auto}.as-table{min-width:760px}.as-table td{vertical-align:top}.as-table tr.chosen td{background:#f5f8ff}.as-name{font-weight:600;color:#1b2942}.as-sub{display:block;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;overflow-wrap:anywhere}.as-method{display:inline-block;margin-top:2px;padding:1px calc(7*var(--sp));border-radius:9px;background:#eef2f8;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.as-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.as-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}.as-chip.active{border-color:#b9cdf2;background:#f5f8ff;color:#1f4fa8}.as-reason{display:block;margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;max-width:340px;overflow-wrap:anywhere}.as-progress{min-width:150px}.as-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.as-bar-fill{display:block;height:100%;width:0;border-radius:5px;background:#7b8aa0;transition:width .4s}.as-bar.active .as-bar-fill{background:#2563eb}.as-bar.good .as-bar-fill{background:#1d8a52}.as-bar.danger .as-bar-fill{background:#c2413a}.as-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.as-late{color:#9b5b00}.as-table td button{min-width:0;width:auto;white-space:nowrap;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}td>button:not(:only-child),td>a.secondary-button:not(:only-child){margin:2px var(--s1) 2px 0}td>button:not(:only-child):last-child{margin-right:0}@media (max-width:900px){.as-three{grid-template-columns:1fr}}
+.rp-target{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin:2px 0 calc(6*var(--sp))}.rp-folder-row{display:flex;gap:calc(6*var(--sp));align-items:center}.rp-folder-row input{flex:1 1 auto;min-width:0}.rp-folder-row button{min-width:0;width:auto;flex:0 0 auto}.as-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.as-help{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.as-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.as-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.as-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.as-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.as-stat.good{border-color:#a7d8b8;background:#f2fbf5}.as-stat.warning{border-color:#f0cf8a;background:#fff9ea}.as-stat.danger{border-color:#f1b3ad;background:#fff4f3}.as-stat.active{border-color:#b9cdf2;background:#f5f8ff}.as-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.as-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-customers{display:flex;gap:var(--s2);overflow-x:auto;padding-bottom:2px}.as-cust{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:120px;max-width:240px;padding:var(--s3);border:1px solid #dbe3ed;border-radius:9px;background:#fff;font:inherit;text-align:left;cursor:pointer}.as-cust strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1b2942;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-cust span.as-sub{white-space:nowrap}.as-cust[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-cust:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-cust-tag{display:inline-block;margin:2px 0 0 calc(6*var(--sp));padding:1px calc(7*var(--sp));border-radius:9px;border:1px solid #d9cdf0;background:#f8f5ff;font-size:max(10.5px,calc(11*var(--fz)));color:#4b3a78;white-space:nowrap}.vm-conn-cust{color:#4b3a78}.as-toolbar{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}.as-toolbar input[type=search]{flex:1 1 220px;min-width:160px;max-width:420px}.as-toolbar input[type=search],.as-toolbar select,.nw-vm-head input[type=search],.nw-vm-head select{height:calc(32*var(--fz));min-height:0;box-sizing:border-box}.as-inline{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-inline select{width:auto;max-width:220px}.as-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:center}.as-actions button{min-width:0;width:auto;height:auto;min-height:calc(30*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-why{min-height:1.45em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.as-form h4{margin:0 0 calc(4*var(--sp))}.as-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.as-narrow{max-width:260px}.as-preview{margin:calc(4*var(--sp)) 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-preview:empty{display:none}.as-results-head{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.as-results-head h4{margin:0;flex:1 1 auto}.as-results-head button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list{margin:calc(6*var(--sp)) 0 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list li.good{color:#1f6a3a}.as-result-list li.danger{color:#9b2c22}.as-log{max-height:160px;overflow:auto;margin:calc(6*var(--sp)) 0 0;padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:6px;background:#f8fafc;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:pre-wrap}.as-table-wrap{overflow-x:auto;border:1px solid #e3e9f2;border-radius:8px;flex:0 0 auto}.as-table{min-width:760px}.as-table td{vertical-align:top}.as-table tr.chosen td{background:#f5f8ff}.as-name{font-weight:600;color:#1b2942}.as-sub{display:block;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;overflow-wrap:anywhere}.as-method{display:inline-block;margin-top:2px;padding:1px calc(7*var(--sp));border-radius:9px;background:#eef2f8;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.as-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.as-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}.as-chip.active{border-color:#b9cdf2;background:#f5f8ff;color:#1f4fa8}.as-reason{display:block;margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;max-width:340px;overflow-wrap:anywhere}.as-progress{min-width:150px}.as-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.as-bar-fill{display:block;height:100%;width:0;border-radius:5px;background:#7b8aa0;transition:width .4s}.as-bar.active .as-bar-fill{background:#2563eb}.as-bar.good .as-bar-fill{background:#1d8a52}.as-bar.danger .as-bar-fill{background:#c2413a}.as-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.as-late{color:#9b5b00}.as-table td button{min-width:0;width:auto;white-space:nowrap;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}td>button:not(:only-child),td>a.secondary-button:not(:only-child){margin:2px var(--s1) 2px 0}td>button:not(:only-child):last-child{margin-right:0}@media (max-width:900px){.as-three{grid-template-columns:1fr}}
 .mp-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.mp-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe}.mp-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.mp-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.mp-stat.good{border-color:#a7d8b8;background:#f2fbf5}.mp-stat.warning{border-color:#f0cf8a;background:#fff9ea}.mp-stat.danger{border-color:#f1b3ad;background:#fff4f3}.mp-stat{font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.mp-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.mp-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.mp-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.mp-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));margin:calc(4*var(--sp)) 0 calc(8*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-progress{min-width:190px}.mp-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.mp-bar-fill{display:block;height:100%;border-radius:5px;background:#7b8aa0;transition:width .4s}.mp-bar.active .mp-bar-fill{background:#2563eb}.mp-bar.busy .mp-bar-fill{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@keyframes mpBusy{from{transform:translateX(-100%)}to{transform:translateX(340%)}}@media (prefers-reduced-motion:reduce){.mp-bar.busy .mp-bar-fill{animation:none;width:100%!important;opacity:.55}}.mp-bar.good .mp-bar-fill{background:#1d8a52}.mp-bar.warning .mp-bar-fill{background:#d08a14}.mp-bar.danger .mp-bar-fill{background:#c2413a}.mp-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.mp-row-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}.mp-row-actions button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:calc(3*var(--sp)) calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.mp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.mp-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.mp-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.mp-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.mp-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}
 /* VM console window (rule 68): one window for every platform's console. */
 .cn-dialog{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;overflow:hidden}
@@ -1084,7 +1086,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       <button class="tab-button" id="tabButtonRestore" role="tab" aria-controls="tabRestore" aria-selected="false" tabindex="-1" type="button" data-tab="restore">Restore <span class="tab-badge" id="restoreTabBadge">Ready</span></button>
       <button class="tab-button" id="tabButtonMigration" role="tab" aria-controls="tabMigration" aria-selected="false" tabindex="-1" type="button" data-tab="migration">Migration and replication <span class="tab-badge" id="migrationTabBadge">Ready</span></button>
     </div>
-    <div class="help-menu" id="helpMenu"><button class="help-button" id="helpMenuButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenuList">Help</button><div class="help-list hidden" id="helpMenuList" role="menu" aria-labelledby="helpMenuButton"><button type="button" role="menuitem" id="helpCheckUpdates">Check for updates…</button><button type="button" role="menuitem" id="helpShortcuts">Keyboard shortcuts</button><button type="button" role="menuitem" id="helpSettings">Settings…</button><button type="button" role="menuitem" id="helpAbout">About</button></div></div>
+    <div class="help-menu" id="helpMenu"><button class="help-button" id="helpMenuButton" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="helpMenuList">Help</button><div class="help-list hidden" id="helpMenuList" role="menu" aria-labelledby="helpMenuButton"><button type="button" role="menuitem" id="helpCheckUpdates">Check for updates…</button><button type="button" role="menuitem" id="helpShortcuts">Keyboard shortcuts</button><button type="button" role="menuitem" id="helpSettings">Settings…</button><button type="button" role="menuitem" id="helpSupport">Export support bundle…</button><button type="button" role="menuitem" id="helpAbout">About</button></div></div>
     </div>
 
     <div class="activity-strip hidden" id="activityStrip" role="status" aria-label="What is moving now"></div>
@@ -1385,7 +1387,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div id="vmViewEnv">
             <div class="vm-move-intro hidden" id="vmMoveIntro"><span id="vmMoveIntroText"></span> <button class="secondary-button" id="vmMoveIntroDiscover" type="button">Go to Discovery: VMware and Hyper-V</button></div>
             <div class="restore-alert busy-notice vm-read-section hidden" id="vmReadNotice" role="status"><span id="vmReadNoticeText"></span><button class="secondary-button hidden" id="vmReadNoticeOpen" type="button"></button></div>
-            <div class="vm-read-bar vm-read-section hidden" id="vmReadBar"><span class="vm-read-bar-text" id="vmReadBarText"></span><button class="secondary-button" id="vmReadBarToggle" type="button" aria-expanded="false" aria-controls="vmReadPanels">Change or read again</button></div>
+            <div class="vm-read-bar vm-read-section hidden" id="vmReadBar"><span class="vm-read-bar-text" id="vmReadBarText"></span><button class="secondary-button" id="vmCustomerButton" type="button" title="Label this server with the customer or site it belongs to, to group and filter it in All jobs and servers and its reports">Customer or site&hellip;</button><button class="secondary-button" id="vmReadBarToggle" type="button" aria-expanded="false" aria-controls="vmReadPanels">Change or read again</button></div>
             <div id="vmReadPanels">
             <div class="vm-read-pair">
             <section class="migrate-section vm-read-section vm-read-vc" aria-labelledby="vmConnectTitle">
@@ -1898,7 +1900,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="vm-note" id="mpDetailSettings"></div>
             <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
             <div class="mp-advice" id="mpAdvice" role="status"></div>
-            <div class="mp-actions"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
+            <div class="mp-actions"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
             <details class="nw-advanced" id="mpCutover"><summary>Cutover actions: new addresses, DNS records, services, a command and scripts</summary><div id="mpCutoverBody"></div><div class="mp-actions"><button class="secondary-button" id="mpCutoverSave" type="button">Save cutover actions</button><span class="helper" id="mpCutoverStatus"></span></div></details>
             <div class="mp-filter-bar hidden" id="mpFilterBar"></div>
             <table class="vm-table mp-table"><thead><tr><th><input type="checkbox" id="mpAllRows" aria-label="Select every VM shown"></th><th>VM</th><th>Wave</th><th>State</th><th>Last sync</th><th>Next</th><th>Cutover</th></tr></thead><tbody id="mpRows"></tbody></table>
@@ -2131,10 +2133,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="as-help migrate-help"><strong>How it works.</strong> Each row shows how it is moved and one state from the same set for every method. <strong>Initial copy</strong> means the first full copy is running; <strong>In sync</strong> means a whole copy exists and stays current, so it can be tested and cut over. Actions run one server after another through each method's own rules, and one server failing never stops the others. Migration plans and test failovers from replication copies show only when this runs on the Hyper-V host that holds them.</div>
           <div class="restore-alert danger hidden" id="asError" role="alert"></div>
           <div class="as-summary" id="asSummary" aria-label="Server summary"></div>
+          <div class="as-customers hidden" id="asCustomers" aria-label="Customers and sites"></div>
           <div class="as-toolbar">
             <input id="asSearch" type="search" placeholder="Filter by name, address or state" aria-label="Filter servers" spellcheck="false" autocomplete="off">
             <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
+            <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
             <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
+            <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
             <span class="vm-note" id="asSelCount">No servers selected.</span>
           </div>
           <div class="as-filter-bar hidden" id="asFilterBar"></div>
@@ -2213,7 +2218,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <ul class="as-result-list" id="asBulkList"></ul>
             <pre class="as-log hidden" id="asPushLog"></pre>
           </section>
-          <div class="as-table-wrap"><table class="vm-table as-table"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col">State</th><th scope="col">Progress</th><th scope="col">Last copy</th><th scope="col">Next sync</th><th scope="col">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
+          <div class="as-table-wrap"><table class="vm-table as-table" id="asTable"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col" data-col="customer">Customer or site</th><th scope="col" data-col="method">Moved by</th><th scope="col">State</th><th scope="col" data-col="progress">Progress</th><th scope="col" data-col="last">Last copy</th><th scope="col" data-col="next">Next sync</th><th scope="col" data-col="wave">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
           <div class="vm-empty hidden" id="asEmpty"></div>
         </div>
       </div></div>
@@ -2418,11 +2423,29 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="restore-dialog-body"><div id="cfmDialogText"></div><p class="cfm-hint">You can change how actions are confirmed in Help, Settings.</p></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="cfmDialogCancel" type="button">Cancel</button><button class="primary-button danger-primary" id="cfmDialogGo" type="button">Continue</button></div>
 </dialog>
+<dialog class="shortcuts-dialog restore-dialog" id="custDialog" aria-labelledby="custDialogTitle">
+  <div class="shortcuts-head"><h2 id="custDialogTitle">Customer or site</h2></div>
+  <div class="restore-dialog-body"><div id="custDialogText"></div><label class="vm-field">Customer or site<input id="custDialogName" type="text" list="custNames" maxlength="64" spellcheck="false" autocomplete="off"></label><datalist id="custNames"></datalist><div class="migrate-inline-status" id="custDialogStatus" role="status" aria-live="polite"></div></div>
+  <div class="restore-dialog-actions"><button class="secondary-button" id="custDialogCancel" type="button">Cancel</button><button class="secondary-button" id="custDialogClear" type="button">Remove the customer</button><button class="primary-button" id="custDialogSave" type="button">Save</button></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog" id="colsDialog" aria-labelledby="colsDialogTitle">
+  <div class="shortcuts-head"><h2 id="colsDialogTitle">Columns</h2></div>
+  <div class="restore-dialog-body"><p id="colsDialogText"></p><div class="cols-list" id="colsList"></div></div>
+  <div class="restore-dialog-actions"><button class="secondary-button" id="colsReset" type="button">Show the usual columns</button><button class="primary-button" id="colsClose" type="button">Done</button></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog" id="spDialog" aria-labelledby="spDialogTitle">
+  <div class="shortcuts-head"><h2 id="spDialogTitle">Export support bundle</h2></div>
+  <div class="restore-dialog-body"><p>One ZIP of this application's logs and settings for this Windows account, what the window shows now, the All jobs and servers list, versions and the newest error lines, to send when something goes wrong.</p><p>Passwords, keys, pairing codes and BitLocker recovery keys are kept out: files that hold them are not read, and secret values in the rest are replaced. Nothing on any server is read or changed.</p>
+  <div class="progress-track" id="spBar" role="progressbar" aria-label="Support bundle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="spFill"></div></div>
+  <div class="migrate-inline-status sp-step" id="spStatus" role="status" aria-live="polite">&nbsp;</div><div class="vl-path selectable" id="spPath">&nbsp;</div></div>
+  <div class="restore-dialog-actions"><button class="secondary-button" id="spClose" type="button">Close</button><button class="secondary-button" id="spFolder" type="button" disabled>Open folder</button><button class="primary-button" id="spStart" type="button">Write bundle</button></div>
+</dialog>
 <dialog class="shortcuts-dialog vl-dialog" id="vmLogDialog" aria-labelledby="vmLogTitle">
   <div class="shortcuts-head"><h2 id="vmLogTitle">Log</h2><button class="secondary-button" id="vmLogClose" type="button">Close</button></div>
   <div class="about-body vl-body">
     <div class="vl-actions"><button class="secondary-button" id="vmLogCopy" type="button">Copy all</button><button class="secondary-button" id="vmLogSave" type="button">Save as&hellip;</button><button class="secondary-button" id="vmLogFolder" type="button">Open log folder</button><label class="vl-follow"><input type="checkbox" id="vmLogFollow" checked> Follow new lines</label><span class="vl-status" id="vmLogStatus" aria-live="polite"></span></div>
     <div class="vl-path selectable" id="vmLogPath"></div>
+    <details class="nw-advanced vl-acts" id="vmLogActions"><summary id="vmLogActionsSummary">Recent actions</summary><div class="vl-acts-box"><table class="vl-acts-table"><thead><tr><th>When</th><th>Action</th><th>By</th><th>Result</th><th>Details</th></tr></thead><tbody id="vmLogActionsRows"></tbody></table></div></details>
     <pre class="log-view vl-text" id="vmLogText" tabindex="0" aria-label="Log"></pre>
   </div>
 </dialog>
@@ -2770,23 +2793,23 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // and the fix a button can do where the screen offers it (ctx.fixes).
   // The original message stays under it, so nothing is hidden.
   var errorCatalog=[
-    {re:/vSphere will not let this VM be read while it runs/i,title:'This VM can be read only through VDDK or while it is off',text:'Its own files are encrypted (it has a virtual TPM), so vSphere refuses the export and the host locks the running disk. The buttons below copy it through VDDK or at its cutover.',fix:'',fixText:''},
-    {re:/Tick Eject CD\/DVD and floppy images|names an image file/i,title:'A missing CD/DVD image blocked the copy',text:'vSphere could not open an ISO the VM still names, so the snapshot could not be read.',fix:'eject',fixText:'Eject the CD/DVD images and copy again'},
-    {re:/snapshot chain|does not end in the disk the VM ran on|still run on snapshot deltas/i,title:'The VM still runs on snapshot files',text:'Its disks need consolidating before they can be copied.',fix:'consolidate',fixText:'Consolidate the disks'},
-    {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots'},
-    {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration'},
-    {re:/answered 5\d\d|refuses \/folder|could not open .*-flat\.vmdk/i,title:'ESXi is holding the disk open',text:'The datastore refused to read a disk the running VM has open. The next round reads its snapshot through vSphere\'s export instead.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/the connection to the Hyper-V host .* is gone/i,title:'The connection to the Hyper-V host is gone',text:'It is kept only while the application runs. The plan connects again by itself with your current sign-in or a remembered account; otherwise it asks for the account above the list.',fix:'retry',fixText:'Connect and copy again'},
-    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|did not properly respond|failed to respond|wsarecv|deadline exceeded|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/not logged in|session is not authenticated|password .*(missing|needed)|sign in again|NotAuthenticated/i,title:'The vCenter sign-in has ended',text:'Sign in again in Discovery; the plan carries on by itself.',fix:'signin',fixText:'Sign in to vCenter'},
-    {re:/access is denied|access denied|permission/i,title:'The account was refused',text:'The account used here does not have the rights this step needs.',fix:'',fixText:''},
-    {re:/not enough free space/i,title:'Not enough free space',text:'Choose a larger volume for the copies, or free space on this one, then copy again.',fix:'',fixText:''},
-    {re:/no virtual switch named/i,title:'A network goes to a switch the host does not have',text:'Fix the network map so every network goes to a switch on the Hyper-V host.',fix:'netmap',fixText:'Open the network map'},
-    {re:/is now called|more disks .* than the inventory|Read the (inventory|Hyper-V host) again|no longer uses/i,title:'The VM changed since it was read',text:'Read vCenter or the Hyper-V host again in Discovery so the plan has its current disks and name.',fix:'readagain',fixText:'Read the inventory again'},
-    {re:/did not shut down within|could not be shut down|shutdown request failed/i,title:'The guest did not shut down',text:'Nothing was cut over and the old VM was not powered off by force. Check it from its console (VMware Tools must be running), then cut over again.',fix:'',fixText:''},
-    {re:/certificate|thumbprint/i,title:'A certificate did not match',text:'The server presented a certificate that is not the one trusted for it, so nothing was sent.',fix:'',fixText:''},
-    {re:/verification failed|does not match the source/i,title:'The copy did not match the source',text:'A verified read found a difference. The next copy rewrites the chunks that differ.',fix:'retry',fixText:'Copy this VM again now'},
-    {re:/receiver/i,title:'The receiver did not take the copy',text:'Check that the receiver is running on the new host and reachable from the source.',fix:'',fixText:''}
+    {re:/vSphere will not let this VM be read while it runs/i,title:'This VM can be read only through VDDK or while it is off',text:'Its own files are encrypted (it has a virtual TPM), so vSphere refuses the export and the host locks the running disk. The buttons below copy it through VDDK or at its cutover.',fix:'',fixText:'',tour:'plans'},
+    {re:/Tick Eject CD\/DVD and floppy images|names an image file/i,title:'A missing CD/DVD image blocked the copy',text:'vSphere could not open an ISO the VM still names, so the snapshot could not be read.',fix:'eject',fixText:'Eject the CD/DVD images and copy again',tour:'movevms'},
+    {re:/snapshot chain|does not end in the disk the VM ran on|still run on snapshot deltas/i,title:'The VM still runs on snapshot files',text:'Its disks need consolidating before they can be copied.',fix:'consolidate',fixText:'Consolidate the disks',tour:'movevms'},
+    {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots',tour:'wizard'},
+    {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration',tour:'wizard'},
+    {re:/answered 5\d\d|refuses \/folder|could not open .*-flat\.vmdk/i,title:'ESXi is holding the disk open',text:'The datastore refused to read a disk the running VM has open. The next round reads its snapshot through vSphere\'s export instead.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/the connection to the Hyper-V host .* is gone/i,title:'The connection to the Hyper-V host is gone',text:'It is kept only while the application runs. The plan connects again by itself with your current sign-in or a remembered account; otherwise it asks for the account above the list.',fix:'retry',fixText:'Connect and copy again',tour:'plans'},
+    {re:/datastore .*could not be reached|could not reach .* for the export|did not answer within|did not properly respond|failed to respond|wsarecv|deadline exceeded|timeout|timed out|connection (was )?(reset|refused)|no such host/i,title:'A server did not answer',text:'The network or the server was not reachable for a moment. Copies resume from where they stopped.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/not logged in|session is not authenticated|password .*(missing|needed)|sign in again|NotAuthenticated/i,title:'The vCenter sign-in has ended',text:'Sign in again in Discovery; the plan carries on by itself.',fix:'signin',fixText:'Sign in to vCenter',tour:'vmware'},
+    {re:/access is denied|access denied|permission/i,title:'The account was refused',text:'The account used here does not have the rights this step needs.',fix:'',fixText:'',tour:'safety'},
+    {re:/not enough free space/i,title:'Not enough free space',text:'Choose a larger volume for the copies, or free space on this one, then copy again.',fix:'',fixText:'',tour:'guard'},
+    {re:/no virtual switch named/i,title:'A network goes to a switch the host does not have',text:'Fix the network map so every network goes to a switch on the Hyper-V host.',fix:'netmap',fixText:'Open the network map',tour:'wizard'},
+    {re:/is now called|more disks .* than the inventory|Read the (inventory|Hyper-V host) again|no longer uses/i,title:'The VM changed since it was read',text:'Read vCenter or the Hyper-V host again in Discovery so the plan has its current disks and name.',fix:'readagain',fixText:'Read the inventory again',tour:'vmware'},
+    {re:/did not shut down within|could not be shut down|shutdown request failed/i,title:'The guest did not shut down',text:'Nothing was cut over and the old VM was not powered off by force. Check it from its console (VMware Tools must be running), then cut over again.',fix:'',fixText:'',tour:'plans'},
+    {re:/certificate|thumbprint/i,title:'A certificate did not match',text:'The server presented a certificate that is not the one trusted for it, so nothing was sent.',fix:'',fixText:'',tour:'vmware'},
+    {re:/verification failed|does not match the source/i,title:'The copy did not match the source',text:'A verified read found a difference. The next copy rewrites the chunks that differ.',fix:'retry',fixText:'Copy this VM again now',tour:'plans'},
+    {re:/receiver/i,title:'The receiver did not take the copy',text:'Check that the receiver is running on the new host and reachable from the source.',fix:'',fixText:'',tour:'replicate'},
   ];
   // The full text behind a one-line message (a finding's detail, such as a
   // remote error), folded under Details so a list stays one line per item.
@@ -2798,10 +2821,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function keepOpen(d,key,dflt){if(!key){return d;}d.open=keptOpen.hasOwnProperty(key)?keptOpen[key]:!!dflt;d.addEventListener('toggle',function(){keptOpen[key]=d.open;});return d;}
   function detailFold(parent,text,key){text=trimText(text||'');if(!text){return null;}var d=el('details','err-detail'),sm=el('summary','','Details');d.appendChild(sm);d.appendChild(el('pre','selectable',text));keepOpen(d,'fold:'+(key||text));parent.appendChild(d);return d;}
   function errorExplain(text){text=String(text||'');for(var i=0;i<errorCatalog.length;i++){if(errorCatalog[i].re.test(text)){return errorCatalog[i];}}return null;}
+  // Help from an error (comparison report UX idea 9): the feature tour's
+  // chapter on the thing that failed opens in the default browser, beside
+  // this window; the explanation stays where it is.
+  var tourChapterNames={plans:'Migration plans',movevms:'Move VMs',wizard:'New migration',vmware:'VMware and Hyper-V discovery',safety:'Safety and endpoint protection',guard:'Protecting production',replicate:'Replicate servers'};
+  function openTourChapter(id){request('POST','/api/open',{kind:'tour:'+id},function(err){if(err){notice(err,true);}});}
   function errorHelp(text,ctx){
     var e=errorExplain(text);if(!e){return null;}ctx=ctx||{};
     var box=el('div','err-help');box.setAttribute('data-err-kind',e.fix||'info');box.appendChild(el('strong','',e.title+'.'));box.appendChild(document.createTextNode(' '+e.text));
     var run=e.fix&&ctx.fixes&&ctx.fixes[e.fix];if(run){var b=el('button','secondary-button err-fix',e.fixText);b.type='button';b.setAttribute('data-err-fix',e.fix);b.addEventListener('click',function(ev){ev.stopPropagation();run();});box.appendChild(b);}
+    if(e.tour){var h=el('button','link-button err-tour','Help: '+(tourChapterNames[e.tour]||'feature tour'));h.type='button';h.setAttribute('data-err-tour',e.tour);h.title='Opens this chapter of the feature tour in your browser, beside this window';h.addEventListener('click',function(ev){ev.stopPropagation();openTourChapter(e.tour);});box.appendChild(h);}
     return box;
   }
   // The usual way out for a VM a plan could not copy, used by plan rows.
@@ -3006,12 +3035,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(vmLogOpen!==name){return;}
       var box=byId('vmLogText');
       if(err){vmLogStatus(String(err));if(!box.dataset.loaded){box.textContent='The log could not be read: '+String(err);}return;}
-      var text=data.text||'';byId('vmLogPath').textContent=data.path||'';
+      var text=data.text||'';byId('vmLogPath').textContent=data.path||'';vmLogActions(name,data.actions);
       if(text!==vmLogLast||!box.dataset.loaded){var atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-8;vmLogLast=text;box.textContent=text||(data.exists?'':'Nothing has been logged for '+(name||'VMware')+' yet. Lines appear here as soon as it is copied, cut over, tested or fixed up.');if(byId('vmLogFollow').checked&&(atEnd||!box.dataset.loaded)){box.scrollTop=box.scrollHeight;}box.dataset.loaded='1';}
     });
   }
+  // The Log dialog's Recent actions (vmactions.go): who did what and when,
+  // with its result. Only for one VM's log; redrawn only when it changes.
+  var vmLogActsSig='';
+  function vmLogActions(name,list){
+    var d=byId('vmLogActions');d.classList.toggle('hidden',!name);if(!name){return;}
+    list=vmArr(list);var sig=name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
+    var failed=list.filter(function(a){return a.result==='failed';}).length;
+    byId('vmLogActionsSummary').textContent='Recent actions ('+list.length+(failed?', '+failed+' failed':'')+')';
+    var body=byId('vmLogActionsRows');body.textContent='';
+    if(!list.length){var tr=el('tr','');var td=el('td','','None recorded yet: Sync now, tests, cutovers, rollbacks and fix-ups appear here.');td.colSpan=5;tr.appendChild(td);body.appendChild(tr);return;}
+    list.forEach(function(a){var tr=el('tr','');var when=a.at?new Date(a.at):null;
+      tr.appendChild(el('td','',when&&!isNaN(when)?when.toLocaleString([], {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):''));
+      tr.appendChild(el('td','',a.action+(a.where?' ('+a.where+')':'')));tr.appendChild(el('td','selectable',a.by||''));
+      tr.appendChild(el('td','vl-act-'+(a.result||'done'),{done:'Done',failed:'Failed',started:'Started'}[a.result]||a.result||''));
+      tr.appendChild(el('td','selectable',a.text||''));body.appendChild(tr);});
+  }
   function openVmLog(name){
-    var d=byId('vmLogDialog');vmLogOpen=String(name||'');vmLogLast='';var box=byId('vmLogText');box.textContent='Loading\u2026';delete box.dataset.loaded;vmLogStatus('');
+    var d=byId('vmLogDialog');vmLogOpen=String(name||'');vmLogLast='';vmLogActsSig='';byId('vmLogActionsRows').textContent='';byId('vmLogActionsSummary').textContent='Recent actions';byId('vmLogActions').classList.toggle('hidden',!vmLogOpen);var box=byId('vmLogText');box.textContent='Loading\u2026';delete box.dataset.loaded;vmLogStatus('');
     byId('vmLogTitle').textContent=vmLogOpen?'Log: '+vmLogOpen:'VMware log';
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}
     vmLogLoad();if(vmLogTimer){window.clearInterval(vmLogTimer);}vmLogTimer=window.setInterval(vmLogLoad,3000);
@@ -5606,6 +5651,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('helpShortcuts').addEventListener('click',function(){setHelpMenu(false);openShortcuts();});
   byId('helpSettings').addEventListener('click',function(){setHelpMenu(false);openSettings();});
   byId('helpAbout').addEventListener('click',function(){setHelpMenu(false);openAbout(false);});
+  byId('helpSupport').addEventListener('click',function(){setHelpMenu(false);spOpen();});
   function isTyping(target){var tag=(target&&target.nodeName||'').toLowerCase();return tag==='input'||tag==='textarea'||tag==='select'||!!(target&&target.isContentEditable);}
   function focusTabSearch(){var id={setup:'scopeSearch',collection:'logSearch',report:'viewerSearchInput'}[activeTab],input=byId(id);if(input&&!input.disabled){input.focus();if(input.select){input.select();}}}
   document.addEventListener('keydown',function(e){
@@ -7197,6 +7243,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(v.running&&v.action==='hyperv'){kind=inv?'hyperv':'';}
     if(kind){panels.setAttribute('data-kind',kind);}else{panels.removeAttribute('data-kind');}
     byId('vmHvTitle').textContent=kind==='hyperv'?'Read a Hyper-V host':'Or read a Hyper-V host';
+    var cb=byId('vmCustomerButton'),cn=inv?custForServer(inv.server):'';cb.textContent=cn?'Customer: '+cn:'Customer or site\u2026';
     var t=byId('vmReadBarToggle');t.textContent=vmReadOpen?'Hide':'Change or read again';t.setAttribute('aria-expanded',open?'true':'false');
     if(inv){var hv=inv.serverType==='Hyper-V host',when=vmReadAt(inv);
       byId('vmReadBarText').textContent=(hv?'Hyper-V host ':'')+inv.server+(v.account&&!hv?' as '+v.account:'')+(when?', read '+when:'')+'. Reports are saved in '+(byId('vmOutputRoot').value||'the output folder')+'.';}
@@ -7225,7 +7272,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!show){box.textContent='';vmConnTabsSig='';return;}
     var reading=v.running&&(v.action==='connect'||v.action==='hyperv')?(v.action==='hyperv'?'hyperv':'vsphere'):'';
     var plan=v.planCopy?vmArr(v.planCopy.servers):[];
-    var sig=JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
+    var sig=JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing,custTags().servers]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
     var focused=box.contains(document.activeElement)?document.activeElement.getAttribute('data-conn-key'):'';
     var keepScroll={};Array.prototype.forEach.call(box.querySelectorAll('.vm-conn-strip'),function(st){keepScroll[st.getAttribute('data-kind')]=st.scrollLeft;});
     box.textContent='';var selEl=null;
@@ -7240,7 +7287,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         var b=el('button','vm-conn-tab');b.type='button';b.setAttribute('role','tab');
         b.setAttribute('data-conn-key',key);b.setAttribute('aria-selected',sel?'true':'false');b.tabIndex=sel?0:-1;b.setAttribute('aria-controls','vmViewEnv');
         b.appendChild(vmIcon('root'));
-        var name=el('span','vm-conn-name');name.appendChild(el('span','',c.server));name.appendChild(el('span','vm-conn-kind',vmConnKindText(c)));b.appendChild(name);
+        var name=el('span','vm-conn-name');name.appendChild(el('span','',c.server));var kindEl=el('span','vm-conn-kind',vmConnKindText(c)),cust=custForServer(c.server);if(cust){kindEl.appendChild(document.createTextNode(' · '));kindEl.appendChild(el('span','vm-conn-cust',cust));}name.appendChild(kindEl);b.appendChild(name);
         var sub=el('span','vm-conn-sub'),planBusy=vmConnPlanBusy(v,c.server);
         if(c.active&&reading===c.kind){sub.appendChild(el('span','live','Reading…'));}
         else{
@@ -8835,7 +8882,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -8900,7 +8947,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -8913,6 +8960,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var inv=placeObj(saved.inv);Object.keys(inv).forEach(function(k){if(!place.inv[k]){place.inv[k]=placeObj(inv[k]);}});
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
       var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
+      var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
         if(topTabs.indexOf(saved.top)>=0){switchTab(saved.top==='report'?'discovery':saved.top);}
@@ -11317,6 +11365,86 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     openMigrateDialog({title:'Delete the job '+n,understand:'I understand the job '+n+' stops replicating and is deleted',path:'/api/repl/job',field:'typed',body:{agent:d.agent,id:d.id,action:'delete'},expected:n,label:'Type the job name to confirm',button:'Delete job',
       paragraphs:['Replication of this server stops and the job is removed from its agent. The copies on the receiver are left as they are.'],after:function(){rpDetail=null;byId('rpDetails').classList.add('hidden');notice('The job was deleted. The copies on the receiver were left as they are.',false);rpRefresh();}});});
   byId('rpFinishByHand').addEventListener('click',function(){var n=rpJobName();cfmAsk({title:'Finish the cutover of '+n+' by hand',text:['The job is marked cut over and stops replicating. Nothing is changed on the server: do this only when you already shut it down.'],button:'Finish cutover by hand'},function(){rpJobAction('finish-by-hand',{typed:rpTyped()});});});
+  // Customers and sites (customers.go): a label on plans, agents and
+  // Discovery servers that groups and filters All jobs and servers and the
+  // activity strip, and titles the reports. The filter is remembered for
+  // this browser profile only.
+  var custState={names:[],tags:{plans:{},agents:{},servers:{}}},custFilterValue='',custPending=null,CUST_NONE='\u0000none';
+  try{custFilterValue=localStorage.getItem('simm.customer')||'';}catch(e){custFilterValue='';}
+  function custLoad(done){request('GET','/api/customers',null,function(err,data){if(!err&&data){custState=data;custApplied();}if(done){done(err);}});}
+  function custTags(){return custState.tags||{};}
+  function custForServer(server){return (custTags().servers||{})[String(server||'').toLowerCase()]||'';}
+  function custForPlan(p){return p?((custTags().plans||{})[p.id]||custForServer(p.server)):'';}
+  function custMatches(name){if(!custFilterValue){return true;}if(custFilterValue===CUST_NONE){return !name;}return String(name||'').toLowerCase()===custFilterValue.toLowerCase();}
+  function custFilterText(){return !custFilterValue?'':(custFilterValue===CUST_NONE?'servers with no customer':custFilterValue);}
+  function custSetFilter(v){custFilterValue=v||'';try{localStorage.setItem('simm.customer',custFilterValue);}catch(e){}custApplied();}
+  function custApplied(){
+    var dl=byId('custNames');dl.textContent='';vmArr(custState.names).forEach(function(n){dl.appendChild(new Option(n,n));});
+    if(asState){renderAs();}renderActivity();
+    vmConnTabsSig='';if(vmwareState()){syncVmReadPanels(vmwareState());}
+    if(mpState){renderMp();}
+  }
+  // custOpen asks for a label. o: {title, text: [paragraphs], tags:
+  // ["plan:ID", ...], current, done(name)}.
+  function custOpen(o){
+    custPending=o;byId('custDialogTitle').textContent=o.title||'Customer or site';
+    var box=byId('custDialogText');box.textContent='';vmArr(o.text).forEach(function(t){if(t){box.appendChild(el('p','',t));}});
+    var input=byId('custDialogName');input.value=o.current||'';vmSetStatus('custDialogStatus','',false);
+    byId('custDialogClear').disabled=!o.current;
+    var d=byId('custDialog');if(d.showModal){d.showModal();}else{d.setAttribute('open','');}input.focus();input.select();
+  }
+  function custClose(){var d=byId('custDialog');if(d.close){d.close();}else{d.removeAttribute('open');}custPending=null;}
+  function custSave(name){
+    var o=custPending;if(!o){return;}
+    byId('custDialogSave').disabled=true;byId('custDialogClear').disabled=true;
+    request('POST','/api/customers',{tags:o.tags,customer:name},function(err,data){
+      byId('custDialogSave').disabled=false;byId('custDialogClear').disabled=false;
+      if(err){vmSetStatus('custDialogStatus',err,true);return;}
+      custState=data||custState;custClose();custApplied();if(asState){asLoad();}
+      notice(name?'Labelled '+(data&&data.customer||name)+'.':'The customer was removed.',false);
+      if(o.done){o.done(data&&data.customer||'');}
+    });
+  }
+  // Help > Export support bundle (support_bundle.go): writes one ZIP in the
+  // output folder's Support folder and shows its progress live.
+  var spTimer=0;
+  function spDraw(v){
+    v=v||{};var pct=v.running?(v.total?Math.max(3,Math.round(v.done*100/v.total)):3):(v.path?100:0);
+    byId('spFill').style.width=pct+'%';byId('spBar').setAttribute('aria-valuenow',String(pct));
+    var text=v.running?(v.step||'Starting')+(v.total?' ('+formatCount(v.done)+' of '+formatCount(v.total)+' files)':''):(v.error?v.error:(v.path?'Written with '+formatCount(v.files||0)+' '+(v.files===1?'file':'files')+' from this computer.':'\u00a0'));
+    vmSetStatus('spStatus',text,!!(v.error&&!v.running));
+    byId('spPath').textContent=!v.running&&v.path?v.path:'\u00a0';
+    byId('spStart').disabled=!!v.running;byId('spStart').textContent=v.running?'Writing…':(v.path?'Write another':'Write bundle');
+    byId('spFolder').disabled=!!v.running||!v.path;
+    clearTimeout(spTimer);if(v.running&&byId('spDialog').open){spTimer=setTimeout(spPoll,600);}
+  }
+  function spPoll(){request('GET','/api/support/bundle',null,function(err,data){if(err){vmSetStatus('spStatus',err,true);return;}spDraw(data);});}
+  function spOpen(){var d=byId('spDialog');if(d.showModal){d.showModal();}else{d.setAttribute('open','');}spPoll();byId('spStart').focus();}
+  byId('spStart').addEventListener('click',function(){byId('spStart').disabled=true;request('POST','/api/support/bundle',{},function(err,data){if(err){byId('spStart').disabled=false;vmSetStatus('spStatus',err,true);return;}spDraw(data);});});
+  byId('spFolder').addEventListener('click',function(){openKind('supportbundle');});
+  byId('spClose').addEventListener('click',function(){clearTimeout(spTimer);var d=byId('spDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
+  byId('custDialogCancel').addEventListener('click',custClose);
+  byId('custDialog').addEventListener('cancel',function(){custPending=null;});
+  byId('custDialogSave').addEventListener('click',function(){var n=trimText(byId('custDialogName').value);if(!n){vmSetStatus('custDialogStatus','Type the customer or site, or choose Remove the customer.',true);byId('custDialogName').focus();return;}custSave(n);});
+  byId('custDialogClear').addEventListener('click',function(){custSave('');});
+  byId('custDialogName').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();byId('custDialogSave').click();}});
+  // custDescribe says what a set of tags labels.
+  function custDescribe(tags){
+    var plans=0,agents=0,servers=[];
+    tags.forEach(function(t){var k=t.slice(0,t.indexOf(':')),id=t.slice(t.indexOf(':')+1);if(k==='plan'){plans++;}else if(k==='agent'){agents++;}else if(k==='server'){servers.push(id);}});
+    var parts=[];if(plans){parts.push(vmPlural(plans,'migration plan')+' (every VM in '+(plans===1?'it':'them')+')');}
+    if(agents){parts.push((agents===1?"1 server's replication agent":formatCount(agents)+" servers' replication agents")+' (every job of '+(agents===1?'that server':'those servers')+')');}
+    if(servers.length){parts.push('the Discovery '+(servers.length===1?'server ':'servers ')+servers.join(', ')+' (its VMs that nothing moves yet, and plans made from it without a customer of their own)');}
+    return 'The label goes on '+parts.join(', ')+'. It changes nothing on any server: it only groups, filters and titles.';
+  }
+  byId('vmCustomerButton').addEventListener('click',function(){
+    var inv=vmInventory;if(!inv){return;}
+    custOpen({title:'Customer or site of '+inv.server,tags:['server:'+inv.server],current:custForServer(inv.server),text:[custDescribe(['server:'+inv.server]),'The reports written at the next read carry it.']});
+  });
+  byId('mpCustomer').addEventListener('click',function(){
+    var p=mpPlan();if(!p){return;}var own=(custTags().plans||{})[p.id]||'';
+    custOpen({title:'Customer or site of '+p.name,tags:['plan:'+p.id],current:own||custForPlan(p),text:[custDescribe(['plan:'+p.id]),own?'':(custForPlan(p)?'It now takes '+custForPlan(p)+' from the Discovery server '+p.server+'; saving gives the plan its own.':'')]});
+  });
   // All servers (allservers.go): every server and VM this console moves or
   // replicates, with one state each, and the same action on many at once.
   var asState=null,asLastPoll=0,asFilter='',asText='',asMethodFilter='',asChosen={},asForm='',asBusy=false,asMeters={},asPushWatch=false;
@@ -11332,15 +11460,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asMatches(r){
     if(asFilter==='scheduled'){if(!asScheduled(r)){return false;}}else if(asFilter&&asFilter!=='all'&&r.state!==asFilter){return false;}
     if(asMethodFilter&&(asMethodFilter==='job'?(r.kind!=='job'&&r.kind!=='agent'):r.kind!==asMethodFilter)){return false;}
-    if(asText&&[r.name,r.detail,r.host,r.method,r.stateText].join(' ').toLowerCase().indexOf(asText.toLowerCase())<0){return false;}
+    if(!custMatches(r.customer)){return false;}
+    if(asText&&[r.name,r.detail,r.host,r.method,r.stateText,r.customer].join(' ').toLowerCase().indexOf(asText.toLowerCase())<0){return false;}
     return true;
   }
   function asShown(){return asRows().filter(asMatches);}
   function asSelected(){return asRows().filter(function(r){return asChosen[r.key];});}
-  function asApplies(action,list){return (list||asSelected()).filter(function(r){return vmArr(r.actions).indexOf(action)>=0;});}
+  function asApplies(action,list){if(action==='customer'){return (list||asSelected()).filter(function(r){return !!r.customerTag;});}return (list||asSelected()).filter(function(r){return vmArr(r.actions).indexOf(action)>=0;});}
   function asBulkRunning(){return !!(asState&&asState.bulk&&asState.bulk.running);}
   function asLoad(){asLastPoll=Date.now();request('GET','/api/servers',null,function(err,data){if(err){return;}asState=data||{};renderAs();renderActivity();});if(asPushWatch){rpRefresh();}}
-  function asOpen(){asLoad();if(!rpState){rpRefresh();}if(!mpState){mpLoad();}}
+  function asOpen(){asLoad();custLoad();if(!rpState){rpRefresh();}if(!mpState){mpLoad();}}
   function asPost(body,done){
     if(asBusy){return;}asBusy=true;syncAs();vmSetStatus('asStatus','',false);
     request('POST','/api/servers',body,function(err,data){asBusy=false;if(err){vmSetStatus('asStatus',err,true);}else{byId('asResults').classList.remove('hidden');}if(done){done(err,data||{});}asLoad();});
@@ -11370,12 +11499,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       c.appendChild(el('strong','',formatCount(n)));c.appendChild(el('span','',t[1]));box.appendChild(c);
     });
     var shown=asShown(),bar=byId('asFilterBar');bar.textContent='';
-    if(asFilter||asMethodFilter||asText){
-      var label=asFilter?(asTiles.filter(function(t){return t[0]===asFilter;})[0]||[])[1]:'Filtered';bar.appendChild(el('strong','',(label||'Filtered')+': '));
+    if(asFilter||asMethodFilter||asText||custFilterValue){
+      var label=asFilter?(asTiles.filter(function(t){return t[0]===asFilter;})[0]||[])[1]:(custFilterValue&&!asMethodFilter&&!asText?(custFilterValue===CUST_NONE?'No customer':custFilterValue):'Filtered');bar.appendChild(el('strong','',(label||'Filtered')+': '));
       bar.appendChild(document.createTextNode(vmPlural(shown.length,'server')+' of '+formatCount(rows.length)));
       var all=el('button','secondary-button','Show all');all.type='button';all.setAttribute('data-as-showall','');bar.appendChild(all);
     }
-    bar.classList.toggle('hidden',!(asFilter||asMethodFilter||asText));
+    bar.classList.toggle('hidden',!(asFilter||asMethodFilter||asText||custFilterValue));
+    renderAsCustomers(sum);
     renderAsSelectBy(rows);
     var body=byId('asRows');body.textContent='';
     shown.forEach(function(r){body.appendChild(asRowElement(r));});
@@ -11391,9 +11521,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asRowElement(r){
     var tr=el('tr',asChosen[r.key]?'chosen':'');tr.setAttribute('data-as-key',r.key);
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
-    var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));tr.appendChild(name);
+    var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';name.appendChild(ct);}tr.appendChild(name);
+    var cu=el('td','',r.customer||'');cu.setAttribute('data-col','customer');tr.appendChild(cu);var me=el('td','',r.method||'');me.setAttribute('data-col','method');tr.appendChild(me);
     var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.reason){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}tr.appendChild(st);
-    var pg=el('td','as-progress');
+    var pg=el('td','as-progress');pg.setAttribute('data-col','progress');
     if(r.percent>=0){
       var pct=Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active'));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
       var fill=el('span','as-bar-fill');fill.style.width=pct+'%';bar.appendChild(fill);pg.appendChild(bar);
@@ -11402,18 +11533,49 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       pg.appendChild(el('div','as-progress-text',parts.join(' · ')));
     }else{delete asMeters[r.key];pg.appendChild(el('span','as-sub',r.state==='insync'||r.state==='behind'?'Idle between syncs':''));}
     tr.appendChild(pg);
-    var last=el('td');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}
+    var last=el('td');last.setAttribute('data-col','last');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}
     if(r.lastRound){mpReadInfo(last,r.lastRound,'asw:'+r.key);}
     if(r.lagSeconds>=0){var late=r.limitMinutes&&r.lagSeconds>r.limitMinutes*60;last.appendChild(el('span','as-sub'+(late?' as-late':''),asAge(r.lagSeconds)+' old'+(r.limitMinutes?' (limit '+r.limitMinutes+' min)':'')));}
     tr.appendChild(last);
-    tr.appendChild(el('td','',rpTime(r.nextSync)?mpTime(r.nextSync):''));
-    var wv=el('td');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
+    var nx=el('td','',rpTime(r.nextSync)?mpTime(r.nextSync):'');nx.setAttribute('data-col','next');tr.appendChild(nx);
+    var wv=el('td');wv.setAttribute('data-col','wave');if(r.wave){wv.appendChild(el('span','','Wave '+r.wave));}if(asScheduled(r)){wv.appendChild(el('span','as-sub as-late','Cuts over '+mpTime(r.cutoverAt)));}tr.appendChild(wv);
     var op=el('td'),b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);op.appendChild(b);
     if(vmArr(r.consoles).length){var cbs=el('div','console-buttons');vmArr(r.consoles).forEach(function(c){cbs.appendChild(c.findPlan?testConsoleButton(c.findPlan,c.findVm,{name:c.target.name,error:c.error||''},c.target.host):consoleButton(c.target,c.label+' console'));});op.appendChild(cbs);}
     if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});op.appendChild(rt);}
     if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){op.appendChild(vmLogButton(r.name));}
     tr.appendChild(op);
     return tr;
+  }
+  // asCustomerAsk labels the selected rows' owners: plans, agents and
+  // Discovery servers (a row's label belongs to one of those).
+  byId('asLabel').addEventListener('click',function(){asCustomerAsk();});
+  // Column choice (comparison report UX idea 3): a list chooses the columns
+  // it shows, remembered with the places (ui-place.json) for this Windows
+  // account. Columns are only hidden: sorting, selection and bulk actions
+  // are unchanged. Customer and Moved by have their own columns when shown
+  // (and are then left out under the server's name).
+  var colTables={as:{table:'asTable',title:'Columns of All jobs and servers',cols:[{id:'customer',label:'Customer or site',on:false},{id:'method',label:'Moved by',on:false},{id:'progress',label:'Progress',on:true},{id:'last',label:'Last copy',on:true},{id:'next',label:'Next sync',on:true},{id:'wave',label:'Wave and cutover',on:true}]}},colsOpenKey='';
+  function colShown(key,c){var s=place.cols&&place.cols[key];return s&&typeof s[c.id]==='boolean'?s[c.id]:c.on;}
+  function colsApply(key){var t=colTables[key],table=t&&byId(t.table);if(!table){return;}t.cols.forEach(function(c){table.classList.toggle('col-off-'+c.id,!colShown(key,c));});}
+  function colsApplyAll(){Object.keys(colTables).forEach(colsApply);}
+  function colsSet(key,id,on){if(!place.cols){place.cols={};}var s=place.cols[key]||(place.cols[key]={});var c=colTables[key].cols.filter(function(x){return x.id===id;})[0];if(c&&on===c.on){delete s[id];}else{s[id]=on;}if(!Object.keys(s).length){delete place.cols[key];}colsApply(key);placeSave();}
+  function colsDraw(){
+    var key=colsOpenKey,t=colTables[key],list=byId('colsList');list.textContent='';
+    t.cols.forEach(function(c){var l=el('label'),b=document.createElement('input');b.type='checkbox';b.checked=colShown(key,c);b.setAttribute('data-col-choice',c.id);b.addEventListener('change',function(){colsSet(key,c.id,b.checked);});l.appendChild(b);l.appendChild(document.createTextNode(c.label));list.appendChild(l);});
+  }
+  function colsOpen(key){
+    colsOpenKey=key;var t=colTables[key];byId('colsDialogTitle').textContent=t.title;byId('colsDialogText').textContent='Server, State and the selection box always show. Your choice is kept for this Windows account.';colsDraw();
+    var d=byId('colsDialog');if(d.showModal){d.showModal();}else{d.setAttribute('open','');}
+  }
+  byId('colsClose').addEventListener('click',function(){var d=byId('colsDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
+  byId('colsReset').addEventListener('click',function(){if(place.cols){delete place.cols[colsOpenKey];}colsApply(colsOpenKey);placeSave();colsDraw();});
+  byId('asColumns').addEventListener('click',function(){colsOpen('as');});
+  colsApplyAll();
+  function asCustomerAsk(){
+    var list=asApplies('customer'),tags=[],names={};
+    list.forEach(function(r){if(tags.indexOf(r.customerTag)<0){tags.push(r.customerTag);}if(r.customer){names[r.customer]=true;}});
+    if(!tags.length){return;}var current=Object.keys(names);
+    custOpen({title:'Customer or site of '+vmPlural(list.length,'server'),tags:tags,current:current.length===1?current[0]:'',text:[custDescribe(tags),current.length>1?'They now belong to '+current.join(', ')+'.':'']});
   }
   // Retry one failed plan row: its plan's own Sync now.
   function asRetryRow(r){asPost({action:'sync',keys:[r.key]});}
@@ -11462,6 +11624,34 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       box.appendChild(part);
     });
   }
+  // renderAsCustomers draws one button per customer with its worst state,
+  // and keeps the Customer filter's choices in step. Both stay where they
+  // are while rows are ticked.
+  function renderAsCustomers(sum){
+    var list=vmArr(sum.customers),box=byId('asCustomers'),sel=byId('asCustomer');
+    var names=vmArr(custState.names).slice();list.forEach(function(c){if(c.name&&names.indexOf(c.name)<0){names.push(c.name);}});
+    var opts=[['','All customers']].concat(names.map(function(n){return [n,n];}));if(list.some(function(c){return !c.name;})||custFilterValue===CUST_NONE){opts.push([CUST_NONE,'No customer']);}
+    if(custFilterValue&&custFilterValue!==CUST_NONE&&!names.some(function(n){return n.toLowerCase()===custFilterValue.toLowerCase();})){opts.push([custFilterValue,custFilterValue]);}
+    var key=opts.map(function(o){return o[0];}).join('\n');if(sel.getAttribute('data-key')!==key){sel.setAttribute('data-key',key);sel.textContent='';opts.forEach(function(o){sel.appendChild(new Option(o[1],o[0]));});}
+    var match=opts.filter(function(o){return o[0].toLowerCase()===custFilterValue.toLowerCase();})[0];sel.value=match?match[0]:'';
+    box.textContent='';box.classList.toggle('hidden',!list.length);
+    list.forEach(function(c){
+      var v=c.name||CUST_NONE,b=el('button','as-cust');b.type='button';b.setAttribute('data-as-cust',v);b.setAttribute('aria-pressed',custFilterValue&&custFilterValue.toLowerCase()===v.toLowerCase()?'true':'false');
+      b.appendChild(el('strong','',c.name||'No customer'));b.appendChild(el('span','as-sub',vmPlural(c.total,'server')));
+      var chip=el('span','as-chip '+(asStateClass[c.worst]||''),c.worstText+(c.total>1?' ('+formatCount(c.worstCount)+')':''));b.appendChild(chip);
+      b.title=(c.name||'Servers with no customer')+': the state that needs attention first is '+c.worstText.toLowerCase()+'. Show only '+(c.name?'this customer':'these')+'.';
+      box.appendChild(b);
+    });
+  }
+  byId('asCustomers').addEventListener('click',function(e){var b=e.target.closest('[data-as-cust]');if(!b){return;}var v=b.getAttribute('data-as-cust');custSetFilter(custFilterValue.toLowerCase()===v.toLowerCase()?'':v);});
+  byId('asCustomer').addEventListener('change',function(){custSetFilter(byId('asCustomer').value);});
+  byId('asReport').addEventListener('click',function(){
+    var b=byId('asReport');b.disabled=true;vmSetStatus('asStatus','Writing the status report\u2026',false);
+    request('POST','/api/servers/report',{customer:custFilterValue},function(err,data){
+      b.disabled=false;if(err){vmSetStatus('asStatus','The status report was not written: '+err,true);return;}
+      vmSetStatus('asStatus','Wrote the status report of '+(custFilterText()||'every server')+' ('+vmPlural(data.rows,'server')+') to '+data.path+', with a CSV beside it.',false);openKind('asreport');
+    });
+  });
   function renderAsSelectBy(rows){
     var sel=byId('asSelectBy'),opts=[['','Choose…'],['shown','Everything shown'],['insync','In sync: ready to test or cut over'],['notconfigured','Not configured'],['agent','Agent installed, no job'],['failed','Failed']],waves={};
     rows.forEach(function(r){if(r.wave){waves[r.wave]=true;}});Object.keys(waves).map(Number).sort(function(a,b){return a-b;}).forEach(function(w){opts.push(['wave'+w,'Wave '+w]);});
@@ -11486,6 +11676,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(sel.some(function(r){return r.state==='seeding';})){why.push('Servers still on their initial copy cannot be tested or cut over yet.');}
     }
     byId('asWhy').textContent=why.join(' ');
+    byId('asLabel').disabled=!asApplies('customer',sel).length||running;
     if(asForm&&!asApplies(asForm,sel).length&&!running){asShowForm('');}
     asFormSync();
   }
@@ -11561,6 +11752,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function activityCounts(){
     var c={copying:0,syncing:0,insync:0,testing:0,cuttingover:0,failed:0,behind:0,next:null};
     asRows().forEach(function(r){
+      if(!custMatches(r.customer)){return;}
       if(r.state==='seeding'||r.state==='running'){c.copying++;}
       else if(r.state==='syncing'){c.syncing++;}
       else if(r.state==='insync'){c.insync++;}
@@ -11580,7 +11772,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     box.classList.toggle('hidden',!any||here);
     if(!any||here){box.textContent='';return;}
     box.textContent='';
-    box.appendChild(el('span','act-title','Moving now'));
+    box.appendChild(el('span','act-title','Moving now'+(custFilterValue?' for '+custFilterText():'')));
     var add=function(n,filter,text,bad,title){if(!n){return;}var b=el('button',bad?'bad':'',text);b.type='button';b.setAttribute('data-act-filter',filter);b.title=title;box.appendChild(b);};
     add(c.failed,'failed',vmPlural(c.failed,'server')+(c.failed===1?' needs':' need')+' attention',true,'Open All jobs and servers with the servers that failed or do not answer');
     add(c.cuttingover,'cuttingover',c.cuttingover+' cutting over',false,'Open the servers cutting over now');
@@ -11617,7 +11809,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('asJobFolder').addEventListener('input',asFormSync);
   byId('asSummary').addEventListener('click',function(e){var b=e.target.closest('[data-as-filter]');if(b){asSetFilter(b.getAttribute('data-as-filter'));}});
   byId('asSelCount').addEventListener('click',function(e){if(e.target.closest('[data-as-drophidden]')){asSelected().forEach(function(r){if(!asMatches(r)){delete asChosen[r.key];}});renderAs();}});
-  byId('asFilterBar').addEventListener('click',function(e){if(e.target.closest('[data-as-showall]')){asFilter='';asMethodFilter='';asText='';byId('asSearch').value='';byId('asMethod').value='';renderAs();}});
+  byId('asFilterBar').addEventListener('click',function(e){if(e.target.closest('[data-as-showall]')){asFilter='';asMethodFilter='';asText='';byId('asSearch').value='';byId('asMethod').value='';if(custFilterValue){custSetFilter('');}else{renderAs();}}});
   byId('asSearch').addEventListener('input',function(){asText=trimText(this.value);renderAs();});
   byId('asMethod').addEventListener('change',function(){asMethodFilter=this.value;renderAs();});
   byId('asSelectBy').addEventListener('change',function(){
@@ -11668,6 +11860,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('asTestRun').addEventListener('click',function(){var act=asForm,n=asApplies(act).length;cfmAsk({names:asApplies(act).map(function(r){return r.name;}),title:(act==='test'?'Start test VMs for ':'End the tests of ')+vmPlural(n,'server'),text:[act==='test'?'Each server gets a test VM named SERVER-TEST, one after another. Production is not changed.':'Each test VM and its test disks are removed, and syncs carry on.'],button:act==='test'?'Start test VMs':'End tests'},function(){asRun(act,{testSwitch:act==='test'?byId('asTestSwitch').value:'',confirm:cfmVal(byId('asTestConfirm'),String(n))});});});
   byId('asBulkStop').addEventListener('click',function(){request('POST','/api/servers',{action:'stop'},function(err){if(err){vmSetStatus('asStatus',err,true);}else{vmSetStatus('asStatus','Stopping after the server in progress.',false);}});});
   byId('asResultsClose').addEventListener('click',function(){byId('asResults').classList.add('hidden');});
+  custLoad();
   setInterval(function(){if(activeTab==='servers'?Date.now()-asLastPoll>=4000:Date.now()-asLastPoll>=30000){asLoad();}},1500);
   // Migration plans (movebatch.go): many VMs seeded, kept in sync, tested
   // and cut over together on this Hyper-V host.
@@ -11998,7 +12191,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(nw.step===4&&v.hvRemote){base+='|'+v.hvRemote.serial;}
     if((nw.step===1||nw.step===2)&&v.target){base+='|t'+v.target.serial+(v.target.connected?'c':'')+(v.target.certificate?'x':'')+'|'+(v.move?v.move.vm+(v.move.error||''):'');}
     if(nwSrvMode()){return base+'|srv|'+nwSrvSig()+'|'+nw.target+nw.method;}
-    if(nw.step===4){base+='|'+(nwVddk?(nwVddk.ready?'v1':'v0'):'v?')+nw.vddkBusy+nw.vddkMsg+'|'+JSON.stringify(nwChecks())+'|'+JSON.stringify(v.prepareBatch||null)+'|'+(v.running?v.action:'')+(v.cancelRequested?'c':'');}
+    if(nw.step===4){base+='|'+(nw.recheckedAt||'')+(nwVddk?(nwVddk.ready?'v1':'v0'):'v?')+nw.vddkBusy+nw.vddkMsg+'|'+JSON.stringify(nwChecks())+'|'+JSON.stringify(v.prepareBatch||null)+'|'+(v.running?v.action:'')+(v.cancelRequested?'c':'');}
     return base;
   }
   function renderNw(){
@@ -12286,6 +12479,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       nw.hvHost=host;nw.hvUser=user;body={host:host,user:user,password:pass.value};pass.value='';}
     vmPost('/api/hvremote/connect',body,'nwHvStatus',function(err){if(!err){nw.filled='';vmMarkRunning('hvconnect','hvconnecting',(reread?'Reading':'Connecting to')+' Hyper-V host '+body.host+'.');renderNw();}});
   }
+  // nwOtherWays lists the ways of moving that take this source but are not
+  // offered for the chosen target, each with why (New migration's How,
+  // folded under "Other ways (N)").
+  function nwOtherWays(){
+    var t={here:'hyperv',hvremote:'hyperv'}[nw.target]||nw.target,shown=nwMethodsFor(),inv=nwInvType();
+    var src={vms:inv?[inv]:['vmware','hyperv'],servers:['server'],shares:['shares'],images:['image'],roles:['serverroles'],sqldbs:['sqldbs'],dcs:['dcs']}[nw.source]||[];
+    var names=function(ids){var list=ids.map(function(x){return modeTargetNames[x]||x;}).filter(function(x,i,a){return a.indexOf(x)===i;});return list.length>1?list.slice(0,-1).join(', ')+' or '+list[list.length-1]:list[0]||'';};
+    var why={
+      onevmhv:nw.target==='here'?'It is for a Hyper-V host or cluster reached from another computer; the target here is this Hyper-V host.':'It moves VMware VMs only.',
+      plans:'A plan to another Hyper-V host takes VMware VMs only; Replicate servers copies these.',
+      movevms:'From an admin computer to another Hyper-V host, Move VMs from one console does this.',
+      convert:'It reads the disk files of a VM that is shut down or exported: choose Disk image files as what to move.',
+      sendbyhand:'It runs inside one Windows computer at a time: choose Windows or Linux servers as what to move.',
+      replicate:'It needs an agent in each server: choose Windows or Linux servers as what to move.'};
+    var out=[];
+    migrationModes.forEach(function(m){
+      if(shown.indexOf(m.id)>=0||!m.from.some(function(f){return src.indexOf(f)>=0;})){return;}
+      if(out.some(function(o){return o.mode.name===m.name;})){return;}
+      var reason=t&&m.to.indexOf(t)<0?'It moves to '+names(m.to)+', not '+(modeTargetNames[t]||t)+'.':(why[m.id]||'It is not offered for this choice of what and where.');
+      out.push({mode:m,reason:reason});});
+    return out;
+  }
   // Step 3: how.
   function renderNwHow(box){
     var ids=nwMethodsFor();if(ids.indexOf(nw.method)<0){nw.method=ids[0]||'';}
@@ -12297,6 +12512,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var whole=(id==='plans'&&nw.source==='vms'&&(nw.target==='here'||(nw.target==='hvremote'&&nwInvType()==='vmware')))||(id==='replicate'&&nwSrvMode()&&nw.target==='here');top.appendChild(el('span','nw-badge '+(whole?'good':'handoff'),whole?'Runs from here, start to finish':'Continues in '+gdToolName(m.tool)));
       b.appendChild(top);b.appendChild(toolWhenLine(m.when));b.appendChild(el('span','vm-note',m.note));b.appendChild(modeTags([m.agent,m.live]));list.appendChild(b);});
     box.appendChild(list);
+    var others=nwOtherWays();
+    if(others.length){var od=keepOpen(el('details','nw-advanced nw-other'),'nwother:'+nw.source+'>'+nw.target,false);od.id='nwOtherWays';od.appendChild(el('summary','','Other ways ('+others.length+')'));
+      var ul=el('ul','nw-other-list');others.forEach(function(o){var li=el('li','');li.setAttribute('data-nw-other',o.mode.id);li.appendChild(el('strong','',o.mode.name));li.appendChild(document.createTextNode(': '+o.reason));ul.appendChild(li);});od.appendChild(ul);box.appendChild(od);}
     if(!nwEndToEnd()){if(nw.method){var m=nwMode(nw.method);box.appendChild(el('p','migrate-help','Continue in '+gdToolName(m.tool)+' opens it with '+(nw.source==='vms'&&nwPickedVMs().length?'your '+vmPlural(nwPickedVMs().length,'VM')+' selected':'your choices')+'. Its own screen asks only for what that way needs. The steps below say which computer each part runs on, check what this computer can see and open the tool for each one.'));if(nwPlatform()&&m.tool==='movevms'){renderNwQueue(box);}var flow=nwGuideFlow();if(flow){box.appendChild(gdBox(flow.src,flow.tgt));renderGuide(true);}}return;}
     if(nwSrvMode()){renderNwSrvHow(box);return;}
     var o=nw.opts,isVMware=nwInvType()==='vmware';
@@ -12574,6 +12792,22 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     request('POST','/api/vmware/plan',{plan:vmPlan,suggest:true,waveSize:0},function(err,data){nw.busy=false;if(err){nw.error=err;renderNw();return;}vmPlan=data.plan;vmSizing=data.sizing;nw.waves={};nw.waveMode='plan';nw.error='';renderNw();});
   }
   // Step 5: review.
+  // Review's checks: blockers first, then notes, then passes; each keeps its
+  // first sentence on its line and the rest under Details.
+  function nwSortChecks(list){var rank={block:0,warn:1,ok:2};return list.map(function(c,i){return {c:c,i:i};}).sort(function(a,b){return (rank[a.c.s]-rank[b.c.s])||(a.i-b.i);}).map(function(x){return x.c;});}
+  function nwCheckLine(text){text=String(text||'');var m=/^(.{20,}?[.:])\s+(?=[A-Z0-9])/.exec(text);if(!m||text.length<140){return [text,''];}return [m[1],text.slice(m[0].length)];}
+  // The fixes Fix all may run: none of them stops a VM or loses data.
+  function nwSafeFixes(checks){var out=[];
+    if(checks.some(function(c){return c.s==='block'&&c.fix==='snapshots';})){out.push({id:'snapshots',label:'remove VMware snapshots (the VMs keep running)'});}
+    if(checks.some(function(c){return c.s==='block'&&c.fix==='vtpm';})&&trimText(nw.vddkFolder)&&!nwVddkReady()){out.push({id:'vddk',label:'check and save the VDDK folder'});}
+    return out;}
+  function nwFixAll(){var safe=nwSafeFixes(nwChecks());if(!safe.length||vmLocked()){return;}
+    var snaps=safe.some(function(f){return f.id==='snapshots';});
+    if(safe.some(function(f){return f.id==='vddk';})){nwVddkSave();}
+    if(snaps){nwRemoveSnapshots();}}
+  function nwRecheck(){nw.recheckedAt=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});nwVddkLoad(true);
+    if(typeof mpLoad==='function'){try{mpLoad();}catch(e){}}
+    request('GET','/api/state?since='+encodeURIComponent(String(lastLogIndex)),null,function(err,data){if(!err&&data){appendLogs(data.logs||[]);lastLogIndex=data.nextLogIndex||lastLogIndex;renderState(data);}renderNw();});}
   function renderNwReview(box){
     if(nwSrvMode()){renderNwSrvReview(box);return;}
     var picked=nwPickedVMs(),o=nw.opts,m=nwMode(nw.method);
@@ -12589,8 +12823,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     row('When','First copies '+(nw.startMode==='at'?'at '+nw.startAt.replace('T',' '):'now')+'. '+waves.map(function(w){var c=nw.cut[w]||{};return 'Wave '+w+' ('+nwPickedVMs().filter(function(vm){return nwWaveOf(vm.id)===w;}).length+'): '+(c.mode==='at'?'cut over at '+c.at.replace('T',' '):'cut over when you press Cut over');}).join('; ')+'.',3);
     box.appendChild(dl);
     box.appendChild(nwHeading('Checks'));
-    var ul=el('ul','nw-checks');
-    nwChecks().forEach(function(c){var li=el('li','nw-check '+c.s);li.appendChild(el('span','nw-check-icon',{ok:'OK',warn:'Note',block:'Fix'}[c.s]));li.appendChild(el('span','',c.t));
+    var checks=nwSortChecks(nwChecks()),cn={block:0,warn:0,ok:0};checks.forEach(function(c){cn[c.s]++;});
+    var safe=nwSafeFixes(checks),head=el('div','nw-checks-head');head.id='nwChecksHead';
+    head.appendChild(el('span','nw-checks-count',(cn.block?vmPlural(cn.block,'check')+' to fix':'Nothing to fix')+', '+vmPlural(cn.warn,'note')+', '+formatCount(cn.ok)+' passed'+(nw.recheckedAt?' · checked again at '+nw.recheckedAt:'')));
+    var rc=el('button','secondary-button','Recheck');rc.type='button';rc.id='nwRecheck';head.appendChild(rc);
+    var fa=el('button','secondary-button','Fix all'+(safe.length?' ('+safe.length+')':''));fa.type='button';fa.id='nwFixAll';fa.disabled=!safe.length||vmLocked()||nw.vddkBusy;fa.title='Runs only the fixes that keep every VM running and lose no data: removing VMware snapshots, and checking the VDDK folder you typed. Decrypting and the copy method stay your choice.';head.appendChild(fa);
+    head.appendChild(el('span','vm-note nw-fixall-why',safe.length?'Fix all: '+safe.map(function(f){return f.label;}).join(', ')+'.':(cn.block?'The checks left need a choice of yours: use the button beside each.':'\u00a0')));
+    box.appendChild(head);
+    var ul=el('ul','nw-checks');ul.id='nwChecks';
+    checks.forEach(function(c,ci){var li=el('li','nw-check '+c.s);li.appendChild(el('span','nw-check-icon',{ok:'OK',warn:'Note',block:'Fix'}[c.s]));var parts=nwCheckLine(c.t);li.appendChild(el('span','nw-check-text',parts[0]));
+      if(parts[1]){var fold=detailFold(li,parts[1],'nwcheck:'+c.s+':'+parts[0]);if(fold){fold.classList.add('nw-check-more');}}
       if(c.fix==='snapshots'){var b=el('button','secondary-button','Remove snapshots on these VMs…');b.type='button';b.id='nwSnapshots';b.disabled=vmLocked();li.appendChild(b);}
       if(c.fix==='decrypt'){var dn=nwPickedVMs().filter(nwDecryptable).length,db=el('button','secondary-button','Decrypt '+vmPlural(dn,'VM')+'…');db.type='button';db.id='nwDecrypt';db.disabled=vmLocked()||!(vmwareState()||{}).canPrepare;li.appendChild(db);}
       if(c.fix==='vtpm'){var vb=el('div','nw-fix');
@@ -12889,7 +13131,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var conf=nwInput('nwSrvActConfirm','','Type the number');conf.setAttribute('aria-label','Type the number of servers to confirm');conf.inputMode='numeric';conf.maxLength=4;act.appendChild(conf);cfmBox(conf,{what:function(n){return 'I understand this applies to '+vmPlural(Number(n),'server');}});
     var go=el('button','primary-button','Run');go.type='button';go.id='nwSrvRun';act.appendChild(go);
     var msg=el('div','migrate-inline-status');msg.id='nwStatusMsg';msg.setAttribute('role','status');act.appendChild(msg);
-    box.appendChild(act);
+    nwAnotherButton(act);box.appendChild(act);
     nwSrvStatusSig='';renderNwSrvStatusBody();
   }
   var nwSrvTiles=[['total','Servers',''],['seeding','First copy','active'],['insync','In sync','good'],['syncing','Syncing','active'],['behind','Behind','warning'],['paused','Paused',''],['testing','Testing','warning'],['cuttingover','Cutting over','active'],['cutover','Cut over','good'],['failed','Failed','danger'],['unreachable','Not answering','danger']];
@@ -12979,6 +13221,18 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   // Step 6: status.
   function nwPlan(){var list=vmArr(mpState&&mpState.plans);for(var i=0;i<list.length;i++){if(list[i].id===nw.planId){return list[i];}}return null;}
+  // Start another like this: back to What with the same source, target,
+  // way, folders, network map and options; only what is moved, the waves,
+  // the times and the name start empty (comparison report UX idea 8).
+  function nwStartAnother(){
+    var keepSrv=nw.srv;
+    nw.step=0;nw.reached=0;nw.picks={};nw.methods={};nw.filter='';nw.waves={};nw.cut={};nw.waveMode='';nw.startMode='now';nw.startAt='';
+    nw.name='';nw.confirm='';nw.planId='';nw.busy=false;nw.error='';nw.statusFilter='';nw.statusKind='';nw.recheckedAt='';nwRowsChosen={};nwSrvChosen={};
+    nw.srv=Object.assign({},keepSrv,{picks:{},confirm:'',agents:[],hosts:'',instError:'',action:'sync',cutAt:''});
+    try{localStorage.removeItem('simm.wizard.servers');}catch(e){}
+    nwStatusSig='';nwSrvStatusSig='';renderNw();var b=byId('nwStep');if(b){b.scrollTop=0;}
+  }
+  function nwAnotherButton(act){var b=el('button','secondary-button','Start another like this');b.type='button';b.id='nwAnother';b.title='Start a new migration with the same target, way, folders, networks and options; you choose what to move';act.insertBefore(b,act.firstChild);}
   function renderNwStatus(box){
     if(nw.statusKind==='servers'){renderNwSrvStatus(box);return;}
     var head=el('div','nw-status-head');head.id='nwStatusHead';box.appendChild(head);
@@ -12987,7 +13241,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var conf=nwInput('nwCutConfirm','','Type the name to cut over');conf.setAttribute('aria-label','Type the migration name to cut over');act.appendChild(conf);cfmBox(conf,{what:'I understand the selected VMs are shut down and cut over now'});
     var cut=el('button','primary-button','Cut over selected VMs now');cut.type='button';cut.id='nwCutNow';act.appendChild(cut);
     var msg=el('div','migrate-inline-status');msg.id='nwStatusMsg';msg.setAttribute('role','status');act.appendChild(msg);
-    box.appendChild(act);
+    nwAnotherButton(act);box.appendChild(act);
     nwStatusSig='';renderNwStatusBody();
   }
   function renderNwStatusBody(){
@@ -13080,6 +13334,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(t.id==='nwPickReady'){var used=nwInPlans(),f=nw.filter.toLowerCase();vmArr(vmInventory&&vmInventory.vms).forEach(function(vm){if(f&&[vm.name,vm.host,vm.cluster,vm.folder].join(' ').toLowerCase().indexOf(f)<0){return;}if(!nwPickWhy(vm,used)&&nwHyperVReadiness(vm).status==='ready'){nw.picks[vm.id]=true;}});renderNwVmList();return;}
     if(t.id==='nwPickNone'){nw.picks={};renderNwVmList();return;}
     if(t.id==='nwSnapshots'){nwRemoveSnapshots();return;}
+    if(t.id==='nwFixAll'){nwFixAll();return;}
+    if(t.id==='nwAnother'){nwStartAnother();return;}
+    if(t.id==='nwRecheck'){nwRecheck();return;}
     if(t.id==='nwDecrypt'){nwDecrypt();return;}
     if(t.id==='nwVddkSave'){nwVddkSave();return;}
     if(t.id==='nwVtpmOffline'){nwPickedVMs().forEach(function(vm){if(nwNeedsOffline(vm)){nw.methods[vm.id]='offline';}});renderNw();return;}
@@ -13253,13 +13510,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     renderMpSignIn(mpEditing?null:plan);
     renderHvWaits();
     var list=byId('mpPlanList');list.textContent='';
-    vmArr(mpState.plans).forEach(function(p){var b=el('button','secondary-button mp-plan-button',p.name+' ('+p.summary.done+'/'+p.summary.total+' cut over)');b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');list.appendChild(b);});
+    vmArr(mpState.plans).forEach(function(p){var pc=custForPlan(p),b=el('button','secondary-button mp-plan-button',p.name+(pc?' · '+pc:'')+' ('+p.summary.done+'/'+p.summary.total+' cut over)');b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');list.appendChild(b);});
     var add=el('button','primary-button','New plan');add.type='button';add.id='mpNewButton';list.appendChild(add);
     if(!vmArr(mpState.plans).length&&!mpEditing){list.appendChild(emptyState('No plans yet','No plans yet. Read vCenter, ESXi or a Hyper-V host in Discovery, then choose New plan, or let New migration build the plan with you.',[{label:'Start in New migration',id:'mpEmptyWizard',run:function(){nwStartWith('vms');}},{label:'Read VMware or Hyper-V in Discovery',run:function(){showTool('environment');}}]));}
     byId('mpNew').classList.toggle('hidden',!mpEditing);
     byId('mpDetail').classList.toggle('hidden',!plan||!!mpEditing);
     if(mpEditing){renderMpPicker();}
-    if(plan&&!mpEditing){renderMpDetail(plan);}
+    if(plan&&!mpEditing){renderMpDetail(plan);var mpc=custForPlan(plan);byId('mpCustomer').textContent=mpc?'Customer: '+mpc:'Customer or site\u2026';}
     syncMpButtons();
   }
   function mpReadiness(vm){var list=vmArr(vm.readiness);for(var i=0;i<list.length;i++){if(list[i].target==='hyperv'){return vmEffective(vm,list[i]);}}return {status:'review',findings:[]};}

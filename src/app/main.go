@@ -356,6 +356,9 @@ type application struct {
 	transfers *vmTransferBoard
 	repl      replRuntime
 	servers   asRuntime
+	// customers are the customer and site labels (customers.go).
+	customers *customerStore
+	support   supportRuntime
 	// rollback is Roll back after a cutover (rollback_windows.go).
 	rollback rbRuntime
 }
@@ -1871,6 +1874,10 @@ func (a *application) handleOpen(response http.ResponseWriter, request *http.Req
 	case "repository":
 		urlTarget = repositoryURL
 	default:
+		if chapter, ok := tourChapterURL(input.Kind); ok {
+			urlTarget = chapter
+			break
+		}
 		if vmTarget, vmFolder, known := a.vmwareOpenTarget(strings.ToLower(input.Kind)); known {
 			target = vmTarget
 			if vmFolder {
@@ -2557,6 +2564,9 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/cutover", a.handleCutoverActions)
 	mux.HandleFunc("/api/plans/dryrun", a.handleDryRun)
 	mux.HandleFunc("/api/servers", a.handleServers)
+	mux.HandleFunc("/api/customers", a.handleCustomers)
+	mux.HandleFunc("/api/servers/report", a.handleServersReport)
+	mux.HandleFunc("/api/support/bundle", a.handleSupportBundle)
 	go a.startPlans()
 	go a.startBackups()
 	go a.startAlerts()

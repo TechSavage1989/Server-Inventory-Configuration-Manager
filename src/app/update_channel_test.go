@@ -166,3 +166,14 @@ func TestUpdateChannelSettingDefaultsToStable(t *testing.T) {
 		t.Fatalf("saved channel %q", got)
 	}
 }
+
+func TestTourChapterKindOpensOnlyATourAddress(t *testing.T) {
+	if u, ok := tourChapterURL("tour:plans"); !ok || u != tourURL+"#plans" {
+		t.Fatalf("plans = %q %v", u, ok)
+	}
+	for _, bad := range []string{"tour:", "tour:../x", "tour:a b", "tour:PLANS", "plans", "tour:x?y=1"} {
+		if _, ok := tourChapterURL(bad); ok {
+			t.Fatalf("%q accepted", bad)
+		}
+	}
+}

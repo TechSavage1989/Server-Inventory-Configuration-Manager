@@ -754,7 +754,10 @@ type mbRunner struct {
 	reclaim func(mbClaim)
 	log     func(string)
 	// logVM, when set, also gets each line about one VM (its own log).
-	logVM     func(vm, text string)
+	logVM func(vm, text string)
+	// act, when set, records the outcome of a cutover among the VM's
+	// recent actions (vmactions.go).
+	act       func(vm, plan, result, text string)
 	now       func() time.Time
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
@@ -1747,6 +1750,9 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.LastSync = finished.UTC()
 		vm.Notes = append(vm.Notes, notes...)
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
+		}
 	case err == nil:
 		vm.State, vm.Seeded, vm.Failures, vm.LastSync = mbReady, true, 0, finished.UTC()
 		vm.Disks = result.Disks
@@ -1783,6 +1789,9 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			vm.CutoverAt = time.Time{}
 			if result != nil && result.ShutDown {
 				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
+			}
+			if r.act != nil {
+				r.act(vm.Name, plan.Name, vmActionFailed, "Cutover failed: "+err.Error())
 			}
 		}
 		r.logFor(vm.Name, err.Error())

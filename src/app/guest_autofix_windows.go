@@ -164,6 +164,10 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		a.vmwareLogFor(strings.TrimSpace(input.VM), "%s marked as fixed up by hand.", strings.TrimSpace(input.VM))
+		a.mu.Lock()
+		by := a.signedInAccount
+		a.mu.Unlock()
+		a.vmLogFiles().Act(vmAction{VM: strings.TrimSpace(input.VM), Action: "Mark as fixed up", By: by, Result: vmActionDone, Text: "Recorded as fixed up by hand; nothing was changed on the VM."})
 		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 	case "/rename-source":

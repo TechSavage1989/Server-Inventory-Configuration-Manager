@@ -164,6 +164,39 @@ type guestFixBoard struct {
 	items  map[string]*guestFixStatus
 	path   string
 	saveMu sync.Mutex
+	// act, when set, gets each fix-up that has just finished (done,
+	// warning or failed) for the VM's recent actions (vmactions.go).
+	act func(guestFixStatus)
+}
+
+// OnEnded sets what gets each finished fix-up.
+func (b *guestFixBoard) OnEnded(act func(guestFixStatus)) {
+	b.mu.Lock()
+	b.act = act
+	b.mu.Unlock()
+}
+
+func guestFixEnded(state string) bool {
+	return state == guestFixDone || state == guestFixWarning || state == guestFixFailed
+}
+
+// noteEnded calls act when a fix-up has just ended.
+func (b *guestFixBoard) noteEnded(before string, after guestFixStatus) {
+	b.mu.Lock()
+	act := b.act
+	b.mu.Unlock()
+	if act != nil && guestFixEnded(after.State) && before != after.State {
+		act(after)
+	}
+}
+
+func (b *guestFixBoard) stateOf(name string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if item := b.items[b.key(name)]; item != nil {
+		return item.State
+	}
+	return ""
 }
 
 // guestFixInterrupted is the message for a fix-up that was still waiting or
@@ -260,8 +293,10 @@ func (b *guestFixBoard) save() {
 func (b *guestFixBoard) key(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
 func (b *guestFixBoard) Set(status guestFixStatus) {
+	before := b.stateOf(status.VM)
 	b.set(status)
 	b.save()
+	b.noteEnded(before, status)
 }
 
 func (b *guestFixBoard) set(status guestFixStatus) {
@@ -289,15 +324,20 @@ func (b *guestFixBoard) set(status guestFixStatus) {
 func (b *guestFixBoard) Update(name, state, message string) {
 	b.mu.Lock()
 	item := b.items[b.key(name)]
+	before := ""
+	var after guestFixStatus
 	if item != nil {
+		before = item.State
 		item.State, item.Message = state, message
 		if state != guestFixWaiting && state != guestFixRunning {
 			item.Finished = time.Now().UTC()
 		}
+		after = *item
 	}
 	b.mu.Unlock()
 	if item != nil {
 		b.save()
+		b.noteEnded(before, after)
 	}
 }
 

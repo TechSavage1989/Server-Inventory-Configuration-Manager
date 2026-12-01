@@ -235,6 +235,14 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 				file.Close()
 			}
 			store.Update(ended.ID, func(r *rbRecord) error { *r = ended; return nil })
+			outcome := vmActionFailed
+			if ended.State == rbStateDone {
+				outcome = vmActionDone
+			}
+			a.mu.Lock()
+			by := a.signedInAccount
+			a.mu.Unlock()
+			a.vmLogFiles().Act(vmAction{VM: ended.Name, Action: "Roll back", By: by, Result: outcome, Text: ended.Message})
 			a.mu.Lock()
 			a.rollback.running, a.rollback.cancel = "", nil
 			if ended.State == rbStateDone && a.vmware.inventory != nil && ended.Source.Kind != "agent" {
