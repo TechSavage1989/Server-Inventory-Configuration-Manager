@@ -85,8 +85,13 @@ type mbLeftover struct {
 	// FromCutover is true when the cutover that just ran made this VM and
 	// then failed; CreateError is why (shown in place of "an earlier
 	// cutover left", which hid the real reason and invited a loop).
-	FromCutover bool     `json:"fromCutover,omitempty"`
-	CreateError string   `json:"createError,omitempty"`
+	FromCutover bool   `json:"fromCutover,omitempty"`
+	CreateError string `json:"createError,omitempty"`
+	// Adoptable is true when Use this VM and finish the cutover is offered:
+	// this application's VM (by ID) on this VM's copies, made by a cutover
+	// that failed (this one, or one recorded before 3.4.14 as "an earlier
+	// cutover left" and since started by hand).
+	Adoptable   bool     `json:"adoptable,omitempty"`
 	Clustered   bool     `json:"clustered,omitempty"`
 	Checkpoints []string `json:"checkpoints,omitempty"`
 	// Why is the one-line reason; Detail says how it was recognised and
@@ -338,6 +343,7 @@ func (r *mbRunner) CheckLeftover(ctx context.Context, id, vmID string) (*mbLefto
 		return lo, nil
 	}
 	vm.Leftover = lo
+	mbMarkAdoptable(vm, lo)
 	if lo == nil {
 		r.logFor(vm.Name, "No VM named "+vm.Name+" is on the Hyper-V host any more; it can be cut over.")
 		if vm.State == mbFailed && mbNameTakenError(vm.Error) {
@@ -598,5 +604,23 @@ func mbUncheckedLeftover(plan *mbPlan, vm *mbVM, now time.Time) *mbLeftover {
 		Host:   host,
 		Why:    "The new VM may have been made before the cutover failed, and the Hyper-V host could not be checked, so " + vm.Name + " does not sync until Check again reads the host.",
 		Detail: "A sync writes to the copies the new VM would run on, and Hyper-V then refuses the VM's disks. Check again only reads the host; when no VM of this name is there, syncs carry on.",
+	}
+}
+
+// mbMarkAdoptable sets lo.Adoptable for the VM it belongs to.
+func mbMarkAdoptable(vm *mbVM, lo *mbLeftover) {
+	if lo == nil {
+		return
+	}
+	lo.Adoptable = lo.Ours && lo.ID != "" && (lo.FromCutover || !vm.CutoverFailed.IsZero())
+}
+
+// mbMarkAdoptableAll sets Adoptable on every recorded leftover, so a VM
+// saved by an older version gets the button without being read again.
+func mbMarkAdoptableAll(plans []*mbPlan) {
+	for _, plan := range plans {
+		for _, vm := range plan.VMs {
+			mbMarkAdoptable(vm, vm.Leftover)
+		}
 	}
 }

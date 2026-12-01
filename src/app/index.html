@@ -14768,7 +14768,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     openMigrateDialog({title:'Use '+name+' and finish the cutover',path:'/api/plans',field:'confirm',expected:name,label:"Type the VM's name to confirm",button:'Use this VM',
       understand:'I understand the VM '+name+' the cutover made becomes the new VM and the steps after a cutover run now',
       paragraphs:['The last cutover made the Hyper-V VM '+name+host+' and stopped before finishing it. The Hyper-V host (and its cluster) is read again first; the VM is used only if it still has the same ID, on this host or another node.',
-        'Then '+name+' counts as cut over, and the steps after every cutover run: the old VM\'s network adapters are set to not connect and it is renamed as migrated (unless the plan says otherwise), Roll back is recorded, the VM is made highly available when the plan asks, and the fix-up runs if the VM is running. Start the VM first if it is off.'],
+        'Check that the old VM is powered off first: the cutover shut it down, and it must stay off. Then '+name+' counts as cut over, and the steps after every cutover run: the old VM\'s network adapters are set to not connect and it is renamed as migrated (unless the plan says otherwise), Roll back is recorded, the VM is made highly available when the plan asks, and the fix-up runs if the VM is running. Start the VM first if it is off.'],
       body:{action:'adoptLeftover',id:planId,vmIds:[vmId]},after:after});
   }
   function mpLoCheck(planId,vmId,statusId,after){
@@ -14778,15 +14778,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function loBox(lo,name,o){
     var box=el('div','mp-rb mp-lo');box.setAttribute('data-lo-box',o.key);var busy=lo.step?loStepText[lo.step]||'Cleaning up…':'';
-    box.appendChild(el('div','mp-rb-title',busy?'Cleaning up, then cutting over':(lo.fromCutover&&lo.ours?'The new VM was made but not finished':lo.canClean?'A VM from an earlier cutover is in the way':'A VM of this name is already on the Hyper-V host')));
+    box.appendChild(el('div','mp-rb-title',busy?'Cleaning up, then cutting over':(lo.fromCutover&&lo.ours?'The new VM was made but not finished':lo.adoptable?'The VM the last cutover made is still on the Hyper-V host':lo.canClean?'A VM from an earlier cutover is in the way':'A VM of this name is already on the Hyper-V host')));
     if(busy){var pr=el('div','mp-progress');var pct=lo.step==='copies'?(lo.percent||0):0;pr.appendChild(el('div','mp-phase',busy+(lo.step==='copies'?' '+pct+'%':'')));var bar=el('div','mp-bar active'+(pct?'':' busy')),fill=el('span','mp-bar-fill');fill.style.width=pct+'%';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label',name+' clean-up');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.appendChild(fill);pr.appendChild(bar);box.appendChild(pr);}
     else{box.appendChild(el('div','mp-notes',lo.why||''));}
     if(lo.createError&&!busy){box.appendChild(errLine(lo.createError,'mp-err','locreate:'+o.key));}
     if(lo.error&&!busy){box.appendChild(errLine('Clean-up stopped: '+lo.error,'mp-err','lo:'+o.key));}
     if(lo.detail){detailFold(box,lo.detail,'lodetail:'+o.key);}
     if(!busy){var row=el('div','mp-row-actions');
-      if(lo.fromCutover&&lo.ours&&o.adopt){var ad=el('button','primary-button','Use this VM and finish the cutover');ad.type='button';ad.setAttribute('data-lo-adopt',o.key);ad.title='Reads the Hyper-V host again and, if it is the same VM, records it as '+name+'\'s new VM and runs the steps after a cutover. Nothing on the VM is changed.';ad.addEventListener('click',o.adopt);row.appendChild(ad);}
-      if(lo.canClean){var c=el('button',lo.fromCutover&&lo.ours&&o.adopt?'secondary-button':'primary-button','Clean up and cut over again');c.type='button';c.setAttribute('data-lo-clean',o.key);c.title='Removes the VM an earlier cutover left (off, this application\'s own, on '+name+'\'s copies) and cuts '+name+' over';c.addEventListener('click',o.clean);row.appendChild(c);}
+      if(lo.adoptable&&o.adopt){var ad=el('button','primary-button','Use this VM and finish the cutover');ad.type='button';ad.setAttribute('data-lo-adopt',o.key);ad.title='Reads the Hyper-V host again and, if it is the same VM, records it as '+name+'\'s new VM and runs the steps after a cutover. Nothing on the VM is changed.';ad.addEventListener('click',o.adopt);row.appendChild(ad);}
+      if(lo.canClean){var c=el('button',lo.adoptable&&o.adopt?'secondary-button':'primary-button','Clean up and cut over again');c.type='button';c.setAttribute('data-lo-clean',o.key);c.title='Removes the VM an earlier cutover left (off, this application\'s own, on '+name+'\'s copies) and cuts '+name+' over';c.addEventListener('click',o.clean);row.appendChild(c);}
       var k=el('button','secondary-button','Check again');k.type='button';k.setAttribute('data-lo-check',o.key);k.title='Reads the Hyper-V host again; nothing is changed';k.addEventListener('click',o.check);row.appendChild(k);
       box.appendChild(row);}
     return box;

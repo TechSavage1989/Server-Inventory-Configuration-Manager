@@ -30,7 +30,7 @@ func mbAdoptable(vm *mbVM) string {
 		return "no new VM is recorded for " + vm.Name
 	case mbLeftoverBusy(vm):
 		return vm.Name + " is being cleaned up"
-	case !lo.FromCutover || !lo.Ours || lo.ID == "":
+	case !lo.Ours || lo.ID == "" || (!lo.FromCutover && vm.CutoverFailed.IsZero()):
 		return "only a VM the last cutover of " + vm.Name + " made can be used; this one was not made by it"
 	case vm.State == mbCopying || vm.State == mbCutting:
 		return vm.Name + " is busy; try again when it finishes"

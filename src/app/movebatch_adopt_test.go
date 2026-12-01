@@ -102,3 +102,31 @@ func TestMemoryCheckCountsHyperVsShare(t *testing.T) {
 		t.Fatalf("refused with room: %q", got)
 	}
 }
+
+// A row saved by 3.4.13 says "an earlier cutover left" with no FromCutover;
+// its last cutover failed, so Use this VM is still offered, and never for a
+// VM no cutover of this plan made or one found before any cutover failed.
+func TestAVMSavedByAnOlderVersionCanStillBeUsed(t *testing.T) {
+	failed := &mbVM{Name: "desk01", State: mbFailed}
+	failed.CutoverFailed = failed.CutoverFailed.AddDate(2026, 0, 0)
+	lo := &mbLeftover{ID: "aaaa", Ours: true, State: "Running"}
+	mbMarkAdoptableAll([]*mbPlan{{VMs: []*mbVM{failed}}})
+	mbMarkAdoptable(failed, lo)
+	if !lo.Adoptable || mbAdoptable(&mbVM{Name: "desk01", State: mbFailed, CutoverFailed: failed.CutoverFailed, Leftover: lo}) != "" {
+		t.Fatalf("not offered: %+v", lo)
+	}
+	for _, c := range []struct {
+		vm *mbVM
+		lo *mbLeftover
+	}{
+		{&mbVM{Name: "desk01"}, &mbLeftover{ID: "aaaa", Ours: true}},
+		{failed, &mbLeftover{ID: "aaaa"}},
+		{failed, &mbLeftover{Ours: true}},
+	} {
+		mbMarkAdoptable(c.vm, c.lo)
+		c.vm.Leftover = c.lo
+		if c.lo.Adoptable || mbAdoptable(c.vm) == "" {
+			t.Fatalf("offered for %+v", c.lo)
+		}
+	}
+}
