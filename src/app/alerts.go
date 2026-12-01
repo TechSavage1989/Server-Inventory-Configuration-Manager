@@ -50,7 +50,10 @@ const (
 	alAgentOffline  = "agentoffline"
 	alCleared       = "cleared"
 	alRolledBack    = "rolledback"
-	alTestSend      = "test"
+	// alCutoverBlocked: a scheduled cutover's time passed and something
+	// holds it (a paused plan or VM, a lost connection).
+	alCutoverBlocked = "cutoverblocked"
+	alTestSend       = "test"
 )
 
 // Channel kinds.
@@ -108,6 +111,7 @@ var alEventCatalog = []alEventInfo{
 	{alRPO, "Copy older than its RPO", "The newest whole copy is older than the job's RPO, or a plan VM's last sync is older than twice its interval.", "warning"},
 	{alCutoverDone, "Cutover done", "A server or VM was cut over.", "success"},
 	{alCutoverFailed, "Cutover failed", "A cutover stopped with an error. The old server is started again where the method does that.", "error"},
+	{alCutoverBlocked, "Cutover overdue", "A scheduled cutover's time has passed and it has not started: its plan or VM is paused, or the plan waits for a sign-in or host connection.", "warning"},
 	{alRolledBack, "Rolled back", "A cutover was rolled back: the old server or VM runs again and the new one is off.", "warning"},
 	{alTestReady, "Test ready", "A test VM or test failover is running and can be checked.", "info"},
 	{alVerifyFailed, "Verification failed", "The checks that keep running after a Hyper-V build found a new failure.", "error"},
@@ -658,6 +662,8 @@ func alRuleMatches(r alRule, ev alEvent) bool {
 type alSeen struct {
 	State   string
 	Overdue bool
+	// CutoverBlocked is true while a scheduled cutover is overdue.
+	CutoverBlocked bool
 	// Since is when an agent first did not answer.
 	Since time.Time
 	// Problem is the problem event last made for the row, for Cleared.
@@ -676,7 +682,7 @@ func alDetect(prev map[string]alSeen, rows []asRow, now time.Time, offline time.
 			continue
 		}
 		p, known := prev[row.Key]
-		s := alSeen{State: row.State, Overdue: row.Overdue, Problem: p.Problem}
+		s := alSeen{State: row.State, Overdue: row.Overdue, CutoverBlocked: row.CutoverBlocked != "", Problem: p.Problem}
 		if row.State == asUnreachable {
 			s.Since = now
 			if known && p.State == asUnreachable && !p.Since.IsZero() {
@@ -696,7 +702,7 @@ func alDetect(prev map[string]alSeen, rows []asRow, now time.Time, offline time.
 			if known {
 				prevState = p.State
 			}
-			if p.Problem != "" && row.State != asFailed && row.State != asBehind && row.State != asUnreachable && !row.Overdue {
+			if p.Problem != "" && row.State != asFailed && row.State != asBehind && row.State != asUnreachable && !row.Overdue && row.CutoverBlocked == "" {
 				emit(alCleared)
 			}
 			switch {
@@ -714,6 +720,8 @@ func alDetect(prev map[string]alSeen, rows []asRow, now time.Time, offline time.
 				emit(alCutoverDone)
 			case row.State == asTesting && prevState != asTesting:
 				emit(alTestReady)
+			case row.CutoverBlocked != "" && !p.CutoverBlocked:
+				emit(alCutoverBlocked)
 			case row.State == asBehind && prevState != asBehind && !p.Overdue:
 				emit(alRPO)
 			case row.Overdue && !p.Overdue && prevState != asBehind && row.State != asFailed && row.State != asUnreachable:

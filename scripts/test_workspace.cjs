@@ -4802,6 +4802,30 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-lo-check]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkLeftover');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkLeftover'),'Check again reads the host again');
  }finally{await f.close();}});
+ await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
+  const due=new Date(Date.now()-3600000).toISOString();
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
+   {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,cutoverAt:due,cutoverBlocked:'Its cutover was due at 2026-12-01 01:00 and has not started: the whole plan Wave 1 is paused.'},
+   {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0}]}];
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
+  assert((await f.page.locator('#mpRows').innerText()).includes('Paused with the whole plan Wave 1'),'each row says the whole plan is paused');
+  assert.equal(await f.page.locator('#mpPause').textContent(),'Resume the whole plan');
+  await f.page.locator('[data-mp-resumecut="vm-a"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeCutover');i++){await f.page.waitForTimeout(100);}
+  const rc=f.planCalls.find(c=>c.body.action==='resumeCutover');assert(rc&&rc.body.vmIds[0]==='vm-a'&&rc.body.confirm==='Wave 1',JSON.stringify(rc&&rc.body));
+  f.plans.plans[0].paused=false;f.plans.plans[0].vms[1].paused=true;f.plans.plans[0].pausedVMs=1;delete f.plans.plans[0].vms[0].cutoverBlocked;
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Paused by itself'),null,{timeout:15000});
+  assert((await f.page.locator('#mpPause').textContent()).includes('Pause the whole plan (2 VMs, 1 scheduled cutover)'),await f.page.locator('#mpPause').textContent());
+  await f.page.locator('[data-mp-pausevm="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pauseVMs');i++){await f.page.waitForTimeout(100);}
+  const pv=f.planCalls.find(c=>c.body.action==='pauseVMs');assert(pv&&pv.body.vmIds.length===1&&pv.body.vmIds[0]==='vm-a','Pause on a row pauses that VM only');
+  await f.page.locator('[data-mp-resumevm="vm-b"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeVMs');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('#mpPause').click();await dialog.waitFor({state:'visible'});
+  assert((await dialog.innerText()).includes('1 scheduled cutover'),'pausing the whole plan says it holds the scheduled cutover');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pause');i++){await f.page.waitForTimeout(100);}
+  const pz=f.planCalls.find(c=>c.body.action==='pause');assert(pz&&pz.body.confirm==='Wave 1',JSON.stringify(pz&&pz.body));
+ }finally{await f.close();}});
  await check('Migration plans: a CSV list ticks its VMs with their waves and copy methods, lists skipped rows with the reason, and saved defaults travel as a template file',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
   f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not in the inventory of vc01.example.com. Check the name, or read the inventory again.'}]}}};

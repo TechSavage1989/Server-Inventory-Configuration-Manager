@@ -147,6 +147,12 @@ func vmPlanActionName(action, at string) string {
 		return "Schedule cutover"
 	case "cancelCutover":
 		return "Cancel scheduled cutover"
+	case "pauseVMs":
+		return "Pause"
+	case "resumeVMs":
+		return "Resume"
+	case "resumeCutover":
+		return "Resume and cut over now"
 	case "test":
 		return "Start test cutover"
 	case "endTest":

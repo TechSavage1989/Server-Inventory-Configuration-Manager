@@ -43,7 +43,8 @@ function planView(p){
   if(!o.testedAt){o.testedAt=X.ZERO;}
   var pts=demoPoints(p,v);if(pts.length){o.points=pts;o.usableAt=pts[0].at;}
   return o;});
- return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
+ var pc=p.vms.filter(function(v){return v.state!=='done'&&v.cutoverAt&&v.state!=='cutting';}).length,pv=p.vms.filter(function(v){return v.paused&&v.state!=='done';}).length;
+ return {id:p.id,name:p.name,server:p.server,created:p.created,paused:p.paused,cutovers:pc,pausedVMs:pv,settings:p.settings,throttle:throttleText(p.settings.throttle),summary:sum,blocked:'',vms:vms};
 }
 // Cutover actions (rule 119): each cut-over VM of a plan with actions shows
 // them done; the demo's DNS server answers with the A and PTR changes.
@@ -94,6 +95,9 @@ on('/api/plans',function(q){var d=q.data;
  var pick=function(){return p.vms.filter(function(v){return !d.vmIds||!d.vmIds.length||d.vmIds.indexOf(v.id)>=0;});};
  if(d.action==='update'){Object.assign(p.settings,d.settings||{});return ok();}
  if(d.action==='pause'||d.action==='resume'){p.paused=d.action==='pause';if(p.paused){Object.keys(live).forEach(function(k){if(k.indexOf(p.id+'|')===0&&!live[k].cutover){var v=live[k].vm;v.state=v.seeded?'ready':'waiting';delete live[k];}});}return ok();}
+ if(d.action==='pauseVMs'||d.action==='resumeVMs'||d.action==='resumeCutover'){var on=d.action==='pauseVMs',ids=d.vmIds||[];if(d.action==='resumeCutover'&&String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name to resume and cut over.');}
+  if(!on&&p.paused&&ids.length){p.paused=false;p.vms.forEach(function(v){if(ids.indexOf(v.id)<0&&v.state!=='done'){v.paused=true;}});}
+  var changed=[];pick().forEach(function(v){if(v.state==='done'||!!v.paused===on){return;}v.paused=on;changed.push(v.name);if(d.action==='resumeCutover'&&v.cutoverAt&&Date.parse(v.cutoverAt)>now()){v.cutoverAt=iso();}});if(!on&&!ids.length){p.paused=false;}return ok({changed:changed});}
  if(d.action==='sync'){var ans={queued:0,skipped:[]};pick().forEach(function(v){if(v.method==='offline'){ans.skipped.push(v.name+' copies at its cutover');return;}if(['waiting','ready','failed'].indexOf(v.state)<0){ans.skipped.push(v.name+' is '+(v.state==='copying'?'copying now':v.state==='testing'?'being tested':v.state==='done'?'cut over':'busy'));return;}v.syncNow=true;ans.queued++;});if(p.paused){ans.paused=true;}return ok({sync:ans});}
  if(d.action==='cutover'){if(String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name to cut over: each chosen VM\'s guest is shut down, its last changes are copied and the Hyper-V VM is created.');}
   var at=d.at&&d.at!=='now'?Date.parse(d.at):now();if(d.point&&pick().length!==1){return bad('Choose one VM to cut over to an earlier recovery point.');}pick().forEach(function(v){if(v.state!=='done'){v.cutoverAt=iso(at);if(d.point){v.cutoverPoint=d.point;}}});return ok();}
@@ -143,9 +147,9 @@ tickers.push(function(){
    X.afterCutover(src.name?src:{name:v.name,id:v.id},{hyperVId:v.hyperVId,host:'HV01',plan:p.id,method:'plan',fixUp:p.settings.fixUp});}
  });
  PLANS.forEach(function(p){if(p.paused){return;}var running=p.vms.filter(function(v){return live[p.id+'|'+v.id];}).length;
-  p.vms.forEach(function(v){if(v.cutoverAt&&Date.parse(v.cutoverAt)<=t&&(v.state==='ready'||(v.state==='waiting'&&v.method==='offline'))&&!live[p.id+'|'+v.id]){startRound(p,v,true);running++;}});
+  p.vms.forEach(function(v){if(!v.paused&&v.cutoverAt&&Date.parse(v.cutoverAt)<=t&&(v.state==='ready'||(v.state==='waiting'&&v.method==='offline'))&&!live[p.id+'|'+v.id]){startRound(p,v,true);running++;}});
   if(Date.parse(p.settings.startAt||0)>t){return;}
-  p.vms.forEach(function(v){if(running>=(p.settings.concurrency||2)||live[p.id+'|'+v.id]||v.method==='offline'){return;}
+  p.vms.forEach(function(v){if(v.paused||running>=(p.settings.concurrency||2)||live[p.id+'|'+v.id]||v.method==='offline'){return;}
    var due=v.syncNow||v.state==='waiting'||((v.state==='ready'||v.state==='failed')&&v.lastEnded&&Date.parse(v.lastEnded)+p.settings.syncMinutes*MIN<=t);
    if(due&&['waiting','ready','failed'].indexOf(v.state)>=0){startRound(p,v,false);running++;}});});
  V.planCopy=Object.keys(live).length?{plans:1,vms:Object.keys(live).length}:null;
@@ -289,14 +293,15 @@ function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'
  if(v.state==='done'){row.state='cutover';row.reason='Cut over: the Hyper-V VM was created from the final copy.';}
  else if(v.state==='cutting'){row.state='cuttingover';row.reason='The guest is shut down and the final copy is running.';}
  else if(v.state==='testing'||v.test){row.state='testing';row.reason='A test VM runs on differencing disks; syncs wait until the test ends.';}
- else if(p.paused){row.state='paused';row.reason='The plan '+p.name+' is paused. Resume it to carry on.';}
+ else if(p.paused){row.state='paused';row.reason='Paused with the whole plan '+p.name+' (every VM in it). Resume carries on with this VM only.';}
+ else if(v.paused){row.state='paused';row.reason='This VM is paused by itself; the rest of the plan '+p.name+' carries on. Resume to carry on.';}
  else if(v.state==='failed'){row.state='failed';row.reason='The last round failed'+(v.error?': '+v.error:'')+'. It is retried on its own.';}
  else if(!v.seeded&&v.method==='offline'){row.state='atcutover';row.reason='Copied at its cutover, while shut down. Schedule or start the cutover when downtime suits.';}
  else if(!v.seeded){row.state='seeding';row.reason='The first full copy has not finished yet.';}
  else if(v.state==='copying'){row.state='syncing';row.reason='A sync is copying the changes since the last one. A whole copy exists, so it can be cut over.';}
  else if(behind){row.state='behind';row.overdue=true;row.reason='The last sync is older than twice the plan\'s interval.';}
  else{row.state='insync';row.reason='Seeded and kept in sync. Test it, then cut over.';}
- var acts=[];if(row.state!=='cutover'&&row.state!=='cuttingover'){if(row.state!=='testing'&&row.state!=='atcutover'){acts.push('sync');}acts.push(p.paused?'resume':'pause');if(!v.test&&v.state==='ready'){acts.push('test');}if(v.test){acts.push('endtest');}if(v.seeded||v.method==='offline'){acts.push('cutover');}acts.push('wave');}
+ var acts=[];if(row.state!=='cutover'&&row.state!=='cuttingover'){if(row.state!=='testing'&&row.state!=='atcutover'){acts.push('sync');}acts.push(p.paused||v.paused?'resume':'pause');if(!v.test&&v.state==='ready'){acts.push('test');}if(v.test){acts.push('endtest');}if(v.seeded||v.method==='offline'){acts.push('cutover');}acts.push('wave');}
  if(v.cutoverAt&&v.state!=='done'){acts.push('cancelcutover');}row.actions=acts;row.consoles=consolesFor(row,v);return row;}
 function jobRow(a,j){var st=j.status;var row={key:'job:'+a.id+'|'+j.spec.id,kind:'job',method:'Agent replication',name:a.name,detail:'Job '+j.spec.name+' on '+a.address,agent:a.id,job:j.spec.id,host:a.address.split(':')[0],os:a.live.platform,percent:-1,lagSeconds:-1,limitMinutes:j.spec.rpoMinutes,wave:j._wave||0,nextSync:st.nextRun,lastSync:st.recoveryPoint===X.ZERO?undefined:st.recoveryPoint,usableAt:st.recoveryPoint===X.ZERO||st.state==='cut-over'?undefined:st.recoveryPoint};
  var seeded=st.initialCopyAt&&st.initialCopyAt!==X.ZERO;if(st.recoveryPoint&&st.recoveryPoint!==X.ZERO){row.lagSeconds=j.rpoSeconds;}
@@ -355,7 +360,7 @@ on('/api/servers',function(q){var d=q.data;
  return J(202,{ok:true,count:keys.length});});
 function bulkOne(d,row){var a=d.action;if(a!=='wave'&&a!=='createjob'&&row.actions.indexOf(a)<0){return {ok:false,text:'Skipped: '+(row.stateText||'')+' rows cannot '+a+'.'};}
  if(row.kind==='plan'){var p=planById(row.plan),v=p&&p.vms.filter(function(x){return x.id===row.vm;})[0];if(!v){return {ok:false,text:'Not found.'};}
-  if(a==='sync'){v.syncNow=true;return {ok:true,text:'Sync asked.'};}if(a==='pause'||a==='resume'){p.paused=a==='pause';return {ok:true,text:a==='pause'?'Plan paused.':'Plan resumed.'};}
+  if(a==='sync'){v.syncNow=true;return {ok:true,text:'Sync asked.'};}if(a==='pause'||a==='resume'){var pon=a==='pause';if(!pon&&p.paused){p.paused=false;p.vms.forEach(function(o){if(o!==v&&o.state!=='done'){o.paused=true;}});}v.paused=pon;return {ok:true,text:pon?'Paused. The rest of its plan carries on.':'Resumed. The rest of its plan is left as it was.'};}
   if(a==='test'){v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:'',copies:[],children:[],started:iso()};return {ok:true,text:'Test VM '+v.name+'-TEST started, not connected.'};}
   if(a==='endtest'){delete v.test;v.state='ready';v.testedAt=iso();return {ok:true,text:'Test ended.'};}
   if(a==='cutover'){v.cutoverAt=d.at&&d.at!==X.ZERO?d.at:iso();return {ok:true,text:d.at&&d.at!==X.ZERO?'Cutover scheduled.':'Cutting over now.'};}
