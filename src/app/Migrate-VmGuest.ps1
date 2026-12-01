@@ -1322,6 +1322,26 @@ function Invoke-AutoFixup {
         } catch { & $step 'Activation' 'warning' ('Activation could not be checked: ' + $_.Exception.Message) }
     }
 
+    # Hardware identity: the UUID and serial number the cutover gave the new
+    # VM, read back as Windows reports them. Management agents (RMM, remote
+    # access) that key a machine on these list a VM twice when they differ.
+    if ($plan -and $plan.identity) {
+        try {
+            $expect = $plan.identity
+            $seen = @(); $wrong = @()
+            if ([string]$expect.uuid) {
+                $uuid = [string](@(Get-CimInstance -ClassName Win32_ComputerSystemProduct -ErrorAction Stop)[0].UUID)
+                if ($uuid.Trim('{} ') -ieq ([string]$expect.uuid).Trim('{} ')) { $seen += ('UUID ' + $uuid) } else { $wrong += ('UUID ' + $uuid + ' (expected ' + ([string]$expect.uuid).Trim('{} ') + ')') }
+            }
+            if ([string]$expect.serial) {
+                $serial = [string](@(Get-CimInstance -ClassName Win32_BIOS -ErrorAction Stop)[0].SerialNumber)
+                if ($serial.Trim() -ceq ([string]$expect.serial).Trim()) { $seen += ('serial number ' + $serial) } else { $wrong += ('serial number ' + $serial + ' (expected ' + ([string]$expect.serial).Trim() + ')') }
+            }
+            if ($wrong.Count) { & $step 'Hardware identity' 'warning' ('Windows reports ' + ($wrong -join ', ') + ', so management agents may list this VM as a new machine. Shut the VM down and use Give a moved VM the old VMware VM''s hardware identity in Prepare and fix up.') }
+            else { & $step 'Hardware identity' 'done' ('Windows reports the old VM''s ' + ($seen -join ' and ') + ', so management agents see the same machine.') }
+        } catch { & $step 'Hardware identity' 'warning' ('The hardware identity could not be read: ' + $_.Exception.Message) }
+    }
+
     # 6. Services restarted in the order the plan lists them, then one
     # command of the operator's own (cutover actions, rule 119). Neither
     # fails the fix-up: they run after the network is right.

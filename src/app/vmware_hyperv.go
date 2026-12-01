@@ -188,7 +188,7 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 		plan.TimeSyncOff, plan.TimeSyncWhy = true, why
 	}
 	if options.KeepIdentity {
-		plan.BIOSGUID = vmBIOSGUIDText(vm.BIOSUUID)
+		plan.BIOSGUID = vmIdentityGUIDFor(vm)
 		plan.BIOSSerial = vmCleanBIOSSerial(vm.BIOSSerial)
 		switch {
 		case vm.BIOSUUID == "" && vm.BIOSSerial == "":

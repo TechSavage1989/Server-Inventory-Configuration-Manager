@@ -56,11 +56,11 @@ func TestCutoverGivesTheNewVMTheOldIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.BIOSGUID != "{421C5E6F-0A1B-2C3D-4E5F-60718293A4B5}" || plan.BIOSSerial == "" || plan.Adapters[0].MAC != "005056AABBCC" {
+	if plan.BIOSGUID != "{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}" || plan.BIOSSerial == "" || plan.Adapters[0].MAC != "005056AABBCC" {
 		t.Fatalf("plan %+v", plan)
 	}
 	script := plan.Script()
-	for _, want := range []string{"'BIOSGUID' '{421C5E6F-0A1B-2C3D-4E5F-60718293A4B5}'", "'BIOSSerialNumber' 'VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 a4 b5'", "ModifySystemSettings($settings.GetText(1))", vmIdentityKept, vmIdentityFailed} {
+	for _, want := range []string{"'BIOSGUID' '{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}'", "'BIOSSerialNumber' 'VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 a4 b5'", "ModifySystemSettings($settings.GetText(1))", vmIdentityKept, vmIdentityFailed} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("script lacks %q:\n%s", want, script)
 		}
@@ -75,11 +75,11 @@ func TestCutoverGivesTheNewVMTheOldIdentity(t *testing.T) {
 		t.Fatal("the identity must run after the VM is created, outside the creation's try")
 	}
 
-	plan.noteReport(vmIdentityKept + " BIOS UUID {421C5E6F-0A1B-2C3D-4E5F-60718293A4B5}")
+	plan.noteReport(vmIdentityKept + " BIOS UUID {6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}")
 	plan.noteReport(vmIdentityFailed + " BIOS serial number: The parameter is incorrect.")
 	plan.noteReport(vmClusterRoleAdded)
 	notes := plan.IdentityNotes()
-	if plan.ClusterResult != vmClusterRoleAdded || len(notes) != 2 || !strings.Contains(notes[0], "kept the old VM's BIOS UUID") || !strings.Contains(notes[1], "serial number: The parameter is incorrect. was not given") {
+	if plan.ClusterResult != vmClusterRoleAdded || len(notes) != 2 || !strings.Contains(notes[0], "kept the old VM's BIOS UUID") || !strings.Contains(notes[1], "refused the old VM's BIOS serial number") {
 		t.Fatalf("notes %q, cluster %q", notes, plan.ClusterResult)
 	}
 }
@@ -147,7 +147,7 @@ func TestAMovedVMGetsTheOldIdentityOnlyWhileBothAreOff(t *testing.T) {
 		"[string]$vm.State -ne 'Off'",
 		"-Name 'Network Adapter 1'", "-StaticMacAddress '005056AABBCC'",
 		"-Name 'Network Adapter 3'", "-StaticMacAddress '005056112233'",
-		"'BIOSGUID' '{421C5E6F-0A1B-2C3D-4E5F-60718293A4B5}'",
+		"'BIOSGUID' '{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}'",
 		"Write-Output (",
 	} {
 		if !strings.Contains(script, want) {
@@ -159,5 +159,54 @@ func TestAMovedVMGetsTheOldIdentityOnlyWhileBothAreOff(t *testing.T) {
 	}
 	if strings.Index(script, "-ne 'Off'") > strings.Index(script, "Set-VMNetworkAdapter") {
 		t.Fatal("the off check must come before any change")
+	}
+}
+
+// MCHCAI (2026-12-01): vSphere lists config.uuid 4222257c-4105-de5c-...,
+// Windows on VMware showed it byte-swapped, and the cutover wrote vSphere's
+// form, so the guest reported a new UUID and the RMM listed the VM twice.
+func TestTheNewVMGetsTheUUIDAsTheGuestSawIt(t *testing.T) {
+	// Microsoft's documented example: raw bytes 42 38 d4 b6 00 90 3e 75 ...
+	// show in Windows as B6D43842-9000-753E-9406-B310EAFA2B1E.
+	if got := vmGuestUUIDFromVSphere("4238d4b6-0090-3e75-9406-b310eafa2b1e"); got != "{B6D43842-9000-753E-9406-B310EAFA2B1E}" {
+		t.Fatalf("got %q", got)
+	}
+	if got := vmGuestUUIDFromVSphere("4222257c-4105-de5c-ef84-3fe2af960ab1"); got != "{7C252242-0541-5CDE-EF84-3FE2AF960AB1}" {
+		t.Fatalf("got %q", got)
+	}
+	if vmGuestUUIDFromVSphere("") != "" || vmGuestUUIDFromVSphere("00000000-0000-0000-0000-000000000000") != "" {
+		t.Fatal("no UUID must give none")
+	}
+	// A Hyper-V source's BIOSGUID is already what its guest shows.
+	hv := identityVM()
+	hv.Source, hv.BIOSUUID = vmSourceHyperV, "6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5"
+	if got := vmIdentityGUIDFor(hv); got != "{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}" {
+		t.Fatalf("Hyper-V source got %q", got)
+	}
+	// Give a moved VM the old identity uses the same form.
+	script := vmIdentityApplyScript("APP01", "", identityVM(), false)
+	if !strings.Contains(script, "'{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}'") {
+		t.Fatalf("apply script:\n%s", script)
+	}
+}
+
+func TestTheFixUpChecksTheIdentityTheCutoverGave(t *testing.T) {
+	plan, err := vmHyperVPlanFor(identityVM(), nil, vmHyperVOptions{Disks: []string{`D:\c\disk1.vhdx`}, KeepIdentity: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.noteReport(vmIdentityKept + " BIOS UUID " + plan.BIOSGUID)
+	plan.noteReport(vmIdentityFailed + " BIOS serial number: The parameter is incorrect.")
+	notes := plan.CreationNotes("AAAA-1111", "")
+	if !strings.Contains(strings.Join(notes, " "), "32") {
+		t.Fatalf("a refused long serial must say why: %q", notes)
+	}
+	base, _ := guestAutoFixPlan(identityVM(), guestAutoFixDefaults())
+	withCheck := string(guestAddIdentityCheck(base, "{aaaa-1111}"))
+	if !strings.Contains(withCheck, `"identity":{"uuid":"6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5"}`) {
+		t.Fatalf("the fix-up plan must ask for the kept UUID only: %s", withCheck)
+	}
+	if got := string(guestAddIdentityCheck(base, "other")); got != string(base) {
+		t.Fatalf("a VM given no identity gets no check: %s", got)
 	}
 }
