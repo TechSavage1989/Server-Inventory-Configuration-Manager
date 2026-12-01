@@ -163,6 +163,8 @@ func vmPlanActionName(action, at string) string {
 		return "Delete the new VM"
 	case "migrateAgain":
 		return "Migrate again"
+	case "cleanupCutover":
+		return "Clean up and cut over again"
 	case "ha":
 		return "Make highly available"
 	case "remove":
