@@ -139,10 +139,10 @@ func (a *application) tcRemove(id, why string) error {
 		}
 	})
 	if err != nil {
-		a.vmwareLogFor(record.VM, "The checkpoint %q could not be removed: %s", record.Name, err.Error())
+		a.vmwareLogFor(record.VM, "The checkpoint %q could not be removed: %s", tcLabel(record.Name), err.Error())
 		return err
 	}
-	a.vmwareLogFor(record.VM, "The checkpoint %q was removed (%s).", record.Name, why)
+	a.vmwareLogFor(record.VM, "The checkpoint %q was removed (%s).", tcLabel(record.Name), why)
 	return nil
 }
 
@@ -160,7 +160,7 @@ func (a *application) tcRestore(id string) error {
 		defer a.endCriticalOperation()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
-		a.vmwareLogFor(record.VM, "Going back to the checkpoint %q.", record.Name)
+		a.vmwareLogFor(record.VM, "Going back to the checkpoint %q.", tcLabel(record.Name))
 		lines, err := a.tcRun(ctx, record.Host, tcRestoreScript(record), func(text string) { a.vmwareLogFor(record.VM, "%s", text) })
 		outcome := tcOutcome(lines)
 		now := time.Now().UTC()
@@ -180,13 +180,13 @@ func (a *application) tcRestore(id string) error {
 			}
 		})
 		if err != nil {
-			a.vmwareLogFor(record.VM, "Going back to the checkpoint %q failed: %s", record.Name, err.Error())
+			a.vmwareLogFor(record.VM, "Going back to the checkpoint %q failed: %s", tcLabel(record.Name), err.Error())
 			return
 		}
 		if outcome == "TC-RESTORED" {
-			a.vmwareLogFor(record.VM, "Went back to the checkpoint %q and started %s again.", record.Name, record.VM)
+			a.vmwareLogFor(record.VM, "Went back to the checkpoint %q and started %s again.", tcLabel(record.Name), record.VM)
 			a.fixups.Set(guestFixStatus{VM: record.VM, HyperVID: record.HyperVID, Host: record.Host, Via: "checkpoint", State: guestFixFailed,
-				Message: "Went back to the checkpoint " + record.Name + " at " + now.Local().Format("15:04") + ", so the fix-up has to run again. Use Fix up now.", Started: now, Finished: now})
+				Message: "Went back to the checkpoint " + tcLabel(record.Name) + " at " + now.Local().Format("15:04") + ", so the fix-up has to run again. Use Fix up now.", Started: now, Finished: now})
 		}
 	}()
 	return nil

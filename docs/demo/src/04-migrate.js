@@ -170,8 +170,8 @@ X.afterCutover=function(vm,o){
 };
 /* Checkpoints of new VMs, taken before their first start. */
 X.keepCheckpoint=function(name,hyperVId,at){var h=(S.recoveryPoints&&S.recoveryPoints.checkpointHours)||72;if(S.recoveryPoints&&S.recoveryPoints.noCheckpoint){return;}
- S.targetCheckpoints.unshift({id:'tc'+(S.targetCheckpoints.length+1),vm:name,hyperVId:hyperVId,host:'',checkpointId:uuid(),name:'SIMM before first start',why:'first start',created:iso(at),removeAfter:iso(at+h*3600000),state:'kept'});
- vlog('[INFO] '+name+': checkpoint "SIMM before first start" taken before the first start (kept '+h+' hours).');};
+ S.targetCheckpoints.unshift({id:'tc'+(S.targetCheckpoints.length+1),vm:name,hyperVId:hyperVId,host:'',checkpointId:uuid(),name:'Before first start (Server Inventory and Migration Manager)',why:'first start',created:iso(at),removeAfter:iso(at+h*3600000),state:'kept'});
+ vlog('[INFO] '+name+': checkpoint "Before first start (Server Inventory and Migration Manager)" taken before the first start (kept '+h+' hours).');};
 on('/api/target-checkpoints',function(q){if(q.method==='GET'){return ok({checkpoints:S.targetCheckpoints});}var d=q.data,c=S.targetCheckpoints.filter(function(x){return x.id===d.id;})[0];
  if(!c||(c.state!=='kept'&&c.state!=='restored')){return bad('That checkpoint is not recorded here.');}
  if(d.action==='restore'){if(String(d.confirm||'').toLowerCase()!==c.vm.toLowerCase()){return bad('Confirm with the VM\'s name, '+c.vm+'.');}c.busy='going back';

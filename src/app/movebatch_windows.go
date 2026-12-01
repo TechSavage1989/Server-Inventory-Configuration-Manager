@@ -117,10 +117,25 @@ func (a *application) startPlans() {
 		a.plans.loadErr = err.Error()
 	}
 	a.plans.runner = runner
+	if a.update.appDataRoot != "" {
+		go a.catchUpPlanRollbacks(runner)
+	}
 	go runner.Loop(context.Background())
 	go a.runVCAutoSignIn()
 	go a.runOldVMChecks()
 	go a.runTargetCheckpoints()
+}
+
+// catchUpPlanRollbacks marks plan VMs rolled back before the plan kept
+// rollbacks (rule 127), so they no longer show Cut over.
+func (a *application) catchUpPlanRollbacks(runner *mbRunner) {
+	a.mu.Lock()
+	a.rbStoreLocked()
+	list := append([]rbRecord(nil), a.rollback.list...)
+	a.mu.Unlock()
+	for _, name := range runner.CatchUpRollbacks(list) {
+		a.vmwareLog("%s was rolled back earlier; its migration plan now shows it as rolled back.", name)
+	}
 }
 
 // mbReady says why a plan's work cannot run now, or "".

@@ -23,8 +23,15 @@ import (
 // ID and name all still match the record.
 
 const (
-	tcFirstStartName = "SIMM before first start"
-	tcFixupName      = "SIMM before fix-up"
+	// The checkpoint names people see in Hyper-V Manager (2026-12-01,
+	// owner: "idk what SIMM before start is"). Versions before 3.4.10 used
+	// tcOldFirstStartName and tcOldFixupName; records keep the name the
+	// checkpoint really has, so those are still found, and tcLabel shows
+	// them in plain words.
+	tcFirstStartName    = "Before first start (Server Inventory and Migration Manager)"
+	tcFixupName         = "Before fix-up (Server Inventory and Migration Manager)"
+	tcOldFirstStartName = "SIMM before first start"
+	tcOldFixupName      = "SIMM before fix-up"
 	// tcKept and tcFailed are the creation script's report lines.
 	tcKept   = "CHECKPOINT-KEPT"
 	tcFailed = "CHECKPOINT-FAILED"
@@ -166,7 +173,7 @@ func (s *tcStore) Begin(id, what string) (tcRecord, error) {
 	for _, r := range s.items {
 		if r.ID == id {
 			if r.State != tcStateKept && r.State != tcStateRestored {
-				return tcRecord{}, errors.New("the checkpoint " + r.Name + " of " + r.VM + " is no longer kept")
+				return tcRecord{}, errors.New("the checkpoint " + tcLabel(r.Name) + " of " + r.VM + " is no longer kept")
 			}
 			s.busy[id] = what
 			return r, nil
@@ -297,10 +304,22 @@ func tcOutcome(lines []string) string {
 	return ""
 }
 
+// tcLabel is a checkpoint name in plain words: the old short names become
+// the current ones.
+func tcLabel(name string) string {
+	switch name {
+	case tcOldFirstStartName:
+		return tcFirstStartName
+	case tcOldFixupName:
+		return tcFixupName
+	}
+	return name
+}
+
 // tcNote is the note a cutover adds about its checkpoint.
 func tcNote(r tcRecord, problem string) string {
 	if problem != "" {
 		return "No checkpoint was taken before the new VM's first start (" + problem + "), so there is no checkpoint to go back to."
 	}
-	return "Checkpoint \"" + r.Name + "\" was taken before the new VM's first start; Go back to it from this VM's row until " + r.RemoveAfter.Local().Format("2006-01-02 15:04") + ", when it is removed by itself."
+	return "Checkpoint \"" + tcLabel(r.Name) + "\" was taken before the new VM's first start; Go back to it from this VM's row until " + r.RemoveAfter.Local().Format("2006-01-02 15:04") + ", when it is removed by itself."
 }
