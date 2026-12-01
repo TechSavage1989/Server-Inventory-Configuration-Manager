@@ -257,6 +257,15 @@ func mbHACreationText(result string) string {
 // left running.
 type mbHADue struct{ Plan, VMID, Name string }
 
+// mbHARecheckOffline is how long a role read as not online waits before it
+// is read again.
+const mbHARecheckOffline = 2 * time.Minute
+
+// mbHANotOnline says whether a role was found but its state was not Online.
+func mbHANotOnline(ha *mbHA) bool {
+	return ha != nil && ha.State == mbHAAdded && ha.Status != "" && !strings.EqualFold(ha.Status, "Online")
+}
+
 func (r *mbRunner) HADue() []mbHADue {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -267,7 +276,10 @@ func (r *mbRunner) HADue() []mbHADue {
 			if !mbHAWanted(plan, vm) || vm.RolledBack != nil {
 				continue
 			}
-			if vm.HA == nil || vm.HA.State == mbHARunning && now.Sub(vm.HA.At) > mbHAStaleAfter {
+			// A role read while it was not online (the VM still off, or
+			// started outside the cluster) is read again, so the row never
+			// keeps showing an old Offline.
+			if vm.HA == nil || vm.HA.State == mbHARunning && now.Sub(vm.HA.At) > mbHAStaleAfter || mbHANotOnline(vm.HA) && now.Sub(vm.HA.At) > mbHARecheckOffline {
 				out = append(out, mbHADue{Plan: plan.ID, VMID: vm.ID, Name: vm.Name})
 			}
 		}

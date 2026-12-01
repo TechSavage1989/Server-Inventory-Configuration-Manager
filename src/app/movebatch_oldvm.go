@@ -157,15 +157,15 @@ func mbOldVMDue(plan *mbPlan, vm *mbVM, now time.Time) bool {
 	return now.Sub(vm.OldVM.Checked) >= every
 }
 
-// OldVMsDue lists the cut-over VMs of the plans read from server whose old
-// VM is due to be read (all of them with force).
+// OldVMsDue lists the cut-over VMs of the plans read from server ("" for
+// every server) whose old VM is due to be read (all of them with force).
 func (r *mbRunner) OldVMsDue(server string, force bool) []mbOldVMCheck {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
 	out := []mbOldVMCheck{}
 	for _, plan := range r.plans {
-		if !strings.EqualFold(plan.Server, server) {
+		if server != "" && !strings.EqualFold(plan.Server, server) {
 			continue
 		}
 		for _, vm := range plan.VMs {
