@@ -5444,6 +5444,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const plan=f.page.locator('[data-sq-plan="q1"]');
   assert.equal(await plan.locator('.vm-track').count(),2);
   assert.match(await plan.textContent(),/In sync/);
+  // A database is one line; clicking it shows its step, error and facts in the pane.
+  const dbRow=plan.locator('tr[data-dp-id="q1|Payroll"]');
+  assert((await dbRow.boundingBox()).height<=48,'a database is one line');
+  await dbRow.locator('td').nth(1).click();
+  await f.page.waitForFunction(()=>/Payroll/.test(document.querySelector('#sqPane .dp-title').textContent));
+  assert.match(await f.page.locator('#sqPane').textContent(),/How it moves/);
   assert(await plan.locator('[data-sq-act="cutover"]').isDisabled(),'Cut over waits for ticked databases');
   await plan.locator('[data-sq-row="q1"][data-sq-dbname="Payroll"]').check();
   await plan.locator('#sqCut_q1').fill('1');
@@ -5592,10 +5598,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#bkServer').inputValue(),'https://eu2-cloud.example.com');
   assert.equal(await f.page.locator('#bkSecret').inputValue(),'','the secret is never sent to the page');
   const item=f.page.locator('[data-bk-item="rb-1"]');
+  // One line per VM: state, a few words and the fix; the rest is in the details pane.
   assert(/Fail/.test(await item.locator('.mp-chip').first().textContent()));
-  assert(/In an enabled plan/.test(await item.textContent())&&/In no enabled plan/.test(await item.textContent()),'expected and actual are shown');
-  assert(/Gold servers/.test(await item.locator('table').textContent()));
-  assert(/Checks 2026-11-29/.test(await item.locator('.bk-first').textContent()),'the first-backup check is scheduled');
+  assert(/Not in a plan/.test(await item.textContent()),'the row says what is wrong in a few words');
+  assert(!/In no enabled plan/.test(await item.textContent()),'the full text stays out of the row');
+  assert((await item.boundingBox()).height<=44,'a VM is one line');
+  const pane=f.page.locator('#bkPane');
+  assert(/In an enabled plan/.test(await pane.textContent())&&/In no enabled plan/.test(await pane.textContent()),'expected and actual are shown in the details');
+  assert(/Gold servers/.test(await pane.locator('.bk-cover table').textContent()));
+  assert(/Checks 2026-11-29/.test(await pane.locator('.bk-first').textContent()),'the first-backup check is scheduled');
   assert.equal(await f.page.locator('#backupsBadge').textContent(),'1 unprotected');
   // The fix asks first, then sends the plan, the resource and the confirmation.
   await item.locator('[data-bk-fix]').click();
@@ -5604,8 +5615,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('APP01');await f.page.locator('#migrateConfirmButton').click();
   await f.page.waitForFunction(()=>!document.querySelector('[data-bk-fix]'));
   const fixes=f.backups.calls.filter(c=>c.path==='/api/backups/fix');assert.deepEqual(fixes[0].body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv'},'the fix is previewed first and changes nothing');assert.deepEqual(fixes[1].body,{key:'rb-1',planId:'p-gold',resourceId:'r-hv',hash:'h-rb-1',confirm:'APP01'},'the approved fix is re-posted with the preview hash');
-  await f.page.waitForFunction(()=>/Added APP01/.test(document.querySelector('#bkCoverage').textContent));
-  const id=f.page.locator('[data-bk-id="rb-1"]');
+  await f.page.waitForFunction(()=>/Added APP01/.test(document.querySelector('#bkNotes').textContent));
+  assert(/4 records/.test(await f.page.locator('[data-bk-id="rb-1"]').textContent()),'the row counts the records');
+  const id=f.page.locator('#bkPane');
   assert(/00:50:56:AA:BB:11/.test(await id.textContent())&&/255\.255\.255\.0/.test(await id.textContent()),'MACs and full masks are shown');
   assert(/Old \(before the cutover\)/.test(await id.textContent())&&/New \(after the cutover\)/.test(await id.textContent()));
   assert(/lists the VM twice/.test(await id.textContent()));
