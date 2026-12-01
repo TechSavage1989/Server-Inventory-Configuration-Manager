@@ -111,6 +111,15 @@ type asRow struct {
 	// Leftover is a VM an earlier cutover left under a plan VM's new name
 	// (movebatch_leftover.go); the row offers Clean up and cut over again.
 	Leftover *mbLeftover `json:"leftover,omitempty"`
+	// Live is a plan VM's running round with its phase (shutdown,
+	// snapshot, copy, verify, create), and Seeded whether a whole copy
+	// exists, so the row says the same step as the plan's own row.
+	Live   *mbLiveView `json:"live,omitempty"`
+	Seeded bool        `json:"seeded,omitempty"`
+	// RolledBack is a plan VM's rollback while it is held (rule 128): what
+	// was rolled back and the step running now (deleting the new VM,
+	// checking the copies) with its progress.
+	RolledBack *mbRollback `json:"rolledBack,omitempty"`
 	// Percent is the running copy's progress, -1 when nothing runs.
 	Percent int `json:"percent"`
 	// BytesRead lets the page measure speed when BytesPerSecond is 0.
@@ -377,6 +386,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	if vm.Seeded && !vm.LastSync.IsZero() {
 		row.LagSeconds = int64(now.Sub(vm.LastSync).Seconds())
 	}
+	row.Live, row.Seeded = vm.Live, vm.Seeded
 	if vm.Live != nil {
 		row.Percent, row.BytesRead, row.BytesPerSecond, row.SecondsLeft = vm.Live.Percent, vm.Live.BytesRead, vm.Live.BytesPerSecond, vm.Live.SecondsLeft
 		if vm.Live.Phase == "verify" {
@@ -390,7 +400,14 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	behind := plan.Settings.SyncMinutes > 0 && row.LagSeconds > int64(plan.Settings.SyncMinutes)*60*2+600
 	switch {
 	case mbRolledBackHeld(&vm.mbVM):
-		row.State, row.Reason, row.UsableAt, row.EarlierPoints = asRolledBack, mbRollbackText(vm.RolledBack)+" Use Migrate again in the plan's row.", time.Time{}, 0
+		row.State, row.Reason, row.UsableAt, row.EarlierPoints = asRolledBack, mbRollbackText(vm.RolledBack), time.Time{}, 0
+		rb := *vm.RolledBack
+		row.RolledBack = &rb
+		if rb.Step != "" {
+			// Deleting the new VM or checking the copies: the progress
+			// column shows the step (a moving bar until it reports how far).
+			row.Percent = rb.Percent
+		}
 	case vm.State == mbDone:
 		row.State, row.Reason = asCutOver, "Cut over: the Hyper-V VM was created from the final copy."
 	case vm.State == mbCutting:
