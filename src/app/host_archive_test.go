@@ -229,9 +229,9 @@ func TestHostArchiveDraftsBuildHyperVHostsFromRecordedHyperVHosts(t *testing.T) 
 			HyperV: &vmHostHyperV{VMPath: `C:\ClusterStorage\Volume1\Hyper-V`, VHDPath: `C:\ClusterStorage\Volume1\Hyper-V\Disks`, EnhancedSession: "Off", NUMASpanning: "On"}}}
 	}
 	inv := &vmInventory{Schema: 1, Server: "192.0.2.45", ServerType: hypervServerType, CollectedAt: t0, Datacenters: []string{"192.0.2.45"},
-		Clusters: []vmCluster{{Name: "HVCL01", Datacenter: "192.0.2.45", Hosts: 2}},
-		Hosts:    []vmHost{node("HV-NODE01", "192.0.2.31/24"), node("HV-NODE02", "192.0.2.32/24")},
-		Networks: []vmNetwork{{Name: "ConvergedSwitch", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VMCount: 2}, {Name: "ConvergedSwitch (VLAN 20)", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VLAN: "20", VMCount: 3}, {Name: "Isolated", Datacenter: "192.0.2.45", Switch: "Isolated"}},
+		Clusters:   []vmCluster{{Name: "HVCL01", Datacenter: "192.0.2.45", Hosts: 2}},
+		Hosts:      []vmHost{node("HV-NODE01", "192.0.2.31/24"), node("HV-NODE02", "192.0.2.32/24")},
+		Networks:   []vmNetwork{{Name: "ConvergedSwitch", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VMCount: 2}, {Name: "ConvergedSwitch (VLAN 20)", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VLAN: "20", VMCount: 3}, {Name: "Isolated", Datacenter: "192.0.2.45", Switch: "Isolated"}},
 		Datastores: []vmDatastore{{Name: "Volume1", Datacenter: "192.0.2.45", Type: "CSV", CapacityBytes: 4 << 40, FreeBytes: 1 << 40, VMCount: 5, Hosts: []string{"HV-NODE01", "HV-NODE02"}}, {Name: "C: on HV-NODE01", Datacenter: "192.0.2.45", Type: "NTFS", CapacityBytes: 500 << 30, Hosts: []string{"HV-NODE01"}}}}
 	store.Ingest(inv)
 	list := store.List()
