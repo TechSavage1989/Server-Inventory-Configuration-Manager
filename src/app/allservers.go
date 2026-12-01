@@ -111,6 +111,12 @@ type asRow struct {
 	// Leftover is a VM an earlier cutover left under a plan VM's new name
 	// (movebatch_leftover.go); the row offers Clean up and cut over again.
 	Leftover *mbLeftover `json:"leftover,omitempty"`
+	// Placement is a plan VM's last reading of where it can start, sent
+	// when a cutover stopped because no Hyper-V host had room
+	// (movebatch_place.go); the row offers Start on <node> instead.
+	Placement *mbPlacement `json:"placement,omitempty"`
+	// Plan name, for the Start on confirmation.
+	PlanName string `json:"planName,omitempty"`
 	// Live is a plan VM's running round with its phase (shutdown,
 	// snapshot, copy, verify, create), and Seeded whether a whole copy
 	// exists, so the row says the same step as the plan's own row.
@@ -421,6 +427,8 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		}
 	case vm.Leftover != nil:
 		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
+	case vm.State == mbFailed && vm.Placement != nil && vm.Placement.Chosen == "" && vm.Placement.Why != "":
+		row.State, row.Reason, row.Placement, row.PlanName = asFailed, vm.Placement.Why, vm.Placement, plan.Name
 	case plan.Paused:
 		row.State, row.Reason = asPaused, "Paused with the whole plan "+plan.Name+" (every VM in it). Resume carries on with this VM only."
 	case vm.Paused:

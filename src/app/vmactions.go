@@ -161,6 +161,14 @@ func vmPlanActionName(action, at string) string {
 		return "Mark as tested"
 	case "method":
 		return "Change copy method"
+	case "setNode":
+		return "Choose where it starts"
+	case "startOn":
+		return "Start on another node and cut over"
+	case "setSize":
+		return "Change size on Hyper-V"
+	case "startSmaller":
+		return "Start with less memory and cut over"
 	case "oldvm":
 		return "Disconnect and rename the old VM"
 	case "startTestVM":

@@ -472,6 +472,7 @@ async function fixture(browser,old=false){
   if(url.pathname==='/api/plans'){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};planCalls.push({method:req.method,body:data,token:req.headers['x-app-token']});
    if(req.method==='GET'){send(200,Object.assign({ok:true,sweeping:false,blocked:'',hyperVHere:true,testing:false,waves:{},switches:[{name:'Isolated',type:'Private'}]},plans));return;}
+   if(data.action==='placement'&&plans.placement){send(200,{ok:true,placement:plans.placement});return;}
    if(data.action==='sync'){send(200,{ok:true,sync:plans.syncAnswer||{queued:(data.vmIds&&data.vmIds.length)||1}});return;}
    if(data.action==='create'){plans.plans.push({id:'p1',name:data.name,server:'vc01.example.com',paused:false,settings:data.settings,throttle:'no limit',summary:{total:data.vmIds.length,waiting:data.vmIds.length,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:data.vmIds.map(id=>({id,name:id.replace('vm-','').toUpperCase(),wave:0,state:'waiting',seeded:false,failures:0}))});send(200,{ok:true,id:'p1'});return;}
    if(plans.answers&&plans.answers[data.action]){send(200,plans.answers[data.action]);return;}
@@ -696,7 +697,7 @@ function crampedControls(page){return page.evaluate(()=>{
  const boxed=e=>{const cs=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none')&&cs.borderTopColor!==cs.backgroundColor;};
  for(const it of items){if(it.e.matches(ctl)&&it.e.closest('label')||it.e.closest('table')){continue;}
   let box=it.e.parentElement;while(box&&box!==root&&!boxed(box)){box=box.parentElement;}if(!box||box===root||box.matches('td,th,table,fieldset.seg')||box.closest(skip)){continue;}
-  // A control inside a scroll box within the bordered box (a details pane's body, rule 136) sits wherever it is scrolled to.
+  // A control inside a scroll box within the bordered box (a details pane's body, rule 137) sits wherever it is scrolled to.
   let scrolled=false;for(let p=it.e.parentElement;p&&p!==box;p=p.parentElement){if(p.scrollHeight>p.clientHeight+2&&/auto|scroll/.test(getComputedStyle(p).overflowY)){scrolled=true;break;}}if(scrolled){continue;}
   const cs=getComputedStyle(box),q=box.getBoundingClientRect(),r=it.r.full;
   const inner={left:q.left+parseFloat(cs.borderLeftWidth),right:q.right-parseFloat(cs.borderRightWidth),top:q.top+parseFloat(cs.borderTopWidth),bottom:q.bottom-parseFloat(cs.borderBottomWidth)};
@@ -4265,6 +4266,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-method="movevms"]').click();assert.equal((await f.page.locator('#nwNext').textContent()),'Continue in Move VMs','another way hands off, and says so');assert(!(await f.page.locator('#nwStep').textContent()).includes('Options for a migration plan'),'only the chosen way\'s options are shown');
   await f.page.locator('[data-nw-method="plans"]').click();await f.page.screenshot({path:out+'/new-migration-how-1440x1000.png'});
   {assert(await f.page.locator('#nwEject').isChecked(),'ejecting CD/DVD images is offered, ticked, for a VM whose drive names an ISO');const t=await f.page.locator('label:has(#nwEject)').textContent();assert(t.includes('APP01: en_windows_server_2022.iso')&&t.includes('no longer exists'),t);}await f.page.locator('#nwAdvanced summary').click();await f.page.locator('#nwSync').selectOption('30');
+  {await f.page.locator('#nwSizes summary').click();await f.page.locator('[data-nw-size="vm-sql01"]').click();await f.page.locator('#szDialog').waitFor({state:'visible'});
+   assert((await f.page.locator('#szSource').innerText()).includes('On VMware'),'the size dialog says what the VM has on VMware');
+   await f.page.locator('#szMemory').fill('8');await f.page.locator('#szCpus').fill('2');await f.page.locator('#szSave').click();await f.page.locator('#szDialog').waitFor({state:'hidden'});
+   assert((await f.page.locator('[data-nw-size-row="vm-sql01"]').innerText()).includes('8.0 GB of memory, 2 processors'),'the chosen size shows in the list');
+   assert((await f.page.locator('#nwSizes summary').innerText()).includes('1 changed'));}
   await f.page.locator('#nwNext').click();
   const at=new Date(Date.now()+48*3600000),pad=n=>String(n).padStart(2,'0'),local=at.getFullYear()+'-'+pad(at.getMonth()+1)+'-'+pad(at.getDate())+'T22:00';
   const waves=await f.page.locator('[data-nw-cutmode]').evaluateAll(n=>n.map(x=>x.getAttribute('data-nw-cutmode')));assert(waves.length>=1);
@@ -4293,6 +4299,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const saved=f.vmwareCalls.filter(c=>c.action==='plan'&&c.method==='POST').pop();const net=saved.body.plan.networks.find(n=>n.source==='VM-Servers');assert.equal(net.targetName,'Isolated');assert.equal(net.targetVlan,'20');
   assert(saved.body.plan.vms.find(v=>v.id==='vm-sql01').manual,'a wave changed here is kept by later suggestions');
   const created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-sql01']);assert.equal(created.body.settings.copyRoot,'D:\\Hyper-V\\Disks');assert.equal(created.body.settings.syncMinutes,30);assert.equal(created.body.settings.disconnectSource,true);assert.equal(created.body.settings.ejectMedia,true,'the Eject tick reaches the plan');
+  assert.deepEqual(created.body.sizes,{'vm-sql01':{memoryMB:8192,cpus:2,dynamic:false}},'the Hyper-V size reaches the plan');
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut,'the timed cutover is scheduled at Start');assert.equal(cut.body.confirm,name);assert.equal(cut.body.vmIds.length,1);assert.equal(new Date(cut.body.at).getHours(),22);
   await f.page.waitForSelector('[data-nw-filter="total"]');assert((await f.page.locator('#nwStatusHead').textContent()).includes(name));
   assert(await f.page.locator('#nwCutNow').isDisabled());
@@ -4986,6 +4993,53 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('[data-lo-clean]').count(),0,'a VM this application did not make is never offered for removal');
   await f.page.locator('[data-lo-check]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkLeftover');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkLeftover'),'Check again reads the host again');
+ }finally{await f.close();}});
+ await check('Migration plans: a cutover with no room on its node says what the VM needs and each host has free, and starts it on a node with room with one confirmation',async()=>{const f=await fixture(browser);try{
+  const nodes=[{name:'HV-NODE01',state:'Up',availableMB:40960,totalMB:262144,cpus:32,runningVMs:6,runningVCPUs:20,fits:true},{name:'HV-NODE02',state:'Up',availableMB:5325,totalMB:131072,cpus:32,runningVMs:9,runningVCPUs:30,fits:false,why:'HV-NODE02 has 5.2 GB of memory free and DC01 needs 16.0 GB.'}];
+  const placement={checked:new Date().toISOString(),needMB:16384,needCPUs:4,planned:'HV-NODE02',chosen:'',canMove:true,storage:'CSV-Volume1',storageFree:2e12,nodes,others:['HV-NODE01'],why:'You chose HV-NODE02 for DC01, which does not have room: HV-NODE02 has 5.2 GB of memory free and DC01 needs 16.0 GB. The cutover did not start and nothing was changed. HV-NODE01 has room.',detail:'DC01 needs 16.0 GB of memory and 4 processors.\nHV-NODE01: 40.0 GB of 256.0 GB memory free'};
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,remoteHost:'hvcl01.example.com',node:'HV-NODE02'},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:1},vms:[
+   {id:'vm-a',name:'DC01',wave:1,state:'failed',seeded:true,failures:1,node:'HV-NODE02',error:'no Hyper-V host has room to start the new VM: '+placement.why,placement:Object.assign({pinned:true},placement)},
+   {id:'vm-b',name:'APP01',wave:1,state:'ready',seeded:true,failures:0}]}];
+  f.plans.placement=Object.assign({},placement,{chosen:'HV-NODE01',pinned:false,why:'APP01 starts on HV-NODE01, which has room.'});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('does not have room for DC01'),null,{timeout:15000});
+  const box=f.page.locator('#mpPane [data-place-box]');assert.equal(await box.count(),1,'the room problem shows once');
+  assert(!(await f.page.locator('#mpPane').innerText()).includes('no Hyper-V host has room to start'),'the raw error is not repeated beside the explanation');
+  assert(!(await box.innerText()).includes('256.0 GB'),'each host\'s figures stay folded under Details');
+  await f.page.locator('#mpPane [data-place-start="HV-NODE01"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  assert((await dialog.innerText()).includes('HV-NODE01'),'the confirmation names the node');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='startOn');i++){await f.page.waitForTimeout(100);}
+  const so=f.planCalls.find(c=>c.body.action==='startOn');assert(so&&so.body.node==='HV-NODE01'&&so.body.vmIds[0]==='vm-a'&&so.body.confirm==='Wave 1',JSON.stringify(so&&so.body));
+  await mpPick(f,'APP01');assert.equal(await f.page.locator('[data-mp-place-line="vm-b"]').count(),1,'a VM not cut over says where it starts');
+  await f.page.locator('[data-mp-place="vm-b"]').click();await f.page.locator('#plDialog').waitFor({state:'visible'});
+  await f.page.waitForFunction(()=>document.querySelector('#plList').textContent.includes('HV-NODE02'),null,{timeout:15000});
+  assert((await f.page.locator('#plIntro').innerText()).includes('16.0 GB'),'the dialog says what the VM needs');
+  assert((await f.page.locator('#plList').innerText()).includes('No room'),'a node without room says so');
+  await f.page.locator('[data-pl-node="HV-NODE01"]').check();await f.page.locator('#plSave').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='setNode');i++){await f.page.waitForTimeout(100);}
+  const sn=f.planCalls.find(c=>c.body.action==='setNode');assert(sn&&sn.body.node==='HV-NODE01'&&sn.body.vmIds[0]==='vm-b',JSON.stringify(sn&&sn.body));
+ }finally{await f.close();}});
+ await check('Migration plans: a VM can be given less memory or fewer processors on Hyper-V, with plain warnings, and starts with the memory that fits when no node has room',async()=>{const f=await fixture(browser);try{
+  const nodes=[{name:'HV-NODE01',state:'Up',availableMB:8800,totalMB:131072,cpus:32,runningVMs:6,runningVCPUs:20,fits:false,why:'has 8.6 GB of memory free'},{name:'HV-NODE02',state:'Up',availableMB:5325,totalMB:131072,cpus:32,runningVMs:9,runningVCPUs:30,fits:false,why:'has 5.2 GB of memory free'}];
+  const placement={checked:new Date().toISOString(),needMB:16384,needCPUs:4,planned:'HV-NODE02',chosen:'',canMove:true,storage:'CSV-Volume1',storageFree:2e12,nodes,others:[],fitMB:8192,fitNode:'HV-NODE01',fitWarn:'',why:'No node has room to start DC01 now (it needs 16.0 GB of memory), so the cutover did not start and nothing was changed. It would start on HV-NODE01 with 8.0 GB of memory.'};
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,remoteHost:'hvcl01.example.com',node:'HV-NODE02'},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:1},vms:[
+   {id:'vm-a',name:'DC01',wave:1,state:'failed',seeded:true,failures:1,error:'no Hyper-V host has room to start the new VM: '+placement.why,placement},
+   {id:'vm-b',name:'APP01',wave:1,state:'ready',seeded:true,failures:0}]}];
+  f.plans.answers={sizeInfo:{ok:true,source:{memoryMB:16384,cpus:4},minMB:2048,minWhat:'Windows Server with the desktop',warnings:['It had 16.0 GB on VMware; programs that used that memory will page to disk.'],text:'8.0 GB of memory and 2 processors'}};
+  await goTool(f,'plans');await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('No Hyper-V host has room for DC01'),null,{timeout:15000});
+  const smaller=f.page.locator('#mpPane [data-place-smaller]');assert.equal(await smaller.textContent(),'Start with less memory (8.0 GB fits)');assert((await smaller.getAttribute('class')).includes('primary-button'),'with no node to move to, starting smaller is the main fix');
+  await smaller.click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});assert((await dialog.innerText()).includes('The VMware VM keeps its own size'));
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='startSmaller');i++){await f.page.waitForTimeout(100);}
+  const ss=f.planCalls.find(c=>c.body.action==='startSmaller');assert(ss&&ss.body.size.memoryMB===8192&&ss.body.node==='HV-NODE01'&&ss.body.confirm==='Wave 1',JSON.stringify(ss&&ss.body));
+  await mpPick(f,'APP01');await f.page.locator('[data-mp-size="vm-b"]').click();await f.page.locator('#szDialog').waitFor({state:'visible'});
+  await f.page.waitForFunction(()=>document.querySelector('#szSource').textContent.includes('On VMware: 16.0 GB'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#szMemory').inputValue(),'16','the form starts at the VMware size');
+  await f.page.locator('#szMemory').fill('8');await f.page.locator('#szCpus').fill('2');await f.page.locator('#szDynamic').check();
+  await f.page.waitForFunction(()=>document.querySelector('#szWarn').textContent.includes('will page to disk'),null,{timeout:15000});
+  await f.page.locator('#szMemory').fill('eight');assert(await f.page.locator('#szSave').isDisabled(),'a size that is not a number cannot be saved');assert((await f.page.locator('#szWhy').innerText()).includes('Type the memory in GB'));
+  await f.page.locator('#szMemory').fill('8');await f.page.locator('#szSave').click();await f.page.locator('#szDialog').waitFor({state:'hidden'});
+  const set=f.planCalls.find(c=>c.body.action==='setSize');assert.deepEqual(set&&set.body.size,{memoryMB:8192,cpus:2,dynamic:true},JSON.stringify(set&&set.body));
  }finally{await f.close();}});
  await check('Migration plans: a VM the cutover made but could not start says why and is used with one confirmation once it runs',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[
