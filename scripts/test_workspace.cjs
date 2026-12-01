@@ -2148,7 +2148,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('VMware prepare source: needs a live session, preselects the needed steps, and posts them only after the VM name is typed',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
-  await openVm(f,'vm-legacy03');await f.page.locator('#vmMoveLinkButton').waitFor();assert.equal(await f.page.locator('#vmPrepareButton').count(),0,'Discovery only reads: no Prepare there');await f.page.locator('#vmMoveLinkButton').click();assert.equal(await f.page.locator('#tabButtonMigration').getAttribute('aria-selected'),'true');assert.equal(await f.page.locator('[data-tool="movevms"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#vmDetail').isVisible(),'the VM stays open in Move VMs');assert(await f.page.locator('#vmServer').isHidden(),'Move VMs does not ask for the connection again');await openVm(f,'vm-legacy03');assert((await f.page.locator('#vmDetail').textContent()).includes('read the inventory from vCenter or ESXi in this session'));assert.equal(await f.page.locator('#vmPrepareButton').count(),0);
+  await openVm(f,'vm-legacy03');await f.page.locator('#vmMoveLinkButton').waitFor();assert.equal(await f.page.locator('#vmPrepareButton').count(),0,'Discovery only reads: no Prepare there');await f.page.locator('#vmMoveLinkButton').click();assert.equal(await f.page.locator('#tabButtonMigration').getAttribute('aria-selected'),'true');assert.equal(await f.page.locator('[data-tool="movevms"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#vmDetail').isVisible(),'the VM stays open in Move VMs');assert(await f.page.locator('#vmServer').isHidden(),'Move VMs does not ask for the connection again');await openVm(f,'vm-legacy03');assert((await f.page.locator('#vmDetail').textContent()).includes('sign in to vCenter or ESXi in Discovery'));assert.equal(await f.page.locator('#vmPrepareButton').count(),0);
   Object.assign(f.vm.inventory.vms[2],{vtpm:true,encrypted:true});f.state.vmware.canPrepare=true;f.state.vmware.inventorySerial=2;
   await f.page.waitForFunction(()=>!!document.querySelector('#vmPrepareButton'));
   assert(!await f.page.locator('input[data-vm-prepare="snapshots"]').isChecked());for(const key of ['shutdown','removeTpm','decrypt']){assert(await f.page.locator('input[data-vm-prepare="'+key+'"]').isChecked(),key);}
@@ -3415,7 +3415,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
   const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
   assert(!vis.includes('Check again'),'no unlabelled Check again: '+vis.join(', '));
-  assert.equal(vis.filter(t=>/Check/.test(t)).length,0,'rechecks wait under Details: '+vis.join(', '));
+  assert.equal(vis.filter(t=>/Check/.test(t)&&t!=='Check now').length,0,'rechecks wait under Details: '+vis.join(', '));
+  // A step that waits keeps its one Check now on its row (rule 136).
+  assert.equal(vis.filter(t=>t==='Check now').length,1,'the waiting fix-up has Check now: '+vis.join(', '));
   const text=await row.evaluate(r=>r.innerText);
   assert(!text.includes('No guest administrator account was entered'),'the stale note is gone once a fix-up runs');
   assert(!text.includes('CLUSTER-ROLE-ADDED')&&!text.includes('Created on HV02.'),text);
