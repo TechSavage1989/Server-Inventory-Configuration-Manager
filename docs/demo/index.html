@@ -15167,7 +15167,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // host, which the headline names.
   function acStaleNote(n,hasFix,oldVM){return fixStartedNote.test(n)||(hasFix&&/^No guest administrator account was entered/.test(n))||(oldVM&&mpOldVMNote(n))||/^CLUSTER-ROLE-/.test(n)||/^Created on .+\.$/.test(n);}
   function acAct(label,attr,id,fn,title){return {label:label,attr:attr,id:id,fn:fn,title:title||''};}
-  function acPlanPost(c,body,done){request('POST','/api/plans',Object.assign({id:c.planId,vmIds:[c.vmId]},body),function(err){if(err){notice(err,true);}if(done){done();}if(c.refresh){c.refresh();}});}
+  // acPending holds the after-cutover buttons whose request is still out, so
+  // a redraw keeps them showing that they are working (every action shows
+  // at once that it started, owner 2026-12-01).
+  var acPending={},acClicking='';
+  function acPlanPost(c,body,done){var k=acClicking;request('POST','/api/plans',Object.assign({id:c.planId,vmIds:[c.vmId]},body),function(err,data){if(k){delete acPending[k];}if(err){notice(data&&data.say?data:err,true);}else if(data&&data.message){notice(data.message);}if(done){done();}if(c.refresh){c.refresh();}});}
   function acFixItem(c){
     var v=vmwareState()||{},f=c.fx,held=!!(v.guestAuto&&v.guestAuto.hasPassword),it={key:'fixup',label:'Fixed up'};
     var runNow=function(label){return acAct(label,'data-vm-fixup-run',c.name,function(){vmPost('/api/vmware/guest-auto/run',{vm:c.name,hyperVId:c.hyperVId,host:c.host||''},null);},'Reaches '+c.name+' through PowerShell Direct with the guest account held here and puts its recorded IP settings, disks, VMware Tools removal and activation in place');};
@@ -15186,7 +15190,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function acOldItem(c){
     var it={key:'oldvm',label:'Old VM retired'},o=c.pv&&c.pv.oldVM;
-    if(o){var warn=vmArr(o.lines).filter(function(l){return l.warn;}),check=acAct('Check the old VM again','data-ac-oldcheck',c.name,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter again; changes nothing');
+    if(o){var warn=vmArr(o.lines).filter(function(l){return l.warn;}),check=acAct('Check the old VM again','data-ac-oldcheck',c.name,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter again; changes nothing');check.busy='Reading vCenter…';
       if(o.powerState==='poweredOn'){it.state='fail';it.text='The old VM is powered on again. Turn it off in vCenter so the two never run together.';it.action=check;return it;}
       if(o.fix){it.state='warn';it.text=warn.length?warn[0].text:'Not finished yet.';it.action=acAct(o.fix,'data-ac-oldvm',c.name,function(){cfmAsk({title:o.fix+'?',text:['Changes the powered-off old VMware VM of '+c.name+' as this plan chose: its network adapters are set to not connect and it is renamed MIGRATED - DO NOT POWER ON. Records are saved first, so Roll back puts them back.'],button:o.fix},function(){acPlanPost(c,{action:'oldvm'});});},'Does what this plan chose for the old VM: its network adapters set to not connect and the MIGRATED - DO NOT POWER ON name, with records saved first so Roll back puts them back');return it;}
       if(warn.length){it.state='warn';it.text=warn[0].text;it.action=check;return it;}
@@ -15194,7 +15198,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var s=c.fx&&vmArr(c.fx.steps).filter(function(x){return x.step==='Old VM';})[0];
     if(s){if(s.status==='warning'&&(c.fx.state==='done'||c.fx.state==='warning')){it.state='warn';it.text=acFirst(s.message);it.action=acAct('Rename the old VM','data-vm-fixup-rename',c.name,function(){vmPost('/api/vmware/guest-auto/rename-source',{vm:c.name},null);},'Renames the old VM MIGRATED - DO NOT POWER ON and adds a note. It must be powered off. Roll back renames it back.');return it;}
       it.state=s.status==='failed'?'fail':(s.status==='warning'?'warn':'ok');it.text=acFirst(s.message);return it;}
-    if(c.planId&&c.vmware){it.state='todo';it.text='Not checked in vCenter yet.';it.action=acAct('Check the old VM','data-ac-oldcheck',c.name,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter; changes nothing');return it;}
+    if(c.planId&&c.vmware){it.state='todo';it.text='Not checked in vCenter yet.';it.action=acAct('Check the old VM','data-ac-oldcheck',c.name,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter; changes nothing');it.action.busy='Reading vCenter…';return it;}
     return null;
   }
   function acHAItem(c){
@@ -15203,7 +15207,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(c.clusterResult!==undefined){var added=String(c.clusterResult).indexOf('CLUSTER-ROLE-ADDED')===0;it.state=added?'ok':'fail';it.text=added?'Made a role in the failover cluster.':acFirst(String(c.clusterResult).replace(/^CLUSTER-ROLE-FAILED\s*/,''))+' Add it in Failover Cluster Manager.';return it;}
     var h=c.pv&&c.pv.ha,state=h?h.state:'',where=h&&h.cluster?' in the cluster '+h.cluster:'';
     var make=acAct('Make highly available','data-ac-ha',c.name,function(){cfmAsk({title:'Make '+c.name+' highly available?',text:['Adds '+c.name+' as a virtual machine role in its failover cluster, so it can fail over and live migrate to the other nodes. The VM keeps running and nothing else on the cluster changes.'],button:'Make highly available'},function(){acPlanPost(c,{action:'ha'});});},'Adds '+c.name+' as a virtual machine role in its failover cluster and reads the cluster again to confirm it. Nothing else changes.');
-    if(state==='added'){it.state='ok';it.text='Runs on '+(h.owner||'its node')+where+(h.status?' ('+h.status+')':'')+'.';return it;}
+    if(state==='added'&&h.status&&!/^online$/i.test(h.status)){it.state='warn';it.text='In the cluster'+where+' on '+(h.owner||'its node')+', but the cluster showed the role '+h.status+(mpTime(h.at)?' at '+mpTime(h.at):'')+'. It is read again every few minutes.';it.action=acAct('Read the cluster again','data-ac-hacheck',c.name,function(){acPlanPost(c,{action:'checkHA'});},'Reads '+c.name+"'s role in the failover cluster again; changes nothing");it.action.busy='Reading the cluster…';return it;}
+    if(state==='added'){it.state='ok';it.text='Runs on '+(h.owner||'its node')+where+'.';return it;}
     if(state==='running'){it.state='run';it.text='Checking the failover cluster…';return it;}
     it.state=state==='failed'?'fail':'warn';it.text=state==='failed'?'Not made highly available'+where+'.':(state==='missing'?acFirst(h.message)||'Not a role in the failover cluster'+where+'.':'No cluster role is recorded yet.');it.action=make;return it;
   }
@@ -15223,7 +15228,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(post&&post.state==='failed'){it.action=acAct('Run the script again','data-cx-post',c.name,function(){cxRunPost(c.name,c.refresh);});}
     return it;
   }
-  function acButton(a,primary){var b=el('button',primary?'primary-button':'secondary-button',a.label);b.type='button';if(a.attr){b.setAttribute(a.attr,a.id);}if(a.title){b.title=a.title;}b.addEventListener('click',function(e){e.stopPropagation();a.fn(b);});return b;}
+  function acButton(a,primary){var key=(a.attr||'')+'|'+(a.id||''),busy=a.busy&&acPending[key]&&Date.now()-acPending[key]<180000;var b=el('button',primary?'primary-button':'secondary-button',busy?a.busy:a.label);b.type='button';if(a.attr){b.setAttribute(a.attr,a.id);}if(a.title){b.title=a.title;}if(busy){b.disabled=true;b.setAttribute('aria-busy','true');}
+    b.addEventListener('click',function(e){e.stopPropagation();if(a.busy){acPending[key]=Date.now();b.disabled=true;b.setAttribute('aria-busy','true');b.textContent=a.busy;}acClicking=a.busy?key:'';try{a.fn(b);}finally{acClicking='';}});return b;}
   // acPanel draws the headline, the checklist and Details for one cut-over
   // VM. c: name, key, hyperVId, host, planId, vmId, pv (the plan VM),
   // cluster, fixOff, cutovers, vmware, disks and clusterResult (Move VMs),
@@ -15262,7 +15268,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!c.fx||(c.fx.state!=='done'&&c.fx.state!=='running'&&c.fx.state!=='waiting'&&c.fx.state!=='warning')){more.appendChild(fxMarkButton(c.name,c.hyperVId,c.host||''));}
     fixSec.appendChild(more);
     var o=c.pv&&c.pv.oldVM;if(o||(c.planId&&c.vmware)){var os=sec('Old VM');if(o){vmArr(o.lines).forEach(function(l){os.appendChild(el('div',l.warn?'mp-why':'mp-notes',l.text));});}
-      var oc=acButton(acAct('Check the old VM again','data-mp-oldcheck',c.vmId,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter again; changes nothing'+(o?' (checked '+(mpTime(o.checked)||'never')+')':'')),false);var or=el('div','mp-row-actions');or.appendChild(oc);os.appendChild(or);}
+      var oca=acAct('Check the old VM again','data-mp-oldcheck',c.vmId,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter again; changes nothing'+(o?' (checked '+(mpTime(o.checked)||'never')+')':''));oca.busy='Reading vCenter…';var oc=acButton(oca,false);var or=el('div','mp-row-actions');or.appendChild(oc);os.appendChild(or);}
     if(c.cluster&&c.planId){var hs=sec('Failover cluster'),hh=c.pv&&c.pv.ha;if(hh&&hh.message){hs.appendChild(el('div','vm-note',hh.message));}if(hh&&hh.detail){detailFold(hs,hh.detail,'acha:'+c.key);}
       var hr=el('div','mp-row-actions');hr.appendChild(acButton(acAct('Check the cluster again','data-mp-hacheck',c.vmId,function(){acPlanPost(c,{action:'checkHA'});},'Reads the failover cluster for '+c.name+'\'s role; changes nothing'+(hh&&hh.at?' (checked '+mpTime(hh.at)+')':'')),false));hs.appendChild(hr);}
     var cs=sec('Copy');if(c.pv&&c.pv.verify){var vb=mpVerifyBox(c.pv);cs.appendChild(vb);}else if(c.moveList){cs.appendChild(c.moveList);}else{cs.appendChild(el('div','vm-note','The cutover copied the last changes with the source shut down and read every disk back against its record before the VM was created.'));}

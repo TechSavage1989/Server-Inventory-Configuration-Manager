@@ -46,45 +46,96 @@ func (a *application) runOldVMChecks() {
 	}
 }
 
-// recheckOldVMs reads the old VMs of the plans of the signed-in vSphere
-// server that are due (all cut-over ones with force) and records what they
-// look like now.
+// recheckOldVMs reads the old VMs that are due (all cut-over ones with
+// force) of every plan whose vSphere server this application holds a
+// sign-in to, in any Discovery tab, and records what they look like now.
+// It used to read only the server of the tab Discovery showed, so with a
+// Hyper-V tab in front nothing was read.
 func (a *application) recheckOldVMs(force bool) {
 	runner, _ := a.mbRunner()
 	if runner == nil {
 		return
 	}
-	a.mu.Lock()
-	server := a.vmware.server
-	a.mu.Unlock()
-	options, ok := a.vSphereOptionsFor(server)
-	if !ok {
-		return
-	}
-	defer func() { options.Password = "" }()
 	if !mbOldVMReading.TryLock() {
 		return
 	}
 	defer mbOldVMReading.Unlock()
-	due := runner.OldVMsDue(server, force)
-	if len(due) == 0 {
-		return
+	byServer := map[string][]mbOldVMCheck{}
+	order := []string{}
+	for _, check := range runner.OldVMsDue("", force) {
+		key := strings.ToLower(check.Server)
+		if _, ok := byServer[key]; !ok {
+			order = append(order, key)
+		}
+		byServer[key] = append(byServer[key], check)
 	}
+	for _, key := range order {
+		due := byServer[key]
+		if _, err := a.readPlanOldVMs(runner, due); err != nil {
+			a.vmwareLog("Plan: the old VMs on %s could not be read again: %v", due[0].Server, err)
+		}
+	}
+}
+
+// readPlanOldVMs reads the old VMs of checks, all on one vSphere server,
+// and records each reading. It answers why nothing was read when there is
+// no sign-in to that server.
+func (a *application) readPlanOldVMs(runner *mbRunner, due []mbOldVMCheck) (map[string]vmOldVMRead, error) {
+	if len(due) == 0 {
+		return nil, nil
+	}
+	server := due[0].Server
+	options, ok := a.vSphereOptionsFor(server)
+	if !ok {
+		return nil, errMBOldVMNoSignIn
+	}
+	defer func() { options.Password = "" }()
 	ids := []string{}
 	for _, check := range due {
 		ids = append(ids, check.VMID)
 	}
 	reads, err := vmReadOldVMs(context.Background(), options, ids, nil)
-	if err != nil {
-		a.vmwareLog("Plan: the old VMs could not be read again: %v", err)
-	}
 	for _, check := range due {
 		if read, found := reads[check.VMID]; found {
-			if err := runner.SetOldVM(check.Plan, check.VMID, read); err != nil {
-				a.vmwareLog("Plan: %s: %v", check.Name, err)
+			if setErr := runner.SetOldVM(check.Plan, check.VMID, read); setErr != nil {
+				a.vmwareLog("Plan: %s: %v", check.Name, setErr)
 			}
 		}
 	}
+	return reads, err
+}
+
+var errMBOldVMNoSignIn = errors.New("no sign-in")
+
+// checkPlanOldVM is Check the old VM on a plan row: it reads that one old
+// VM now and answers in plain words, instead of starting a background read
+// that said nothing when it could not run.
+func (a *application) checkPlanOldVM(planID, vmID string) (string, error) {
+	runner, loadErr := a.mbRunner()
+	if runner == nil {
+		return "", errors.New(loadErr)
+	}
+	target, err := runner.OldVMTarget(planID, vmID)
+	if err != nil {
+		return "", err
+	}
+	mbOldVMReading.Lock()
+	defer mbOldVMReading.Unlock()
+	reads, err := a.readPlanOldVMs(runner, []mbOldVMCheck{target})
+	switch {
+	case err == errMBOldVMNoSignIn:
+		return "", &userMsg{Say: "The old VM was not checked: this computer is not signed in to " + target.Server + ".", Do: "Sign in to " + target.Server + " (Discovery, or Sign in and sync on the plan), then check again."}
+	case err != nil:
+		return "", &userMsg{Say: "The old VM could not be read from " + target.Server + ".", Do: "Check that " + target.Server + " answers, then check again.", Details: err.Error()}
+	}
+	read, found := reads[vmID]
+	if !found {
+		return "", &userMsg{Say: target.Server + " gave no answer about " + target.Name + "'s old VM.", Do: "Check again in a minute."}
+	}
+	if read.Missing {
+		return target.Name + ": the old VM is no longer in " + target.Server + ".", nil
+	}
+	return target.Name + ": the old VM was read from " + target.Server + " just now.", nil
 }
 
 // fixPlanOldVM finishes what the plan chose for a cut-over VM's old VM:

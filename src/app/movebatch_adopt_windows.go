@@ -11,7 +11,9 @@ import (
 // AfterAdopt runs the after-cutover steps for a VM a cutover made but could
 // not finish (movebatch_adopt.go): the same steps Create runs after a
 // successful creation, with the VM as it is now. node is the cluster node
-// it is on when that is not the plan's host ("" when it is).
+// it is on when that is not the plan's host ("" when it is). running is
+// what the host reported just now: a VM already running is fixed up even
+// when the plan was set not to start new VMs.
 func (t *mbHostTarget) AfterAdopt(ctx context.Context, plan *mbPlan, vm *mbVM, id, node string, running bool, log func(string)) []string {
 	a := t.a
 	_, m, err := t.machine(plan, vm)
@@ -32,5 +34,5 @@ func (t *mbHostTarget) AfterAdopt(ctx context.Context, plan *mbPlan, vm *mbVM, i
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	a.cxBeginAfterCutover(plan, m, id, host, folder)
-	return a.afterCutover(ctx, m, id, host, running && plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect, folder, plan.Name, log)
+	return a.afterCutover(ctx, m, id, host, running, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect, folder, plan.Name, log)
 }
