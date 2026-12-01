@@ -4994,16 +4994,16 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'vm-a',name:'DC01',wave:1,state:'failed',seeded:true,failures:1,node:'HV-NODE02',error:'no Hyper-V host has room to start the new VM: '+placement.why,placement:Object.assign({pinned:true},placement)},
    {id:'vm-b',name:'APP01',wave:1,state:'ready',seeded:true,failures:0}]}];
   f.plans.placement=Object.assign({},placement,{chosen:'HV-NODE01',pinned:false,why:'APP01 starts on HV-NODE01, which has room.'});
-  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('does not have room for DC01'),null,{timeout:15000});
-  const box=f.page.locator('#mpRows [data-place-box]');assert.equal(await box.count(),1,'the room problem shows once');
-  assert(!(await f.page.locator('#mpRows').innerText()).includes('no Hyper-V host has room to start'),'the raw error is not repeated beside the explanation');
+  await goTool(f,'plans');await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('does not have room for DC01'),null,{timeout:15000});
+  const box=f.page.locator('#mpPane [data-place-box]');assert.equal(await box.count(),1,'the room problem shows once');
+  assert(!(await f.page.locator('#mpPane').innerText()).includes('no Hyper-V host has room to start'),'the raw error is not repeated beside the explanation');
   assert(!(await box.innerText()).includes('256.0 GB'),'each host\'s figures stay folded under Details');
-  assert.equal(await f.page.locator('[data-mp-place-line="vm-b"]').count(),1,'a VM not cut over says where it starts');
-  await f.page.locator('[data-place-start="HV-NODE01"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#mpPane [data-place-start="HV-NODE01"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
   assert((await dialog.innerText()).includes('HV-NODE01'),'the confirmation names the node');
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='startOn');i++){await f.page.waitForTimeout(100);}
   const so=f.planCalls.find(c=>c.body.action==='startOn');assert(so&&so.body.node==='HV-NODE01'&&so.body.vmIds[0]==='vm-a'&&so.body.confirm==='Wave 1',JSON.stringify(so&&so.body));
+  await mpPick(f,'APP01');assert.equal(await f.page.locator('[data-mp-place-line="vm-b"]').count(),1,'a VM not cut over says where it starts');
   await f.page.locator('[data-mp-place="vm-b"]').click();await f.page.locator('#plDialog').waitFor({state:'visible'});
   await f.page.waitForFunction(()=>document.querySelector('#plList').textContent.includes('HV-NODE02'),null,{timeout:15000});
   assert((await f.page.locator('#plIntro').innerText()).includes('16.0 GB'),'the dialog says what the VM needs');
@@ -5019,13 +5019,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'vm-a',name:'DC01',wave:1,state:'failed',seeded:true,failures:1,error:'no Hyper-V host has room to start the new VM: '+placement.why,placement},
    {id:'vm-b',name:'APP01',wave:1,state:'ready',seeded:true,failures:0}]}];
   f.plans.answers={sizeInfo:{ok:true,source:{memoryMB:16384,cpus:4},minMB:2048,minWhat:'Windows Server with the desktop',warnings:['It had 16.0 GB on VMware; programs that used that memory will page to disk.'],text:'8.0 GB of memory and 2 processors'}};
-  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('No Hyper-V host has room for DC01'),null,{timeout:15000});
-  const smaller=f.page.locator('[data-place-smaller]');assert.equal(await smaller.textContent(),'Start with less memory (8.0 GB fits)');assert((await smaller.getAttribute('class')).includes('primary-button'),'with no node to move to, starting smaller is the main fix');
+  await goTool(f,'plans');await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('No Hyper-V host has room for DC01'),null,{timeout:15000});
+  const smaller=f.page.locator('#mpPane [data-place-smaller]');assert.equal(await smaller.textContent(),'Start with less memory (8.0 GB fits)');assert((await smaller.getAttribute('class')).includes('primary-button'),'with no node to move to, starting smaller is the main fix');
   await smaller.click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});assert((await dialog.innerText()).includes('The VMware VM keeps its own size'));
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='startSmaller');i++){await f.page.waitForTimeout(100);}
   const ss=f.planCalls.find(c=>c.body.action==='startSmaller');assert(ss&&ss.body.size.memoryMB===8192&&ss.body.node==='HV-NODE01'&&ss.body.confirm==='Wave 1',JSON.stringify(ss&&ss.body));
-  await f.page.locator('[data-mp-size="vm-b"]').click();await f.page.locator('#szDialog').waitFor({state:'visible'});
+  await mpPick(f,'APP01');await f.page.locator('[data-mp-size="vm-b"]').click();await f.page.locator('#szDialog').waitFor({state:'visible'});
   await f.page.waitForFunction(()=>document.querySelector('#szSource').textContent.includes('On VMware: 16.0 GB'),null,{timeout:15000});
   assert.equal(await f.page.locator('#szMemory').inputValue(),'16','the form starts at the VMware size');
   await f.page.locator('#szMemory').fill('8');await f.page.locator('#szCpus').fill('2');await f.page.locator('#szDynamic').check();
