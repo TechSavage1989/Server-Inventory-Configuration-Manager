@@ -95,6 +95,21 @@ func TestRolledBackPlanVMShowsAndMigratesAgain(t *testing.T) {
 	if row.State != asRolledBack || !strings.Contains(row.Reason, "Migrate again") || len(row.Actions) != 0 {
 		t.Fatalf("row %+v", row)
 	}
+	if row.RolledBack == nil || row.RolledBack.NewID != newID || row.Percent != -1 {
+		t.Fatalf("the row does not carry the rollback: %+v", row)
+	}
+	// While Migrate again checks the copies, All jobs and servers shows the
+	// same step and progress as the plan row.
+	busy := plans[0].VMs[0]
+	rb := *busy.RolledBack
+	rb.Step, rb.Percent = mbRBStepAgain, 40
+	busy.RolledBack = &rb
+	if row := asPlanRow(plans[0], busy, *now); row.RolledBack == nil || row.RolledBack.Step != mbRBStepAgain || row.Percent != 40 {
+		t.Fatalf("the running step is not on the row: %+v", row)
+	}
+	if plans[0].VMs[0].RolledBack.Step != "" {
+		t.Fatal("the row changed the plan's rollback")
+	}
 	runner.mu.Lock()
 	if why := mbCanCutOver(mbFindVM(p, "vm-app01")); !strings.Contains(why, "rolled back") {
 		t.Fatalf("cutover allowed: %q", why)
