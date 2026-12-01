@@ -2509,10 +2509,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert((await w1.textContent()).includes('not tested yet: APP01'),'an untested VM is named');
   // Go's zero time is not a test: the track agrees with the wave check (3.3.0-test.3 showed Tested done beside "not tested yet").
   assert(!(await f.page.locator('#mpPane .vm-track .done').allTextContents()).some(t=>t.includes('Tested')),'an untested VM is not shown as tested');
+  assert(!await w1.isVisible(),'the wave checks open from the pinned bar, not in the list');assert.equal(await f.page.locator('#mpGoPills [data-mp-gopill="1"] .mp-chip').textContent(),'Not yet');
+  await f.page.locator('#mpGoPills [data-mp-gopill="1"]').click();assert(await w1.locator('[data-mp-marktested]').isVisible());
   await w1.locator('[data-mp-marktested]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='markTested');i++){await f.page.waitForTimeout(100);}
   assert.deepEqual(f.planCalls.find(c=>c.body.action==='markTested').body.vmIds,['vm-a','vm-b'],'a test run another way can be recorded for the wave');assert(await w1.locator('[data-mp-gowave]').isDisabled());
   assert.equal(await w2.locator('.mp-chip').textContent(),'Go',await w2.textContent());
-  await w2.locator('[data-mp-gowave]').click();assert.equal(await f.page.locator('#mpSelCount').textContent(),'1 VM(s) selected.');assert(await f.page.locator('[data-mp-row="vm-c"]').isChecked(),'the wave is selected for the cutover');
+  await w2.locator('[data-mp-gowave]').click();assert(!await f.page.locator('#mpGoDialog').isVisible(),'Cut over wave closes the checks');assert.equal(await f.page.locator('#mpSelCount').textContent(),'1 VM(s) selected.');assert(await f.page.locator('[data-mp-row="vm-c"]').isChecked(),'the wave is selected for the cutover');
   const help=(await mpPick(f,'WEB01')).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
   await help.locator('[data-err-fix]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
   const sync=f.planCalls.filter(c=>c.body.action==='sync').at(-1);assert(sync&&sync.body.vmIds[0]==='vm-b','the fix copies that VM again');
@@ -2524,7 +2526,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   sqlVm.readiness.forEach(r=>r.findings.push({severity:'warning',code:'preflight-failed',message:'SQL and DC checks: couldn\'t reach sql01.example.com over WinRM (TCP 5985). (2026-11-27 06:33)',action:'Check the computer name.',detail:raw}));
   f.state.vmware.inventorySerial++;await f.page.waitForTimeout(1500);
   f.plans.plans[0].vms.push({id:'vm-sql01',name:'SQL01',wave:3,state:'ready',seeded:true,failures:0,lastSync:new Date().toISOString(),testedAt:new Date().toISOString()});
-  await goTool(f,'plans');const w3=f.page.locator('[data-mp-go="3"]');await w3.waitFor();
+  await goTool(f,'plans');const w3=f.page.locator('[data-mp-go="3"]');await f.page.locator('#mpGoPills [data-mp-gopill="3"]').click();await w3.waitFor();
   const item=w3.locator('.mp-go-items li');assert.equal(await item.count(),1);
   assert.equal(await item.evaluate(li=>li.firstChild.textContent),'SQL01: SQL and DC checks: couldn\'t reach sql01.example.com over WinRM (TCP 5985). (2026-11-27 06:33)');
   assert(!await item.locator('pre').isVisible(),'the raw error is folded');await item.locator('summary').click();assert.equal(await item.locator('pre').textContent(),raw,'Details shows the full error');

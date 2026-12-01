@@ -75,7 +75,7 @@ R['new-migration-how']={go:async p=>{await R['new-migration-where'].go(p);await 
 R['new-migration-review']={go:async p=>{await R['new-migration-how'].go(p);await click(p,'#nwNext');await sleep(1500);await click(p,'#nwNext');await sleep(2000);}};
 R['new-migration-status']={go:async p=>{await R['new-migration-review'].go(p);await p.locator('#nwConfirmTick').check();await sleep(400);await click(p,'#nwNext');await sleep(6000);}};
 R['migration-plans']={go:async p=>{await tool(p,'plans');}};
-R['migration-plans-waves']={go:async p=>{await tool(p,'plans');await scrollTo(p,'#mpGoNoGo',true);}};
+R['migration-plans-waves']={go:async p=>{await tool(p,'plans');await scrollTo(p,'#mpGoBar',true);}};
 R['plan-rolling']={go:async p=>{await tool(p,'plan');await p.locator('#vmScenarios input[type=radio]').nth(1).check();await sleep(1500);await scrollTo(p,'#vmCapacityTitle',true);}};
 R['recorded-hosts']={go:async p=>{await tool(p,'hosts');await sleep(1200);await click(p,'#haTiles [data-ha-filter="removed"]');await click(p,'#haBody [data-ha-open]');await sleep(800);}};
 R['hvbuild']={go:async p=>{await quiet(p);await tool(p,'hvbuild');if(await p.locator('#hbModeNew').getAttribute('aria-pressed')!=='true'){await p.locator('#hbModeNew').click();}if(await p.locator('#hbUseVmware').isChecked()){await p.locator('#hbUseVmware').uncheck();}await p.locator('#hbBlank').scrollIntoViewIfNeeded();}};

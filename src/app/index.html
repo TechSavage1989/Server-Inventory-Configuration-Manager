@@ -842,11 +842,14 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .nw-rolling-head{display:flex;gap:calc(8*var(--sp));align-items:center}
 .profile-bar .migrate-row{align-items:flex-end;flex-wrap:wrap;gap:var(--s2)}
 .profile-bar .vm-field{min-width:200px;flex:0 1 280px;margin-top:0}.profile-bar{margin-bottom:calc(12*var(--sp))}.profile-bar .migrate-row{align-items:flex-end}.profile-bar select,.profile-bar .vm-field input[type=text]{height:calc(34*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(9*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));background:#fff;color:inherit}.profile-bar .link-button{height:calc(34*var(--fz))}.migrate-row .vm-field input[type=text],.migrate-row .vm-field input[type=password],.migrate-row .vm-field select{flex:0 0 auto;max-width:none;width:100%}
-.mp-go-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:calc(8*var(--sp))}
-.mp-go{border:1px solid var(--line);border-radius:8px;padding:calc(8*var(--sp)) calc(10*var(--sp));background:var(--panel)}
-.mp-go-head{display:flex;align-items:center;gap:calc(8*var(--sp));margin-bottom:calc(4*var(--sp))}
-.mp-go-head strong{flex:1}
-.mp-go ul{list-style:none;margin:0 0 calc(6*var(--sp));padding:0}
+.mp-go-list{display:flex;flex-direction:column;gap:var(--s1)}
+.mp-go{border:1px solid var(--line);border-radius:8px;padding:var(--s1) var(--s3);background:var(--panel)}
+.mp-gobar{display:inline-flex;align-items:center;gap:var(--s2);margin-left:auto;max-width:100%}.mp-gobar.hidden{display:none}.mp-gopills{display:inline-flex;gap:var(--s1);min-width:0;overflow:hidden}.mp-gopill{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:#41526a;font-weight:500}.mp-gopill .mp-chip{margin:0}.mp-go-dialog{width:min(760px,94vw)}.mp-go-dialog .mp-go-list{max-height:60vh;overflow-y:auto}.mp-title-row{display:flex;align-items:center;gap:var(--s2)}.mp-title-row .mp-heading{flex:1 1 auto;min-width:0;margin:0}.mp-title-row button{flex:0 0 auto;min-height:0;height:calc(30*var(--fz));padding:0 calc(12*var(--sp))}#mpCutoverBody{max-height:62vh;overflow:auto}@media (max-width:1350px){#mpGoTitle{display:none}}
+.mp-go-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.mp-go-head strong{white-space:nowrap}
+.mp-go-need{flex:1;min-width:0;color:var(--muted,#667085);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-go-head .secondary-button,.mp-go-head .primary-button{min-height:0;height:calc(30*var(--fz));padding:0 calc(12*var(--sp))}
+.mp-go ul{list-style:none;margin:var(--s2) 0 0;padding:0}
 .mp-go li{padding:calc(2*var(--sp)) 0 calc(2*var(--sp)) 20px;position:relative;font-size:max(10.5px,calc(12.5*var(--fz)))}
 .mp-go li::before{position:absolute;left:0;font-weight:700}
 .mp-go li.ok::before{content:"\2713";color:var(--success,#1e7b34)}
@@ -1975,21 +1978,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="migrate-inline-status" id="mpNewStatus" role="status" aria-live="polite"></div>
           </section>
           <section class="hidden dock-list" id="mpDetail" aria-labelledby="mpDetailTitle">
-            <h4 class="mp-heading" id="mpDetailTitle"></h4>
+            <div class="mp-title-row"><h4 class="mp-heading" id="mpDetailTitle"></h4><button class="secondary-button" id="mpCutoverButton" type="button" aria-haspopup="dialog" title="New addresses, DNS records, services, a command and scripts at each VM's cutover">Cutover actions…</button></div>
             <div class="vm-note clip-line" id="mpDetailSettings" data-clip-key="mpsettings" tabindex="0" role="button" aria-expanded="false" title="Show every setting"></div>
+            <div class="mp-advice" id="mpAdvice" role="status"></div>
             <div class="dock-top" id="mpDock" aria-label="Plan summary and actions">
               <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
-              <div class="dock-row"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
+              <div class="dock-row"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button><button class="secondary-button mp-gobar hidden" id="mpGoBar" type="button" aria-haspopup="dialog" aria-label="Ready to cut over? Open each wave's checks"><span id="mpGoTitle">Ready to cut over?</span><span class="mp-gopills" id="mpGoPills"></span></button></div>
             </div>
-            <div class="mp-advice" id="mpAdvice" role="status"></div>
-            <details class="nw-advanced" id="mpCutover"><summary>Cutover actions: new addresses, DNS records, services, a command and scripts</summary><div id="mpCutoverBody"></div><div class="mp-actions"><button class="secondary-button" id="mpCutoverSave" type="button">Save cutover actions</button><span class="helper" id="mpCutoverStatus"></span></div></details>
             <div class="mp-filter-bar hidden" id="mpFilterBar"></div>
             <table class="vm-table mp-table dp-table"><thead><tr><th><input type="checkbox" id="mpAllRows" aria-label="Select every VM shown"></th><th>VM</th><th>Wave</th><th>State</th><th>Last sync</th><th>Next</th><th>Cutover</th></tr></thead><tbody id="mpRows"></tbody></table>
-            <section class="migrate-card hidden" id="mpGoNoGo" aria-labelledby="mpGoTitle">
-              <h4 id="mpGoTitle">Ready to cut over? Wave by wave</h4>
-              <p class="migrate-help">Each wave still to cut over is checked: every VM copied and in sync, nothing failed or under test, tested once, and no SQL Server or domain controller problem found by the optional checks. Cut over wave selects that wave's VMs in the bar below.</p>
-              <div class="mp-go-list" id="mpGoRows"></div>
-            </section>
             <div class="dock-bar" id="mpBar" aria-labelledby="mpCutTitle">
               <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
               <div class="dock-row mp-cut-row"><strong class="dock-label" id="mpCutTitle">Cut over the selected VMs</strong><label class="vm-field dock-field">At (this computer's time)<input id="mpCutAt" type="datetime-local"></label><label class="vm-field dock-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button>
@@ -2539,6 +2536,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <div class="pt-list" id="ptList" role="radiogroup" aria-labelledby="ptTitle"></div>
     <div class="about-actions"><button class="secondary-button" id="ptTest" type="button">Test from this point</button><button class="primary-button" id="ptCut" type="button">Cut over to this point&hellip;</button></div>
     <div class="helper pt-why" id="ptWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog class="shortcuts-dialog pt-dialog mp-go-dialog" id="mpCutover" aria-labelledby="mpCutoverTitle">
+  <div class="shortcuts-head"><h2 id="mpCutoverTitle">Cutover actions</h2><button class="secondary-button" id="mpCutoverClose" type="button">Close</button></div>
+  <div class="about-body"><div id="mpCutoverBody"></div><div class="mp-actions"><button class="secondary-button" id="mpCutoverSave" type="button">Save cutover actions</button><span class="helper" id="mpCutoverStatus"></span></div></div>
+</dialog>
+<dialog class="shortcuts-dialog pt-dialog mp-go-dialog" id="mpGoDialog" aria-labelledby="mpGoDlgTitle">
+  <div class="shortcuts-head"><h2 id="mpGoDlgTitle">Ready to cut over? Wave by wave</h2><button class="secondary-button" id="mpGoClose" type="button">Close</button></div>
+  <div class="about-body">
+    <p class="helper">Each wave still to cut over is checked: every VM copied and in sync, nothing failed or under test, tested once, and no SQL Server or domain controller problem found by the optional checks. Cut over wave selects that wave's VMs for the cutover in the plan's bottom bar.</p>
+    <div class="mp-go-list" id="mpGoRows"></div>
   </div>
 </dialog>
 <dialog class="shortcuts-dialog pt-dialog" id="plDialog" aria-labelledby="plTitle">
@@ -9407,7 +9415,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         if(sc&&sc!==document.body){var cs=getComputedStyle(sc);list.style.setProperty('--dock-pad-top',cs.paddingTop);list.style.setProperty('--dock-pad-bottom',cs.paddingBottom);list.style.setProperty('--dock-pad-x',cs.paddingLeft);
           // Rows scrolled into view (keyboard, find, a revealed row) stop
           // clear of both docks and the details pane.
-          var bar=list.querySelector('.dock-bar');sc.style.scrollPaddingTop=(h>0?h:0)+'px';sc.style.scrollPaddingBottom=(bar?bar.offsetHeight:0)+'px';}};
+          var bar=list.querySelector('.dock-bar');var th=list.querySelector('.vm-table thead');sc.style.scrollPaddingTop=((h>0?h:0)+(th?th.offsetHeight:0))+'px';sc.style.scrollPaddingBottom=(bar?bar.offsetHeight:0)+'px';}};
       set();if(window.ResizeObserver){var ro=new ResizeObserver(set);ro.observe(top);var bb=list.querySelector('.dock-bar');if(bb){ro.observe(bb);}}
     });
   }
@@ -14254,7 +14262,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(p.blocked||mpState.blocked){head.appendChild(el('div','restore-alert warning',p.blocked||('Waiting: '+mpState.blocked)));}
     var tiles=el('div','mp-summary nw-tiles');
     mpTiles.forEach(function(t){var n=p.summary[t[0]]||0,b=el('button','mp-stat'+(n&&t[2]?' '+t[2]:''));b.type='button';b.setAttribute('data-nw-filter',t[0]);b.setAttribute('aria-pressed',nw.statusFilter===t[0]&&t[0]!=='total'?'true':'false');b.appendChild(el('strong','',formatCount(n)));b.appendChild(el('span','',t[1]));b.title='Show '+(t[0]==='total'?'every VM':t[1].toLowerCase()+' VMs');tiles.appendChild(b);});
-    head.appendChild(tiles);head.appendChild(el('p','migrate-help',mpAdvice(p)));
+    head.appendChild(tiles);if(mpAdvice(p)){head.appendChild(el('p','migrate-help',mpAdvice(p)));}
     var byWave={};vmArr(p.vms).forEach(function(v){(byWave[v.wave||0]=byWave[v.wave||0]||[]).push(v);});
     Object.keys(byWave).map(Number).sort(function(a,b){return a-b;}).forEach(function(w){
       var vms=byWave[w].filter(function(v){return mpMatches(v,nw.statusFilter);});if(!vms.length){return;}
@@ -15282,7 +15290,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpDetailSettings').textContent=p.server+(s.remoteHost?' to Hyper-V host '+(s.node||s.remoteHost)+(s.node&&s.node.toLowerCase()!==s.remoteHost.toLowerCase()?' in '+s.remoteHost:'')+', run from this computer':' to this Hyper-V host')+' · sync every '+mpDuration(s.syncMinutes*60)+' · '+s.concurrency+' at once · bandwidth '+p.throttle+(mpTime(s.startAt)?' · starts '+mpTime(s.startAt):'')+(s.cluster?' · highly available':'')+(s.disconnectSource?' · old VM disconnected after cutover':'')+(s.keepSourceName?'':' · old VM renamed MIGRATED after cutover')+(s.ejectMedia?' · CD/DVD images ejected before copying':'')+(s.fixUp?' · new VMs fixed up automatically':'');
     var sum=byId('mpSummary');sum.textContent='';
     mpTiles.forEach(function(t){var n=p.summary[t[0]]||0;var b=el('button','mp-stat'+(n&&t[2]?' '+t[2]:''));b.type='button';b.setAttribute('data-mp-filter',t[0]);b.setAttribute('aria-pressed',mpFilter===t[0]&&t[0]!=='total'?'true':'false');b.appendChild(el('strong','',formatCount(n)));b.appendChild(el('span','',t[1]));b.title='Show '+(t[0]==='total'?'every VM':t[1].toLowerCase()+' VMs');sum.appendChild(b);});
-    shortInto('mpAdvice',mpAdvice(p));
+    shortInto('mpAdvice',mpAdvice(p));byId('mpAdvice').classList.toggle('hidden',!mpAdvice(p));
     renderMpGoNoGo(p);mpRenderCutover(p);
     var pzn=vmArr(p.vms).length,pzc=p.cutovers||0;byId('mpPause').textContent=p.paused?'Resume the whole plan':'Pause the whole plan ('+pzn+' VM'+(pzn===1?'':'s')+(pzc?', '+pzc+' scheduled cutover'+(pzc===1?'':'s'):'')+')';
     var bar=byId('mpFilterBar');bar.textContent='';bar.classList.toggle('hidden',!mpFilter||mpFilter==='total');
@@ -15358,7 +15366,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(mpCx.id===p.id&&mpCx.sig===sig){return;}
     mpCx={id:p.id,sig:sig,c:cxFromSettings(saved)};
     var body=byId('mpCutoverBody');body.textContent='';var vms=mpCxVMs(p);
-    byId('mpCutover').classList.toggle('hidden',!vms.length);// Nothing left to set once every VM is cut over.
+    byId('mpCutoverButton').classList.toggle('hidden',!vms.length);if(!vms.length&&byId('mpCutover').open){byId('mpCutover').close();}// Nothing left to set once every VM is cut over.
     if(!vms.length){body.appendChild(el('p','vm-note','Every VM of this plan is cut over.'));byId('mpCutoverSave').disabled=true;return;}
     byId('mpCutoverSave').disabled=false;
     cxEditor(body,mpCx.c,{prefix:'mpCx',vms:vms,server:p.server});
@@ -15392,23 +15400,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     return list;
   }
   function renderMpGoNoGo(p){
-    var box=byId('mpGoNoGo'),rows=byId('mpGoRows');rows.textContent='';
+    var bar=byId('mpGoBar'),pills=byId('mpGoPills'),rows=byId('mpGoRows');rows.textContent='';pills.textContent='';
     var waves={};vmArr(p.vms).forEach(function(v){if(v.state==='done'){return;}(waves[v.wave||0]=waves[v.wave||0]||[]).push(v);});
     var keys=Object.keys(waves).map(Number).sort(function(a,b){return a-b;});
-    box.classList.toggle('hidden',!keys.length);
+    bar.classList.toggle('hidden',!keys.length);bar.title='Open the cutover checks of each wave still to cut over';
+    if(!keys.length&&byId('mpGoDialog').open){byId('mpGoDialog').close();}
     keys.forEach(function(w){
       var vms=waves[w],checks=mpGoChecks(p,vms),block=checks.some(function(c){return c.kind==='block';}),warn=checks.some(function(c){return c.kind==='warn';});
+      var need=checks.filter(function(c){return c.kind==='block'||c.kind==='warn';}).length,verdict=block?'Not yet':(warn?'Check first':'Go'),cls='mp-chip '+(block?'danger':(warn?'warning':'good'));
+      var pill=el('span','mp-gopill');pill.setAttribute('data-mp-gopill',String(w));pill.appendChild(document.createTextNode(w?'Wave '+w:'No wave'));pill.appendChild(el('span',cls,verdict));pills.appendChild(pill);
       var card=el('div','mp-go');card.setAttribute('data-mp-go',String(w));
       var head=el('div','mp-go-head');head.appendChild(el('strong','',(w?'Wave '+w:'No wave')+' · '+vmPlural(vms.length,'VM')));
-      head.appendChild(el('span','mp-chip '+(block?'danger':(warn?'warning':'good')),block?'Not yet':(warn?'Check first':'Go')));card.appendChild(head);
+      head.appendChild(el('span',cls,verdict));
+      head.appendChild(el('span','mp-go-need',need?(need===1?'1 check needs you':need+' checks need you'):'Every check passed'));
+      var b=el('button',block?'secondary-button':'primary-button','Cut over '+(w?'wave '+w:'these VMs')+'…');b.type='button';b.setAttribute('data-mp-gowave',String(w));b.disabled=block||mpBusy;b.title=block?'Fix the items marked with a cross first.':'Selects the '+vmPlural(vms.length,'VM')+' of this wave for the cutover in the bottom bar';head.appendChild(b);
+      card.appendChild(head);
       var ul=el('ul');checks.forEach(function(c){var li=el('li',c.kind,c.text);if(c.untested){var mk=el('button','link-button','I tested '+(c.untested.length>1?'these':'it'));mk.type='button';mk.setAttribute('data-mp-marktested',c.untested.join(','));mk.title='Records a test you ran another way (ended by an older or stable version, or outside this plan). It changes nothing else.';li.appendChild(document.createTextNode(' '));li.appendChild(mk);}if(c.items){var sub=el('ul','mp-go-items');c.items.forEach(function(it){var x=el('li','',it.text);detailFold(x,it.detail,'mpgo:'+p.id+':'+w+':'+it.text);sub.appendChild(x);});li.appendChild(sub);}ul.appendChild(li);});card.appendChild(ul);
-      var b=el('button',block?'secondary-button':'primary-button','Cut over '+(w?'wave '+w:'these VMs')+'…');b.type='button';b.setAttribute('data-mp-gowave',String(w));b.disabled=block||mpBusy;b.title=block?'Fix the items marked with a cross first.':'Selects the '+vmPlural(vms.length,'VM')+' of this wave for the cutover below';card.appendChild(b);
       rows.appendChild(card);
     });
   }
   function mpAdvice(p){
     var s=p.summary,start=mpTime(p.settings.startAt);
-    if(p.paused){return 'Paused: no copies run. Resume to carry on; cutovers already running always finish.';}
+    if(p.paused){return '';}
     if(s.failed){return s.failed+' VM(s) failed. Read the message under each one: copies retry by themselves, but a failed cutover waits for you (start the old VM again to go back, or fix the cause and cut over again).';}
     if(s.done===s.total){return 'Every VM is cut over. Prepare and fix up each new VM (VMware Tools removal, drivers, activation), then delete the plan. Copied disks are the VMs\' disks: keep them.';}
     if(s.waiting&&start&&new Date(p.settings.startAt)>new Date()){return 'The first copies start at '+start+'. Choose Sync all now to start sooner.';}
@@ -15447,7 +15460,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('mpPickFilter').addEventListener('input',function(){mpPickText=byId('mpPickFilter').value;renderMpPicker();});
   byId('mpPicker').addEventListener('change',function(e){var cb=e.target.closest('[data-mp-pick]');if(cb){mpPicks[cb.getAttribute('data-mp-pick')]=cb.checked;renderMpPicker();}});
   byId('mpPickWaveGo').addEventListener('click',mpPickWave);
-  byId('mpGoRows').addEventListener('click',function(e){var mk=e.target.closest('[data-mp-marktested]');if(mk){var mp=mpPlan();if(mp){mpPost({action:'markTested',id:mp.id,vmIds:mk.getAttribute('data-mp-marktested').split(',')},'mpStatus');}return;}var b=e.target.closest('[data-mp-gowave]');if(!b||b.disabled){return;}var p=mpPlan();if(!p){return;}var w=Number(b.getAttribute('data-mp-gowave'));
+  byId('mpGoBar').addEventListener('click',function(e){var pl=e.target.closest('[data-mp-gopill]')||byId('mpGoPills').querySelector('[data-mp-gopill]');if(!pl){return;}var d=byId('mpGoDialog');if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}var c=d.querySelector('[data-mp-go="'+pl.getAttribute('data-mp-gopill')+'"]');if(c){c.scrollIntoView({block:'nearest'});var g=c.querySelector('[data-mp-gowave]');(g&&!g.disabled?g:byId('mpGoClose')).focus();}});
+  byId('mpGoClose').addEventListener('click',function(){byId('mpGoDialog').close();});
+  byId('mpCutoverButton').addEventListener('click',function(){var d=byId('mpCutover');if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('mpCutoverClose').focus();});
+  byId('mpCutoverClose').addEventListener('click',function(){byId('mpCutover').close();});
+  byId('mpGoRows').addEventListener('click',function(e){var mk=e.target.closest('[data-mp-marktested]');if(mk){var mp=mpPlan();if(mp){mpPost({action:'markTested',id:mp.id,vmIds:mk.getAttribute('data-mp-marktested').split(',')},'mpStatus');}return;}var b=e.target.closest('[data-mp-gowave]');if(!b||b.disabled){return;}var p=mpPlan();if(!p){return;}var w=Number(b.getAttribute('data-mp-gowave'));if(byId('mpGoDialog').open){byId('mpGoDialog').close();}
     mpRowsChosen={};vmArr(p.vms).forEach(function(v){if(v.state!=='done'&&(v.wave||0)===w){mpRowsChosen[v.id]=true;}});mpFilter='';renderMp();
     var c=byId('mpConfirmTick')||byId('mpConfirm');if(c&&!c.disabled){c.focus();}else{var n=byId('mpCutNow');if(n){n.focus();}}});
   byId('mpPickAll').addEventListener('click',function(){Array.prototype.forEach.call(document.querySelectorAll('#mpPicker input[data-mp-pick]'),function(cb){if(!cb.disabled&&cb.parentNode.querySelector('.run-ready')){mpPicks[cb.getAttribute('data-mp-pick')]=true;}});renderMpPicker();});
