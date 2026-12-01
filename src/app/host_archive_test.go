@@ -326,3 +326,144 @@ func TestHostArchiveDraftsRecordedHyperVSwitchesAndAdapters(t *testing.T) {
 		t.Fatalf("the draft must be a valid plan: %v", err)
 	}
 }
+
+// One machine, one row: a host read by address and by name, through vCenter
+// and directly, or through its cluster's address is listed once (owner on
+// 3.4.9: HV-HOST01 appeared as 192.168.120.32 and HV-HOST01, an ESXi host as
+// VMHOST003 and its address, and the cluster address as a host).
+func TestHostArchiveListsEachMachineOnce(t *testing.T) {
+	dir := t.TempDir()
+	t0 := time.Date(2026, 11, 30, 2, 0, 0, 0, time.UTC)
+	store := newHostArchive(dir)
+
+	// ESXi VMHOST003 through vCenter (where it is named by its address) and
+	// read directly.
+	viaVC := hvLayoutHost42("192.0.2.34", "192.0.2.34", 3)
+	viaVC.Details.SerialNumber = "8LSMZB4"
+	direct := hvLayoutHost42("VMHOST003", "192.0.2.34", 3)
+	direct.Details.SerialNumber = "8LSMZB4"
+	direct.Cluster = ""
+	if _, err := store.Ingest(haVC(t0, viaVC)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Ingest(&vmInventory{Schema: 1, Server: "192.0.2.34", ServerType: "ESXi host", CollectedAt: t0.Add(time.Minute), Hosts: []vmHost{direct}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Hyper-V HV-HOST01 read by its address, by name, and through the
+	// cluster's address (whichever node owned it answered); another node and
+	// another customer's host with the same short name but its own serial.
+	hv := func(server, name, serial, cluster string, at time.Time, nics bool) *vmInventory {
+		details := &vmHostDetails{SerialNumber: serial, HostName: "HV-HOST01", Domain: "corp.example.com", ManagementIP: "192.0.2.32/24"}
+		if serial != "HVSER01" {
+			details.HostName, details.Domain, details.ManagementIP = strings.ToUpper(name), "", ""
+		}
+		if nics {
+			details.PhysicalNICs = []vmHostNIC{{Device: "NIC1", MAC: "00:15:5D:00:00:01", SpeedMb: 10000}}
+		}
+		inv := &vmInventory{Schema: 1, Server: server, ServerType: hypervServerType, CollectedAt: at, Hosts: []vmHost{{Name: name, Cluster: cluster, Details: details}}}
+		if cluster != "" {
+			inv.Clusters = []vmCluster{{Name: cluster, Hosts: 1}}
+		}
+		return inv
+	}
+	for _, inv := range []*vmInventory{
+		hv("192.0.2.32", "192.0.2.32", "HVSER01", "HVCL01", t0.Add(11*time.Minute), false),
+		hv("HV-HOST01", "HV-HOST01", "HVSER01", "HVCL01", t0.Add(8*time.Minute), true),
+		hv("192.0.2.45", "192.0.2.45", "HVSER01", "HVCL01", t0.Add(8*time.Minute), false),
+		hv("192.0.2.33", "HV-HOST02", "HVSER02", "HVCL01", t0.Add(9*time.Minute), false),
+		hv("hv01.other.example", "HV01", "OTHER01", "", t0, false),
+		hv("hv01.third.example", "HV01", "THIRD01", "", t0, false),
+	} {
+		if _, err := store.Ingest(inv); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The same hardware after ESXi was rebuilt as Hyper-V keeps two rows:
+	// different platforms.
+	rebuilt := hv("192.0.2.34", "HV-HOST03", "8LSMZB4", "", t0.Add(time.Hour), false)
+	if _, err := store.Ingest(rebuilt); err != nil {
+		t.Fatal(err)
+	}
+
+	list := store.List()
+	count := func(platform, kind string) int {
+		n := 0
+		for _, s := range list {
+			if s.Platform == platform && s.Kind == kind {
+				n++
+			}
+		}
+		return n
+	}
+	// vSphere: VMHOST003 and the vCenter cluster. Hyper-V: HV-HOST01,
+	// HV-HOST02, two HV01s, HV-HOST03 and one HVCL01 cluster.
+	if count(hostArchiveVSphere, hostArchiveHost) != 1 || count(hostArchiveHyperV, hostArchiveHost) != 5 || count(hostArchiveHyperV, hostArchiveCluster) != 1 {
+		names := []string{}
+		for _, s := range list {
+			names = append(names, s.Platform+"/"+s.Kind+"/"+s.Server+"/"+s.Name)
+		}
+		t.Fatalf("rows = %v", names)
+	}
+	esx := haSummary(t, list, "VMHOST003")
+	if len(esx.Also) != 1 || esx.Also[0].Name != "192.0.2.34" || esx.Cluster != "Prod" || esx.Status != hostArchivePresent {
+		t.Fatalf("VMHOST003 = %+v", esx)
+	}
+	host := haSummary(t, list, "HV-HOST01")
+	if len(host.Also) != 2 || host.ManagementIP != "192.0.2.32/24" || !host.NICsRead || host.NICs != 1 || host.Cluster != "HVCL01" || !host.LastSeen.Equal(t0.Add(11*time.Minute)) {
+		t.Fatalf("HV-HOST01 = %+v", host)
+	}
+	two := haSummary(t, list, "HV-HOST02")
+	if two.NICsRead || two.NICs != 0 || len(two.Also) != 0 {
+		t.Fatalf("HV-HOST02 = %+v", two)
+	}
+	for _, s := range list {
+		if s.Name == "192.0.2.45" || s.Name == "192.0.2.32" {
+			t.Fatalf("a record named by address is a row of its own: %+v", s)
+		}
+	}
+
+	// Deleting the row moves every record of it.
+	if err := store.Delete(host.Key); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range store.List() {
+		if s.Name == "HV-HOST01" || s.Name == "192.0.2.32" || s.Name == "192.0.2.45" {
+			t.Fatalf("%s is still listed after its row was deleted", s.Name)
+		}
+	}
+	if entries, _ := os.ReadDir(filepath.Join(dir, "Deleted")); len(entries) != 3 {
+		t.Fatalf("deleted files = %d, want 3", len(entries))
+	}
+}
+
+// Two vCenters' clusters both named "Cluster" stay apart; the same cluster
+// read through two vCenter addresses is one row.
+func TestHostArchiveKeepsDifferentClustersWithTheSameNameApart(t *testing.T) {
+	store := newHostArchive(t.TempDir())
+	t0 := time.Date(2026, 11, 30, 2, 0, 0, 0, time.UTC)
+	inv := func(server string, host vmHost) *vmInventory {
+		return &vmInventory{Schema: 1, Server: server, ServerType: "vCenter Server", CollectedAt: t0, Datacenters: []string{"Datacenter"},
+			Clusters: []vmCluster{{Name: "Cluster", Datacenter: "Datacenter", Hosts: 1}}, Hosts: []vmHost{host}}
+	}
+	a := hvLayoutHost42("esx01", "192.0.2.11", 1)
+	a.Datacenter, a.Cluster = "Datacenter", "Cluster"
+	b := hvLayoutHost42("esx01", "198.51.100.11", 2)
+	b.Datacenter, b.Cluster = "Datacenter", "Cluster"
+	for _, i := range []*vmInventory{inv("vc.customer-a.example", a), inv("vc.customer-b.example", b), inv("vc-a.customer-a.example", a)} {
+		if _, err := store.Ingest(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hosts, clusters := 0, 0
+	for _, s := range store.List() {
+		if s.Kind == hostArchiveHost {
+			hosts++
+		} else {
+			clusters++
+		}
+	}
+	if hosts != 2 || clusters != 2 {
+		t.Fatalf("hosts %d clusters %d, want 2 and 2: %+v", hosts, clusters, store.List())
+	}
+}
