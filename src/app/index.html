@@ -358,6 +358,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .help-button{height:calc(32*var(--fz));padding:0 calc(12*var(--sp));border-radius:7px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#fff;font-weight:600;font-size:max(10.5px,calc(13*var(--fz)));white-space:nowrap}
 .help-button:hover,.help-button[aria-expanded="true"]{background:rgba(255,255,255,.17)}
 .help-button::after{content:"";display:inline-block;margin-left:calc(7*var(--sp));border:4px solid transparent;border-top-color:#cfd9ea;vertical-align:-2px}
+.tm-menu{right:auto;z-index:200}.tm-item.tm-before{box-shadow:inset 3px 0 0 var(--accent,#2563eb)!important}.tm-item.tm-after{box-shadow:inset -3px 0 0 var(--accent,#2563eb)!important}.tm-item.tm-dragging{opacity:.55}
 .help-list{position:absolute;right:0;top:38px;z-index:60;min-width:215px;padding:calc(5*var(--sp));background:#fff;border:1px solid #cfd8e4;border-radius:9px;box-shadow:0 10px 28px rgba(15,23,42,.24)}
 .help-list button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#1b2942;padding:calc(8*var(--sp)) calc(11*var(--sp));border-radius:6px;font-size:max(10.5px,calc(13*var(--fz)));white-space:nowrap}
 .help-list button:hover,.help-list button:focus{background:#eaf1fc;outline:none}
@@ -2394,6 +2395,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="shortcuts-head"><h2 id="shortcutsTitle">Keyboard shortcuts</h2><button class="secondary-button" id="shortcutsClose" type="button">Close</button></div>
   <dl class="shortcuts-list">
     <dt><kbd>Alt</kbd> + <kbd>1</kbd> to <kbd>5</kbd></dt><dd>Go to Discovery, Collection, Report Viewer, Restore or Migration and replication</dd>
+    <dt><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dt><dd>Move the focused tab left or right; drag it, or right-click it or press <kbd>Shift</kbd> + <kbd>F10</kbd> for more</dd>
     <dt><kbd>/</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Search the current tab: categories, log or report</dd>
     <dt><kbd>Esc</kbd></dt><dd>Clear the search you are typing in</dd>
     <dt><kbd>Ctrl</kbd> + <kbd>S</kbd></dt><dd>Save collection choices (Discovery, This server)</dd>
@@ -5735,6 +5737,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
 
   var tabButtons=document.querySelectorAll('.tab-button'); for(var i=0;i<tabButtons.length;i++){tabButtons[i].addEventListener('click',function(){switchTab(this.getAttribute('data-tab'));});}
+  // The top tabs move too (rule 131); Alt+1 to 5 keep naming the same
+  // sections wherever they are drawn, as Keyboard shortcuts lists them.
+  tmMovable(document.querySelector('.app-tabs'),{key:'top',item:'.tab-button',natural:topTabs,id:function(n){return n.getAttribute('data-tab');},label:function(n){return n.childNodes[0].textContent.trim();}});
   ['migrationBundle','bundleWebContent'].forEach(function(id){byId(id).addEventListener('change',syncBundleCard);});
   ['bundlePassphrase','bundlePassphraseConfirm','bundleContentLimit'].forEach(function(id){byId(id).addEventListener('input',syncBundleCard);});
   var categoryInputs=document.querySelectorAll('input[data-inventory],input[data-export],#includeSensitive'); for(var ci=0;ci<categoryInputs.length;ci++){categoryInputs[ci].addEventListener('change',function(){
@@ -7495,6 +7500,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       strip.appendChild(add);if(asel){selEl=add;}
       if(focused===akey){add.focus();}
       row.appendChild(strip);box.appendChild(row);
+      tmMovable(strip,{key:'conn:'+g.kind,item:'.vm-conn-slot',id:function(n){var t=n.querySelector('[data-conn-server]');return t?t.getAttribute('data-conn-server'):'';},label:function(n){var t=n.querySelector('[data-conn-server]');return t?t.getAttribute('data-conn-server'):'this tab';},focus:function(n){return n.querySelector('.vm-conn-tab');}});
       if(keepScroll[g.kind]){strip.scrollLeft=keepScroll[g.kind];}
     });
     // The tab shown stays in view in its row.
@@ -9066,7 +9072,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{},cols:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{},order:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -9131,7 +9137,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -9144,6 +9150,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var inv=placeObj(saved.inv);Object.keys(inv).forEach(function(k){if(!place.inv[k]){place.inv[k]=placeObj(inv[k]);}});
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
       var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
+      var to=placeObj(saved.order);Object.keys(to).forEach(function(k){if(!place.order[k]&&Array.isArray(to[k])){place.order[k]=to[k].filter(function(x){return typeof x==='string';}).slice(0,tmMax);}});tmApplyAll();
       var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
@@ -9154,6 +9161,102 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       placeMoved=true;
     });
   }
+  // ---- Movable tabs (rule 131, owner 2026-12-01: "tabs should be moveable
+  // to organize at will"). tmMovable(strip,o) lets the items of one tab strip
+  // be dragged into another order, or moved with Ctrl+Shift+Left/Right or the
+  // right-click menu (Move left, Move right, Move to the start or end, Put
+  // back the original order). o.key names the strip, o.item selects its
+  // movable items (Add tabs and other buttons stay where they are, after
+  // them), o.id(node) gives an item's id and o.natural, when given, the
+  // original order. The order is kept with the remembered places
+  // (place.order, ui-place.json), so it survives redraws and restarts; an item
+  // the saved order does not know goes after the others. Moving changes only
+  // where a tab is drawn: what each tab opens is unchanged.
+  var tmMenuEl=null,tmDrag=null,tmMax=64;
+  function tmSaved(key){var o=place&&place.order&&place.order[key];return Array.isArray(o)?o:null;}
+  function tmItems(strip,o){return Array.prototype.filter.call(strip.children,function(c){return c.matches(o.item);});}
+  function tmPlace(strip,o,ordered){
+    var items=tmItems(strip,o);if(ordered.every(function(n,i){return n===items[i];})){return;}
+    var f=document.activeElement,anchor=items.length?items[items.length-1].nextSibling:null;
+    ordered.forEach(function(n){strip.insertBefore(n,anchor);});
+    if(f&&f!==document.activeElement&&strip.contains(f)){f.focus();}
+  }
+  function tmApply(strip,o){
+    var items=tmItems(strip,o),saved=tmSaved(o.key);if(!saved||items.length<2){return;}
+    var rank={};saved.forEach(function(id,i){rank[id]=i;});
+    tmPlace(strip,o,items.map(function(n,i){var id=o.id(n);return {n:n,r:rank.hasOwnProperty(id)?rank[id]:saved.length+i};}).sort(function(a,b){return a.r-b.r;}).map(function(x){return x.n;}));
+  }
+  function tmSave(strip,o){
+    if(!place.order){place.order={};}delete place.order[o.key];
+    place.order[o.key]=tmItems(strip,o).map(o.id).filter(function(id){return typeof id==='string'&&id;}).slice(0,tmMax);
+    var keys=Object.keys(place.order);if(keys.length>50){delete place.order[keys[0]];}
+    placeSave();if(o.moved){o.moved();}
+  }
+  function tmMoveTo(strip,o,node,to){
+    var items=tmItems(strip,o),from=items.indexOf(node);if(from<0){return;}
+    to=Math.max(0,Math.min(items.length-1,to));if(to===from){return;}
+    var rest=items.filter(function(n){return n!==node;});rest.splice(to,0,node);
+    tmPlace(strip,o,rest);tmSave(strip,o);
+  }
+  function tmReset(strip,o){
+    if(place.order){delete place.order[o.key];}
+    var nat=strip.tmNatural||[],rank={};nat.forEach(function(id,i){rank[id]=i;});var items=tmItems(strip,o);
+    tmPlace(strip,o,items.map(function(n,i){var id=o.id(n);return {n:n,r:rank.hasOwnProperty(id)?rank[id]:nat.length+i};}).sort(function(a,b){return a.r-b.r;}).map(function(x){return x.n;}));
+    placeSave();if(o.moved){o.moved();}
+  }
+  function tmFocusOf(node,o){return o.focus?o.focus(node):node;}
+  function tmMenuClose(back){if(!tmMenuEl){return;}var m=tmMenuEl;tmMenuEl=null;if(m.parentNode){m.parentNode.removeChild(m);}if(back&&m.tmBack&&document.contains(m.tmBack)){m.tmBack.focus();}}
+  function tmMenu(strip,o,node,x,y){
+    tmMenuClose(false);
+    var items=tmItems(strip,o),i=items.indexOf(node),label=o.label?o.label(node):'this tab',saved=!!tmSaved(o.key);
+    var m=el('div','help-list tm-menu');m.setAttribute('role','menu');m.setAttribute('aria-label','Move '+label);m.tmBack=tmFocusOf(node,o);
+    [['Move left',i>0,function(){tmMoveTo(strip,o,node,i-1);}],['Move right',i<items.length-1,function(){tmMoveTo(strip,o,node,i+1);}],
+     ['Move to the start',i>0,function(){tmMoveTo(strip,o,node,0);}],['Move to the end',i<items.length-1,function(){tmMoveTo(strip,o,node,items.length-1);}],
+     ['Put back the original order',saved,function(){tmReset(strip,o);}]].forEach(function(a){
+      var b=el('button','',a[0]);b.type='button';b.setAttribute('role','menuitem');b.disabled=!a[1];b.setAttribute('data-tm-action',a[0]);
+      b.addEventListener('click',function(e){e.stopPropagation();tmMenuClose(true);a[2]();var f=tmFocusOf(node,o);if(f&&document.contains(f)){f.focus();}});m.appendChild(b);});
+    m.addEventListener('keydown',function(e){
+      var list=Array.prototype.filter.call(m.querySelectorAll('button'),function(b){return !b.disabled;}),k=list.indexOf(document.activeElement);
+      if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();tmMenuClose(true);}
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();if(list.length){list[(k+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();}}
+    });
+    // Inside a modal window the menu belongs to that window, or the page
+    // behind it would hold it out of reach.
+    var host=strip.closest('dialog[open]')||document.body;host.appendChild(m);
+    var w=m.offsetWidth,h=m.offsetHeight,ox=0,oy=0,vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+    if(host!==document.body){var hr=host.getBoundingClientRect();ox=hr.left-host.scrollLeft;oy=hr.top-host.scrollTop;}else{ox=-window.pageXOffset;oy=-window.pageYOffset;}
+    m.style.left=(Math.max(4,Math.min(x,vw-w-4))-ox)+'px';
+    m.style.top=(Math.max(4,Math.min(y,vh-h-4))-oy)+'px';
+    tmMenuEl=m;m.tabIndex=-1;var first=m.querySelector('button:not(:disabled)');(first||m).focus();
+  }
+  ['mousedown','wheel'].forEach(function(t){window.addEventListener(t,function(e){if(tmMenuEl&&!(e.target&&e.target.nodeType===1&&tmMenuEl.contains(e.target))){tmMenuClose(false);}},true);});
+  ['resize','blur'].forEach(function(t){window.addEventListener(t,function(e){if(e.target===window){tmMenuClose(false);}});});
+  function tmClearMarks(strip){Array.prototype.forEach.call(strip.querySelectorAll('.tm-before,.tm-after,.tm-dragging'),function(n){n.classList.remove('tm-before','tm-after','tm-dragging');});}
+  function tmMovable(strip,o){
+    if(!strip){return;}
+    strip.tmOpts=o;var items=tmItems(strip,o);
+    strip.tmNatural=o.natural?o.natural.slice():items.map(o.id);
+    items.forEach(function(n){n.draggable=true;n.classList.add('tm-item');});
+    tmApply(strip,o);
+    if(strip.tmBound){return;}strip.tmBound=true;strip.setAttribute('data-tm-key',o.key);
+    var item=function(e){var n=e.target&&e.target.closest?e.target.closest(strip.tmOpts.item):null;return n&&n.parentNode===strip?n:null;};
+    strip.addEventListener('dragstart',function(e){var n=item(e);if(!n){return;}tmMenuClose(false);tmDrag={strip:strip,node:n};n.classList.add('tm-dragging');
+      try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',strip.tmOpts.label?strip.tmOpts.label(n):'');}catch(err){}});
+    function after(e,n){var r=n.getBoundingClientRect();return e.clientX>r.left+r.width/2;}
+    strip.addEventListener('dragover',function(e){if(!tmDrag||tmDrag.strip!==strip){return;}e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(err){}
+      var n=item(e);Array.prototype.forEach.call(strip.querySelectorAll('.tm-before,.tm-after'),function(x){if(x!==n){x.classList.remove('tm-before','tm-after');}});
+      if(n&&n!==tmDrag.node){var a=after(e,n);n.classList.toggle('tm-after',a);n.classList.toggle('tm-before',!a);}});
+    strip.addEventListener('drop',function(e){if(!tmDrag||tmDrag.strip!==strip){return;}e.preventDefault();var o2=strip.tmOpts,n=item(e),d=tmDrag.node;tmClearMarks(strip);tmDrag=null;
+      if(!n||n===d){return;}var list=tmItems(strip,o2),to=list.indexOf(n),from=list.indexOf(d);if(after(e,n)){to++;}if(from<to){to--;}tmMoveTo(strip,o2,d,to);});
+    strip.addEventListener('dragend',function(){tmClearMarks(strip);tmDrag=null;});
+    strip.addEventListener('contextmenu',function(e){var n=item(e);if(!n){return;}e.preventDefault();tmMenu(strip,strip.tmOpts,n,e.clientX,e.clientY);});
+    strip.addEventListener('keydown',function(e){var n=item(e);if(!n){return;}var o2=strip.tmOpts;
+      if((e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')&&!e.ctrlKey&&!e.altKey){e.preventDefault();e.stopPropagation();var r=n.getBoundingClientRect();tmMenu(strip,o2,n,r.left,r.bottom+2);return;}
+      if(e.ctrlKey&&e.shiftKey&&!e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();e.stopPropagation();var list=tmItems(strip,o2);tmMoveTo(strip,o2,n,list.indexOf(n)+(e.key==='ArrowLeft'?-1:1));var f=tmFocusOf(n,o2);if(f){f.focus();}}
+    });
+  }
+  // Every strip still on screen takes the saved order once it is read.
+  function tmApplyAll(){Array.prototype.forEach.call(document.querySelectorAll('[data-tm-key]'),function(s){if(s.tmOpts){tmApply(s,s.tmOpts);if(s.tmOpts.moved){s.tmOpts.moved();}}});}
   // ---- Sortable tables (rule 105). Every table whose header row is plain
   // text gets a sort button in each header cell: one click sorts up, the
   // next down, the third returns to the order the screen chose. Values are
@@ -13800,6 +13903,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var list=byId('mpPlanList');list.textContent='';
     vmArr(mpState.plans).forEach(function(p){var pc=custForPlan(p),b=el('button','secondary-button mp-plan-button',p.name+(pc?' · '+pc:'')+' ('+p.summary.done+'/'+p.summary.total+' cut over)');b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');list.appendChild(b);});
     var add=el('button','primary-button','New plan');add.type='button';add.id='mpNewButton';list.appendChild(add);
+    tmMovable(list,{key:'plans',item:'.mp-plan-button',id:function(n){return n.getAttribute('data-mp-plan');},label:function(n){return n.textContent;}});
     if(!vmArr(mpState.plans).length&&!mpEditing){list.appendChild(emptyState('No plans yet','No plans yet. Read vCenter, ESXi or a Hyper-V host in Discovery, then choose New plan, or let New migration build the plan with you.',[{label:'Start in New migration',id:'mpEmptyWizard',run:function(){nwStartWith('vms');}},{label:'Read VMware or Hyper-V in Discovery',run:function(){showTool('environment');}}]));}
     byId('mpNew').classList.toggle('hidden',!mpEditing);
     byId('mpDetail').classList.toggle('hidden',!plan||!!mpEditing);
@@ -15129,10 +15233,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       tab.appendChild(el('span','cn-dot'+(st?' '+st:'')));tab.appendChild(el('span','',s.target.name||s.target.id));tab.appendChild(el('span','cn-chip',cnPlatformName(s.target.platform)));
       var x=el('button','cn-tab-close','\u00d7');x.type='button';x.title='Close the console of '+(s.target.name||'this VM');x.setAttribute('aria-label',x.title);
       x.addEventListener('click',function(e){e.stopPropagation();cnCloseSession(s);});tab.appendChild(x);
+      tab.setAttribute('data-cn-key',String(s.key));
       tab.addEventListener('click',function(){cnActive=s.key;cnRender();if(cnLive(s)){s.canvas.focus();}});
       tab.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();cnActive=s.key;cnRender();}});
       box.appendChild(tab);
     });
+    tmMovable(box,{key:'consoles',item:'.cn-tab',id:function(n){return n.getAttribute('data-cn-key');},label:function(n){return n.textContent.replace(/\u00d7$/,'');}});
   }
   function cnRenderScreen(){
     var screen=byId('cnScreen'),s=cnCurrent();

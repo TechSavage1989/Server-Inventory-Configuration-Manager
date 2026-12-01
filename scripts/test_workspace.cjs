@@ -1731,6 +1731,72 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.keyboard.press('Alt+1');await f.page.waitForFunction(()=>document.querySelector('[data-tool="environment"]').getAttribute('aria-pressed')==='true');
   await waitTitle('SQL01');assert.equal(await view(),'vms');assert.equal(await objTab(),tab);
  }finally{await f.close();}});
+ await check('Tabs move by dragging, Ctrl+Shift+arrows or the right-click menu, Add tabs stay last and the order comes back after a restart',async()=>{const f=await fixture(browser);try{
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await vmwareConnected(f);
+  const vc2=vmwareInventoryFixture();Object.assign(vc2,{server:'esx02.example.com',serverType:'ESXi host'});const vc3=vmwareInventoryFixture();Object.assign(vc3,{server:'esx03.example.com',serverType:'ESXi host'});
+  const vcConn={server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',account:'readonly@vsphere.local',signedIn:true,active:true,vms:4,hosts:3};
+  const e2={server:'esx02.example.com',kind:'vsphere',serverType:'ESXi host',account:'root',signedIn:true,active:false,vms:4,hosts:3},e3=Object.assign({},e2,{server:'esx03.example.com'});
+  f.vm.others={'esx02.example.com':{inventory:vc2,plan:f.vm.plan,conn:e2},'esx03.example.com':{inventory:vc3,plan:f.vm.plan,conn:e3}};Object.assign(f.state.vmware,{connections:[vcConn,e2,e3]});
+  const row='#vmConnTabs .vm-conn-group[data-kind="vsphere"]';
+  const order=()=>f.page.locator(row+' .vm-conn-strip > *').evaluateAll(l=>l.map(n=>{const t=n.querySelector('[data-conn-server]');return t?t.getAttribute('data-conn-server'):(n.getAttribute('data-conn-add')?'add':'?');}));
+  await f.page.waitForFunction(r=>document.querySelectorAll(r+' [data-conn-server]').length===3,row);
+  assert.deepEqual(await order(),['vc01.example.com','esx02.example.com','esx03.example.com','add']);
+  const box=await f.page.locator('#vmConnTabs').boundingBox();
+  // Drag: esx03 before vc01. Nothing is read or switched, and nothing else moves.
+  const reads=f.vmwareCalls.length;
+  await dragTo(f,row+' [data-conn-server="esx03.example.com"]',row+' [data-conn-server="vc01.example.com"]');
+  await f.page.waitForFunction(r=>document.querySelector(r+' .vm-conn-strip').firstElementChild.querySelector('[data-conn-server="esx03.example.com"]'),row);
+  assert.deepEqual(await order(),['esx03.example.com','vc01.example.com','esx02.example.com','add'],'dragging moves the tab and the Add tab stays last');
+  assert.equal(f.vmwareCalls.length,reads,'moving a tab reads and switches nothing');
+  assert.deepEqual(await f.page.locator('#vmConnTabs').boundingBox(),box,'moving a tab moves nothing else');
+  assert.equal(await f.page.locator('#vmDrawerTitle').textContent(),'vc01.example.com');
+  // Keyboard: Ctrl+Shift+Right moves the focused tab and keeps focus on it.
+  await f.page.locator(row+' [data-conn-server="vc01.example.com"]').focus();await f.page.keyboard.press('Control+Shift+ArrowRight');
+  assert.deepEqual(await order(),['esx03.example.com','esx02.example.com','vc01.example.com','add']);
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'vc01.example.com','focus stays on the moved tab');
+  await f.page.keyboard.press('Control+Shift+ArrowRight');assert.equal((await order())[2],'vc01.example.com','the last tab never passes the Add tab');
+  // The right-click menu: Move to the start; at the start Move left is off.
+  await f.page.locator(row+' [data-conn-server="esx02.example.com"]').click({button:'right'});
+  const menu=f.page.locator('.tm-menu');await menu.waitFor();
+  assert.deepEqual(await menu.locator('button').evaluateAll(l=>l.map(b=>[b.textContent,b.disabled])),[['Move left',false],['Move right',false],['Move to the start',false],['Move to the end',false],['Put back the original order',false]]);
+  await menu.locator('[data-tm-action="Move to the start"]').click();assert.equal(await menu.count(),0,'the menu closes');
+  assert.deepEqual(await order(),['esx02.example.com','esx03.example.com','vc01.example.com','add']);
+  await f.page.locator(row+' [data-conn-server="esx02.example.com"]').focus();await f.page.keyboard.press('Shift+F10');await menu.waitFor();
+  assert.equal(await menu.locator('[data-tm-action="Move left"]').isDisabled(),true,'Move left is off for the first tab');
+  await f.page.keyboard.press('Escape');assert.equal(await menu.count(),0);
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-conn-server')),'esx02.example.com','Escape gives focus back to the tab');
+  // A redraw keeps the order; a tab opened later goes last before Add.
+  f.state.vmware.connections=[vcConn,e2,e3,Object.assign({},e2,{server:'esx04.example.com'})];
+  await f.page.waitForFunction(r=>document.querySelectorAll(r+' [data-conn-server]').length===4,row);
+  assert.deepEqual(await order(),['esx02.example.com','esx03.example.com','vc01.example.com','esx04.example.com','add']);
+  // Top tabs move too; Alt+1 to 5 keep naming the same sections.
+  await dragTo(f,'#tabButtonMigration','#tabButtonDiscovery');
+  await f.page.waitForFunction(()=>document.querySelector('.app-tabs').firstElementChild.id==='tabButtonMigration');
+  await f.page.keyboard.press('Alt+5');await f.page.waitForFunction(()=>document.querySelector('#tabButtonMigration').getAttribute('aria-selected')==='true');
+  await f.page.keyboard.press('Alt+1');await f.page.waitForFunction(()=>document.querySelector('#tabButtonDiscovery').getAttribute('aria-selected')==='true');
+  // Plans move the same way; New plan stays last.
+  f.plans.plans=['Wave 1','Wave 2'].map((name,i)=>({id:'p'+(i+1),name,server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:0,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:[]}));
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpPlanList [data-mp-plan]').length===2);
+  await f.page.locator('#mpPlanList [data-mp-plan="p2"]').focus();await f.page.keyboard.press('Control+Shift+ArrowLeft');
+  assert.deepEqual(await f.page.locator('#mpPlanList > button').evaluateAll(l=>l.map(b=>b.getAttribute('data-mp-plan')||b.id)),['p2','p1','mpNewButton']);
+  await f.page.waitForTimeout(1600);
+  const saved=f.uiPlace.saved.order;
+  assert.deepEqual(saved['conn:vsphere'],['esx02.example.com','esx03.example.com','vc01.example.com'],'the order saved is the last one moved; a tab opened later goes last');
+  assert.deepEqual(saved.top.slice(0,2),['migration','discovery']);assert.deepEqual(saved.plans,['p2','p1']);
+  // After a restart every strip comes back in the saved order.
+  await f.page.reload();
+  await f.page.waitForFunction(()=>document.querySelector('.app-tabs').firstElementChild.id==='tabButtonMigration');
+  await f.page.waitForFunction(()=>{const l=[...document.querySelectorAll('#mpPlanList [data-mp-plan]')].map(b=>b.getAttribute('data-mp-plan'));return l.join()==='p2,p1';});
+  await goTool(f,'environment');
+  await f.page.waitForFunction(r=>[...document.querySelectorAll(r+' [data-conn-server]')].map(b=>b.getAttribute('data-conn-server')).join()==='esx02.example.com,esx03.example.com,vc01.example.com,esx04.example.com',row);
+  // Put back the original order.
+  await f.page.locator(row+' [data-conn-server="vc01.example.com"]').click({button:'right'});await menu.waitFor();
+  await menu.locator('[data-tm-action="Put back the original order"]').click();
+  assert.deepEqual(await order(),['vc01.example.com','esx02.example.com','esx03.example.com','esx04.example.com','add']);
+  await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
+  assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
+ }finally{await f.close();}});
  await check('Every table sorts by its columns in natural order, keeps the layout still and remembers the sort after a restart',async()=>{const f=await fixture(browser);try{
   f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
   // Natural order by what a column holds: dates, sizes, addresses, states.
@@ -1888,7 +1954,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const barHeight=()=>f.page.locator('.status-bar').evaluate(e=>e.getBoundingClientRect().height);const barBefore=await barHeight();
   await f.page.locator('#cnHide').click();assert(await f.page.locator('#cnReopen').isVisible());assert.equal(await f.page.locator('#cnReopen').textContent(),'Consoles (1)');
   assert(await f.page.locator('.status-bar #cnReopen').isVisible(),'the Consoles button sits in the status bar');assert(Math.abs(await barHeight()-barBefore)<0.5,'showing the Consoles button does not change the status bar height');assert(await f.page.locator('#shortcutsButton').isVisible(),'Keyboard shortcuts stays visible beside it');assert.deepEqual(await coveredControls(f.page),[],'the Consoles button covers nothing');
-  await f.page.locator('#cnReopen').click();await f.page.locator('#cnTabs .cn-tab button[aria-label^="Close"]').click();
+  await f.page.locator('#cnReopen').click();
+  // Console tabs move like every tab strip; the menu opens inside the console window, in reach.
+  assert.equal(await f.page.locator('#cnTabs').getAttribute('data-tm-key'),'consoles');
+  await f.page.locator('#cnTabs .cn-tab').first().click({button:'right'});await f.page.locator('#consoleDialog .tm-menu').waitFor();
+  assert.equal(await f.page.locator('#consoleDialog .tm-menu [data-tm-action="Move right"]').isDisabled(),true,'one console has nowhere to move');
+  await f.page.keyboard.press('Escape');assert.equal(await f.page.locator('.tm-menu').count(),0);assert(await f.page.locator('#consoleDialog').evaluate(d=>d.open),'Escape closes only the menu');
+  await f.page.locator('#cnTabs .cn-tab button[aria-label^="Close"]').click();
   await f.page.waitForFunction(()=>!document.querySelector('#consoleDialog').open);assert.equal(f.consoleCalls.filter(c=>c.action==='close').length,1);
   assert(f.consoleCalls.every(c=>c.token==='workspace-test'));assert.deepEqual(f.dialogs,[]);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}});
