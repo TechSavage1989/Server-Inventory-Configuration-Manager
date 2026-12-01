@@ -105,6 +105,9 @@ type asRow struct {
 	StateText string `json:"stateText"`
 	// Reason says why the row is in its state and what to do next.
 	Reason string `json:"reason,omitempty"`
+	// Leftover is a VM an earlier cutover left under a plan VM's new name
+	// (movebatch_leftover.go); the row offers Clean up and cut over again.
+	Leftover *mbLeftover `json:"leftover,omitempty"`
 	// Percent is the running copy's progress, -1 when nothing runs.
 	Percent int `json:"percent"`
 	// BytesRead lets the page measure speed when BytesPerSecond is 0.
@@ -388,8 +391,22 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.State, row.Reason = asCuttingOver, asCutoverReason(vm.Live)
 	case vm.State == mbTesting || vm.Test != nil:
 		row.State, row.Reason = asTesting, "A test VM runs on differencing disks; syncs wait until the test ends."
+	case mbLeftoverBusy(&vm.mbVM):
+		row.State, row.Reason, row.Leftover = asCuttingOver, mbLeftoverText(vm.Leftover), vm.Leftover
+		if vm.Leftover.Step == mbLOStepCopies {
+			row.Percent = vm.Leftover.Percent
+		}
+	case vm.Leftover != nil:
+		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
 	case plan.Paused:
 		row.State, row.Reason = asPaused, "The plan "+plan.Name+" is paused. Resume it to carry on."
+	case vm.State == mbFailed && (!vm.CutoverFailed.IsZero() || mbNameTakenError(vm.Error)):
+		row.State = asFailed
+		row.Reason = "The cutover failed"
+		if vm.Error != "" {
+			row.Reason += ": " + strings.TrimSuffix(vm.Error, ".")
+		}
+		row.Reason += ". It is not tried again by itself; syncs carry on until you cut over again."
 	case vm.State == mbFailed:
 		row.State = asFailed
 		row.Reason = "The last round failed"

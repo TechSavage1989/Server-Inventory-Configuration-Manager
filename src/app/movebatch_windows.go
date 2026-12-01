@@ -185,6 +185,16 @@ func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine,
 	return nil, vmMachine{}, errors.New("the VM is no longer in the inventory")
 }
 
+// MemoryNeedMB is the memory the new VM is given (the source's, as
+// vmHyperVPlanFor sets it).
+func (t *mbHostTarget) MemoryNeedMB(plan *mbPlan, vm *mbVM) (int64, error) {
+	_, m, err := t.machine(plan, vm)
+	if err != nil {
+		return 0, err
+	}
+	return int64(m.MemoryMB), nil
+}
+
 func (t *mbHostTarget) Check(plan *mbPlan, vm *mbVM) error {
 	_, m, err := t.machine(plan, vm)
 	if err != nil {
@@ -696,6 +706,46 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 		err = runner.BeginRollbackAction(input.ID, input.VMIDs[0], input.Action == "migrateAgain")
+	case "checkLeftover":
+		// Look for a VM under the new VM's name now (read only,
+		// movebatch_leftover.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		var lo *mbLeftover
+		lo, err = runner.CheckLeftover(ctx, input.ID, input.VMIDs[0])
+		cancel()
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "leftover": lo})
+			return
+		}
+	case "cleanupCutover":
+		// Clean up and cut over again: remove the VM an earlier cutover
+		// left (only this application's own, off, on this VM's copies),
+		// then cut over. The VM's name is confirmed in the chosen style
+		// (rule 55).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		name := ""
+		plans, _, _ := runner.View()
+		for _, p := range plans {
+			if p.ID == input.ID {
+				for _, v := range p.VMs {
+					if v.ID == input.VMIDs[0] {
+						name = v.Name
+					}
+				}
+			}
+		}
+		if name == "" || !strings.EqualFold(strings.TrimSpace(input.Confirm), name) {
+			fail(http.StatusBadRequest, "Confirm with the VM's name: the VM an earlier cutover left is removed and the VM is cut over.")
+			return
+		}
+		err = runner.BeginLeftoverCleanup(input.ID, input.VMIDs[0])
 	case "findTest":
 		// Look for a test VM whose ID was not recorded (read only), so its
 		// console opens and End test removes it by ID.
