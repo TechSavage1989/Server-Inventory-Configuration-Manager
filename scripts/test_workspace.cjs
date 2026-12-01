@@ -5830,10 +5830,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'ag2',name:'WEB01',address:'web01.example.com:44390',live:{reachable:false,error:'no answer from web01.example.com:44390',jobs:[],alerts:[]}}],
    summary:{agents:2,unreachable:1,jobs:3,healthy:1,behind:1,failing:1,paused:0,cutOver:0,alerts:0}});
   await goTool(f,'replicate');await f.page.waitForFunction(()=>document.querySelectorAll('#rpAgents .rp-agent').length===2,null,{timeout:15000});
-  const bars=await f.page.locator('#rpAgents .rp-bar').evaluateAll(n=>n.map(b=>b.getAttribute('aria-valuenow')+' '+b.className));assert.deepEqual(bars.slice(0,2),['25 rp-bar active','25 rp-bar active'],bars.join());
-  const rowText=await f.page.locator('#rpAgents .rp-progress-text').allTextContents();assert(rowText[0].startsWith('Round 4: 25% compared, 25.0 GB of 100 GB checked for changes, 4.0 GB of changes sent'),rowText[0]);assert(rowText[1].startsWith('Initial copy: 25%, 12.5 GB of 50.0 GB copied'),rowText[1]);
+  const bars=await f.page.locator('#rpAgents .rp-bar').evaluateAll(n=>n.map(b=>b.getAttribute('aria-valuenow')+' '+b.className));assert.deepEqual(bars.slice(0,2),['25 rp-bar active rp-bar-thin','25 rp-bar active rp-bar-thin'],bars.join());
+  // One line per job: a few words and the percentage, the full line on hover and in the job's details.
+  const rowText=await f.page.locator('#rpAgents .rp-progress').evaluateAll(n=>n.map(t=>[t.querySelector('.rp-progress-text').textContent,t.querySelector('[data-dp-pct]').textContent,t.title]));assert.deepEqual(rowText[0].slice(0,2),['Round 4','25%']);assert(rowText[0][2].startsWith('Round 4: 25% compared, 25.0 GB of 100 GB checked for changes, 4.0 GB of changes sent'),rowText[0][2]);assert.equal(rowText[1][0],'Initial copy');assert(rowText[1][2].startsWith('Initial copy: 25%, 12.5 GB of 50.0 GB copied'),rowText[1][2]);
+  for(const tr of await f.page.locator('#rpAgents .rp-jobs tbody tr').all()){assert((await tr.boundingBox()).height<=44,'each job is one line: '+await tr.textContent());}
   // The initial copy milestone: a whole copy says so, with Test failover and Cut over; one still copying does not.
-  const milestones=await f.page.locator('#rpAgents .rp-milestone').allTextContents();assert.equal(milestones.length,3,milestones.join('|'));assert(milestones.every(t=>t.startsWith('Initial copy complete')&&t.endsWith('ready to cut over.')),milestones.join('|'));
+  assert.equal(await f.page.locator('#rpAgents tr[data-rp-row="ag1|j2"] .rp-progress-text').textContent(),'Ready to cut over');
   assert.deepEqual(await f.page.locator('#rpAgents [data-rp-goto-cutover]').evaluateAll(n=>n.map(b=>b.getAttribute('data-rp-goto-cutover'))),['ag1|j1','ag1|j2','ag1|j3']);assert.equal(await f.page.locator('[data-rp-test="ag1|j4"]').count(),0);
   assert((await f.page.locator('#rpSummary [data-rp-filter="healthy"]').getAttribute('title')).includes('initial copy is complete'));
   f.repl.agents[0].live.jobs[1].status=Object.assign({},f.repl.agents[0].live.jobs[1].status,{state:'idle',rounds:1,recoveryPoint:'2026-11-25T14:05:00Z',initialCopyAt:'2026-11-25T14:06:00Z',disks:[]});
@@ -5842,26 +5844,27 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert((await f.page.locator('#rpDetailsFacts').textContent()).includes('Initial copy complete'));
   f.repl.agents[0].live.jobs[1].status=Object.assign({},f.repl.agents[0].live.jobs[1].status,{state:'syncing',rounds:0,recoveryPoint:'',initialCopyAt:'',disks:[{source:'0',target:'PRINT01-disk0.vhdx',size:53687091200,chunks:12800,done:3200,read:13421772800,sent:6442450944}]});
   await f.page.waitForFunction(()=>!document.querySelector('[data-rp-test="ag1|j4"]'),null,{timeout:15000});await f.page.locator('#rpDetailsClose').click();
-  assert((await f.page.locator('#rpAgents').textContent()).includes('Failed: the receiver at 192.0.2.50 did not answer'));
+  assert.equal(await f.page.locator('#rpAgents tr[data-rp-row="ag1|j3"] .rp-progress-text').textContent(),'Failed, retries on its own');assert(!(await f.page.locator('#rpAgents').textContent()).includes('did not answer'),'the error itself is in the job details');
+  const advice=async id=>{await f.page.locator('#rpAgents tr[data-rp-row="ag1|'+id+'"] td:first-child').click();await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));const t=await f.page.locator('#rpDetailsAdvice').textContent();await f.page.locator('#rpDetailsClose').click();return t;};
+  assert((await advice('j3')).includes('Error: the receiver at 192.0.2.50 did not answer'));
   // A long error (URL and certificate thumbprint) wraps: the row's Open button stays in view and a click anywhere on the row opens the job.
   const longError='disk 0: Post "https://192.0.2.50:44380/v1/hello": the receiver\'s certificate thumbprint is 9E:AB:8E:25:DF:2F:79:7C:BD:6A:7A:19:AD:34:DA:CC:7E:4D:19:48:6D:F6:F1:22:DE:ED:56:45:09:81:58:C0, not the one entered for this job';
   f.repl.agents[0].live.jobs[3].status=Object.assign({},f.repl.agents[0].live.jobs[3].status,{lastError:longError});
   for(const size of [{width:1008,height:690},{width:1440,height:1000}]){
-   await f.page.setViewportSize(size);await f.page.waitForFunction(()=>/9E:AB:8E:25/.test(document.querySelector('#rpAgents').textContent),null,{timeout:15000});
+   await f.page.setViewportSize(size);await f.page.waitForFunction(()=>/9E:AB:8E:25/.test(document.querySelector('#rpAgents tr[data-rp-row="ag1|j3"] .rp-progress').title),null,{timeout:15000});
    const fit=await f.page.evaluate(()=>{const t=document.querySelector('#rpAgents .rp-jobs'),box=t.parentElement.getBoundingClientRect(),open=document.querySelector('[data-rp-open="ag1|j3"]').getBoundingClientRect();return {table:Math.round(t.getBoundingClientRect().right),box:Math.round(box.right),open:Math.round(open.right),body:document.querySelector('#rpAgents').scrollWidth-document.querySelector('#rpAgents').clientWidth};});
    assert(fit.table<=fit.box+1&&fit.open<=fit.box+1&&fit.body<=1,JSON.stringify(size)+' '+JSON.stringify(fit));
   }
-  await f.page.locator('#rpAgents tr[data-rp-row="ag1|j3"]:not(.rp-advice) td:nth-child(4)').click();await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));
+  await f.page.locator('#rpAgents tr[data-rp-row="ag1|j3"] td:nth-child(4)').click();await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));
   assert((await f.page.locator('#rpDetails').textContent()).includes('SQL01'));await f.page.locator('#rpDetailsClose').click();
-  await f.page.locator('[data-rp-advice="j3"]').click();await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));await f.page.locator('#rpDetailsClose').click();
-  f.repl.agents[0].live.jobs[3].status=Object.assign({},f.repl.agents[0].live.jobs[3].status,{lastError:'the receiver at 192.0.2.50 did not answer'});await f.page.waitForFunction(()=>!/9E:AB:8E:25/.test(document.querySelector('#rpAgents').textContent),null,{timeout:15000});
+  f.repl.agents[0].live.jobs[3].status=Object.assign({},f.repl.agents[0].live.jobs[3].status,{lastError:'the receiver at 192.0.2.50 did not answer'});await f.page.waitForFunction(()=>!/9E:AB:8E:25/.test(document.querySelector('#rpAgents tr[data-rp-row="ag1|j3"] .rp-progress').title),null,{timeout:15000});
   assert.equal(await f.page.locator('#rpSummary [data-rp-filter="behind"]').evaluate(e=>e.tagName),'BUTTON');assert.equal(await f.page.locator('#rpSummary [data-rp-filter="behind"]').evaluate(e=>getComputedStyle(e).cursor),'pointer');
   await f.page.locator('#rpSummary [data-rp-filter="behind"]').click();
   assert.equal(await f.page.locator('#rpSummary [data-rp-filter="behind"]').getAttribute('aria-pressed'),'true');
-  assert.deepEqual(await f.page.locator('#rpAgents .rp-jobs tbody tr:not(.rp-advice) td:first-child').allTextContents(),['PRINT01','FILE01']);assert((await f.page.locator('[data-rp-advice="j4"]').textContent()).includes('initial copy is still running'));
-  assert((await f.page.locator('[data-rp-advice="j2"]').textContent()).includes('over the 15-minute RPO'));assert((await f.page.locator('.rp-filter-bar').textContent()).includes('Jobs behind their RPO: 2 jobs'));
+  assert.deepEqual(await f.page.locator('#rpAgents .rp-jobs tbody tr td:first-child').allTextContents(),['PRINT01','FILE01']);assert((await advice('j4')).includes('initial copy is still running'));
+  assert((await advice('j2')).includes('over the 15-minute RPO'));assert((await f.page.locator('.rp-filter-bar').textContent()).includes('Jobs behind their RPO: 2 jobs'));
   await f.page.locator('#rpSummary [data-rp-filter="failing"]').click();
-  assert.deepEqual(await f.page.locator('#rpAgents .rp-jobs tbody tr:not(.rp-advice) td:first-child').allTextContents(),['SQL01']);assert((await f.page.locator('[data-rp-advice="j3"]').textContent()).includes('the receiver at 192.0.2.50 did not answer'));
+  assert.deepEqual(await f.page.locator('#rpAgents .rp-jobs tbody tr td:first-child').allTextContents(),['SQL01']);assert((await advice('j3')).includes('the receiver at 192.0.2.50 did not answer'));
   await f.page.locator('#rpSummary [data-rp-filter="unreachable"]').click();
   assert.deepEqual(await f.page.locator('#rpAgents .rp-agent-title strong').allTextContents(),['WEB01']);
   await f.page.locator('.rp-filter-bar [data-rp-filter]').click();assert.equal(await f.page.locator('.rp-filter-bar').count(),0);assert.equal(await f.page.locator('#rpAgents .rp-agent').count(),2);
@@ -5872,15 +5875,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('A cutover that stops moving says so and can be cancelled: no progress, verifying on the receiver, Cancel cutover and both logs',async()=>{const f=await fixture(browser);try{
   const status={state:'cutting-over',message:'Cutting over: sending the last changes and verifying every disk.',recoveryPoint:'2026-11-26T08:18:09Z',rounds:2,phase:'copying',lastProgress:'2026-11-26T08:30:00Z',stallAfterSeconds:300,cutoverAttempt:1,logFolder:'C:\\ProgramData\\Server Inventory and Migration Manager Agent\\Logs',disks:[{source:'0',target:'PRINT01-disk0.vhdx',size:96636764160,chunks:23040,done:11750,read:16535624704,sent:595591168}]};
   Object.assign(f.repl,{agents:[{id:'ag1',name:'PRINT01',address:'print01.example.com:44390',live:{reachable:true,platform:'Windows',jobs:[{spec:{id:'j1',name:'PRINT01',rpoMinutes:15,receiver:{address:'hv01.example.com:44380'},stopServices:['Spooler'],disks:[{source:'0',target:'PRINT01-disk0.vhdx'}]},rpoSeconds:660,idleSeconds:400,status}],alerts:[]}}],summary:{agents:1,unreachable:0,jobs:1,healthy:0,behind:1,failing:0,paused:0,cutOver:0,alerts:0}});
-  await goTool(f,'replicate');await f.page.waitForFunction(()=>document.querySelector('#rpAgents .rp-stall'));
-  const stall=await f.page.locator('#rpAgents .rp-stall').textContent();assert(/^No progress for 7 minutes\. /.test(stall)&&stall.includes('stopping this round to try again'),stall);
+  await goTool(f,'replicate');await f.page.waitForFunction(()=>/not moving/.test((document.querySelector('#rpAgents .rp-progress-text')||{}).textContent||''));
+  assert.equal(await f.page.locator('#rpAgents .rp-progress-text').textContent(),'Final round, not moving');const stall=await f.page.locator('#rpAgents .rp-progress').getAttribute('title');assert(/No progress for 7 minutes\. /.test(stall)&&stall.includes('stopping this round to try again'),stall);
   await f.page.locator('[data-rp-open="ag1|j1"]').click();await f.page.waitForFunction(()=>!document.querySelector('#rpDetails').classList.contains('hidden'));
   const facts=await f.page.locator('#rpDetailsFacts').textContent();assert(facts.includes('No progress for 7 minutes'),facts);assert(facts.includes('C:\\ProgramData\\Server Inventory and Migration Manager Agent\\Logs on PRINT01'),facts);
   assert.equal(await f.page.locator('#rpUnschedule').textContent(),'Cancel cutover');assert(await f.page.locator('#rpUnschedule').isEnabled());assert(await f.page.locator('#rpDelete').isDisabled());
   assert((await f.page.locator('#rpButtonsReason').textContent()).includes('Cancel cutover stops the final round'));
   // The receiver verifying the copy is not a stall.
   f.repl.agents[0].live.jobs[0].status=Object.assign({},status,{phase:'finishing',cutoverAttempt:2});
-  await f.page.waitForFunction(()=>(document.querySelector('#rpAgents .rp-stall')||{}).textContent&&document.querySelector('#rpAgents .rp-stall').textContent.startsWith('The receiver is verifying the copy (attempt 2)'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#rpAgents .rp-progress-text').textContent==='Final round, verifying'&&document.querySelector('#rpDetailsFacts').textContent.includes('The receiver is verifying the copy (attempt 2)'),null,{timeout:15000});
   await f.page.locator('#rpUnschedule').click();await f.page.waitForFunction(()=>document.querySelector('#rpDetailsStatus').textContent.includes('Cancelling'));
   assert.deepEqual(f.replCalls.filter(c=>c.action==='job'&&c.body.action==='cancel-cutover').map(c=>c.body),[{agent:'ag1',id:'j1',action:'cancel-cutover'}]);
   await f.page.locator('#rpReceiverLog').click();await f.page.waitForFunction(()=>document.querySelector('#rpDetailsStatus').textContent.includes('receiver log opened'));assert.deepEqual(f.opens.slice(-1),['receiverlog']);
