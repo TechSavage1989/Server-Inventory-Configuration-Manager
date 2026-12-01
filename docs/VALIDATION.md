@@ -6,6 +6,16 @@
 
 3.4.7 release preparation (2026-11-30). Guided Hyper-V builds (#426), customer and site workflows (#413), Linux guest fix-up and changed-block tracking (#416), and local replication agent installation (#425) ship with the migration, recovery point, alert and cutover changes in the batch. The published upgrade starts from the signed v3.4.6 executable, SHA-256 e61fdfd15ff98761097becb238e2eff7f80e00ef3b2d2a9e0238058d8fe24876. Physical cluster failover, SAN access and production Linux workloads still require field validation.
 
+### Publication and Windows upgrade
+
+Stable version 3.4.7 was published on November 30, 2026 (Eastern time) from commit ede900d95eba5009c4b3196cba71effbf6a2a562. [Release v3.4.7](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.7) and [publication PR #429](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/429)
+
+- The Windows executable has SHA-256 0a2ddf9c8e38f022152829fd158a493dbed120a4be20a99fe3ceb86d12272871.
+- The release batch passed source validation. The full Windows suite passed on the same source tree, including native, browser and report checks. [Batch CI](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46553651453) and [full Windows source checks](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46492469592)
+- The release workflow signed and timestamped the executable, tested the signed build and verified the public update feed and downloads. The published 3.4.6 executable downloaded 3.4.7 through the app and restarted. The Windows test also verified saved settings, the existing desktop shortcut, cleanup and rollback. [Release workflow](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46555146486) and [Windows upgrade results](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46555146486/job/142333332761)
+
+The README follows the seven pages of Build Hyper-V hosts. The demo matches the production interface. A browser walkthrough with fictional data covered a standalone host, a two-node cluster, optional ESXi import, an iSCSI portal, a quorum witness, the review summary, VM availability guidance and reading an existing cluster. The two README screenshots and the tour screenshot were captured from 3.4.7. The tour screenshot check passed. Physical cluster failover and SAN access still require field validation.
+
 ## Local agent setup only - 2026-11-30
 
 Source validation for AGENTS.md rule 123: the former remote agent installation API refuses before reading credentials; Linux installation refuses before opening a connection; local agent service creation and existing pairing/jobs remain supported. Passed with Go 1.20.14: focused SSH trust/refusal, agent binary validation, no-PowerShell/no-shadow-deletion, all-server and replication-runbook checks. The Windows test binary compiles with the new refusal-before-payload regression tests; runtime execution belongs to Windows CI.
