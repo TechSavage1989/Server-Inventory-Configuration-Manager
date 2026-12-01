@@ -185,6 +185,16 @@ func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine,
 	return nil, vmMachine{}, errors.New("the VM is no longer in the inventory")
 }
 
+// MemoryNeedMB is the memory the new VM is given (the source's, as
+// vmHyperVPlanFor sets it).
+func (t *mbHostTarget) MemoryNeedMB(plan *mbPlan, vm *mbVM) (int64, error) {
+	_, m, err := t.machine(plan, vm)
+	if err != nil {
+		return 0, err
+	}
+	return int64(m.MemoryMB), nil
+}
+
 func (t *mbHostTarget) Check(plan *mbPlan, vm *mbVM) error {
 	_, m, err := t.machine(plan, vm)
 	if err != nil {

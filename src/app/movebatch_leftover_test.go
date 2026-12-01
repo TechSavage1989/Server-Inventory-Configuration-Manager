@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -14,12 +15,22 @@ type mbLOFakeTarget struct {
 	lmu   sync.Mutex
 	info  mbLeftoverInfo
 	finds int
+	// From call then on (0 never), reads answer later, or fail with failLater.
+	laterFrom int
+	later     mbLeftoverInfo
+	failLater bool
 }
 
 func (f *mbLOFakeTarget) FindLeftover(ctx context.Context, plan *mbPlan, vm *mbVM) (mbLeftoverInfo, error) {
 	f.lmu.Lock()
 	defer f.lmu.Unlock()
 	f.finds++
+	if f.laterFrom > 0 && f.finds >= f.laterFrom {
+		if f.failLater {
+			return mbLeftoverInfo{}, errors.New("WinRM cannot complete the operation")
+		}
+		return f.later, nil
+	}
 	return f.info, nil
 }
 
@@ -217,5 +228,109 @@ func TestLeftoverParseReadsTheLastAnswer(t *testing.T) {
 	}
 	if !strings.Contains(s, "'APP''01'") {
 		t.Fatal("the name is not quoted")
+	}
+}
+
+type mbMemFakeTarget struct {
+	*mbLOFakeTarget
+	need int64
+}
+
+func (f *mbMemFakeTarget) MemoryNeedMB(plan *mbPlan, vm *mbVM) (int64, error) { return f.need, nil }
+
+// A host without the memory to start the new VM stops the cutover while the
+// source still runs; with enough memory it cuts over.
+func TestCutoverStopsWhenTheHostLacksMemory(t *testing.T) {
+	fake := &mbFakeTarget{}
+	lo := &mbLOFakeTarget{mbRBFakeTarget: &mbRBFakeTarget{mbFakeTarget: fake}, info: mbLeftoverInfo{Host: "HV02", AvailableMB: 40 * 1024}}
+	target := &mbMemFakeTarget{mbLOFakeTarget: lo, need: 64 * 1024}
+	runner, now := mbTestRunner(t, fake)
+	runner.target = target
+	plan, _ := runner.Create("Wave 1", "vc", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2, StartVMs: true}, mbVMs("sql01"))
+	runner.Sweep()
+	_ = runner.ScheduleCutover(plan.ID, []string{"vm-sql01"}, *now)
+	runner.Sweep()
+	runner.mu.Lock()
+	p, _ := runner.planLocked(plan.ID)
+	vm := *mbFindVM(p, "vm-sql01")
+	runner.mu.Unlock()
+	if len(fake.cutovers) != 0 || vm.State != mbFailed || !strings.Contains(vm.Error, "HV02 has 40.0 GB of memory available and sql01 is given 64.0 GB") || !strings.Contains(vm.Error, "nothing was changed") || !vm.CutoverAt.IsZero() {
+		t.Fatalf("cutovers %v vm %+v", fake.cutovers, vm)
+	}
+	if got := mbMemoryShort(&mbPlan{}, &mbVM{Name: "x"}, 64, mbLeftoverInfo{AvailableMB: 1}); got != "" {
+		t.Fatal("a VM not started at cutover was refused")
+	}
+	lo.info.AvailableMB = 128 * 1024
+	_ = runner.ScheduleCutover(plan.ID, []string{"vm-sql01"}, *now)
+	runner.Sweep()
+	if len(fake.cutovers) != 1 {
+		t.Fatalf("not cut over with enough memory: %v", fake.cutovers)
+	}
+}
+
+// While a VM of the new VM's name may run on the copies, no sync writes to
+// them (a writable reopen gives each VHDX a new data write GUID, and Hyper-V
+// then refuses the new VM's checkpoint chain); Check again lets syncs carry
+// on once the host is clear.
+func TestNoSyncWhileANewVMMayRunOnTheCopies(t *testing.T) {
+	for _, unchecked := range []bool{false, true} {
+		fake := &mbFakeTarget{}
+		// The check before the cutover finds nothing; the one after the
+		// failed creation finds the VM it made, or cannot read the host.
+		target := &mbLOFakeTarget{mbRBFakeTarget: &mbRBFakeTarget{mbFakeTarget: fake},
+			info: mbLeftoverInfo{Host: "HV02"}, laterFrom: 2, later: mbLOOurs("app01"), failLater: unchecked}
+		runner, now := mbTestRunner(t, fake)
+		runner.target = target
+		plan, _ := runner.Create("Wave 1", "vc", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2}, mbVMs("app01"))
+		runner.Sweep()
+		fake.mu.Lock()
+		fake.createErr = errors.New("Not enough memory in the system to start the virtual machine")
+		fake.mu.Unlock()
+		_ = runner.ScheduleCutover(plan.ID, []string{"vm-app01"}, *now)
+		runner.Sweep()
+		runner.mu.Lock()
+		p, _ := runner.planLocked(plan.ID)
+		vm := *mbFindVM(p, "vm-app01")
+		runner.mu.Unlock()
+		if vm.State != mbFailed || vm.Leftover == nil {
+			t.Fatalf("unchecked=%v: %+v leftover %+v", unchecked, vm, vm.Leftover)
+		}
+		if unchecked && (vm.Leftover.CanClean || !strings.Contains(vm.Leftover.Why, "could not be checked")) {
+			t.Fatalf("unchecked leftover %+v", vm.Leftover)
+		}
+		fake.mu.Lock()
+		rounds := len(fake.rounds)
+		fake.mu.Unlock()
+		// Failed rounds are normally retried; not while the VM may run.
+		*now = now.Add(2 * time.Hour)
+		runner.Sweep()
+		answer, err := runner.SyncRequest(plan.ID, []string{"vm-app01"})
+		if err != nil || answer.Queued != 0 || len(answer.Skipped) != 1 || !strings.Contains(answer.Skipped[0], "may run on the copies") {
+			t.Fatalf("sync now %+v %v", answer, err)
+		}
+		runner.Sweep()
+		fake.mu.Lock()
+		if len(fake.rounds) != rounds {
+			t.Fatalf("unchecked=%v: a sync ran while the new VM may run: %v", unchecked, fake.rounds)
+		}
+		fake.mu.Unlock()
+		// The VM is gone: Check again clears it and syncs carry on.
+		target.lmu.Lock()
+		target.later, target.failLater = mbLeftoverInfo{Host: "HV02"}, false
+		target.lmu.Unlock()
+		if lo, err := runner.CheckLeftover(context.Background(), plan.ID, "vm-app01"); err != nil || lo != nil {
+			t.Fatalf("check again %+v %v", lo, err)
+		}
+		runner.mu.Lock()
+		if v := mbFindVM(p, "vm-app01"); v.Leftover != nil {
+			t.Fatalf("still blocked %+v %+v", v, v.Leftover)
+		}
+		runner.mu.Unlock()
+		runner.Sweep()
+		fake.mu.Lock()
+		if len(fake.rounds) == rounds {
+			t.Fatalf("unchecked=%v: no sync after the host was clear", unchecked)
+		}
+		fake.mu.Unlock()
 	}
 }

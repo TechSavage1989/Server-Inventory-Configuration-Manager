@@ -545,6 +545,13 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				// copies may be checked; nothing writes to them meanwhile.
 				continue
 			}
+			if vm.Leftover != nil && (vm.CutoverAt.IsZero() || now.Before(vm.CutoverAt)) {
+				// A VM of the new VM's name may run on the copies: a sync
+				// would change the disks under it (Hyper-V then refuses
+				// its checkpoint chain). Its cutover still runs, and stops
+				// at the leftover check before anything changes.
+				continue
+			}
 			if !vm.CutoverAt.IsZero() && !now.Before(vm.CutoverAt) && (vm.Seeded || mbOffline(vm)) {
 				cutovers = append(cutovers, mbWork{Plan: plan, VM: vm, Cutover: true})
 				continue
@@ -1161,6 +1168,9 @@ type mbSyncAnswer struct {
 
 // mbSyncSkipReason says why Sync now leaves a VM alone, or "".
 func mbSyncSkipReason(vm *mbVM) string {
+	if vm.Leftover != nil {
+		return vm.Name + " does not sync while a VM named " + vm.Name + " is on the Hyper-V host, because it may run on the copies"
+	}
 	if mbOffline(vm) {
 		return vm.Name + " copies at its cutover"
 	}
@@ -1736,6 +1746,8 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	var notes []string
 	var leftover *mbLeftover
 	leftoverChecked := false
+	createTried := false
+	var memoryShort string
 	findLeftover := func() (*mbLeftover, bool) {
 		finder, ok := r.target.(mbLeftoverTarget)
 		if !ok {
@@ -1745,6 +1757,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if ferr != nil {
 			log("Could not check the Hyper-V host for a VM named " + vmCopy.Name + ": " + ferr.Error())
 			return nil, false
+		}
+		memoryShort = ""
+		if mem, ok := r.target.(mbMemoryTarget); ok {
+			if need, merr := mem.MemoryNeedMB(&snapshot, &vmCopy); merr == nil {
+				memoryShort = mbMemoryShort(&snapshot, &vmCopy, need, info)
+			}
 		}
 		return mbJudgeLeftover(&snapshot, &vmCopy, info, r.now()), true
 	}
@@ -1764,6 +1782,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				err = errMBLeftover
 				return
 			}
+			// A host without the memory to start the new VM stops the
+			// cutover too, while the source still runs.
+			if memoryShort != "" {
+				err = errors.New(memoryShort)
+				return
+			}
 			if r.hooks != nil {
 				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
 					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
@@ -1781,6 +1805,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				}
 				r.mu.Unlock()
 				log("The final copy is verified; creating the new VM.")
+				createTried = true
 				created, notes, err = r.target.Create(context.Background(), &snapshot, &vmCopy, result, log)
 				if err != nil {
 					err = errors.New("the disks are copied and the source VM is shut down, but the new VM was not created: " + err.Error() + ". Start the source VM again to go back, or fix the cause and cut over again")
@@ -1899,6 +1924,10 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			vm.CutoverAt, vm.CutoverFailed = time.Time{}, finished.UTC()
 			if leftoverChecked {
 				vm.Leftover = leftover
+			} else if createTried {
+				// The new VM may exist on the copies; nothing writes to them
+				// until Check again finds the host clear.
+				vm.Leftover = mbUncheckedLeftover(&snapshot, vm, finished)
 			}
 			if result != nil && result.ShutDown {
 				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")

@@ -51,6 +51,9 @@ type mbLeftoverInfo struct {
 	Checkpoints []string         `json:"checkpoints"`
 	Host        string           `json:"host"`
 	Error       string           `json:"error"`
+	// AvailableMB is the host's available memory (free and standby), 0
+	// when it could not be read.
+	AvailableMB int64 `json:"availableMB"`
 }
 
 type mbLeftoverDisk struct {
@@ -101,6 +104,34 @@ var errMBLeftover = errors.New("a VM of this name is already on the Hyper-V host
 // mbLeftoverTarget can look for a VM left under the new VM's name.
 type mbLeftoverTarget interface {
 	FindLeftover(ctx context.Context, plan *mbPlan, vm *mbVM) (mbLeftoverInfo, error)
+}
+
+// mbMemoryTarget says how much memory the new VM is given.
+type mbMemoryTarget interface {
+	MemoryNeedMB(plan *mbPlan, vm *mbVM) (int64, error)
+}
+
+// mbMemoryShort is why a cutover must not start: the new VM is started at
+// cutover and the host it is created on has less memory available than the
+// VM is given, so it could not start after the source is shut down. "" when
+// it fits or either figure is unknown.
+func mbMemoryShort(plan *mbPlan, vm *mbVM, needMB int64, info mbLeftoverInfo) string {
+	if !plan.Settings.StartVMs || needMB <= 0 || info.AvailableMB <= 0 || info.AvailableMB >= needMB {
+		return ""
+	}
+	host := info.Host
+	if host == "" {
+		host = "the Hyper-V host"
+	}
+	return fmt.Sprintf("The cutover did not start and nothing was changed: %s has %s of memory available and %s is given %s, so the new VM could not start. Free memory on %s (move or shut down other VMs there) or give the VM less memory, then cut over again.",
+		host, vmMemText(info.AvailableMB), vm.Name, vmMemText(needMB), host)
+}
+
+func vmMemText(mb int64) string {
+	if mb >= 1024 {
+		return fmt.Sprintf("%.1f GB", float64(mb)/1024)
+	}
+	return fmt.Sprintf("%d MB", mb)
 }
 
 // mbLeftoverOurNote is true for notes this application writes on a VM it
@@ -427,7 +458,8 @@ func mbLeftoverFindScript(name string, copies []string, report string) string {
 		quoted = append(quoted, vmPSQuote(strings.ToLower(c)))
 	}
 	fmt.Fprintf(b, "$ErrorActionPreference = 'Stop'\n$loName = %s\n$loCopies = @(%s)\n", vmPSQuote(name), strings.Join(quoted, ", "))
-	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = '' }
+	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0 }
+try { $lo.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { }
 try {
     Import-Module Hyper-V -ErrorAction Stop
     $vms = @(Hyper-V\Get-VM -Name $loName -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $loName })
@@ -487,4 +519,22 @@ func mbLeftoverParse(lines []string) (mbLeftoverInfo, error) {
 		return info, nil
 	}
 	return mbLeftoverInfo{}, errors.New("the host gave no answer")
+}
+
+// mbUncheckedLeftover stands for a new VM that a failed cutover may have
+// made but the host could not be read to check. It holds the copies: a sync
+// would change the disks under that VM, so nothing writes to them until
+// Check again reads the host. It never allows a clean-up by itself.
+func mbUncheckedLeftover(plan *mbPlan, vm *mbVM, now time.Time) *mbLeftover {
+	host := plan.Settings.Node
+	if host == "" {
+		host = plan.Settings.RemoteHost
+	}
+	return &mbLeftover{
+		Found:  now.UTC(),
+		Name:   vm.Name,
+		Host:   host,
+		Why:    "The new VM may have been made before the cutover failed, and the Hyper-V host could not be checked, so " + vm.Name + " does not sync until Check again reads the host.",
+		Detail: "A sync writes to the copies the new VM would run on, and Hyper-V then refuses the VM's disks. Check again only reads the host; when no VM of this name is there, syncs carry on.",
+	}
 }
