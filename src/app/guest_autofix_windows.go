@@ -289,10 +289,11 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			fail(http.StatusBadRequest, err.Error())
 			return
 		}
-		plan := &vmHyperVPlan{}
+		plan := &vmHyperVPlan{BIOSGUID: vmIdentityGUIDFor(old), BIOSSerial: vmCleanBIOSSerial(old.BIOSSerial)}
 		for _, line := range lines {
 			plan.noteReport(line)
 		}
+		noteIdentityExpected(input.ID, plan.KeptIdentity())
 		notes := plan.IdentityNotes()
 		for _, note := range notes {
 			a.vmwareLogFor(name, "%s", note)
@@ -453,6 +454,7 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 	if err != nil {
 		return err
 	}
+	plan = guestAddIdentityCheck(plan, hyperVID)
 	if !a.beginCriticalOperation() {
 		return errors.New("an update is being installed")
 	}

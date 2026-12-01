@@ -688,6 +688,9 @@ async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
+// Prepare and fix up is a wizard: pick a machine card, or open a step from its step bar.
+async function pfPick(f,mode){await f.page.locator('#pfStepper [data-pf-go="0"]').click();await f.page.locator('[data-pf-mode="'+mode+'"]').click();await f.page.locator('#pfNext').click();}
+async function pfStep(f,i){await f.page.locator('#pfStepper [data-pf-go="'+i+'"]').click();}
 // The VMware and Hyper-V inventory: open an item from the tree, and read the tree as 'level label' lines.
 // HTML5 drag and drop with real mouse steps (locator.dragTo misses the drop on scrolled pages).
 async function dragTo(f,from,to){const a=await f.page.locator(from).boundingBox(),b=await f.page.locator(to).boundingBox();await f.page.mouse.move(a.x+5,a.y+5);await f.page.mouse.down();await f.page.mouse.move(a.x+30,a.y+30,{steps:5});await f.page.mouse.move(b.x+5,b.y+5,{steps:10});await f.page.mouse.up();}
@@ -2201,7 +2204,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fully fixed up: No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up. Use Prepare and fix up for this VM.',started:'2026-11-26T06:00:00Z',finished:'2026-11-26T06:04:00Z',
     steps:[{step:'Hidden adapters',status:'done',message:'Removed 1 hidden VMware adapter(s): vmxnet3 Ethernet Adapter.'},{step:'IP settings',status:'failed',message:'No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools.'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Not fixed up');});
-  const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched')&&fix.includes('Open Prepare and fix up'),fix);
+  const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched'),fix);
+  // After the cutover: one headline, one checklist, the rest under Details.
+  assert.equal(await f.page.locator('#vmMove [data-ac-step="fixup"]').getAttribute('data-ac-state'),'fail');
+  assert((await f.page.locator('#vmMove [data-ac-head]').textContent()).includes('One step needs you'));
+  assert((await f.page.locator('#vmMove [data-ac="APP01"]').textContent()).includes('Open Prepare and fix up'));
+  if(!await f.page.locator('#vmMove details.ac-details').evaluate(d=>d.open)){await f.page.locator('#vmMove details.ac-details > summary').click();}
   // The steps fold away, closed by default, and say how many need a look.
   {const fold=f.page.locator('[data-vm-fixup="APP01"] details.vm-fixup-steps');assert.equal(await fold.evaluate(d=>d.open),false,'the steps start folded');
    assert.equal(await fold.locator('summary').textContent(),'3 steps · 1 to check');await fold.locator('summary').click();assert(await f.page.locator('[data-vm-fixup="APP01"] li.danger').isVisible());}
@@ -2438,7 +2446,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     return {id:p.id,backs:backs.length,inNav:backs.filter(b=>b.closest('.wz-nav')).length,steppers:p.querySelectorAll('ol.wz-stepper').length,navs:p.querySelectorAll('.wz-nav').length,
       own:[...p.querySelectorAll('[class]')].filter(e=>/(^|\s)[a-z]+-(stepper|guide-nav|guide-footer|guide-bar)(\s|$)/.test(e.className)&&!/(^|\s)wz-/.test(e.className)).map(e=>e.id||e.className)};
   }).filter(x=>x.backs||x.steppers||x.navs));
-  assert.deepEqual(audit.map(x=>x.id).sort(),['tabHvBuild','tabWizard'],'the wizards found: '+JSON.stringify(audit));
+  assert.deepEqual(audit.map(x=>x.id).sort(),['tabHvBuild','tabVmware','tabWizard'],'the wizards found: '+JSON.stringify(audit));
   for(const w of audit){assert.equal(w.steppers,1,w.id+' has one shared step bar');assert.equal(w.navs,1,w.id+' has one shared footer');assert.equal(w.inNav,w.backs,w.id+' keeps Back in its footer');assert.deepEqual(w.own,[],w.id+' styles no step bar or footer of its own');}
   const look=async(tool,pane)=>{await goTool(f,tool);return f.page.evaluate(pane=>{const p=document.getElementById(pane),cs=(e,k)=>k.map(n=>getComputedStyle(e)[n]).join(' '),r=e=>e.getBoundingClientRect();
     const cur=p.querySelector('.wz-stepper-item.current .wz-stepper-button'),num=p.querySelector('.wz-stepper-item.current .wz-stepper-num'),nav=p.querySelector('.wz-nav'),
@@ -2446,9 +2454,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     return {step:cs(cur,['borderTopLeftRadius','fontSize','fontWeight','borderTopColor','backgroundColor','paddingLeft']),num:cs(num,['borderTopLeftRadius','width','height','backgroundColor','color']),
       nav:cs(nav,['borderTopWidth','borderTopColor','paddingTop']),primary:prim?cs(prim,['height','fontSize','borderTopLeftRadius']):'',primaryRight:prim?Math.round(r(nav).right-r(prim).right):-1,
       card:card?cs(card,['borderTopLeftRadius','paddingLeft','fontSize','borderTopColor']):'',cardTag:card?card.tagName:''};},pane);};
-  const nw=await look('wizard','tabWizard'),hb=await look('hvbuild','tabHvBuild');
-  for(const k of ['step','num','nav','primary','card','cardTag']){assert.equal(hb[k],nw[k],'Build Hyper-V hosts matches New migration: '+k);}
-  assert(nw.primaryRight<=2&&hb.primaryRight<=2,'the primary button sits at the right of the footer: '+nw.primaryRight+', '+hb.primaryRight);
+  const nw=await look('wizard','tabWizard'),hb=await look('hvbuild','tabHvBuild'),pf=await look('guest','tabVmware');
+  for(const k of ['step','num','nav','primary','card','cardTag']){assert.equal(hb[k],nw[k],'Build Hyper-V hosts matches New migration: '+k);assert.equal(pf[k],nw[k],'Prepare and fix up matches New migration: '+k);}
+  assert(nw.primaryRight<=2&&hb.primaryRight<=2&&pf.primaryRight<=2,'the primary button sits at the right of the footer: '+nw.primaryRight+', '+hb.primaryRight);
+  await goTool(f,'hvbuild');
   assert(await f.page.locator('#hbGuideFooter #hbBlank').isVisible(),'Start host plan is the footer\'s primary button before a plan exists');
   assert(!await f.page.locator('#hbGuideNext').isVisible(),'no second primary button beside it');
   await layoutAt(f,'Build Hyper-V hosts guided start');
@@ -3061,8 +3070,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#vmGuestTargetNote').textContent.includes('Checks run on APP01'));
   assert((await f.page.locator('#vmGuestTargetNote').textContent()).includes('Recording kept here: from vCenter'));
   await f.page.waitForTimeout(400);assert(vmwareCalls(f,'guest/status').length>=1,'Use this machine reads the VM straight away');
-  await f.page.locator('input[name="vmGuestMode"][value="winrm"]').check();assert(await f.page.locator('#vmGuestComputerName').isVisible()&&!await f.page.locator('#vmGuestVmName').isVisible());
-  await f.page.locator('#vmGuestWhere').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/guest-which-machine-1440x1000.png'});
+  await pfPick(f,'winrm');assert(await f.page.locator('#vmGuestComputerName').isVisible()&&!await f.page.locator('#vmGuestVmName').isVisible());
+  await pfStep(f,0);await f.page.locator('#vmGuestWhere').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/guest-which-machine-1440x1000.png'});
   // Replicate servers follows the running-server steps.
   await goTool(f,'wizard');await f.page.locator('[data-nw-method="replicate"]').click();await f.page.waitForSelector('#gdSteps li.gd-step');
   const serverTitles=await f.page.locator('#gdSteps .gd-head strong').allTextContents();
@@ -3317,6 +3326,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!text.includes('once Windows has started'),'the stale started note is gone');assert(text.includes('network adapter(s) were set to not connect'),'other notes stay');
   assert(text.includes('No fix-up result')&&!/Done\./.test(text),text);
   assert.equal(await row.locator('.vm-track-step').last().getAttribute('class'),'vm-track-step todo','Fixed up is not lit without a result');
+  // One headline and one checklist: each step names its own action, Details holds the rest.
+  assert.equal(await row.locator('[data-ac-step="fixup"]').getAttribute('data-ac-state'),'todo');
+  assert.equal(await row.locator('[data-ac-step="fixup"] button').count(),1,'one action per step');
+  assert(!await row.locator('details.ac-details').evaluate(d=>d.open),'Details starts closed');
+  assert.equal(await row.locator('.ac-steps button.primary-button').count(),1,'one primary next action');
+  await row.locator('details.ac-details > summary').click();
   await row.locator('[data-vm-fixup-run="APP01"]').click();
   await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(200);
   const run=vmwareCalls(f,'guest-auto/run').at(-1);assert(run&&run.body.vm==='APP01'&&run.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(run));
@@ -3338,22 +3353,61 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmLogClose').click();
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('A cut-over VM is one headline, one checklist with one named action per step, and one Details fold, in Migration plans and All jobs and servers',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
+    notes:['Created on HV02.','No guest administrator account was entered, so the new VM was not fixed up. Enter one in Move VMs and use Fix up now, or use Prepare and fix up.','CLUSTER-ROLE-ADDED'],
+    verify:{passed:true,summary:'Passed: every chunk of 200 GB on 1 disk matches its record.',report:'C:\\Reports\\APP01.html'},
+    oldVM:{checked:'2026-11-29T04:00:00Z',name:'MIGRATED - DO NOT POWER ON - APP01',powerState:'poweredOff',lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - APP01.'},{text:'Its network adapters are set to not connect.'}]},
+    ha:{state:'added',group:'APP01',owner:'HV02',cluster:'CL01',status:'Online',at:'2026-11-29T04:00:00Z'}}]}];
+  await vmwareConnected(f);
+  f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'HV02',via:'Offline from the Hyper-V host',state:'waiting',message:'APP01 is starting; the fix-up runs before anyone signs in.',started:new Date(Date.now()-180000).toISOString()}];
+  f.state.targetCheckpoints=[{id:'tc9',vm:'APP01',name:'Before first start (Server Inventory and Migration Manager)',state:'kept',created:'2026-11-28T08:46:00Z',removeAfter:'2026-12-01T08:46:00Z',host:'HV02'}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac="APP01"]');
+  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='run';});
+  assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). Finishing setup…');
+  assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
+  const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
+  assert(!vis.includes('Check again'),'no unlabelled Check again: '+vis.join(', '));
+  assert.equal(vis.filter(t=>/Check/.test(t)).length,0,'rechecks wait under Details: '+vis.join(', '));
+  const text=await row.evaluate(r=>r.innerText);
+  assert(!text.includes('No guest administrator account was entered'),'the stale note is gone once a fix-up runs');
+  assert(!text.includes('CLUSTER-ROLE-ADDED')&&!text.includes('Created on HV02.'),text);
+  await layoutAt(f,'cut-over plan row');
+  await row.locator('details.ac-details > summary').click();
+  for(const b of ['Check the old VM again','Check the cluster again','Go back to it…','Open the verification report','Open Prepare and fix up']){assert(await row.getByRole('button',{name:b}).isVisible(),b);}
+  await layoutAt(f,'cut-over plan row with Details');
+  await f.page.setViewportSize({width:1440,height:1000});await row.evaluate(r=>r.scrollIntoView({block:'start'}));await f.page.screenshot({path:out+'/cutover-row-1440x1000.png'});
+  // The fix-up fails: one step needs you, and its action is the primary button.
+  f.state.vmware.fixups[0]=Object.assign({},f.state.vmware.fixups[0],{state:'failed',message:'APP01 was not fixed up: the guest account was refused.'});
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='fail';});
+  assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). One step needs you.');
+  assert.equal(await row.locator('.ac-steps .primary-button').textContent(),'Fix up without an account…');
+  // All jobs and servers shows the same checklist.
+  f.servers.rows=[{key:'plan:p7|vm-app01',kind:'plan',plan:'p7',vm:'vm-app01',name:'APP01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[]}];
+  await goTool(f,'servers');await f.page.waitForSelector('#asRows [data-ac="APP01"]');
+  assert.deepEqual(await f.page.locator('#asRows [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail']);
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('A cut-over VM shows its old VM as vCenter has it now, not the stale cutover notes, and offers Disconnect and rename now',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p8',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{disconnectSource:true},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
     notes:['CLUSTER-ROLE-ADDED',"The old VM's network adapters were not disconnected: the VM is not powered off; its adapters were not changed.",'The old VM was not renamed: the VM is not powered off; it was not renamed.'],
     oldVM:{checked:'2026-11-29T04:00:00Z',name:'MIGRATED - DO NOT POWER ON - APP01',powerState:'poweredOff',pending:true,fix:"Disconnect the old VM's network now",lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - APP01.'},{text:'Its 1 network adapter(s) still connect when it starts.',warn:true}]}}]}];
   await vmwareConnected(f);f.state.vmware.fixups=[];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-mp-oldvm-box]');
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac-step="oldvm"]');
   const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});const text=await row.textContent();
   assert(!text.includes('was not renamed')&&!text.includes('were not disconnected'),'the stale cutover notes are gone: '+text);
   assert(!text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),'raw cluster markers stay hidden (the HA box shows the state): '+text);
-  await row.locator('[data-mp-oldvm="vm-app01"]').click();
+  assert.equal(await row.locator('[data-ac-step="oldvm"]').getAttribute('data-ac-state'),'warn');
+  assert.equal(await row.locator('text=Check again').count(),0,'no unlabelled Check again');
+  await row.locator('[data-ac-oldvm="APP01"]').click();
   const tick=f.page.locator('#migrateDialog [type=checkbox]');if(await tick.count()&&await tick.first().isVisible()){await tick.first().check();}
   const go=f.page.locator('#migrateDialog button.primary-button');if(await go.count()&&await go.first().isVisible()){await go.first().click();}
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='oldvm');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='oldvm');assert(call&&call.body.id==='p8'&&call.body.vmIds[0]==='vm-app01',JSON.stringify(f.planCalls.map(c=>c.body)));
-  await row.locator('[data-mp-oldcheck="vm-app01"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkOldVM');i++){await f.page.waitForTimeout(100);}
+  await row.locator('details.ac-details > summary').click();await row.locator('[data-mp-oldcheck="vm-app01"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkOldVM');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkOldVM'),'Check again reads it again');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
@@ -3646,7 +3700,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Prepare and fix up lists the Hyper-V VMs with cut-over VMs first, fills the account held for fix-ups, and works beside a plan copy',async()=>{const f=await fixture(browser);try{
   Object.assign(f.state.vmware,{hyperVHere:true,guestAuto:{user:'EXAMPLE\\admin',hasPassword:true},planCopy:{plans:['Wave 1'],vms:2,servers:['vc01.example.com']}});
   await goTool(f,'environment');await goTool(f,'guest');
-  await f.page.locator('input[name="vmGuestMode"][value="direct"]').check();
+  await pfPick(f,'direct');
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmGuestVmPick option').length===3);
   const groups=await f.page.locator('#vmGuestVmPick optgroup').evaluateAll(g=>g.map(x=>x.label));assert.deepEqual(groups,['Cut over by this application','On this Hyper-V host']);
   assert((await f.page.locator('#vmGuestVmPick optgroup').first().textContent()).includes('DC02 (cut over 2026-11-28 08:45 by Migration plan Wave 1, fix-up failed, running)'));
@@ -3656,7 +3710,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
-  await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
+  await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
+  assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('A Linux machine over SSH: the fix-up trusts the host key first, follows the confirmation style, keeps the password out of the page and shows each step',async()=>{const f=await fixture(browser);try{
@@ -3664,11 +3719,18 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
   Object.assign(f.state.vmware,{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,hyperVHere:true});
   await goTool(f,'environment');await goTool(f,'guest');
+  // Linux is a choice on the first step, not a section of its own; it is reached over SSH.
+  await f.page.locator('[data-pf-os-pick="linux"]').click();
+  assert.equal(await f.page.locator('[data-pf-mode="local"]').isDisabled(),true,'this computer runs Windows');
+  assert.deepEqual(await f.page.locator('#pfStepper .wz-stepper-words > span:first-child').allTextContents(),['Which machine','Sign in','What to do']);
+  await f.page.locator('[data-pf-mode="winrm"]').click();await f.page.locator('#pfNext').click();
   await f.page.waitForFunction(()=>[...document.querySelectorAll('#lxVm option')].some(o=>o.value==='WEB-LNX01'));
   const names=await f.page.locator('#lxVm option').evaluateAll(o=>o.map(x=>x.value));assert(!names.includes('APP01'),'Windows VMs are not offered');
   await f.page.locator('#lxVm').selectOption('WEB-LNX01');assert.equal(await f.page.locator('#lxAddress').inputValue(),'192.0.2.60');
-  assert(await f.page.locator('#lxRunButton').isDisabled());assert((await f.page.locator('#lxWhy').textContent()).includes('Linux account'));
+  assert(await f.page.locator('#pfNext').isDisabled());assert((await f.page.locator('#pfWhy').textContent()).includes('Linux account'));
   await f.page.locator('#lxUser').fill('simm');await f.page.locator('#lxPassword').fill('Secr3t-Example');
+  assert(!await f.page.locator('#pfNext').isDisabled());await f.page.locator('#pfNext').click();
+  assert(await f.page.locator('#lxRunButton').isVisible(),'Run is the footer\'s primary button');
   assert(await f.page.locator('#lxDisk').isDisabled(),'the disk is only for an attached disk');assert(await f.page.locator('#lxRemoveTools').isDisabled(),'Check changes nothing');
   assert(!await f.page.locator('#lxRunButton').isDisabled());await f.page.locator('#lxRunButton').click();
   await f.page.waitForFunction(()=>!document.querySelector('#lxTrust').classList.contains('hidden'));
@@ -3687,7 +3749,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#lxConfirm').fill('WEB-LNX01');assert(!await f.page.locator('#lxRunButton').isDisabled());
   await f.page.locator('#lxRunButton').click();await f.page.waitForTimeout(300);
   const prep=vmwareCalls(f,'linuxfix').at(-1).body;assert.equal(prep.mode,'prepare');assert.equal(prep.confirm,'WEB-LNX01');assert.equal(prep.password,'');
-  await f.page.locator('#lxMode').selectOption('offline');assert(!await f.page.locator('#lxDisk').isDisabled());assert((await f.page.locator('#lxWhy').textContent()).includes('/dev/sdb'));
+  await f.page.locator('#lxMode').selectOption('offline');assert(!await f.page.locator('#lxDisk').isDisabled());assert((await f.page.locator('#pfWhy').textContent()).includes('/dev/sdb'));
+  await layoutAt(f,'Prepare and fix up, Linux');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hardware identity: cutover keeps the old BIOS UUID, serial number and MAC addresses by default, and Prepare and fix up gives a moved VM the old identity',async()=>{const f=await fixture(browser);try{
@@ -3697,7 +3760,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(await f.page.locator('#mpKeepIdentity').isChecked(),'new plans keep the old identity by default');
   // Prepare and fix up: the identity box appears for PowerShell Direct and posts the chosen VMs.
   await goTool(f,'environment');await goTool(f,'guest');
-  await f.page.locator('input[name="vmGuestMode"][value="direct"]').check();
+  await pfPick(f,'direct');
   await f.page.waitForFunction(()=>!document.querySelector('#vmGuestIdentityBox').classList.contains('hidden'));
   await f.page.locator('#vmGuestIdentityBox summary').click();
   assert((await f.page.locator('#vmGuestIdentityBox').textContent()).includes('two machines with one identity must never run at once'));
@@ -3712,17 +3775,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const call=vmwareCalls(f,'guest-auto/identity').at(-1).body;
   assert.equal(call.vm,'DC02');assert.equal(call.mode,'direct');assert.equal(call.confirm,'DC02');assert.equal(call.id,'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a');assert.equal(call.sourceId,inv.vms.find(v=>v.name==='APP01').id);
   // This computer: no PowerShell Direct, so no identity box.
-  await f.page.locator('input[name="vmGuestMode"][value="local"]').check();assert(await f.page.locator('#vmGuestIdentityBox').isHidden());
+  await pfPick(f,'local');assert(await f.page.locator('#vmGuestIdentityBox').isHidden());
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('VMware Inside the VM: recording and checks need no confirmation; fix-ups need the typed computer name and send only the chosen items',async()=>{const f=await fixture(browser);try{
-  await goTool(f,'environment');await goTool(f,'guest');assert(await f.page.locator('#vmGuestEmpty').isVisible());
+  await goTool(f,'environment');await goTool(f,'guest');
+  assert.equal(await f.page.locator('[data-pf-mode="local"]').getAttribute('aria-pressed'),'true');assert.equal(await f.page.locator('[data-pf-os-pick="windows"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await f.page.locator('#pfStepper .wz-stepper-words > span:first-child').allTextContents(),['Which machine','Sign in','Record settings','Check and fix']);
+  await layoutAt(f,'Prepare and fix up, which machine');
+  await f.page.locator('#pfNext').click();assert.equal(await f.page.locator('#vmGuestUse').textContent(),'Use this computer');
+  await pfStep(f,3);assert(await f.page.locator('#vmGuestEmpty').isVisible());assert(await f.page.locator('#vmGuestStatus').isVisible(),'Check what needs fixing is the footer\'s primary button');
+  await pfStep(f,2);
   assert((await f.page.locator('#vmViewGuest .vm-runs-on').textContent()).includes('Nothing has to be installed in the machine being moved'));assert.equal(await f.page.locator('[data-tool="guest"] .tool-name').textContent(),'Prepare and fix up');assert((await f.page.locator('#vmToolRuns').textContent()).includes('nothing installed in it'));
   assert(await f.page.locator('input[name="vmGuestMode"][value="local"]').isChecked(),'with nothing chosen, checks run on this computer as before');
   await f.page.locator('#vmGuestCapture').click();await f.page.waitForFunction(()=>document.querySelector('#vmwareTabBadge').textContent==='Working');assert.deepEqual(vmwareCalls(f,'guest/capture').map(c=>c.body),[{}]);
   assert(await f.page.locator('#vmGuestStatus').isDisabled(),'one step at a time');assert.equal(await f.page.locator('#vmGuestMessage').textContent(),'Recording this VM\'s settings.');
   f.vm.guest=vmwareGuestFixture('Hyper-V');Object.assign(f.state.vmware,{running:false,action:'',guestSerial:1,guestMessage:'Recorded this VM\'s settings.'});
   await f.page.waitForFunction(()=>!document.querySelector('#vmGuestCards').classList.contains('hidden'));
+  await pfStep(f,3);
   assert.equal(await f.page.locator('#vmGuestPlatform').textContent(),'Hyper-V');assert((await f.page.locator('#vmGuestFindings').textContent()).includes('<b>not markup</b>'));assert.equal(await f.page.locator('#vmGuestFindings b').count(),0);
   assert((await f.page.locator('#vmGuestAfterNotes').textContent()).includes('W3SVC'));
   {const text=await f.page.locator('#vmGuestFindings').textContent();assert(text.includes('For Hyper-V: Hyper-V drivers are built in.')&&!text.includes('VirtIO'),text);}
@@ -3750,7 +3820,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   Object.assign(f.state.vmware,{running:false,action:''});await f.page.waitForTimeout(1100);
   f.vm.guest=vmwareGuestFixture('VMware');f.state.vmware.guestSerial=2;await f.page.waitForTimeout(1100);assert(await f.page.locator('#vmGuestTools').isDisabled(),'VMware Tools stays while the VM is on VMware');
   assert(await f.page.locator('#vmGuestDisks').isEnabled());await f.page.locator('input[data-vm-disk="1"]').uncheck();assert(await f.page.locator('#vmGuestDisks').isDisabled());
-  f.state.isAdministrator=false;await f.page.waitForTimeout(1100);assert(await f.page.locator('#vmGuestAdmin').isVisible());assert(await f.page.locator('#vmGuestCapture').isDisabled());
+  await layoutAt(f,'Prepare and fix up, check and fix');
+  f.state.isAdministrator=false;await f.page.waitForTimeout(1100);await pfStep(f,1);assert(await f.page.locator('#vmGuestAdmin').isVisible());assert(await f.page.locator('#vmGuestCapture').isDisabled());
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('VMware Before and after: both packages are chosen, compared, and changes to check are separated from expected ones',async()=>{const f=await fixture(browser);try{
@@ -4131,7 +4202,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Migration plans: the row shows each step and DNS waiting for approval.
   const p=f.plans.plans[0];p.vms[0]=Object.assign(p.vms[0],{state:'done',seeded:true,cutOver:'2026-11-30T10:00:00Z'});
   f.plans.cutovers=[{vm:'APP01',vmId:'vm-app01',started:'2026-11-30T10:00:00Z',steps:[{key:'pre',title:'Before cutover: before.ps1',state:'done'},{key:'dns',title:'DNS records on dc01.example.com',state:'waiting',message:'The DNS server changed since you approved it.'}]}];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]');
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]',{state:'attached'});
+  assert.equal(await f.page.locator('#mpRows [data-ac-step="cx"]').getAttribute('data-ac-state'),'warn');
   assert((await f.page.locator('#mpRows [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
   await f.page.locator('#mpRows [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   assert((await f.page.locator('#migrateDialogText').textContent()).includes('Add A app01.example.com'));await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
@@ -4730,6 +4802,30 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-lo-check]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkLeftover');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkLeftover'),'Check again reads the host again');
  }finally{await f.close();}});
+ await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
+  const due=new Date(Date.now()-3600000).toISOString();
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
+   {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,cutoverAt:due,cutoverBlocked:'Its cutover was due at 2026-12-01 01:00 and has not started: the whole plan Wave 1 is paused.'},
+   {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0}]}];
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
+  assert((await f.page.locator('#mpRows').innerText()).includes('Paused with the whole plan Wave 1'),'each row says the whole plan is paused');
+  assert.equal(await f.page.locator('#mpPause').textContent(),'Resume the whole plan');
+  await f.page.locator('[data-mp-resumecut="vm-a"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeCutover');i++){await f.page.waitForTimeout(100);}
+  const rc=f.planCalls.find(c=>c.body.action==='resumeCutover');assert(rc&&rc.body.vmIds[0]==='vm-a'&&rc.body.confirm==='Wave 1',JSON.stringify(rc&&rc.body));
+  f.plans.plans[0].paused=false;f.plans.plans[0].vms[1].paused=true;f.plans.plans[0].pausedVMs=1;delete f.plans.plans[0].vms[0].cutoverBlocked;
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Paused by itself'),null,{timeout:15000});
+  assert((await f.page.locator('#mpPause').textContent()).includes('Pause the whole plan (2 VMs, 1 scheduled cutover)'),await f.page.locator('#mpPause').textContent());
+  await f.page.locator('[data-mp-pausevm="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pauseVMs');i++){await f.page.waitForTimeout(100);}
+  const pv=f.planCalls.find(c=>c.body.action==='pauseVMs');assert(pv&&pv.body.vmIds.length===1&&pv.body.vmIds[0]==='vm-a','Pause on a row pauses that VM only');
+  await f.page.locator('[data-mp-resumevm="vm-b"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeVMs');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('#mpPause').click();await dialog.waitFor({state:'visible'});
+  assert((await dialog.innerText()).includes('1 scheduled cutover'),'pausing the whole plan says it holds the scheduled cutover');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pause');i++){await f.page.waitForTimeout(100);}
+  const pz=f.planCalls.find(c=>c.body.action==='pause');assert(pz&&pz.body.confirm==='Wave 1',JSON.stringify(pz&&pz.body));
+ }finally{await f.close();}});
  await check('Migration plans: a CSV list ticks its VMs with their waves and copy methods, lists skipped rows with the reason, and saved defaults travel as a template file',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
   f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not in the inventory of vc01.example.com. Check the name, or read the inventory again.'}]}}};
@@ -4788,7 +4884,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
-  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('[data-tc-restore="tc1"]').waitFor();
+  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('details.ac-details > summary').click();await web.locator('[data-tc-restore="tc1"]').waitFor();
   assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
@@ -5528,7 +5624,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    await f.page.locator('#migrateDialogCancel').click();assert(!await f.page.locator('#migrateDialog').isVisible());
    await goTool(f,'environment');await f.page.locator('#vmwareBody').evaluate(e=>e.scrollTop=0);await inView('#vmwareBody',withUpdate?110:150);await inView('#vmReadBarToggle',24);
    for(const view of ['env','plan','guest','disks','failover','compare']){await goTool(f,{env:'movevms',disks:'diskcopy'}[view]||view);await inView('[data-tool="'+({env:'movevms',disks:'diskcopy'}[view]||view)+'"]',24);
-    for(const target of {env:['#vmInvTree .vm-inv-row','#vmDrawerTitle','.vm-obj-tab'],plan:['#vmSuggest','#vmWriteRunbook'],guest:['#vmGuestCapture','#vmGuestApply','#vmGuestTools'],disks:['#vmReceiveStart','#vmSendFind','#vmSendStart','#vmMediaBuild'],failover:['#fvRefresh'],compare:['#vmCompareRun','#vmCompareBody tr']}[view]){for(let attempt=0;;attempt++){await f.page.locator(target).first().scrollIntoViewIfNeeded();try{await inView(target+':visible >> nth=0',20);break;}catch(e){if(attempt>=2){throw e;}await f.page.waitForTimeout(300);}}}
+    for(const target of {env:['#vmInvTree .vm-inv-row','#vmDrawerTitle','.vm-obj-tab'],plan:['#vmSuggest','#vmWriteRunbook'],guest:['[data-pf-mode]','#pfNext'],disks:['#vmReceiveStart','#vmSendFind','#vmSendStart','#vmMediaBuild'],failover:['#fvRefresh'],compare:['#vmCompareRun','#vmCompareBody tr']}[view]){for(let attempt=0;;attempt++){await f.page.locator(target).first().scrollIntoViewIfNeeded();try{await inView(target+':visible >> nth=0',20);break;}catch(e){if(attempt>=2){throw e;}await f.page.waitForTimeout(300);}}}
     assert.deepEqual(await smallText(),[],label+' vmware '+view+' text below 10.5px');assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' vmware overflow');assert(await f.page.locator('#vmwareBody').evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+' vmware panel overflow '+view);}
    if(size.width===784&&!withUpdate){await goTool(f,'environment');await f.page.locator('#vmwareBody').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:out+'/vmware-800x600.png'});}
    await goTool(f,'convert');await inView('#cvStart',28);await inView('#cvSource',24);await inView('#cvBrowse',24);

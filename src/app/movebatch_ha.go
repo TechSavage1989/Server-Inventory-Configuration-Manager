@@ -92,7 +92,6 @@ func mbHAScript(name, id string, add bool, cluster, report string) string {
 	line("$haCluster = %s", vmPSQuote(cluster))
 	line("$r = @{ present = $false; added = $false; group = ''; owner = ''; state = ''; cluster = ''; node = ''; error = ''; step = ''; where = [string]$env:COMPUTERNAME }")
 	line("$haArgs = @{}")
-	line("if ($haCluster) { $haArgs['Cluster'] = $haCluster }")
 	line("function Find-HaRole {")
 	line("  foreach ($res in @(FailoverClusters\\Get-ClusterResource @haArgs -ErrorAction Stop)) {")
 	line("    if ([string]$res.ResourceType -notlike 'Virtual Machine') { continue }")
@@ -106,7 +105,13 @@ func mbHAScript(name, id string, add bool, cluster, report string) string {
 	line("  $r.step = 'module'")
 	line("  Import-Module FailoverClusters -ErrorAction Stop")
 	line("  $r.step = 'cluster'")
-	line("  $r.cluster = [string](FailoverClusters\\Get-Cluster @haArgs -ErrorAction Stop).Name")
+	// Get-Cluster takes the node or cluster as -Name; it has no -Cluster
+	// (Windows Server 2025 bound -Cluster to its ClusterSet parameter and
+	// refused MCHCAI's role, 2026-12-01). The other cmdlets then name the
+	// cluster itself.
+	line("  if ($haCluster) { $haClu = FailoverClusters\\Get-Cluster -Name $haCluster -ErrorAction Stop } else { $haClu = FailoverClusters\\Get-Cluster -ErrorAction Stop }")
+	line("  $r.cluster = [string]$haClu.Name")
+	line("  if ($haCluster) { $haArgs['Cluster'] = $r.cluster }")
 	line("  $r.step = 'read'")
 	line("  $role = Find-HaRole")
 	line("  if (-not $role -and $haAdd) {")
