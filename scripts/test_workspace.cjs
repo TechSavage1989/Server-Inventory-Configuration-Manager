@@ -665,6 +665,8 @@ function crampedControls(page){return page.evaluate(()=>{
  const boxed=e=>{const cs=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none')&&cs.borderTopColor!==cs.backgroundColor;};
  for(const it of items){if(it.e.matches(ctl)&&it.e.closest('label')||it.e.closest('table')){continue;}
   let box=it.e.parentElement;while(box&&box!==root&&!boxed(box)){box=box.parentElement;}if(!box||box===root||box.matches('td,th,table,fieldset.seg')||box.closest(skip)){continue;}
+  // A control inside a scroll box within the bordered box (a details pane's body, rule 136) sits wherever it is scrolled to.
+  let scrolled=false;for(let p=it.e.parentElement;p&&p!==box;p=p.parentElement){if(p.scrollHeight>p.clientHeight+2&&/auto|scroll/.test(getComputedStyle(p).overflowY)){scrolled=true;break;}}if(scrolled){continue;}
   const cs=getComputedStyle(box),q=box.getBoundingClientRect(),r=it.r.full;
   const inner={left:q.left+parseFloat(cs.borderLeftWidth),right:q.right-parseFloat(cs.borderRightWidth),top:q.top+parseFloat(cs.borderTopWidth),bottom:q.bottom-parseFloat(cs.borderBottomWidth)};
   const d={left:r.left-inner.left,right:inner.right-r.right,top:r.top-inner.top,bottom:inner.bottom-r.bottom};
@@ -691,6 +693,11 @@ function crampedControls(page){return page.evaluate(()=>{
 async function layoutAt(f,label){const v=f.page.viewportSize();for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000},{width:2300,height:1200},{width:2560,height:1369}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const both=async()=>[...await apartControls(f.page),...await crampedControls(f.page)];let apart=await both();for(let i=0;apart.length&&i<10;i++){await f.page.waitForTimeout(150);apart=await both();}
  if(process.env.SIMM_SWEEP){if(apart.length){console.log('APART',label,size.width,apart.join('; '));}if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+label.replace(/\W+/g,'-')+'.png',fullPage:true});}}else{assert.deepEqual(apart,[],label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}await f.page.setViewportSize(v);}
 async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await t.isVisible()&&await f.page.locator('#vmReadPanels').isHidden()){await t.click();}}
+// Lists are one line per row; the picked row's details are in the pane
+// pinned under the list (rule 135). mpPick and asPick pick a row and wait
+// for the pane to show it.
+async function mpPick(f,name){await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:name}).first().locator('td').nth(1).click();await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},name,{timeout:15000});return f.page.locator('#mpPane');}
+async function asPick(f,key){await f.page.locator('#asRows tr[data-as-key="'+key+'"] td').nth(1).click();await f.page.waitForFunction(k=>{const r=document.querySelector('#asRows tr.dp-selected');return r&&r.getAttribute('data-as-key')===k;},key,{timeout:15000});return f.page.locator('#asPane');}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
 // Prepare and fix up is a wizard: pick a machine card, or open a step from its step bar.
 async function pfPick(f,mode){await f.page.locator('#pfStepper [data-pf-go="0"]').click();await f.page.locator('[data-pf-mode="'+mode+'"]').click();await f.page.locator('#pfNext').click();}
@@ -1804,6 +1811,59 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
   assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
  }finally{await f.close();}});
+ await check('Lists keep one line per VM or server, with the step strip, live bar and what it needs, and the picked row shows its details in a pane pinned under the list that is resized, hidden and remembered',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
+  // The owner's case: a cut-over VM with notes, HA, a fix-up that failed, a checkpoint and a rollback record, and a failed copy.
+  const vms=[vm(0,{name:'DC01',state:'done',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',notes:['Created on HV02.','CLUSTER-ROLE-ADDED','The old VM was renamed MIGRATED - DO NOT POWER ON - DC01.'],ha:{state:'added',group:'DC01',owner:'HV02',cluster:'CL01',status:'Online',at:now}}),
+   vm(1,{name:'WEB01',state:'failed',failures:2,error:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),
+   vm(2,{name:'SQL01',state:'copying',seeded:false,live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400}})].concat(Array.from({length:12},(_,i)=>vm(i+3)));
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:vms.length,waiting:0,copying:1,ready:12,testing:0,scheduled:0,done:1,failed:1},vms}];
+  await vmwareConnected(f);f.state.vmware.fixups=[{vm:'DC01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'HV02',via:'PowerShell Direct',state:'failed',message:'DC01 was not fixed up: the guest account was refused.',started:now}];
+  f.state.targetCheckpoints=[{id:'tc9',vm:'DC01',name:'Before first start',state:'kept',created:now,removeAfter:now,host:'HV02'}];
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===15,null,{timeout:15000});
+  const heights=await f.page.locator('#mpRows tr').evaluateAll(l=>l.map(t=>[t.textContent.slice(0,8),Math.round(t.getBoundingClientRect().height)]));
+  assert(heights.every(h=>h[1]<=40),'every plan row is one line: '+JSON.stringify(heights));
+  const dc=f.page.locator('#mpRows tr[data-dp-id="vm-0"]');
+  assert.equal(await dc.locator('.vm-track').count(),1,'the row keeps the step strip');
+  assert.equal(await dc.locator('[data-ac-step]').count(),0,'the checklist is in the pane, not the row');
+  assert.equal(await dc.locator('.dp-fix').count(),1,'a row that needs a hand keeps its one fix button');
+  assert.equal(await f.page.locator('#mpRows tr[data-dp-id="vm-2"] [role=progressbar]').getAttribute('aria-valuenow'),'40','a running copy keeps its live bar');
+  assert((await f.page.locator('#mpRows tr[data-dp-id="vm-1"] .dp-hint').textContent()).startsWith('Datastore DS-NL-02 could not be reached'),'a failure is one line');
+  // Picking a row shows everything else in the pane.
+  await mpPick(f,'DC01');
+  assert.equal(await dc.getAttribute('aria-selected'),'true');
+  assert.deepEqual(await f.page.locator('#mpPane [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step'))).then(a=>a.includes('fixup')),true,'the checklist after the cutover is in the pane');
+  await f.page.screenshot({path:out+'/details-pane-plans-1440x1000.png'});
+  // The keyboard moves the pick; ticking a box changes nothing in the pane.
+  const nextName=await dc.evaluate(t=>{const n=t.nextElementSibling;return n.querySelector('.dp-name').textContent.trim();}),nextId=await dc.evaluate(t=>t.nextElementSibling.getAttribute('data-dp-id'));
+  await dc.focus();await f.page.keyboard.press('ArrowDown');
+  await f.page.waitForFunction(n=>document.querySelector('#mpPane .dp-title').textContent===n,nextName);
+  await f.page.locator('#mpRows [data-mp-row="vm-5"]').check();assert.equal(await f.page.locator('#mpPane .dp-title').textContent(),nextName,'ticking a row does not pick it');
+  // Resize with the grip, hide, and both are remembered with the pick.
+  const body=f.page.locator('#mpPane .dp-body'),h0=(await body.boundingBox()).height,g=await f.page.locator('#mpPane .dp-grip').boundingBox();
+  await f.page.mouse.move(g.x+g.width/2,g.y+g.height/2);await f.page.mouse.down();await f.page.mouse.move(g.x+g.width/2,g.y-60,{steps:5});await f.page.mouse.up();
+  const h1=(await body.boundingBox()).height;assert(Math.abs(h1-h0-60)<=8,'the grip resizes the pane: '+h0+' to '+h1);
+  await f.page.locator('#mpPane [data-dp-hide]').click();assert(await body.isHidden(),'Hide details hides the pane body');
+  await f.page.waitForTimeout(1600);assert.equal(f.uiPlace.saved.pane.mp.hide,true);assert(Math.abs(f.uiPlace.saved.pane.mp.h-h1)<=2);assert.equal(f.uiPlace.saved.pick.mpvm,nextId);
+  await f.page.reload();await goTool(f,'plans');await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},nextName,{timeout:15000});
+  assert(await f.page.locator('#mpPane .dp-body').isHidden(),'the pane stays hidden after a restart');
+  await f.page.locator('#mpPane [data-dp-hide]').click();assert(Math.abs((await f.page.locator('#mpPane .dp-body').boundingBox()).height-h1)<=2,'the height is remembered');
+  await layoutAt(f,'Migration plans with the details pane');
+  // All jobs and servers: the same one-line rows and pane.
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1'},o);
+  f.servers.rows=[row({key:'plan:p1|vm-0',vm:'vm-0',name:'DC01',state:'cutover',stateText:'Cut over'}),row({key:'plan:p1|vm-1',vm:'vm-1',name:'WEB01',state:'failed',stateText:'Failed',reason:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),row({key:'plan:p1|vm-2',vm:'vm-2',name:'SQL01',state:'seeding',stateText:'Initial copy',percent:40,bytesPerSecond:104857600,secondsLeft:600})];
+  f.servers.summary={total:3,states:{cutover:1,failed:1,seeding:1},scheduled:0,methods:{}};
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr[data-dp-id]').length===3,null,{timeout:15000});
+  const ah=await f.page.locator('#asRows tr').evaluateAll(l=>l.map(t=>Math.round(t.getBoundingClientRect().height)));assert(ah.every(h=>h<=40),'every server row is one line: '+ah);
+  const pane=await asPick(f,'plan:p1|vm-0');assert.equal(await pane.locator('[data-ac-step="fixup"]').getAttribute('data-ac-state'),'fail');
+  assert.equal(await f.page.locator('#asRows [data-ac-step]').count(),0,'the checklist is not in the row');
+  await f.page.screenshot({path:out+'/details-pane-servers-1440x1000.png'});
+  await layoutAt(f,'All jobs and servers with the details pane');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('List pages pin their summary and bulk actions while the list scrolls, and New plan never moves',async()=>{const f=await fixture(browser);try{
   const vms=n=>Array.from({length:n},(_,i)=>({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1+(i%3),state:'ready',seeded:true,failures:0}));
   const plan=(id,name,n)=>({id,name,server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:n,waiting:0,copying:0,ready:n,testing:0,scheduled:0,done:0,failed:0},vms:vms(n)});
@@ -2395,14 +2455,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('[data-tool="servers"]').getAttribute('aria-pressed'),'true','the strip opens All jobs and servers');
   await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
   assert(await f.page.locator('#activityStrip').isHidden(),'the strip is not shown over the list it summarises');
-  assert((await f.page.locator('#asRows .err-help').textContent()).length>10,'a failure is explained in plain words');
+  assert((await f.page.locator('#asPane .err-help').textContent()).length>10,'a failure is explained in plain words');
   // A plan VM shows where it is on the way and what comes next; a known error gets its fix.
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:1},vms:[
    {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,testedAt:'0001-01-01T00:00:00Z'},
    {id:'vm-b',name:'WEB01',wave:1,state:'failed',seeded:false,failures:2,error:'[DS1] WEB01/WEB01-flat.vmdk: the server answered 500 Internal Server Error'},
    {id:'vm-c',name:'FILE01',wave:2,state:'ready',seeded:true,failures:0,lastSync:new Date().toISOString(),testedAt:new Date(Date.now()-3600000).toISOString()}]}];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows .vm-track');
-  const track=await f.page.locator('#mpRows tr').filter({hasText:'APP01'}).locator('.vm-track').textContent();assert(track.includes('Copy')&&track.includes('Cut over'),track);
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane .vm-track');
+  const track=await (await mpPick(f,'APP01')).locator('.vm-track').textContent();assert(track.includes('Copy')&&track.includes('Cut over'),track);
   assert((await f.page.locator('#mpRows tr').filter({hasText:'APP01'}).textContent()).includes('Next: test it'),'the next step is named');
   await readmeShot(f,'migration-plans.png');
   // Go/no-go per wave: wave 1 is not ready (a failed first copy), wave 2 is.
@@ -2410,12 +2470,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await w1.locator('.mp-chip').textContent(),'Not yet');assert((await w1.textContent()).includes('WEB01 failed')||(await w1.textContent()).includes('1 VM failed'),await w1.textContent());
   assert((await w1.textContent()).includes('not tested yet: APP01'),'an untested VM is named');
   // Go's zero time is not a test: the track agrees with the wave check (3.3.0-test.3 showed Tested done beside "not tested yet").
-  assert(!(await f.page.locator('#mpRows tr').filter({hasText:'APP01'}).locator('.vm-track .done').allTextContents()).some(t=>t.includes('Tested')),'an untested VM is not shown as tested');
+  assert(!(await f.page.locator('#mpPane .vm-track .done').allTextContents()).some(t=>t.includes('Tested')),'an untested VM is not shown as tested');
   await w1.locator('[data-mp-marktested]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='markTested');i++){await f.page.waitForTimeout(100);}
   assert.deepEqual(f.planCalls.find(c=>c.body.action==='markTested').body.vmIds,['vm-a','vm-b'],'a test run another way can be recorded for the wave');assert(await w1.locator('[data-mp-gowave]').isDisabled());
   assert.equal(await w2.locator('.mp-chip').textContent(),'Go',await w2.textContent());
   await w2.locator('[data-mp-gowave]').click();assert.equal(await f.page.locator('#mpSelCount').textContent(),'1 VM(s) selected.');assert(await f.page.locator('[data-mp-row="vm-c"]').isChecked(),'the wave is selected for the cutover');
-  const help=f.page.locator('#mpRows tr').filter({hasText:'WEB01'}).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
+  const help=(await mpPick(f,'WEB01')).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
   await help.locator('[data-err-fix]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
   const sync=f.planCalls.filter(c=>c.body.action==='sync').at(-1);assert(sync&&sync.body.vmIds[0]==='vm-b','the fix copies that VM again');
   // Help from an error opens its feature tour chapter beside the window.
@@ -3365,8 +3425,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
     notes:["The old VM's 1 network adapter(s) were set to not connect.",'Fixing up APP01 once Windows has started (IP settings, hidden adapters, disks, VMware Tools, activation).']}]}];
   await vmwareConnected(f);f.state.vmware.fixups=[];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows .vm-track');
-  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane .vm-track');
+  const row=f.page.locator('#mpPane');
   const text=await row.textContent();
   assert(!text.includes('once Windows has started'),'the stale started note is gone');assert(text.includes('network adapter(s) were set to not connect'),'other notes stay');
   assert(text.includes('No fix-up result')&&!/Done\./.test(text),text);
@@ -3382,12 +3442,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const run=vmwareCalls(f,'guest-auto/run').at(-1);assert(run&&run.body.vm==='APP01'&&run.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(run));
   // A failed fix-up lights the step as failed in the plan, the same as All jobs and servers.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fixed up.',started:'2026-11-28T08:45:00Z'}];
-  await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows tr')].find(t=>t.textContent.includes('APP01'));const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
+  await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
   // Mark as fixed up records work done by hand; the row then shows Fixed up.
   await row.locator('[data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
   const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
-  await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows tr')].find(t=>t.textContent.includes('APP01'));const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
+  await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
   // Once fixed up, an old VM that could not be renamed yet offers Rename the old VM.
   f.state.vmware.fixups[0].steps=[{step:'Old VM',status:'warning',message:'The old VM was not renamed MIGRATED - DO NOT POWER ON yet: sign in to vc01.example.com in Discovery, then use Rename the old VM.'}];
   await row.locator('[data-vm-fixup-rename="APP01"]').click();await f.page.waitForTimeout(200);
@@ -3408,9 +3468,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await vmwareConnected(f);
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'HV02',via:'Offline from the Hyper-V host',state:'waiting',message:'APP01 is starting; the fix-up runs before anyone signs in.',started:new Date(Date.now()-180000).toISOString()}];
   f.state.targetCheckpoints=[{id:'tc9',vm:'APP01',name:'Before first start (Server Inventory and Migration Manager)',state:'kept',created:'2026-11-28T08:46:00Z',removeAfter:'2026-12-01T08:46:00Z',host:'HV02'}];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac="APP01"]');
-  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});
-  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='run';});
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-ac="APP01"]');
+  const row=f.page.locator('#mpPane');
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpPane [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='run';});
   assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). Finishing setup…');
   assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
   const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
@@ -3428,13 +3488,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.setViewportSize({width:1440,height:1000});await row.evaluate(r=>r.scrollIntoView({block:'start'}));await f.page.screenshot({path:out+'/cutover-row-1440x1000.png'});
   // The fix-up fails: one step needs you, and its action is the primary button.
   f.state.vmware.fixups[0]=Object.assign({},f.state.vmware.fixups[0],{state:'failed',message:'APP01 was not fixed up: the guest account was refused.'});
-  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='fail';});
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpPane [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='fail';});
   assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). One step needs you.');
   assert.equal(await row.locator('.ac-steps .primary-button').textContent(),'Fix up without an account…');
   // All jobs and servers shows the same checklist.
   f.servers.rows=[{key:'plan:p7|vm-app01',kind:'plan',plan:'p7',vm:'vm-app01',name:'APP01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[]}];
-  await goTool(f,'servers');await f.page.waitForSelector('#asRows [data-ac="APP01"]');
-  assert.deepEqual(await f.page.locator('#asRows [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail']);
+  await goTool(f,'servers');await f.page.waitForSelector('#asPane [data-ac="APP01"]');
+  assert.deepEqual(await f.page.locator('#asPane [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail']);
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('A cut-over VM shows its old VM as vCenter has it now, not the stale cutover notes, and offers Disconnect and rename now',async()=>{const f=await fixture(browser);try{
@@ -3443,8 +3503,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     notes:['CLUSTER-ROLE-ADDED',"The old VM's network adapters were not disconnected: the VM is not powered off; its adapters were not changed.",'The old VM was not renamed: the VM is not powered off; it was not renamed.'],
     oldVM:{checked:'2026-11-29T04:00:00Z',name:'MIGRATED - DO NOT POWER ON - APP01',powerState:'poweredOff',pending:true,fix:"Disconnect the old VM's network now",lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - APP01.'},{text:'Its 1 network adapter(s) still connect when it starts.',warn:true}]}}]}];
   await vmwareConnected(f);f.state.vmware.fixups=[];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac-step="oldvm"]');
-  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});const text=await row.textContent();
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-ac-step="oldvm"]');
+  const row=f.page.locator('#mpPane');const text=await row.textContent();
   assert(!text.includes('was not renamed')&&!text.includes('were not disconnected'),'the stale cutover notes are gone: '+text);
   assert(!text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),'raw cluster markers stay hidden (the HA box shows the state): '+text);
   assert.equal(await row.locator('[data-ac-step="oldvm"]').getAttribute('data-ac-state'),'warn');
@@ -4249,10 +4309,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Migration plans: the row shows each step and DNS waiting for approval.
   const p=f.plans.plans[0];p.vms[0]=Object.assign(p.vms[0],{state:'done',seeded:true,cutOver:'2026-11-30T10:00:00Z'});
   f.plans.cutovers=[{vm:'APP01',vmId:'vm-app01',started:'2026-11-30T10:00:00Z',steps:[{key:'pre',title:'Before cutover: before.ps1',state:'done'},{key:'dns',title:'DNS records on dc01.example.com',state:'waiting',message:'The DNS server changed since you approved it.'}]}];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]',{state:'attached'});
-  assert.equal(await f.page.locator('#mpRows [data-ac-step="cx"]').getAttribute('data-ac-state'),'warn');
-  assert((await f.page.locator('#mpRows [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
-  await f.page.locator('#mpRows [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-cx-status="APP01"]',{state:'attached'});
+  assert.equal(await f.page.locator('#mpPane [data-ac-step="cx"]').getAttribute('data-ac-state'),'warn');
+  assert((await f.page.locator('#mpPane [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
+  await f.page.locator('#mpPane [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   assert((await f.page.locator('#migrateDialogText').textContent()).includes('Add A app01.example.com'));await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.cxCalls.some(c=>c.body.action==='applyDNS');i++){await f.page.waitForTimeout(50);}
   const ap=f.cxCalls.find(c=>c.body.action==='applyDNS').body;assert.equal(ap.vm,'APP01');assert.equal(ap.hash,'h-now');assert.equal(ap.confirm,'APP01');
@@ -4684,12 +4744,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    Object.assign({},base,{key:'plan:p1|c',vm:'c',name:'APP03',state:'insync',stateText:'In sync, ready to cut over',reason:'Seeded and kept in sync. Test it, then cut over.',lastSync:iso(now-600000)})];
   f.servers.summary={total:3,states:{syncing:2,insync:1},scheduled:0,methods:{plan:3}};
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length>=3,null,{timeout:15000});
-  const chips=await f.page.locator('#asRows .as-chip').allTextContents();assert.deepEqual(chips.slice(0,3).sort(),['In sync, ready to cut over','Syncing','Syncing']);
+  assert.equal(await f.page.locator('#asRows .vm-track').count(),3,'each row shows its step strip');
+  assert.equal(await (await asPick(f,'plan:p1|a')).locator('.as-chip').textContent(),'Syncing');
   assert(!(await f.page.locator('#tabServers').textContent()).includes('Tick servers in the list'),'the obvious hint is gone');
   const tile=f.page.locator('#tabServers button[data-as-filter="syncing"]');assert((await tile.textContent()).includes('2'));
   await tile.click();await f.page.waitForTimeout(200);
   const shown=await f.page.locator('#asRows tr .as-name').allTextContents();assert.deepEqual(shown.sort(),['DC02','EPIC01']);
-  assert((await f.page.locator('#asRows').textContent()).includes('this one brings it up to date'),'overdue is a detail of the Syncing row');
+  assert((await (await asPick(f,'plan:p1|b')).textContent()).includes('this one brings it up to date'),'overdue is a detail of the Syncing row');
  }finally{await f.close();}});
  await check('Help > Export support bundle writes one ZIP with live progress, then opens its folder',async()=>{const f=await fixture(browser);try{
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSupport').click();await f.page.waitForSelector('#spDialog[open]');
@@ -4787,8 +4848,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    vms:[{id:'vm-app01',name:'APP01',wave:1,state:'testing',seeded:true,failures:0,test:{name:'APP01-TEST',vmId:'',folder:'C:\\ClusterStorage\\Volume1\\Migrations\\APP01',error:'the test VM was not made: Start-VM failed on HV-NODE02'}}]});
   f.plans.answers={findTest:{ok:true,vmId:testVMID,state:'Off'},startTestVM:{ok:true,state:'Running'}};
   await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===1,null,{timeout:15000});
-  assert((await f.page.locator('#mpRows').textContent()).includes('Start-VM failed on HV-NODE02'),'the row keeps why the test VM was not made');
-  const btn=f.page.locator('#mpRows .console-button',{hasText:'Test VM console'});assert.equal(await btn.count(),1,'a test without a recorded ID still has its console button');
+  assert((await f.page.locator('#tabPlans .mp-body').textContent()).includes('Start-VM failed on HV-NODE02'),'the row keeps why the test VM was not made');
+  const btn=f.page.locator('#mpPane .console-button',{hasText:'Test VM console'});assert.equal(await btn.count(),1,'a test without a recorded ID still has its console button');
   await btn.click();
   await f.page.waitForSelector('#cfmDialog[open]',{timeout:15000});
   assert((await f.page.locator('#cfmDialogText').textContent()).includes('is Off'),'an off test VM is offered Start first');
@@ -4816,14 +4877,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-mp-verify="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='verify');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='verify');assert(call&&call.body.id==='p1'&&call.body.vmIds[0]==='vm-a',JSON.stringify(call&&call.body));
   f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42,bytes:42*1073741824,totalBytes:100*1073741824,bytesPerSecond:300*1048576,secondsLeft:198};
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42%'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Verifying the copy: 42%'),null,{timeout:15000});
   assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-progress-text').textContent(),'42.0 GB of 100 GB checked · 300 MB/s · about 3 min left','Verify copy shows bytes checked, speed and time left like a copy');
   assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-bar.verify[role=progressbar]').getAttribute('aria-valuenow'),'42','Verify copy has a live bar');
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),0,'a running verification is not started twice');
   await f.page.locator('[data-mp-verifystop="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='stopVerify');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
   f.plans.plans[0].vms[0].verify={started:new Date().toISOString(),ended:new Date().toISOString(),passed:false,percent:100,summary:'Failed: 2 chunks differ from the record. Run a sync, which rewrites the chunks that differ, then verify again.',report:'C:\\Out\\Verification\\Wave_1\\APP01-verify.html'};
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('2 chunks differ from the record'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('2 chunks differ from the record'),null,{timeout:15000});
   await f.page.locator('[data-mp-verifyreport="vm-a"]').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
   assert(f.opens.includes('planverify:p1|vm-a'),'the report opens by plan and VM: '+f.opens.join(','));
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),1,'a finished verification can be run again');
@@ -4831,8 +4892,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Migration plans: a VM an earlier cutover left is recognised, explained in one line and cleaned up with one confirmation before the cutover runs again',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:0},vms:[
    {id:'vm-a',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,leftover:{found:new Date().toISOString(),id:'aaaaaaaa-1111-2222-3333-444444444444',name:'SQL01',host:'HV02',state:'Off',ours:true,canClean:true,why:'An earlier cutover left the Hyper-V VM SQL01 (off, made 2026-11-30 22:17) on HV02, so this cutover did not start and nothing was changed.',detail:'It is this application\'s own VM: its notes say this application moved it, and its disks are this plan\'s copies.'}}]}];
-  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('An earlier cutover left the Hyper-V VM SQL01'),null,{timeout:15000});
-  const box=f.page.locator('#mpRows .mp-lo');assert.equal(await box.count(),1,'the leftover shows once on the row');
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('An earlier cutover left the Hyper-V VM SQL01'),null,{timeout:15000});
+  const box=f.page.locator('#mpPane .mp-lo');assert.equal(await box.count(),1,'the leftover shows once on the row');
   assert(!(await box.innerText()).includes('its disks are this plan'),'the detail stays folded under Details');
   await f.page.locator('[data-lo-clean]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
   assert((await f.page.locator('#migrateConfirmLabel').textContent()).includes('SQL01'),'the confirmation names the VM');
@@ -4840,11 +4901,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='cleanupCutover');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='cleanupCutover');assert(call&&call.body.id==='p1'&&call.body.vmIds[0]==='vm-a'&&call.body.confirm==='SQL01',JSON.stringify(call&&call.body));
   f.plans.plans[0].vms[0].leftover.step='copies';f.plans.plans[0].vms[0].leftover.percent=40;
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('only what differs is copied… 40%'),null,{timeout:15000});
-  assert.equal(await f.page.locator('#mpRows .mp-lo [role=progressbar]').getAttribute('aria-valuenow'),'40','the clean-up has a live bar');
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('only what differs is copied… 40%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpPane .mp-lo [role=progressbar]').getAttribute('aria-valuenow'),'40','the clean-up has a live bar');
   assert.equal(await f.page.locator('[data-lo-clean]').count(),0,'a running clean-up is not started twice');
   f.plans.plans[0].vms[0].leftover={found:new Date().toISOString(),name:'SQL01',host:'HV02',state:'Off',ours:false,canClean:false,why:'A VM named SQL01 that this application did not make is on HV02, so the cutover did not start and nothing was changed.',detail:'It is left alone.'};
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('did not make'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('did not make'),null,{timeout:15000});
   assert.equal(await f.page.locator('[data-lo-clean]').count(),0,'a VM this application did not make is never offered for removal');
   await f.page.locator('[data-lo-check]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkLeftover');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkLeftover'),'Check again reads the host again');
@@ -4854,19 +4915,19 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
    {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,cutoverAt:due,cutoverBlocked:'Its cutover was due at 2026-12-01 01:00 and has not started: the whole plan Wave 1 is paused.'},
    {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0}]}];
-  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
-  assert((await f.page.locator('#mpRows').innerText()).includes('Paused with the whole plan Wave 1'),'each row says the whole plan is paused');
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
+  assert((await f.page.locator('#tabPlans .mp-body').innerText()).includes('Paused with the whole plan Wave 1'),'each row says the whole plan is paused');
   assert.equal(await f.page.locator('#mpPause').textContent(),'Resume the whole plan');
-  await f.page.locator('[data-mp-resumecut="vm-a"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#mpRows [data-mp-resumecut="vm-a"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeCutover');i++){await f.page.waitForTimeout(100);}
   const rc=f.planCalls.find(c=>c.body.action==='resumeCutover');assert(rc&&rc.body.vmIds[0]==='vm-a'&&rc.body.confirm==='Wave 1',JSON.stringify(rc&&rc.body));
   f.plans.plans[0].paused=false;f.plans.plans[0].vms[1].paused=true;f.plans.plans[0].pausedVMs=1;delete f.plans.plans[0].vms[0].cutoverBlocked;
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Paused by itself'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Paused by itself'),null,{timeout:15000});
   assert((await f.page.locator('#mpPause').textContent()).includes('Pause the whole plan (2 VMs, 1 scheduled cutover)'),await f.page.locator('#mpPause').textContent());
-  await f.page.locator('[data-mp-pausevm="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pauseVMs');i++){await f.page.waitForTimeout(100);}
+  await mpPick(f,'APP01');await f.page.locator('#mpPane [data-mp-pausevm="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pauseVMs');i++){await f.page.waitForTimeout(100);}
   const pv=f.planCalls.find(c=>c.body.action==='pauseVMs');assert(pv&&pv.body.vmIds.length===1&&pv.body.vmIds[0]==='vm-a','Pause on a row pauses that VM only');
-  await f.page.locator('[data-mp-resumevm="vm-b"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeVMs');i++){await f.page.waitForTimeout(100);}
+  await mpPick(f,'APP02');await f.page.locator('#mpPane [data-mp-resumevm="vm-b"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeVMs');i++){await f.page.waitForTimeout(100);}
   await f.page.locator('#mpPause').click();await dialog.waitFor({state:'visible'});
   assert((await dialog.innerText()).includes('1 scheduled cutover'),'pausing the whole plan says it holds the scheduled cutover');
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
@@ -4917,8 +4978,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'vm-web02',name:'WEB02',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:at(30)}]}];
   f.state.targetCheckpoints=[{id:'tc1',vm:'WEB02',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',checkpointId:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'SIMM before first start',why:'first start',created:at(30),removeAfter:new Date(Date.now()+71*3600000).toISOString(),state:'kept'}];
   await vmwareConnected(f);
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-usable]');
-  const badge=f.page.locator('#mpRows [data-usable]');const hhmm=new Date(pts[0].at);const p2=n=>(n<10?'0':'')+n;
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-usable]');
+  const badge=f.page.locator('#mpPane [data-usable]');const hhmm=new Date(pts[0].at);const p2=n=>(n<10?'0':'')+n;
   assert.equal(await badge.textContent(),'Usable copy from '+p2(hhmm.getHours())+':'+p2(hhmm.getMinutes())+'+2 earlier');
   await badge.click();await f.page.waitForSelector('#ptDialog[open]');
   assert.equal(await f.page.locator('#ptList [data-pt-point]').count(),3);
@@ -4931,7 +4992,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
-  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('details.ac-details > summary').click();await web.locator('[data-tc-restore="tc1"]').waitFor();
+  const web=await mpPick(f,'WEB02');await web.locator('details.ac-details > summary').click();await web.locator('[data-tc-restore="tc1"]').waitFor();
   assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
@@ -4967,34 +5028,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    {id:'vm-sql01',name:'SQL01',wave:1,state:'copying',seeded:false,live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400},failures:0},
    {id:'vm-web01',name:'WEB01',wave:2,state:'failed',seeded:true,error:'<b>datastore unreachable</b>',failures:2,lastMode:'full',lastVia:'export',lastRead:96636764160,lastWritten:4294967296,lastSeconds:2040,lastWhy:'Hard disk 1: changed block tracking could not answer (FileFault); this usually means vSphere reset tracking (a storage move, a restore, or tracking turned off and on), so the disk is read in full once'}]});
   await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===3,null,{timeout:15000});
-  assert((await f.page.locator('#mpRows').textContent()).includes('Seeding 40%'));assert((await f.page.locator('#mpRows .mp-progress-text').textContent()).includes('100 MB/s · 10 min left'));
-  assert.equal(await f.page.locator('#mpRows .mp-err').textContent(),'<b>datastore unreachable</b>','errors are text, not markup');
+  await mpPick(f,'SQL01');
+  assert((await f.page.locator('#tabPlans .mp-body').textContent()).includes('Seeding 40%'));assert((await f.page.locator('#mpPane .mp-progress-text').textContent()).includes('100 MB/s · 10 min left'));
+  await mpPick(f,'WEB01');assert.equal(await f.page.locator('#mpPane .mp-err').textContent(),'<b>datastore unreachable</b>','errors are text, not markup');
+  await mpPick(f,'SQL01');
   // After a cutover's copy reaches 100% the row says it verifies, then creates the VM: never a frozen 100%.
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'cutting',live:{cutover:true,percent:100,phase:'verify',verifyPercent:37,bytesRead:2899102924,bytesPerSecond:1000,elapsed:600}});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 37%'),null,{timeout:15000});
-  assert(!(await f.page.locator('#mpRows .mp-progress-text').textContent()).includes('/s'),'no falling average speed while verifying');
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Cutting over: verifying the copy 37%'),null,{timeout:15000});
+  assert(!(await f.page.locator('#mpPane .mp-progress-text').textContent()).includes('/s'),'no falling average speed while verifying');
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{verifyPercent:38,verifyBytes:38*1073741824,verifyTotalBytes:100*1073741824,verifyBytesPerSecond:250*1048576,verifySecondsLeft:254});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 38%'),null,{timeout:15000});
-  assert.equal(await f.page.locator('#mpRows .mp-progress-text').textContent(),'38.0 GB of 100 GB checked · 250 MB/s · about 4 min left · 10 min so far','the cutover\'s verify shows bytes checked, its own speed and time left');
-  assert.equal(await f.page.locator('#mpRows .mp-bar.verify').count(),1,'the verify bar is marked as a read-back');
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Cutting over: verifying the copy 38%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpPane .mp-progress-text').textContent(),'38.0 GB of 100 GB checked · 250 MB/s · about 4 min left · 10 min so far','the cutover\'s verify shows bytes checked, its own speed and time left');
+  assert.equal(await f.page.locator('#mpPane .mp-bar.verify').count(),1,'the verify bar is marked as a read-back');
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{phase:'create'});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
-  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'creating shows a moving bar');
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpPane .mp-bar.busy').count(),1,'creating shows a moving bar');
   // Removing a round's snapshot shows vSphere's percentage, not a copy frozen at 100%.
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:100,phase:'cleanup',stagePercent:-1,bytesRead:1000,elapsed:300}});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot'),null,{timeout:15000});
-  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'a moving bar until vSphere reports');
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('removing the replication snapshot'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpPane .mp-bar.busy').count(),1,'a moving bar until vSphere reports');
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{stagePercent:64});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('removing the replication snapshot 64%'),null,{timeout:15000});
-  assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),0);
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('removing the replication snapshot 64%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpPane .mp-bar.busy').count(),0);
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'copying',live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400}});
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Seeding 40%'),null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Seeding 40%'),null,{timeout:15000});
   // Each row says how its last round read the disks, and why a full read happened.
-  const reads=await f.page.locator('#mpRows .mp-read').allTextContents();
+  assert.equal(await f.page.locator('#mpRows .dp-read.good').count(),1);assert.equal(await f.page.locator('#mpRows .dp-read.warning').count(),1);
+  await mpPick(f,'APP01');const reads=await f.page.locator('#mpPane .mp-read').allTextContents();await mpPick(f,'WEB01');reads.push(...await f.page.locator('#mpPane .mp-read').allTextContents());
   assert(reads[0].startsWith('Changed blocks through VDDK')&&reads[0].includes('1.0 GB changed, 1.0 GB read, 256 MB written in 2 min'),reads[0]);
-  assert.equal(await f.page.locator('#mpRows .mp-read.good').count(),1);assert.equal(await f.page.locator('#mpRows .mp-read.warning').count(),1);
   assert(reads[1].startsWith('Full read')&&!reads[1].includes('changed,'),reads[1]);
-  assert((await f.page.locator('#mpRows .mp-why').textContent()).includes('reset tracking'),'a full read says why');
+  assert((await f.page.locator('#mpPane .mp-why').textContent()).includes('reset tracking'),'a full read says why');
   assert((await f.page.locator('#mpAdvice').textContent()).startsWith('1 VM(s) failed'));
   await f.page.locator('#mpSummary [data-mp-filter="failed"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===1);assert.equal(await f.page.locator('#mpSummary [data-mp-filter="failed"]').getAttribute('aria-pressed'),'true');
   await f.page.locator('#mpFilterBar [data-mp-filter]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===3);
@@ -5005,14 +5068,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#mpCutAt').fill('2026-12-05T23:30');await f.page.locator('#mpCutSchedule').click();
   await f.page.waitForFunction(()=>document.querySelector('#mpConfirm').value==='',null,{timeout:15000});
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert.deepEqual(cut.body.vmIds,['vm-app01']);assert.equal(cut.body.confirm,'wave 1');assert(cut.body.at.startsWith('2026-12-0'));
-  await f.page.waitForSelector('[data-mp-test="vm-app01"]');await f.page.locator('[data-mp-test="vm-app01"]').click();
+  await mpPick(f,'APP01');await f.page.locator('#mpPane [data-mp-test="vm-app01"]').click();
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='test');i++){await new Promise(r=>setTimeout(r,100));}
   assert.deepEqual(f.planCalls.find(c=>c.body.action==='test').body.vmIds,['vm-app01']);
   for(const size of [{width:784,height:522},{width:1008,height:690}]){await f.page.setViewportSize(size);
    const small=await f.page.evaluate(()=>Array.from(document.querySelectorAll('#tabPlans *')).filter(e=>e.offsetParent&&e.childNodes.length&&Array.from(e.childNodes).some(n=>n.nodeType===3&&n.nodeValue.trim())&&parseFloat(getComputedStyle(e).fontSize)<10.5).map(e=>e.className+':'+e.textContent.slice(0,30)));assert.deepEqual(small,[],'plans text below 10.5px at '+size.width);
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'plans overflow at '+size.width);
    await f.page.locator('#mpCutNow').scrollIntoViewIfNeeded();assert(await f.page.locator('#mpCutNow').isVisible());}
-  f.plans.plans[0].vms[2].error='Datastore DS-NL-02 could not be reached; the next round retries in 10 minutes.';await f.page.waitForFunction(()=>document.querySelector('#mpRows .mp-err').textContent.startsWith('Datastore'),null,{timeout:15000});
+  await mpPick(f,'WEB01');f.plans.plans[0].vms[2].error='Datastore DS-NL-02 could not be reached; the next round retries in 10 minutes.';await f.page.waitForFunction(()=>document.querySelector('#mpPane .mp-err').textContent.startsWith('Datastore'),null,{timeout:15000});
   assert.equal(await f.page.locator('[data-mp-eject]').count(),0,'no eject button for an unrelated failure');
   // A missing ISO stopped vSphere's export: one button turns Eject on for the plan and copies the VM again.
   f.plans.plans[0].settings=Object.assign({},f.plans.plans[0].settings,{ejectMedia:false});
@@ -5066,7 +5129,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#settingsClose').click();
   // A plan VM held for space shows the reason, not an error.
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',created:new Date().toISOString(),paused:false,settings:{syncMinutes:60,concurrency:2,throttle:{},waves:[{wave:1,concurrency:1,throttle:{limitMbps:100,businessMbps:0,businessStart:8,businessEnd:18}}]},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:0},vms:[{id:'vm-sql01',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,held:'Waiting for space on datastore DS-SQL.'}]}];
-  await f.page.waitForFunction(()=>/Waiting for space on datastore DS-SQL/.test((document.querySelector('#mpRows')||{}).textContent||''),null,{timeout:15000});
+  await f.page.waitForFunction(()=>/Waiting for space on datastore DS-SQL/.test((document.querySelector('#tabPlans .mp-body')||{}).textContent||''),null,{timeout:15000});
   assert(!/mp-err/.test(await f.page.locator('#mpRows').innerHTML()),'a held VM is not shown as an error');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
@@ -5459,8 +5522,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert((await f.page.locator(r7+' .as-phase').textContent()).startsWith('Checking the copies'),'the rollback step shows in Progress');
   assert.equal(await f.page.locator(r7+' .as-bar.busy').count(),1,'a moving bar until the step reports how far');
   assert.equal(await f.page.locator(r7+' .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
-  assert(await f.page.locator(r7+' [data-as-again]').isDisabled(),'Migrate again waits for the running step');
-  assert((await f.page.locator(r7+' .mp-rb-title').textContent()).startsWith('Rolled back'));
+  await asPick(f,'plan:p1|vm-7');assert(await f.page.locator('#asPane [data-as-again]').isDisabled(),'Migrate again waits for the running step');
+  assert((await f.page.locator('#asPane .mp-rb-title').textContent()).startsWith('Rolled back'));
+  assert.equal(await f.page.locator('#asPane .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
   assert((await f.page.locator(r8+' .as-phase').textContent()).includes('taking the replication snapshot'));
   assert.equal(await f.page.locator(r8+' .as-bar.busy').count(),1);
   // The Rolled back tile: the snapshot round runs outside the filter, so the bar says so.
@@ -5493,7 +5557,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asSummary [data-as-filter="failed"]').evaluate(e=>e.tagName),'BUTTON');
   assert.equal(await f.page.locator('#asSummary [data-as-filter="behind"]').count(),0,'empty tiles are left out');
   await f.page.locator('#asSummary [data-as-filter="failed"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
-  assert.equal(await f.page.locator('#asRows .as-reason').textContent(),'The last round failed: the receiver went away & stopped answering.','reasons are text');
+  assert.equal(await f.page.locator('#asPane .as-reason').textContent(),'The last round failed: the receiver went away & stopped answering.','reasons are text');
   await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===7);
   assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent()).includes('100 MB/s'));
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]').getAttribute('aria-valuenow'),'40');
@@ -5537,7 +5601,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    await f.page.locator('[data-as-act="cutover"]').scrollIntoViewIfNeeded();assert(await f.page.locator('[data-as-act="cutover"]').isVisible());}
   await f.page.setViewportSize({width:1440,height:1000});
   // A task row opens its own tool.
-  await f.page.locator('[data-as-open="task:convert"]').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="convert"]').getAttribute('aria-pressed')==='true');
+  await asPick(f,'task:convert');await f.page.locator('#asPane [data-as-open="task:convert"]').click();await f.page.waitForFunction(()=>document.querySelector('[data-tool="convert"]').getAttribute('aria-pressed')==='true');
   assert(f.serverCalls.every(c=>c.token==='workspace-test'));assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Replication jobs can go to this Hyper-V host: the receiver here is set up for you and only the destination folder is asked',async()=>{const f=await fixture(browser);try{
