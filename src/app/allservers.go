@@ -66,6 +66,9 @@ const (
 	asActWave      = "wave"
 	asActCutover   = "cutover"
 	asActCancelCut = "cancelcutover"
+	// asActResumeCut resumes one plan VM whose scheduled cutover is overdue
+	// (paused) so it cuts over now; the rest of its plan stays as it is.
+	asActResumeCut = "resumecutover"
 )
 
 var asStateText = map[string]string{
@@ -130,6 +133,9 @@ type asRow struct {
 	Overdue    bool      `json:"overdue,omitempty"` // the last whole copy is older than its limit
 	Wave       int       `json:"wave"`
 	CutoverAt  time.Time `json:"cutoverAt,omitempty"`
+	// CutoverBlocked says why a cutover whose time has passed has not
+	// started (a paused plan or VM, a lost connection).
+	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
 	// Host is the name or address an agent would be installed on.
 	Host    string   `json:"host,omitempty"`
 	OS      string   `json:"os,omitempty"`
@@ -399,7 +405,9 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	case vm.Leftover != nil:
 		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
 	case plan.Paused:
-		row.State, row.Reason = asPaused, "The plan "+plan.Name+" is paused. Resume it to carry on."
+		row.State, row.Reason = asPaused, "Paused with the whole plan "+plan.Name+" (every VM in it). Resume carries on with this VM only."
+	case vm.Paused:
+		row.State, row.Reason = asPaused, "This VM is paused by itself; the rest of the plan "+plan.Name+" carries on. Resume to carry on."
 	case vm.State == mbFailed && (!vm.CutoverFailed.IsZero() || mbNameTakenError(vm.Error)):
 		row.State = asFailed
 		row.Reason = "The cutover failed"
@@ -441,7 +449,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		if row.State != asTesting && row.State != asAtCutover {
 			acts = append(acts, asActSync)
 		}
-		if plan.Paused {
+		if plan.Paused || vm.Paused {
 			acts = append(acts, asActResume)
 		} else {
 			acts = append(acts, asActPause)
@@ -459,6 +467,15 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	}
 	if !vm.CutoverAt.IsZero() && vm.State != mbDone {
 		acts = append(acts, asActCancelCut)
+	}
+	if vm.CutoverBlocked != "" {
+		row.CutoverBlocked = vm.CutoverBlocked
+		if row.State != asFailed {
+			row.Reason = vm.CutoverBlocked + " " + row.Reason
+		}
+		if plan.Paused || vm.Paused {
+			acts = append(acts, asActResumeCut)
+		}
 	}
 	row.Actions = acts
 	return row
@@ -787,6 +804,8 @@ func asSyncText(answer mbSyncAnswer) string {
 // asPlans is what bulk actions call on Migration plans (mbRunner).
 type asPlans interface {
 	SetPaused(id string, paused bool) error
+	SetVMPaused(id string, ids []string, paused bool) ([]string, error)
+	ResumeCutover(id, vmID string) error
 	SyncRequest(id string, ids []string) (mbSyncAnswer, error)
 	ScheduleCutover(id string, ids []string, at time.Time) error
 	StartTest(ctx context.Context, id, vmID string) error
@@ -820,6 +839,7 @@ type asRunner struct {
 var asActionLabels = map[string]string{
 	asActInstall: "Set up agents", asActCreateJob: "Create replication jobs", asActSync: "Sync now", asActPause: "Pause", asActResume: "Resume",
 	asActTest: "Test failover", asActEndTest: "End test", asActWave: "Set wave", asActCutover: "Cut over", asActCancelCut: "Cancel scheduled cutover",
+	asActResumeCut: "Resume and cut over now",
 }
 
 // asApplicable returns the rows of keys that accept action, in list order.
@@ -964,8 +984,6 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 			return results
 		}
 	}
-	// Pause and resume act on a whole plan once.
-	planDone := map[string]bool{}
 	waveDone := false
 	for _, row := range chosen {
 		if ctx.Err() != nil {
@@ -988,12 +1006,18 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 					var answer mbSyncAnswer
 					answer, err = r.plans.SyncRequest(row.Plan, []string{row.VM})
 					text = asSyncText(answer)
-				} else if planDone[row.Plan] {
-					text = "Its plan was already " + map[bool]string{true: "paused", false: "resumed"}[req.Action == asActPause] + "."
 				} else {
-					planDone[row.Plan] = true
-					err = r.plans.SetPaused(row.Plan, req.Action == asActPause)
-					text = "Its plan (" + strings.TrimPrefix(row.Detail, "Plan ") + ") is " + map[bool]string{true: "paused", false: "resumed"}[req.Action == asActPause] + ", with every VM in it."
+					// This VM only; the rest of its plan is left as it is.
+					var changed []string
+					changed, err = r.plans.SetVMPaused(row.Plan, []string{row.VM}, req.Action == asActPause)
+					switch {
+					case len(changed) == 0:
+						text = "It was already " + map[bool]string{true: "paused", false: "running"}[req.Action == asActPause] + "."
+					case req.Action == asActPause:
+						text = "Paused. The rest of its plan carries on."
+					default:
+						text = "Resumed. The rest of its plan is left as it was."
+					}
 				}
 			}
 		case asActCutover:
@@ -1019,6 +1043,11 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 			}
 			if row.Wave > 0 && err == nil {
 				text = fmt.Sprintf("Wave %d: %s", row.Wave, text)
+			}
+		case asActResumeCut:
+			if err = plans(); err == nil {
+				err = r.plans.ResumeCutover(row.Plan, row.VM)
+				text = "Resumed; it cuts over now."
 			}
 		case asActCancelCut:
 			if row.Kind == asKindJob {
@@ -1108,7 +1137,7 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 // number of servers it applies to.
 func asCheckConfirm(action, typed string, count int) error {
 	switch action {
-	case asActCutover, asActTest, asActEndTest:
+	case asActCutover, asActTest, asActEndTest, asActResumeCut:
 	default:
 		return nil
 	}

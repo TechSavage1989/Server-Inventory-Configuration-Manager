@@ -60,6 +60,14 @@ func (p *asFakePlans) SetPaused(id string, paused bool) error {
 	p.calls = append(p.calls, "paused "+id+" "+map[bool]string{true: "yes", false: "no"}[paused])
 	return nil
 }
+func (p *asFakePlans) SetVMPaused(id string, ids []string, paused bool) ([]string, error) {
+	p.calls = append(p.calls, "vmpaused "+id+" "+strings.Join(ids, ",")+" "+map[bool]string{true: "yes", false: "no"}[paused])
+	return ids, nil
+}
+func (p *asFakePlans) ResumeCutover(id, vmID string) error {
+	p.calls = append(p.calls, "resumecutover "+id+" "+vmID)
+	return nil
+}
 func (p *asFakePlans) SyncRequest(id string, ids []string) (mbSyncAnswer, error) {
 	p.calls = append(p.calls, "sync "+id+" "+strings.Join(ids, ","))
 	return mbSyncAnswer{Queued: len(ids)}, nil
@@ -240,11 +248,16 @@ func TestAllServersBulkActionsUseEachMethodAndSkipWhatDoesNotApply(t *testing.T)
 		t.Fatalf("sync: %+v %v %v", results, agents["a3"].calls, plans.calls)
 	}
 
-	// Pause a plan once, however many of its VMs are chosen.
+	// Pause each chosen plan VM by itself, never its whole plan.
 	plans.calls = nil
 	results = runner.Run(context.Background(), asBulkRequest{Action: asActPause, Keys: keys("DC01", "PRINT01", "APP01")}, rows, nil)
-	if len(plans.calls) != 1 || plans.calls[0] != "paused p1 yes" || agents["a1"].calls[0] != "pause j1" || len(results) != 3 {
+	if agents["a1"].calls[0] != "pause j1" || len(results) != 3 || len(plans.calls) == 0 {
 		t.Fatalf("pause: %+v %v", results, plans.calls)
+	}
+	for _, c := range plans.calls {
+		if !strings.HasPrefix(c, "vmpaused p1 ") || !strings.HasSuffix(c, " yes") {
+			t.Fatalf("a row's pause must pause only its VM: %v", plans.calls)
+		}
 	}
 
 	// Cutover in waves: DC01 is wave 1, SQL01 is wave 3, APP01 has none
