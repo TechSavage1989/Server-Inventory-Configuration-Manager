@@ -5438,6 +5438,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(f.rollbackCalls.filter(c=>c.action==='run').length,1);
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('All jobs and servers shows the same live step as the plan row (a rolled-back VM checking its copies, a round taking its snapshot), keeps a filtered row in view when its state moves on, and says when the filter hides work that runs now',async()=>{const f=await fixture(browser);try{
+  const now=new Date(),ago=m=>new Date(now.getTime()-m*60000).toISOString();
+  const row=(o)=>Object.assign({percent:-1,lagSeconds:-1,wave:0,actions:[],detail:'',reason:''},o);
+  f.servers.rows=[
+   row({key:'plan:p1|vm-7',kind:'plan',method:'Migration plan',name:'DESK07',detail:'Plan Wave 1',plan:'p1',vm:'vm-7',state:'rolledback',stateText:'Rolled back',reason:'Rolled back: the old VM runs again. Preparing to migrate again.',percent:0,wave:1,rolledBack:{at:ago(300),newId:'id-7',newName:'DESK07',deleted:ago(60),step:'again',percent:0,message:'DESK07 is rolled back.'}}),
+   row({key:'plan:p1|vm-8',kind:'plan',method:'Migration plan',name:'APP08',detail:'Plan Wave 1',plan:'p1',vm:'vm-8',state:'syncing',stateText:'Syncing',reason:'A sync is copying the changes since the last one.',percent:0,seeded:true,live:{phase:'snapshot',stagePercent:-1,percent:0,elapsed:12},wave:1,actions:['sync','pause','wave']}),
+   row({key:'plan:p1|vm-9',kind:'plan',method:'Migration plan',name:'DC09',detail:'Plan Wave 1',plan:'p1',vm:'vm-9',state:'insync',stateText:'In sync, ready to cut over',reason:'Seeded and kept in sync.',wave:1,actions:['sync','pause','test','cutover','wave']})];
+  f.servers.summary={total:3,states:{rolledback:1,syncing:1,insync:1},scheduled:0,methods:{}};
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===3,null,{timeout:15000});
+  const r7='#asRows tr[data-as-key="plan:p1|vm-7"]',r8='#asRows tr[data-as-key="plan:p1|vm-8"]';
+  assert((await f.page.locator(r7+' .as-phase').textContent()).startsWith('Checking the copies'),'the rollback step shows in Progress');
+  assert.equal(await f.page.locator(r7+' .as-bar.busy').count(),1,'a moving bar until the step reports how far');
+  assert.equal(await f.page.locator(r7+' .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
+  assert(await f.page.locator(r7+' [data-as-again]').isDisabled(),'Migrate again waits for the running step');
+  assert((await f.page.locator(r7+' .mp-rb-title').textContent()).startsWith('Rolled back'));
+  assert((await f.page.locator(r8+' .as-phase').textContent()).includes('taking the replication snapshot'));
+  assert.equal(await f.page.locator(r8+' .as-bar.busy').count(),1);
+  // The Rolled back tile: the snapshot round runs outside the filter, so the bar says so.
+  await f.page.locator('#asSummary [data-as-filter="rolledback"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
+  assert.equal(await f.page.locator('#asFilterBar [data-as-hidden-working]').getAttribute('data-as-hidden-working'),'1');
+  // The copies are checked and the VM syncs again: it stays in view under the filter.
+  f.servers.rows[0]=row({key:'plan:p1|vm-7',kind:'plan',method:'Migration plan',name:'DESK07',detail:'Plan Wave 1',plan:'p1',vm:'vm-7',state:'syncing',stateText:'Syncing',percent:20,bytesRead:1073741824,seeded:true,live:{phase:'copy',percent:20,bytesRead:1073741824},wave:1,actions:['sync','pause','wave']});
+  f.servers.summary={total:3,states:{syncing:2,insync:1},scheduled:0,methods:{}};
+  await f.page.waitForFunction(k=>{const p=document.querySelector(k+' .as-phase');return p&&p.textContent==='Syncing 20%';},r7,{timeout:15000});
+  assert.equal(await f.page.locator('#asRows tr').count(),1,'the row did not vanish');
+  assert((await f.page.locator('#asFilterBar').textContent()).includes('1 server changed state since'));
+  assert.equal(await f.page.locator(r7+' [role="progressbar"]').getAttribute('aria-valuenow'),'20');
+  await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===3);
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('All jobs and servers: one list of every method with clickable tiles, live progress, Select by, bulk cutover in waves with the typed count, jobs to this Hyper-V host without a receiver to set up, local agent setup and pairing, and task rows that open their tool',async()=>{const f=await fixture(browser);try{
   const now=new Date(),iso=d=>new Date(d).toISOString(),ago=m=>iso(now.getTime()-m*60000);
   const row=(o)=>Object.assign({percent:-1,lagSeconds:-1,wave:0,actions:[],detail:'',reason:''},o);
