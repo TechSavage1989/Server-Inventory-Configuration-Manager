@@ -51,6 +51,11 @@ type mbNodeRoom struct {
 	RunningVCPUs int `json:"runningVCPUs"`
 	// Error is why the node could not be read; such a node is never chosen.
 	Error string `json:"error,omitempty"`
+	// Guardians are the thumbprints of the node's Shielded VM local
+	// certificates that have their private key; GuardiansRead is false
+	// when the store could not be read.
+	Guardians     []string `json:"guardians,omitempty"`
+	GuardiansRead bool     `json:"guardiansRead,omitempty"`
 	// Fits and Why are filled by mbDecidePlacement.
 	Fits bool   `json:"fits"`
 	Why  string `json:"why,omitempty"`
@@ -77,6 +82,10 @@ type mbPlaceInput struct {
 	SourceMB  int64
 	DynamicOK bool
 	DynMinMB  int64
+	// VTPM is true for a VM that gets a virtual TPM on Hyper-V: it starts
+	// only on a node whose Shielded VM local certificates every other node
+	// holds (mbVTPMProblems).
+	VTPM bool
 	// Storage names the volume holding the copies and its free space.
 	Storage     string
 	StorageFree uint64
@@ -217,8 +226,14 @@ func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mb
 func mbDecidePlacementOnly(vmName, pinned string, in mbPlaceInput, now time.Time) mbPlacement {
 	p := mbPlacement{Checked: now.UTC(), NeedMB: in.NeedMB, NeedCPUs: in.NeedCPUs, Planned: in.Planned, CanMove: in.CanMove, CanMoveWhy: in.CanMoveWhy, Storage: in.Storage, StorageFree: in.StorageFree}
 	nodes := append([]mbNodeRoom(nil), in.Nodes...)
+	certs := mbVTPMProblems(in)
+	certSkipped := []string{}
 	for i := range nodes {
 		nodes[i].Fits, nodes[i].Why = mbNodeFits(nodes[i], in.NeedMB, in.NeedCPUs)
+		if why := mbVTPMProblemFor(certs, nodes[i].Name); why != "" && nodes[i].Fits {
+			nodes[i].Fits, nodes[i].Why = false, why
+			certSkipped = append(certSkipped, nodes[i].Name+" is skipped: it "+why+".")
+		}
 	}
 	find := func(name string) *mbNodeRoom {
 		for i := range nodes {
@@ -270,6 +285,11 @@ func mbDecidePlacementOnly(vmName, pinned string, in mbPlaceInput, now time.Time
 	if !in.CanMove && in.CanMoveWhy != "" {
 		lines = append(lines, in.CanMoveWhy)
 	}
+	if len(certSkipped) > 0 {
+		lines = append(lines, vmName+" has a virtual TPM.")
+		lines = append(lines, certSkipped...)
+		lines = append(lines, mbVTPMFix)
+	}
 	p.Detail = strings.Join(lines, " ")
 	others := func(except string) []string {
 		out := []string{}
@@ -293,6 +313,9 @@ func mbDecidePlacementOnly(vmName, pinned string, in mbPlaceInput, now time.Time
 		case !n.Fits:
 			p.Others = others(n.Name)
 			p.Why = fmt.Sprintf("You chose %s for %s, but it %s and the VM needs %s, so the cutover did not start and nothing was changed.", n.Name, vmName, n.Why, need)
+			if mbVTPMProblemFor(certs, n.Name) != "" {
+				p.Why = fmt.Sprintf("You chose %s for %s, which has a virtual TPM, but it %s, so the cutover did not start and nothing was changed. %s", n.Name, vmName, n.Why, mbVTPMFix)
+			}
 		default:
 			p.Chosen = n.Name
 			p.Others = others(n.Name)
@@ -329,9 +352,15 @@ func mbDecidePlacementOnly(vmName, pinned string, in mbPlaceInput, now time.Time
 			return p
 		}
 		p.Why = fmt.Sprintf("No node has room to start %s now (it needs %s), so the cutover did not start and nothing was changed. Free memory on a node by moving or shutting down other VMs there, then cut over again.", vmName, need)
+		if len(certSkipped) > 0 {
+			p.Why = fmt.Sprintf("%s has a virtual TPM, and no node with room holds Shielded VM local certificates that every other node also has, so the cutover did not start and nothing was changed. %s", vmName, mbVTPMFix)
+		}
 		return p
 	}
 	p.Why = fmt.Sprintf("%s cannot start: %s and the VM needs %s, so the cutover did not start and nothing was changed. Free memory there by moving or shutting down other VMs, then cut over again.", vmName, plannedText, need)
+	if planned := find(in.Planned); planned != nil && mbVTPMProblemFor(certs, planned.Name) != "" {
+		p.Why = fmt.Sprintf("%s has a virtual TPM and cannot start: %s, so the cutover did not start and nothing was changed. %s", vmName, plannedText, mbVTPMFix)
+	}
 	return p
 }
 
