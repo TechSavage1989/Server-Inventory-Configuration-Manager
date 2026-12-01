@@ -123,11 +123,11 @@ func (a *application) handleVMwareMove(response http.ResponseWriter, request *ht
 	// computer's account; a VMware VM needs the live vSphere session.
 	hyperVSource := target != nil && target.Source == vmSourceHyperV && strings.EqualFold(inventory.ServerType, hypervServerType)
 	if inventory == nil || (!hyperVSource && (password == "" || !strings.EqualFold(inventory.Server, server))) {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Read the inventory from vCenter or ESXi (or a Hyper-V host) in this session first. A saved inventory cannot copy disks."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Sign in to vCenter, ESXi or a Hyper-V host in Discovery first. A saved read opened from a folder cannot copy disks."})
 		return
 	}
 	if target == nil {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM is not in the inventory. Read the inventory again."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM was not found when its server was last read. Read the server again in Discovery, then try again."})
 		return
 	}
 	if !strings.EqualFold(strings.TrimSpace(input.Confirm), target.Name) {

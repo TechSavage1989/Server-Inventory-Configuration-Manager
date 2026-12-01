@@ -347,7 +347,7 @@ func prepareVSphereVMWith(parent context.Context, options vmConnectOptions, vmID
 		return result, fmt.Errorf("The VM could not be read: %v", vmFriendlyConnectError(err, vsphere.host))
 	}
 	if machine.Name != vmName {
-		return result, fmt.Errorf("The VM with this ID is now called %q, not %q. Read the inventory again.", machine.Name, vmName)
+		return result, fmt.Errorf("The VM with this ID is now called %q, not %q. Read its server again in Discovery.", machine.Name, vmName)
 	}
 	if machine.Config.Template {
 		return result, errors.New("This is a template. Templates are not prepared.")

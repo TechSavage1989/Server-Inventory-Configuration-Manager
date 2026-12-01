@@ -264,7 +264,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 	hv := a.hvRemote
 	a.mu.Unlock()
 	if inventory == nil || password == "" || !strings.EqualFold(inventory.Server, server) {
-		fail(http.StatusBadRequest, "Read the inventory from vCenter or ESXi in this session first. A saved inventory cannot copy disks.")
+		fail(http.StatusBadRequest, "Sign in to vCenter or ESXi in Discovery first. A saved read opened from a folder cannot copy disks.")
 		return
 	}
 	if hv.info == nil {
@@ -278,7 +278,7 @@ func (a *application) handleHVRemoteMove(response http.ResponseWriter, request *
 		}
 	}
 	if target == nil {
-		fail(http.StatusBadRequest, "That VM is not in the inventory. Read the inventory again.")
+		fail(http.StatusBadRequest, "That VM was not found when its server was last read. Read the server again in Discovery, then try again.")
 		return
 	}
 	if target.Source == vmSourceHyperV {
@@ -536,7 +536,7 @@ func (a *application) hvRemoteRound(ctx context.Context, hv hvRemoteRuntime, vm 
 		for index, disk := range result.Disks {
 			if useReceiver {
 				if index >= len(receiverNames) {
-					return result, fmt.Errorf("the VM has more disks (%d) than the inventory listed; read the inventory again", len(result.Disks))
+					return result, fmt.Errorf("the VM has more disks (%d) than when its server was last read; read the server again in Discovery", len(result.Disks))
 				}
 				local = append(local, strings.TrimRight(copyLocal, `\`)+`\`+receiverNames[index])
 				continue

@@ -84,7 +84,7 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='importList'){var used={};PLANS.forEach(function(pl){pl.vms.forEach(function(v){used[v.id]=pl.name;});});var rows=[],line=2;
   (VM.inventory&&VM.inventory.vms||[]).filter(function(m){return !m.template;}).slice(0,9).forEach(function(m,i){var r={line:line++,name:m.name,id:m.id,wave:1+Math.floor(i/3),method:i===4?'offline':'',ok:true};
    if(used[m.id]){r.ok=false;r.reason='Already in the migration plan '+used[m.id]+'.';}else{var rd=(m.readiness||[]).filter(function(x){return x.target==='hyperv';})[0];if(rd&&rd.status==='blocked'){r.ok=false;r.reason='Blocked: '+((rd.findings||[])[0]||{message:'see the VM in Discovery'}).message;}else if(rd&&rd.status==='skip'){r.ok=false;r.reason='A VMware system VM. It is not moved.';}}rows.push(r);});
-  rows.push({line:line++,name:'OLDAPP99',ok:false,reason:'Not in the inventory of '+(VM.inventory?VM.inventory.server:'vcenter.example.com')+'. Check the name, or read the inventory again.'});
+  rows.push({line:line++,name:'OLDAPP99',ok:false,reason:(function(sv){return 'Not found on '+sv+' when it was last read. Check the name, or read '+sv+' again in Discovery.';})(VM.inventory?VM.inventory.server:'vcenter.example.com')});
   var taken=rows.filter(function(r){return r.ok;}).length;return ok({list:{rows:rows,taken:taken,skipped:rows.length-taken,columns:['name','wave','method']}});}
  if(d.action==='create'){if(!d.vmIds||!d.vmIds.length){return bad('Choose at least one VM.');}var waves={};(VM.plan&&VM.plan.vms||[]).forEach(function(p){waves[p.id]=p.wave;});
   var bad1=d.vmIds.filter(function(id){var m=invVM(id);return m.encrypted&&(m.disks||[]).some(function(x){return x.encrypted;});});

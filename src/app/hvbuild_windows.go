@@ -671,7 +671,7 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 	var base *hvBuildPlan
 	if !input.NoVMware || !input.Existing {
 		if inventory != nil && strings.EqualFold(inventory.ServerType, hypervServerType) {
-			hvBuildFail(response, http.StatusBadRequest, "Open a VMware inventory in Discovery first.")
+			hvBuildFail(response, http.StatusBadRequest, "Read vCenter or ESXi in Discovery first.")
 			return
 		}
 		if input.Host != "" {
@@ -1841,7 +1841,7 @@ func (a *application) handleHVBuildNetworkMap(response http.ResponseWriter, requ
 		return
 	}
 	if inventory == nil || migration == nil || !strings.EqualFold(inventory.Server, build.Source) {
-		hvBuildFail(response, http.StatusBadRequest, "Open the VMware inventory of "+vmNonEmpty(build.Source, "the source")+" in Discovery first.")
+		hvBuildFail(response, http.StatusBadRequest, "Read "+vmNonEmpty(build.Source, "the source")+" in Discovery first.")
 		return
 	}
 	updated, changed := hvBuildApplyNetworkMap(*build, *migration)
@@ -2026,7 +2026,7 @@ func (a *application) handleHVBuildLayout(response http.ResponseWriter, request 
 		}
 	}
 	if inventory == nil {
-		hvBuildFail(response, http.StatusBadRequest, "Open the VMware inventory in Discovery first (read vCenter again while the host is still in it).")
+		hvBuildFail(response, http.StatusBadRequest, "Read vCenter in Discovery first, while the host is still in it.")
 		return
 	}
 	var layout hvBuildESXiLayout
@@ -2037,7 +2037,7 @@ func (a *application) handleHVBuildLayout(response http.ResponseWriter, request 
 		}
 	}
 	if !found {
-		hvBuildFail(response, http.StatusNotFound, input.Host+" is not in the open inventory, or the inventory has no network details for it. Read vCenter again in Discovery while the host is still in it.")
+		hvBuildFail(response, http.StatusNotFound, input.Host+" was not found in the vCenter read shown in Discovery, or that read has no network details for it. Read vCenter again in Discovery while the host is still in it.")
 		return
 	}
 	plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, []hvBuildESXiLayout{layout})

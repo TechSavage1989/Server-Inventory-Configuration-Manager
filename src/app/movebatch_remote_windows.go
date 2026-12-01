@@ -23,7 +23,7 @@ import (
 func (a *application) mbRemoteReadyLocked(plan *mbPlan) string {
 	inventory := a.vmware.inventoryFor(plan.Server)
 	if inventory == nil {
-		return "Read the inventory of " + plan.Server + " in Discovery (VMware and Hyper-V) to let this plan copy." + a.vcRememberHint(plan.Server)
+		return "Read " + plan.Server + " in Discovery to let this plan copy." + a.vcRememberHint(plan.Server)
 	}
 	if strings.EqualFold(inventory.ServerType, hypervServerType) {
 		return "A plan run against another Hyper-V host moves VMware VMs only."
