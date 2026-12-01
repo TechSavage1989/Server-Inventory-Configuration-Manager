@@ -118,6 +118,14 @@ on('/api/vmware/switch',function(q){
  V.inventorySerial++;V.status='connected';V.message='Showing '+V.server+'. '+(was?was+' stays open.':'');conns();vlog('[INFO] Showing '+V.server+' (already read; nothing was read again).');
  return ok({serial:V.inventorySerial});
 });
+/* Where VMs are moved from (rule 138): the open tabs, a saved read of
+   vcenter.example.com and a recorded Hyper-V host whose server is gone. */
+on('/api/vmware/sources',function(){
+ var list=(V.connections||[]).map(function(c){return {key:c.kind+':'+String(c.server).toLowerCase(),server:c.server,kind:c.kind,serverType:c.serverType,open:true,active:!!c.active,signedIn:!!c.signedIn,account:c.account,vms:c.vms,hosts:c.hosts,readAt:c.collectedAt,saved:true,folder:'C:\\Reports\\'+(c.kind==='hyperv'?'HyperV_':'VMware_')+c.server,recorded:c.hosts};});
+ if(!list.some(function(e){return e.kind==='vsphere'&&same(e.server,'vcenter.example.com');})){list.push({key:'vsphere:vcenter.example.com',server:'vcenter.example.com',kind:'vsphere',serverType:'vCenter Server',vms:D.inventory.vms.length,hosts:D.inventory.hosts.length,readAt:'2026-11-20T12:00:00Z',saved:true,folder:'C:\\Reports\\VMware_vcenter.example.com',savedAt:'2026-11-20T12:00:00Z',recorded:D.inventory.hosts.length});}
+ list.push({key:'hyperv:hv-old.example.com',server:'hv-old.example.com',kind:'hyperv',serverType:'Hyper-V host',recorded:2,removed:1,readAt:'2026-11-18T09:00:00Z'});
+ return ok({sources:list});
+});
 on('/api/vmware/open-inventory',function(){forward('vcenter.example.com','vsphere');if(!VM.inventory){VM.inventory=clone(D.inventory);VM.plan=clone(D.plan);}conns();V.summary=summarize(VM.inventory);V.server=VM.inventory.server;V.inventorySerial++;V.status='connected';V.message='Opened the saved inventory of vcenter.example.com (read 2026-11-20 12:00).';return ok({selected:true});});
 on('/api/vmware/reset',function(q){if(V.running){return bad('Wait for the running step.');}
  var server=String((q.data||{}).server||'');
