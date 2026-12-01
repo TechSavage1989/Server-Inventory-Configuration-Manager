@@ -5114,15 +5114,18 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
    {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,cutoverAt:due,cutoverBlocked:'Its cutover was due at 2026-12-01 01:00 and has not started: the whole plan Wave 1 is paused.'},
    {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0}]}];
-  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
-  assert((await f.page.locator('#tabPlans .mp-body').innerText()).includes('Paused with the whole plan Wave 1'),'each row says the whole plan is paused');
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#mpPane')&&document.querySelector('#mpPane').textContent.includes('has not started: the whole plan Wave 1 is paused'),null,{timeout:15000});
+  assert((await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:'APP01'}).innerText()).includes('Cutover overdue'),'the overdue row says so in a few words');
+  assert(!(await f.page.locator('#mpRows').innerText()).includes('has not started'),'the full reason stays in the details pane');
+  assert((await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:'APP02'}).innerText()).includes('Paused with the plan'),'each row says the whole plan is paused');
+  assert((await (await mpPick(f,'APP02')).innerText()).includes('Paused with the whole plan Wave 1'),'the pane says the whole plan is paused');await mpPick(f,'APP01');
   assert.equal(await f.page.locator('#mpPause').textContent(),'Resume the whole plan');
   await f.page.locator('#mpRows [data-mp-resumecut="vm-a"]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resumeCutover');i++){await f.page.waitForTimeout(100);}
   const rc=f.planCalls.find(c=>c.body.action==='resumeCutover');assert(rc&&rc.body.vmIds[0]==='vm-a'&&rc.body.confirm==='Wave 1',JSON.stringify(rc&&rc.body));
   f.plans.plans[0].paused=false;f.plans.plans[0].vms[1].paused=true;f.plans.plans[0].pausedVMs=1;delete f.plans.plans[0].vms[0].cutoverBlocked;
-  await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('Paused by itself'),null,{timeout:15000});
+  await mpPick(f,'APP02');await f.page.waitForFunction(()=>document.querySelector('#mpPane').textContent.includes('Paused by itself'),null,{timeout:15000});
   assert((await f.page.locator('#mpPause').textContent()).includes('Pause the whole plan (2 VMs, 1 scheduled cutover)'),await f.page.locator('#mpPause').textContent());
   await mpPick(f,'APP01');await f.page.locator('#mpPane [data-mp-pausevm="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='pauseVMs');i++){await f.page.waitForTimeout(100);}
   const pv=f.planCalls.find(c=>c.body.action==='pauseVMs');assert(pv&&pv.body.vmIds.length===1&&pv.body.vmIds[0]==='vm-a','Pause on a row pauses that VM only');
@@ -5621,7 +5624,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // One machine read two ways is one row that names its other record; a
   // Hyper-V record without adapters says so instead of 0, and shows its
   // management address.
-  assert(/Also read as esx03 through 192\.0\.2\.23/.test(await p.locator('[data-ha-row="'+here.key+'"]').textContent()),'the other record of the same host is named in its row');
+  await p.locator('[data-ha-open="'+here.key+'"]').click();await p.waitForFunction(()=>/Also read as/.test(document.querySelector('#haPane').textContent));
+  assert(/Also read as esx03 through 192\.0\.2\.23/.test(await p.locator('#haPane').textContent()),'the other record of the same host is named in its details');
+  assert((await p.locator('[data-ha-row="'+here.key+'"]').boundingBox()).height<=40,'each record is one line');
   const hvRow=await p.locator('[data-ha-row="'+hv.key+'"]').textContent();
   assert(/Not recorded/.test(hvRow)&&/192\.0\.2\.32 \/ 255\.255\.255\.0/.test(hvRow),'Hyper-V row: '+hvRow);
   await p.locator('#haSearch').fill('192.0.2.23');assert.equal(await p.locator('[data-ha-row]').count(),1,'searching finds a host by the name of its other record');await p.locator('#haSearch').fill('');
@@ -5639,9 +5644,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await layoutAt(f,'Recorded hosts');
   // At 1024x768 the open record scrolls into view: nothing is cut off.
   await p.setViewportSize({width:1008,height:690});await p.waitForTimeout(150);
-  const reach=await p.evaluate(()=>{const box=document.querySelector('#tabHostArchive .ha-body'),last=document.querySelector('#haDetail .ha-detail').lastElementChild;box.scrollTop=box.scrollHeight;const b=box.getBoundingClientRect(),r=last.getBoundingClientRect();return {scrolls:box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY==='auto',seen:r.bottom<=b.bottom+1&&r.top>=b.top-1};});
-  assert(reach.scrolls&&reach.seen,'the Recorded hosts page scrolls to the end of the open record: '+JSON.stringify(reach));
-  await p.evaluate(()=>{document.querySelector('#tabHostArchive .ha-body').scrollTop=0;});await p.setViewportSize({width:1904,height:1000});
+  const reach=await p.evaluate(()=>{const box=document.querySelector('#haPane .dp-body'),last=document.querySelector('#haDetail .ha-detail').lastElementChild;box.scrollTop=box.scrollHeight;const b=box.getBoundingClientRect(),r=last.getBoundingClientRect();return {scrolls:box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY==='auto',seen:r.bottom<=b.bottom+1&&r.top>=b.top-1};});
+  assert(reach.scrolls&&reach.seen,'the details pane scrolls to the end of the open record: '+JSON.stringify(reach));
+  await p.setViewportSize({width:1904,height:1000});
   // A Hyper-V record can be drafted from too; this one is deleted instead.
   await p.locator('[data-ha-open="'+hv.key+'"]').click();
   await p.waitForFunction(()=>/HV-HOST01/.test(document.querySelector('#haDetail').textContent)&&document.querySelector('#haBuild'));
@@ -5764,7 +5769,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // A cutover reading its new disks back fills Progress with the read-back, like the copy before it.
   f.servers.rows[1]=Object.assign({},f.servers.rows[1],{state:'cuttingover',stateText:'Cutting over',reason:'The final copy is done; the new disks are being read back and checked (63%).',phase:'verify',percent:63,bytesRead:63*1073741824,bytesTotal:100*1073741824,bytesPerSecond:200*1048576,secondsLeft:190});
   await f.page.waitForFunction(()=>{const b=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]');return b&&b.getAttribute('aria-valuenow')==='63';},null,{timeout:15000});
-  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'Verifying 63% · 63.0 GB of 100 GB checked · 200 MB/s · about 3 min left');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'63.0 GB of 100 GB checked · 200 MB/s');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [data-dp-pct]').textContent(),'63% · about 3 min left');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');
   assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert(await f.page.locator('#asWhy').isVisible(),'the reason line keeps its space');
