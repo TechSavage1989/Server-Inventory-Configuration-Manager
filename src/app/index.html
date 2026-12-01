@@ -12669,9 +12669,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function cxGuess(vms){var g={server:'',zone:'',why:{}};
     vms.forEach(function(vm){vmArr(vm.nics).forEach(function(n){if(!g.server&&vmArr(n.dnsServers).length){g.server=n.dnsServers[0];g.why.server='The first DNS server '+vm.name+' uses';}if(!g.zone&&n.dnsSuffix){g.zone=String(n.dnsSuffix).toLowerCase();g.why.zone=vm.name+'\'s DNS suffix';}});
       var h=String(vm.guestHostName||'');if(!g.zone&&h.indexOf('.')>0){g.zone=h.slice(h.indexOf('.')+1).toLowerCase();g.why.zone=vm.name+'\'s host name ('+h+')';}});return g;}
+  // A new address, service restarts and a command run inside Windows through
+  // PowerShell Direct; the Linux fix-up over SSH keeps the recorded address.
+  function cxIsLinux(vm){return !!vm&&lxLinuxRe.test(String(vm.guestOsRunning||'')+' '+String(vm.guestOs||'')+' '+String(vm.guestId||''))&&!/windows/i.test(String(vm.guestOsRunning||vm.guestOs||''));}
   function cxSettings(c,vms){
     var out={dns:{enabled:!!c.dns.enabled,server:trimText(c.dns.server),zone:trimText(c.dns.zone),auto:!!c.dns.auto,approved:{}},preScript:trimText(c.pre),postScript:trimText(c.post),scriptMinutes:Number(c.minutes)||0,vms:[]},errs=[];
-    vms.forEach(function(vm){var e=c.vms[vm.id];if(!e){return;}var x={vmId:vm.id,name:vm.name},a=trimText(e.address);
+    vms.forEach(function(vm){var e=c.vms[vm.id];if(!e){return;}var x={vmId:vm.id,name:vm.name},lin=cxIsLinux(vm),a=lin?'':trimText(e.address);
+      if(lin){if(trimText(e.host)){x.hostName=trimText(e.host);out.vms.push(x);}return;}
       if(a){var p=ipMaskParse(a);if(!p){errs.push(vm.name+': type the new address with its subnet mask, such as 10.0.20.15 255.255.255.0');}else{x.address=p.cidr;x.nic=1;}}
       if(trimText(e.gateway)){x.gateway=trimText(e.gateway);}var d=cxList(e.dns);if(d.length){x.dnsServers=d;}if(trimText(e.host)){x.hostName=trimText(e.host);}
       var s=cxList(e.services);if(s.length){x.services=s;}if(trimText(e.command)){x.command=trimText(e.command);x.commandMinutes=Number(e.cmdMinutes)||0;}
@@ -12704,15 +12708,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var card=el('div','cx-vm');card.setAttribute('data-cx-vm',vm.id);
       var nic=vmArr(vm.nics)[0]||{},now=vmArr(nic.staticAddresses).concat(vmArr(nic.ipAddresses).filter(function(a){return a.indexOf(':')<0;}))[0]||vm.ipAddress||'';
       var head=el('div','cx-vm-head');head.appendChild(el('strong','',vm.name));head.appendChild(el('span','vm-note',now?'Now '+ipMaskText(now)+(nic.dhcp?' (DHCP)':'')+' on its first adapter':'No address recorded'));card.appendChild(head);
+      var lin=cxIsLinux(vm),win=function(i){if(lin){i.disabled=true;i.value='';i.placeholder='Windows VMs only';}return i;};
+      if(lin){card.setAttribute('data-cx-linux','1');card.appendChild(el('div','migrate-detail','Not available for Linux: a new address, service restarts and a command run inside Windows. The Linux fix-up over SSH puts the recorded address back, and the scripts below still run for this VM.'));}
       var row=el('div','mp-three field-row');
-      row.appendChild(field('New address and subnet mask',inp(p+'Addr'+ix,e.address,'Keep the old address',function(v){e.address=v;})));
-      row.appendChild(field('New gateway',inp(p+'Gw'+ix,e.gateway,'None',function(v){e.gateway=v;})));
-      row.appendChild(field('New DNS servers',inp(p+'Dns'+ix,e.dns,'Keep the old ones',function(v){e.dns=v;})));
+      row.appendChild(field('New address and subnet mask',win(inp(p+'Addr'+ix,e.address,'Keep the old address',function(v){e.address=v;}))));
+      row.appendChild(field('New gateway',win(inp(p+'Gw'+ix,e.gateway,'None',function(v){e.gateway=v;}))));
+      row.appendChild(field('New DNS servers',win(inp(p+'Dns'+ix,e.dns,'Keep the old ones',function(v){e.dns=v;}))));
       card.appendChild(row);
       var row2=el('div','mp-three field-row');
-      row2.appendChild(field('Services to restart, in order',inp(p+'Svc'+ix,e.services,'None (service names, commas between)',function(v){e.services=v;})));
-      row2.appendChild(field('Command to run in Windows after the fix-up',inp(p+'Cmd'+ix,e.command,'None',function(v){e.command=v;})));
-      var cm=inp(p+'CmdMin'+ix,e.cmdMinutes,'10',function(v){e.cmdMinutes=trimText(v);});cm.inputMode='numeric';cm.maxLength=3;row2.appendChild(field('Command time limit (minutes)',cm));
+      row2.appendChild(field('Services to restart, in order',win(inp(p+'Svc'+ix,e.services,'None (service names, commas between)',function(v){e.services=v;}))));
+      row2.appendChild(field('Command to run in Windows after the fix-up',win(inp(p+'Cmd'+ix,e.command,'None',function(v){e.command=v;}))));
+      var cm=win(inp(p+'CmdMin'+ix,e.cmdMinutes,'10',function(v){e.cmdMinutes=trimText(v);}));cm.inputMode='numeric';cm.maxLength=3;row2.appendChild(field('Command time limit (minutes)',cm));
       card.appendChild(row2);
       tbl.appendChild(card);});
     box.appendChild(tbl);

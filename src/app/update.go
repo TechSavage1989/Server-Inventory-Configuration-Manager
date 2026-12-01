@@ -664,7 +664,7 @@ func (a *application) applyManifestState(stable, test *updateManifest, logResult
 	a.update.state.ReleaseURL = manifest.ReleaseURL
 	a.update.state.Available = offer
 	if offer {
-		a.update.state.Notes = append([]string(nil), manifest.Notes...)
+		a.update.state.Notes = updatePlainNotes(manifest.Notes)
 		a.update.state.ReadMore = manifest.ReadMore
 	} else {
 		a.update.state.Notes = nil

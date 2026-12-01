@@ -622,6 +622,23 @@ func (s *cxStatus) step(key string) *cxStep {
 	return nil
 }
 
+// cxStepGuest is the step that says a Linux VM's Windows-only actions were
+// left out (cxDropWindowsOnly).
+const cxStepGuest = "guest"
+
+// cxLinuxNote says why a Linux VM gets no new address, service restarts or
+// command: they run inside Windows through PowerShell Direct, and the Linux
+// fix-up over SSH (rule 120) puts the recorded address back.
+const cxLinuxNote = "Not available for Linux VMs: a new address, service restarts and a command run inside Windows. The Linux fix-up keeps the recorded address, so DNS records are not moved; the scripts still run."
+
+// cxDropWindowsOnly clears a Linux VM's Windows-only actions (new address,
+// gateway, DNS servers, services, command) and says whether any were set.
+func cxDropWindowsOnly(vm *cxVM) bool {
+	had := vm.Address != "" || vm.Gateway != "" || len(vm.DNSServers) > 0 || len(vm.Services) > 0 || vm.Command != ""
+	vm.NIC, vm.Address, vm.Gateway, vm.DNSServers, vm.Services, vm.Command, vm.CommandMinutes = 0, "", "", nil, nil, "", 0
+	return had
+}
+
 // cxStepsFor lists the steps a cutover runs for one VM.
 func cxStepsFor(s *cxSettings, vm cxVM, inPreHook bool) []cxStep {
 	steps := []cxStep{}

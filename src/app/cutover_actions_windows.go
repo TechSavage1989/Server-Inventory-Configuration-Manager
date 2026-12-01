@@ -66,9 +66,14 @@ func (a *application) cxStart(plan *mbPlan, m vmMachine, inPre bool) {
 	if actions != nil {
 		own = *actions
 	}
+	dropped := lxIsLinux(m) && cxDropWindowsOnly(&own)
 	snapshot := *s
 	snapshot.VMs = []cxVM{own}
 	status := cxStatus{VM: m.Name, VMID: m.ID, PlanID: plan.ID, Plan: plan.Name, Host: plan.Settings.Node, Settings: snapshot, Steps: cxStepsFor(s, own, inPre)}
+	if dropped {
+		status.Steps = append([]cxStep{{Key: cxStepGuest, Title: "New address, services and command", State: cxSkipped, Message: cxLinuxNote, At: time.Now().UTC()}}, status.Steps...)
+		a.vmwareLogFor(m.Name, "%s", cxLinuxNote)
+	}
 	if snapshot.DNS.Enabled && own.Address != "" {
 		item, why := cxDNSItemFor(m, &own, snapshot.DNS)
 		if why == "" {
