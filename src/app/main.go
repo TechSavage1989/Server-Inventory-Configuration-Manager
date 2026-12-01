@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.4.8"
-	collectorVersion   = "3.4.8"
+	appVersion         = "3.4.9"
+	collectorVersion   = "3.4.9"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -267,8 +267,10 @@ type application struct {
 	// targetCheckpoints records the checkpoints of new VMs (tcheckpoint.go).
 	targetCheckpoints *tcStore
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
-	vcRemember         *vcRemember
-	discoveryLast      *discoveryLast
+	vcRemember    *vcRemember
+	discoveryLast *discoveryLast
+	// hostArchive keeps every host and cluster ever read (host_archive.go).
+	hostArchive        *hostArchive
 	mu                 sync.Mutex
 	update             updateRuntime
 	windowGeometry     windowGeometryRuntime
@@ -2583,6 +2585,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/hvremote/", a.handleHVRemote)
 	mux.HandleFunc("/api/console/", a.handleConsole)
 	mux.HandleFunc("/api/hvbuild/", a.handleHVBuild)
+	mux.HandleFunc("/api/hostarchive", a.handleHostArchive)
 	mux.HandleFunc("/api/netconn/", a.handleNetconn)
 	mux.HandleFunc("/api/san/", a.handleNetconn)
 	mux.HandleFunc("/api/vmware/target/", a.handleVMwareTarget)

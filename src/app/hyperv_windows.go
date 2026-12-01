@@ -109,6 +109,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 		}
 		inventory := hypervInventoryFromReport(*report, local, time.Now(), appVersion)
 		a.applySavedPreflight(inventory)
+		a.archiveInventory(inventory)
 		root := a.vmwareOutputRoot()
 		a.mu.Lock()
 		folder := a.vmwareDiscoveryFolderLocked(root, "HyperV", inventory.Server)
