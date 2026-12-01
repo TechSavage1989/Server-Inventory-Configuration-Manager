@@ -324,6 +324,8 @@ async function fixture(browser,old=false){
    const v=state.vmware;
    if(action==='inventory'){send(200,vm.inventory?{ok:true,serial:v.inventorySerial,inventory:vm.inventory,plan:vm.plan,sizing:vm.sizing,attention:vm.attention||[]}:{ok:true,inventory:null});return;}
    if(action==='hyperv'){Object.assign(v,{running:true,action:'hyperv',status:'connecting'});send(202,{ok:true});return;}
+   if(action==='sources'){send(200,{ok:true,sources:vm.sources||[]});return;}
+   if(action==='open-inventory'){const saved=(vm.saved||{})[data.folder];if(!saved){send(400,{ok:false,error:'That saved inventory is no longer in the discovery folders. Choose the source again.'});return;}const cur=(v.connections||[]).find(c=>c.active);vm.others=vm.others||{};if(cur){vm.others[cur.server]={inventory:vm.inventory,plan:vm.plan,conn:cur};}vm.inventory=saved;vm.plan=null;v.inventorySerial++;v.server=saved.server;v.canPrepare=false;v.account='';v.connections=(v.connections||[]).map(c=>Object.assign({},c,{active:false})).concat([{server:saved.server,kind:'vsphere',serverType:saved.serverType,active:true,signedIn:false,vms:saved.vms.length,hosts:saved.hosts.length,collectedAt:saved.collectedAt}]);(vm.sources||[]).forEach(e=>{if(e.server===saved.server){e.open=true;}});send(200,{ok:true,selected:true});return;}
    if(action==='switch'){vm.others=vm.others||{};if(vm.other){vm.others[vm.other.inventory.server]=vm.other;vm.other=null;}const o=vm.others[data.server];if(!o){send(400,{ok:false,error:data.server+' is not open in Discovery.'});return;}const cur=(v.connections||[]).find(c=>c.active);delete vm.others[data.server];if(cur){vm.others[cur.server]={inventory:vm.inventory,plan:vm.plan,conn:cur};}vm.inventory=o.inventory;vm.plan=o.plan;v.inventorySerial++;v.server=o.inventory.server;v.connections=(v.connections||[]).map(c=>Object.assign({},c,{active:c.server===data.server}));send(200,{ok:true,serial:v.inventorySerial});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
    if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
@@ -641,6 +643,35 @@ function apartControls(page){return page.evaluate(()=>{
 // than 6 px between them (4 px inside one table cell), a control less than 4 px from the inside edge of
 // the bordered box that holds it, and a title or bold lead-in that runs
 // into the text after it on the same line with no space.
+// Same kind, same size (2026-12-01, owner: "Similar UI elements must be
+// consistent. these wizard section pills are different vertical heights").
+// Every visible element of one kind on a screen reports its height, padding
+// and font; kindsSeen adds them up over every screen at one window size, and
+// mismatchedKinds names each kind that has more than one look. Add a kind
+// here when the app gains a new shared control.
+const sameKinds=[
+ ['wizard step pill','.wz-stepper-button',['height','paddingTop','paddingBottom','paddingLeft','paddingRight','fontSize','fontWeight']],
+ ['wizard choice card','.gd-choice.nw-choice',['paddingTop','paddingLeft','fontSize']],
+ ['Discovery connection tab','.vm-conn-tab:not(.vm-conn-add)',['height','paddingTop','paddingLeft','fontSize']],
+ ['top tab','.tab-row .tab-button',['height','paddingTop','paddingLeft','fontSize','fontWeight']],
+ ['tool list item','.tool-nav .tool-item',['paddingTop','paddingLeft']],
+ ['source picker','.src-picker',['paddingTop','paddingLeft']],
+];
+function kindSignatures(page){return page.evaluate(kinds=>{
+ const out={},root=document.querySelector('.tab-panel.active')||document.body;
+ const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.textContent?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
+ for(const [kind,sel,props] of kinds){
+  for(const e of document.querySelectorAll(sel)){
+   if(!e.getClientRects().length||!(root.contains(e)||e.closest('.tab-row,.tool-nav'))){continue;}
+   const cs=getComputedStyle(e);if(cs.visibility==='hidden'){continue;}
+   const sig=props.map(p=>p+' '+(p==='height'?Math.round(e.getBoundingClientRect().height):cs[p])).join(', ');
+   (out[kind]=out[kind]||{})[sig]=(out[kind]||{})[sig]||name(e);
+  }
+ }
+ return out;
+},sameKinds);}
+function kindsSeen(acc,sigs){for(const k in sigs){acc[k]=acc[k]||{};for(const s in sigs[k]){if(!acc[k][s]){acc[k][s]=sigs[k][s];}}}return acc;}
+function mismatchedKinds(acc){const bad=[];for(const k in acc){const looks=Object.keys(acc[k]);if(looks.length>1){bad.push(k+' has '+looks.length+' looks: '+looks.map(s=>acc[k][s]+' ('+s+')').join(' | '));}}return bad;}
 function crampedControls(page){return page.evaluate(()=>{
  const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
  const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
@@ -913,13 +944,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // A hidden console window leaves its Consoles button showing; it must cover nothing.
   await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
+  const looks={};const seen=async size=>{const k=size.width+'x'+size.height;looks[k]=kindsSeen(looks[k]||{},await kindSignatures(f.page));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);await seen(size);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
   // and the steps of a way that continues in its own tool.
-  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED nw',label,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close on New migration '+label+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
+  const screens=async label=>{for(const size of sizes){await f.page.setViewportSize(size);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],'New migration '+label+' at '+size.width+'x'+size.height+': '+bad.join('; '));await seen(size);await noCover('New migration '+label+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED nw',label,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close on New migration '+label+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/nw-'+label.replace(/\W+/g,'-')+'.png'});}if(apart.length){console.log('APART nw',label,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart on New migration '+label+' at '+size.width+'x'+size.height+': '+apart.join('; '));}assert(await inView('#nwNext'),'Next is in view on '+label+' at '+size.width+'x'+size.height);if(await f.page.locator('#nwBack').isVisible()){assert(await inView('#nwBack'),'Back is in view on '+label);}}};
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   await f.page.locator('[data-nw-pick="vm-app01"]').check();await f.page.locator('[data-nw-pick="vm-sql01"]').check();await screens('What');
   await f.page.locator('#nwNext').click();await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-switch="VM-Servers"]').selectOption('Isolated');await screens('Where');
@@ -930,6 +962,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-nw-method="movevms"]').click();await f.page.waitForSelector('#gdSteps li.gd-step');await screens('How (steps for Move VMs)');
   await f.page.locator('[data-nw-method="plans"]').click();await f.page.locator('#nwNext').click();await screens('When');
   await f.page.locator('#nwNext').click();await screens('Review');
+  // Elements of one kind look the same on every screen at each size.
+  for(const k in looks){const bad=mismatchedKinds(looks[k]);if(process.env.SIMM_SWEEP){if(bad.length){console.log('KINDS',k,bad.join('; '));}}else{assert.deepEqual(bad,[],'elements of one kind differ at '+k+': '+bad.join('; '));}}
+  assert(Object.keys(looks['1008x690']||{}).includes('wizard step pill'),'the step pills were measured');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Native feel: no browser right-click menu or selection on interface text; fields and values stay selectable',async()=>{const f=await fixture(browser);try{
@@ -2527,7 +2562,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   hb.savedPlans=[{file:'Prod',name:'Prod',nodes:2}];hb.serial++;
   await goTool(f,'hvbuild');const p=f.page;
   assert(await p.locator('#hbBlank').isVisible());assert(!await p.locator('#hbUseVmware').isChecked());
-  await p.locator('#hbUseVmware').check();assert(await p.locator('#hbDiscover').isVisible());assert(await p.locator('#hbSuggest').isDisabled());
+  await p.locator('#hbUseVmware').check();assert(await p.locator('#hbSourceArchive').isChecked(),'with nothing open, recorded hosts are the source');assert(!await p.locator('#hbSourceOpen').isDisabled(),'a vCenter or ESXi can be picked or signed in to right here');assert(await p.locator('#hbSuggest').isDisabled());
+  await p.locator('#hbSourceOpen').check();await p.waitForSelector('#hbSource [data-src-connect]');assert(await p.locator('#hbSrcServer').isVisible(),'the sign-in is right there, not in Discovery');assert.equal(await p.locator('[data-src-kind]').count(),0,'Build Hyper-V hosts copies from VMware only');
+  await p.locator('#hbSourceArchive').check();
   await p.locator('#hbUseVmware').uncheck();await p.locator('#hbBlank').click();
   assert.equal(await p.locator('[data-hb-node]').count(),1);assert(await p.locator('#hbName').isVisible());
   await p.locator('#hbGuideBack').click();
@@ -4639,10 +4676,43 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('New migration: with no inventory the sign-in is on the first screen',async()=>{const f=await fixture(browser);try{
   await goTool(f,'wizard');await f.page.locator('[data-nw-source="vms"]').click();
-  await f.page.locator('#nwServer').fill('vc01.example.com');await f.page.locator('#nwUser').fill('administrator@vsphere.local');await f.page.locator('#nwConnect').click();assert.equal(await f.page.locator('#nwConnectStatus').textContent(),'Type the password for administrator@vsphere.local.');
-  await f.page.locator('#nwPassword').fill('secret');await f.page.locator('#nwPassword').press('Enter');
-  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='connect');i++){await new Promise(r=>setTimeout(r,50));}const call=f.vmwareCalls.find(c=>c.action==='connect');assert(call&&call.body.server==='vc01.example.com');
-  assert.equal(await f.page.evaluate(()=>{const p=document.querySelector('#nwPassword');return p?p.value:'';}),'','the password is cleared from the page');
+  await f.page.waitForSelector('#nwSource [data-src-connect]');
+  await f.page.locator('#nwSrcServer').fill('vc01.example.com');await f.page.locator('#nwSrcUser').fill('administrator@vsphere.local');await f.page.locator('#nwSrcRead').click();assert.equal(await f.page.locator('#nwSourceStatus').textContent(),'Type the password for administrator@vsphere.local.');
+  await f.page.locator('#nwSrcPassword').fill('secret');await f.page.locator('#nwSrcPassword').press('Enter');
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='connect');i++){await new Promise(r=>setTimeout(r,50));}const call=f.vmwareCalls.find(c=>c.action==='connect');assert(call&&call.body.server==='vc01.example.com'&&call.body.password==='secret');
+  await f.page.waitForFunction(()=>{const p=document.querySelector('#nwSrcPassword');return !p||!p.value;},null,{timeout:5000});
+  assert.equal(await f.page.evaluate(()=>{const p=document.querySelector('#nwSrcPassword');return p?p.value:'';}),'','the password is cleared from the page');
+ }finally{await f.close();}});
+ await check('New migration picks where the VMs are in place: an open tab, a saved read or a recorded host, keeping each source\'s ticks, without leaving the wizard',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
+  const saved=vmwareInventoryFixture();saved.server='esx9.example.com';saved.serverType='ESXi host';saved.vms=[Object.assign({},saved.vms.find(v=>v.id==='vm-app01'),{id:'vm-app99',name:'APP99'})];
+  const folder='C:\\Reports\\VMware_esx9.example.com';f.vm.saved={[folder]:saved};
+  f.vm.sources=[{key:'vsphere:vc01.example.com',server:'vc01.example.com',kind:'vsphere',open:true,active:true,signedIn:true,saved:true,folder:'C:\\Reports\\VMware_vc01.example.com',recorded:3},{key:'vsphere:esx9.example.com',server:'esx9.example.com',kind:'vsphere',serverType:'ESXi host',saved:true,folder,savedAt:'2026-11-29T10:00:00Z',vms:1,hosts:1},{key:'hyperv:hv-old.example.com',server:'hv-old.example.com',kind:'hyperv',recorded:2,removed:1,readAt:'2026-11-25T10:00:00Z'}];
+  await goTool(f,'wizard');const p=f.page;await p.locator('[data-nw-source="vms"]').click();
+  await p.waitForSelector('#nwVmList [data-nw-pick="vm-app01"]');await p.waitForFunction(()=>document.querySelectorAll('#nwSourceSelect option[value]').length>=3);
+  assert.equal(await p.locator('#nwSourceSelect').inputValue(),'vsphere:vc01.example.com','the source is the tab shown');
+  const groups=await p.locator('#nwSourceSelect optgroup').evaluateAll(g=>g.map(x=>x.label));assert.deepEqual(groups,['Open now','Saved reads on this computer','Recorded hosts (sign in to read)']);
+  await p.locator('[data-nw-pick="vm-app01"]').check();
+  await p.locator('#nwSourceSelect').selectOption('vsphere:esx9.example.com');
+  await p.waitForSelector('#nwVmList [data-nw-pick="vm-app99"]',{timeout:15000});
+  assert.deepEqual(f.vmwareCalls.filter(c=>c.action==='open-inventory').map(c=>c.body),[{folder}],'the saved read opens without a folder dialog');
+  assert.equal(await p.locator('[data-nw-pick="vm-app01"]').count(),0,'only the chosen source\'s VMs are listed');
+  assert(await p.locator('#nwConnect').isVisible(),'a saved vCenter or ESXi read asks for its sign-in right here');
+  await p.waitForFunction(()=>document.querySelector('#nwSourceSelect').value==='vsphere:esx9.example.com');
+  await p.locator('#nwSourceSelect').selectOption('vsphere:vc01.example.com');
+  await p.waitForSelector('#nwVmList [data-nw-pick="vm-app01"]',{timeout:15000});
+  assert(await p.locator('[data-nw-pick="vm-app01"]').isChecked(),'the first source\'s ticks come back');
+  assert(f.vmwareCalls.some(c=>c.action==='switch'&&c.body.server==='vc01.example.com'),'an open tab is shown, nothing is read again');
+  await p.locator('#nwSourceSelect').selectOption('hyperv:hv-old.example.com');
+  await p.waitForSelector('#nwSource [data-src-connect]');
+  assert.equal(await p.locator('[data-src-kind="hyperv"]').getAttribute('aria-pressed'),'true');assert.equal(await p.locator('#nwSrcHvHost').inputValue(),'hv-old.example.com','a recorded host fills the sign-in');
+  await p.locator('#nwSrcRead').click();
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='hyperv');i++){await new Promise(r=>setTimeout(r,50));}
+  const hv=f.vmwareCalls.find(c=>c.action==='hyperv');assert(hv&&hv.body.host==='hv-old.example.com'&&hv.body.user===''&&hv.body.onlyThisHost===false,'read with the current sign-in and every node');
+  assert.equal(await p.locator('[data-tool="wizard"]').getAttribute('aria-pressed'),'true','the wizard never sends the user to Discovery');
+  await layoutAt(f,'the source picker');
+  assert.deepEqual(f.errors,[]);
  }finally{await f.close();}});
  await check('Migration plans: Sync now always says what it did, and a plan waiting for its vCenter password signs in right there',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString(),blocked='Sign in to vc01.example.com in Discovery again: the password is kept only while the application runs.';
@@ -5467,7 +5537,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await p.locator('[data-ha-open="'+gone.key+'"]').click();await p.waitForSelector('#haBuild');await p.locator('#haBuild').click();
   await p.waitForSelector('#hbSourceArchive');
   assert(await p.locator('#hbUseVmware').isChecked()&&await p.locator('#hbSourceArchive').isChecked(),'the recorded hosts are the source');
-  assert(await p.locator('#hbSourceOpen').isDisabled(),'no VMware inventory is open');
+  assert(!await p.locator('#hbSourceOpen').isDisabled(),'a VMware source can still be chosen in place');
   assert(await p.locator('[data-hb-archive="'+gone.key+'"]').isChecked());
   assert(/Removed/.test(await p.locator('#hbArchive').textContent()));
   assert(!await p.locator('#hbSuggest').isDisabled());
