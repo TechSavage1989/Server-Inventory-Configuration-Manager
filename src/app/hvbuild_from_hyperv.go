@@ -50,17 +50,75 @@ func hvBuildSuggestFromHyperV(records []hostArchiveRecord, only string) (hvBuild
 		}
 		return hvBuildCleanName(name)
 	}
+	// What the read recorded about each switch: type, whether the host
+	// shares it, its uplinks and their speeds. Reads made before switches
+	// were recorded have none, and every switch is then drafted as before.
+	type switchFacts struct {
+		kind       string
+		management bool
+		uplinks    int
+		speeds     []int
+	}
+	facts := map[string]*switchFacts{}
+	for _, record := range hosts {
+		d := record.Host.Details
+		if d == nil {
+			continue
+		}
+		for _, sw := range d.Switches {
+			kind := hypervSwitchType(sw.Kind)
+			if kind == "" {
+				continue
+			}
+			key := strings.ToLower(sw.Name)
+			f := facts[key]
+			if f == nil {
+				f = &switchFacts{kind: kind}
+				facts[key] = f
+			}
+			if strings.Contains(sw.Kind, "shared with the host") {
+				f.management = true
+			}
+			if len(sw.Uplinks) > f.uplinks {
+				f.uplinks = len(sw.Uplinks)
+			}
+			if len(f.speeds) == 0 {
+				for _, nic := range d.PhysicalNICs {
+					if strings.EqualFold(nic.Switch, sw.Name) && nic.SpeedMb > 0 {
+						f.speeds = append(f.speeds, nic.SpeedMb)
+					}
+				}
+			}
+		}
+	}
 	seenSwitch := map[string]bool{}
 	seenNetwork := map[string]bool{}
+	skipped := []string{}
 	for _, record := range hosts {
 		for _, network := range record.Networks {
 			sw := strings.TrimSpace(network.Switch)
 			if sw == "" {
 				sw = network.Name
 			}
+			f := facts[strings.ToLower(sw)]
+			if f != nil && f.kind != "External" {
+				if !seenSwitch[strings.ToLower(sw)] {
+					seenSwitch[strings.ToLower(sw)] = true
+					skipped = append(skipped, sw+" ("+strings.ToLower(f.kind)+")")
+				}
+				continue
+			}
 			if !seenSwitch[strings.ToLower(sw)] {
 				seenSwitch[strings.ToLower(sw)] = true
-				plan.Switches = append(plan.Switches, hvBuildSwitch{Name: switchName(sw), From: []string{sw}, ManagementOS: len(plan.Switches) == 0, LoadBalancing: "HyperVPort", MTU: 1500, Uplinks: 2})
+				entry := hvBuildSwitch{Name: switchName(sw), From: []string{sw}, ManagementOS: len(plan.Switches) == 0, LoadBalancing: "HyperVPort", MTU: 1500, Uplinks: 2}
+				if f != nil {
+					entry.ManagementOS = f.management
+					if f.uplinks > 0 {
+						entry.Uplinks = f.uplinks
+					}
+					entry.UplinkSpeedsMb = f.speeds
+				}
+				plan.Switches = append(plan.Switches, entry)
 			}
 			if seenNetwork[strings.ToLower(network.Name)] {
 				continue
@@ -69,15 +127,37 @@ func hvBuildSuggestFromHyperV(records []hostArchiveRecord, only string) (hvBuild
 			plan.Networks = append(plan.Networks, hvBuildNetwork{Portgroup: network.Name, SourceVLAN: network.VLAN, Switch: switchName(sw), VLAN: hvBuildVLAN(network.VLAN), VMs: network.VMCount})
 		}
 	}
+	if len(facts) > 0 && len(plan.Switches) > 0 {
+		// The host's management adapter goes on the switch the host shared,
+		// else on the first switch.
+		managed := false
+		for _, sw := range plan.Switches {
+			managed = managed || sw.ManagementOS
+		}
+		if !managed {
+			plan.Switches[0].ManagementOS = true
+		}
+	}
+	if len(skipped) > 0 {
+		plan.Notes = append(plan.Notes, "Internal and private switches are not drafted, because Build Hyper-V hosts makes switches with physical adapters: "+strings.Join(skipped, ", ")+". Make them in Hyper-V Manager on each node if VMs need them.")
+	}
 	if len(plan.Switches) == 0 {
 		plan.Switches = append(plan.Switches, hvBuildSwitch{Name: "SET-Converged", ManagementOS: true, LoadBalancing: "HyperVPort", MTU: 1500, Uplinks: 2})
-		plan.Notes = append(plan.Notes, "The recorded hosts list no virtual switches, so one converged SET switch is suggested.")
+		plan.Notes = append(plan.Notes, "The recorded hosts list no external virtual switches, so one converged SET switch is suggested.")
 	} else {
 		names := []string{}
+		management := ""
 		for _, sw := range plan.Switches {
 			names = append(names, sw.Name)
+			if sw.ManagementOS && management == "" {
+				management = sw.Name
+			}
 		}
-		plan.Notes = append(plan.Notes, fmt.Sprintf("Each virtual switch the recorded hosts had (%s) is drafted as a SET switch with the same name, so moved VMs find their switch; the management adapter is put on %s. A Hyper-V read does not say which switches were external, internal or private or which adapters they used: remove any internal or private switch and tick each switch's adapters after Read nodes.", strings.Join(names, ", "), plan.Switches[0].Name))
+		if len(facts) > 0 {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("Each external virtual switch the recorded hosts had (%s) is drafted as a SET switch with the same name and uplink count, so moved VMs find their switch; the management adapter is put on %s. Each node's adapters are ticked by the MAC addresses the read recorded once Read nodes has run.", strings.Join(names, ", "), management))
+		} else {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("Each virtual switch the recorded hosts had (%s) is drafted as a SET switch with the same name, so moved VMs find their switch; the management adapter is put on %s. This read did not record which switches were external, internal or private or which adapters they used (read the host again with this version to record them): remove any internal or private switch and tick each switch's adapters after Read nodes.", strings.Join(names, ", "), management))
+		}
 	}
 	if len(hosts) > 1 || clusterName != "" {
 		plan.HostNICs = append(plan.HostNICs, hvBuildHostNIC{Name: "Cluster", Switch: plan.Switches[0].Name, Role: "cluster"}, hvBuildHostNIC{Name: "LiveMigration", Switch: plan.Switches[0].Name, Role: "livemigration"})
@@ -128,8 +208,24 @@ func hvBuildSuggestFromHyperV(records []hostArchiveRecord, only string) (hvBuild
 		for _, sw := range plan.Switches {
 			node.Switches[sw.Name] = []string{}
 		}
-		if record.Host.Details != nil {
-			node.ManagementIP = strings.TrimSpace(record.Host.Details.ManagementIP)
+		if d := record.Host.Details; d != nil {
+			node.ManagementIP = strings.TrimSpace(d.ManagementIP)
+			// The adapters each switch had, by MAC address, so Read nodes
+			// ticks the same ones on the rebuilt server.
+			for _, sw := range plan.Switches {
+				list := []hvBuildSourceNIC{}
+				for _, nic := range d.PhysicalNICs {
+					if nic.Switch != "" && hvBuildContains(sw.From, nic.Switch) && hvBuildMACPattern.MatchString(nic.MAC) {
+						list = append(list, hvBuildSourceNIC{Device: nic.Device, MAC: hvBuildNormalMAC(nic.MAC), SpeedMb: nic.SpeedMb})
+					}
+				}
+				if len(list) > 0 {
+					if node.SourceNICs == nil {
+						node.SourceNICs = map[string][]hvBuildSourceNIC{}
+					}
+					node.SourceNICs[sw.Name] = list
+				}
+			}
 		}
 		plan.Nodes = append(plan.Nodes, node)
 	}

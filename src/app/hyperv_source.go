@@ -97,6 +97,9 @@ type hypervHostReport struct {
 	NUMASpanning     string   `json:"numaSpanning"`
 	LiveMigration    string   `json:"liveMigration"`
 	LiveMigrationMax int      `json:"liveMigrationMax"`
+	// PhysicalNICs are the host's physical adapters with the switch each
+	// belongs to (directly or through a team).
+	PhysicalNICs []hypervPhysicalNICReport `json:"physicalNics"`
 }
 
 type hypervVolumeReport struct {
@@ -110,6 +113,21 @@ type hypervVolumeReport struct {
 type hypervSwitchReport struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Type is External, Internal or Private, from the switch's own ports;
+	// empty in reads made before it was recorded.
+	Type         string   `json:"type"`
+	ManagementOS bool     `json:"managementOs"`
+	Uplinks      []string `json:"uplinks"`
+	Team         string   `json:"team"`
+}
+
+// hypervPhysicalNICReport is one physical adapter of the host.
+type hypervPhysicalNICReport struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	MAC         string `json:"mac"`
+	SpeedMb     int    `json:"speedMb"`
+	Switch      string `json:"switch"`
 }
 
 type hypervVMReport struct {
@@ -422,7 +440,7 @@ func hypervInventoryFromReport(report hypervReport, local bool, now time.Time, v
 			Name: hostName, Datacenter: dcName, Cluster: host.Cluster, Vendor: host.Vendor, Model: host.Model, CPUModel: host.CPUModel,
 			Sockets: host.Sockets, Cores: host.Cores, Threads: host.Threads, CPUMhz: host.CPUMhz, MemoryBytes: host.MemoryBytes,
 			Version: vmNonEmpty(host.OSName, "Windows"), Build: host.OSBuild, ConnectionState: "connected", PowerState: "poweredOn", VMCount: len(part.vms),
-			Details: hypervHostDetails(host), Reach: reach,
+			Details: hypervHostDetailsWith(host, part.switches), Reach: reach,
 		})
 		for _, sw := range part.switches {
 			if strings.TrimSpace(sw.Name) != "" {
@@ -642,6 +660,74 @@ func hypervNoteGuestSettings(entry *vmNIC, nic hypervNICReport) {
 // hypervHostDetails gives a Hyper-V host the same Summary facts an ESXi host
 // has: firmware, last boot, the management address (address/prefix, shown
 // with its dotted mask) and the host's Hyper-V settings.
+// hypervHostDetailsWith adds the host's switches (type, uplinks, team) and
+// physical adapters to its details, so a recorded host prefills Build
+// Hyper-V hosts' switches and adapters.
+func hypervHostDetailsWith(host hypervHostReport, switches []hypervSwitchReport) *vmHostDetails {
+	details := hypervHostDetails(host)
+	nics := []vmHostNIC{}
+	for _, nic := range host.PhysicalNICs {
+		name := strings.TrimSpace(nic.Name)
+		if name == "" {
+			continue
+		}
+		mac := ""
+		if hex := strings.ToUpper(strings.Map(func(r rune) rune {
+			if strings.ContainsRune("0123456789abcdefABCDEF", r) {
+				return r
+			}
+			return -1
+		}, nic.MAC)); len(hex) == 12 {
+			parts := []string{}
+			for i := 0; i < 12; i += 2 {
+				parts = append(parts, hex[i:i+2])
+			}
+			mac = strings.Join(parts, ":")
+		}
+		nics = append(nics, vmHostNIC{Device: name, Driver: strings.TrimSpace(nic.Description), MAC: mac, SpeedMb: nic.SpeedMb, Duplex: true, Switch: strings.TrimSpace(nic.Switch)})
+	}
+	typed := []vmHostSwitch{}
+	for _, sw := range switches {
+		if strings.TrimSpace(sw.Name) == "" || sw.Type == "" {
+			continue
+		}
+		uplinks := []string{}
+		for _, uplink := range sw.Uplinks {
+			if strings.TrimSpace(uplink) != "" {
+				uplinks = append(uplinks, strings.TrimSpace(uplink))
+			}
+		}
+		kind := sw.Type
+		if sw.Team != "" {
+			kind += ", team " + sw.Team
+		}
+		if sw.ManagementOS {
+			kind += ", shared with the host"
+		}
+		typed = append(typed, vmHostSwitch{Name: strings.TrimSpace(sw.Name), Kind: kind, Uplinks: uplinks, Portgroups: []string{}})
+	}
+	if len(nics) == 0 && len(typed) == 0 {
+		return details
+	}
+	if details == nil {
+		details = &vmHostDetails{}
+	}
+	details.PhysicalNICs = nics
+	details.Switches = typed
+	return details
+}
+
+// hypervSwitchType is External, Internal or Private from a recorded
+// switch's kind text (hypervHostDetailsWith), or "" when unknown.
+func hypervSwitchType(kind string) string {
+	for _, t := range []string{"External", "Internal", "Private"} {
+		if strings.HasPrefix(kind, t) {
+			return t
+		}
+	}
+	return ""
+}
+
 func hypervHostDetails(host hypervHostReport) *vmHostDetails {
 	details := &vmHostDetails{
 		SerialNumber: strings.TrimSpace(host.SerialNumber), BIOSVendor: strings.TrimSpace(host.BIOSVendor), BIOSVersion: strings.TrimSpace(host.BIOSVersion), BIOSDate: host.BIOSDate,

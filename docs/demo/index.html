@@ -3734,7 +3734,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         // this switch replaces, matched by MAC address.
         if(!pick.length&&layout){var from=vmArr(sw.from).map(function(x){return String(x).toLowerCase();}),found=[];hbLayoutNics(layout,function(n){return n.switch&&from.indexOf(String(n.switch).toLowerCase())>=0;}).forEach(function(n){var a=hbAdapterByMac(f,n.mac);if(a&&!taken[a.name]&&!found.some(function(x){return x.a.name===a.name;})){found.push({a:a,n:n});}});
           if(found.length){pick=found.map(function(x){return x.a.name;});why=found.map(function(x){return x.a.name+' was '+x.n.device+' on '+x.n.switch;}).join(', ')+' under ESXi (matched by MAC address).';}}
-        if(!pick.length&&hints.length){var macs=hints.map(function(h){return hbMac(h.mac);});pick=adapters.filter(function(a){return !taken[a.name]&&macs.indexOf(hbMac(a.mac))>=0;}).map(function(a){return a.name;});if(pick.length){why='The same ports ESXi used for '+vmArr(sw.from).join(', ')+' ('+hints.map(function(h){return h.device;}).join(', ')+'), matched by MAC address.';}}
+        if(!pick.length&&hints.length){var macs=hints.map(function(h){return hbMac(h.mac);});pick=adapters.filter(function(a){return !taken[a.name]&&macs.indexOf(hbMac(a.mac))>=0;}).map(function(a){return a.name;});if(pick.length){why='The same ports '+(plan.noVmware?'the recorded host':'ESXi')+' used for '+vmArr(sw.from).join(', ')+' ('+hints.map(function(h){return h.device;}).join(', ')+'), matched by MAC address.';}}
         // No layout: only ports whose role is known now are ticked (the
         // management address, or an address in its subnet); every other
         // port is left for the operator.
@@ -3825,7 +3825,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var pb=el('span','hb-port-bits',bits.join(' · '));pb.setAttribute('data-hb-port-ipv4',v4.kind);text.appendChild(pb);wrap.appendChild(input);wrap.appendChild(text);if(a.status!=='Up'){wrap.classList.add('hb-port-down');}grid.appendChild(wrap);});
     box.appendChild(grid);var why=hbWhyLine(node,key);if(why){box.appendChild(why);}else if(!vmArr(node.switches[sw.name]).length&&hbWhy(node,'guess:'+sw.name)){var gl=el('div','hb-why hb-warn',hbWhy(node,'guess:'+sw.name));gl.setAttribute('data-hb-guess',(node.name||'')+'|'+sw.name);box.appendChild(gl);}
     var tw=el('div','hb-why hb-warn');tw.setAttribute('data-hb-team',(node.name||'')+'|'+sw.name);box.appendChild(tw);hbLivePart(function(){var t=hbTeamWarning(facts,vmArr(node.switches[sw.name]));tw.textContent=t;tw.style.display=t?'':'none';});
-    var hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);if(hints.length){box.appendChild(el('div','hb-why','Under ESXi: '+hints.map(function(h){return h.device+' '+hbMac(h.mac)+(h.speedMb?' ('+hbSpeedText(h.speedMb)+')':'');}).join(', ')+'.'));}
+    var hints=vmArr(node.sourceNics&&node.sourceNics[sw.name]);if(hints.length){box.appendChild(el('div','hb-why',(hbPlan&&hbPlan.noVmware?'On the recorded host: ':'Under ESXi: ')+hints.map(function(h){return h.device+' '+hbMac(h.mac)+(h.speedMb?' ('+hbSpeedText(h.speedMb)+')':'');}).join(', ')+'.'));}
     parent.appendChild(box);}
   // iSCSI paths of one node, as hvBuildISCSIPlan (hvbuild_storage.go) makes
   // them: each adapter address with every portal in its subnet; a portal in

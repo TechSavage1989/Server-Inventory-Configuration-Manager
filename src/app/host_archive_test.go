@@ -279,3 +279,50 @@ func TestHostArchiveDraftsBuildHyperVHostsFromRecordedHyperVHosts(t *testing.T) 
 		t.Fatal("ESXi and Hyper-V records must not be mixed")
 	}
 }
+
+// A Hyper-V read that recorded switch types and adapters drafts only the
+// external switches, with their uplink count and the adapters' MACs.
+func TestHostArchiveDraftsRecordedHyperVSwitchesAndAdapters(t *testing.T) {
+	report := hypervHostReport{Name: "HV-NODE01", ManagementIP: "192.0.2.31", ManagementMask: "255.255.255.0", PhysicalNICs: []hypervPhysicalNICReport{
+		{Name: "NIC1", Description: "Example 25GbE #1", MAC: "00-15-5D-00-00-01", SpeedMb: 25000, Switch: "ConvergedSwitch"},
+		{Name: "NIC2", Description: "Example 25GbE #2", MAC: "00155d000002", SpeedMb: 25000, Switch: "ConvergedSwitch"},
+		{Name: "NIC3", Description: "Example 1GbE", MAC: "00:15:5D:00:00:03", SpeedMb: 1000},
+	}}
+	switches := []hypervSwitchReport{
+		{ID: "a", Name: "ConvergedSwitch", Type: "External", ManagementOS: true, Uplinks: []string{"NIC1", "NIC2"}},
+		{ID: "b", Name: "Isolated", Type: "Private"},
+		{ID: "c", Name: "Legacy"},
+	}
+	details := hypervHostDetailsWith(report, switches)
+	if details == nil || len(details.PhysicalNICs) != 3 || details.PhysicalNICs[1].MAC != "00:15:5D:00:00:02" || len(details.Switches) != 2 || hypervSwitchType(details.Switches[0].Kind) != "External" || hypervSwitchType(details.Switches[1].Kind) != "Private" {
+		t.Fatalf("details = %+v", details)
+	}
+	if old := hypervHostDetailsWith(hypervHostReport{Name: "X"}, []hypervSwitchReport{{Name: "S"}}); old != nil {
+		t.Fatalf("an older read without switch types keeps no details: %+v", old)
+	}
+	host := vmHost{Name: "HV-NODE01", Datacenter: "192.0.2.45", ConnectionState: "connected", Details: details}
+	inv := &vmInventory{Schema: 1, Server: "192.0.2.45", ServerType: hypervServerType, CollectedAt: time.Now(), Datacenters: []string{"192.0.2.45"}, Hosts: []vmHost{host},
+		Networks: []vmNetwork{{Name: "ConvergedSwitch", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VMCount: 2}, {Name: "Isolated", Datacenter: "192.0.2.45", Switch: "Isolated", VMCount: 1}}}
+	store := newHostArchive(t.TempDir())
+	store.Ingest(inv)
+	plan, err := hvBuildSuggestFromHyperV(store.Records(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Switches) != 1 || plan.Switches[0].Name != "ConvergedSwitch" || !plan.Switches[0].ManagementOS || plan.Switches[0].Uplinks != 2 || len(plan.Switches[0].UplinkSpeedsMb) != 2 {
+		t.Fatalf("switches = %+v", plan.Switches)
+	}
+	if len(plan.Networks) != 1 {
+		t.Fatalf("networks on a private switch are left out: %+v", plan.Networks)
+	}
+	nics := plan.Nodes[0].SourceNICs["ConvergedSwitch"]
+	if len(nics) != 2 || nics[0].Device != "NIC1" || nics[1].SpeedMb != 25000 {
+		t.Fatalf("source NICs = %+v", plan.Nodes[0].SourceNICs)
+	}
+	if !strings.Contains(strings.Join(plan.Notes, " "), "Isolated (private)") {
+		t.Fatalf("notes = %v", plan.Notes)
+	}
+	if _, err := hvBuildCheckPlan(plan); err != nil {
+		t.Fatalf("the draft must be a valid plan: %v", err)
+	}
+}
