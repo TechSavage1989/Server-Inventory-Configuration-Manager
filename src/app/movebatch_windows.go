@@ -647,6 +647,15 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 	case "checkOldVM":
 		go a.recheckOldVMs(true)
+	case "ha", "checkHA":
+		// Make highly available (or Check again): read the VM's failover
+		// cluster role and, for ha, add it when it is missing
+		// (movebatch_ha.go). Nothing else on the cluster changes.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.BeginHA(input.ID, input.VMIDs[0], input.Action == "ha")
 	case "findTest":
 		// Look for a test VM whose ID was not recorded (read only), so its
 		// console opens and End test removes it by ID.

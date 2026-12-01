@@ -198,6 +198,9 @@ type mbVM struct {
 	// OldVM is the last reading of the old VM after the cutover
 	// (movebatch_oldvm.go); it replaces the cutover's notes about it.
 	OldVM *mbOldVM `json:"oldVM,omitempty"`
+	// HA is the new VM's failover cluster role, for a highly available
+	// plan (movebatch_ha.go): checked and added after every cutover.
+	HA *mbHA `json:"ha,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying
@@ -1748,8 +1751,18 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.LastSync = finished.UTC()
-		vm.Notes = append(vm.Notes, notes...)
+		for _, note := range notes {
+			if mbHANote(note) {
+				r.logFor(vm.Name, mbHACreationText(note))
+				continue
+			}
+			vm.Notes = append(vm.Notes, note)
+		}
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if _, ok := r.target.(mbHATarget); ok && mbHAWanted(plan, vm) {
+			// Make it highly available now, whatever the fix-up does.
+			r.beginHALocked(plan, vm, true)
+		}
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
 		}
