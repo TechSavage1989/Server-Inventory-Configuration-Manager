@@ -5444,6 +5444,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const plan=f.page.locator('[data-sq-plan="q1"]');
   assert.equal(await plan.locator('.vm-track').count(),2);
   assert.match(await plan.textContent(),/In sync/);
+  // A database is one line; clicking it shows its step, error and facts in the pane.
+  const dbRow=plan.locator('tr[data-dp-id="q1|Payroll"]');
+  assert((await dbRow.boundingBox()).height<=48,'a database is one line');
+  await dbRow.locator('td').nth(1).click();
+  await f.page.waitForFunction(()=>/Payroll/.test(document.querySelector('#sqPane .dp-title').textContent));
+  assert.match(await f.page.locator('#sqPane').textContent(),/How it moves/);
   assert(await plan.locator('[data-sq-act="cutover"]').isDisabled(),'Cut over waits for ticked databases');
   await plan.locator('[data-sq-row="q1"][data-sq-dbname="Payroll"]').check();
   await plan.locator('#sqCut_q1').fill('1');

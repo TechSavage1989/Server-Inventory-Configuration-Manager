@@ -397,7 +397,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-alert strong{font-weight:700}
 .busy-notice{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp))}.busy-notice>span{flex:1 1 320px;min-width:0}.busy-notice .secondary-button{flex:0 0 auto}
 .restore-alert.info{border-color:#b9d3f2;background:#f1f7ff;color:#1f4f86}
-.sq-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.sq-servers{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:calc(12*var(--sp))}.sq-server{border:1px solid #d9e1ec;border-radius:8px;padding:calc(10*var(--sp))}
+.sq-main>*{flex:0 0 auto}.sq-main>.dock-bar{margin-top:auto}.sq-plan-table .dp-cell{max-width:clamp(220px,28vw,520px)}.sq-hint{color:#334156}.sq-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.sq-servers{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:calc(12*var(--sp))}.sq-server{border:1px solid #d9e1ec;border-radius:8px;padding:calc(10*var(--sp))}
 .sq-account{margin-top:calc(8*var(--sp))}.sq-auth-why,.sq-why{min-height:1.4em}.sq-auth-why{margin-top:calc(4*var(--sp))}
 .sq-facts{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin:calc(8*var(--sp)) 0}.sq-table select{min-width:12em}.sq-table input[type=text]{width:100%;min-width:8em}.sq-table input.sq-wave[type=text]{width:4.5em;min-width:0}.sq-tag{margin-left:calc(6*var(--sp))}.sq-warn{color:#8a4b08}
 .sq-objects{display:flex;flex-direction:column;gap:calc(4*var(--sp))}.sq-obj-why{margin:0 0 calc(4*var(--sp)) 23px}.sq-object-head{font-weight:650;margin-top:calc(6*var(--sp))}.sq-object-items{margin:calc(2*var(--sp)) 0 0;padding-left:20px}
@@ -2078,7 +2078,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <section class="tool-pane" id="tabSql" aria-label="Move SQL databases">
       <div class="restore-wrap"><div class="card">
         <div class="card-header"><div><div class="card-title">Move SQL databases</div><div class="card-subtitle">Move databases from one SQL Server to another, with their logins, jobs and linked servers. Each database moves the way that suits it: backup and restore at cutover, log shipping that keeps a copy minutes behind, or a distributed availability group for databases already in one. Nothing is installed on either server.</div></div></div>
-        <div class="card-body sq-body">
+        <div class="card-body sq-body sq-main dock-list">
           <div class="restore-alert danger hidden" id="sqError" role="alert"></div>
           <div class="sq-plans" id="sqPlans" aria-label="SQL migration plans"></div>
           <section class="migrate-card" id="sqNew" aria-labelledby="sqNewTitle">
@@ -2128,6 +2128,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             </div>
           </section>
           <details class="sq-log"><summary>Activity</summary><pre class="log-view" id="sqLog"></pre></details>
+          <div class="dock-bar sq-bar" id="sqBar" aria-label="Details of the selected database"></div>
         </div>
       </div></div>
     </section>
@@ -15953,14 +15954,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         tr.appendChild(el('td','',String(d.wave||0)));
         var pr=el('td');pr.appendChild(sqTrack(d));tr.appendChild(pr);
         var last=mpTime(d.lastRound);tr.appendChild(el('td','',d.method==='backup'?'At cutover':(d.method==='dag'?(d.sync?d.sync.toLowerCase()+(d.queueKB?', '+sqSize(d.queueKB/1024)+' queued':''):'—'):(last||'—'))));
-        var st=el('td');st.appendChild(el('span','mp-chip'+({ready:' good',done:' good',failed:' danger',testing:' warning',cutting:' warning'}[d.state]||''),sqStateText[d.state]||d.state));
-        if(d.step){st.appendChild(el('div','vm-note',d.step));}
-        if(d.error){st.appendChild(errLine(d.error,'mp-err','sqerr:'+p.id+d.name));}
-        if(d.note){st.appendChild(errLine(d.note,'vm-note','sqnote:'+p.id+d.name));}
-        if(d.test){st.appendChild(el('div','vm-note','Test copy '+d.test.name+' is online on '+p.target.server+'.'));}
-        tr.appendChild(st);tb.appendChild(tr);
+        var st=el('td'),sc=el('div','dp-cell');sc.appendChild(sqChip(d));var hint=sqRowHint(d);if(hint){sc.appendChild(el('span','sq-hint',' '+hint));}st.appendChild(sc);
+        st.title=vmJoin([d.step,d.error,d.note],' ');
+        tr.setAttribute('data-dp-id',p.id+'|'+d.name);tr.appendChild(st);tb.appendChild(tr);
       });
-      table.appendChild(tb);wrap.appendChild(table);card.appendChild(wrap);
+      table.appendChild(tb);wrap.appendChild(table);card.appendChild(wrap);table.classList.add('dp-table');
       var chosen=sqPlanChosen(p),n=chosen.length;
       var acts=el('div','mp-row-actions');
       var btn=function(text,action,cls,title){var b=el('button',cls||'secondary-button',text);b.type='button';b.setAttribute('data-sq-act',action);b.setAttribute('data-sq-for',p.id);b.disabled=!!title;if(title){b.title=title;}acts.appendChild(b);return b;};
@@ -15991,6 +15989,35 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(p.note){card.appendChild(errLine(p.note,'vm-note','sqpn:'+p.id));}
       var del=el('button','link-button','Delete this plan…');del.type='button';del.setAttribute('data-sq-act','delete');del.setAttribute('data-sq-for',p.id);card.appendChild(del);
       box.appendChild(card);
+    });
+    sqPaneRender();
+  }
+  var sqPaneKey='';
+  function sqChip(d){return el('span','mp-chip'+({ready:' good',done:' good',failed:' danger',testing:' warning',cutting:' warning'}[d.state]||''),sqStateText[d.state]||d.state);}
+  // A few words for the row; the whole step, error and note are in the pane.
+  function sqRowHint(d){if(d.error){return 'Failed';}if(d.test){return 'Test copy online';}if(d.step){return d.step;}if(d.note){return 'See details';}return '';}
+  function sqPaneRender(){
+    var plans=vmArr(sqState&&sqState.plans),bar=byId('sqBar'),d=dpPane('sq',{id:'sqPane',label:'Details of the selected database',bar:bar});
+    var rows=[];plans.forEach(function(p){vmArr(p.databases).forEach(function(db){rows.push({key:p.id+'|'+db.name,p:p,d:db});});});
+    var tbs=byId('sqPlans').querySelectorAll('.sq-plan-table tbody');
+    Array.prototype.forEach.call(tbs,function(tb){dpRows(tb,d,function(id,byHand){sqPaneKey=id;if(byHand){place.pick.sq=id;placeSave();}sqPaneRender();});});
+    var keys=rows.map(function(r){return r.key;}),want=sqPaneKey||place.pick.sq||'';
+    if(keys.indexOf(want)<0){var att=rows.filter(function(r){return r.d.error;})[0];want=(att||rows[0]||{}).key||'';}
+    sqPaneKey=want;Array.prototype.forEach.call(tbs,function(tb){dpMark(tb,want);});bar.classList.toggle('hidden',!rows.length);
+    var r=rows.filter(function(x){return x.key===want;})[0];
+    if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a database in a plan to see its details here.'));});return;}
+    var p=r.p,db=r.d;
+    dpShow(d,db.name,sqChip(db),JSON.stringify([p.id,p.source.server,p.target.server,db]),function(f){
+      var split=el('div','dp-split'),main=el('div','dp-main');
+      if(db.error){main.appendChild(errLine(db.error,'mp-err','sqerr:'+p.id+db.name));}
+      if(db.step){main.appendChild(el('div','migrate-detail',db.step));}
+      if(db.test){main.appendChild(el('div','migrate-detail','Test copy '+db.test.name+' is online on '+p.target.server+'.'));}
+      if(db.note){main.appendChild(errLine(db.note,'migrate-detail','sqnote:'+p.id+db.name));}
+      if(!main.childNodes.length){main.appendChild(el('p','dp-empty',db.state==='done'?'Cut over. Roll back is in the plan if the new copy does not work.':'Nothing needs doing now.'));}
+      split.appendChild(main);
+      var last=mpTime(db.lastRound);
+      split.appendChild(dpFacts([['Plan',p.name],['From',p.source.server],['To',p.target.server+(db.targetName?' as '+db.targetName:'')],['How it moves',sqMethodText[db.method]||db.method],['Wave',String(db.wave||0)],['Last log shipped',db.method==='backup'?'At cutover':(last||'')]]));
+      f.appendChild(split);
     });
   }
   function sqPlanById(id){return vmArr(sqState&&sqState.plans).filter(function(p){return p.id===id;})[0]||null;}
