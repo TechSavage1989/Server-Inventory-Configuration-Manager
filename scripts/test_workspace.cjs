@@ -691,6 +691,8 @@ function crampedControls(page){return page.evaluate(()=>{
   const gap=b.r.top-a.r.bottom,cell=a.e.closest('td,th');if(gap<-1||gap>=(cell&&cell===b.e.closest('td,th')?4:6)){continue;}
   if(option(a.e)&&option(b.e)){continue;}
   if(a.e.closest('td,th')&&a.e.closest('td,th')!==b.e.closest('td,th')){continue;}
+  // A control partly scrolled out of its box is cut by the box's edge, not stacked under what sits above the box.
+  if(b.r.top>b.r.full.top+1){continue;}
   bad.push(name(b.e)+' is '+Math.max(0,Math.round(gap))+' px below '+name(a.e));
  }}
  // 2. Less than 4 px from the inside edge of the bordered box that holds it.
@@ -5494,22 +5496,27 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForSelector('#alChannels .empty-state, #alChannels .nw-empty, #alChannels');
   assert.equal(await f.page.locator('#alEnabled').isChecked(),false,'alerts start off');
   await f.page.locator('[data-al-add="smtp"]').click();
-  const mail=f.page.locator('#alChannels [data-al-ch]').first();
+  // Channels and rules are one line each; the picked one is edited in the pane under the lists.
+  const alRow=async(tb,i)=>{await f.page.locator('#'+tb+' tr[data-dp-id]').nth(i).locator('td').first().click();await f.page.waitForFunction(([t,n])=>{const r=document.querySelectorAll('#'+t+' tr[data-dp-id]')[n];return r&&r.classList.contains('dp-selected');},[tb,i]);};
+  const mail=f.page.locator('#alPane [data-al-ch]');assert.equal(await f.page.locator('#alChannels tr[data-dp-id]').count(),1);
   assert.equal(await mail.locator('input[type=text]').nth(1).inputValue(),'smtp.office365.com','Microsoft 365 is filled in');
   assert(/Sign in with Microsoft/.test(await mail.textContent()),'Microsoft 365 suggests its own sign-in');
   assert(/http:\/\/localhost/.test(await mail.textContent()),'the redirect to register is shown');
   // Gmail with an app password.
   await mail.locator('select').first().selectOption('gmail');
-  const mail2=f.page.locator('#alChannels [data-al-ch]').first();
+  const mail2=f.page.locator('#alPane [data-al-ch]');
   assert.equal(await mail2.locator('select').nth(2).inputValue(),'password');
   await mail2.locator('label:has-text("Account") input').fill('alerts@example.com');
   await mail2.locator('[data-al-secret="password"]').fill('app pass 1234');
   await mail2.locator('label:has-text("From") input').first().fill('alerts@example.com');
   await mail2.locator('label:has-text("To (separate") input').fill('ops@example.com, noc@example.com');
   assert.equal(await f.page.locator('#alEnabled').isChecked(),true,'adding the first channel turns alerts on with a rule');
-  const rule=f.page.locator('#alRules [data-al-rule]');assert.equal(await rule.count(),1);
+  assert.equal(await f.page.locator('#alRules tr[data-dp-id]').count(),1);await alRow('alRules',0);
+  const rule=f.page.locator('#alPane [data-al-rule]');assert.equal(await rule.count(),1);
   assert.equal(await rule.locator('label:has-text("Cutover failed") input').isChecked(),true);
   assert.equal(await rule.locator('label:has-text("Problem cleared") input').isChecked(),false);
+  for(const tr of await f.page.locator('#tabAlerts .al-rows tbody tr').all()){assert((await tr.boundingBox()).height<=40,'one line: '+await tr.textContent());}
+  await alRow('alChannels',0);
   // Quiet hours: the fields stay in place and turn on.
   const before=await mail2.boundingBox();
   assert.equal(await mail2.locator('input[type=time]').first().isDisabled(),true);
@@ -5519,8 +5526,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await mail2.locator('label:has-text("Sat") input').check();
   // A Teams channel goes into the one rule; the rule is narrowed to a plan.
   await f.page.locator('[data-al-add="teams"]').click();
-  const teams=f.page.locator('#alChannels [data-al-ch]').nth(1);
-  await teams.locator('[data-al-secret="url"]').fill('https://contoso.webhook.office.com/webhookb2/token-123');
+  const teams=f.page.locator('#alPane [data-al-ch]');
+  await teams.locator('[data-al-secret="url"]').fill('https://contoso.webhook.office.com/webhookb2/token-123');await alRow('alRules',0);
   assert.equal(await rule.locator('label:has-text("Teams") input').isChecked(),true,'the new channel joins the only rule');
   await rule.locator('label:has-text("Fabrikam") input').check();
   await rule.locator('label:has-text("name contains") input').fill('FAB-');
@@ -5533,23 +5540,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(save.channels[1].secrets.url,'https://contoso.webhook.office.com/webhookb2/token-123');
   assert.deepEqual(save.rules[0].plans,['p2']);assert.equal(save.rules[0].match,'FAB-');assert.equal(save.rules[0].channels.length,2);
   // Secrets are never shown again.
-  assert.equal(await f.page.locator('[data-al-secret="password"]').inputValue(),'');
+  await alRow('alChannels',0);assert.equal(await f.page.locator('[data-al-secret="password"]').inputValue(),'');
   assert(/Saved/.test(await f.page.locator('[data-al-secret="password"]').getAttribute('placeholder')));
-  assert(/contoso\.webhook\.office\.com\/…/.test(await f.page.locator('#alChannels').textContent()),'only the webhook host is shown');
+  await alRow('alChannels',1);assert(/contoso\.webhook\.office\.com\/…/.test(await f.page.locator('#alPane').textContent()),'only the webhook host is shown');
   assert(!/token-123/.test(await f.page.content()),'the webhook token is not in the page');
   // Send test: sent, then a failure explained inline and in the list.
-  await f.page.locator('[data-al-test]').first().click();
-  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('[data-al-ch-status]').textContent));
+  await alRow('alChannels',0);await f.page.locator('#alPane [data-al-test]').click();
+  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('#alPane [data-al-ch-status]').textContent));
   f.alerts.testFail['Teams 2']='the webhook answered 404 Not Found. The webhook may have been removed; make a new one and paste its address.';
-  await f.page.locator('[data-al-test]').nth(1).click();
-  await f.page.waitForFunction(()=>/404/.test(document.querySelectorAll('[data-al-ch-status]')[1].textContent));
+  await alRow('alChannels',1);await f.page.locator('#alPane [data-al-test]').click();
+  await f.page.waitForFunction(()=>/404/.test(document.querySelector('#alPane [data-al-ch-status]').textContent));
+  assert.equal(await f.page.locator('#alChannels tr[data-dp-id]').nth(1).locator('td').nth(3).textContent(),'Test failed','the row says it in two words');assert.equal(await f.page.locator('#alChannels tr[data-dp-id]').nth(0).locator('td').nth(3).textContent(),'Test sent');
   assert(/Failed/.test(await f.page.locator('#alHistory').textContent())&&/Sent/.test(await f.page.locator('#alHistory').textContent()));
   if(process.env.SIMM_README_SHOTS){await f.page.evaluate(()=>{document.querySelector('#tabAlerts .al-body').scrollTop=0;});}await readmeShot(f,'alerts.png');
   // A change and Send test: the test saves first.
   await f.page.locator('#alRepeat').fill('30');
   const saves=f.alerts.calls.filter(c=>c.path==='/api/alerts/save').length;
-  await f.page.locator('[data-al-test]').first().click();
-  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('[data-al-ch-status]').textContent));
+  await alRow('alChannels',0);await f.page.locator('#alPane [data-al-test]').click();
+  await f.page.waitForFunction(()=>/Test sent/.test(document.querySelector('#alPane [data-al-ch-status]').textContent));
   assert.equal(f.alerts.calls.filter(c=>c.path==='/api/alerts/save').length,saves+1,'Send test saved the change first');
   assert.equal(f.alerts.calls.filter(c=>c.path==='/api/alerts/save').pop().body.repeatMinutes,30);
   // Microsoft 365 OAuth: start, wait, stop.
@@ -5740,7 +5748,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // The copies are checked and the VM syncs again: it stays in view under the filter.
   f.servers.rows[0]=row({key:'plan:p1|vm-7',kind:'plan',method:'Migration plan',name:'DESK07',detail:'Plan Wave 1',plan:'p1',vm:'vm-7',state:'syncing',stateText:'Syncing',percent:20,bytesRead:1073741824,seeded:true,live:{phase:'copy',percent:20,bytesRead:1073741824},wave:1,actions:['sync','pause','wave']});
   f.servers.summary={total:3,states:{syncing:2,insync:1},scheduled:0,methods:{}};
-  await f.page.waitForFunction(k=>{const p=document.querySelector(k+' .as-phase');return p&&p.textContent==='Syncing 20%';},r7,{timeout:15000});
+  await f.page.waitForFunction(k=>{const p=document.querySelector(k+' .as-phase');const q=document.querySelector(k+' [data-dp-pct]');return p&&p.textContent==='Syncing'&&q&&q.textContent==='20%';},r7,{timeout:15000});
   assert.equal(await f.page.locator('#asRows tr').count(),1,'the row did not vanish');
   assert((await f.page.locator('#asFilterBar').textContent()).includes('1 server changed state since'));
   assert.equal(await f.page.locator(r7+' [role="progressbar"]').getAttribute('aria-valuenow'),'20');
