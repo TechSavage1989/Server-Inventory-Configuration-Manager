@@ -1,6 +1,6 @@
 // Written by scripts/capture_tour.cjs: the screen each tour screenshot shows and where its pins sit (percent of the image).
 window.TOUR_SHOTS = {
- "version": "3.4.7",
+ "version": "3.4.8",
  "width": 1440,
  "height": 900,
  "shots": {
@@ -532,7 +532,7 @@ window.TOUR_SHOTS = {
   },
   "hvbuild": {
    "screen": "Migration and replication → Build Hyper-V hosts",
-   "sha256": "faf9b17300a0cc3c81159472373f0f3c027e84a55b3ed76ee0b606356430bc71",
+   "sha256": "2a5970e9831a6e68b7a727e63481110e877acac02ec7eb00fda9ebca39e6b2d6",
    "selectors": [
     "#hbModeNew",
     "#hbModeCluster",
@@ -541,20 +541,20 @@ window.TOUR_SHOTS = {
    ],
    "pins": [
     [
-     21.7,
-     31.8
+     20.8,
+     37.7
     ],
     [
-     41.5,
-     31.8
+     40.2,
+     37.7
     ],
     [
-     19.5,
-     37.8
+     20.2,
+     44.8
     ],
     [
-     87.4,
-     92.8
+     22.5,
+     48.3
     ]
    ]
   },
