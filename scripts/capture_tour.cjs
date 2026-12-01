@@ -84,7 +84,7 @@ R['sql']={go:async p=>{await tool(p,'sqlmove');}};
 R['dc']={go:async p=>{await tool(p,'dcmove');}};
 R['all-servers']={go:async p=>{await tool(p,'servers');}};
 R['replicate']={go:async p=>{await tool(p,'replicate');const f=p.locator('#rpSetupFold');if(await f.getAttribute('open')===null){await p.locator('#rpSetupFold > summary').click();await sleep(300);}}};
-R['rollback']={go:async p=>{await tool(p,'rollback');const g=p.locator('#rbGuides');if(await g.getAttribute('open')===null){await p.locator('#rbGuides > summary').click();await sleep(200);}}};
+R['rollback']={go:async p=>{await tool(p,'rollback');}};
 R['rollback-dialog']={go:async p=>{await tool(p,'rollback');await p.locator('#rbList button').filter({hasText:'Roll back'}).first().click();await sleep(1500);}};
 R['convert']={go:async p=>{await quiet(p);await tool(p,'convert');await p.fill('#cvSource','D:\\Images\\APP-OLD.vmdk');await click(p,'#cvInspect');await sleep(2500);}};
 R['shares']={go:async p=>{await quiet(p);await tool(p,'shares');await p.fill('#migrateSource','FS-OLD-07');await click(p,'#migrateConnect');await sleep(3500);await click(p,'#migrateCheck');await sleep(4500);await scrollTo(p,'#migrateStepChoose',true);}};

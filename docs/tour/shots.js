@@ -77,7 +77,7 @@ window.TOUR_SHOTS = {
   },
   "restore-package": {
    "screen": "Restore",
-   "sha256": "556b7c45dec226b13016f5ebf78d7eccf884a8d6bb9e25efa4751eca5d2915d8",
+   "sha256": "ef13eb0ced43c087c9c6f5f60f56217dd607a09c918a0a1f26cfd61e404eb711",
    "selectors": [
     "#restoreWhat",
     "#restoreMismatch",
@@ -138,7 +138,7 @@ window.TOUR_SHOTS = {
   },
   "vmware-host": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "af6f87ea14d4526e54e2b88424f1f4994ef13f1d874e587779049ec735e10bd9",
+   "sha256": "7a38049278c5148e9c451b3549a8c3b567b31007d8dad2b871a0c325663c6c69",
    "selectors": [
     "#vmInvTree",
     "#vmObjTabs",
@@ -166,7 +166,7 @@ window.TOUR_SHOTS = {
   },
   "vmware-vm": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "aaae7c3c0dcf282abc569588750dc5626c8dc50cb90bfd1c317eed043343af36",
+   "sha256": "e21d086e8ffcfe0735a0f55f876c5ae071b10082b830febd69e6f74cb574bda9",
    "selectors": [
     "#vmDrawerTitle",
     "#vmObjTabs",
@@ -189,7 +189,7 @@ window.TOUR_SHOTS = {
   },
   "vmware-utilization": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "cb33992ca7cb1039e3e2f331be50d34ae316e39d0a6745629933ed71bfc97e30",
+   "sha256": "33728584bc16ca83cc257069c9e609815590d4c501ad782ca83eafb93a22539b",
    "selectors": [
     "#hvuData [data-hvu-tile=\"cpu\"]",
     "#hvuHosts",
@@ -212,7 +212,7 @@ window.TOUR_SHOTS = {
   },
   "hyperv-utilization": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "eb249b2be2423be59732cd0658ab97ca6e9cf4b14472e58581d4a0b6904f2eb0",
+   "sha256": "a013858a7019a5d8cadf16e2588386de5b6b4fca601129b160fa2be7913c9a87",
    "selectors": [
     "#vmConnTabs [data-conn-server]:not([aria-selected=\"true\"])",
     "#hvuData [data-hvu-tile=\"cpu\"]",
@@ -235,7 +235,7 @@ window.TOUR_SHOTS = {
   },
   "recorded-hosts": {
    "screen": "Discovery → Recorded hosts",
-   "sha256": "35f480565b663030d01f96003eede99e4756ceb75348669c90ad420ba7fad327",
+   "sha256": "327b40c47aabba88139070ae38d14f76b6c6bdcbbdb8b1741fe144ab946825da",
    "selectors": [
     "#haTiles [data-ha-filter=\"removed\"]",
     "#haSearch",
@@ -251,14 +251,14 @@ window.TOUR_SHOTS = {
      25.4
     ],
     [
-     21.7,
-     32
+     20.8,
+     71.5
     ]
    ]
   },
   "vmware-readiness": {
    "screen": "Discovery → VMware and Hyper-V",
-   "sha256": "e1e09166866bc63f683f11c77996b5f4e5f9fd060bc5babbcea5f6250c94b2d7",
+   "sha256": "1e42211c04e56f517c6624b1d490ea26dd1222bfcee5377f4191cc1fcb7aad0d",
    "selectors": [
     "#vmCountBlocked",
     "#vmNwScopeButton",
@@ -314,7 +314,7 @@ window.TOUR_SHOTS = {
   },
   "new-migration": {
    "screen": "Migration and replication → New migration",
-   "sha256": "202a4d00095bf171201354c566d1bf95be15cbd6f1d957ab6e61f8283b2d40ea",
+   "sha256": "3c4ada0062445d30e5cf8e5638b245b4c4b43cacca1c3c8ec8fd006d500f4a44",
    "selectors": [
     "#nwStepper",
     "#nwHere",
@@ -413,7 +413,7 @@ window.TOUR_SHOTS = {
   },
   "new-migration-status": {
    "screen": "Migration and replication → New migration",
-   "sha256": "954a2c5c00bf9b4d258abc8220801bc66e754a4283d49675ca161bf4fee4ba79",
+   "sha256": "67edf1ce5eaf7c2209e8d1d2266303a8a976ece23ee5a90c8a431238f61d2b65",
    "selectors": [
     "#nwStepper",
     "#nwStep .vm-tile, #nwStep [data-nw-filter]",
@@ -451,7 +451,7 @@ window.TOUR_SHOTS = {
   },
   "migration-plans": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "c554ac0491426e611b5c2190098ec22942cd02a8113eb52a06f354bf0266c4ba",
+   "sha256": "14c07c80f9bff5aae59125b8166d0cf5094b14de6fd2522a3941dece74f23315",
    "selectors": [
     "#mpDetailSettings",
     "#mpSummary",
@@ -474,22 +474,22 @@ window.TOUR_SHOTS = {
      44.1
     ],
     [
-     81.4,
+     81.3,
      44.1
     ],
     [
      21.7,
-     68.4
+     70.2
     ],
     [
      28.9,
-     96.6
+     98.3
     ]
    ]
   },
   "migration-plans-waves": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "c554ac0491426e611b5c2190098ec22942cd02a8113eb52a06f354bf0266c4ba",
+   "sha256": "81363a88895d48a8c85a216972ebefdd9aed533e1f4110c2c0b3acc9350cb75e",
    "selectors": [
     "#mpGoTitle",
     "#mpGoPills [data-mp-gopill]",
@@ -550,7 +550,7 @@ window.TOUR_SHOTS = {
   },
   "hvbuild": {
    "screen": "Migration and replication → Build Hyper-V hosts",
-   "sha256": "2b15580ffa07ad8fc4ecb83e0b15231b8bc99cf0759675ab28d8d8ebfa9d4c16",
+   "sha256": "2d586f548b34386e97a71bc873da9b9a35eb8d898258a3f9172d5e9c87fade99",
    "selectors": [
     "#hbModeNew",
     "#hbModeCluster",
@@ -578,7 +578,7 @@ window.TOUR_SHOTS = {
   },
   "move-vms": {
    "screen": "Migration and replication → Move VMs",
-   "sha256": "3d40e7a8c349fe218bfc4a3b3e88581c502e7408bbfba63199939289dd32eb4b",
+   "sha256": "e3d4e9b62d4bee84defd596fffcb5098bc8e0489211469a1d80031bf771d6e16",
    "selectors": [
     "#vmPrepareButton",
     "#vmMove button@@This computer is the Hyper-V host",
@@ -611,14 +611,14 @@ window.TOUR_SHOTS = {
   },
   "replicate": {
    "screen": "Migration and replication → Replicate servers",
-   "sha256": "5d356b1eb29339e079ea9c8a9cd0c7eb6071fd3bd9c7ae1c9f93f763d2eadf34",
+   "sha256": "7dec069a999eec5e68dadf5d8214b54f516a949d05835942c051a124a5df05d3",
    "selectors": [
     "#rpSummary",
     "#rpSetupFold",
     "#rpReceiverLink",
     "#rpSummary [data-rp-filter=\"alerts\"]",
     "#rpRunbook",
-    "#rpAgents *@@Initial copy complete"
+    "#rpAgents .rp-progress-text@@Ready to cut over"
    ],
    "pins": [
     [
@@ -642,14 +642,14 @@ window.TOUR_SHOTS = {
      72.1
     ],
     [
-     34.6,
-     88.3
+     44,
+     85.3
     ]
    ]
   },
   "sql": {
    "screen": "Migration and replication → Move SQL databases",
-   "sha256": "6bf7b5d3395614347e1edaaa2962102093f0d739aa40efde31b01bea8b499872",
+   "sha256": "56b12a6daa73f52d170b8d9eb611b5140329d7562d42c1d13e0e2e0e7f8f26c3",
    "selectors": [
     "#sqPlans *@@Finance SQL to SQL22",
     "#sqPlans *@@Log shipping",
@@ -687,7 +687,7 @@ window.TOUR_SHOTS = {
   },
   "dc": {
    "screen": "Migration and replication → Move a domain controller",
-   "sha256": "8a784c875fbd5ea702dd02bc18a63effbf7b3762e90841eae8156980cd1f9d48",
+   "sha256": "610f0b485f5183bc2e1a219f58405716c25b6aa34e16cf34eaa3f63fbcf88ceb",
    "selectors": [
     "#dcPlans *@@Build the new DC",
     "#dcPlans *@@Move the roles",
@@ -796,7 +796,7 @@ window.TOUR_SHOTS = {
   },
   "all-servers": {
    "screen": "Migration and replication → All jobs and servers",
-   "sha256": "3cd5b43e01643ce7db645a4696671f82faa740fc7f78e49c82d56d57842133db",
+   "sha256": "66e3c4d194ff85085eaf04040776767c99f695b132d03139b7d41cd75ec80771",
    "selectors": [
     "#asSummary",
     "#asMethod",
@@ -828,13 +828,13 @@ window.TOUR_SHOTS = {
     ],
     [
      21.7,
-     76.4
+     78.1
     ]
    ]
   },
   "rollback": {
    "screen": "Migration and replication → Roll back",
-   "sha256": "7c5e9c6fa55acf8350a5667d8464d08f7db7b21607c2cfd329cbde925d165217",
+   "sha256": "50ccccadf6d31310a924bb3f8aa6dbe74ff995a6d1304274f4213ab76e5b0bab",
    "selectors": [
     "#rbList *@@Can be rolled back",
     "#rbList button@@Roll back",
@@ -842,22 +842,22 @@ window.TOUR_SHOTS = {
    ],
    "pins": [
     [
-     26.1,
-     20
+     29.7,
+     24
     ],
     [
-     22.4,
-     28
+     37.5,
+     24
     ],
     [
      29.5,
-     35
+     30.7
     ]
    ]
   },
   "rollback-dialog": {
    "screen": "Roll back PRINT01",
-   "sha256": "13b233fb35fedf463c9e2a170b6f0484926ffdda41bb8a4402246ae91821a030",
+   "sha256": "facfde585a1fb26ef671cb45f5044f2a6ab2a8bd53a32436396c190dc6b8b416",
    "selectors": [
     "#rbDialogData",
     "#rbDialogSteps",
@@ -885,7 +885,7 @@ window.TOUR_SHOTS = {
   },
   "console": {
    "screen": "VM consoles",
-   "sha256": "441ff12d43381a18d1d6d3ff04c8c8712171192ad91152b6bf47d2dcc5260ad0",
+   "sha256": "2604fea13396b5e22b253137449bb75cad706d78eea202abb5d068a9fffd032b",
    "selectors": [
     "#consoleDialog button@@Ctrl+Alt+Del",
     "#cnPasteButton",
@@ -923,7 +923,7 @@ window.TOUR_SHOTS = {
   },
   "settings-production": {
    "screen": "Help → Settings",
-   "sha256": "342cdc650741d41d37b8dc391b14fe8c05e7da6735848032b7a64615b66dac14",
+   "sha256": "b0de8775a14033da810bde1f0518cc95c5f2470e7361b93ad27a5bd806987ecb",
    "selectors": [
     "#cfmStyleTick",
     "#pgReservePct",
@@ -956,7 +956,7 @@ window.TOUR_SHOTS = {
   },
   "about": {
    "screen": "Help → About and updates",
-   "sha256": "5e921dcd32591e20f7ce84f900aa3c813dbca1fc134090cb8dc55fc6a7226cd2",
+   "sha256": "b0a1baa6648401a06af8b6986905ee8f59f71701d9e979a3cd6fdfc398385a77",
    "selectors": [
     "#aboutUpdate",
     "#updateCheckButton",

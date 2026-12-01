@@ -890,9 +890,9 @@ window.TOUR_STEPS = [
       "Every job with its steps (test failover, cutover, verify, fail back) in HTML and Word."
      ],
      [
-      "#rpAgents *@@Initial copy complete",
+      "#rpAgents .rp-progress-text@@Ready to cut over",
       "A job",
-      "SQL01 to HV01: last round sent 717 MB of changes in 48 seconds, recovery point 4 minutes old, initial copy complete and ready to cut over."
+      "One line per job: SQL01 to HV01 has its initial copy and is ready to cut over, with Test failover and Cut over beside it. Open, or a click on the row, shows the full progress, recovery point and what to do next."
      ]
     ]
    }
