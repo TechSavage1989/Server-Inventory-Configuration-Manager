@@ -1,3 +1,7 @@
+## Release preparation for 3.4.7
+
+3.4.7 release preparation (2026-11-30). Guided Hyper-V builds (#426), customer and site workflows (#413), Linux guest fix-up and changed-block tracking (#416), and local replication agent installation (#425) ship with the migration, recovery point, alert and cutover changes in the batch. The published upgrade starts from the signed v3.4.6 executable, SHA-256 e61fdfd15ff98761097becb238e2eff7f80e00ef3b2d2a9e0238058d8fe24876. Physical cluster failover, SAN access and production Linux workloads still require field validation.
+
 ## Local agent setup only - 2026-11-30
 
 Source validation for AGENTS.md rule 123: the former remote agent installation API refuses before reading credentials; Linux installation refuses before opening a connection; local agent service creation and existing pairing/jobs remain supported. Passed with Go 1.20.14: focused SSH trust/refusal, agent binary validation, no-PowerShell/no-shadow-deletion, all-server and replication-runbook checks. The Windows test binary compiles with the new refusal-before-payload regression tests; runtime execution belongs to Windows CI.
