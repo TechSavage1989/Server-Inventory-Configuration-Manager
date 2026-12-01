@@ -197,3 +197,47 @@ func TestRescanCopyAfterTheNewVMWroteToIt(t *testing.T) {
 		t.Fatal("the copy differs from the source")
 	}
 }
+
+// A VM rolled back by an earlier version (DESK2107VM1 on 3.4.9) still shows
+// Cut over; the plan marks it rolled back when it loads, once, and never
+// a VM that is already marked or was cut over again to another new VM.
+func TestPlanCatchesUpRollbacksMadeBeforeItKeptThem(t *testing.T) {
+	fake := &mbFakeTarget{}
+	runner, now := mbTestRunner(t, fake)
+	plan, _ := runner.Create("Wave 1", "vc.example.com", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2}, mbVMs("app01", "app02"))
+	runner.Sweep()
+	_ = runner.ScheduleCutover(plan.ID, []string{"vm-app01", "vm-app02"}, *now)
+	runner.Sweep()
+	runner.mu.Lock()
+	p, _ := runner.planLocked(plan.ID)
+	id1, id2 := mbFindVM(p, "vm-app01").HyperVID, mbFindVM(p, "vm-app02").HyperVID
+	runner.mu.Unlock()
+	if id1 == "" || id2 == "" {
+		t.Fatal("not cut over")
+	}
+	finished := now.Add(-time.Hour)
+	done := rbRecord{Name: "app01", Plan: "Wave 1", Method: rbMethodMove, New: rbNew{Kind: "hyperv", ID: id1, Name: "app01"}, State: rbStateDone, Message: "Rolled back.", Finished: finished}
+	failed := rbRecord{Name: "app02", Plan: "Wave 1", Method: rbMethodMove, New: rbNew{Kind: "hyperv", ID: id2, Name: "app02"}, State: rbStateFailed}
+	other := rbRecord{Name: "app02", Plan: "Wave 1", Method: rbMethodMove, New: rbNew{Kind: "hyperv", ID: "older-vm", Name: "app02"}, State: rbStateDone}
+	marked := runner.CatchUpRollbacks([]rbRecord{done, failed, other})
+	if len(marked) != 1 || marked[0] != "app01" {
+		t.Fatalf("marked %v", marked)
+	}
+	plans, _, _ := runner.View()
+	for _, vm := range plans[0].VMs {
+		row := asPlanRow(plans[0], vm, *now)
+		switch vm.Name {
+		case "app01":
+			if row.State != asRolledBack || vm.RolledBack == nil || !vm.RolledBack.At.Equal(finished.UTC()) {
+				t.Fatalf("app01 %+v %+v", row, vm.RolledBack)
+			}
+		case "app02":
+			if row.State == asRolledBack {
+				t.Fatal("a failed rollback marked the VM")
+			}
+		}
+	}
+	if again := runner.CatchUpRollbacks([]rbRecord{done}); len(again) != 0 {
+		t.Fatalf("marked twice: %v", again)
+	}
+}

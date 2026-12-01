@@ -101,6 +101,12 @@ func mbRollbackText(rb *mbRollback) string {
 func (r *mbRunner) MarkRolledBack(planName, newID, newName, host, message string, partial bool, at time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.markRolledBackLocked(planName, newID, newName, host, message, partial, at, false)
+}
+
+// markRolledBackLocked marks the plan VM; with onlyNew it leaves a VM that
+// already carries a rollback (or Migrate again) as it is.
+func (r *mbRunner) markRolledBackLocked(planName, newID, newName, host, message string, partial bool, at time.Time, onlyNew bool) bool {
 	for _, plan := range r.plans {
 		if !strings.EqualFold(plan.Name, planName) {
 			continue
@@ -108,6 +114,9 @@ func (r *mbRunner) MarkRolledBack(planName, newID, newName, host, message string
 		for _, vm := range plan.VMs {
 			if newID == "" || !strings.EqualFold(vm.HyperVID, newID) {
 				continue
+			}
+			if onlyNew && vm.RolledBack != nil {
+				return false
 			}
 			vm.RolledBack = &mbRollback{At: at.UTC(), Message: message, Partial: partial, NewID: vm.HyperVID, NewName: newName, Host: host}
 			vm.CutoverAt = time.Time{}
@@ -118,6 +127,37 @@ func (r *mbRunner) MarkRolledBack(planName, newID, newName, host, message string
 		}
 	}
 	return false
+}
+
+// mbRollbackMarks says whether a rollback record belongs on a plan VM: a
+// move of a plan VM to this host or a remote node that finished, or stopped
+// part way after the new VM was read back off.
+func mbRollbackMarks(rec rbRecord) bool {
+	return rec.Plan != "" && rec.New.ID != "" && (rec.Method == rbMethodMove || rec.Method == rbMethodHVRemote) &&
+		(rec.State == rbStateDone || rec.State == rbStatePartial && rbNewIsOff(rec))
+}
+
+// CatchUpRollbacks marks plan VMs rolled back by an earlier version, which
+// left them showing Cut over (DESK2107VM1 on 3.4.9). A VM that already
+// carries a rollback, or was cut over again to a new VM, is left alone. It
+// returns the names of the VMs it marked.
+func (r *mbRunner) CatchUpRollbacks(list []rbRecord) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var marked []string
+	for _, rec := range list {
+		if !mbRollbackMarks(rec) {
+			continue
+		}
+		at := rec.Finished
+		if at.IsZero() {
+			at = rec.Started
+		}
+		if r.markRolledBackLocked(rec.Plan, rec.New.ID, rec.New.Name, rec.New.Host, rec.Message, rec.State != rbStateDone, at, true) {
+			marked = append(marked, rec.Name)
+		}
+	}
+	return marked
 }
 
 // BeginRollbackAction starts Delete the new VM (again false) or Migrate

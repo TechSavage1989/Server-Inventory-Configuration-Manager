@@ -5196,21 +5196,24 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Checkpoints of new VMs (tcheckpoint.go): the one kept for a cut-over VM,
   // with Go back (shut down, apply, start again) and Remove now.
   function tcFor(name){var list=vmArr(latestState&&latestState.targetCheckpoints),n=String(name||'').toLowerCase();for(var i=0;i<list.length;i++){var c=list[i];if(String(c.vm).toLowerCase()===n&&(c.state==='kept'||c.state==='restored')){return c;}}return null;}
+  // tcPlain shows a checkpoint name in plain words: checkpoints taken before
+  // 3.4.10 keep their short names in Hyper-V (tcLabel in tcheckpoint.go).
+  function tcPlain(t){return String(t||'').replace(/SIMM before first start/g,'Before first start (Server Inventory and Migration Manager)').replace(/SIMM before fix-up/g,'Before fix-up (Server Inventory and Migration Manager)');}
   function tcSlot(name){var s=el('span','tc-slot');s.setAttribute('data-tc-slot',String(name||''));tcFillSlot(s);return s;}
   function tcFillSlot(slot){
     var c=tcFor(slot.getAttribute('data-tc-slot')),sig=c?[c.id,c.state,c.busy||'',c.note||'',c.removeAfter].join('|'):'';
-    if(slot.getAttribute('data-sig')===sig){return;}slot.setAttribute('data-sig',sig);slot.textContent='';if(!c){return;}
-    var label=c.busy==='going back'?'Going back to its checkpoint…':(c.busy==='removing'?'Removing its checkpoint…':'Checkpoint "'+c.name+'" kept until '+mpTime(c.removeAfter));
+    if(slot.getAttribute('data-sig')===sig){return;}var cn=c?tcPlain(c.name):'';slot.setAttribute('data-sig',sig);slot.textContent='';if(!c){return;}
+    var label=c.busy==='going back'?'Going back to its checkpoint…':(c.busy==='removing'?'Removing its checkpoint…':'Checkpoint "'+cn+'" kept until '+mpTime(c.removeAfter));
     var chip=el('span','mp-chip'+(c.busy?' warning':''),label);chip.title=c.note||('Taken '+mpTime(c.created)+' on '+(c.host||'this host')+'.');slot.appendChild(chip);
     if(!c.busy){
-      var b=el('button','secondary-button','Go back to it…');b.type='button';b.setAttribute('data-tc-restore',c.id);b.title='Shut '+c.vm+' down through Windows, return it to "'+c.name+'" and start it again';
-      b.addEventListener('click',function(){openMigrateDialog({title:'Go back to "'+c.name+'"',path:'/api/target-checkpoints',field:'confirm',expected:c.vm,label:"Type the VM's name to confirm",button:'Shut down and go back',
+      var b=el('button','secondary-button','Go back to it…');b.type='button';b.setAttribute('data-tc-restore',c.id);b.title='Shut '+c.vm+' down through Windows, return it to "'+cn+'" and start it again';
+      b.addEventListener('click',function(){openMigrateDialog({title:'Go back to "'+cn+'"',path:'/api/target-checkpoints',field:'confirm',expected:c.vm,label:"Type the VM's name to confirm",button:'Shut down and go back',
         understand:'I understand '+c.vm+' is shut down and loses everything since '+mpTime(c.created),alert:'Everything written in '+c.vm+' since '+mpTime(c.created)+' is lost, including the fix-up. Run Fix up now afterwards.',
-        paragraphs:['Windows in '+c.vm+' is asked to shut down; it is never turned off. Once it is off, the checkpoint "'+c.name+'" is applied and the VM is started again. A VM that does not shut down within ten minutes is left running and unchanged.'],
+        paragraphs:['Windows in '+c.vm+' is asked to shut down; it is never turned off. Once it is off, the checkpoint "'+cn+'" is applied and the VM is started again. A VM that does not shut down within ten minutes is left running and unchanged.'],
         body:{action:'restore',id:c.id}});});
       slot.appendChild(b);
       var r=el('button','link-button','Remove now');r.type='button';r.setAttribute('data-tc-remove',c.id);r.title='Hyper-V merges the checkpoint into '+c.vm+'\'s disks; there is then nothing to go back to';
-      r.addEventListener('click',function(){cfmAsk({title:'Remove the checkpoint of '+c.vm+'?',text:['Hyper-V merges "'+c.name+'" into the VM\'s disks while it runs. You cannot go back to it afterwards.'],button:'Remove checkpoint'},function(){request('POST','/api/target-checkpoints',{action:'remove',id:c.id},function(err){if(err){notice('The checkpoint was not removed: '+err,true);}});});});
+      r.addEventListener('click',function(){cfmAsk({title:'Remove the checkpoint of '+c.vm+'?',text:['Hyper-V merges "'+cn+'" into the VM\'s disks while it runs. You cannot go back to it afterwards.'],button:'Remove checkpoint'},function(){request('POST','/api/target-checkpoints',{action:'remove',id:c.id},function(err){if(err){notice('The checkpoint was not removed: '+err,true);}});});});
       slot.appendChild(r);
     }
     if(c.note&&/failed|Not removed/.test(c.note)){slot.appendChild(errLine(c.note,'mp-why','tc:'+c.id));}
@@ -14136,7 +14139,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(v.state!=='done'&&v.method!=='offline'&&mpEncHomeRe.test(v.error)){if(mpEncHomeVddkRe.test(v.error)){var rv=el('button','secondary-button','Retry with VDDK');rv.type='button';rv.setAttribute('data-mp-retry',v.id);rv.title='Copies '+v.name+' again now through VDDK';td.appendChild(rv);var lg=el('button','secondary-button','Open the VDDK log');lg.type='button';lg.setAttribute('data-mp-vddklog',v.id);lg.title='Opens VixDiskLib\'s own log on this computer';td.appendChild(lg);}else{var vd=el('button','secondary-button','Set up VDDK\u2026');vd.type='button';vd.setAttribute('data-mp-vddk',v.id);vd.title='Opens Help > Settings at the VDDK folder. Then Sync copies '+v.name+' while it runs.';td.appendChild(vd);}
         var of=el('button','secondary-button','Copy at cutover, while shut down');of.type='button';of.setAttribute('data-mp-offline',v.id);of.title=v.name+' is copied only when it is cut over, while it is off';td.appendChild(of);}
       if(canEject){var ej=el('button','secondary-button','Eject the CD/DVD images and copy again');ej.type='button';ej.setAttribute('data-mp-eject',v.id);ej.title='Turns on Eject CD/DVD and floppy images for this plan and copies '+v.name+' now';td.appendChild(ej);}}
-    vmArr(v.notes).filter(function(n){return !fixStartedNote.test(n)&&!(v.oldVM&&mpOldVMNote(n))&&!/^CLUSTER-ROLE-/.test(n);}).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',n));});
+    vmArr(v.notes).filter(function(n){return !fixStartedNote.test(n)&&!(v.oldVM&&mpOldVMNote(n))&&!/^CLUSTER-ROLE-/.test(n);}).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',tcPlain(n)));});
     if(v.verify){td.appendChild(mpVerifyBox(v));}
     if(v.state==='done'&&v.oldVM){td.appendChild(mpOldVMBox(v));}
     if(v.state==='done'&&v.hyperVId&&((mpPlanOfVM(v)||{}).settings||{}).cluster){td.appendChild(mpHABox(v,mpPlanOfVM(v)));}

@@ -4687,7 +4687,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
   const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('[data-tc-restore="tc1"]').waitFor();
-  assert((await web.textContent()).includes('Checkpoint "SIMM before first start" kept until'));
+  assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const back=f.pointCalls.find(c=>c.path==='/api/target-checkpoints');assert(back&&back.body.action==='restore'&&back.body.confirm==='WEB02'&&back.body.id==='tc1',JSON.stringify(back));
