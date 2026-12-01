@@ -1,6 +1,6 @@
 ## Release preparation for 3.4.17
 
-3.4.17 release preparation (2026-12-01). Roll back, Recorded hosts, Replicate servers and Alerts show one line per item with a details pane, list columns can be resized and are remembered, percentages are never cut off and rows carry only a short hint (#488, rule 137); Backups and identity and Move SQL databases use the same one-line rows and details pane (#493). The published upgrade starts from the signed v3.4.16 executable, SHA-256 79e2c50ed5dc87889e3482854359358c647be3d7b85fcfdfc1240758620bbead. The new layouts on a real high-DPI screen still need field validation.
+3.4.17 release preparation (2026-12-01). Roll back, Recorded hosts, Replicate servers and Alerts show one line per item with a details pane, list columns can be resized and are remembered, percentages are never cut off and rows carry only a short hint (#488, rule 137); Backups and identity and Move SQL databases use the same one-line rows and details pane (#493). Wave checks, cutover actions, agent setup and alert settings sit in pinned panels out of the lists (#492). The published upgrade starts from the signed v3.4.16 executable, SHA-256 79e2c50ed5dc87889e3482854359358c647be3d7b85fcfdfc1240758620bbead. The new layouts on a real high-DPI screen still need field validation.
 
 ## Published 3.4.16
 
