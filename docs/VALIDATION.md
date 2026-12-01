@@ -1,3 +1,7 @@
+## Release preparation for 3.4.8
+
+3.4.8 release preparation (2026-12-01). Linux cutover actions now run after the SSH fix-up finishes, fails or is skipped, Windows-only cutover options are turned off for Linux VMs, and update notes are plain text in the feed and the application (#430). The published upgrade starts from the signed v3.4.7 executable, SHA-256 0a2ddf9c8e38f022152829fd158a493dbed120a4be20a99fe3ceb86d12272871. The Linux post-cutover script path is covered by Windows CI only; real Linux guests on Hyper-V still need field validation.
+
 ## Release preparation for 3.4.7
 
 3.4.7 release preparation (2026-11-30). Guided Hyper-V builds (#426), customer and site workflows (#413), Linux guest fix-up and changed-block tracking (#416), and local replication agent installation (#425) ship with the migration, recovery point, alert and cutover changes in the batch. The published upgrade starts from the signed v3.4.6 executable, SHA-256 e61fdfd15ff98761097becb238e2eff7f80e00ef3b2d2a9e0238058d8fe24876. Physical cluster failover, SAN access and production Linux workloads still require field validation.
