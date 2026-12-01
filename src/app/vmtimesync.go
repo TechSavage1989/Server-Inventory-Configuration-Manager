@@ -106,6 +106,7 @@ func (p *vmHyperVPlan) TimeSyncNotes(hyperVID, recordFolder string) []string {
 
 // CreationNotes are the notes of everything the creation script reported.
 func (p *vmHyperVPlan) CreationNotes(hyperVID, recordFolder string) []string {
+	noteIdentityExpected(hyperVID, p.KeptIdentity())
 	notes := append(p.IdentityNotes(), p.TimeSyncNotes(hyperVID, recordFolder)...)
 	if p.TPM {
 		notes = append(notes, vmTPMSignInNote)

@@ -100,6 +100,7 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 	if err != nil {
 		return err
 	}
+	plan = guestAddIdentityCheck(plan, hyperVID)
 	engine, err := embeddedPayloads.ReadFile(guestEngineName)
 	if err != nil {
 		return err

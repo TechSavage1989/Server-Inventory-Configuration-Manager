@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/vmware/govmomi/vim25/types"
 )
@@ -45,6 +47,49 @@ func vmBIOSGUIDText(uuid string) string {
 	}
 	return "{" + strings.Join([]string{joined[0:8], joined[8:12], joined[12:16], joined[16:20], joined[20:32]}, "-") + "}"
 }
+
+// vmGuestUUIDFromVSphere returns the system UUID as Windows (and Linux on
+// current hardware versions) inside a VMware VM reports it, from vSphere's
+// config.uuid. vSphere lists the sixteen SMBIOS bytes in their stored order;
+// the guest decodes the first three fields as little-endian (SMBIOS 2.6 and
+// later), so it shows them byte-swapped: vSphere 4222257c-4105-de5c-...
+// is 7C252242-0541-5CDE-... in Win32_ComputerSystemProduct. Hyper-V's
+// BIOSGUID is shown to the guest exactly as written, so the new VM must get
+// this form or the guest reports another UUID than it did on VMware
+// (2026-12-01, MCHCAI: ConnectWise RMM listed the moved VM twice).
+// "" when uuid is not a usable UUID.
+func vmGuestUUIDFromVSphere(uuid string) string {
+	text := vmBIOSGUIDText(uuid)
+	if text == "" {
+		return ""
+	}
+	hex := strings.ReplaceAll(strings.Trim(text, "{}"), "-", "")
+	swap := func(part string) string {
+		out := make([]byte, 0, len(part))
+		for i := len(part) - 2; i >= 0; i -= 2 {
+			out = append(out, part[i], part[i+1])
+		}
+		return string(out)
+	}
+	return "{" + swap(hex[0:8]) + "-" + swap(hex[8:12]) + "-" + swap(hex[12:16]) + "-" + hex[16:20] + "-" + hex[20:32] + "}"
+}
+
+// vmIdentityGUIDFor returns the BIOSGUID a new Hyper-V VM gets so its guest
+// shows the old VM's system UUID: a Hyper-V source's own BIOSGUID unchanged,
+// a VMware source's config.uuid in the guest's byte order.
+func vmIdentityGUIDFor(vm vmMachine) string {
+	if vm.Source == vmSourceHyperV {
+		return vmBIOSGUIDText(vm.BIOSUUID)
+	}
+	return vmGuestUUIDFromVSphere(vm.BIOSUUID)
+}
+
+// vmHyperVSerialLimit is the longest SMBIOS serial number Hyper-V's VM
+// settings are documented to take (the Virtual PC interface Hyper-V's
+// settings came from: "greater than 32 characters" is refused). VMware's own
+// serial ("VMware-" and the UUID's bytes with spaces) has 54, which is why
+// MCHCAI kept Hyper-V's serial (2026-12-01).
+const vmHyperVSerialLimit = 32
 
 // vmCleanBIOSSerial returns the serial number when Hyper-V can take it
 // (printable ASCII, at most 64 characters), else "".
@@ -155,6 +200,63 @@ func (p *vmHyperVPlan) noteReport(line string) {
 	}
 }
 
+// vmIdentityExpect is the identity a new VM was given, which the fix-up
+// checks inside Windows after the cutover (the engine's Hardware identity
+// step): the UUID and serial number the guest should now report.
+type vmIdentityExpect struct {
+	UUID   string `json:"uuid,omitempty"`
+	Serial string `json:"serial,omitempty"`
+}
+
+// vmIdentityExpected keeps, by new VM ID, the identity each cutover gave
+// its new VM, until its fix-up checks it.
+var vmIdentityExpected sync.Map
+
+// KeptIdentity returns the values the creation script reported as kept.
+func (p *vmHyperVPlan) KeptIdentity() vmIdentityExpect {
+	var kept vmIdentityExpect
+	for _, line := range p.IdentityResults {
+		if !strings.HasPrefix(line, vmIdentityKept) {
+			continue
+		}
+		rest := strings.TrimSpace(strings.TrimPrefix(line, vmIdentityKept))
+		switch {
+		case strings.HasPrefix(rest, "BIOS UUID ") && p.BIOSGUID != "":
+			kept.UUID = strings.Trim(p.BIOSGUID, "{}")
+		case strings.HasPrefix(rest, "BIOS serial number ") && p.BIOSSerial != "":
+			kept.Serial = p.BIOSSerial
+		}
+	}
+	return kept
+}
+
+// noteIdentityExpected remembers what a new VM was given for its fix-up.
+func noteIdentityExpected(hyperVID string, kept vmIdentityExpect) {
+	if hyperVID == "" || (kept.UUID == "" && kept.Serial == "") {
+		return
+	}
+	vmIdentityExpected.Store(strings.ToLower(strings.Trim(hyperVID, "{} ")), kept)
+}
+
+// guestAddIdentityCheck adds the identity the new VM with this ID was given
+// to the fix-up's plan file, so the engine reads it back inside Windows.
+func guestAddIdentityCheck(plan []byte, hyperVID string) []byte {
+	value, ok := vmIdentityExpected.Load(strings.ToLower(strings.Trim(hyperVID, "{} ")))
+	if !ok {
+		return plan
+	}
+	var parsed map[string]any
+	if json.Unmarshal(plan, &parsed) != nil {
+		return plan
+	}
+	parsed["identity"] = value.(vmIdentityExpect)
+	out, err := json.Marshal(parsed)
+	if err != nil {
+		return plan
+	}
+	return out
+}
+
 // IdentityNotes turns the identity report lines into notes for the move's
 // result, plan row and log.
 func (p *vmHyperVPlan) IdentityNotes() []string {
@@ -163,7 +265,11 @@ func (p *vmHyperVPlan) IdentityNotes() []string {
 		if strings.HasPrefix(line, vmIdentityKept) {
 			notes = append(notes, "The new VM kept the old VM's "+strings.TrimSpace(strings.TrimPrefix(line, vmIdentityKept))+".")
 		} else {
-			notes = append(notes, "The old VM's "+strings.TrimSpace(strings.TrimPrefix(line, vmIdentityFailed))+" was not given to the new VM; it keeps the value Hyper-V chose. Management agents may list it as a new machine.")
+			note := "The old VM's " + strings.TrimSpace(strings.TrimPrefix(line, vmIdentityFailed)) + " was not given to the new VM; it keeps the value Hyper-V chose. Management agents may list it as a new machine."
+			if strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(line, vmIdentityFailed)), "BIOS serial number") && len(p.BIOSSerial) > vmHyperVSerialLimit {
+				note = fmt.Sprintf("Hyper-V refused the old VM's BIOS serial number: it has %d characters and Hyper-V takes serial numbers of at most %d, so the new VM keeps the serial number Hyper-V chose.", len(p.BIOSSerial), vmHyperVSerialLimit)
+			}
+			notes = append(notes, note)
 		}
 	}
 	return notes
@@ -219,7 +325,7 @@ func vmIdentityOldIsOff(read vmOldVMRead, ok bool) error {
 // old MAC addresses. It changes nothing unless the VM (with the ID, when
 // given) exists and is off; each value reports on its own line.
 func vmIdentityApplyScript(name, id string, old vmMachine, remote bool) string {
-	plan := &vmHyperVPlan{BIOSGUID: vmBIOSGUIDText(old.BIOSUUID), BIOSSerial: vmCleanBIOSSerial(old.BIOSSerial)}
+	plan := &vmHyperVPlan{BIOSGUID: vmIdentityGUIDFor(old), BIOSSerial: vmCleanBIOSSerial(old.BIOSSerial)}
 	report := "[Console]::Out.WriteLine(%s)"
 	if remote {
 		report = "Write-Output (%s)"
