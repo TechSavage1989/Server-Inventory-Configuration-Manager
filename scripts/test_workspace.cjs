@@ -107,6 +107,7 @@ async function fixture(browser,old=false){
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
  const backups={view:null,calls:[],reject:{}};
+ const hostArchive={records:[],full:{},calls:[]};
  const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
  const rollbackCalls=[];
@@ -287,6 +288,12 @@ async function fixture(browser,old=false){
    if(url.pathname==='/api/alerts/oauth/cancel'){if(alerts.oauth){alerts.oauth.state='failed';alerts.oauth.message='The sign-in was stopped.';}send(200,{ok:true});return;}
    if(url.pathname==='/api/alerts/history/clear'){alerts.history=[];reply();return;}
    send(404,{});return;
+  }
+  if(url.pathname==='/api/hostarchive'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   if(req.method==='GET'){const key=url.searchParams.get('key');if(key){const r=hostArchive.full[key];if(!r){send(404,{ok:false,error:'a recorded host was not found; it may have been deleted'});return;}send(200,{ok:true,record:r});return;}send(200,{ok:true,records:hostArchive.records,serial:1});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};hostArchive.calls.push(data);
+   if(data.action==='delete'){const r=hostArchive.records.find(x=>x.key===data.key);if(!r||String(data.confirm).toLowerCase()!==r.name.toLowerCase()){send(400,{ok:false,error:'Confirm deleting the record first.'});return;}hostArchive.records=hostArchive.records.filter(x=>x.key!==data.key);}
+   send(200,{ok:true,records:hostArchive.records,serial:2});return;
   }
   if(url.pathname.startsWith('/api/backups')){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};backups.calls.push({method:req.method,path:url.pathname,body:data});
    if(req.method==='POST'&&backups.reject[url.pathname]){send(400,{ok:false,error:backups.reject[url.pathname]});return;}
@@ -521,7 +528,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {hostArchive,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -546,7 +553,7 @@ function dcPlanFixture(id,name,source,target){const st=s=>({state:s,started:'000
 function dcReadFixture(){return {readOld:dcOldFixture(),readNew:dcNewFixture(),readFor:['DC01','DC03'],suggest:dcSettingsFixture(),preview:[{severity:'info',code:'dc-new-older',message:'Nothing blocks this plan.',action:''}]};}
 function dcFixture(){return Object.assign({plans:[dcPlanFixture('d1','HQ DC refresh')],running:{},ready:{},checks:{d1:[]},rollback:{d1:''},guide:{d1:[]},readOld:null,readNew:null,readFor:['',''],reading:false,message:'',failed:false,user:'CORP\\admin',joinUser:'',hasDsrm:true,hasLocal:false,hasNewLocal:false,signedInAccount:'CORP\\admin',logs:['09:00:00  HQ DC refresh: DC03 is a domain controller and replicates.'],suggest:null,preview:[]},dcNames);}
 // Tools live in two tabs: Discovery (Alt+1) and Migration and replication (Alt+5).
-const discoveryTools=['server','environment'];
+const discoveryTools=['server','environment','hosts'];
 // apartControls finds controls pulled apart on wide windows: a tick box or
 // radio stretched wider than itself, or one standing far from its own text.
 // A fixed element (one that floats over the page, such as a button pinned
@@ -5090,6 +5097,50 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#bkRmmPath').fill('C:\\Exports\\devices.csv');await f.page.locator('#bkRmmImport').click();
   for(let i=0;i<50&&!f.backups.calls.find(c=>c.path==='/api/backups/rmm');i++){await f.page.waitForTimeout(50);}assert.equal(f.backups.calls.find(c=>c.path==='/api/backups/rmm').body.path,'C:\\Exports\\devices.csv');
   await layoutAt(f,'Backups and identity');
+ }finally{await f.close();}});
+ await check('Recorded hosts: a host removed from vCenter keeps its record, filters, details and delete, and Build Hyper-V hosts drafts from it',async()=>{const f=await fixture(browser);try{
+  const nics=[0,1,2,3].map(i=>({device:'vmnic'+i,mac:'00:50:56:a1:04:0'+i,speedMb:10000,switch:i<2?'vSwitch0':'vSwitch1',driver:'ixgben'}));
+  const gone={key:'vsphere|vc.example.com|host|esx04.example.com',kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',cluster:'Prod',name:'esx04.example.com',status:'removed',why:'Not listed by the read of vc.example.com on 2026-11-30 09:00; last seen 2026-11-24 10:00.',firstSeen:'2026-11-20T10:00:00Z',lastSeen:'2026-11-24T10:00:00Z',managementIp:'192.0.2.24/23',model:'Example Systems R750',serial:'DEMO-SN-4',nics:4,macs:nics.map(n=>n.mac),vlans:['120'],datastores:1,vms:0,buildable:true};
+  const here={...gone,key:'vsphere|vc.example.com|host|esx03.example.com',name:'esx03.example.com',status:'present',why:'',lastSeen:'2026-11-30T09:00:00Z',managementIp:'192.0.2.23/23'};
+  const hv={key:'hyperv|hv01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',status:'offline',why:'The last read could not reach it.',firstSeen:'2026-11-28T10:00:00Z',lastSeen:'2026-11-29T10:00:00Z',nics:0,datastores:1,vms:3,buildable:true};
+  f.hostArchive.records=[here,gone,hv];
+  f.hostArchive.full[gone.key]={key:gone.key,kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',name:gone.name,cluster:'Prod',firstSeen:gone.firstSeen,lastSeen:gone.lastSeen,readBy:'EXAMPLE\\admin',host:{name:gone.name,details:{physicalNics:nics,vmkernel:[{device:'vmk0',ip:'192.0.2.24',mask:'255.255.254.0',portgroup:'Management Network',vlan:'120',services:['management']}],defaultGateway:'192.0.2.1',dnsServers:['192.0.2.10']}},datastores:[{name:'LUN01',type:'VMFS',capacityBytes:2199023255552}]};
+  f.hostArchive.full[hv.key]={key:hv.key,kind:'host',platform:'hyperv',server:hv.server,name:hv.name,firstSeen:hv.firstSeen,lastSeen:hv.lastSeen,host:{name:hv.name},datastores:[]};
+  await goTool(f,'hosts');const p=f.page;
+  await p.waitForSelector('[data-ha-row]');
+  assert.equal(await p.locator('[data-ha-row]').count(),3);
+  await p.locator('[data-ha-filter="removed"]').click();
+  assert.equal(await p.locator('[data-ha-row]').count(),1,'the Removed tile filters the list');
+  assert.equal(await p.locator('[data-ha-filter="removed"]').getAttribute('aria-pressed'),'true');
+  assert(/255\.255\.254\.0/.test(await p.locator('#haBody').textContent()),'management addresses show the full mask');
+  await p.locator('[data-ha-filter="all"]').click();
+  await p.locator('#haSearch').fill('00:50:56:a1:04:02');assert.equal(await p.locator('[data-ha-row]').count(),2,'a MAC address finds the hosts that had it');
+  await p.locator('#haSearch').fill('');
+  await p.locator('[data-ha-open="'+gone.key+'"]').click();
+  await p.waitForSelector('#haBuild');
+  const detail=await p.locator('#haDetail').textContent();
+  assert(/Not listed by the read/.test(detail)&&/vmnic3/.test(detail)&&/00:50:56:a1:04:03/.test(detail)&&/LUN01/.test(detail)&&/192\.0\.2\.24 \/ 255\.255\.254\.0/.test(detail),'the removed host keeps its adapters, addresses and storage');
+  await layoutAt(f,'Recorded hosts');
+  // A Hyper-V record can be drafted from too; this one is deleted instead.
+  await p.locator('[data-ha-open="'+hv.key+'"]').click();
+  await p.waitForFunction(()=>/HV-HOST01/.test(document.querySelector('#haDetail').textContent)&&document.querySelector('#haBuild'));
+  await p.locator('#haDelete').click();await p.waitForSelector('#migrateDialog[open]');
+  await p.locator('#migrateConfirmInput').fill('HV-HOST01');await p.locator('#migrateConfirmButton').click();
+  await p.waitForFunction(()=>document.querySelectorAll('[data-ha-row]').length===2);
+  assert.deepEqual(f.hostArchive.calls.find(c=>c.action==='delete'),{action:'delete',key:hv.key,confirm:'HV-HOST01'});
+  // Build a Hyper-V host from the removed host: the picker has it ticked.
+  await p.locator('[data-ha-open="'+gone.key+'"]').click();await p.waitForSelector('#haBuild');await p.locator('#haBuild').click();
+  await p.waitForSelector('#hbSourceArchive');
+  assert(await p.locator('#hbUseVmware').isChecked()&&await p.locator('#hbSourceArchive').isChecked(),'the recorded hosts are the source');
+  assert(await p.locator('#hbSourceOpen').isDisabled(),'no VMware inventory is open');
+  assert(await p.locator('[data-hb-archive="'+gone.key+'"]').isChecked());
+  assert(/Removed/.test(await p.locator('#hbArchive').textContent()));
+  assert(!await p.locator('#hbSuggest').isDisabled());
+  let sent=null;await p.route('**/api/hvbuild/suggest',async route=>{sent=route.request().postDataJSON();const plan=JSON.parse(JSON.stringify(hvBuildFixture.plan));plan.nodes=plan.nodes.slice(0,1);plan.cluster.enabled=false;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,plan})});});
+  await p.locator('#hbSuggest').click();
+  for(let i=0;i<50&&!sent;i++){await p.waitForTimeout(50);}
+  assert.deepEqual(sent.archive,[gone.key]);assert.equal(sent.host,gone.name);
+  await layoutAt(f,'Build Hyper-V hosts from a recorded host');
  }finally{await f.close();}});
  await check('Roll back: every cutover is listed with its window, the dialog turns the new VM off first, warns about lost data, asks for a vCenter sign-in when needed, a domain controller needs its own tick, and every other way of moving has its steps',async()=>{const f=await fixture(browser);try{
   const planned=[{key:'stop',title:'Shut the new VM down'},{key:'check',title:'Check the new VM is off'},{key:'network',title:'Put the adapters back'},{key:'start',title:'Start the old VM'}];
