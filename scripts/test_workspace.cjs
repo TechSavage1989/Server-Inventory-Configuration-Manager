@@ -3266,7 +3266,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-mp-oldvm-box]');
   const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});const text=await row.textContent();
   assert(!text.includes('was not renamed')&&!text.includes('were not disconnected'),'the stale cutover notes are gone: '+text);
-  assert(text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),text);
+  assert(!text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),'raw cluster markers stay hidden (the HA box shows the state): '+text);
   await row.locator('[data-mp-oldvm="vm-app01"]').click();
   const tick=f.page.locator('#migrateDialog [type=checkbox]');if(await tick.count()&&await tick.first().isVisible()){await tick.first().check();}
   const go=f.page.locator('#migrateDialog button.primary-button');if(await go.count()&&await go.first().isVisible()){await go.first().click();}
