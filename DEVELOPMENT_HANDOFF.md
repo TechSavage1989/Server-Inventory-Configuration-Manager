@@ -1,3 +1,7 @@
+## Release preparation for 3.4.9
+
+3.4.9 release preparation (2026-12-01). Recorded hosts keeps every host and cluster read, removed ones included, across restarts, and Build Hyper-V hosts drafts plans from recorded ESXi and Hyper-V hosts (#437, rule 125); Build Hyper-V hosts shares the New migration wizard design (#436, rule 124). The published upgrade starts from the signed v3.4.8 executable, SHA-256 8886cff07f14ab7d91e6187d6357defe6fc1048daf782381020bd2da61f0d9d3. Recorded Hyper-V switch types, team members and drafting from a real removed host still need field validation.
+
 ## Release 3.4.8
 
 Stable version 3.4.8 was published at 02:34 UTC on 2026-12-01 (9:34 PM Eastern, November 30) from commit 1d3778e668738c8580f5acd58d5e4349cc285198. [Release v3.4.8](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.8), fix [#430](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/430), preparation [#431](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/431), batch [#434](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/434) (merge commit `2ffea95`), publication [#435](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/435).
