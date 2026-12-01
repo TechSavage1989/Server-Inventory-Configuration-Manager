@@ -1,3 +1,7 @@
+## Published 3.4.9
+
+v3.4.9 was published 2026-12-01 03:26 UTC from main 3b02a707820730312a6bd32f33ca8c65b075c5fe (batch #438, prepare #439, publication #443). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46567215659 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.8. Executable SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4 (35151144 bytes); this is the baseline for the next published-upgrade check. After publication the README gained a Recorded hosts screenshot (docs/images/recorded-hosts.png) and the feature tour a Recorded hosts shot in the VMware and Hyper-V chapter; the demo already answers /api/hostarchive. Not field-validated: recorded Hyper-V switch types and team members, and drafting from a real removed host.
+
 ## Release preparation for 3.4.9
 
 3.4.9 release preparation (2026-12-01). Recorded hosts keeps every host and cluster read, removed ones included, across restarts, and Build Hyper-V hosts drafts plans from recorded ESXi and Hyper-V hosts (#437, rule 125); Build Hyper-V hosts shares the New migration wizard design (#436, rule 124). The published upgrade starts from the signed v3.4.8 executable, SHA-256 8886cff07f14ab7d91e6187d6357defe6fc1048daf782381020bd2da61f0d9d3. Recorded Hyper-V switch types, team members and drafting from a real removed host still need field validation.
