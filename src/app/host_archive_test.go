@@ -1,0 +1,221 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The host archive keeps every host and cluster ever read (owner
+// 2026-12-01: "retain info and details of removed hosts to continue a plan
+// between software restarts throughout the project").
+
+func haVC(at time.Time, hosts ...vmHost) *vmInventory {
+	return &vmInventory{Schema: 1, Server: "vc.example.com", ServerType: "vCenter Server", CollectedAt: at, CollectedBy: "EXAMPLE\\admin",
+		Datacenters: []string{"DC1"}, Clusters: []vmCluster{{Name: "Prod", Datacenter: "DC1", Hosts: len(hosts)}}, Hosts: hosts,
+		Datastores: []vmDatastore{{Name: "LUN01", Datacenter: "DC1", Type: "VMFS", CapacityBytes: 2 << 40, Hosts: []string{"VMHOST002", "VMHOST003"}}},
+		Networks:   []vmNetwork{{Name: "VM Network", Datacenter: "DC1"}},
+		VMs:        []vmMachine{{ID: "vm-1", Name: "APP01", Host: "VMHOST002", Datacenter: "DC1"}}}
+}
+
+func haSummary(t *testing.T, list []hostArchiveSummary, name string) hostArchiveSummary {
+	t.Helper()
+	for _, s := range list {
+		if s.Name == name {
+			return s
+		}
+	}
+	t.Fatalf("%s is not in the archive: %+v", name, list)
+	return hostArchiveSummary{}
+}
+
+func TestHostArchiveKeepsRemovedHostsAcrossRestarts(t *testing.T) {
+	dir := t.TempDir()
+	t0 := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	store := newHostArchive(dir)
+	if n, err := store.Ingest(haVC(t0, hvLayoutHost42("VMHOST002", "192.0.2.33", 2), hvLayoutHost42("VMHOST003", "192.0.2.34", 3))); err != nil || n == 0 {
+		t.Fatalf("ingest = %d %v", n, err)
+	}
+	list := store.List()
+	if len(list) != 3 {
+		t.Fatalf("want two hosts and a cluster, got %+v", list)
+	}
+	h2 := haSummary(t, list, "VMHOST002")
+	if h2.Status != hostArchivePresent || !h2.Buildable || h2.NICs != 6 || h2.ManagementIP != "192.0.2.33" || h2.VMs != 1 || h2.Cluster != "Prod" {
+		t.Fatalf("VMHOST002 = %+v", h2)
+	}
+	if c := haSummary(t, list, "Prod"); c.Kind != hostArchiveCluster || c.Buildable || len(c.Members) != 2 {
+		t.Fatalf("cluster = %+v", c)
+	}
+
+	// VMHOST002 is removed from vCenter: the next read lacks it.
+	t1 := t0.Add(2 * time.Hour)
+	if _, err := store.Ingest(haVC(t1, hvLayoutHost42("VMHOST003", "192.0.2.34", 3))); err != nil {
+		t.Fatal(err)
+	}
+	// An older inventory opened later never replaces newer data.
+	stale := hvLayoutHost42("VMHOST003", "192.0.2.99", 3)
+	if _, err := store.Ingest(haVC(t0.Add(-time.Hour), stale)); err != nil {
+		t.Fatal(err)
+	}
+
+	// A restart reads the same archive back.
+	again := newHostArchive(dir)
+	list = again.List()
+	h2 = haSummary(t, list, "VMHOST002")
+	if h2.Status != hostArchiveRemoved || !strings.Contains(h2.Why, "Not listed") || !h2.LastSeen.Equal(t0) {
+		t.Fatalf("removed host = %+v", h2)
+	}
+	h3 := haSummary(t, list, "VMHOST003")
+	if h3.Status != hostArchivePresent || h3.ManagementIP != "192.0.2.34" || !h3.LastSeen.Equal(t1) || !h3.FirstSeen.Equal(t0.Add(-time.Hour)) {
+		t.Fatalf("present host = %+v", h3)
+	}
+
+	// The removed host's whole record is still there.
+	records, err := again.Get([]string{h2.Key})
+	if err != nil || records[0].Host == nil || records[0].Host.Details == nil || len(records[0].Host.Details.VMkernel) != 4 || len(records[0].Datastores) != 1 {
+		t.Fatalf("record = %+v %v", records, err)
+	}
+	if _, err := again.Get([]string{"no|such"}); err == nil {
+		t.Fatal("an unknown key must be refused")
+	}
+
+	// A host that stops answering is offline, not removed.
+	down := hvLayoutHost42("VMHOST003", "192.0.2.34", 3)
+	down.ConnectionState = "notResponding"
+	again.Ingest(haVC(t1.Add(time.Hour), down))
+	if s := haSummary(t, again.List(), "VMHOST003"); s.Status != hostArchiveOffline {
+		t.Fatalf("not responding = %+v", s)
+	}
+
+	// Delete moves the file aside and takes it off the list.
+	if err := again.Delete(h2.Key); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range again.List() {
+		if s.Name == "VMHOST002" {
+			t.Fatal("deleted record still listed")
+		}
+	}
+	deleted, _ := os.ReadDir(filepath.Join(dir, "Deleted"))
+	if len(deleted) != 1 {
+		t.Fatalf("deleted folder = %v", deleted)
+	}
+	// Nothing in the archive holds a secret field.
+	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			data, _ := os.ReadFile(path)
+			if strings.Contains(strings.ToLower(string(data)), "password") {
+				t.Fatalf("%s mentions a password", path)
+			}
+		}
+		return nil
+	})
+}
+
+func TestHostArchiveHyperVNodeReadDoesNotRemoveOtherNodes(t *testing.T) {
+	store := newHostArchive(t.TempDir())
+	t0 := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	hv := func(at time.Time, warnings []string, names ...string) *vmInventory {
+		inv := &vmInventory{Schema: 1, Server: "192.0.2.45", ServerType: hypervServerType, CollectedAt: at, Datacenters: []string{"192.0.2.45"}, Clusters: []vmCluster{{Name: "HVCL01", Datacenter: "192.0.2.45"}}, Warnings: warnings}
+		for _, name := range names {
+			inv.Hosts = append(inv.Hosts, vmHost{Name: name, Datacenter: "192.0.2.45", Cluster: "HVCL01", ConnectionState: "connected"})
+		}
+		return inv
+	}
+	store.Ingest(hv(t0, nil, "HVNODE01", "HVNODE02"))
+	store.Ingest(hv(t0.Add(time.Hour), []string{"HVNODE01 is a member of cluster HVCL01; only that node was read."}, "HVNODE01"))
+	list := store.List()
+	if s := haSummary(t, list, "HVNODE02"); s.Status != hostArchivePresent || s.Platform != hostArchiveHyperV || s.Buildable {
+		t.Fatalf("a one-node read must not remove the other node: %+v", s)
+	}
+	records, _ := store.Get([]string{haSummary(t, list, "HVNODE01").Key})
+	if _, err := hostArchiveInventory(records); err == nil {
+		t.Fatal("a Hyper-V record must not be drafted from")
+	}
+}
+
+func TestHostArchiveDraftsBuildHyperVHostsFromRemovedHosts(t *testing.T) {
+	store := newHostArchive(t.TempDir())
+	t0 := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	store.Ingest(haVC(t0, hvLayoutHost42("VMHOST002", "192.0.2.33", 2), hvLayoutHost42("VMHOST003", "192.0.2.34", 3)))
+	store.Ingest(haVC(t0.Add(time.Hour), hvLayoutHost42("VMHOST003", "192.0.2.34", 3)))
+	other := haVC(t0, hvLayoutHost2("esx-other", "198.51.100.5", 4))
+	other.Server = "esx-other.example.com"
+	other.ServerType = "ESXi host"
+	store.Ingest(other)
+	list := store.List()
+	removed, present, foreign := haSummary(t, list, "VMHOST002"), haSummary(t, list, "VMHOST003"), haSummary(t, list, "esx-other")
+
+	records, err := store.Get([]string{removed.Key, present.Key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inventory, err := hostArchiveInventory(records)
+	if err != nil || len(inventory.Hosts) != 2 || inventory.Server != "vc.example.com" || len(inventory.Clusters) != 1 || inventory.Clusters[0].Hosts != 2 {
+		t.Fatalf("inventory = %+v %v", inventory, err)
+	}
+	plan, err := hvBuildSuggestFor(inventory, "", false, nil)
+	if err != nil || len(plan.Nodes) != 2 {
+		t.Fatalf("draft = %d nodes %v", len(plan.Nodes), err)
+	}
+	single, err := hvBuildSingleHostInventory(inventory, "VMHOST002")
+	if err != nil || len(single.Hosts) != 1 {
+		t.Fatalf("single = %v", err)
+	}
+	mixed, _ := store.Get([]string{removed.Key, foreign.Key})
+	if _, err := hostArchiveInventory(mixed); err == nil || !strings.Contains(err.Error(), "one vCenter or ESXi server") {
+		t.Fatalf("mixed servers must be refused: %v", err)
+	}
+
+	// The removed host's layout feeds a saved plan and a rebuilt server.
+	all := store.Records()
+	layouts := hostArchiveLayouts(all, "vc.example.com", "")
+	if len(layouts) != 2 {
+		t.Fatalf("layouts = %+v", layouts)
+	}
+	found := hvBuildLayoutsFromArchive(all, []hvBuildReadIdentity{{Computer: "HV-HOST02", MACs: []string{hvLayoutMAC(2, 1)}}}, nil)
+	if len(found) != 1 || found[0].Host != "VMHOST002" || found[0].From != "archive" {
+		t.Fatalf("archive layouts = %+v", found)
+	}
+	if again := hvBuildLayoutsFromArchive(all, []hvBuildReadIdentity{{MACs: []string{hvLayoutMAC(2, 1)}}}, found); len(again) != 0 {
+		t.Fatalf("a layout already in the plan must be skipped: %+v", again)
+	}
+}
+
+func TestHostArchiveFillsFromDiscoveryFolders(t *testing.T) {
+	root := t.TempDir()
+	folder := filepath.Join(root, "VMware_vc.example.com")
+	if err := os.MkdirAll(filepath.Join(folder, "History"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	write := func(path string, inv *vmInventory) {
+		data, _ := json.Marshal(inv)
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(folder, "History", "VMware-Inventory_20261120_080000.json"), haVC(t0, hvLayoutHost42("VMHOST001", "192.0.2.32", 1), hvLayoutHost42("VMHOST003", "192.0.2.34", 3)))
+	write(filepath.Join(folder, vmInventoryFile), haVC(t0.Add(48*time.Hour), hvLayoutHost42("VMHOST003", "192.0.2.34", 3)))
+	os.WriteFile(filepath.Join(folder, "History", "broken.json"), []byte("{"), 0o600)
+	os.MkdirAll(filepath.Join(root, "Unrelated"), 0o700)
+
+	folders := hostArchiveScanFolders(root)
+	if len(folders) != 1 {
+		t.Fatalf("folders = %v", folders)
+	}
+	store := newHostArchive(t.TempDir())
+	if n := store.IngestFolders(append(folders, folder, "")); n == 0 {
+		t.Fatal("nothing was kept")
+	}
+	if s := haSummary(t, store.List(), "VMHOST001"); s.Status != hostArchiveRemoved {
+		t.Fatalf("a host only in History = %+v", s)
+	}
+	if n := store.IngestFolders(folders); n != 0 {
+		t.Fatalf("a second fill must change nothing, wrote %d", n)
+	}
+}

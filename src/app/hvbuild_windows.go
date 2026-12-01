@@ -602,6 +602,9 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 		// with Read existing; NoVMware drafts from it alone.
 		Existing bool `json:"existing"`
 		NoVMware bool `json:"noVmware"`
+		// Archive drafts from recorded hosts (host_archive.go) instead of
+		// the open inventory: hosts that may be gone from vCenter.
+		Archive []string `json:"archive,omitempty"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -609,6 +612,21 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 	a.mu.Lock()
 	inventory, busy, migration, busyText, existing := a.vmware.inventory, a.vmwareBusyLocked(), a.vmware.plan, a.vmwareBusyTextLocked(), a.hvBuild.existing
 	a.mu.Unlock()
+	if len(input.Archive) > 0 {
+		if len(input.Archive) > hvBuildMaxLayouts {
+			hvBuildFail(response, http.StatusBadRequest, "Choose fewer recorded hosts.")
+			return
+		}
+		records, err := a.hostArchiveStore().Get(input.Archive)
+		if err == nil {
+			inventory, err = hostArchiveInventory(records)
+		}
+		if err != nil {
+			hvBuildFail(response, http.StatusBadRequest, hostArchiveSentence(err))
+			return
+		}
+		migration = nil
+	}
 	if busy {
 		hvBuildFail(response, http.StatusConflict, busyText+" Wait for it to finish first.")
 		return
@@ -644,6 +662,9 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 			hvBuildFail(response, http.StatusBadRequest, err.Error())
 			return
 		}
+		if len(input.Archive) > 0 {
+			drafted.Notes = append(drafted.Notes, "Drafted from the host archive: what "+inventory.Server+" reported for these hosts when it last listed them ("+inventory.CollectedAt.Local().Format("2006-01-02 15:04")+"). Every value can be changed.")
+		}
 		base = &drafted
 	}
 	plan := hvBuildPlan{}
@@ -672,6 +693,22 @@ func (a *application) handleHVBuildSave(response http.ResponseWriter, request *h
 	if err != nil {
 		hvBuildFail(response, http.StatusBadRequest, err.Error())
 		return
+	}
+	// Every save also keeps the layout of each host of the plan's source
+	// the host archive holds, so a host removed from vCenter (and from
+	// every open tab) still fills its rebuilt node after a restart.
+	if !plan.NoVMware && plan.Source != "" {
+		host := ""
+		if len(plan.Nodes) == 1 && !plan.Cluster.Enabled {
+			host = plan.Nodes[0].ESXi
+		}
+		archived := []hvBuildESXiLayout{}
+		for _, layout := range hostArchiveLayouts(a.hostArchiveStore().Records(), plan.Source, plan.SourceCluster) {
+			if host == "" || strings.EqualFold(layout.Host, host) {
+				archived = append(archived, layout)
+			}
+		}
+		plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, archived)
 	}
 	a.mu.Lock()
 	// Every save keeps a fresh copy of each ESXi host's network layout the
@@ -1901,6 +1938,10 @@ func (a *application) hvBuildAttachRead(facts *hvBuildFacts) string {
 		// Layouts saved by earlier discovery reads, for hosts removed from
 		// vCenter before the plan kept them.
 		if found := hvBuildLayoutsFromHistory(folders, unmatched, plan.Layouts); len(found) > 0 {
+			plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, found)
+		}
+		// Then every host the archive ever recorded, of any server.
+		if found := hvBuildLayoutsFromArchive(a.hostArchiveStore().Records(), unmatched, plan.Layouts); len(found) > 0 {
 			plan.Layouts, _ = hvBuildMergeLayouts(plan.Layouts, found)
 		}
 	}

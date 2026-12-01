@@ -397,6 +397,7 @@ on(/^\/api\/hvbuild\/([a-z]+)$/,function(q){var a=q.match[1],hb=V.hvBuild,d=q.da
    draft.nodes=draft.nodes.filter(function(n){return n.existingHost;});
    if(!draft.nodes.length){draft.nodes.push({name:'',switches:{},hostIps:{},storage:[]});}
    draft.name=hb.existing.cluster?'Join '+hb.existing.cluster.name:'Hyper-V cluster';
+  }else if(d.archive&&d.archive.length&&X.archiveDraft){var aerr=X.archiveDraft(draft,d);if(aerr){return bad(aerr);}
   }else if(d.host){
    draft.nodes=draft.nodes.filter(function(n){return n.esxi===d.host;});
    if(!draft.nodes.length){return bad('Choose a host in the open inventory.');}

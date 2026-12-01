@@ -37,7 +37,7 @@ const (
 // profiles (Runtime), console pictures, restore rollbacks (the NPS one holds
 // shared secrets), live server-move packages, repair hive copies and icons
 // stay out.
-var supportFolders = []string{"Logs", "Settings", "VMware", "Replication", "Rollback", "SQL", "Domain-Controllers", "HyperV-Build", "Health", "Updates", "Migrations", "Backups", "Guest-Migration"}
+var supportFolders = []string{"Logs", "Settings", "VMware", "Replication", "Rollback", "SQL", "Domain-Controllers", "HyperV-Build", "Health", "Updates", "Migrations", "Backups", "Guest-Migration", "Host-Archive"}
 
 var supportExtensions = map[string]bool{".log": true, ".json": true, ".jsonl": true, ".txt": true, ".csv": true}
 
