@@ -613,22 +613,22 @@ window.TOUR_STEPS = [
       "Waiting, copying, in sync, testing, cutover scheduled, cut over and failed."
      ],
      [
-      "#mpRows .mp-track, #mpRows td:nth-child(4)",
-      "Status track",
-      "Copy, In sync, Tested, Cut over, Fixed up, with the next step beside it."
+      "#mpRows .vm-track",
+      "One line per VM",
+      "Copy, In sync, Tested, Cut over, Fixed up, with what it needs or does next, its fix button and a live bar while a step runs."
      ],
      [
-      "#mpRows *@@Changed blocks through VDDK",
+      "#mpRows .dp-read",
       "How it was read",
-      "Each VM says how its last sync was read (VDDK, datastore, export or Hyper-V change tracking) and how much changed. A full read says why."
+      "A tick means the last sync read only what changed; ! means a full read. The details say how (VDDK, datastore, export or Hyper-V change tracking) and why."
      ],
      [
-      "#mpRows *@@Fixed up:",
-      "Fix-up result",
-      "Shown only for a fix-up that really finished; the steps fold away."
+      "#mpPane",
+      "Details of the selected VM",
+      "Click a row to see its messages, the checklist after its cutover, its actions and settings here. Drag the top edge to resize it, or hide it."
      ],
      [
-      "#mpRows button@@Log",
+      "#mpPane button@@Log",
       "Per-VM log",
       "Rounds, cutover, test and fix-up for this VM, live, with Copy all, Save as and Open log folder."
      ]
@@ -1178,9 +1178,9 @@ window.TOUR_STEPS = [
       "Click a header to sort, again to reverse, a third time for the usual order. States sort in the order a migration goes through them, problems first; dates, sizes and addresses by value. The sort is kept after a restart."
      ],
      [
-      "#asRows button@@Open plan",
-      "Open and console",
-      "Open takes you to the tool that owns the row; the console buttons open the source or the new VM."
+      "#asPane",
+      "Details of the selected server",
+      "Click a row to see its messages, actions and settings in the pane under the list. Open takes you to the tool that owns the row; the console buttons open the source or the new VM."
      ]
     ]
    }
