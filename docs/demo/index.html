@@ -9374,7 +9374,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // dpFixButton takes the one button that fixes what a row needs (the
   // checklist's primary step, an error's fix, a clean-up or resume) out of
   // its details, built off-screen, so the row keeps it with its handler.
-  function dpFixButton(box){var b=box.querySelector('.ac-steps .primary-button,[data-err-fix],[data-mp-lo-clean],[data-as-lo-clean],[data-mp-again],[data-as-again],[data-mp-resumecut],[data-as-resumecut],[data-as-retry],[data-mp-retry]');if(!b||b.disabled){return null;}b.classList.add('dp-fix');return b;}
+  function dpFixButton(box){var b=box.querySelector('.ac-steps .primary-button,[data-err-fix],[data-msg-fix],[data-mp-lo-clean],[data-as-lo-clean],[data-mp-again],[data-as-again],[data-mp-resumecut],[data-as-resumecut],[data-as-retry],[data-mp-retry]');if(!b||b.disabled){return null;}b.classList.add('dp-fix');return b;}
   function dpMark(tbody,id){var rows=tbody.querySelectorAll('tr[data-dp-id]'),any=false;Array.prototype.forEach.call(rows,function(tr){var on=tr.getAttribute('data-dp-id')===id;if(on){any=true;}tr.classList.toggle('dp-selected',on);tr.setAttribute('aria-selected',on?'true':'false');tr.tabIndex=on?0:-1;});if(!any&&rows.length){rows[0].tabIndex=0;}}
   function tmMovable(strip,o){
     if(!strip){return;}
