@@ -259,7 +259,7 @@ func (r *mbRunner) HADue() []mbHADue {
 	out := []mbHADue{}
 	for _, plan := range r.plans {
 		for _, vm := range plan.VMs {
-			if !mbHAWanted(plan, vm) {
+			if !mbHAWanted(plan, vm) || vm.RolledBack != nil {
 				continue
 			}
 			if vm.HA == nil || vm.HA.State == mbHARunning && now.Sub(vm.HA.At) > mbHAStaleAfter {
@@ -288,6 +288,9 @@ func (r *mbRunner) BeginHA(id, vmID string, add bool) error {
 	}
 	if vm.State != mbDone || vm.HyperVID == "" {
 		return fmt.Errorf("%s is not cut over yet", vm.Name)
+	}
+	if vm.RolledBack != nil {
+		return fmt.Errorf("%s was rolled back", vm.Name)
 	}
 	if vm.HA != nil && vm.HA.State == mbHARunning && r.now().Sub(vm.HA.At) < mbHAStaleAfter {
 		return fmt.Errorf("%s's cluster role is being checked already", vm.Name)

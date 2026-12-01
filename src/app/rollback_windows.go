@@ -235,6 +235,11 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 				file.Close()
 			}
 			store.Update(ended.ID, func(r *rbRecord) error { *r = ended; return nil })
+			if ended.Plan != "" && (ended.Method == rbMethodMove || ended.Method == rbMethodHVRemote) && (ended.State == rbStateDone || ended.State == rbStatePartial && rbNewIsOff(ended)) {
+				if runner, _ := a.mbRunner(); runner != nil && runner.MarkRolledBack(ended.Plan, ended.New.ID, ended.New.Name, ended.New.Host, ended.Message, ended.State != rbStateDone, time.Now()) {
+					log("The migration plan " + ended.Plan + " shows " + ended.Name + " as rolled back; Migrate again on its row syncs it again.")
+				}
+			}
 			outcome := vmActionFailed
 			if ended.State == rbStateDone {
 				outcome = vmActionDone

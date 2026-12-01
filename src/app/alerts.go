@@ -49,6 +49,7 @@ const (
 	alVerifyFailed  = "verifyfailed"
 	alAgentOffline  = "agentoffline"
 	alCleared       = "cleared"
+	alRolledBack    = "rolledback"
 	alTestSend      = "test"
 )
 
@@ -107,6 +108,7 @@ var alEventCatalog = []alEventInfo{
 	{alRPO, "Copy older than its RPO", "The newest whole copy is older than the job's RPO, or a plan VM's last sync is older than twice its interval.", "warning"},
 	{alCutoverDone, "Cutover done", "A server or VM was cut over.", "success"},
 	{alCutoverFailed, "Cutover failed", "A cutover stopped with an error. The old server is started again where the method does that.", "error"},
+	{alRolledBack, "Rolled back", "A cutover was rolled back: the old server or VM runs again and the new one is off.", "warning"},
 	{alTestReady, "Test ready", "A test VM or test failover is running and can be checked.", "info"},
 	{alVerifyFailed, "Verification failed", "The checks that keep running after a Hyper-V build found a new failure.", "error"},
 	{alAgentOffline, "Agent offline", "A replication agent has not answered for the set number of minutes.", "error"},
@@ -685,7 +687,7 @@ func alDetect(prev map[string]alSeen, rows []asRow, now time.Time, offline time.
 			events = append(events, alEventFromRow(kind, row, now))
 			if kind == alCleared {
 				s.Problem = ""
-			} else if kind != alCutoverDone && kind != alTestReady {
+			} else if kind != alCutoverDone && kind != alTestReady && kind != alRolledBack {
 				s.Problem = kind
 			}
 		}
@@ -706,6 +708,8 @@ func alDetect(prev map[string]alSeen, rows []asRow, now time.Time, offline time.
 				}
 			case !known:
 				// A new row is only reported when it fails.
+			case row.State == asRolledBack && prevState != asRolledBack:
+				emit(alRolledBack)
 			case row.State == asCutOver && prevState != asCutOver:
 				emit(alCutoverDone)
 			case row.State == asTesting && prevState != asTesting:

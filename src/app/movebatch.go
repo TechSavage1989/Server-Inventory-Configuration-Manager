@@ -201,6 +201,9 @@ type mbVM struct {
 	// HA is the new VM's failover cluster role, for a highly available
 	// plan (movebatch_ha.go): checked and added after every cutover.
 	HA *mbHA `json:"ha,omitempty"`
+	// RolledBack is set when the cutover was rolled back
+	// (movebatch_rollback.go).
+	RolledBack *mbRollback `json:"rolledBack,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying
@@ -794,6 +797,9 @@ type mbRunner struct {
 	// hooks run the plan's cutover actions that come before the cutover
 	// (the operator's script); nil runs none.
 	hooks mbHooks
+	// onAgain, when set, is told that a rolled-back VM migrates again (its
+	// old fix-up result no longer applies). It must not lock the runner.
+	onAgain func(vm string)
 }
 
 // mbHooks run a plan's cutover actions around one VM's cutover.
@@ -846,6 +852,7 @@ func (r *mbRunner) Load() error {
 			}
 		}
 	}
+	mbRollbackInterrupted(plans)
 	r.plans = plans
 	return nil
 }
@@ -1164,6 +1171,8 @@ func (r *mbRunner) SyncRequest(id string, ids []string) (mbSyncAnswer, error) {
 // mbCanCutOver says why a VM cannot be scheduled for cutover, or "".
 func mbCanCutOver(vm *mbVM) string {
 	switch {
+	case mbRolledBackHeld(vm):
+		return vm.Name + " was rolled back; use Migrate again first"
 	case vm.State == mbDone:
 		return vm.Name + " is already cut over"
 	case vm.State == mbTesting:
