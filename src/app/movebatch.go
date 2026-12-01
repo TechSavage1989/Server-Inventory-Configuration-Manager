@@ -93,6 +93,10 @@ type mbSettings struct {
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
 	FixUp bool `json:"fixUp"`
+	// FixUpOffline fixes a new VM up from the Hyper-V host when no guest
+	// account is held (guest_offline.go): the VM is shut down through
+	// Windows once and a one-time startup fix-up is written onto its disk.
+	FixUpOffline bool `json:"fixUpOffline,omitempty"`
 	// EjectMedia sets CD/DVD and floppy drives that name an image file to
 	// a client device before a copy round (vmware_media.go).
 	EjectMedia bool `json:"ejectMedia"`
@@ -198,6 +202,12 @@ type mbVM struct {
 	// OldVM is the last reading of the old VM after the cutover
 	// (movebatch_oldvm.go); it replaces the cutover's notes about it.
 	OldVM *mbOldVM `json:"oldVM,omitempty"`
+	// HA is the new VM's failover cluster role, for a highly available
+	// plan (movebatch_ha.go): checked and added after every cutover.
+	HA *mbHA `json:"ha,omitempty"`
+	// RolledBack is set when the cutover was rolled back
+	// (movebatch_rollback.go).
+	RolledBack *mbRollback `json:"rolledBack,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying
@@ -829,6 +839,9 @@ type mbRunner struct {
 	// hooks run the plan's cutover actions that come before the cutover
 	// (the operator's script); nil runs none.
 	hooks mbHooks
+	// onAgain, when set, is told that a rolled-back VM migrates again (its
+	// old fix-up result no longer applies). It must not lock the runner.
+	onAgain func(vm string)
 }
 
 // mbHooks run a plan's cutover actions around one VM's cutover.
@@ -881,6 +894,7 @@ func (r *mbRunner) Load() error {
 			}
 		}
 	}
+	mbRollbackInterrupted(plans)
 	r.plans = plans
 	return nil
 }
@@ -1199,6 +1213,8 @@ func (r *mbRunner) SyncRequest(id string, ids []string) (mbSyncAnswer, error) {
 // mbCanCutOver says why a VM cannot be scheduled for cutover, or "".
 func mbCanCutOver(vm *mbVM) string {
 	switch {
+	case mbRolledBackHeld(vm):
+		return vm.Name + " was rolled back; use Migrate again first"
 	case vm.State == mbDone:
 		return vm.Name + " is already cut over"
 	case vm.State == mbTesting:
@@ -1786,8 +1802,18 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.LastSync = finished.UTC()
-		vm.Notes = append(vm.Notes, notes...)
+		for _, note := range notes {
+			if mbHANote(note) {
+				r.logFor(vm.Name, mbHACreationText(note))
+				continue
+			}
+			vm.Notes = append(vm.Notes, note)
+		}
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if _, ok := r.target.(mbHATarget); ok && mbHAWanted(plan, vm) {
+			// Make it highly available now, whatever the fix-up does.
+			r.beginHALocked(plan, vm, true)
+		}
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
 		}

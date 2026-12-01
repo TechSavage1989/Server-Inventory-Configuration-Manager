@@ -256,8 +256,13 @@ try {
 }
 catch {
     $text = $_.Exception.Message
+    $windowsSaid = $text
     if ($text -match 'TrustedHosts|Kerberos|WinRM cannot process the request|cannot find the computer|WinRM client cannot') { $text += ' PowerShell remoting needs WinRM on the computer (on by default on Windows Server; run Enable-PSRemoting on Windows 10 and 11), and by IP address or outside the domain the computer in this computer''s WinRM TrustedHosts list. Or use its DNS name in the domain.' }
-    if ($text -match 'credential is invalid|user name or password|logon failure') { $text = 'The VM refused the account: check the user name (for example .\Administrator or DOMAIN\admin) and password.' }
+    if ($text -match 'credential is invalid|user name or password|logon failure') {
+        $who = ''
+        try { if ($guestCredential) { $who = ' ' + [string]$guestCredential.UserName } } catch { }
+        $text = 'The VM refused the account' + $who + '. Windows inside the VM checks it itself, so it must be an administrator account of that VM: a local one written as .\name (the built-in Administrator is turned off by default on Windows 10 and 11), or a domain account that has signed in to that VM before, because the new VM cannot reach a domain controller until its network settings are put back. Windows said: ' + $windowsSaid
+    }
     Write-Line ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' [ERROR] ' + $text)
     try { Write-Failure $text } catch { }
     exit 1

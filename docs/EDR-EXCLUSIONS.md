@@ -160,6 +160,25 @@ deliberately not used, because endpoint protection flags programs started
 by `vmtoolsd.exe`. The accounts reach PowerShell only as one JSON line on
 standard input and stay in memory until **Forget the account** or exit.
 
+### Fix up without an account (optional)
+
+When nobody has an administrator account of Windows in a new VM, the fix-up
+runs from the Hyper-V host instead of over PowerShell Direct. It is started
+with **Fix up without an account…**, or by a migration plan whose **If no
+guest administrator account is held** option is ticked.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `Stop-VM` (no `-TurnOff`), then `Start-VM` | Hyper-V host | Windows in the new VM shuts down through its shutdown integration service and starts again once |
+| `Mount-VHD`, `Add-PartitionAccessPath` to a temporary folder, then `Dismount-VHD` | Hyper-V host | Writes the guest engine, the fix-up plan and the recorded settings into `%ProgramData%\Server Inventory and Migration Manager\Guest-Migration\Offline` on the VM's own disk. A disk whose signature clashes with the host's, or a volume locked by BitLocker, is refused |
+| One `[Startup]` line in `Windows\System32\GroupPolicy\Machine\Scripts\scripts.ini` and the scripts extension in `gpt.ini` (originals kept first) | The new VM's local Group Policy, written offline | Runs `powershell.exe -ExecutionPolicy RemoteSigned -File Run-OfflineFixup.ps1` once as SYSTEM at the next start, before anyone signs in |
+| `HKLM\SOFTWARE\Microsoft\Virtual Machine\Auto\SIMM-OfflineFixup` | Inside the new VM | The result, read by the host through Hyper-V data exchange (`Msvm_KvpExchangeComponent`, read only) |
+
+The startup script puts the local Group Policy files back as they were and
+removes the engine and itself. No account or password is read, created or
+changed, no hive is loaded, and no service, scheduled task or program is
+installed.
+
 ### Prepare and fix up a Linux machine, over SSH
 
 Linux VMs are fixed up through SSH from the computer running the

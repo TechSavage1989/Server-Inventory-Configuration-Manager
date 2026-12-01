@@ -159,6 +159,12 @@ func vmPlanActionName(action, at string) string {
 		return "Disconnect and rename the old VM"
 	case "startTestVM":
 		return "Start the test VM"
+	case "deleteNewVM":
+		return "Delete the new VM"
+	case "migrateAgain":
+		return "Migrate again"
+	case "ha":
+		return "Make highly available"
 	case "remove":
 		return "Take out of the plan"
 	}
