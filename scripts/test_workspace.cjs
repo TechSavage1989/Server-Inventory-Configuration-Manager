@@ -589,7 +589,8 @@ function apartControls(page){return page.evaluate(()=>{
  // between them (an input joined to its Browse button is one control).
  const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0';};
  const ctl='button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,label.cfm-tick,label.vm-check,label.vm-field';
- const items=[...root.querySelectorAll(ctl)].filter(e=>vis(e)&&!e.closest('.toggle,.path-pick,.path-row,.tool-nav,.wz-stepper,[role=tablist],.vm-inv-views,.seg,.btn-group,.mp-summary,.nw-tiles,.vm-tiles,.status-track,.gd-choices,.nw-choices')&&!(e.matches('label.vm-field')&&e.querySelector(ctl))&&!e.matches('[data-tsort-button]')).filter(e=>!(e.matches('input,select,textarea')&&e.closest('label.vm-field,label.vm-check,label.cfm-tick')));
+ const docked=e=>{const r=e.getBoundingClientRect();return [...root.querySelectorAll('.dock-top,.dock-bar')].some(d=>{if(d.contains(e)||!d.getClientRects().length){return false;}const q=d.getBoundingClientRect();return r.bottom>q.top+1&&r.top<q.bottom-1&&r.right>q.left&&r.left<q.right;});};
+ const items=[...root.querySelectorAll(ctl)].filter(e=>vis(e)&&!docked(e)&&!e.closest('.toggle,.path-pick,.path-row,.tool-nav,.wz-stepper,[role=tablist],.vm-inv-views,.seg,.btn-group,.mp-summary,.nw-tiles,.vm-tiles,.status-track,.gd-choices,.nw-choices')&&!(e.matches('label.vm-field')&&e.querySelector(ctl))&&!e.matches('[data-tsort-button]')).filter(e=>!(e.matches('input,select,textarea')&&e.closest('label.vm-field,label.vm-check,label.cfm-tick')));
  const shown=e=>{let r=e.getBoundingClientRect(),L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T};};
  const boxes=items.map(e=>({e,r:shown(e)})).filter(b=>b.r.width>4&&b.r.height>4);
  for(let a=0;a<boxes.length;a++){for(let b=0;b<boxes.length;b++){if(a===b){continue;}const A=boxes[a].r,B=boxes[b].r;
@@ -646,10 +647,12 @@ function crampedControls(page){return page.evaluate(()=>{
  const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}for(let p=e;p&&p!==root;p=p.parentElement){const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.opacity==='0'){return false;}}return true;};
  const clip=e=>{const r=e.getBoundingClientRect();let L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T,full:r};};
  const skip='.toggle,.path-pick,.path-row,.tool-nav,.wz-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
+ // A control scrolled under a pinned list dock (rule 135) is hidden by it, not beside it.
+ const docked=e=>{const r=e.getBoundingClientRect();return [...root.querySelectorAll('.dock-top,.dock-bar')].some(d=>{if(d.contains(e)||!d.getClientRects().length){return false;}const q=d.getBoundingClientRect();return r.bottom>q.top+1&&r.top<q.bottom-1&&r.right>q.left&&r.left<q.right;});};
  const ctl='button,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])';
  const option=e=>e.matches('label')&&!!e.querySelector('input[type=checkbox],input[type=radio]');
  // A control, or the label of a tick box or radio (the whole label is the control).
- const items=[...root.querySelectorAll(ctl+',label')].filter(e=>(e.matches(ctl)?!e.closest('label')||!option(e.closest('label')):option(e)&&!e.querySelector(ctl))&&vis(e)&&!e.closest(skip)&&!e.matches('[data-tsort-button],.link-button')).map(e=>({e,r:clip(e)})).filter(b=>b.r.width>4&&b.r.height>4);
+ const items=[...root.querySelectorAll(ctl+',label')].filter(e=>(e.matches(ctl)?!e.closest('label')||!option(e.closest('label')):option(e)&&!e.querySelector(ctl))&&vis(e)&&!docked(e)&&!e.closest(skip)&&!e.matches('[data-tsort-button],.link-button')).map(e=>({e,r:clip(e)})).filter(b=>b.r.width>4&&b.r.height>4);
  // 1. Stacked with less than 6 px between them (a list of tick boxes or radios may sit closer).
  for(const a of items){for(const b of items){if(a===b||a.e.contains(b.e)||b.e.contains(a.e)){continue;}
   const ox=Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left);if(ox<4){continue;}
@@ -1779,11 +1782,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('.app-tabs').firstElementChild.id==='tabButtonMigration');
   await f.page.keyboard.press('Alt+5');await f.page.waitForFunction(()=>document.querySelector('#tabButtonMigration').getAttribute('aria-selected')==='true');
   await f.page.keyboard.press('Alt+1');await f.page.waitForFunction(()=>document.querySelector('#tabButtonDiscovery').getAttribute('aria-selected')==='true');
-  // Plans move the same way; New plan stays last.
+  // Plans move the same way; New plan sits outside the strip.
   f.plans.plans=['Wave 1','Wave 2'].map((name,i)=>({id:'p'+(i+1),name,server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:0,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},vms:[]}));
   await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpPlanList [data-mp-plan]').length===2);
   await f.page.locator('#mpPlanList [data-mp-plan="p2"]').focus();await f.page.keyboard.press('Control+Shift+ArrowLeft');
-  assert.deepEqual(await f.page.locator('#mpPlanList > button').evaluateAll(l=>l.map(b=>b.getAttribute('data-mp-plan')||b.id)),['p2','p1','mpNewButton']);
+  assert.deepEqual(await f.page.locator('#mpPlanList > button').evaluateAll(l=>l.map(b=>b.getAttribute('data-mp-plan')||b.id)),['p2','p1']);
   await f.page.waitForTimeout(1600);
   const saved=f.uiPlace.saved.order;
   assert.deepEqual(saved['conn:vsphere'],['esx02.example.com','esx03.example.com','vc01.example.com'],'the order saved is the last one moved; a tab opened later goes last');
@@ -1800,6 +1803,42 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await order(),['vc01.example.com','esx02.example.com','esx03.example.com','esx04.example.com','add']);
   await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
   assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
+ }finally{await f.close();}});
+ await check('List pages pin their summary and bulk actions while the list scrolls, and New plan never moves',async()=>{const f=await fixture(browser);try{
+  const vms=n=>Array.from({length:n},(_,i)=>({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1+(i%3),state:'ready',seeded:true,failures:0}));
+  const plan=(id,name,n)=>({id,name,server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:n,waiting:0,copying:0,ready:n,testing:0,scheduled:0,done:0,failed:0},vms:vms(n)});
+  f.plans.plans=[plan('p1','Customer A wave one with a long name',40),plan('p2','Wave 2',3),plan('p3','Wave 3',1)];
+  await f.page.setViewportSize({width:1008,height:690});
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length>=40);
+  const box=async s=>f.page.locator(s).boundingBox();
+  const at=await box('#mpNewButton');
+  assert(await f.page.locator('#mpPlanList [data-mp-plan] .mp-plan-badge').first().isVisible(),'each plan shows its progress badge');
+  const pinned=async(scroller,top,bar)=>f.page.evaluate(([sc,t,b])=>{const s=document.querySelector(sc),r=s.getBoundingClientRect(),T=document.querySelector(t).getBoundingClientRect(),B=document.querySelector(b).getBoundingClientRect();return {top:Math.abs(T.top-r.top),bottom:Math.abs(r.bottom-B.bottom),inside:B.bottom<=innerHeight+1&&B.top>=0};},[scroller,top,bar]);
+  for(const pos of [0.5,1]){await f.page.evaluate(p=>{const s=document.querySelector('#tabPlans .mp-body');s.scrollTop=(s.scrollHeight-s.clientHeight)*p;},pos);await f.page.waitForTimeout(80);
+   const p=await pinned('#tabPlans .mp-body','#mpDock','#mpBar');assert(p.top<=2&&p.bottom<=2&&p.inside,'Migration plans keeps its summary and actions pinned at '+pos+': '+JSON.stringify(p));}
+  await f.page.locator('#mpRows [data-mp-row]').nth(2).check();
+  assert.match(await f.page.locator('#mpSelCount').textContent(),/1/,'the pinned bar counts the selection');
+  for(const id of ['p2','p3','p1']){await f.page.locator('#mpPlanList [data-mp-plan="'+id+'"]').click();const now=await box('#mpNewButton');assert(Math.abs(now.x-at.x)<1&&Math.abs(now.y-at.y)<1,'New plan stays put when '+id+' is chosen');}
+  f.plans.plans=f.plans.plans.concat([4,5,6,7,8,9,10,11].map(i=>plan('p'+i,'Wave '+i+' for a customer',2)));
+  await f.page.waitForFunction(()=>document.querySelectorAll('#mpPlanList [data-mp-plan]').length===11,null,{timeout:15000});
+  const later=await box('#mpNewButton');assert(Math.abs(later.x-at.x)<1&&Math.abs(later.y-at.y)<1,'New plan stays put with eleven plans');
+  const strip=await box('#mpPlanList');assert(strip.height<50,'the plans sit in one line: '+strip.height);
+  await f.page.locator('#mpPlanList [data-mp-plan="p2"]').click();await f.page.waitForTimeout(1600);
+  assert.equal(f.uiPlace.saved.pick.plan,'p2','the chosen plan is remembered');
+  await f.page.reload();await goTool(f,'plans');
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPlanList [aria-pressed="true"]');return b&&b.getAttribute('data-mp-plan')==='p2';},null,{timeout:15000});
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:0,actions:['sync','pause','wave'],detail:'',reason:'',kind:'plan',method:'Migration plan',plan:'p1',state:'insync',stateText:'In sync'},o);
+  f.servers.rows=Array.from({length:40},(_,i)=>row({key:'plan:p1|vm-'+i,name:'SRV'+i,vm:'vm-'+i}));
+  f.servers.summary={total:40,states:{insync:40},scheduled:0,methods:{}};
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length>=40,null,{timeout:15000});
+  for(const pos of [0.5,1]){await f.page.evaluate(p=>{const s=document.querySelector('#tabServers .as-body');s.scrollTop=(s.scrollHeight-s.clientHeight)*p;},pos);await f.page.waitForTimeout(80);
+   const p=await pinned('#tabServers .as-body','#asDock','#asBar');assert(p.top<=2&&p.bottom<=2&&p.inside,'All jobs and servers keeps its filters and actions pinned at '+pos+': '+JSON.stringify(p));}
+  // Every list with a select-all box uses the shared pinned layout.
+  for(const id of ['plans','servers']){await goTool(f,id);await f.page.waitForTimeout(150);
+   const loose=await f.page.evaluate(()=>[...document.querySelectorAll('table')].filter(t=>t.offsetParent&&t.querySelector('thead input[type=checkbox]')).filter(t=>{const d=t.closest('.dock-list');return !d||!d.querySelector('.dock-bar');}).map(t=>t.id||t.className));
+   assert.deepEqual(loose,[],id+': a list with a select-all box keeps its actions in the pinned bar');}
+  if(process.env.SIMM_SWEEP){await goTool(f,'plans');await f.page.setViewportSize({width:1350,height:690});await f.page.waitForTimeout(200);await f.page.screenshot({path:process.env.SIMM_SWEEP+'/dock-plans.png'});await goTool(f,'servers');await f.page.waitForTimeout(200);await f.page.screenshot({path:process.env.SIMM_SWEEP+'/dock-servers.png'});}
  }finally{await f.close();}});
  await check('Every table sorts by its columns in natural order, keeps the layout still and remembers the sort after a restart',async()=>{const f=await fixture(browser);try{
   f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));

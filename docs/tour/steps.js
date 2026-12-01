@@ -1168,9 +1168,9 @@ window.TOUR_STEPS = [
       "Open local agent setup and pairing, create jobs, sync, pause, resume, test failover, set wave, cut over, cancel a scheduled cutover. Each runs through that method's own rules."
      ],
      [
-      "#asRows *@@Seeded and kept in sync",
+      "#asRows *@@One step needs you",
       "Plain state and next step",
-      "\"Seeded and kept in sync. Test it, then cut over\", with the status track and how the last copy was read."
+      "\"Moved to Hyper-V. One step needs you.\", with the status track, one line per step and how the last copy was read."
      ],
      [
       ".as-table [data-tsort-button]@@State",
