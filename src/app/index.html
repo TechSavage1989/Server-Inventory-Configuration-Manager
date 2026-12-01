@@ -9230,7 +9230,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     strip.addEventListener('drop',function(e){if(!tmDrag||tmDrag.strip!==strip){return;}e.preventDefault();var o2=strip.tmOpts,n=item(e),d=tmDrag.node;tmClearMarks(strip);tmDrag=null;
       if(!n||n===d){return;}var list=tmItems(strip,o2),to=list.indexOf(n),from=list.indexOf(d);if(after(e,n)){to++;}if(from<to){to--;}tmMoveTo(strip,o2,d,to);});
     strip.addEventListener('dragend',function(){tmClearMarks(strip);tmDrag=null;});
-    strip.addEventListener('contextmenu',function(e){var n=item(e);if(!n){return;}e.preventDefault();e.stopPropagation();tmMenu(strip,strip.tmOpts,n,e.clientX,e.clientY);});
+    strip.addEventListener('contextmenu',function(e){var n=item(e);if(!n){return;}e.preventDefault();tmMenu(strip,strip.tmOpts,n,e.clientX,e.clientY);});
     strip.addEventListener('keydown',function(e){var n=item(e);if(!n){return;}var o2=strip.tmOpts;
       if((e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')&&!e.ctrlKey&&!e.altKey){e.preventDefault();e.stopPropagation();var r=n.getBoundingClientRect();tmMenu(strip,o2,n,r.left,r.bottom+2);return;}
       if(e.ctrlKey&&e.shiftKey&&!e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();e.stopPropagation();var list=tmItems(strip,o2);tmMoveTo(strip,o2,n,list.indexOf(n)+(e.key==='ArrowLeft'?-1:1));var f=tmFocusOf(n,o2);if(f){f.focus();}}
