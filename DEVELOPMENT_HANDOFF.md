@@ -1,3 +1,11 @@
+## Release preparation for 3.4.17
+
+3.4.17 release preparation (2026-12-01). Roll back, Recorded hosts, Replicate servers and Alerts show one line per item with a details pane, list columns can be resized and are remembered, percentages are never cut off and rows carry only a short hint (#488, rule 137); Backups and identity and Move SQL databases use the same one-line rows and details pane (#493). Wave checks, cutover actions, agent setup and alert settings sit in pinned panels out of the lists (#492). The published upgrade starts from the signed v3.4.16 executable, SHA-256 79e2c50ed5dc87889e3482854359358c647be3d7b85fcfdfc1240758620bbead. The new layouts on a real high-DPI screen still need field validation.
+
+## Published 3.4.16
+
+v3.4.16 was published 2026-12-01 13:31 UTC (8:31 AM Eastern) from main 4f9efda3e6b43492097b3e0a75fe1100f5f5c13c (fixes #484, #485, #486 and #487, preparation #489, batch #490 merge commit 7a6803c, publication #491). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46655317644 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.15. The executable's SHA-256 is 79e2c50ed5dc87889e3482854359358c647be3d7b85fcfdfc1240758620bbead (35815216 bytes), the baseline for the next published-upgrade check. The README, tour and demo were refreshed in #489. Reading the Shielded VM certificate store on real cluster nodes still needs field validation.
+
 ## Release preparation for 3.4.16
 
 3.4.16 release preparation (2026-12-01). Tool headers and banners take one line, with About for the rest (#487); Migration plans keeps the action bar and details pane at the bottom of the window when the pane is resized or hidden (#484, rule 137); a VM with a virtual TPM starts only on a node whose Shielded VM local certificates every other node holds (#486, rule 140); Check the old VM shows its reading and a cluster role read as Offline is read again (#485). The published upgrade starts from the signed v3.4.15 executable, SHA-256 56cbb06a0c4f9dcab264c73f3fbb9a6196bd6ac4071bd60260bf63fdc6495304. Reading the Shielded VM certificate store on real cluster nodes still needs field validation.

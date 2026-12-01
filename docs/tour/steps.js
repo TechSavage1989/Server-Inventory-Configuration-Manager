@@ -642,17 +642,12 @@ window.TOUR_STEPS = [
      [
       "#mpGoTitle",
       "Ready to cut over?",
-      "Every wave still to cut over is checked: whole copies, recent syncs, failures, tests and the optional SQL Server and domain controller checks."
+      "Each wave still to cut over shows Go, Check first or Not yet. Click to see its checks (whole copies, recent syncs, failures, tests, SQL Server and domain controller checks), mark a test done another way, and cut that wave over."
      ],
      [
-      "#mpGoRows *@@I tested these",
-      "Not tested yet",
-      "A test starts NAME-TEST on an isolated copy. I tested these records a test done another way."
-     ],
-     [
-      "#mpGoRows button",
-      "Cut over wave",
-      "Selects that wave's VMs for the cutover below; it is the same cutover, not a second path."
+      "#mpGoPills [data-mp-gopill]",
+      "A wave",
+      "Cut over wave in its checks selects that wave's VMs for the cutover below; it is the same cutover, not a second path."
      ],
      [
       "#mpCutAt",
@@ -875,9 +870,9 @@ window.TOUR_STEPS = [
       "Servers, not answering, jobs, up to date, behind, failing, paused, cut over and alerts."
      ],
      [
-      "#rpSetup",
-      "Local agent setup",
-      "Open the Windows or Linux instructions and run setup on the source server. Add the existing agent here with its key and certificate thumbprint. Remote installation is disabled."
+      "#rpSetupFold",
+      "Add a server",
+      "Folds away once agents are paired. Open the Windows or Linux instructions and run setup on the source server. Add the existing agent here with its key and certificate thumbprint. Remote installation is disabled."
      ],
      [
       "#rpReceiverLink",
@@ -885,9 +880,9 @@ window.TOUR_STEPS = [
       "The new machine runs a receiver instead: on a Hyper-V host, or receiver media on HyperCore, Nutanix, Proxmox or a physical server."
      ],
      [
-      "#rpAlertsTitle",
+      "#rpSummary [data-rp-filter=\"alerts\"]",
       "Alerts",
-      "A recovery point older than its limit, three failed rounds in a row or a rolled-back cutover. Agents also write them to the Application event log."
+      "Open alerts show above the list: a recovery point older than its limit, three failed rounds in a row or a rolled-back cutover. Agents also write them to the Application event log."
      ],
      [
       "#rpRunbook",
@@ -895,9 +890,9 @@ window.TOUR_STEPS = [
       "Every job with its steps (test failover, cutover, verify, fail back) in HTML and Word."
      ],
      [
-      "#rpAgents *@@Initial copy complete",
+      "#rpAgents .rp-progress-text@@Ready to cut over",
       "A job",
-      "SQL01 to HV01: last round sent 717 MB of changes in 48 seconds, recovery point 4 minutes old, initial copy complete and ready to cut over."
+      "One line per job: SQL01 to HV01 has its initial copy and is ready to cut over, with Test failover and Cut over beside it. Open, or a click on the row, shows the full progress, recovery point and what to do next."
      ]
     ]
    }
