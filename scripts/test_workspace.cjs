@@ -4980,6 +4980,19 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-lo-check]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkLeftover');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkLeftover'),'Check again reads the host again');
  }finally{await f.close();}});
+ await check('Migration plans: a VM the cutover made but could not start says why and is used with one confirmation once it runs',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[
+   {id:'vm-a',name:'DESK01',wave:1,state:'failed',seeded:true,failures:1,error:'the disks are copied and the source VM is shut down, but the new VM was not created: Not enough memory in the system to start the virtual machine DESK01.',leftover:{found:new Date().toISOString(),id:'aaaaaaaa-1111-2222-3333-444444444444',name:'DESK01',host:'HV01',state:'Off',ours:true,canClean:true,fromCutover:true,adoptable:true,createError:"Hyper-V\\Start-VM : 'DESK01' failed to start. Not enough memory in the system to start the virtual machine DESK01 with ram size 16384 megabytes.",why:'The cutover made the new VM DESK01 on HV01, but HV01 did not have enough free memory to start it.',detail:'Everything else is done.'}}]}];
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('did not have enough free memory'),null,{timeout:15000});
+  const text=await f.page.locator('#mpPane .mp-lo').innerText();
+  assert(text.includes('The new VM was made but not finished')&&!text.includes('earlier cutover'),text);
+  assert.equal(await f.page.locator('#mpPane .mp-err').count(),1,'the creation error shows once, not again under the row');
+  assert.equal(await f.page.locator('#mpPane [data-lo-adopt]').getAttribute('class'),'primary-button','Use this VM is the main action');
+  await f.page.locator('#mpPane [data-lo-adopt]').click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#migrateConfirmInput').fill('DESK01');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='adoptLeftover');i++){await f.page.waitForTimeout(100);}
+  const call=f.planCalls.find(c=>c.body.action==='adoptLeftover');assert(call&&call.body.vmIds[0]==='vm-a'&&call.body.confirm==='DESK01',JSON.stringify(call&&call.body));
+ }finally{await f.close();}});
  await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
   const due=new Date(Date.now()-3600000).toISOString();
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
