@@ -739,8 +739,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 @media (max-width:900px){.mp-checks,.mp-three{grid-template-columns:minmax(0,1fr)}}
 .vm-flow-arrow{color:#52647c;white-space:nowrap}
 .vm-guest-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-.vm-guest-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(6*var(--sp));margin:calc(6*var(--sp)) 0}.vm-guest-mode{display:flex;gap:calc(8*var(--sp));align-items:flex-start;border:1px solid var(--border);border-radius:8px;padding:calc(8*var(--sp));cursor:pointer}.vm-guest-mode small{display:block;font-size:max(10.5px,calc(11*var(--fz)));color:var(--muted)}.vm-guest-mode input{margin-top:calc(3*var(--sp))}.vm-guest-mode:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}.vm-guest-vcenter summary{cursor:pointer;font-weight:600;margin-top:calc(6*var(--sp))}
-@media(max-width:900px){.vm-guest-modes{grid-template-columns:1fr}}
+.vm-guest-vcenter summary{cursor:pointer;font-weight:600;margin-top:calc(6*var(--sp))}
 .vm-reason-list{margin:0;padding-left:calc(16*var(--sp))}.vm-reason-list li+li{margin-top:2px}
 .vm-ways{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));margin-top:calc(6*var(--sp))}
 .vm-pick{display:block;margin-top:calc(8*var(--sp));padding-top:calc(8*var(--sp));border-top:1px solid #edf1f6}.vm-pick:first-child{border-top:0;padding-top:0}
@@ -926,6 +925,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .wz-nav{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp)) calc(12*var(--sp));border-top:1px solid #eef2f7;padding-top:calc(10*var(--sp));flex:0 0 auto;background:#fff}
 .wz-why{flex:1;min-width:180px;font-size:max(10.5px,calc(12.5*var(--fz)));color:#596b80}.wz-why.error{color:#a33b3b;font-weight:600}
 .wz-nav .primary-button{margin-left:auto}
+/* Prepare and fix up lives in the VMware pane: its step scrolls inside a height that keeps the footer in view. */
+#vmViewGuest .wz-body{overflow:visible}#vmViewGuest .wz-step{max-height:max(220px,calc(100vh - 300px))}
 .nw-running{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:9px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}
 .nw-signin{display:flex;flex-direction:column;gap:calc(6*var(--sp));padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px dashed #9db8e6;border-radius:9px;background:#fbfcfe}.nw-signin .migrate-help{margin:0}
 .nw-signin .migrate-row input:not([type=checkbox]):not([type=radio]){min-width:160px;flex:1}
@@ -1519,16 +1520,23 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
               <div class="migrate-inline-status" id="vmPlanStatus" role="status" aria-live="polite"></div>
             </div>
           </div>
-          <div class="hidden" id="vmViewGuest">
-            <div class="vm-runs-on"><span class="vm-lead">Nothing has to be installed in the machine being moved.</span> Run these checks from here: from vCenter with no sign-in, from the Hyper-V host through PowerShell Direct (no network needed after the cutover), or over the network with PowerShell remoting. Running this application inside the machine still works as a fallback. <span id="vmGuestHere"></span></div>
-            <section class="migrate-section" aria-labelledby="vmGuestWhereTitle" id="vmGuestWhere">
-              <h3 class="migrate-section-title" id="vmGuestWhereTitle">Which machine?</h3>
-              <div class="vm-guest-modes" role="radiogroup" aria-label="Where the checks run" id="vmGuestModes">
-                <label class="vm-guest-mode"><input type="radio" name="vmGuestMode" value="direct"><span><strong>A VM on this Hyper-V host</strong><small>Pick this after the cutover on the Hyper-V host: PowerShell Direct reaches the new VM with no network. Windows 10 or Server 2016 and later.</small></span></label>
-                <label class="vm-guest-mode"><input type="radio" name="vmGuestMode" value="hostdirect"><span><strong>A VM on the connected Hyper-V host or cluster</strong><small>Pick this after the cutover when Move VMs runs from an admin computer: the host you connected to uses PowerShell Direct.</small></span></label>
-                <label class="vm-guest-mode"><input type="radio" name="vmGuestMode" value="winrm"><span><strong>A computer over the network</strong><small>Pick this before the cutover, while the VM still runs on VMware: PowerShell remoting (WinRM, on by default on Windows Server). Needed for BitLocker keys.</small></span></label>
-                <label class="vm-guest-mode"><input type="radio" name="vmGuestMode" value="local"><span><strong>This computer</strong><small>Fallback: copy this application into the machine and run it there as administrator.</small></span></label>
+          <div class="hidden pf-wz" id="vmViewGuest">
+            <div class="vm-runs-on"><span class="vm-lead">Nothing has to be installed in the machine being moved.</span> <span id="vmGuestHere"></span></div>
+            <div class="wz-body">
+            <ol class="wz-stepper" id="pfStepper" aria-label="Steps"></ol>
+            <div class="wz-step" id="pfStep">
+            <div data-pf-step="0" id="vmGuestWhere">
+              <h3 class="nw-heading">Which machine?</h3>
+              <div class="gd-choices" id="pfMachines" role="group" aria-label="Which machine"></div>
+              <div class="hidden" role="radiogroup" aria-label="Where the checks run" id="vmGuestModes">
+                <input type="radio" name="vmGuestMode" value="direct" aria-label="A VM on this Hyper-V host"><input type="radio" name="vmGuestMode" value="hostdirect" aria-label="A VM on the connected Hyper-V host or cluster"><input type="radio" name="vmGuestMode" value="winrm" aria-label="A computer over the network"><input type="radio" name="vmGuestMode" value="local" aria-label="This computer">
               </div>
+              <h3 class="nw-heading">What does it run?</h3>
+              <div class="gd-choices" id="pfOs" role="group" aria-label="Operating system"></div>
+            </div>
+            <div data-pf-step="1" class="hidden">
+              <div data-pf-os="windows">
+                <h3 class="nw-heading" id="pfSignTitle">Sign in to the machine</h3>
               <div class="vm-two" id="vmGuestFields">
                 <label class="vm-field hidden" data-guest-field="vm">Hyper-V VM<select id="vmGuestVmPick"><option value="">Looking for VMs&hellip;</option></select><span class="migrate-help selectable" id="vmGuestVmPickNote"></span></label>
                 <label class="vm-field hidden" data-guest-field="vm">Hyper-V VM name (pick above, or type it)<input id="vmGuestVmName" type="text" spellcheck="false" autocomplete="off" maxlength="80"></label>
@@ -1538,51 +1546,57 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <label class="vm-field hidden" data-guest-field="password">Password (kept in memory only)<input id="vmGuestPassword" type="password" autocomplete="off" maxlength="1024"></label>
               </div>
               <div id="vmGuestSignIn" class="hidden"></div>
-              <div class="migrate-row"><button class="primary-button" id="vmGuestUse" type="button">Use this machine</button><button class="secondary-button hidden" id="vmGuestForget" type="button">Forget the account</button><span class="vm-note" id="vmGuestTargetNote"></span></div>
+              <div class="migrate-row"><button class="secondary-button hidden" id="vmGuestForget" type="button">Forget the account</button><span class="vm-note" id="vmGuestTargetNote"></span></div>
               <div class="restore-alert danger hidden" id="vmGuestAdmin"><strong>Run the application as administrator</strong> to check this computer or a VM on this Hyper-V host.</div>
-              <details class="vm-guest-vcenter" id="vmGuestVcenterBox">
-                <summary>Record a VMware VM's IP settings from vCenter (no sign-in to the VM)</summary>
-                <p class="migrate-help">VMware Tools reports each adapter's addresses, gateway and DNS servers to vCenter. Move VMs records them by itself before every copy; this records them now. Nothing runs inside the VM. Services, disks, BitLocker and activation are read on the new VM instead.</p>
-                <div class="migrate-row"><label class="vm-field">VMware VM<select id="vmGuestVcVm"></select></label><button class="secondary-button" id="vmGuestVcenter" type="button">Record from vCenter</button></div>
-              </details>
               <details class="vm-guest-vcenter" id="vmGuestIdentityBox">
                 <summary>Give a moved VM the old VMware VM's hardware identity (RMM and remote access agents)</summary>
                 <p class="migrate-help">RMM, monitoring and remote access agents such as ScreenConnect usually know a machine by its BIOS UUID, serial number and MAC addresses. A new Hyper-V VM gets new ones, so it can show up as a second machine. This gives the VM chosen above the old VMware VM's values. Nothing runs inside either VM. The new VM must be shut down, and vSphere is asked first that the old VM is off: two machines with one identity must never run at once.</p>
                 <div class="migrate-row"><label class="vm-field">Old VMware VM<select id="vmGuestIdVm"></select></label><button class="secondary-button" id="vmGuestIdentity" type="button">Keep the old identity&hellip;</button></div>
                 <div class="migrate-detail" id="vmGuestIdentityMsg" aria-live="polite"></div>
               </details>
-            </section>
-            <section class="migrate-section" aria-labelledby="lxTitle" id="lxSection">
-              <h3 class="migrate-section-title" id="lxTitle">A Linux machine, over SSH</h3>
-              <p class="migrate-help">For RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS, Fedora, Debian, Ubuntu and SUSE. Nothing is installed: the fix-up runs the distribution's own tools as root over SSH and saves every file it changes under <span class="vm-mono">/var/lib/simm-fixup</span> first, so Undo can put it back. <strong>Prepare</strong> on the running source adds the Hyper-V drivers to every kernel's initramfs and names each adapter by its MAC address, so its IP settings still apply on Hyper-V; the fix-up after the cutover then runs by itself with the same account. <strong>Fix up an attached disk</strong> runs on any Linux helper computer that has the moved disk attached, for a VM that does not start.</p>
+              </div>
+              <div data-pf-os="linux" id="lxSection">
+                <h3 class="nw-heading">Sign in over SSH</h3>
               <div class="vm-two field-row">
                 <label class="vm-field">VM (its recorded IP settings are used)<select id="lxVm"></select></label>
-                <label class="vm-field">What to do<select id="lxMode"><option value="check">Check (changes nothing)</option><option value="prepare">Prepare before the cutover (the running source)</option><option value="fixup">Fix up after the cutover (the new VM)</option><option value="offline">Fix up an attached disk (a Linux helper computer)</option><option value="undo">Undo the last fix-up</option></select></label>
                 <label class="vm-field" id="lxAddressField">Address of the machine (DNS name or IP address)<input id="lxAddress" type="text" spellcheck="false" autocomplete="off" maxlength="253"></label>
                 <label class="vm-field">SSH port<input id="lxPort" type="text" inputmode="numeric" value="22" maxlength="5"></label>
                 <label class="vm-field">Linux account (root, or an account that may use sudo)<input id="lxUser" type="text" spellcheck="false" autocomplete="off" maxlength="64" placeholder="root"></label>
                 <label class="vm-field">Password (kept in memory only)<input id="lxPassword" type="password" autocomplete="off" maxlength="1024"></label>
-                <label class="vm-field">Moved disk on the helper computer<input id="lxDisk" type="text" spellcheck="false" autocomplete="off" maxlength="120" placeholder="/dev/sdb"></label>
               </div>
+              </div>
+            </div>
+            <div data-pf-step="2" class="hidden">
+              <div data-pf-os="windows">
+                <h3 class="nw-heading">Record its settings before the cutover (optional)</h3>
+                <p class="migrate-help">Reads IP settings, disks, drivers, running services and activation while the machine still runs on the old platform, so they can be put back after the move. It changes nothing. A VMware VM moved by this application has its IP settings recorded from vCenter already.</p>
+                <div class="migrate-row"><button class="primary-button" id="vmGuestCapture" type="button">Record settings</button><button class="secondary-button" id="vmGuestLoad" type="button">Load a recording&hellip;</button><button class="secondary-button" id="vmGuestOpen" type="button">Open work folder</button></div>
+                <div class="migrate-inline-status" id="vmGuestMessage" role="status" aria-live="polite"></div>
+              <div class="restore-facts hidden" id="vmGuestFacts"><div><span class="restore-fact-label">Computer</span><span class="restore-fact-value" id="vmGuestComputer"></span></div><div><span class="restore-fact-label">Running on</span><span class="restore-fact-value" id="vmGuestPlatform"></span></div><div><span class="restore-fact-label">Windows</span><span class="restore-fact-value" id="vmGuestOs"></span></div><div><span class="restore-fact-label">Recorded</span><span class="restore-fact-value" id="vmGuestRecorded"></span></div></div>
+              <ul class="vm-findings hidden" id="vmGuestFindings"></ul>
+              <details class="vm-guest-vcenter" id="vmGuestVcenterBox">
+                <summary>Record a VMware VM's IP settings from vCenter (no sign-in to the VM)</summary>
+                <p class="migrate-help">VMware Tools reports each adapter's addresses, gateway and DNS servers to vCenter. Move VMs records them by itself before every copy; this records them now. Nothing runs inside the VM. Services, disks, BitLocker and activation are read on the new VM instead.</p>
+                <div class="migrate-row"><label class="vm-field">VMware VM<select id="vmGuestVcVm"></select></label><button class="secondary-button" id="vmGuestVcenter" type="button">Record from vCenter</button></div>
+              </details>
+              </div>
+              <div data-pf-os="linux">
+                <h3 class="nw-heading">What to do</h3>
+                <div class="vm-two field-row">
+                <label class="vm-field">What to do<select id="lxMode"><option value="check">Check (changes nothing)</option><option value="prepare">Prepare before the cutover (the running source)</option><option value="fixup">Fix up after the cutover (the new VM)</option><option value="offline">Fix up an attached disk (a Linux helper computer)</option><option value="undo">Undo the last fix-up</option></select></label>
+                <label class="vm-field">Moved disk on the helper computer<input id="lxDisk" type="text" spellcheck="false" autocomplete="off" maxlength="120" placeholder="/dev/sdb"></label>
+                </div>
               <div class="vm-checks"><label class="vm-check"><input id="lxRemoveTools" type="checkbox" checked> Remove VMware Tools (open-vm-tools) once it runs on Hyper-V</label><label class="vm-check"><input id="lxDaemons" type="checkbox" checked> Install the Hyper-V daemons from the distribution's repositories</label><label class="vm-check"><input id="lxRestart" type="checkbox" checked> Restart once when an adapter name or IP setting changes</label></div>
               <div class="restore-alert hidden" id="lxTrust"><span id="lxTrustText"></span> <button class="secondary-button" id="lxTrustButton" type="button">Trust this key and run</button></div>
               <label class="vm-field" id="lxConfirmField">Type the VM's name (or the address) to confirm<input id="lxConfirm" type="text" spellcheck="false" autocomplete="off" maxlength="253"></label>
-              <div class="migrate-row"><button class="primary-button" id="lxRunButton" type="button">Run</button><button class="secondary-button" id="lxForget" type="button">Forget the account</button><span id="lxLogSlot"></span><span class="vm-note as-why" id="lxWhy"></span></div>
+              <div class="migrate-row"><button class="secondary-button" id="lxForget" type="button">Forget the account</button><span id="lxLogSlot"></span><span class="hidden" id="lxWhy"></span></div>
               <div class="migrate-inline-status" id="lxStatus" role="status" aria-live="polite"></div>
               <div id="lxRunBox" aria-live="polite"></div>
-            </section>
-            <section class="migrate-section" aria-labelledby="vmGuestBeforeTitle">
-              <h3 class="migrate-section-title" id="vmGuestBeforeTitle">Before cutover: record its settings (optional)</h3>
-              <p class="migrate-help">Optional for a VMware VM moved with Move VMs, which records its IP settings from vCenter. <strong>Record settings</strong> reads more while it still runs on the old platform: IP settings, disks, drivers, running services and activation. It changes nothing.</p>
-              <div class="migrate-row"><button class="primary-button" id="vmGuestCapture" type="button">Record settings</button><button class="secondary-button" id="vmGuestLoad" type="button">Load a recording&hellip;</button><button class="secondary-button" id="vmGuestOpen" type="button">Open work folder</button></div>
-              <div class="migrate-inline-status" id="vmGuestMessage" role="status" aria-live="polite"></div>
-              <div class="restore-facts hidden" id="vmGuestFacts"><div><span class="restore-fact-label">Computer</span><span class="restore-fact-value" id="vmGuestComputer"></span></div><div><span class="restore-fact-label">Running on</span><span class="restore-fact-value" id="vmGuestPlatform"></span></div><div><span class="restore-fact-label">Windows</span><span class="restore-fact-value" id="vmGuestOs"></span></div><div><span class="restore-fact-label">Recorded</span><span class="restore-fact-value" id="vmGuestRecorded"></span></div></div>
-              <ul class="vm-findings hidden" id="vmGuestFindings"></ul>
-            </section>
-            <section class="migrate-section" aria-labelledby="vmGuestAfterTitle">
-              <h3 class="migrate-section-title" id="vmGuestAfterTitle">After cutover: fix up the new machine</h3>
-              <p class="migrate-help">Do this once the machine starts on its new platform. <strong>Check what needs fixing</strong> reads the machine as it is now and compares it with the recording: missing IP addresses, hidden old adapters, offline disks, stopped services and VMware Tools. It changes nothing. Each fix below asks you to confirm it first, and network changes save the current settings first so you can undo them.</p>
-              <div class="migrate-row"><button class="primary-button" id="vmGuestStatus" type="button">Check what needs fixing</button></div>
+              </div>
+            </div>
+            <div data-pf-step="3" class="hidden">
+              <h3 class="nw-heading">Check and fix the new machine</h3>
+              <p class="migrate-help">Once the machine runs on its new platform, the check compares it with the recording and lists what to fix. It changes nothing. Each fix asks you to confirm it first, and network changes save the current settings so you can undo them.</p>
               <div class="vm-empty" id="vmGuestEmpty">Choose Check what needs fixing to see what to do on this machine.</div>
               <div class="migrate-cards vm-guest-cards hidden" id="vmGuestCards">
                 <div class="migrate-card"><h4>Before removing a virtual TPM: BitLocker keys</h4><div>Saves every BitLocker volume's recovery password to a file in your output folder and suspends BitLocker, so Windows starts without asking for the key after the virtual TPM is removed or the VM moves.</div><div class="migrate-row"><button class="secondary-button" id="vmGuestBitLocker" type="button">Save keys and suspend&hellip;</button></div></div>
@@ -1593,7 +1607,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <div class="migrate-card"><h4>Remove VMware Tools</h4><div id="vmGuestToolsText"></div><div class="migrate-row"><button class="secondary-button" id="vmGuestTools" type="button">Remove VMware Tools&hellip;</button></div></div>
               </div>
               <ul class="vm-findings hidden" id="vmGuestAfterNotes"></ul>
-            </section>
+            </div>
+            </div>
+            <div class="wz-nav" id="pfNav"><button class="secondary-button" id="pfBack" type="button">Back</button><span class="wz-why" id="pfWhy" role="status" aria-live="polite"></span><button class="primary-button" id="pfNext" type="button">Next</button><button class="primary-button hidden" id="vmGuestUse" type="button">Next</button><button class="primary-button hidden" id="vmGuestStatus" type="button">Check what needs fixing</button><button class="primary-button hidden" id="lxRunButton" type="button">Run</button></div>
+            </div>
           </div>
           <div class="hidden" id="vmViewDisks">
             <p class="migrate-help">Every copy, whether from Move VMs, Replicate servers or Send here, goes to a <strong>receiver</strong> on the new machine. On a Hyper-V host or any Windows computer, start <strong>Receive</strong> here: each disk is saved as a VHDX file. A new HyperCore, Nutanix, Proxmox or physical machine boots <strong>receiver media</strong> instead and writes each disk straight onto its own disks. <strong>Send</strong> copies the disks of the computer it runs on by hand, for one machine without the replication agent; sending again later sends only what changed. To keep servers in sync until a scheduled cutover, use Replicate servers; to move a VMware or Hyper-V VM with nothing installed in it, use Move VMs.</p>
@@ -7572,7 +7589,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var gl=vmGuestLocked(),gf=vmGuestLocked((vmGuestForm||{}).mode||'local');
     ['vmGuestCapture','vmGuestStatus'].forEach(function(id){byId(id).disabled=gl||(vmGuestNeedsAdmin()&&!admin);});byId('vmGuestLoad').disabled=locked;
     byId('vmGuestUse').disabled=gf;byId('vmGuestForget').disabled=gf;byId('vmGuestVcenter').disabled=locked||!byId('vmGuestVcVm').value;byId('vmGuestIdentity').disabled=locked||!trimText(byId('vmGuestVmName').value);
-    syncVmGuestButtons();
+    syncVmGuestButtons();pfRender();
     syncVmDiskButtons();
     byId('vmCompareBefore').disabled=locked;byId('vmCompareAfter').disabled=locked;byId('vmCompareUseLast').disabled=locked;
     byId('vmCompareRun').disabled=locked||!vmCompareBeforePath||!vmCompareAfterPath;
@@ -10490,7 +10507,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function vmGuestTargetState(){var v=vmwareState()||{};return v.guestTarget||{mode:'local',label:vmComputer()};}
   function vmGuestNeedsAdmin(){var m=vmGuestTargetState().mode||'local';return m==='local'||m==='direct';}
   function vmGuestHosts(){var v=vmwareState()||{},h=v.hvRemote,list=[];if(!(h&&h.connected&&h.info)){return list;}vmArr(h.info.nodes).forEach(function(n){if(n&&n.name){list.push(n.name);}});if(!list.length&&h.info.computer){list.push(h.info.computer);}return list;}
-  function vmGuestPreset(form){vmGuestForm=form;vmGuestFormTouched=true;renderVmGuestTarget(true);}
+  function vmGuestPreset(form){vmGuestForm=form;vmGuestFormTouched=true;
+    var lx=form&&form.vm?lxLinuxVMs().filter(function(m){return m.name===form.vm;})[0]:null;
+    if(pf){pf.os=lx?'linux':'windows';pf.step=1;}
+    if(lx){var sel=byId('lxVm');lxRenderVMs();sel.value=lx.name;sel.dispatchEvent(new Event('change'));if(form.mode==='local'){form.mode='winrm';}}
+    renderVmGuestTarget(true);}
   // From a VMware VM's details: before the move, over the network.
   function vmGuestTargetFor(vm){if(!vm){return;}vmGuestPreset({mode:'winrm',vm:vm.name,computer:vm.guestHostName||vm.ipAddress||vm.name,host:'',user:''});}
   // After a cutover: the new VM on its Hyper-V host, by PowerShell Direct.
@@ -10500,7 +10521,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!vmGuestForm||(!vmGuestFormTouched&&fill!==false)){vmGuestForm={mode:t.mode||'local',vm:t.vm||'',computer:t.computer||'',host:t.host||'',user:t.user||''};fill=true;}
     if(fill&&vmGuestForm.user){signInChoices.vmGuest='other';}
     var f=vmGuestForm,radios=document.querySelectorAll('input[name="vmGuestMode"]');
-    Array.prototype.forEach.call(radios,function(r){r.checked=r.value===f.mode;var off=(r.value==='hostdirect'&&!hosts.length),why=off?'Connect to the Hyper-V host or cluster first: Move VMs, select the VM, Another Hyper-V host or cluster.':(r.value==='direct'&&!v.hyperVHere?'This computer is not a Hyper-V host; this works only when this application runs on the host that runs the VM.':'');r.disabled=off;r.parentNode.title=why;});
+    Array.prototype.forEach.call(radios,function(r){r.checked=r.value===f.mode;var off=(r.value==='hostdirect'&&!hosts.length),why=off?'Connect to the Hyper-V host or cluster first: Move VMs, select the VM, Another Hyper-V host or cluster.':(r.value==='direct'&&!v.hyperVHere?'This computer is not a Hyper-V host; this works only when this application runs on the host that runs the VM.':'');r.disabled=off;r.title=why;});
     Array.prototype.forEach.call(document.querySelectorAll('[data-guest-field]'),function(n){var k=n.getAttribute('data-guest-field'),show=(k==='vm'&&(f.mode==='direct'||f.mode==='hostdirect'))||(k==='host'&&f.mode==='hostdirect')||(k==='computer'&&f.mode==='winrm')||((k==='user'||k==='password')&&f.mode!=='local'&&!vmGuestSignIn.current());n.classList.toggle('hidden',!show);});
     byId('vmGuestSignIn').classList.toggle('hidden',f.mode==='local');
     var hostSel=byId('vmGuestHost'),hostNow=f.host||hostSel.value;hostSel.textContent='';hosts.forEach(function(h){var o=document.createElement('option');o.value=h;o.textContent=h;hostSel.appendChild(o);});if(hostNow&&hosts.indexOf(hostNow)>=0){hostSel.value=hostNow;}
@@ -10523,6 +10544,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var idSel=byId('vmGuestIdVm'),idKeep=idSel.value;
     var idKey=String(v.inventorySerial||0)+':'+vms.length;if(idSel.getAttribute('data-serial')!==idKey){idSel.setAttribute('data-serial',idKey);idSel.textContent='';var none=document.createElement('option');none.value='';none.textContent='The VM with the same name';idSel.appendChild(none);vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(m.biosUuid?'':' (read vCenter again first)');idSel.appendChild(o);});if(idKeep){idSel.value=idKeep;}}
     byId('vmGuestIdentityBox').classList.toggle('hidden',!vms.length||!(f.mode==='direct'||f.mode==='hostdirect'));
+    pfRender();
   }
   // The machine's account: the current sign-in reaches it over PowerShell
   // remoting; PowerShell Direct signs in to Windows inside the VM and always
@@ -10562,11 +10584,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function vmGuestUse(){
     var f=vmGuestForm||{},body={mode:f.mode,vm:trimText(byId('vmGuestVmName').value),computer:trimText(byId('vmGuestComputerName').value),host:byId('vmGuestHost').value,user:trimText(byId('vmGuestUser').value),password:byId('vmGuestPassword').value,keepPassword:true};
     if(f.mode==='winrm'&&!body.vm&&vmGuestForm.vm){body.vm=vmGuestForm.vm;}
-    vmPost('/api/vmware/guest-target',body,'vmGuestMessage',function(err){byId('vmGuestPassword').value='';if(err){return;}vmGuestFormTouched=false;
+    vmPost('/api/vmware/guest-target',body,'vmGuestMessage',function(err){byId('vmGuestPassword').value='';pf.err=err||'';if(err){pfRender();return;}vmGuestFormTouched=false;pfGo(f.mode==='winrm'||f.mode==='local'?2:3);
       if(f.mode!=='local'){setTimeout(function(){runVmGuest('status','Reading '+(body.vm||body.computer)+' as it is now.');},300);}});
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="vmGuestMode"]'),function(r){r.addEventListener('change',function(){if(!vmGuestForm){vmGuestForm={};}vmGuestForm.mode=r.value;vmGuestFormTouched=true;renderVmGuestTarget(false);syncVmButtons();});});
-  ['vmGuestVmName','vmGuestComputerName','vmGuestUser','vmGuestPassword'].forEach(function(id){byId(id).addEventListener('input',function(){vmGuestFormTouched=true;});byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();vmGuestUse();}});});
+  ['vmGuestVmName','vmGuestComputerName','vmGuestUser','vmGuestPassword'].forEach(function(id){byId(id).addEventListener('input',function(){vmGuestFormTouched=true;if(pf){pf.err='';}pfRender();});byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();vmGuestUse();}});});
   byId('vmGuestHost').addEventListener('change',function(){vmGuestFormTouched=true;if(vmGuestForm){vmGuestForm.host=byId('vmGuestHost').value;}});
   byId('vmGuestUse').addEventListener('click',vmGuestUse);
   byId('vmGuestForget').addEventListener('click',function(){vmPost('/api/vmware/guest-target/forget',{},'vmGuestMessage',function(err){if(!err){vmGuestFormTouched=false;vmGuest=null;renderVmGuest();}});});
@@ -10615,7 +10637,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(mode==='offline'&&!/^\/dev\//.test(trimText(byId('lxDisk').value))){why='Name the moved disk, such as /dev/sdb.';}
     else if(changes&&!cfmOk(conf,exp,mode+'|'+key)){why=cfmStyle()==='typed'?'Type '+exp+' to confirm.':'Tick the box to confirm.';}
     byId('lxRunButton').disabled=!!why;byId('lxWhy').textContent=why;
-    lxRenderRun(run);
+    lxRenderRun(run);pfRender();
   }
   function lxRenderRun(run){
     var box=byId('lxRunBox'),sig=run?JSON.stringify([run.key,run.state,run.message,vmArr(run.steps).length,run.finished]):'';
@@ -10659,6 +10681,59 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('lxTrustButton').addEventListener('click',function(){lxRun(lxTrustOffered);});
     byId('lxForget').addEventListener('click',function(){request('POST','/api/linuxfix',{action:'forget',vm:byId('lxVm').value,address:trimText(byId('lxAddress').value)},function(err){vmSetStatus('lxStatus',err||'The account was forgotten.',!!err);});});
   }
+  // ---- Prepare and fix up as a wizard (2026-12-01, owner: "linux machine should not be taking up its
+  // own section", "use this machine ... unless im misunderstanding what it even means", "similar to any
+  // of the wizard designs"). Steps: which machine (and what it runs), sign in, then for Windows record
+  // its settings and check and fix, for Linux what to do. The shared wizard parts draw it (rule 124).
+  var pf={step:0,os:'windows',sig:'',cards:''};
+  var pfMachines=[
+    {mode:'direct',name:'A VM on this Hyper-V host',detail:'After the cutover. Reaches the new VM through Hyper-V, with no network needed.'},
+    {mode:'hostdirect',name:'A VM on the connected Hyper-V host or cluster',detail:'After the cutover, from an admin computer, through the host or cluster connected in Move VMs.'},
+    {mode:'winrm',name:'A computer over the network',detail:'Before the cutover while it still runs on the old platform, or any server you can reach by name or address.'},
+    {mode:'local',name:'This computer',detail:'This application runs inside the machine itself.'}];
+  function pfMode(){return (vmGuestForm&&vmGuestForm.mode)||'local';}
+  function pfNames(){return pf.os==='linux'?['Which machine','Sign in','What to do']:['Which machine','Sign in','Record settings','Check and fix'];}
+  // Windows: the machine chosen here is the one the checks run on.
+  function pfSigned(){var t=vmGuestTargetState(),m=pfMode();return (t.mode||'local')===m&&(m==='local'||!!t.label);}
+  function pfLxSignWhy(){var st=lxState(),key=lxKey(),held=null;vmArr(st.accounts).forEach(function(x){if(x.key===key){held=x;}});
+    if(!trimText(byId('lxAddress').value)){return 'Type the address.';}if(!trimText(byId('lxUser').value)){return 'Type the Linux account.';}
+    if(!byId('lxPassword').value&&!(held&&held.user===trimText(byId('lxUser').value))){return 'Type the account\'s password.';}return '';}
+  function pfModeOff(m){var r=document.querySelector('input[name="vmGuestMode"][value="'+m+'"]');if(pf.os==='linux'&&m==='local'){return 'Linux machines are reached over SSH from here.';}return r&&r.disabled?(r.title||'Not available here.'):'';}
+  function pfGo(i){var n=pfNames().length;pf.err='';pf.step=Math.max(0,Math.min(n-1,i));pfRender();try{byId('pfStep').scrollTop=0;}catch(e){}}
+  function pfRender(){
+    if(!pf||!byId('pfStepper')){return;}
+    var names=pfNames(),m=pfMode(),linux=pf.os==='linux';if(pf.step>=names.length){pf.step=names.length-1;}
+    var signed=linux?!pfLxSignWhy():pfSigned(),off=pfModeOff(m);
+    Array.prototype.forEach.call(document.querySelectorAll('#vmViewGuest [data-pf-step]'),function(n){n.classList.toggle('hidden',Number(n.getAttribute('data-pf-step'))!==pf.step);});
+    Array.prototype.forEach.call(document.querySelectorAll('#vmViewGuest [data-pf-os]'),function(n){n.classList.toggle('hidden',n.getAttribute('data-pf-os')!==pf.os);});
+    var mach=pfMachines.filter(function(x){return x.mode===m;})[0],t=vmGuestTargetState();
+    var sums=[mach?mach.name+(linux?', Linux':''):'',linux?(trimText(byId('lxAddress').value)||''):(pfSigned()&&m!=='local'?(t.label||''):''),'',''];
+    var dis=function(i){return i>0&&!!off||(i>=2&&!signed);};
+    var sig=JSON.stringify([names,pf.step,sums,[0,1,2,3].map(dis)]);
+    if(sig!==pf.sig){pf.sig=sig;wzStepper(byId('pfStepper'),{names:names,current:pf.step,attr:'data-pf-go',done:function(i){return i<pf.step;},summary:function(i){return i<pf.step?sums[i]:'';},disabled:dis,pick:pfGo});}
+    var cardSig=JSON.stringify([m,pf.os,pfMachines.map(function(x){return pfModeOff(x.mode);}),!!(m==='local')]);
+    if(cardSig!==pf.cards){pf.cards=cardSig;var box=byId('pfMachines');box.textContent='';
+      pfMachines.forEach(function(x){var why=pfModeOff(x.mode),b=wzChoice('data-pf-mode',x.mode,x.name,x.detail,x.mode===m&&!why,!!why,why);b.addEventListener('click',function(){var r=document.querySelector('input[name="vmGuestMode"][value="'+x.mode+'"]');if(r&&!r.disabled){r.checked=true;r.dispatchEvent(new Event('change'));}pfRender();});box.appendChild(b);});
+      var os=byId('pfOs');os.textContent='';
+      [['windows','Windows','PowerShell from outside the machine. Records and puts back IP settings, disks, services and activation, and removes VMware Tools.'],['linux','Linux','SSH, as root or an account that may use sudo. RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS, Fedora, Debian, Ubuntu and SUSE.']].forEach(function(o){
+        var why='',b=wzChoice('data-pf-os-pick',o[0],o[1],o[2],pf.os===o[0],!!why,why);
+        b.addEventListener('click',function(){pf.os=o[0];if(pf.os==='linux'&&pfMode()==='local'){var r=document.querySelector('input[name="vmGuestMode"][value="winrm"]');if(r){r.checked=true;r.dispatchEvent(new Event('change'));}}pfRender();});os.appendChild(b);});}
+    // The footer: Back, the reason, and one primary button for the step shown.
+    var next=byId('pfNext'),use=byId('vmGuestUse'),status=byId('vmGuestStatus'),run=byId('lxRunButton'),why='';
+    byId('pfBack').disabled=pf.step===0;
+    var show=pf.step===1&&!linux?use:(pf.step===3&&!linux?status:(pf.step===2&&linux?run:next));
+    [next,use,status,run].forEach(function(b){b.classList.toggle('hidden',b!==show);});
+    if(pf.step===0){why=off;next.disabled=!!off;next.textContent='Next';}
+    else if(pf.step===1&&linux){why=pfLxSignWhy();next.disabled=!!why;next.textContent='Next';}
+    else if(pf.step===1){var need=(m==='direct'||m==='hostdirect')&&!trimText(byId('vmGuestVmName').value)?'Pick or type the VM.':(m==='winrm'&&!trimText(byId('vmGuestComputerName').value)?'Type the computer\'s name or address.':'');
+      why=use.disabled?'Wait for the running step to finish.':need;if(need){use.disabled=true;}use.textContent=m==='local'?'Use this computer':'Sign in and continue';}
+    else if(pf.step===2&&linux){why=byId('lxWhy').textContent;}
+    else if(pf.step===2){next.disabled=false;next.textContent='Next';why=vmGuest&&vmGuest.Capture?'':'Optional: record settings first, or go on.';}
+    else if(pf.step===3){why=status.disabled?(vmGuestNeedsAdmin()&&!(latestState&&latestState.isAdministrator)?'Run the application as administrator.':'Wait for the running step to finish.'):'';}
+    var err=pf.step===1&&!linux&&pf.err;wzWhy(byId('pfWhy'),err||why,!!err);
+  }
+  byId('pfNext').addEventListener('click',function(){if(!byId('pfNext').disabled){pfGo(pf.step+1);}});
+  byId('pfBack').addEventListener('click',function(){pfGo(pf.step-1);});
   function renderVmGuest(){
     var g=vmGuest,state=g&&g.State,capture=g&&g.Capture;
     byId('vmGuestFacts').classList.toggle('hidden',!state);byId('vmGuestEmpty').classList.toggle('hidden',!!state);byId('vmGuestCards').classList.toggle('hidden',!state);
