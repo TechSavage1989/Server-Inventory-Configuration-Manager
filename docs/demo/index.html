@@ -867,7 +867,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-track-step.done{background:#dcefe3;color:#1d6b43}.vm-track-step.current{background:#2563eb;color:#fff;font-weight:600}.vm-track-step.failed{background:#c0392b;color:#fff;font-weight:600}.vm-track-step.warn{background:#fdf0d5;color:#8a5a00;font-weight:600}.vm-track-step.skip{background:#f6f7f9;color:#9aa6b5;text-decoration:line-through}.vm-track-next{margin-left:calc(6*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#334156}
 .vm-track+.mp-chip{display:none}.mp-table td:nth-child(2) strong,.mp-table td:nth-child(2){white-space:nowrap}
 .rp-empty-top{margin-bottom:calc(12*var(--sp))}.empty-state{display:flex;flex-direction:column;gap:calc(6*var(--sp));padding:calc(14*var(--sp)) calc(16*var(--sp));border:1px dashed #b9c8dc;border-radius:10px;background:#f8fbff;color:#34465f;font-size:max(10.5px,calc(12.5*var(--fz)))}.empty-state strong{font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.empty-state-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));margin-top:calc(4*var(--sp))}
-.vm-move-intro{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp)) calc(12*var(--sp));margin-bottom:calc(10*var(--sp));padding:calc(9*var(--sp)) calc(12*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;color:#243249;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-move-intro.hidden{display:none}
+.vm-move-intro{display:flex;flex-wrap:wrap;align-items:center;gap:calc(8*var(--sp)) calc(12*var(--sp));margin-bottom:calc(10*var(--sp));padding:calc(9*var(--sp)) calc(12*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;color:#243249;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-move-intro.hidden{display:none}#vmMoveSource{flex:1 1 100%;min-width:0}#vmMoveSource .src-picker{margin:0}
 .vm-ctx-move .vm-read-section{display:none}.vm-ctx-move #vmReadPanels{display:none}.vm-read-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(4*var(--sp)) calc(12*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));margin-bottom:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc}.vm-read-bar-text{flex:1 1 300px;min-width:0;overflow-wrap:anywhere;color:#3d5170;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-save-to .vm-field{margin-top:2px}.vm-save-to .path-pick{max-width:720px;margin-top:calc(4*var(--sp))}.vm-save-to .vm-field input{max-width:none;height:calc(34*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(10*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)))}.vm-save-to .path-pick-button{min-height:calc(34*var(--fz))}.vm-save-to .vm-field input[aria-invalid=true]{border-color:#c0392b}
 /* Wide windows: the two ways to read an inventory sit side by side, so the inventory starts higher. */
 @media(min-width:1600px){.vm-read-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:start}}.vm-ctx-plain #vmRoles,.vm-ctx-notarget .vm-target{display:none}
@@ -912,12 +912,12 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .gd-optional-toggle{margin:2px 0 0}
 .tool-section-title{margin:calc(10*var(--sp)) calc(4*var(--sp)) 2px;padding-top:calc(8*var(--sp));border-top:1px solid #dbe3ed;font-size:max(10.5px,calc(11*var(--fz)));font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#596b80}
 .tool-wizard .tool-name{color:#1f4f9d}
-/* Shared wizard parts (2026-12-01, owner: one design language). Every wizard uses .wz-stepper, .wz-step, .wz-nav and .gd-choice; never style a wizard's step bar, cards or footer on its own. */
+/* Shared wizard parts (2026-12-01, owner: one design language). Every step pill is one height, with or without the summary line under its name (owner, 2026-12-01: "these wizard section pills are different vertical heights"). Every wizard uses .wz-stepper, .wz-step, .wz-nav and .gd-choice; never style a wizard's step bar, cards or footer on its own. */
 .wz-body{display:flex;flex-direction:column;gap:calc(12*var(--sp));flex:1 1 auto;min-height:0;overflow:hidden}
 .wz-stepper{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:calc(6*var(--sp))}
-.wz-stepper-button{display:flex;align-items:center;gap:calc(6*var(--sp));padding:calc(5*var(--sp)) calc(11*var(--sp)) calc(5*var(--sp)) calc(6*var(--sp));border:1px solid #cfd8e4;border-radius:999px;background:#fff;color:#334156;font:inherit;font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:650;cursor:pointer}
+.wz-stepper-button{box-sizing:border-box;height:calc(40*var(--fz));display:flex;align-items:center;gap:calc(6*var(--sp));padding:0 calc(11*var(--sp)) 0 calc(6*var(--sp));border:1px solid #cfd8e4;border-radius:999px;background:#fff;color:#334156;font:inherit;font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:650;cursor:pointer}
 .wz-stepper-button:disabled{cursor:default;color:#8494a8;background:#f6f8fb}
-.wz-stepper-words{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.wz-stepper-sum{font-size:max(10.5px,calc(11*var(--fz)));color:#1d6b43;font-weight:500;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wz-stepper-words{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;line-height:1.15}.wz-stepper-sum{font-size:max(10.5px,calc(11*var(--fz)));color:#1d6b43;font-weight:500;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wz-stepper-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e8edf4;font-size:max(10.5px,calc(11*var(--fz)))}
 .wz-stepper-item.done .wz-stepper-num{background:#1d6b43;color:#fff}
 .wz-stepper-item.current .wz-stepper-button{border-color:#2563eb;background:#eef4ff;color:#1f4f9d}.wz-stepper-item.current .wz-stepper-num{background:#2563eb;color:#fff}
@@ -930,6 +930,13 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 /* Prepare and fix up lives in the VMware pane: its step scrolls inside a height that keeps the footer in view. */
 #vmViewGuest .wz-body{overflow:visible}#vmViewGuest .wz-step{max-height:max(220px,calc(100vh - 300px))}
 .nw-running{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:9px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}
+/* Source picker (rule 138): where VMs are moved from, chosen in place in every tool that needs it. */
+.src-picker{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) calc(12*var(--sp));border:1px solid #cfd8e4;border-radius:9px;background:#fbfcfe;margin-bottom:var(--s2)}
+.src-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.src-label{font-weight:650;font-size:max(10.5px,calc(13*var(--fz)))}
+.src-row select{flex:1 1 320px;min-width:0;max-width:640px}.src-info{margin:0;min-height:1.3em}
+.src-connect{display:flex;flex-direction:column;gap:var(--s2);border-top:1px solid #e0e6ee;padding-top:var(--s2)}.src-connect .migrate-help{margin:0}
+.src-connect .src-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.src-connect>.primary-button{align-self:flex-start}
+.src-connect .vm-field{flex:1 1 200px;min-width:0}.src-connect .vm-field input{width:100%;box-sizing:border-box}
 .nw-signin{display:flex;flex-direction:column;gap:calc(6*var(--sp));padding:calc(10*var(--sp)) calc(12*var(--sp));border:1px dashed #9db8e6;border-radius:9px;background:#fbfcfe}.nw-signin .migrate-help{margin:0}
 .nw-signin .migrate-row input:not([type=checkbox]):not([type=radio]){min-width:160px;flex:1}
 .nw-vm-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp))}.nw-vm-head input[type=search]{flex:1;min-width:200px}
@@ -1411,7 +1418,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="restore-status" id="vmwareMessage" role="status" aria-live="polite"></div>
           <div class="restore-alert busy-notice hidden" id="vmBusyNotice" role="status"><span id="vmBusyNoticeText"></span><button class="secondary-button hidden" id="vmBusyNoticeOpen" type="button"></button></div>
           <div id="vmViewEnv">
-            <div class="vm-move-intro hidden" id="vmMoveIntro"><span id="vmMoveIntroText"></span> <button class="secondary-button" id="vmMoveIntroDiscover" type="button">Go to Discovery: VMware and Hyper-V</button></div>
+            <div class="vm-move-intro hidden" id="vmMoveIntro"><div id="vmMoveSource"></div><span id="vmMoveIntroText"></span></div>
             <div class="restore-alert busy-notice vm-read-section hidden" id="vmReadNotice" role="status"><span id="vmReadNoticeText"></span><button class="secondary-button hidden" id="vmReadNoticeOpen" type="button"></button></div>
             <div class="vm-read-bar vm-read-section hidden" id="vmReadBar"><span class="vm-read-bar-text" id="vmReadBarText"></span><button class="secondary-button" id="vmCustomerButton" type="button" title="Label this server with the customer or site it belongs to, to group and filter it in All jobs and servers and its reports">Customer or site&hellip;</button><button class="secondary-button" id="vmReadBarToggle" type="button" aria-expanded="false" aria-controls="vmReadPanels">Change or read again</button></div>
             <div id="vmReadPanels">
@@ -1912,7 +1919,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div id="mpProfileHost"></div>
             <div class="mp-list" id="mpListBox"><div class="migrate-row field-row"><label class="vm-field mp-list-path">Take the VMs from a list (CSV: a Name column, and optionally Wave and Copy method)<input id="mpListPath" type="text" data-browse="file" data-browse-filter="csv" data-browse-title="Choose the list of VMs (CSV)" placeholder="C:\Lists\wave-1.csv" spellcheck="false" autocomplete="off"></label><button class="secondary-button" id="mpListCheck" type="button">Check the list</button></div>
               <div class="migrate-inline-status" id="mpListStatus" role="status"></div><details class="mp-list-skipped hidden" id="mpListSkipped"><summary id="mpListSkippedTitle"></summary><div class="table-wrap"><table class="mp-list-table"><thead><tr><th>Line</th><th>Name</th><th>Why it was skipped</th></tr></thead><tbody id="mpListRows"></tbody></table></div></details></div>
-            <div id="mpPickBox"><div class="migrate-row"><input id="mpPickFilter" type="search" placeholder="Filter VMs" aria-label="Filter VMs" spellcheck="false" autocomplete="off"><button class="secondary-button" id="mpPickAll" type="button">Select the ready VMs shown</button><select id="mpPickWave" aria-label="Wave or stage from Plan and runbook"></select><button class="secondary-button" id="mpPickWaveGo" type="button">Select this wave</button><span class="vm-note" id="mpPickCount"></span></div>
+            <div id="mpPickBox"><div id="mpSourceHost"></div><div class="migrate-row"><input id="mpPickFilter" type="search" placeholder="Filter VMs" aria-label="Filter VMs" spellcheck="false" autocomplete="off"><button class="secondary-button" id="mpPickAll" type="button">Select the ready VMs shown</button><select id="mpPickWave" aria-label="Wave or stage from Plan and runbook"></select><button class="secondary-button" id="mpPickWaveGo" type="button">Select this wave</button><span class="vm-note" id="mpPickCount"></span></div>
               <div class="mp-picker" id="mpPicker" aria-label="VMs"></div><div class="vm-note selectable" id="mpPickNames"></div></div>
             <h5 class="mp-heading">Copying</h5>
             <div class="mp-three">
@@ -3598,7 +3605,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // holds the page's own suggestion (its key is in .suggested). A field the
   // operator changes gets '!key' and is never filled again. Reasons live in
   // a non-enumerable _why so they never reach the saved plan.
-  var hbMode='',hbExistingName=null,hbImport=false,hbReuseNodes=false,hbSourceHost='',hbFromArchive=false,hbArchivePicks=[];
+  var hbMode='',hbExistingName=null,hbImport=false,hbReuseNodes=false,hbSourceHost='',hbFromArchive=null,hbArchivePicks=[];
   var hbPage=0,hbShowAll=false,hbPageNames=['Start','Servers','Networking','Storage','Host settings','Review and build','Verify'];
   function hbExistingMode(){return hbMode==='join'||hbMode==='takein';}
   function hbDraftAvailable(){
@@ -3609,7 +3616,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(hbImport&&hbArchiveOn()){return hbArchivePicks.length>0&&(hbMode!=='new'||hbArchivePicks.length===1);}
     return !hbImport||!!(vmInventory&&!vmIsHyperV()&&(hbMode!=='new'||hbSourceHost));
   }
-  function hbArchiveOn(){return hbFromArchive||!(vmInventory&&!vmIsHyperV());}
+  function hbArchiveOn(){return hbFromArchive===true||hbFromArchive===null&&!(vmInventory&&!vmIsHyperV());}
   // Recorded hosts (host_archive.go, rule 125): every host and cluster ever
   // read, kept for the whole project; removed ones stay and can be drafted from.
   var haRecords=null,haSerial=-1,haFilter='',haOpenKey='',haLoading=false,haWaiters=[];
@@ -3751,7 +3758,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Why the start button is off, said beside it as New migration says why Next is off.
   function hbStartWhy(){
     if(hbExistingMode()&&!hbDraftAvailable()){var read=(hbState()||{}).existing;return read&&read.kind===hbMode?'Read the '+(hbMode==='join'?'cluster':'hosts')+' again: the names changed since the last read.':(hbMode==='join'?'Type the cluster\'s name and read it first.':'Type the Hyper-V hosts and read them first.');}
-    if(hbImport&&!hbDraftAvailable()){return !vmInventory||vmIsHyperV()?'Read vCenter or ESXi in Discovery first, or clear the VMware option.':'Choose the ESXi host to copy settings from.';}
+    if(hbImport&&!hbDraftAvailable()){return !vmInventory||vmIsHyperV()?'Choose the vCenter or ESXi to copy from (or sign in to one) above, or clear the VMware option.':'Choose the ESXi host to copy settings from.';}
     return '';
   }
   function hbReviewPlan(){
@@ -4128,8 +4135,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     use.appendChild(toggle);use.appendChild(el('span','','Use settings from VMware, ESXi or a recorded host (optional)'));start.appendChild(use);
     if(hbImport){
       var srcRow=el('div','hb-source-choice');srcRow.setAttribute('role','radiogroup');srcRow.setAttribute('aria-label','Take the settings from');srcRow.appendChild(el('span','hb-field-label','Take the settings from'));
-      [['open','The open VMware inventory'+(inventory?' ('+inventory.server+')':' (none is open)'),false],['archive','Recorded hosts, including removed ones',true]].forEach(function(o){
-        var lab=el('label','vm-check'),r=document.createElement('input');r.type='radio';r.name='hbSourceKind';r.id=o[2]?'hbSourceArchive':'hbSourceOpen';r.checked=o[2]===hbArchiveOn();r.disabled=!o[2]&&!inventory;
+      [['open','vCenter or ESXi, read now or saved',false],['archive','Recorded hosts, including removed ones',true]].forEach(function(o){
+        var lab=el('label','vm-check'),r=document.createElement('input');r.type='radio';r.name='hbSourceKind';r.id=o[2]?'hbSourceArchive':'hbSourceOpen';r.checked=o[2]===hbArchiveOn();
         r.addEventListener('change',function(){if(r.checked){hbFromArchive=o[2];hbRenderEditor();byId(r.id).focus();}});lab.appendChild(r);lab.appendChild(el('span','',o[1]));srcRow.appendChild(lab);});
       start.appendChild(srcRow);
     }
@@ -4138,8 +4145,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var pickedHv=(haRecords||[]).some(function(r){return r.platform==='hyperv'&&hbArchivePicks.indexOf(r.key)>=0;});if(pickedHv){hbReuseNodes=false;}
       if(!pickedHv){var reuseA=el('label','vm-check'),reuseIn=document.createElement('input');reuseIn.type='checkbox';reuseIn.id='hbReuseYes';reuseIn.checked=hbReuseNodes;
       reuseIn.addEventListener('change',function(){hbReuseNodes=reuseIn.checked;});reuseA.appendChild(reuseIn);reuseA.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(reuseA);}
-      if(!inventory){row.appendChild(hbButton('Open Discovery','hbDiscover',function(){showTool('environment');}));}
     }else if(hbImport&&inventory){
+      srcPicker(start,{id:'hb',kinds:['vsphere'],label:'VMware server'});
       var one=hbMode==='new',choices=one?vmArr(inventory.hosts):vmArr(inventory.clusters);
       var pick=document.createElement('select');pick.id=one?'hbSourceHost':'hbSourceCluster';
       pick.appendChild(new Option(one?'Choose an ESXi host':'All ESXi hosts in '+inventory.server,''));
@@ -4152,8 +4159,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var hardware=el('label','vm-check'),reuse=document.createElement('input');reuse.type='checkbox';reuse.id='hbReuseYes';reuse.checked=hbReuseNodes;
       reuse.addEventListener('change',function(){hbReuseNodes=reuse.checked;});hardware.appendChild(reuse);hardware.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(hardware);
     }else if(hbImport){
-      start.appendChild(el('div','migrate-help','Read vCenter or ESXi in Discovery, or open a saved VMware inventory. Clear the option to enter the Windows servers yourself.'));
-      row.appendChild(hbButton('Open Discovery','hbDiscover',function(){showTool('environment');}));
+      srcPicker(start,{id:'hb',kinds:['vsphere'],label:'VMware server',why:'Choose the vCenter or ESXi to copy the settings from, or sign in to one. Clear the option above to enter the Windows servers yourself.'});
     }
     if(hbExistingMode()||hbImport){
       var label=hbMode==='join'?(existing&&existing.cluster?'Draft plan to join '+existing.cluster.name:'Draft plan to join the cluster'):hbMode==='takein'?'Draft plan with these hosts':'Draft plan from VMware';
@@ -7435,8 +7441,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var on=vmToolId==='movevms',has=!!vmInventory;
     byId('vmMoveIntro').classList.toggle('hidden',!on);
     if(!on){return;}
-    byId('vmMoveIntroText').textContent=has?'Each VM\'s Move tab copies its disks while it runs, then cuts it over. The VMs below were read from '+(vmInventory.server||'the last inventory')+'.':'First read vCenter, ESXi or a Hyper-V host, or open a saved inventory, in Discovery. Its VMs then appear here to move.';
-    byId('vmMoveIntroDiscover').textContent=has?'Read another environment in Discovery':'Go to Discovery: VMware and Hyper-V';
+    var sh=byId('vmMoveSource');if(!sh.querySelector('.src-picker')){sh.textContent='';srcPicker(sh,{id:'vmMove',label:'VMs from'});}
+    byId('vmMoveIntroText').textContent=has?'Each VM\'s Move tab copies its disks while it runs, then cuts it over.':'';
   }
   var vmOutputSaving=false,vmOutputShown='';
   function renderVmOutputRoot(state){
@@ -7458,6 +7464,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function renderVMware(state){
     var v=state.vmware||{status:'idle',logs:[]};
+    srcWatch(v);
     var badge=v.running?(v.action==='connect'||v.action==='hyperv'?'Reading':'Working'):(v.planCopy?'Plan copying':({connected:'Read',connectfailed:'Failed'}[v.status]||'Ready'));
     byId('vmwareTabBadge').textContent=badge;
     var message=byId('vmwareMessage');message.textContent=v.message||'';message.className='restore-status'+(v.status==='connectfailed'?' error':'');
@@ -11060,7 +11067,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-diskrole]'),function(b){b.addEventListener('click',function(){setVmDiskRole(b.getAttribute('data-diskrole'));});});
   Array.prototype.forEach.call(document.querySelectorAll('[data-tool]'),function(b){b.addEventListener('click',function(){showTool(b.getAttribute('data-tool'));});});
-  byId('vmMoveIntroDiscover').addEventListener('click',function(){showTool('environment');});
   byId('rpReceiverLink').addEventListener('click',vmOpenReceiverSetup);byId('rpEditorReceiverLink').addEventListener('click',vmOpenReceiverSetup);
   byId('vmMediaBuild').addEventListener('click',vmBuildMedia);
   ['vmCopyCode','vmCopyAddress','vmCopyThumbprint','vmCopyAll'].forEach(function(id){byId(id).addEventListener('click',function(){vmCopyReceiver(byId(id));});});
@@ -12894,6 +12900,160 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       li.appendChild(b);box.appendChild(li);
     });
   }
+  // Where VMs are moved from, picked in place (rule 138, 2026-12-01, owner:
+  // "its not convenient or intuitive to have to switch to the discovery page
+  // to select the cluster or host we are moving from then back to the
+  // migration wizard"). One list of every Discovery tab open now, every
+  // saved inventory and every server of a recorded host, from
+  // /api/vmware/sources; choosing one shows that tab (nothing is read), opens
+  // the saved inventory, or asks for the sign-in right here. The source is
+  // the tab Discovery shows, so it is the same everywhere and is remembered
+  // after a restart.
+  var srcState={list:null,loading:false,at:0,serial:0,error:'',connect:'',kind:'vsphere',server:'',user:'',host:'',pass:'',hvPass:'',hvUser:'',allNodes:true};
+  function srcLoad(force,done){
+    if(srcState.loading){return;}if(!force&&srcState.list&&Date.now()-srcState.at<15000){return;}
+    srcState.loading=true;
+    request('GET','/api/vmware/sources',null,function(err,data){srcState.loading=false;srcState.at=Date.now();
+      if(err){srcState.error=err;}else{srcState.error='';srcState.list=vmArr(data.sources);}
+      srcState.serial++;if(done){done();}srcRefreshAll();});
+  }
+  var srcHosts=[];
+  function srcRefreshAll(){srcHosts=srcHosts.filter(function(h){return document.body.contains(h.box);});srcHosts.forEach(function(h){h.redraw();});}
+  function srcKeyOf(c){return (c.kind||'vsphere')+':'+String(c.server||'').toLowerCase();}
+  // The list as the page knows it now: the open tabs from the state (they
+  // change without asking the server), then the rest of the server's list.
+  function srcEntries(o){
+    var v=vmwareState()||{},seen={},out=[];
+    vmConnList(v).forEach(function(c){var e={key:srcKeyOf(c),server:c.server,kind:c.kind,serverType:c.serverType,open:true,active:!!c.active,signedIn:!!c.signedIn,vms:c.vms,hosts:c.hosts,readAt:c.collectedAt};seen[e.key]=true;out.push(e);});
+    vmArr(srcState.list).forEach(function(e){var k=srcKeyOf(e);if(seen[k]){out.forEach(function(x){if(x.key===k){x.saved=e.saved;x.folder=e.folder;x.recorded=e.recorded;x.removed=e.removed;}});return;}seen[k]=true;var c={};for(var p in e){c[p]=e[p];}c.open=false;c.active=false;out.push(c);});
+    if(o&&o.kinds){out=out.filter(function(e){return o.kinds.indexOf(e.kind)>=0;});}
+    return out;
+  }
+  function srcKindName(e){return e.kind==='hyperv'?'Hyper-V':(e.serverType||'').indexOf('ESX')>=0?'ESXi':'vCenter';}
+  function srcWhen(t){return t?mpTime(t):'';}
+  function srcLine(e){
+    var bits=[];
+    if(e.open){bits.push(e.active?'shown now':'open in Discovery');if(e.kind==='vsphere'){bits.push(e.signedIn?'signed in':'not signed in');}}
+    else if(e.saved){bits.push('saved read'+(e.savedAt?' of '+srcWhen(e.savedAt):''));}
+    else{bits.push(vmPlural(e.recorded||0,'recorded host')+(e.removed?' ('+e.removed+' removed)':''));}
+    if(e.vms){bits.push(vmPlural(e.vms,'VM'));}
+    return bits.join(' · ');
+  }
+  // What choosing e does, in words, for the line beside the list.
+  function srcActionText(e){
+    if(!e){return '';}
+    if(e.active){return e.kind==='vsphere'&&!e.signedIn?'Its read is open. Sign in below to copy from it.':'';}
+    if(e.open){return 'Shows its Discovery tab. Nothing is read again.';}
+    if(e.saved){return 'Opens its saved read'+(e.kind==='vsphere'?'; copying needs its sign-in, asked for next.':'.');}
+    return 'No saved read on this computer. Sign in to read it.';
+  }
+  // srcPicker(box,{id,label,kinds,why}) draws the picker into box.
+  function srcPicker(box,o){
+    var id=o.id||'src',host={box:box,o:o};
+    var wrap=el('div','src-picker');wrap.id=id+'Source';box.appendChild(wrap);host.box=wrap;
+    host.redraw=function(){srcDraw(wrap,o,id);};srcHosts.push(host);
+    srcLoad(false);srcDraw(wrap,o,id);
+    return wrap;
+  }
+  function srcDraw(wrap,o,id){
+    var a=document.activeElement,typing=a&&wrap.contains(a)&&(a.type==='text'||a.type==='password'||a.tagName==='SELECT');
+    if(typing){return;}
+    var v=vmwareState()||{},list=srcEntries(o),active=list.filter(function(e){return e.active;})[0];
+    var reading=v.running&&(v.action==='connect'||v.action==='hyperv'||v.action==='open');
+    var busy=!!reading||vmSwitching||vmBusy||!!(v.running&&!vmReadActions[v.action]);
+    wrap.textContent='';
+    var row=el('div','src-row');
+    var lab=el('label','src-label',o.label||'Moving from');lab.setAttribute('for',id+'SourceSelect');row.appendChild(lab);
+    var sel=document.createElement('select');sel.id=id+'SourceSelect';sel.setAttribute('data-src-select','');
+    if(!active){sel.appendChild(new Option(list.length?'Choose where the VMs are':'Nothing read yet: connect below',''));}
+    [['Open now',function(e){return e.open;}],['Saved reads on this computer',function(e){return !e.open&&e.saved;}],['Recorded hosts (sign in to read)',function(e){return !e.open&&!e.saved;}]].forEach(function(g){
+      var mine=list.filter(g[1]);if(!mine.length){return;}var og=document.createElement('optgroup');og.label=g[0];
+      mine.forEach(function(e){var op=new Option(e.server+' ('+srcKindName(e)+') · '+srcLine(e),e.key);op.setAttribute('data-src-key',e.key);og.appendChild(op);});sel.appendChild(og);});
+    sel.value=active?active.key:'';sel.disabled=busy;
+    if(busy){sel.title=reading?'Reading. Choosing another waits until it ends.':'A VMware step is running. Choosing another waits until it ends.';}
+    row.appendChild(sel);
+    var add=el('button','secondary-button',srcState.connect===id?'Close':'Connect to another host or vCenter…');add.type='button';add.id=id+'SourceConnect';add.disabled=!!reading;add.setAttribute('aria-expanded',srcState.connect===id?'true':'false');row.appendChild(add);
+    wrap.appendChild(row);
+    var info=el('div','migrate-help src-info');info.setAttribute('data-src-info','');
+    info.textContent=reading?(v.message||'Reading…'):active?(srcKindName(active)+' '+active.server+(active.readAt?', read '+srcWhen(active.readAt):'')+(active.vms?', '+vmPlural(active.vms,'VM'):'')+'. '+srcActionText(active)):(o.why||'Choose where the VMs are, or connect to a host or vCenter.');
+    wrap.appendChild(info);
+    sel.addEventListener('change',function(){var e=list.filter(function(x){return x.key===sel.value;})[0];sel.blur();srcChoose(e,id);});
+    add.addEventListener('click',function(){if(srcState.connect===id){srcState.connect='';}else{srcState.connect=id;}srcDraw(wrap,o,id);var f=byId(id+'SrcServer')||byId(id+'SrcHvHost');if(f&&srcState.connect){f.focus();}});
+    // With nothing open, the sign-in shows by itself.
+    if(srcState.connect===id||(!list.length&&!reading)){wrap.appendChild(srcConnectPanel(o,id,v));}
+    else if(v.certificate&&srcState.connectFrom===id){wrap.appendChild(srcConnectPanel(o,id,v));}
+    var st=el('div','migrate-inline-status'+(srcState.error||v.status==='connectfailed'&&srcState.connectFrom===id?' error':''));st.id=id+'SourceStatus';st.setAttribute('role','status');
+    st.textContent=srcState.connectFrom===id&&v.status==='connectfailed'?(v.message||''):(srcState.msg&&srcState.msgFor===id?srcState.msg:'');wrap.appendChild(st);
+  }
+  function srcSay(id,text,error){srcState.msg=text;srcState.msgFor=id;var n=byId(id+'SourceStatus');if(n){n.textContent=text||'';n.className='migrate-inline-status'+(error?' error':'');}}
+  function srcChoose(e,id){
+    srcSay(id,'',false);
+    if(!e){return;}
+    if(e.active){return;}
+    if(e.open){vmSwitchConn(e.server);srcSay(id,'Showing '+e.server+'.',false);return;}
+    if(e.saved&&e.folder){request('POST','/api/vmware/open-inventory',{folder:e.folder},function(err){if(err){srcSay(id,err,true);srcRefreshAll();return;}srcSay(id,'Opened the saved read of '+e.server+'.',false);srcLoad(true);});return;}
+    // Only recorded: sign in to read it, here.
+    srcState.connect=id;srcState.kind=e.kind;if(e.kind==='hyperv'){srcState.host=e.server;}else{srcState.server=e.server;}
+    srcRefreshAll();var f=byId(e.kind==='hyperv'?id+'SrcHvHost':id+'SrcUser');if(f){f.focus();}
+  }
+  function srcConnectPanel(o,id,v){
+    var panel=el('div','src-connect');panel.setAttribute('data-src-connect','');
+    var kinds=o.kinds||['vsphere','hyperv'];
+    if(kinds.length>1){var ch=el('div','gd-choices src-kinds');
+      [['vsphere','VMware vCenter or ESXi','Signs in with the vCenter or host account.'],['hyperv','Hyper-V host or cluster','Your Windows sign-in, or another account.']].forEach(function(k){var b=wzChoice('data-src-kind',k[0],k[1],k[2],srcState.kind===k[0]);b.addEventListener('click',function(){srcState.kind=k[0];srcRefreshAll();});ch.appendChild(b);});panel.appendChild(ch);}
+    var kind=kinds.length>1?srcState.kind:kinds[0];
+    if(kind==='hyperv'){
+      var hrow=el('div','migrate-row field-row');
+      var hf=el('label','vm-field');hf.appendChild(el('span','','Hyper-V host or cluster'));var h=nwInput(id+'SrcHvHost',srcState.host,'hvclu.example.com (empty: this computer)');h.addEventListener('input',function(){srcState.host=h.value;});hf.appendChild(h);hrow.appendChild(hf);
+      var uf=el('label','vm-field');uf.appendChild(el('span','','User name'));var u=nwInput(id+'SrcHvUser',srcState.hvUser,'EXAMPLE\\admin');u.addEventListener('input',function(){srcState.hvUser=u.value;});uf.appendChild(u);
+      var pf=el('label','vm-field');pf.appendChild(el('span','','Password'));var p=document.createElement('input');p.type='password';p.id=id+'SrcHvPassword';p.autocomplete='new-password';p.maxLength=256;pf.appendChild(p);
+      var choice=signInChoice({key:'srcHv',idPrefix:id+'Src',fields:[uf,pf],clear:function(){u.value='';p.value='';srcState.hvUser='';},focus:function(){return u;}});
+      panel.appendChild(choice.el);hrow.appendChild(uf);hrow.appendChild(pf);panel.appendChild(hrow);
+      var all=el('label','vm-check'),ai=document.createElement('input');ai.type='checkbox';ai.id=id+'SrcAllNodes';ai.checked=srcState.allNodes;ai.addEventListener('change',function(){srcState.allNodes=ai.checked;});all.appendChild(ai);all.appendChild(el('span','','Read every node of its cluster'));panel.appendChild(all);
+      var go=el('button','primary-button','Read it');go.type='button';go.id=id+'SrcRead';panel.appendChild(go);
+      function readHv(){
+        var user=choice.current()?'':trimText(u.value),pass=choice.current()?'':p.value;
+        if(user&&!pass){srcSay(id,'Type the password for '+user+', or choose your current sign-in.',true);p.focus();return;}
+        var hostName=trimText(h.value);srcState.connectFrom=id;
+        vmPost('/api/vmware/hyperv',{host:hostName,user:user,password:pass,onlyThisHost:!ai.checked},null,function(err){p.value='';if(err){srcSay(id,err,true);return;}srcState.connect='';srcSay(id,'',false);vmMarkRunning('hyperv','connecting','Reading Hyper-V host '+(hostName||'this computer')+'.');});
+      }
+      go.addEventListener('click',readHv);p.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();readHv();}});
+      return panel;
+    }
+    if(!srcState.server&&!srcState.user&&v.lastServer&&!vmArr(v.connections).some(function(c){return vmHostKey(c.server)===vmHostKey(v.lastServer);})){srcState.server=v.lastServer;srcState.user=v.lastUser||'';}
+    panel.appendChild(el('p','migrate-help sign-in-why','vCenter and ESXi have their own accounts (vCenter Single Sign-On, or the host\'s root account), so your Windows sign-in cannot be passed through. Reading changes nothing in vSphere.'));
+    var row=el('div','migrate-row field-row');
+    function field(label,input){var f=el('label','vm-field');f.appendChild(el('span','',label));f.appendChild(input);row.appendChild(f);}
+    var s=nwInput(id+'SrcServer',srcState.server,'vcenter.example.com');s.addEventListener('input',function(){srcState.server=s.value;remembered();});field('vCenter or ESXi',s);
+    var us=nwInput(id+'SrcUser',srcState.user,'administrator@vsphere.local');us.addEventListener('input',function(){srcState.user=us.value;remembered();});field('User name',us);
+    var pw=document.createElement('input');pw.type='password';pw.id=id+'SrcPassword';pw.autocomplete='new-password';pw.maxLength=256;var pwf=el('label','vm-field'),pwl=el('span','','Password');pwf.appendChild(pwl);pwf.appendChild(pw);row.appendChild(pwf);
+    panel.appendChild(row);
+    function remembered(){pwl.textContent=vmRememberedFor(v,trimText(s.value),trimText(us.value))?'Password (remembered)':'Password';}remembered();
+    var rem=null;if(v.remember&&v.remember.enabled){var rl=el('label','vm-check');rem=document.createElement('input');rem.type='checkbox';rem.id=id+'SrcRemember';rem.checked=true;rl.appendChild(rem);rl.appendChild(el('span','','Remember this sign-in on this computer'));panel.appendChild(rl);}
+    var go2=el('button','primary-button','Sign in and read');go2.type='button';go2.id=id+'SrcRead';panel.appendChild(go2);
+    if(v.certificate&&srcState.connectFrom===id){var c=el('div','restore-alert warning');c.appendChild(document.createTextNode('Windows does not trust this server\'s certificate. SHA-256 thumbprint: '+v.certificate.thumbprint+'. Trust it only if it matches the one shown on the server. '));var t=el('button','secondary-button','Trust this thumbprint and connect');t.type='button';t.id=id+'SrcTrust';t.addEventListener('click',function(){readVc(v.certificate.thumbprint);});c.appendChild(t);panel.appendChild(c);}
+    function readVc(thumbprint){
+      var server=trimText(s.value),user=trimText(us.value),pass=pw.value||srcState.pass;
+      if(!server){srcSay(id,'Type the vCenter or ESXi host name.',true);s.focus();return;}
+      if(!user){srcSay(id,'Type a user name, for example administrator@vsphere.local or root.',true);us.focus();return;}
+      var held=vmArr(v.connections).some(function(x){return x.kind==='vsphere'&&x.signedIn&&String(x.account||'').toLowerCase()===user.toLowerCase()&&vmHostKey(x.server)===vmHostKey(server);});
+      if(!pass&&!held&&!vmRememberedFor(v,server,user)){srcSay(id,'Type the password for '+user+'.',true);pw.focus();return;}
+      // Kept only until this read ends, so trusting the certificate does not ask again.
+      srcState.pass=pass;srcState.connectFrom=id;
+      var body={server:server,user:user,password:pass};if(thumbprint){body.thumbprint=thumbprint;}if(rem&&rem.checked){body.remember=true;}
+      vmPost('/api/vmware/connect',body,null,function(err){pw.value='';if(err){srcState.pass='';srcSay(id,err,true);return;}srcSay(id,'',false);vmMarkRunning('connect','connecting','Connecting to '+server+' as '+user+'.');});
+    }
+    go2.addEventListener('click',function(){readVc('');});pw.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();readVc('');}});
+    return panel;
+  }
+  // A read that ended: the password is dropped and the list asked for again.
+  var srcLastRun='';
+  function srcWatch(v){
+    var run=v&&v.running?v.action:'',sig=run+'|'+(v?v.inventorySerial:'')+'|'+(v?v.status:'')+'|'+vmArr(v&&v.connections).length;
+    if(sig===srcLastRun){return;}var was=srcLastRun;srcLastRun=sig;
+    if(!run){if(v&&!v.certificate){srcState.pass='';}if(v&&v.status!=='connectfailed'&&!v.certificate&&/^(connect|hyperv)\|/.test(was)){srcState.connect='';srcState.connectFrom='';}}
+    if(was){srcLoad(true);}else{srcRefreshAll();}
+  }
   function wzWhy(node,text,error){node.textContent=text||'';node.className='wz-why'+(error?' error':'');}
   var nwChoice=wzChoice;
   function nwBrowse(input,mode){if(typeof pathBrowse==='function'){try{pathBrowse(input,{mode:mode||'folder'});}catch(e){}}}
@@ -12946,13 +13106,26 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // A section the person opened or closed stays that way when the step is
     // drawn again (a refresh must never fold what they are reading).
     if(same){Array.prototype.forEach.call(box.querySelectorAll('details[id]'),function(d){nwOpenDetails[d.id]=d.open;});}
-    box.textContent='';box.setAttribute('data-step',String(nw.step));nw.error=nw.error||'';
+    box.textContent='';nwFollowSource();box.setAttribute('data-step',String(nw.step));nw.error=nw.error||'';
     if(nw.source==='vms'&&nw.step>=1){nwFillDefaults();}
     [renderNwWhat,renderNwWhere,renderNwHow,renderNwWhen,renderNwReview,renderNwStatus][nw.step](box);
     Array.prototype.forEach.call(box.querySelectorAll('details[id]'),function(d){if(nwOpenDetails.hasOwnProperty(d.id)){d.open=nwOpenDetails[d.id];}});
     nwSig=nwSignature();renderNwStepper();renderNwNav();box.scrollTop=keep;
   }
   var nwOpenDetails={};
+  // Each source keeps its own ticks (rule 138): choosing another source in
+  // What shows its VMs, and choosing the first again brings its ticks back.
+  // A source changed past What (in Discovery) goes back to What.
+  var nwPicksBy={};
+  function nwFollowSource(){
+    if(nw.source!=='vms'){return;}
+    var key=vmInventory?String(vmInventory.serverType==='Hyper-V host'?'hyperv':'vsphere')+':'+String(vmInventory.server||'').toLowerCase():'';
+    if(nw.srcKey===undefined){nw.srcKey=key;return;}
+    if(key===nw.srcKey){return;}
+    if(nw.srcKey){nwPicksBy[nw.srcKey]=nw.picks;}
+    nw.picks=nwPicksBy[key]||{};nw.srcKey=key;
+    if(nw.step>0&&nw.step<5){nw.step=0;nw.reached=0;byId('nwStep').setAttribute('data-step','0');}
+  }
   function nwTick(){
     if(activeTab!=='wizard'){return;}
     if(!nwSwitchesAsked&&(vmwareState()||{}).hyperVHere){nwLoadPlans(true);}
@@ -12987,8 +13160,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(nwSrvMode()){renderNwSrvWhat(box);return;}
     if(nw.source!=='vms'){if(nw.source){box.appendChild(el('p','migrate-help','Next: choose where it is going.'));}return;}
     var v=vmwareState()||{};
-    if(!vmInventory||(nwInvType()==='vmware'&&!v.canPrepare)){box.appendChild(renderNwSignIn(v));}
+    box.appendChild(nwHeading('Where are the VMs now?'));
+    srcPicker(box,{id:'nw',label:'Moving from'});
     if(!vmInventory){return;}
+    if(nwInvType()==='vmware'&&!v.canPrepare&&!(v.running&&vmReadActions[v.action])){box.appendChild(renderNwSignIn(v));}
     var head=el('div','nw-vm-head');head.appendChild(el('strong','','VMs on '+(vmInventory.server||'the server read in Discovery')));
     var search=document.createElement('input');search.type='search';search.id='nwFilter';search.placeholder='Search VMs by name, host or folder';search.setAttribute('aria-label','Search VMs');search.value=nw.filter;search.spellcheck=false;head.appendChild(search);
     var by=document.createElement('select');by.id='nwPickBy';by.setAttribute('aria-label','Select by');vmPickByOptions(by);head.appendChild(by);
@@ -13018,8 +13193,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var go=el('button','primary-button',vmInventory?'Sign in again':'Read');go.type='button';go.id='nwConnect';row.appendChild(go);
     if(!vmInventory){var hv=el('button','secondary-button','Read a Hyper-V host instead');hv.type='button';hv.setAttribute('data-nw-tool','environment');row.appendChild(hv);}
     panel.appendChild(row);
-    if(v.certificate){var c=el('div','restore-alert warning');c.appendChild(document.createTextNode('Windows does not trust this server\'s certificate. SHA-256 thumbprint: '+v.certificate.thumbprint+'. Trust it only if it matches the one shown on the server. '));var t=el('button','secondary-button','Trust this thumbprint and connect');t.type='button';t.id='nwTrust';c.appendChild(t);panel.appendChild(c);}
-    var st=el('div','migrate-inline-status'+(v.status==='connectfailed'?' error':''),v.status==='connectfailed'?(v.message||''):'');st.id='nwConnectStatus';st.setAttribute('role','status');panel.appendChild(st);
+    if(v.certificate&&srcState.connectFrom!=='nw'){var c=el('div','restore-alert warning');c.appendChild(document.createTextNode('Windows does not trust this server\'s certificate. SHA-256 thumbprint: '+v.certificate.thumbprint+'. Trust it only if it matches the one shown on the server. '));var t=el('button','secondary-button','Trust this thumbprint and connect');t.type='button';t.id='nwTrust';c.appendChild(t);panel.appendChild(c);}
+    var mine=srcState.connectFrom!=='nw'&&v.status==='connectfailed';var st=el('div','migrate-inline-status'+(mine?' error':''),mine?(v.message||''):'');st.id='nwConnectStatus';st.setAttribute('role','status');panel.appendChild(st);
     return panel;
   }
   function nwConnect(thumbprint){
@@ -14212,7 +14387,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     rl.appendChild(el('span','','Remember it on this computer, so the plan carries on after a restart (kept encrypted by Windows for your account; use a dedicated vCenter account). Help, Settings can forget it.'));box.appendChild(rl);
     vcRememberLoad(function(){if(vcRememberView&&vcRememberView.enabled){rem.checked=true;}});
     var st=el('div','migrate-inline-status');st.id='mpSignInStatus';st.setAttribute('role','status');st.setAttribute('aria-live','polite');box.appendChild(st);
-    var hv=el('button','link-button','Is '+server+' a Hyper-V host? Read it in Discovery');hv.type='button';hv.addEventListener('click',function(){showTool('environment');});box.appendChild(hv);
+    var hv=el('button','link-button','Is '+server+' a Hyper-V host? Read it as one with my current sign-in');hv.type='button';hv.id='mpSignInHyperV';hv.addEventListener('click',function(){vmPost('/api/vmware/hyperv',{host:server,user:'',password:'',onlyThisHost:false},null,function(err){if(err){st.textContent=err;st.className='migrate-inline-status error';return;}vmMarkRunning('hyperv','connecting','Reading Hyper-V host '+server+'.');st.textContent='Reading '+server+' as a Hyper-V host.';st.className='migrate-inline-status';});});box.appendChild(hv);
     var say=function(text,bad){st.textContent=text;st.className='migrate-inline-status'+(bad?' error':'');};
     var run=function(){
       var u=trimText(user.value);
@@ -14300,8 +14475,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpPickBox').classList.toggle('hidden',!!edit);byId('mpName').disabled=!!edit;
     byId('mpNewTitle').textContent=edit?'Change the settings of '+mpEditing.name:'New migration plan';byId('mpCreate').textContent=edit?'Save settings':'Create plan';
     if(edit){return;}
+    var sh=byId('mpSourceHost');if(!sh.querySelector('.src-picker')){sh.textContent='';srcPicker(sh,{id:'mp',label:'VMs from'});}
     var inv=vmInventory,info=mpState&&mpState.inventory||{};
-    if(!inv){box.appendChild(el('div','vm-note',info.open?'Loading the inventory...':'Read vCenter, ESXi or a Hyper-V host in Discovery (VMware and Hyper-V) first.'));byId('mpPickCount').textContent='';byId('mpPickNames').textContent='';return;}
+    if(!inv){box.appendChild(el('div','vm-note',info.open?'Loading the inventory...':'Choose where the VMs are above, or connect to a host or vCenter.'));byId('mpPickCount').textContent='';byId('mpPickNames').textContent='';return;}
+    // Ticks belong to the source shown (rule 138).
+    var invIds={};vmArr(inv.vms).forEach(function(x){invIds[x.id]=true;});Object.keys(mpPicks).forEach(function(k){if(!invIds[k]){delete mpPicks[k];}});
     var used=mpInPlans(),f=mpPickText.toLowerCase(),shown=0,chosen=0,waves=mpState.waves||{};
     var names=[],hidden=0;
     vmArr(inv.vms).forEach(function(vm){
