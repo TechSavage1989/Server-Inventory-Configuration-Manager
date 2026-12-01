@@ -1,3 +1,7 @@
+## Published 3.4.13
+
+v3.4.13 was published 2026-12-01 09:46 UTC (4:46 AM Eastern) from main 4b3e6abb31aa6cf067d5db7126359ceae673caaf (fixes #464 and #463, batch #467 merge commit fd4faad6, publication #469). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46617804613 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.12. The executable's SHA-256 is 3ad5cfb6d9738a434139629e05aa2e1f662508abacd73a27ccc23d0ceaf40187 (35499304 bytes), the baseline for the next published-upgrade check. README screenshots of Migration plans and All jobs and servers were recaptured from the demo after publication; the tour and demo were refreshed in #464. The pinned layout on a real high-DPI screen still needs field validation.
+
 ## Release preparation for 3.4.13
 
 3.4.13 release preparation (2026-12-01). Migration plans and All jobs and servers pin their summary, filters and plan actions at the top and the actions for selected rows at the bottom while the list scrolls; plans sit in one line of tabs with a done-of-total badge, New plan never moves, and the plan last shown opens again after a restart (#464, rule 135). All jobs and servers shows the plan row's live step and rollback box (#463, rule 52). The published upgrade starts from the signed v3.4.12 executable, SHA-256 f5dedbb65dc216bb0d099a3a8915c62864df1ff5f868a2ed9e6b22f65f736663. The pinned layout on a real high-DPI screen still needs field validation.
