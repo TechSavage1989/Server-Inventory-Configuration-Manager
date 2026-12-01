@@ -5640,6 +5640,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForTimeout(300);assert.deepEqual(f.opens.slice(-1),['rollbacklog:r3']);
   // Every other way of moving has its steps.
   await f.page.waitForFunction(()=>document.querySelectorAll('#rbMethod option').length===2);
+  if(await f.page.locator('#rbGuides').getAttribute('open')===null){await f.page.locator('#rbGuides > summary').click();}
   await f.page.selectOption('#rbMethod','shares');assert((await f.page.locator('#rbGuide').textContent()).includes('Undo read-only'));
   // The dialog: not signed in to vCenter, so the sign-in shows and Roll back waits.
   await f.page.locator('[data-rb-item="r1"] [data-rb-open]').click();
