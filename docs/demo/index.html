@@ -3559,7 +3559,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var row=el('div','hb-actions');
       if(sum.buildable){row.appendChild(hbButton('Build a Hyper-V host from it','haBuild',function(){haBuildFrom([key]);},'primary-button'));}
       var del=hbButton('Delete record…','haDelete',function(){openMigrateDialog({title:'Delete the record of '+rec.name+'?',paragraphs:['The record is moved to Host-Archive\\Deleted under this computer\'s application data, so it can be put back by hand. Nothing changes on any host.',sum.status==='removed'?'This host is no longer listed by '+rec.server+', so it is not recorded again unless it comes back.':'The next read of '+rec.server+' records it again while it is still listed.'],label:'Type the name',expected:rec.name,understand:'I understand the record of '+rec.name+' is removed from the list',button:'Delete record',path:'/api/hostarchive',body:{action:'delete',key:key},field:'confirm',after:function(data){{haRecords=vmArr(data.records);haOpenKey='';byId('haDetail').textContent='';haRender();}}});});
-      row.appendChild(del);if(!sum.buildable&&sum.kind==='host'){row.appendChild(el('span','as-why',sum.platform==='hyperv'?'Build Hyper-V hosts drafts from ESXi hosts; this record is kept for reference.':'Its network adapters were not read, so it cannot be drafted from.'));}
+      row.appendChild(del);if(!sum.buildable&&sum.kind==='host'){row.appendChild(el('span','as-why','Its network adapters were not read, so it cannot be drafted from.'));}
       card.appendChild(row);box.appendChild(card);
     });
   }
@@ -3575,7 +3575,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!usable.length){box.appendChild(el('div','migrate-help','No recorded ESXi host has its network adapters on record yet. Read vCenter or ESXi in Discovery once; every host it lists is kept, even after it is removed.'));return;}
     var one=hbMode==='new',server=hbArchivePicks.length?(usable.filter(function(r){return r.key===hbArchivePicks[0];})[0]||{}).server:'';
     var w=el('div','vm-table-wrap'),t=el('table','vm-table'),th=el('thead',''),hr=el('tr','');
-    [one?'':'','Recorded ESXi host','Status','Server','Cluster','Adapters','Last seen'].forEach(function(x,i){var c=el('th',i===0?'vm-pick-col':'',x);hr.appendChild(c);});th.appendChild(hr);t.appendChild(th);
+    ['','Recorded host','Status','Server','Cluster','Adapters','Last seen'].forEach(function(x,i){var c=el('th',i===0?'vm-pick-col':'',x);hr.appendChild(c);});th.appendChild(hr);t.appendChild(th);
     var tb=el('tbody','');
     usable.forEach(function(r){
       var tr=el('tr',''),c=el('td','vm-pick-col'),inp=document.createElement('input');inp.type=one?'radio':'checkbox';inp.name='hbArchivePick';inp.setAttribute('data-hb-archive',r.key);inp.checked=hbArchivePicks.indexOf(r.key)>=0;inp.setAttribute('aria-label','Use '+r.name);
@@ -3584,7 +3584,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         hbRenderEditor();var again=document.querySelector('[data-hb-archive="'+r.key.replace(/"/g,'\\"')+'"]');if(again){again.focus();}
       });
       c.appendChild(inp);tr.appendChild(c);
-      var n=el('td','');n.appendChild(el('strong','',r.name));if(r.managementIp){n.appendChild(el('div','vm-count-sub',ipMaskText(r.managementIp)));}tr.appendChild(n);
+      var n=el('td','');n.appendChild(el('strong','',r.name));n.appendChild(el('div','vm-count-sub',haKindText(r)));if(r.managementIp){n.appendChild(el('div','vm-count-sub',ipMaskText(r.managementIp)));}tr.appendChild(n);
       var s=el('td','');s.setAttribute('data-sort',r.status);s.appendChild(haChip(r));tr.appendChild(s);
       tr.appendChild(el('td','',r.server));tr.appendChild(el('td','',r.cluster||''));tr.appendChild(el('td','',String(r.nics||0)));
       var seen=el('td','',mpTime(r.lastSeen));seen.setAttribute('data-sort',r.lastSeen||'');tr.appendChild(seen);
@@ -3592,7 +3592,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       tb.appendChild(tr);
     });
     t.appendChild(tb);w.appendChild(t);box.appendChild(w);
-    box.appendChild(el('div','as-why',(one?'Choose the host to draft from. ':'Tick the hosts of one vCenter or ESXi server. ')+(skipped?skipped+' recorded host'+(skipped===1?' is':'s are')+' not listed: Hyper-V hosts, and ESXi hosts whose adapters were not read.':'')));
+    box.appendChild(el('div','as-why',(one?'Choose the host to draft from. ':'Tick the hosts of one vCenter, ESXi or Hyper-V server. ')+(skipped?skipped+' recorded ESXi host'+(skipped===1?' is':'s are')+' not listed because '+(skipped===1?'its':'their')+' network adapters were not read.':'')));
   }
 
   function hbClusterPlan(plan){return !!(plan&&(plan.cluster&&(plan.cluster.enabled||plan.cluster.join)||vmArr(plan.nodes).length>1));}
@@ -3995,7 +3995,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var inventory=vmInventory&&vmInventory.serverType!=='Hyper-V host'?vmInventory:null;
     var use=el('label','vm-check'),toggle=document.createElement('input');toggle.type='checkbox';toggle.id='hbUseVmware';toggle.checked=hbImport;
     toggle.addEventListener('change',function(){hbImport=toggle.checked;hbRenderEditor();byId('hbUseVmware').focus();});
-    use.appendChild(toggle);use.appendChild(el('span','','Use settings from VMware / ESXi (optional)'));start.appendChild(use);
+    use.appendChild(toggle);use.appendChild(el('span','','Use settings from VMware, ESXi or a recorded host (optional)'));start.appendChild(use);
     if(hbImport){
       var srcRow=el('div','hb-source-choice');srcRow.setAttribute('role','radiogroup');srcRow.setAttribute('aria-label','Take the settings from');srcRow.appendChild(el('span','hb-field-label','Take the settings from'));
       [['open','The open VMware inventory'+(inventory?' ('+inventory.server+')':' (none is open)'),false],['archive','Recorded hosts, including removed ones',true]].forEach(function(o){
@@ -4005,8 +4005,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
     if(hbImport&&hbArchiveOn()){
       hbArchivePicker(start);
-      var reuseA=el('label','vm-check'),reuseIn=document.createElement('input');reuseIn.type='checkbox';reuseIn.id='hbReuseYes';reuseIn.checked=hbReuseNodes;
-      reuseIn.addEventListener('change',function(){hbReuseNodes=reuseIn.checked;});reuseA.appendChild(reuseIn);reuseA.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(reuseA);
+      var pickedHv=(haRecords||[]).some(function(r){return r.platform==='hyperv'&&hbArchivePicks.indexOf(r.key)>=0;});if(pickedHv){hbReuseNodes=false;}
+      if(!pickedHv){var reuseA=el('label','vm-check'),reuseIn=document.createElement('input');reuseIn.type='checkbox';reuseIn.id='hbReuseYes';reuseIn.checked=hbReuseNodes;
+      reuseIn.addEventListener('change',function(){hbReuseNodes=reuseIn.checked;});reuseA.appendChild(reuseIn);reuseA.appendChild(el('span','','Rebuild the ESXi hosts on the same hardware, one at a time'));start.appendChild(reuseA);}
       if(!inventory){row.appendChild(hbButton('Open Discovery','hbDiscover',function(){showTool('environment');}));}
     }else if(hbImport&&inventory){
       var one=hbMode==='new',choices=one?vmArr(inventory.hosts):vmArr(inventory.clusters);

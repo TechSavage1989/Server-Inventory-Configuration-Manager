@@ -5070,7 +5070,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const nics=[0,1,2,3].map(i=>({device:'vmnic'+i,mac:'00:50:56:a1:04:0'+i,speedMb:10000,switch:i<2?'vSwitch0':'vSwitch1',driver:'ixgben'}));
   const gone={key:'vsphere|vc.example.com|host|esx04.example.com',kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',cluster:'Prod',name:'esx04.example.com',status:'removed',why:'Not listed by the read of vc.example.com on 2026-11-30 09:00; last seen 2026-11-24 10:00.',firstSeen:'2026-11-20T10:00:00Z',lastSeen:'2026-11-24T10:00:00Z',managementIp:'192.0.2.24/23',model:'Example Systems R750',serial:'DEMO-SN-4',nics:4,macs:nics.map(n=>n.mac),vlans:['120'],datastores:1,vms:0,buildable:true};
   const here={...gone,key:'vsphere|vc.example.com|host|esx03.example.com',name:'esx03.example.com',status:'present',why:'',lastSeen:'2026-11-30T09:00:00Z',managementIp:'192.0.2.23/23'};
-  const hv={key:'hyperv|hv01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',status:'offline',why:'The last read could not reach it.',firstSeen:'2026-11-28T10:00:00Z',lastSeen:'2026-11-29T10:00:00Z',nics:2,datastores:1,vms:3,buildable:false};
+  const hv={key:'hyperv|hv01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',status:'offline',why:'The last read could not reach it.',firstSeen:'2026-11-28T10:00:00Z',lastSeen:'2026-11-29T10:00:00Z',nics:0,datastores:1,vms:3,buildable:true};
   f.hostArchive.records=[here,gone,hv];
   f.hostArchive.full[gone.key]={key:gone.key,kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',name:gone.name,cluster:'Prod',firstSeen:gone.firstSeen,lastSeen:gone.lastSeen,readBy:'EXAMPLE\\admin',host:{name:gone.name,details:{physicalNics:nics,vmkernel:[{device:'vmk0',ip:'192.0.2.24',mask:'255.255.254.0',portgroup:'Management Network',vlan:'120',services:['management']}],defaultGateway:'192.0.2.1',dnsServers:['192.0.2.10']}},datastores:[{name:'LUN01',type:'VMFS',capacityBytes:2199023255552}]};
   f.hostArchive.full[hv.key]={key:hv.key,kind:'host',platform:'hyperv',server:hv.server,name:hv.name,firstSeen:hv.firstSeen,lastSeen:hv.lastSeen,host:{name:hv.name},datastores:[]};
@@ -5089,9 +5089,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const detail=await p.locator('#haDetail').textContent();
   assert(/Not listed by the read/.test(detail)&&/vmnic3/.test(detail)&&/00:50:56:a1:04:03/.test(detail)&&/LUN01/.test(detail)&&/192\.0\.2\.24 \/ 255\.255\.254\.0/.test(detail),'the removed host keeps its adapters, addresses and storage');
   await layoutAt(f,'Recorded hosts');
-  // A Hyper-V record is kept for reference but cannot be drafted from.
+  // A Hyper-V record can be drafted from too; this one is deleted instead.
   await p.locator('[data-ha-open="'+hv.key+'"]').click();
-  await p.waitForFunction(()=>/HV-HOST01/.test(document.querySelector('#haDetail').textContent)&&!document.querySelector('#haBuild'));
+  await p.waitForFunction(()=>/HV-HOST01/.test(document.querySelector('#haDetail').textContent)&&document.querySelector('#haBuild'));
   await p.locator('#haDelete').click();await p.waitForSelector('#migrateDialog[open]');
   await p.locator('#migrateConfirmInput').fill('HV-HOST01');await p.locator('#migrateConfirmButton').click();
   await p.waitForFunction(()=>document.querySelectorAll('[data-ha-row]').length===2);

@@ -125,7 +125,7 @@ type hostArchiveSummary struct {
 	VMs          int       `json:"vms"`
 	Members      []string  `json:"members,omitempty"`
 	// Buildable is true for a host record Build Hyper-V hosts can draft
-	// from (an ESXi host whose adapters were read).
+	// from: any Hyper-V host, or an ESXi host whose adapters were read.
 	Buildable bool `json:"buildable"`
 }
 
@@ -583,7 +583,7 @@ func hostArchiveSummarize(record hostArchiveRecord, servers map[string]hostArchi
 			}
 			sort.Strings(s.VLANs)
 		}
-		s.Buildable = record.Platform == hostArchiveVSphere && host.Details != nil && len(host.Details.PhysicalNICs) > 0
+		s.Buildable = record.Platform == hostArchiveHyperV || (host.Details != nil && len(host.Details.PhysicalNICs) > 0)
 	}
 	if record.ClusterInfo != nil {
 		s.MemoryBytes = record.ClusterInfo.MemoryBytes

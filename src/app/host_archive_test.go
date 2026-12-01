@@ -129,7 +129,7 @@ func TestHostArchiveHyperVNodeReadDoesNotRemoveOtherNodes(t *testing.T) {
 	store.Ingest(hv(t0, nil, "HVNODE01", "HVNODE02"))
 	store.Ingest(hv(t0.Add(time.Hour), []string{"HVNODE01 is a member of cluster HVCL01; only that node was read."}, "HVNODE01"))
 	list := store.List()
-	if s := haSummary(t, list, "HVNODE02"); s.Status != hostArchivePresent || s.Platform != hostArchiveHyperV || s.Buildable {
+	if s := haSummary(t, list, "HVNODE02"); s.Status != hostArchivePresent || s.Platform != hostArchiveHyperV || !s.Buildable {
 		t.Fatalf("a one-node read must not remove the other node: %+v", s)
 	}
 	records, _ := store.Get([]string{haSummary(t, list, "HVNODE01").Key})
@@ -217,5 +217,65 @@ func TestHostArchiveFillsFromDiscoveryFolders(t *testing.T) {
 	}
 	if n := store.IngestFolders(folders); n != 0 {
 		t.Fatalf("a second fill must change nothing, wrote %d", n)
+	}
+}
+
+func TestHostArchiveDraftsBuildHyperVHostsFromRecordedHyperVHosts(t *testing.T) {
+	store := newHostArchive(t.TempDir())
+	t0 := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	node := func(name, ip string) vmHost {
+		return vmHost{Name: name, Datacenter: "192.0.2.45", Cluster: "HVCL01", ConnectionState: "connected", Cores: 32, MemoryBytes: 384 << 30, Details: &vmHostDetails{
+			ManagementIP: ip, DefaultGateway: "192.0.2.1", DNSServers: []string{"192.0.2.10"},
+			HyperV: &vmHostHyperV{VMPath: `C:\ClusterStorage\Volume1\Hyper-V`, VHDPath: `C:\ClusterStorage\Volume1\Hyper-V\Disks`, EnhancedSession: "Off", NUMASpanning: "On"}}}
+	}
+	inv := &vmInventory{Schema: 1, Server: "192.0.2.45", ServerType: hypervServerType, CollectedAt: t0, Datacenters: []string{"192.0.2.45"},
+		Clusters: []vmCluster{{Name: "HVCL01", Datacenter: "192.0.2.45", Hosts: 2}},
+		Hosts:    []vmHost{node("HV-NODE01", "192.0.2.31/24"), node("HV-NODE02", "192.0.2.32/24")},
+		Networks: []vmNetwork{{Name: "ConvergedSwitch", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VMCount: 2}, {Name: "ConvergedSwitch (VLAN 20)", Datacenter: "192.0.2.45", Switch: "ConvergedSwitch", VLAN: "20", VMCount: 3}, {Name: "Isolated", Datacenter: "192.0.2.45", Switch: "Isolated"}},
+		Datastores: []vmDatastore{{Name: "Volume1", Datacenter: "192.0.2.45", Type: "CSV", CapacityBytes: 4 << 40, FreeBytes: 1 << 40, VMCount: 5, Hosts: []string{"HV-NODE01", "HV-NODE02"}}, {Name: "C: on HV-NODE01", Datacenter: "192.0.2.45", Type: "NTFS", CapacityBytes: 500 << 30, Hosts: []string{"HV-NODE01"}}}}
+	store.Ingest(inv)
+	list := store.List()
+	n1, n2 := haSummary(t, list, "HV-NODE01"), haSummary(t, list, "HV-NODE02")
+	if !n1.Buildable {
+		t.Fatalf("a recorded Hyper-V host can be drafted from: %+v", n1)
+	}
+	records, _ := store.Get([]string{n1.Key, n2.Key})
+	plan, err := hvBuildSuggestFromHyperV(records, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.NoVMware || plan.Source != "192.0.2.45" || len(plan.Nodes) != 2 || plan.Nodes[0].Name != "HV-NODE01" || plan.Nodes[0].ManagementIP != "192.0.2.31/24" {
+		t.Fatalf("nodes = %+v", plan.Nodes)
+	}
+	if len(plan.Switches) != 2 || plan.Switches[0].Name != "ConvergedSwitch" || !plan.Switches[0].ManagementOS || plan.Switches[1].ManagementOS {
+		t.Fatalf("switches = %+v", plan.Switches)
+	}
+	vlan20 := false
+	for _, network := range plan.Networks {
+		if network.VLAN == "20" && network.Switch == "ConvergedSwitch" {
+			vlan20 = true
+		}
+	}
+	if !vlan20 || len(plan.Networks) != 3 {
+		t.Fatalf("networks = %+v", plan.Networks)
+	}
+	if !plan.Cluster.Enabled || plan.Cluster.Name != "HVCL01" || plan.Cluster.Witness != "disk" || len(plan.Sizing) != 1 || plan.Sizing[0].Datastore != "Volume1" {
+		t.Fatalf("cluster %+v sizing %+v", plan.Cluster, plan.Sizing)
+	}
+	if plan.Settings.EnhancedSession != "off" || plan.Settings.NumaSpanning != "on" || !strings.Contains(plan.Settings.VMPath, "Volume1") {
+		t.Fatalf("settings = %+v", plan.Settings)
+	}
+	if _, err := hvBuildCheckPlan(plan); err != nil {
+		t.Fatalf("the draft must be a valid plan: %v", err)
+	}
+	one, err := hvBuildSuggestFromHyperV(records, "hv-node02.example.com")
+	if err != nil || len(one.Nodes) != 1 || one.Nodes[0].Name != "HV-NODE02" || one.Cluster.Enabled {
+		t.Fatalf("single = %+v %v", one.Nodes, err)
+	}
+	esx := newHostArchive(t.TempDir())
+	esx.Ingest(haVC(t0, hvLayoutHost42("VMHOST002", "192.0.2.33", 2)))
+	mixed := append(records, esx.Records()...)
+	if _, err := hvBuildSuggestFromHyperV(mixed, ""); err == nil {
+		t.Fatal("ESXi and Hyper-V records must not be mixed")
 	}
 }

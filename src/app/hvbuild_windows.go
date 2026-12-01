@@ -618,6 +618,31 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 			return
 		}
 		records, err := a.hostArchiveStore().Get(input.Archive)
+		if err == nil && len(records) > 0 && records[0].Platform == hostArchiveHyperV {
+			// Recorded Hyper-V hosts draft through their own rules.
+			if busy {
+				hvBuildFail(response, http.StatusConflict, busyText+" Wait for it to finish first.")
+				return
+			}
+			drafted, err := hvBuildSuggestFromHyperV(records, input.Host)
+			if err != nil {
+				hvBuildFail(response, http.StatusBadRequest, hostArchiveSentence(err))
+				return
+			}
+			if input.Existing {
+				if existing == nil {
+					hvBuildFail(response, http.StatusBadRequest, "Read the existing Hyper-V cluster or host first.")
+					return
+				}
+				if drafted, err = hvBuildAdopt(&drafted, *existing); err != nil {
+					hvBuildFail(response, http.StatusBadRequest, err.Error())
+					return
+				}
+				drafted.NoVMware = true
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "plan": drafted})
+			return
+		}
 		if err == nil {
 			inventory, err = hostArchiveInventory(records)
 		}

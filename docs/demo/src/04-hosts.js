@@ -1,6 +1,7 @@
 /* Recorded hosts (host archive, rule 124): every host and cluster the demo's
    reads list, plus a fictional ESXi host removed from vCenter last week and
-   rebuilt since, still recorded and usable in Build Hyper-V hosts.
+   rebuilt since, still recorded and usable in Build Hyper-V hosts, and a
+   recorded Hyper-V host that can be drafted from too.
    Fictional names and addresses only. */
 (function(){
 'use strict';
@@ -22,7 +23,7 @@ function build(){
  list.push(hostRecord(gone,inv.server,inv.serverType||'vCenter Server',seen,first,'removed','Not listed by the read of '+inv.server+' on '+read.slice(0,16).replace('T',' ')+'; last seen '+seen.slice(0,16).replace('T',' ')+'.'));
  var hosts=list.filter(function(r){return r.sum.cluster==='Production';}).map(function(r){return r.sum.name;});
  list.push({sum:{key:'vsphere|'+inv.server+'|cluster|DC1|Production',kind:'cluster',platform:'vsphere',server:inv.server,serverType:inv.serverType||'vCenter Server',datacenter:'DC1',cluster:'Production',name:'Production',status:'present',firstSeen:first,lastSeen:read,nics:0,datastores:2,vms:12,members:hosts,buildable:false},rec:{schema:1,kind:'cluster',platform:'vsphere',server:inv.server,name:'Production',firstSeen:first,lastSeen:read,members:hosts,datastores:[],networks:[]}});
- list.push({sum:{key:'hyperv|hv-host01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv-host01.example.com',serverType:'Hyper-V host',cluster:'HVCLU01',name:'HV-HOST01',status:'present',firstSeen:iso(now()-2*86400000),lastSeen:iso(now()-7200000),managementIp:'192.0.2.32/24',model:'Example Systems R750',nics:4,datastores:1,vms:5,buildable:false},rec:{schema:1,kind:'host',platform:'hyperv',server:'hv-host01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',firstSeen:iso(now()-2*86400000),lastSeen:iso(now()-7200000),host:{name:'HV-HOST01',cluster:'HVCLU01'},datastores:[],networks:[]}});
+ list.push({sum:{key:'hyperv|hv-host01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv-host01.example.com',serverType:'Hyper-V host',cluster:'HVCLU01',name:'HV-HOST01',status:'present',firstSeen:iso(now()-2*86400000),lastSeen:iso(now()-7200000),managementIp:'192.0.2.32/24',model:'Example Systems R750',nics:0,datastores:1,vms:5,buildable:true},rec:{schema:1,kind:'host',platform:'hyperv',server:'hv-host01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',firstSeen:iso(now()-2*86400000),lastSeen:iso(now()-7200000),host:{name:'HV-HOST01',cluster:'HVCLU01'},datastores:[],networks:[]}});
  return list;
 }
 function all(){if(!records){records=build();}return records.filter(function(r){return !deleted[r.sum.key];});}
@@ -39,7 +40,14 @@ on('/api/hostarchive',function(q){
 X.archiveDraft=function(draft,d){
  var picked=(d.archive||[]).map(find).filter(Boolean);
  if(!picked.length){return 'A recorded host was not found; it may have been deleted.';}
- if(picked.some(function(r){return r.sum.platform!=='vsphere';})){return 'Only recorded ESXi hosts can be drafted from.';}
+ if(picked.some(function(r){return r.sum.platform==='hyperv';})){
+  if(picked.some(function(r){return r.sum.platform!=='hyperv';})){return 'Choose recorded Hyper-V hosts only.';}
+  draft.noVmware=true;draft.source=picked[0].sum.server;draft.layouts=[];draft.sizing=[];
+  var tpl=clone(draft.nodes[0]);draft.nodes=picked.map(function(r){var n=clone(tpl);n.esxi='';n.later=false;n.name=r.sum.name;n.managementIp=r.sum.managementIp||'';return n;});
+  draft.cluster.enabled=picked.length>1;draft.name=picked.length>1?'HVCLU01':picked[0].sum.name;
+  draft.notes=['Each virtual switch the recorded hosts had is drafted as a SET switch with the same name. Tick each switch\'s adapters after Read nodes.','Drafted from the host archive: what '+picked[0].sum.server+' reported for these hosts when it last listed them. Every value can be changed.'];
+  return '';
+ }
  var names=picked.map(function(r){return r.sum.name;}),template=draft.nodes.filter(function(n){return n.esxi;})[0];
  var nodes=[];names.forEach(function(name){var n=draft.nodes.filter(function(x){return x.esxi===name;})[0];if(!n&&template){n=clone(template);n.esxi=name;n.name='';}if(n){nodes.push(n);}});
  draft.nodes=nodes.concat(draft.nodes.filter(function(n){return n.existingHost;}));
