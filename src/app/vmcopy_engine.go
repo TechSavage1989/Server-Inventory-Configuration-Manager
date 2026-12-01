@@ -68,6 +68,25 @@ type vmCopyProgress struct {
 	// finished copy is verified; VerifyTotal is 0 until verify starts.
 	VerifyDone  int `json:"verifyDone,omitempty"`
 	VerifyTotal int `json:"verifyTotal,omitempty"`
+	// VerifyBytes and VerifyTotalBytes are the same in bytes, and
+	// VerifyStarted is when the read-back began, so a verify shows the
+	// same bar, speed and time left as the copy before it.
+	VerifyBytes      int64     `json:"verifyBytes,omitempty"`
+	VerifyTotalBytes int64     `json:"verifyTotalBytes,omitempty"`
+	VerifyStarted    time.Time `json:"verifyStarted,omitempty"`
+}
+
+// vmVerifyBytesOf is how many bytes of a copy of size bytes in chunks of
+// chunk bytes the first done chunks hold.
+func vmVerifyBytesOf(done int, chunk, size int64) int64 {
+	n := int64(done) * chunk
+	if n > size {
+		n = size
+	}
+	if n < 0 {
+		n = 0
+	}
+	return n
 }
 
 type vmVerifyProgressKey struct{}
@@ -609,7 +628,12 @@ func vmCopyTo(ctx context.Context, source vmCopySource, sink vmCopySink, options
 				return
 			}
 			lastReport = time.Now()
+			if progress.VerifyStarted.IsZero() {
+				progress.VerifyStarted = lastReport
+			}
 			progress.VerifyDone, progress.VerifyTotal = done, total
+			progress.VerifyBytes = vmVerifyBytesOf(done, state.ChunkSize, state.Size)
+			progress.VerifyTotalBytes = state.Size
 			report()
 		})
 	}

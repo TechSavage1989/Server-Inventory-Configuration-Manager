@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Verify copy for a migration plan's VM (movebatch_verify.go): the copies
@@ -83,14 +84,14 @@ func (a *application) startPlanVerify(runner *mbRunner, id, vmID string) error {
 			defer closeIPC()
 		}
 		report := vmVerifyReport{Title: "Copy verification: " + job.VMName, Subject: job.VMName, Plan: job.PlanName, Where: "copies on " + where, Version: appVersion}
-		last := -1
+		last, lastAt := -1, time.Time{}
 		vmVerifyCopies(ctx, &report, targets, func(done, total int64) {
 			if total <= 0 {
 				return
 			}
-			if percent := int(done * 100 / total); percent != last {
-				last = percent
-				runner.VerifyProgress(id, vmID, percent)
+			if percent := int(done * 100 / total); percent != last || time.Since(lastAt) >= time.Second {
+				last, lastAt = percent, time.Now()
+				runner.VerifyProgress(id, vmID, done, total)
 			}
 		})
 		a.mu.Lock()

@@ -100,3 +100,20 @@ func (w *vmWatchSource) ReadAt(p []byte, off int64) (int, error) {
 	}
 	return w.vmCopySource.ReadAt(p, off)
 }
+
+// Reading a finished copy back shows the same bar, speed and time left as
+// the copy did, over the bytes checked (owner 2026-12-01: verification
+// showed only a percent in text while the bar sat at 100%).
+func TestTransferBoardShowsVerifyProgress(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	board := newVMTransferBoard()
+	board.now = func() time.Time { return now }
+	board.Begin(vmTransfer{ID: "move-vm|Hard disk 1", Kind: "move", Source: "APP01", Size: 400 << 20})
+	board.Progress("move-vm|Hard disk 1", vmCopyProgress{Chunks: 100, Done: 100, BytesRead: 400 << 20, VerifyTotal: 100, VerifyDone: 10, VerifyBytes: 40 << 20, VerifyTotalBytes: 400 << 20})
+	now = now.Add(10 * time.Second)
+	board.Progress("move-vm|Hard disk 1", vmCopyProgress{Chunks: 100, Done: 100, BytesRead: 400 << 20, VerifyTotal: 100, VerifyDone: 35, VerifyBytes: 140 << 20, VerifyTotalBytes: 400 << 20})
+	got := board.List()[0]
+	if !got.Verifying || got.Percent != 35 || got.Rate != 10<<20 || got.ETASeconds != 26 || got.VerifyBytes != 140<<20 || got.VerifyTotalBytes != 400<<20 {
+		t.Fatalf("verifying transfer %+v", got)
+	}
+}
