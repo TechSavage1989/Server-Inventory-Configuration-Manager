@@ -59,7 +59,10 @@ func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM
 	if err != nil {
 		return mbPlaceInput{}, err
 	}
-	in := mbPlaceInput{NeedMB: int64(m.MemoryMB), NeedCPUs: m.CPUs}
+	in := mbPlaceInput{}
+	in.MinMB, in.MinWhat = mbGuestMinMB(m)
+	m, _ = mbSized(m, vm.Size)
+	in.NeedMB, in.NeedCPUs = int64(m.MemoryMB), m.CPUs
 	if !mbRemote(plan) {
 		in.Planned = t.a.computerName
 		in.CanMoveWhy = "This plan creates its VMs on this computer, " + t.a.computerName + "."

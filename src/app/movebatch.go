@@ -256,6 +256,9 @@ type mbVM struct {
 	Node      string       `json:"node,omitempty"`
 	StartedOn string       `json:"startedOn,omitempty"`
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Size is the VM's size on Hyper-V when the operator changed it
+	// (movebatch_size.go); nil keeps the source's.
+	Size *mbSize `json:"size,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }

@@ -66,6 +66,10 @@ type mbPlaceInput struct {
 	CanMoveWhy string
 	NeedMB     int64
 	NeedCPUs   int
+	// MinMB is the least memory the guest should get (mbGuestMinMB) and
+	// MinWhat what needs it; used to warn about Start with less memory.
+	MinMB   int64
+	MinWhat string
 	// Storage names the volume holding the copies and its free space.
 	Storage     string
 	StorageFree uint64
@@ -94,6 +98,13 @@ type mbPlacement struct {
 	// Why is one line in plain words; Detail what each node has free.
 	Why    string `json:"why"`
 	Detail string `json:"detail,omitempty"`
+	// FitMB is the most memory a node with free room can give the VM now
+	// (mbFitMB), offered as Start with less memory when nothing fits;
+	// FitNode is that node and FitWarn says what the smaller size takes
+	// away.
+	FitMB   int64  `json:"fitMB,omitempty"`
+	FitNode string `json:"fitNode,omitempty"`
+	FitWarn string `json:"fitWarn,omitempty"`
 }
 
 // errMBNoRoom stops a cutover before it changes anything.
@@ -163,6 +174,20 @@ func mbNodeLine(n mbNodeRoom) string {
 // mbDecidePlacement picks the node a VM starts on. pinned is the
 // operator's choice ("" is automatic).
 func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mbPlacement {
+	p := mbDecidePlacementOnly(vmName, pinned, in, now)
+	if p.Chosen == "" {
+		p.FitMB, p.FitNode = mbFitMB(in)
+		if p.FitMB > 0 {
+			p.Why += fmt.Sprintf(" It would start on %s with %s of memory.", p.FitNode, vmMemText(p.FitMB))
+			if in.MinMB > 0 && p.FitMB < in.MinMB {
+				p.FitWarn = fmt.Sprintf("%s is below the %s %s needs to run well; it may be slow or fail to start.", vmMemText(p.FitMB), vmMemText(in.MinMB), in.MinWhat)
+			}
+		}
+	}
+	return p
+}
+
+func mbDecidePlacementOnly(vmName, pinned string, in mbPlaceInput, now time.Time) mbPlacement {
 	p := mbPlacement{Checked: now.UTC(), NeedMB: in.NeedMB, NeedCPUs: in.NeedCPUs, Planned: in.Planned, CanMove: in.CanMove, CanMoveWhy: in.CanMoveWhy, Storage: in.Storage, StorageFree: in.StorageFree}
 	nodes := append([]mbNodeRoom(nil), in.Nodes...)
 	for i := range nodes {

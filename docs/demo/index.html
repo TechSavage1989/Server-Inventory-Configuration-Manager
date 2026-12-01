@@ -328,7 +328,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* Workspace polish: grouped categories, quick actions, shortcuts */
 .vm-ack{display:inline-block;margin-top:calc(3*var(--sp))}
 .vl-dialog{width:min(1100px,94vw);max-width:94vw}
-.pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}
+.pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.sz-warn{margin:0;padding-left:18px;min-height:1.4em;color:#b54708}.sz-warn li{margin:2px 0}.sz-warn.ok{list-style:none;padding-left:0;color:inherit}.nw-sizes td{vertical-align:middle}
 .pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}
 .cut-slots{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot:empty{display:none}
 .usable-badge{display:inline-flex;align-items:center;gap:calc(6*var(--sp));margin-top:calc(4*var(--sp));padding:1px calc(8*var(--sp));border:1px solid #a7d8b8;border-radius:10px;background:#f2fbf5;color:#1f6a3a;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:nowrap;cursor:pointer;min-height:0;width:auto}.usable-badge.none{border-color:#d6e0ee;background:#f5f8fd;color:#52647c;cursor:default}.usable-badge:hover:not(.none){border-color:#1d8a52}.usable-badge:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.usable-badge small{color:#3c5a48;font-size:inherit;opacity:.85}
@@ -2525,6 +2525,21 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <div class="helper" id="plStorage"></div>
     <div class="about-actions"><button class="secondary-button" id="plCheck" type="button">Read the hosts again</button><button class="primary-button" id="plSave" type="button">Use this choice</button></div>
     <div class="helper pt-why" id="plWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog class="shortcuts-dialog pt-dialog" id="szDialog" aria-labelledby="szTitle">
+  <div class="shortcuts-head"><h2 id="szTitle">Size on Hyper-V</h2><button class="secondary-button" id="szClose" type="button">Close</button></div>
+  <div class="about-body">
+    <div class="helper" id="szSource">Reading what the VM has on VMware…</div>
+    <div class="mp-three field-row">
+      <label class="vm-field">Memory (GB)<input type="text" id="szMemory" inputmode="decimal" maxlength="7" autocomplete="off" spellcheck="false"></label>
+      <label class="vm-field">Processors<input type="text" id="szCpus" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <label class="vm-check"><input type="checkbox" id="szDynamic"><span>Dynamic memory: it starts with this much, Hyper-V may take it down to half (at least 512 MB) when it is idle and give it up to what it had on VMware when it is busy</span></label>
+    <div class="helper">Only the new Hyper-V VM gets this size, for its test and its cutover. The VMware VM is not changed.</div>
+    <ul class="sz-warn" id="szWarn" role="status" aria-live="polite"></ul>
+    <div class="about-actions"><button class="secondary-button" id="szSame" type="button">Same as on VMware</button><button class="primary-button" id="szSave" type="button">Use this size</button></div>
+    <div class="helper pt-why" id="szWhy" role="status" aria-live="polite"></div>
   </div>
 </dialog>
 <dialog class="shortcuts-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
@@ -12026,7 +12041,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';name.appendChild(ct);}tr.appendChild(name);
     var cu=el('td','',r.customer||'');cu.setAttribute('data-col','customer');tr.appendChild(cu);var me=el('td','',r.method||'');me.setAttribute('data-col','method');tr.appendChild(me);
-    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.rolledBack&&r.kind==='plan'){st.appendChild(asRollbackBox(r));}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.placement&&r.kind==='plan'){st.appendChild(placeBox(r.placement,r.name,{key:'as:'+r.key,startOn:function(n){plStartAsk(r.plan,r.planName||'',r.vm,r.name,n,function(){asLoad();});},choose:function(){var go=function(){plOpen(r.plan,r.vm);};if(mpState&&vmArr(mpState.plans).length){go();}else{request('GET','/api/plans',null,function(e,d){if(!e){mpState=d||{};}go();});}}}));}if(r.leftover&&r.kind==='plan'){st.appendChild(loBox(r.leftover,r.name,{key:'as:'+r.key,clean:function(){mpLoAsk(r.plan,r.vm,r.name,r.leftover,function(){asLoad();});},check:function(){mpLoCheck(r.plan,r.vm,null,function(){asLoad();});}}));}if(r.reason&&!r.leftover&&!r.placement&&!(r.rolledBack&&r.kind==='plan')){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{leftover:function(){mpLoAsk(r.plan,r.vm,r.name,null,function(){asLoad();});},retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}if(vmArr(r.actions).indexOf('resumecutover')>=0){var rcb=el('button','secondary-button','Resume and cut over now');rcb.type='button';rcb.setAttribute('data-as-resumecut',r.key);rcb.title='Resumes '+r.name+' alone and starts its overdue cutover now';rcb.addEventListener('click',function(){cfmAsk({names:[r.name],title:'Resume and cut over '+r.name+'?',text:[r.name+' is resumed by itself (the rest of its plan stays as it is) and its scheduled cutover starts now: its guest is shut down, its last changes are copied and verified, and the Hyper-V VM is created.'],button:'Resume and cut over now'},function(){asPost({action:'resumecutover',keys:[r.key],confirm:'1'});});});st.appendChild(rcb);}tr.appendChild(st);
+    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.rolledBack&&r.kind==='plan'){st.appendChild(asRollbackBox(r));}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.placement&&r.kind==='plan'){st.appendChild(placeBox(r.placement,r.name,{key:'as:'+r.key,startOn:function(n){plStartAsk(r.plan,r.planName||'',r.vm,r.name,n,function(){asLoad();});},startSmaller:function(mb,node,warn){szStartAsk(r.plan,r.planName||'',r.vm,r.name,mb,node,warn,function(){asLoad();});},choose:function(){var go=function(){plOpen(r.plan,r.vm);};if(mpState&&vmArr(mpState.plans).length){go();}else{request('GET','/api/plans',null,function(e,d){if(!e){mpState=d||{};}go();});}}}));}if(r.leftover&&r.kind==='plan'){st.appendChild(loBox(r.leftover,r.name,{key:'as:'+r.key,clean:function(){mpLoAsk(r.plan,r.vm,r.name,r.leftover,function(){asLoad();});},check:function(){mpLoCheck(r.plan,r.vm,null,function(){asLoad();});}}));}if(r.reason&&!r.leftover&&!r.placement&&!(r.rolledBack&&r.kind==='plan')){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{leftover:function(){mpLoAsk(r.plan,r.vm,r.name,null,function(){asLoad();});},retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}if(vmArr(r.actions).indexOf('resumecutover')>=0){var rcb=el('button','secondary-button','Resume and cut over now');rcb.type='button';rcb.setAttribute('data-as-resumecut',r.key);rcb.title='Resumes '+r.name+' alone and starts its overdue cutover now';rcb.addEventListener('click',function(){cfmAsk({names:[r.name],title:'Resume and cut over '+r.name+'?',text:[r.name+' is resumed by itself (the rest of its plan stays as it is) and its scheduled cutover starts now: its guest is shut down, its last changes are copied and verified, and the Hyper-V VM is created.'],button:'Resume and cut over now'},function(){asPost({action:'resumecutover',keys:[r.key],confirm:'1'});});});st.appendChild(rcb);}tr.appendChild(st);
     var pg=el('td','as-progress');pg.setAttribute('data-col','progress');
     var step=asLiveStep(r),own=step&&step.own;if(step){pg.appendChild(el('div','as-phase',step.text));}
     if(own||r.percent>=0){
@@ -13077,6 +13092,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var offLine=nwCheck('nwFixUpOffline','If no guest administrator account is held for a VM, fix it up from the Hyper-V host instead: the new VM is shut down through Windows once, a one-time startup fix-up is written onto its disk, and it starts again (no account is created or changed)',o.fixUpOffline!==false,function(on){o.fixUpOffline=on;}),offCb=offLine.querySelector('input');offCb.disabled=!o.fixUp;box.appendChild(offLine);
       var gaHost=el('div','');gaHost.id='nwGaHost';box.appendChild(gaHost);
       var nwGaShow=function(){gaHost.textContent='';if(o.fixUp){vmGuestAutoPanel(gaHost,'nwGa');}};nwGaShow();}
+    box.appendChild(nwSizesFold());
     var adv=document.createElement('details');adv.className='nw-advanced';adv.id='nwAdvanced';adv.appendChild(el('summary','','Advanced: sync interval, VMs at once, bandwidth, test network'));
     var three=el('div','mp-three');
     var sync=document.createElement('select');sync.id='nwSync';[[5,'5 minutes (near real time)'],[10,'10 minutes'],[15,'15 minutes'],[30,'30 minutes'],[60,'hour'],[120,'2 hours'],[240,'4 hours'],[720,'12 hours'],[1440,'day']].forEach(function(x){sync.appendChild(new Option(x[1],String(x[0])));});sync.value=String(o.syncMinutes);
@@ -13103,6 +13119,18 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     cxEditor(cxd,nwCx(),{prefix:'nwCx',vms:nwPickedVMs(),server:vmInventory&&vmInventory.server,onChange:renderNwNav});box.appendChild(cxd);
   }
   function nwCx(){if(!nw.cx){nw.cx=cxNew();}return nw.cx;}
+  // Size on Hyper-V for each chosen VM (movebatch_size.go): the VMware size
+  // unless changed here; sent as sizes when the plan is created.
+  function nwSizesFold(){
+    if(!nw.sizes){nw.sizes={};}var vms=nwPickedVMs(),changed=vms.filter(function(vm){return nw.sizes[vm.id];}).length;
+    var d=keepOpen(document.createElement('details'),'nwSizes');d.className='nw-advanced';d.id='nwSizes';d.appendChild(el('summary','','Size on Hyper-V: memory and processors'+(changed?' ('+changed+' changed)':'')));
+    var t=el('table','mp-table nw-sizes'),h=el('tr');['VM','On VMware','On Hyper-V',''].forEach(function(x){h.appendChild(el('th','',x));});var th=el('thead');th.appendChild(h);t.appendChild(th);var tb=el('tbody');
+    vms.forEach(function(vm){var tr=el('tr');tr.setAttribute('data-nw-size-row',vm.id);tr.appendChild(el('td','',vm.name));tr.appendChild(el('td','',plGB(vm.memoryMb||0)+', '+(vm.cpus||1)+' processor'+((vm.cpus||1)===1?'':'s')));
+      var sz0=nw.sizes[vm.id];tr.appendChild(el('td','',sz0?szText(sz0):'Same as on VMware'));var td=el('td'),b=el('button','secondary-button',sz0?'Change…':'Change size…');b.type='button';b.setAttribute('data-nw-size',vm.id);
+      b.addEventListener('click',function(){szOpen({vm:vm.id,name:vm.name,server:vmInventory&&vmInventory.server||'',size:nw.sizes[vm.id]||null,source:{memoryMB:vm.memoryMb||0,cpus:vm.cpus||1},onSave:function(size){if(size){nw.sizes[vm.id]=size;}else{delete nw.sizes[vm.id];}renderNw();}});});td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);});
+    t.appendChild(tb);d.appendChild(el('div','helper','Give a VM less memory or fewer processors so it fits the Hyper-V hosts. Only the new VM gets this size; the VMware VM is not changed.'));d.appendChild(t);return d;
+  }
+  function nwSizesBody(){var out={};nwPickedVMs().forEach(function(vm){if(nw.sizes&&nw.sizes[vm.id]){out[vm.id]=nw.sizes[vm.id];}});return out;}
   function nwDryBody(){var o=nw.opts,methods={};nwOfflineVMs().forEach(function(vm){methods[vm.id]='offline';});var hvr=nwRemote()?nwHvr():null;
     return {server:vmInventory&&vmInventory.server||'',vmIds:nwPickedVMs().map(function(vm){return vm.id;}),methods:methods,syncMinutes:o.syncMinutes,concurrency:o.concurrency,throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd},copyRoot:trimText(nw.copyRoot),remoteHost:hvr?hvr.host:'',node:nw.node||'',fixUp:!!(o.fixUp&&o.startVms)};}
   // Cutover actions (AGENTS.md rule 119): per VM a new address, gateway and
@@ -13502,7 +13530,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var name=trimText(nw.name),confirm=cfmSend(nw.confirm,nw.name);
     var create=function(){
       var methods={};nwOfflineVMs().forEach(function(vm){methods[vm.id]='offline';});
-      request('POST','/api/plans',{action:'create',name:name,settings:settings,vmIds:ids,methods:methods,rdms:nwRdmBody()},function(err,data){
+      request('POST','/api/plans',{action:'create',name:name,settings:settings,vmIds:ids,methods:methods,rdms:nwRdmBody(),sizes:nwSizesBody()},function(err,data){
         if(err){fail(err);return;}
         nw.planId=data.id||'';nwStorePlan(nw.planId);nw.statusKind='plan';
         var timed=nwWaveList().filter(function(w){var c=nw.cut[w];return c&&c.mode==='at';}),errors=[];
@@ -13777,7 +13805,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // the times and the name start empty (comparison report UX idea 8).
   function nwStartAnother(){
     var keepSrv=nw.srv;
-    nw.step=0;nw.reached=0;nw.picks={};nw.methods={};nw.filter='';nw.waves={};nw.cut={};nw.waveMode='';nw.startMode='now';nw.startAt='';
+    nw.step=0;nw.reached=0;nw.picks={};nw.methods={};nw.sizes={};nw.filter='';nw.waves={};nw.cut={};nw.waveMode='';nw.startMode='now';nw.startAt='';
     nw.name='';nw.confirm='';nw.planId='';nw.busy=false;nw.error='';nw.statusFilter='';nw.statusKind='';nw.recheckedAt='';nwRowsChosen={};nwSrvChosen={};
     nw.srv=Object.assign({},keepSrv,{picks:{},confirm:'',agents:[],hosts:'',instError:'',action:'sync',cutAt:''});
     try{localStorage.removeItem('simm.wizard.servers');}catch(e){}
@@ -14364,7 +14392,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function ptChosenPoint(){var f=ptVM();if(!f){return null;}var ps=vmArr(f.vm.points);for(var i=0;i<ps.length;i++){if(ps[i].at===pt.chosen){return ps[i];}}return null;}
   function ptClose(){var d=byId('ptDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
   byId('ptClose').addEventListener('click',ptClose);
-  byId('plClose').addEventListener('click',function(){var d=byId('plDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});byId('plCheck').addEventListener('click',plRead);byId('plSave').addEventListener('click',plSave);
+  byId('plClose').addEventListener('click',function(){var d=byId('plDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
+  byId('szClose').addEventListener('click',szClose);byId('szSave').addEventListener('click',szSave);byId('szSame').addEventListener('click',function(){szFill(null);szCheck();});
+  ['szMemory','szCpus'].forEach(function(id){byId(id).addEventListener('input',szCheck);});byId('szDynamic').addEventListener('change',szCheck);byId('plCheck').addEventListener('click',plRead);byId('plSave').addEventListener('click',plSave);
   byId('ptTest').addEventListener('click',function(){
     var f=ptVM(),p=ptChosenPoint();if(!f||!p||this.disabled){return;}var b=this;b.disabled=true;pt.busy=true;byId('ptWhy').textContent='Making the test VM from the copy of '+mpTime(p.at)+'…';
     request('POST','/api/plans',{action:'test',id:f.plan.id,vmIds:[f.vm.id],point:p.latest?'':p.at},function(err){pt.busy=false;if(err){byId('ptWhy').textContent=err;b.disabled=false;return;}ptClose();if(typeof mpLoad==='function'){mpLoad();}});
@@ -14460,10 +14490,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     return bits.join(' · ');
   }
   function plLine(v,plan){
-    if(!plCanChoose(plan)||v.state==='done'){return null;}
-    var row=el('div','mp-notes mp-place');row.setAttribute('data-mp-place-line',v.id);
-    row.appendChild(document.createTextNode(v.node?'Starts on '+v.node+' (chosen by you). ':'Starts on the node with room at cutover. '));
-    if(v.state!=='cutting'){var b=el('button','link-button','Choose where it starts…');b.type='button';b.setAttribute('data-mp-place',v.id);b.title='Shows what '+v.name+' needs and what each Hyper-V host has free; nothing is changed until you choose';b.addEventListener('click',function(){plOpen(plan.id,v.id);});row.appendChild(b);}
+    if(v.state==='done'||!plan){return null;}
+    var can=plCanChoose(plan),row=el('div','mp-notes mp-place');row.setAttribute('data-mp-place-line',v.id);
+    if(can){row.appendChild(document.createTextNode(v.node?'Starts on '+v.node+' (chosen by you). ':'Starts on the node with room at cutover. '));
+      if(v.state!=='cutting'){var b=el('button','link-button','Choose where it starts…');b.type='button';b.setAttribute('data-mp-place',v.id);b.title='Shows what '+v.name+' needs and what each Hyper-V host has free; nothing is changed until you choose';b.addEventListener('click',function(){plOpen(plan.id,v.id);});row.appendChild(b);}}
+    if(v.size){var st=el('span','',' Size on Hyper-V: '+szText(v.size)+'. ');st.setAttribute('data-mp-size-text',v.id);row.appendChild(st);}
+    if(v.state!=='cutting'){var z=el('button','link-button',v.size?'Change size…':'Size on Hyper-V…');z.type='button';z.setAttribute('data-mp-size',v.id);z.title='Give the new Hyper-V VM less (or more) memory or fewer processors so it fits; the VMware VM is not changed';z.addEventListener('click',function(){szOpen({plan:plan.id,vm:v.id,name:v.name,size:v.size});});row.appendChild(z);}
     return row;
   }
   function placeBox(p,name,o){
@@ -14473,14 +14505,65 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(p.detail){detailFold(box,p.detail,'placedetail:'+o.key);}
     var row=el('div','mp-row-actions');
     vmArr(p.others).forEach(function(n,i){var b=el('button',i===0?'primary-button':'secondary-button','Start on '+n+' instead');b.type='button';b.setAttribute('data-place-start',n);b.title=n+' has room for '+name+'. Its guest is shut down now, its last changes are copied and the new VM starts on '+n+'.';b.addEventListener('click',function(){o.startOn(n);});row.appendChild(b);});
+    if(p.fitMB&&o.startSmaller){var sm=el('button',vmArr(p.others).length?'secondary-button':'primary-button','Start with less memory ('+plGB(p.fitMB)+' fits)');sm.type='button';sm.setAttribute('data-place-smaller',String(p.fitMB));sm.title=name+' starts on '+(p.fitNode||'the node with the most room')+' with '+plGB(p.fitMB)+' of memory instead of '+plGB(p.needMB)+'. The VMware VM is not changed.';sm.addEventListener('click',function(){o.startSmaller(p.fitMB,p.fitNode||'',p.fitWarn||'');});row.appendChild(sm);}
     var c=el('button','secondary-button','Choose where it starts…');c.type='button';c.setAttribute('data-place-choose',o.key);c.addEventListener('click',o.choose);row.appendChild(c);
-    box.appendChild(row);return box;
+    box.appendChild(row);if(p.fitMB&&p.fitWarn){var fw=el('div','vm-note sz-fitwarn','With '+plGB(p.fitMB)+': '+p.fitWarn);fw.setAttribute('data-place-fitwarn','1');box.appendChild(fw);}return box;
   }
   function plStartAsk(planId,planName,vmId,name,node,after){
     openMigrateDialog({title:'Start '+name+' on '+node,path:'/api/plans',field:'confirm',expected:planName,label:"Type the plan's name to confirm",button:'Start on '+node,
       understand:'I understand '+name+' is shut down now and its new VM is created and started on '+node,
       paragraphs:[name+'\'s copies are on storage every node of the cluster reaches, so '+node+' can start it. Its guest is shut down now, its last changes are copied and verified, and the Hyper-V VM is created on '+node+'.','The copies stay where they are. Before anything changes, '+node+' is read again; if it no longer has room nothing is changed and this row says why.'],
       body:{action:'startOn',id:planId,vmIds:[vmId],node:node},after:after});
+  }
+  function szStartAsk(planId,planName,vmId,name,mb,node,warn,after){
+    var paras=[name+' is created on Hyper-V with '+plGB(mb)+' of memory'+(node?' on '+node:'')+', so it fits. Its guest is shut down now, its last changes are copied and verified, and the Hyper-V VM is created and started.','The VMware VM keeps its own size. You can give the new VM more memory later in Hyper-V Manager while it is off, or move it to a node with more room.'];
+    if(warn){paras.push(warn);}
+    openMigrateDialog({title:'Start '+name+' with '+plGB(mb),path:'/api/plans',field:'confirm',expected:planName,label:"Type the plan's name to confirm",button:'Start with '+plGB(mb),
+      understand:'I understand '+name+' is shut down now and its new VM starts with '+plGB(mb)+' of memory',paragraphs:paras,
+      body:{action:'startSmaller',id:planId,vmIds:[vmId],node:node,size:{memoryMB:mb}},after:after});
+  }
+  // Size on Hyper-V (movebatch_size.go): memory, dynamic memory and
+  // processors of the new VM only; empty keeps the VMware sizes.
+  var sz={plan:'',vm:'',name:'',server:'',src:null,size:null,onSave:null,timer:0,seq:0};
+  function szText(size){if(!size){return 'the same as on VMware';}var b=[];if(size.memoryMB){b.push(plGB(size.memoryMB)+' of memory');}if(size.dynamic){b.push('dynamic memory');}if(size.cpus){b.push(size.cpus+' processor'+(size.cpus===1?'':'s'));}return b.join(', ')||'the same as on VMware';}
+  function szFill(size){byId('szMemory').value=size&&size.memoryMB?String(Math.round(size.memoryMB/1024*100)/100):(sz.src?String(Math.round(sz.src.memoryMB/1024*100)/100):'');byId('szCpus').value=size&&size.cpus?String(size.cpus):(sz.src?String(sz.src.cpus):'');byId('szDynamic').checked=!!(size&&size.dynamic);}
+  function szRead(){
+    var gb=Number(String(byId('szMemory').value).replace(',','.')),cpus=Number(byId('szCpus').value),out={memoryMB:0,cpus:0,dynamic:byId('szDynamic').checked};
+    if(trimText(byId('szMemory').value)!==''){if(!(gb>0)){return {error:'Type the memory in GB, such as 8 or 12.5.'};}out.memoryMB=Math.round(gb*1024);}
+    if(trimText(byId('szCpus').value)!==''){if(!(cpus>=1&&cpus<=240&&Math.floor(cpus)===cpus)){return {error:'Type a whole number of processors from 1 to 240.'};}out.cpus=cpus;}
+    if(sz.src){if(out.memoryMB===sz.src.memoryMB){out.memoryMB=0;}if(out.cpus===sz.src.cpus){out.cpus=0;}}
+    return out;
+  }
+  function szEmpty(x){return !x||(!x.memoryMB&&!x.cpus&&!x.dynamic);}
+  function szOpen(o){
+    sz={plan:o.plan||'',vm:o.vm,name:o.name||'the VM',server:o.server||'',src:o.source||null,size:o.size||null,onSave:o.onSave||null,timer:0,seq:0};
+    byId('szTitle').textContent='Size of '+sz.name+' on Hyper-V';byId('szWhy').textContent='';byId('szWarn').textContent='';byId('szSource').textContent=sz.src?'On VMware: '+plGB(sz.src.memoryMB)+' of memory and '+sz.src.cpus+' processors.':'Reading what '+sz.name+' has on VMware…';
+    szFill(sz.size);var d=byId('szDialog');if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('szMemory').focus();szCheck(true);
+  }
+  function szClose(){clearTimeout(sz.timer);var d=byId('szDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  function szCheck(now){
+    clearTimeout(sz.timer);var size=szRead(),warn=byId('szWarn');
+    if(size.error){byId('szWhy').textContent=size.error;byId('szSave').disabled=true;return;}
+    byId('szWhy').textContent='';byId('szSave').disabled=false;var seq=++sz.seq;
+    sz.timer=setTimeout(function(){
+      request('POST','/api/plans',{action:'sizeInfo',id:sz.plan,server:sz.server,vmIds:[sz.vm],size:szEmpty(size)?null:size},function(err,data){
+        if(seq!==sz.seq){return;}
+        if(err){byId('szWhy').textContent=err;return;}
+        var first=!sz.src;sz.src=data&&data.source||sz.src;if(sz.src){byId('szSource').textContent='On VMware: '+plGB(sz.src.memoryMB)+' of memory and '+sz.src.cpus+' processors. On Hyper-V: '+(data.text||'')+'.';}
+        if(first&&sz.src&&trimText(byId('szMemory').value)===''){szFill(sz.size);}
+        warn.textContent='';var w=vmArr(data&&data.warnings);warn.className='sz-warn'+(w.length?'':' ok');
+        if(!w.length){warn.appendChild(el('li','',szEmpty(size)?'The new VM gets the same size as on VMware.':'Nothing to watch for at this size.'));}
+        w.forEach(function(t){warn.appendChild(el('li','',t));});});
+    },now===true?0:250);
+  }
+  function szSave(){
+    var size=szRead();if(size.error){byId('szWhy').textContent=size.error;return;}
+    var keep=szEmpty(size)?null:size;
+    if(sz.onSave){sz.onSave(keep);szClose();return;}
+    byId('szSave').disabled=true;
+    request('POST','/api/plans',{action:'setSize',id:sz.plan,vmIds:[sz.vm],size:keep},function(err){
+      byId('szSave').disabled=false;if(err){byId('szWhy').textContent=err;return;}
+      szClose();if(typeof mpLoad==='function'){mpLoad();}if(typeof asLoad==='function'){asLoad();}});
   }
   function plOpen(planId,vmId){
     var plan=null,v=null;vmArr((mpState||{}).plans).forEach(function(p){if(p.id===planId){plan=p;vmArr(p.vms).forEach(function(x){if(x.id===vmId){v=x;}});}});
@@ -14531,7 +14614,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.cutoverBlocked){var cb=el('div','mp-held mp-cutblocked',v.cutoverBlocked);if(pp0.paused||v.paused){var rc=el('button','secondary-button','Resume and cut over now');rc.type='button';rc.setAttribute('data-mp-resumecut',v.id);rc.title='Resumes '+v.name+' alone and starts its cutover now';cb.appendChild(document.createTextNode(' '));cb.appendChild(rc);}td.appendChild(cb);}
     if(v.method==='offline'&&v.state!=='done'){var on=el('div','vm-note','Copied at its cutover, while shut down: vSphere cannot read it while it runs, so it is off for its whole copy. ');if(v.state!=='cutting'){var lv=el('button','link-button','Copy it while it runs instead');lv.type='button';lv.setAttribute('data-mp-live',v.id);lv.title='Needs VDDK for a VM with a virtual TPM';on.appendChild(lv);}td.appendChild(on);}
     if(v.rdm==='leave'&&v.state!=='done'){var ptl=Object.keys(v.passThrough||{}).sort();td.appendChild(el('div','vm-note','Physical-mode RDMs are left out of the copy'+(ptl.length?'; at cutover the new VM gets '+ptl.map(function(l){return 'host disk '+v.passThrough[l]+' for '+l;}).join(', ')+'.':'; no host disk is passed through, so attach their LUNs after the cutover.')));}
-    if(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover){var pp1=mpPlanOfVM(v)||{};td.appendChild(placeBox(v.placement,v.name,{key:'mp:'+v.id,startOn:function(n){plStartAsk(pp1.id,pp1.name,v.id,v.name,n,function(){if(typeof mpLoad==='function'){mpLoad();}});},choose:function(){plOpen(pp1.id,v.id);}}));}
+    if(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover){var pp1=mpPlanOfVM(v)||{};td.appendChild(placeBox(v.placement,v.name,{key:'mp:'+v.id,startOn:function(n){plStartAsk(pp1.id,pp1.name,v.id,v.name,n,function(){if(typeof mpLoad==='function'){mpLoad();}});},startSmaller:function(mb,node,warn){szStartAsk(pp1.id,pp1.name,v.id,v.name,mb,node,warn,function(){if(typeof mpLoad==='function'){mpLoad();}});},choose:function(){plOpen(pp1.id,v.id);}}));}
     else{var pln=plLine(v,mpPlanOfVM(v));if(pln){td.appendChild(pln);}}
     if(v.leftover){var lp=mpPlanOfVM(v)||{};td.appendChild(loBox(v.leftover,v.name,{key:'mp:'+v.id,clean:function(){mpLoAsk(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},check:function(){mpLoCheck(lp.id,v.id,'mpStatus',function(){if(typeof mpLoad==='function'){mpLoad();}});}}));}
     if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}

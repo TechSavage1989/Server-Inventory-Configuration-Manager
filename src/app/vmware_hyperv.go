@@ -22,10 +22,14 @@ type vmHyperVAdapter struct {
 }
 
 type vmHyperVPlan struct {
-	Name               string   `json:"name"`
-	Generation         int      `json:"generation"`
-	CPUs               int      `json:"cpus"`
-	MemoryBytes        int64    `json:"memoryBytes"`
+	Name        string `json:"name"`
+	Generation  int    `json:"generation"`
+	CPUs        int    `json:"cpus"`
+	MemoryBytes int64  `json:"memoryBytes"`
+	// DynamicMinBytes and DynamicMaxBytes are set when dynamic memory is
+	// on (MemoryBytes is then the startup memory).
+	DynamicMinBytes    int64    `json:"dynamicMinBytes,omitempty"`
+	DynamicMaxBytes    int64    `json:"dynamicMaxBytes,omitempty"`
 	SecureBoot         bool     `json:"secureBoot"`
 	SecureBootTemplate string   `json:"secureBootTemplate,omitempty"`
 	TPM                bool     `json:"tpm"`
@@ -91,6 +95,9 @@ type vmHyperVOptions struct {
 	// Checkpoint takes a checkpoint before the VM's first start
 	// (tcheckpoint.go), only when Start is set.
 	Checkpoint bool
+	// Dynamic turns on dynamic memory with this range (movebatch_size.go);
+	// nil gives the VM a fixed amount.
+	Dynamic *vmDynamicMemory
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -140,6 +147,9 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 	}
 	memoryMB += memoryMB % 2 // Hyper-V needs a multiple of 2 MB
 	plan.MemoryBytes = memoryMB << 20
+	if d := options.Dynamic; d != nil && d.MinMB > 0 && d.MaxMB >= memoryMB && d.MinMB <= memoryMB {
+		plan.DynamicMinBytes, plan.DynamicMaxBytes = d.MinMB<<20, d.MaxMB<<20
+	}
 
 	// The boot disk goes first: the VMware boot candidate, else disk order.
 	disks := append([]string(nil), options.Disks...)
@@ -284,7 +294,11 @@ func (p *vmHyperVPlan) Script() string {
 	}
 	line("try {")
 	line("  Hyper-V\\Set-VMProcessor -VM $vm -Count %d", p.CPUs)
-	line("  Hyper-V\\Set-VMMemory -VM $vm -DynamicMemoryEnabled $false")
+	if p.DynamicMinBytes > 0 {
+		line("  Hyper-V\\Set-VMMemory -VM $vm -DynamicMemoryEnabled $true -MinimumBytes %d -StartupBytes %d -MaximumBytes %d", p.DynamicMinBytes, p.MemoryBytes, p.DynamicMaxBytes)
+	} else {
+		line("  Hyper-V\\Set-VMMemory -VM $vm -DynamicMemoryEnabled $false")
+	}
 	line("  Hyper-V\\Get-VMNetworkAdapter -VM $vm | Hyper-V\\Remove-VMNetworkAdapter")
 	if p.Generation == 1 {
 		line("  Hyper-V\\Add-VMHardDiskDrive -VM $vm -ControllerType IDE -ControllerNumber 0 -ControllerLocation 0 -Path $disks[0]")

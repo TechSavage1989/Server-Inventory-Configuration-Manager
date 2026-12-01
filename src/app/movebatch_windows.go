@@ -192,6 +192,7 @@ func (t *mbHostTarget) MemoryNeedMB(plan *mbPlan, vm *mbVM) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	m, _ = mbSized(m, vm.Size)
 	return int64(m.MemoryMB), nil
 }
 
@@ -303,7 +304,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, note := range switchNotes {
 		log(note)
 	}
-	hyperV, err := vmHyperVPlanFor(m, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points),
+	hyperV, err := mbHyperVPlanFor(m, vm, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points),
 		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough})
 	if err != nil {
 		return "", nil, err
@@ -364,7 +365,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	for _, nic := range m.NICs {
 		switches[nic.Network] = plan.Settings.TestSwitch
 	}
-	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
+	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +477,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		Waves map[string]int `json:"waves"`
 		// Path is the list importList reads (plan_csv.go).
 		Path string `json:"path"`
+		// Sizes gives a VM's Hyper-V size on create; Size is what the
+		// "setSize", "sizeInfo" and "startSmaller" actions use, and Server
+		// names the inventory "sizeInfo" reads when there is no plan yet
+		// (movebatch_size.go).
+		Sizes  map[string]mbSize `json:"sizes"`
+		Size   *mbSize           `json:"size"`
+		Server string            `json:"server"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -561,7 +569,16 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 				wave = w
 			}
 			choice := input.RDMs[m.ID]
-			vms = append(vms, mbVM{ID: m.ID, Name: m.Name, Wave: wave, Method: input.Methods[m.ID], RDM: choice.Mode, PassThrough: choice.PassThrough})
+			vm := mbVM{ID: m.ID, Name: m.Name, Wave: wave, Method: input.Methods[m.ID], RDM: choice.Mode, PassThrough: choice.PassThrough}
+			if size, ok := input.Sizes[m.ID]; ok && !size.empty() {
+				checked, sizeErr := mbCheckSize(size)
+				if sizeErr != nil {
+					fail(http.StatusBadRequest, m.Name+": "+sizeErr.Error())
+					return
+				}
+				vm.Size = &checked
+			}
+			vms = append(vms, vm)
 		}
 		var plan *mbPlan
 		plan, err = runner.Create(input.Name, inventory.Server, input.Settings, vms)
@@ -688,6 +705,90 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		if err == nil {
 			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
 			return
+		}
+	case "sizeInfo":
+		// What a VM has on the source and what a size takes away; nothing
+		// is changed (movebatch_size.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		server, vmID := input.Server, input.VMIDs[0]
+		if input.ID != "" {
+			var planVM mbVM
+			if server, planVM, err = runner.VMFor(input.ID, vmID); err != nil {
+				break
+			}
+			if input.Size == nil {
+				input.Size = planVM.Size
+			}
+		}
+		a.mu.Lock()
+		inventory := a.vmware.inventoryFor(server)
+		var m *vmMachine
+		if inventory != nil {
+			for i := range inventory.VMs {
+				if inventory.VMs[i].ID == vmID {
+					copyM := inventory.VMs[i]
+					m = &copyM
+				}
+			}
+		}
+		a.mu.Unlock()
+		if m == nil {
+			fail(http.StatusBadRequest, "The VM is not in an open inventory. Read "+vmNonEmpty(server, "its server")+" again in Discovery.")
+			return
+		}
+		size := input.Size
+		if size != nil {
+			checked, sizeErr := mbCheckSize(*size)
+			if sizeErr != nil {
+				fail(http.StatusBadRequest, sizeErr.Error())
+				return
+			}
+			size = &checked
+		}
+		minMB, minWhat := mbGuestMinMB(*m)
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "source": map[string]any{"memoryMB": m.MemoryMB, "cpus": m.CPUs}, "size": size, "minMB": minMB, "minWhat": minWhat, "warnings": mbSizeWarnings(*m, size), "text": mbSizeText(*m, size)})
+		return
+	case "setSize":
+		// Size on Hyper-V; nothing changes on any host or the VMware VM.
+		size := mbSize{}
+		if input.Size != nil {
+			size = *input.Size
+		}
+		var names []string
+		names, err = runner.SetSize(input.ID, input.VMIDs, size)
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
+			return
+		}
+	case "startSmaller":
+		// Start with less memory: the VM's Hyper-V memory becomes the size
+		// that fits, then it cuts over now. Confirmed with the plan's name.
+		if len(input.VMIDs) != 1 || input.Size == nil || input.Size.MemoryMB <= 0 {
+			fail(http.StatusBadRequest, "Choose one VM and the memory it starts with.")
+			return
+		}
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now, its last changes are copied and the Hyper-V VM is created with "+vmMemText(input.Size.MemoryMB)+" of memory.")
+			return
+		}
+		var current mbVM
+		if _, current, err = runner.VMFor(input.ID, input.VMIDs[0]); err != nil {
+			break
+		}
+		size := mbSize{MemoryMB: input.Size.MemoryMB}
+		if current.Size != nil {
+			size.CPUs, size.Dynamic = current.Size.CPUs, current.Size.Dynamic
+		}
+		if _, err = runner.SetSize(input.ID, input.VMIDs, size); err == nil && strings.TrimSpace(input.Node) != "" {
+			_, err = runner.SetNode(input.ID, input.VMIDs, input.Node)
+		}
+		if err == nil {
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
 		}
 	case "setNode":
 		var names []string

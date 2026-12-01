@@ -91,7 +91,16 @@ on('/api/plans',function(q){var d=q.data;
   var p={id:'p'+(planSeq++),name:d.name||'Plan',server:VM.inventory?VM.inventory.server:'vcenter.example.com',created:iso(),paused:false,settings:Object.assign(clone(defaultSettings),d.settings||{}),vms:d.vmIds.map(function(id){return newVM(id,{wave:(d.waves&&id in d.waves)?d.waves[id]:(waves[id]||0),method:(d.methods||{})[id]||'',rdm:((d.rdms||{})[id]||{}).mode||'',passThrough:((d.rdms||{})[id]||{}).passThrough||null});})};
   if(!p.settings.startAt||p.settings.startAt===X.ZERO){p.settings.startAt=iso();}
   PLANS.push(p);vlog('[INFO] Created the migration plan '+p.name+' with '+p.vms.length+' VM(s).');return ok({id:p.id});}
+ if(d.action==='sizeInfo'){var sp=d.id?planById(d.id):null,sv0=sp?sp.vms.filter(function(v){return (d.vmIds||[])[0]===v.id;})[0]:null,sm=invVM((d.vmIds||[])[0])||{};
+  var src={memoryMB:sm.memoryMb||(sv0&&sv0.memoryMB)||8192,cpus:sm.cpus||(sv0&&sv0.cpus)||4},size=d.size||(sv0&&sv0.size)||null,mem=size&&size.memoryMB||src.memoryMB,cpus=size&&size.cpus||src.cpus,warn=[],gb=function(mb){return (mb/1024).toFixed(1)+' GB';};
+  var minMB=/dc/i.test(sm.name||'')||/sql/i.test(sm.name||'')?4096:2048,minWhat=/dc/i.test(sm.name||'')?'a domain controller':(/sql/i.test(sm.name||'')?'SQL Server':'Windows Server with the desktop');
+  if(size&&mem<minMB){warn.push(gb(mem)+' is below the '+gb(minMB)+' '+minWhat+' needs to run well; it may be slow, page heavily or fail to start.');}
+  if(size&&mem<src.memoryMB){warn.push('It had '+gb(src.memoryMB)+' on VMware; programs that used that memory will page to disk.');}
+  if(size&&cpus<src.cpus){warn.push('It had '+src.cpus+' processors on VMware; busy times will be slower with '+cpus+'.');}
+  return ok({source:src,size:size,minMB:minMB,minWhat:minWhat,warnings:warn,text:gb(mem)+' of memory'+(size&&size.dynamic?' (dynamic)':'')+' and '+cpus+' processors'});}
  var p=planById(d.id);if(!p){return bad('That plan no longer exists.');}
+ if(d.action==='setSize'){var zs=pick();if(zs.some(function(v){return v.state==='done';})){return bad('A chosen VM is already cut over.');}zs.forEach(function(v){v.size=d.size&&(d.size.memoryMB||d.size.cpus||d.size.dynamic)?d.size:null;v.placement=null;vlog('[INFO] '+v.name+': size on Hyper-V '+(v.size?'changed':'the same as on VMware')+'; the VMware VM is not changed.');});return ok({changed:zs.map(function(v){return v.name;})});}
+ if(d.action==='startSmaller'){var ss=pick()[0];if(!ss||!d.size||!d.size.memoryMB){return bad('Choose one VM and the memory it starts with.');}if(String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name.');}ss.size=Object.assign({},ss.size||{},{memoryMB:d.size.memoryMB});if(d.node){ss.node=d.node;}ss.state='ready';ss.error='';ss.placement=null;ss.cutoverAt=iso();vlog('[INFO] '+ss.name+': starts with '+(d.size.memoryMB/1024).toFixed(1)+' GB; cutting over now.');return ok();}
  var pick=function(){return p.vms.filter(function(v){return !d.vmIds||!d.vmIds.length||d.vmIds.indexOf(v.id)>=0;});};
  if(d.action==='update'){Object.assign(p.settings,d.settings||{});return ok();}
  if(d.action==='pause'||d.action==='resume'){p.paused=d.action==='pause';if(p.paused){Object.keys(live).forEach(function(k){if(k.indexOf(p.id+'|')===0&&!live[k].cutover){var v=live[k].vm;v.state=v.seeded?'ready':'waiting';delete live[k];}});}return ok();}
