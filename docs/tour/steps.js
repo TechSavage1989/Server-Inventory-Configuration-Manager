@@ -288,6 +288,28 @@ window.TOUR_STEPS = [
       "Each host's CPU, memory, network and disk, with links to its page. Reading changes nothing and installs nothing on the hosts."
      ]
     ]
+   },
+   {
+    "name": "recorded-hosts",
+    "label": "Recorded hosts",
+    "screen": "Discovery → Recorded hosts",
+    "pins": [
+     [
+      "#haTiles [data-ha-filter=\"removed\"]",
+      "Removed hosts stay",
+      "Every host and cluster ever read is kept across restarts. A host its server no longer lists is marked Removed, not forgotten."
+     ],
+     [
+      "#haSearch",
+      "Search by MAC or address",
+      "Find a host by name, server, model, serial, management address or any adapter's MAC address."
+     ],
+     [
+      "#haDetail",
+      "Everything it had",
+      "Adapters with MACs, VMkernel ports with full subnet masks, switches, storage adapters and datastores. Build Hyper-V hosts can draft new nodes from it."
+     ]
+    ]
    }
   ],
   "say": [
@@ -295,7 +317,8 @@ window.TOUR_STEPS = [
    "Switch \"Moving to\" between Hyper-V and Proxmox VE to show readiness change.",
    "Open the vCenter's Utilization tab, then a cluster, a datastore and a VM, each with its own live figures.",
    "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it.",
-   "Read a cluster by its name or address: every node is listed with its own VMs, and the first figures show with a progress bar while the nodes are read side by side."
+   "Read a cluster by its name or address: every node is listed with its own VMs, and the first figures show with a progress bar while the nodes are read side by side.",
+   "Open Recorded hosts and press Removed: the host taken out of vCenter last week still shows its adapters and addresses."
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
