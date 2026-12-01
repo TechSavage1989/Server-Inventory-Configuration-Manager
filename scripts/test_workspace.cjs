@@ -581,7 +581,7 @@ function apartControls(page){return page.evaluate(()=>{
  // between them (an input joined to its Browse button is one control).
  const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'&&cs.opacity!=='0';};
  const ctl='button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,label.cfm-tick,label.vm-check,label.vm-field';
- const items=[...root.querySelectorAll(ctl)].filter(e=>vis(e)&&!e.closest('.toggle,.path-pick,.path-row,.tool-nav,.nw-stepper,[role=tablist],.vm-inv-views,.seg,.btn-group,.mp-summary,.nw-tiles,.vm-tiles,.status-track,.gd-choices,.nw-choices')&&!(e.matches('label.vm-field')&&e.querySelector(ctl))&&!e.matches('[data-tsort-button]')).filter(e=>!(e.matches('input,select,textarea')&&e.closest('label.vm-field,label.vm-check,label.cfm-tick')));
+ const items=[...root.querySelectorAll(ctl)].filter(e=>vis(e)&&!e.closest('.toggle,.path-pick,.path-row,.tool-nav,.wz-stepper,[role=tablist],.vm-inv-views,.seg,.btn-group,.mp-summary,.nw-tiles,.vm-tiles,.status-track,.gd-choices,.nw-choices')&&!(e.matches('label.vm-field')&&e.querySelector(ctl))&&!e.matches('[data-tsort-button]')).filter(e=>!(e.matches('input,select,textarea')&&e.closest('label.vm-field,label.vm-check,label.cfm-tick')));
  const shown=e=>{let r=e.getBoundingClientRect(),L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T};};
  const boxes=items.map(e=>({e,r:shown(e)})).filter(b=>b.r.width>4&&b.r.height>4);
  for(let a=0;a<boxes.length;a++){for(let b=0;b<boxes.length;b++){if(a===b){continue;}const A=boxes[a].r,B=boxes[b].r;
@@ -595,7 +595,7 @@ function apartControls(page){return page.evaluate(()=>{
  // selects whose own cells sit next to each other in one row start at the
  // same height, whatever their labels, tags and help text say.
  const fieldSel='select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color])';
- const fields=[...root.querySelectorAll(fieldSel)].filter(e=>vis(e)&&!e.closest('.vm-inv-tree,.nw-stepper,.tool-nav,table'));
+ const fields=[...root.querySelectorAll(fieldSel)].filter(e=>vis(e)&&!e.closest('.vm-inv-tree,.wz-stepper,.tool-nav,table'));
  const cellOf=(e,top)=>{let c=e;while(c.parentElement&&c.parentElement!==top){c=c.parentElement;}return c;};
  const fieldCount=c=>c.matches(fieldSel)?1:c.querySelectorAll(fieldSel).length;
  for(let a=0;a<fields.length;a++){for(let b=a+1;b<fields.length;b++){
@@ -637,7 +637,7 @@ function crampedControls(page){return page.evaluate(()=>{
  const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.textContent&&e.textContent.trim()?' "'+e.textContent.trim().replace(/\s+/g,' ').slice(0,30)+'"':'');
  const vis=e=>{if(!e.getClientRects().length){return false;}const d=e.closest('details:not([open])');if(d&&!e.closest('summary')){return false;}for(let p=e;p&&p!==root;p=p.parentElement){const cs=getComputedStyle(p);if(cs.visibility==='hidden'||cs.opacity==='0'){return false;}}return true;};
  const clip=e=>{const r=e.getBoundingClientRect();let L=r.left,T=r.top,R=r.right,B=r.bottom;for(let p=e.parentElement;p&&p!==document.documentElement;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX!=='visible'||cs.overflowY!=='visible'){const q=p.getBoundingClientRect();L=Math.max(L,q.left);T=Math.max(T,q.top);R=Math.min(R,q.right);B=Math.min(B,q.bottom);}}return {left:L,top:T,right:R,bottom:B,width:R-L,height:B-T,full:r};};
- const skip='.toggle,.path-pick,.path-row,.tool-nav,.nw-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
+ const skip='.toggle,.path-pick,.path-row,.tool-nav,.wz-stepper,[role=tablist],.vm-inv-views,.vm-inv-tree,.seg,.btn-group,.status-track,.gd-choices,.nw-choices,.mp-summary,.nw-tiles,.vm-tiles,.tab-row,.status-bar,dialog';
  const ctl='button,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden])';
  const option=e=>e.matches('label')&&!!e.querySelector('input[type=checkbox],input[type=radio]');
  // A control, or the label of a tick box or radio (the whole label is the control).
@@ -2231,8 +2231,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>document.querySelector('#nwVmOff')!==window.__nwBefore,null,{timeout:10000});assert(await f.page.locator('#nwVmOff').evaluate(d=>d.open),'Show why stays open through a redraw');
   assert((await f.page.locator('[data-nw-pick="vm-sql01"]').locator('xpath=ancestor::tr').textContent()).includes('1 snapshot'),'a Review first VM says why');
   await f.page.locator('#nwPickShown').check();assert((await f.page.locator('[data-nw="count"]').textContent()).startsWith('3 VMs ticked'));await readmeShot(f,'new-migration.png');
-  await f.page.locator('#nwNext').click();const done=await f.page.locator('.nw-stepper-item.done').first().textContent();assert(done.includes('3 VMs'),'the step bar sums up a finished step: '+done);
-  await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-step="0"]').click();assert.equal(await f.page.locator('.nw-stepper-item.current').textContent(),'1What','a finished step can be opened again');
+  await f.page.locator('#nwNext').click();const done=await f.page.locator('#nwStepper .wz-stepper-item.done').first().textContent();assert(done.includes('3 VMs'),'the step bar sums up a finished step: '+done);
+  await f.page.locator('[data-nw-target="here"]').click();await f.page.locator('[data-nw-step="0"]').click();assert.equal(await f.page.locator('#nwStepper .wz-stepper-item.current').textContent(),'1What','a finished step can be opened again');
   // Discovery starts a migration with the VMs it shows.
   await goTool(f,'environment');await f.page.locator('#vmNwScopeButton').waitFor();assert.equal(await f.page.locator('#vmNwScopeButton').textContent(),'Migrate 3 VMs…','the blocked VM is not counted');
   await f.page.locator('#vmNwScopeButton').click();assert.equal(await f.page.locator('[data-tool="wizard"]').getAttribute('aria-pressed'),'true');assert((await f.page.locator('[data-nw="count"]').textContent()).startsWith('3 VMs ticked'));
@@ -2337,13 +2337,39 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   });
   await p.locator('#hbOpen').click();await p.waitForFunction(()=>document.querySelector('#hbName').value==='Prod');
   assert(await p.locator('#hbName').isVisible());await p.locator('#hbGuideBack').click();
-  assert(await p.locator('#hbUseVmware').isChecked(),'a saved import keeps its origin');assert(await p.locator('#hbModeCluster').isChecked());
+  assert(await p.locator('#hbUseVmware').isChecked(),'a saved import keeps its origin');assert(await p.locator('#hbModeCluster').getAttribute('aria-pressed')==='true');
   assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
+ await check('Wizards share one step bar, choice cards and footer',async()=>{const f=await fixture(browser);try{
+  // 2026-12-01, owner: "design language must be consistent throughout the app". A pane with a
+  // Back button is a wizard: it must use the shared .wz-stepper, .wz-nav and .gd-choice parts
+  // drawn by wzStepper, wzWhy and wzChoice, never a step bar or footer styled on its own.
+  // New migration's step list (.gd-nav) is a checklist inside one of its steps, not a wizard.
+  const audit=await f.page.evaluate(()=>[...document.querySelectorAll('.tool-pane,.tab-panel')].filter(p=>!p.querySelector('.tool-pane')).map(p=>{
+    const backs=[...p.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Back'&&!b.closest('.gd-nav'));
+    return {id:p.id,backs:backs.length,inNav:backs.filter(b=>b.closest('.wz-nav')).length,steppers:p.querySelectorAll('ol.wz-stepper').length,navs:p.querySelectorAll('.wz-nav').length,
+      own:[...p.querySelectorAll('[class]')].filter(e=>/(^|\s)[a-z]+-(stepper|guide-nav|guide-footer|guide-bar)(\s|$)/.test(e.className)&&!/(^|\s)wz-/.test(e.className)).map(e=>e.id||e.className)};
+  }).filter(x=>x.backs||x.steppers||x.navs));
+  assert.deepEqual(audit.map(x=>x.id).sort(),['tabHvBuild','tabWizard'],'the wizards found: '+JSON.stringify(audit));
+  for(const w of audit){assert.equal(w.steppers,1,w.id+' has one shared step bar');assert.equal(w.navs,1,w.id+' has one shared footer');assert.equal(w.inNav,w.backs,w.id+' keeps Back in its footer');assert.deepEqual(w.own,[],w.id+' styles no step bar or footer of its own');}
+  const look=async(tool,pane)=>{await goTool(f,tool);return f.page.evaluate(pane=>{const p=document.getElementById(pane),cs=(e,k)=>k.map(n=>getComputedStyle(e)[n]).join(' '),r=e=>e.getBoundingClientRect();
+    const cur=p.querySelector('.wz-stepper-item.current .wz-stepper-button'),num=p.querySelector('.wz-stepper-item.current .wz-stepper-num'),nav=p.querySelector('.wz-nav'),
+      prim=[...nav.querySelectorAll('.primary-button')].filter(b=>b.offsetParent)[0],card=p.querySelector('.gd-choices .gd-choice:not([aria-pressed=true])');
+    return {step:cs(cur,['borderTopLeftRadius','fontSize','fontWeight','borderTopColor','backgroundColor','paddingLeft']),num:cs(num,['borderTopLeftRadius','width','height','backgroundColor','color']),
+      nav:cs(nav,['borderTopWidth','borderTopColor','paddingTop']),primary:prim?cs(prim,['height','fontSize','borderTopLeftRadius']):'',primaryRight:prim?Math.round(r(nav).right-r(prim).right):-1,
+      card:card?cs(card,['borderTopLeftRadius','paddingLeft','fontSize','borderTopColor']):'',cardTag:card?card.tagName:''};},pane);};
+  const nw=await look('wizard','tabWizard'),hb=await look('hvbuild','tabHvBuild');
+  for(const k of ['step','num','nav','primary','card','cardTag']){assert.equal(hb[k],nw[k],'Build Hyper-V hosts matches New migration: '+k);}
+  assert(nw.primaryRight<=2&&hb.primaryRight<=2,'the primary button sits at the right of the footer: '+nw.primaryRight+', '+hb.primaryRight);
+  assert(await f.page.locator('#hbGuideFooter #hbBlank').isVisible(),'Start host plan is the footer\'s primary button before a plan exists');
+  assert(!await f.page.locator('#hbGuideNext').isVisible(),'no second primary button beside it');
+  await layoutAt(f,'Build Hyper-V hosts guided start');
+  assert.deepEqual(f.errors,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: guided setup builds a Windows host and a new cluster without importing open VMware data',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'hvbuild');
   const p=f.page,next=p.locator('#hbGuideNext'),step=i=>p.locator('#hbGuideNav button').nth(i);
-  assert(await p.locator('#hbModeNew').isChecked());assert(!await p.locator('#hbUseVmware').isChecked());
+  assert(await p.locator('#hbModeNew').getAttribute('aria-pressed')==='true');assert(!await p.locator('#hbUseVmware').isChecked());
   assert(!await p.locator('#hbSourceCluster').count());assert(!await p.locator('#hbBuild').isVisible());
   await p.locator('#hbBlank').click();await next.click();assert((await p.locator('#hbSaveStatus').textContent()).includes('node 1'));
   await p.locator('[data-hb-node] input').first().fill('HV01.example.com');await next.click();
@@ -2355,7 +2381,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   let plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;
   assert(plan.noVmware);assert.equal(plan.nodes.length,1);assert(!plan.cluster.enabled);assert(!plan.nodes[0].esxi);
   await next.click();assert(!await p.locator('#hbLmTest').isVisible());assert(!await p.locator('#hbWorkloadHA').isVisible());
-  await step(0).click();await p.locator('#hbModeCluster').check();await p.locator('#hbBlank').click();
+  await step(0).click();await p.locator('#hbModeCluster').click();await p.locator('#hbBlank').click();
   assert.equal(await p.locator('[data-hb-node]').count(),2);
   await p.locator('[data-hb-node] input').nth(0).fill('HV01.example.com');await p.locator('[data-hb-node] input').nth(1).fill('HV02.example.com');
   await next.click();await next.click();await p.locator('#hbStorageKind').selectOption('iscsi');assert(await p.locator('#hbPortals').isVisible());
@@ -2367,14 +2393,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   plan=vmwareCalls(f,'hvbuild/save').at(-1).body.plan;assert(plan.noVmware&&plan.cluster.enabled);assert.equal(plan.nodes.length,2);
   await next.click();assert(await p.locator('#hbWorkloadHA').isVisible());assert(await p.locator('#hbLmTest').isVisible());
   assert.equal(vmwareCalls(f,'hvbuild/suggest').length,0);assert.equal(vmwareCalls(f,'hvbuild/apply').length,0);
-  await step(0).click();await p.locator('#hbModeNew').check();await p.locator('#hbUseVmware').check();
+  await step(0).click();await p.locator('#hbModeNew').click();await p.locator('#hbUseVmware').check();
   assert(await p.locator('#hbSuggest').isDisabled());await p.locator('#hbSourceHost').selectOption({index:1});
   const host=await p.locator('#hbSourceHost').inputValue();await p.locator('#hbSuggest').click();
   await p.waitForFunction(()=>!document.querySelector('[data-hb-page="1"]').classList.contains('hb-guide-hidden'));
   assert.equal(vmwareCalls(f,'hvbuild/suggest').at(-1).body.host,host);assert.deepEqual(f.errors,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: draft a plan from the VMware inventory, preview a step, and apply only after typing the plan name',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
   const card=await f.page.locator('[data-tool="hvbuild"]').textContent();assert(card.includes('Runs on'),'the tool says where it runs');
   assert((await f.page.locator('#tabHvBuild').textContent()).includes('Pick this when'),'the tool says when to pick it');
   await f.page.locator('#hbSourceCluster').waitFor();assert(await f.page.locator('#hbSourceCluster option').count()>1,'the VMware clusters are offered');
@@ -2402,7 +2428,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a node\'s answer ISO is filled in from its ESXi layout, previewed, built only after approval, and attached through the controller after the Windows ISO\'s hash matches',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
   await f.page.locator('#hbSuggest').click();
   await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   await f.page.locator('#hbFbNode').waitFor();const first=await f.page.locator('#hbFbNode option').nth(1).getAttribute('value');
@@ -2460,7 +2486,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: built-in checks show expected, found and evidence, block a step, offer a Fix and compare the nodes',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   const hb=f.state.vmware.hvBuild,at=new Date().toISOString();
   assert(await f.page.locator('[data-hb-verify="storage"]').isDisabled(),'Verify is off where no check applies');
@@ -2566,8 +2592,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: join an existing cluster, read a node, fill in its choices and keep what the operator changed',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');
   assert(await f.page.locator('#hbSuggest').isDisabled(),'nothing is drafted before the cluster is read');
   await f.page.locator('#hbReadExisting').click();assert.deepEqual(vmwareCalls(f,'hvbuild/readexisting').at(-1).body,{name:'HVCLU01',kind:'join'});
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
@@ -2608,8 +2634,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a joining node copies the MPIO policy, plans a session for every path, shows its initiator name and names its adapters by MAC',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2645,8 +2671,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: switches and the storage array are read only, keys are trusted first, passwords are cleared, and array changes run only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2677,8 +2703,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a rebuilt host keeps its ESXi ports by MAC, ports show their address, a VLAN or APIPA mismatch is named and the layout of the next host can be saved first',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));hvBuildJoinOverride.switches[0].managementVlan='';hvBuildJoinOverride.existing.managementVlans={SETswitch:'120'};try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=Object.assign(JSON.parse(JSON.stringify(hvBuildExistingRead)),{managementVlans:{SETswitch:'120'}});hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
@@ -2708,7 +2734,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a step waits for the one before it, an apply shows each change live, and duplicate logins are removed only after a preview',async()=>{const f=await fixture(browser);try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbSuggest').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbSuggest').click();
   await f.page.waitForFunction(n=>document.querySelectorAll('#hbSteps li[data-hb-step]').length===n,hvBuildStepCount);
   const hb=f.state.vmware.hvBuild,ids=hb.steps.map(x=>x.id),ri=ids.indexOf('roles'),later=hb.steps.find(x=>x.id==='validate')||hb.steps[ri+1];later.depends=['roles'];hb.serial++;
   await f.page.waitForFunction(id=>{const e=document.querySelector('[data-hb-reason="'+id+'"]');return e&&e.textContent.length>0;},later.id);
@@ -2736,8 +2762,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Build Hyper-V hosts: a joining node matches the existing node\'s adapter settings and names its spare port the same way',async()=>{const f=await fixture(browser);hvBuildJoinOverride=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));const ex=hvBuildJoinOverride.existing;ex.adapters.push({name:'LM-2',role:'unused',speedMb:1000});ex.adapterSettings=[{name:'NIC1',jumbo:9014,mtu:9000,dhcp:false,hasIp:false,switch:true},{name:'LM-2',jumbo:9014,mtu:9000,dhcp:false,hasIp:false},{name:'Mgmt',jumbo:-1,dhcp:true,hasIp:true,gateway:true}];try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbNext'));
@@ -2754,8 +2780,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{hvBuildJoinOverride=null;await f.close();}});
  await check('Build Hyper-V hosts: a fresh node with the iSCSI service stopped shows the name it will get and starts the service only after a preview and approval',async()=>{const f=await fixture(browser);hvBuildJoinOverride=hvBuildFieldJoinPlan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('#hbLoadBalance'));
@@ -2803,8 +2829,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Build Hyper-V hosts: a cluster with live migration on a physical adapter drafts that adapter and its address for the joining node',async()=>{const f=await fixture(browser);
   const plan=JSON.parse(JSON.stringify(hvBuildFieldJoinPlan));plan.hostNics=[{name:'LiveMigration',switch:'',vlan:'',role:'livemigration'}];plan.existing.hostIps={LiveMigration:'10.0.111.11/23'};plan.existing.adapters.push({name:'LM-1',role:'host:LiveMigration',speedMb:25000,ip:'10.0.111.11/23'});
   const facts=JSON.parse(JSON.stringify(hvBuildFieldFacts));facts.facts.adapters.push({name:'SLOT 4 Port 1',status:'Up',mac:'00-15-5D-00-04-01',speedBits:25000000000,ips:['10.0.110.200/23']});hvBuildJoinOverride=plan;try{
-  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').check();await f.page.locator('#hbUseVmware').check();
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await vmwareConnected(f);await goTool(f,'hvbuild');await f.page.locator('#hbGuideView').click();await f.page.locator('#hbModeCluster').click();await f.page.locator('#hbUseVmware').check();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbUseVmware').check();await f.page.locator('#hbReuseYes').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting')&&!document.querySelector('#hbSuggest').disabled);
   await f.page.locator('#hbSuggest').click();await f.page.waitForFunction(()=>!!document.querySelector('[data-hb-hostad="LiveMigration"] select'));
@@ -2839,7 +2865,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(saved.settings.numaSpanning,'off');assert.equal(saved.settings.enhancedSession,'on');assert.equal(saved.settings.macBase,'00-15-5D-0A');
   assert(saved.suggested.includes('!set:numaSpanning')&&saved.suggested.includes('set:enhancedSession'),'the operator\'s value is recorded as theirs, the rest stay suggestions');
   // Join: the cluster's current node can take the settings, unticked until chosen.
-  await f.page.locator('#hbModeJoin').check();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
+  await f.page.locator('#hbModeJoin').click();await f.page.locator('#hbExistingName').fill('HVCLU01');await f.page.locator('#hbReadExisting').click();
   const hb=f.state.vmware.hvBuild;Object.assign(f.state.vmware,{running:false,action:'',status:'idle'});hb.existing=JSON.parse(JSON.stringify(hvBuildExistingRead));hb.serial++;
   await f.page.waitForFunction(()=>document.querySelector('#hbExisting'));
   assert.equal(await f.page.locator('#hbUseVmware').isChecked(),false,'a join starts from the existing cluster alone');
@@ -3915,7 +3941,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert((await f.page.locator('[data-nw="count"]').textContent()).startsWith('2 VMs ticked'));await f.page.screenshot({path:out+'/new-migration-what-1440x1000.png'});
   await f.page.locator('#nwFilter').fill('sql');assert.equal(await f.page.locator('#nwVmList [data-nw-pick]').count(),1,'search narrows the list');assert.equal(await f.page.evaluate(()=>document.activeElement.id),'nwFilter','typing keeps focus');await f.page.locator('#nwFilter').fill('');
   await f.page.locator('#nwNext').click();
-  assert.equal(await f.page.locator('.nw-stepper-item.current').textContent(),'2Where');
+  assert.equal(await f.page.locator('#nwStepper .wz-stepper-item.current').textContent(),'2Where');
   await f.page.locator('[data-nw-target="here"]').click();
   assert.equal(await f.page.locator('#nwCopyRoot').inputValue(),'D:\\Hyper-V\\Disks','the copy folder comes from the host');
   assert.equal(await f.page.locator('[data-nw-switch]').count(),1,'only the networks the chosen VMs use');
@@ -3953,7 +3979,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#nwWhy').textContent(),'Tick "I understand" to start '+name+'.');
   assert(!await f.page.locator('#nwConfirm').isVisible(),'no name to type');assert((await f.page.locator('label:has(#nwConfirmTick)').textContent()).includes('I understand Start creates the migration '+name));
   await f.page.locator('#nwConfirmTick').check();assert(!await f.page.locator('#nwNext').isDisabled());await f.page.screenshot({path:out+'/new-migration-review-1440x1000.png'});await f.page.locator('#nwNext').click();
-  await f.page.waitForFunction(()=>document.querySelector('.nw-stepper-item.current')&&document.querySelector('.nw-stepper-item.current').textContent==='6Status',null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#nwStepper .wz-stepper-item.current')&&document.querySelector('#nwStepper .wz-stepper-item.current').textContent==='6Status',null,{timeout:15000});
   const saved=f.vmwareCalls.filter(c=>c.action==='plan'&&c.method==='POST').pop();const net=saved.body.plan.networks.find(n=>n.source==='VM-Servers');assert.equal(net.targetName,'Isolated');assert.equal(net.targetVlan,'20');
   assert(saved.body.plan.vms.find(v=>v.id==='vm-sql01').manual,'a wave changed here is kept by later suggestions');
   const created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-sql01']);assert.equal(created.body.settings.copyRoot,'D:\\Hyper-V\\Disks');assert.equal(created.body.settings.syncMinutes,30);assert.equal(created.body.settings.disconnectSource,true);assert.equal(created.body.settings.ejectMedia,true,'the Eject tick reaches the plan');
@@ -4181,7 +4207,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwVtpmOffline').waitFor({state:'detached'});
   // Start with DESK23 copied at its cutover: the plan carries each VM's method.
   await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
-  await f.page.waitForFunction(()=>document.querySelector('.nw-stepper-item.current')&&document.querySelector('.nw-stepper-item.current').textContent==='6Status',null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#nwStepper .wz-stepper-item.current')&&document.querySelector('#nwStepper .wz-stepper-item.current').textContent==='6Status',null,{timeout:15000});
   let created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.methods,{},'with VDDK every VM is copied while it runs');
   // A copy that fails for this reason offers both fixes on its row.
   const desk=f.plans.plans[0].vms.find(v=>v.id==='vm-desk23');Object.assign(desk,{name:'DESK23',state:'failed',failures:1,error:'Hard disk 1: vSphere will not let this VM be read while it runs. Its own files are encrypted (every VM with a virtual TPM has them encrypted; the disks themselves are plain), vSphere refuses to export an encrypted VM, and the ESXi host locks the running disk. Choose the VDDK folder in Help > Settings to copy it while it runs, or copy it at its cutover while it is shut down.'});
@@ -4226,7 +4252,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();await f.page.locator('#nwNext').click();
   await f.page.locator('#nwVtpmOffline').click();await f.page.locator('#nwVtpmLive').waitFor();
   await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
-  await f.page.waitForFunction(()=>document.querySelector('.nw-stepper-item.current')&&document.querySelector('.nw-stepper-item.current').textContent==='6Status',null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#nwStepper .wz-stepper-item.current')&&document.querySelector('#nwStepper .wz-stepper-item.current').textContent==='6Status',null,{timeout:15000});
   const created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.methods,{'vm-desk23':'offline'});assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-desk23'],'both VMs are in one migration');
   assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
  }finally{await f.close();}});
@@ -4245,7 +4271,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!(await f.page.content()).includes('Synthetic-Token-Secret'),'the token secret is not kept in the page');
   assert.equal(await f.page.locator('#nwWhy').textContent(),'');
   await f.page.locator('#nwNext').click();
-  assert.equal(await f.page.locator('.nw-stepper-item').count(),3,'a hand-off ends at How');
+  assert.equal(await f.page.locator('#nwStepper .wz-stepper-item').count(),3,'a hand-off ends at How');
   assert.equal(await f.page.locator('.nw-queue tbody tr').count(),1,'each chosen VM is listed with where it stands');assert((await f.page.locator('.nw-queue').textContent()).includes('Not created yet'));
   assert.equal(await f.page.locator('.nw-steps li').count(),5,'the steps of this way are listed');
   assert.equal(await f.page.locator('#nwNext').textContent(),'Continue in Move VMs');await f.page.locator('#nwNext').click();

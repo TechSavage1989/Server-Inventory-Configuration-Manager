@@ -532,7 +532,7 @@ window.TOUR_SHOTS = {
   },
   "hvbuild": {
    "screen": "Migration and replication → Build Hyper-V hosts",
-   "sha256": "a0992f221b1ae5e7df2bfcadb7ea826a3f1940cecfe1c92c674adf7f00071ad1",
+   "sha256": "faf9b17300a0cc3c81159472373f0f3c027e84a55b3ed76ee0b606356430bc71",
    "selectors": [
     "#hbModeNew",
     "#hbModeCluster",
@@ -541,20 +541,20 @@ window.TOUR_SHOTS = {
    ],
    "pins": [
     [
-     20.8,
-     37.7
+     21.7,
+     31.8
     ],
     [
-     40.2,
-     37.7
+     41.5,
+     31.8
     ],
     [
-     20.2,
-     44.8
+     19.5,
+     37.8
     ],
     [
-     22.5,
-     48.3
+     87.4,
+     92.8
     ]
    ]
   },
