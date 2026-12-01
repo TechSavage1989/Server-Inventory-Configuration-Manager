@@ -339,6 +339,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .vl-acts-box{max-height:30vh;overflow:auto}.vl-acts-table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12*var(--fz)))}.vl-acts-table th,.vl-acts-table td{text-align:left;vertical-align:top;padding:calc(3*var(--sp)) calc(6*var(--sp));border-bottom:1px solid #e6ebf2}.vl-acts-table td:first-child{white-space:nowrap}.vl-act-failed{color:#9b2c22;font-weight:650}.vl-act-done{color:#1f6a3a}.vl-act-started{color:#1f4fa8}
 .vl-text{height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;user-select:text}
 .vm-fixup-wait,.vm-fixup-try{margin-top:calc(4*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-fixup{margin-top:calc(10*var(--sp));padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.vm-fixup.failed{border-color:#e7b4ae;background:#fdf6f5}.vm-fixup.done{border-color:#b9dcc4;background:#f5fbf7}.vm-fixup-steps{margin-top:calc(4*var(--sp))}.vm-fixup-steps>summary{cursor:pointer;color:#3d4f66;font-size:max(10.5px,calc(12*var(--fz)))}.vm-findings li.note{color:#5b6b80}.vm-fixup-head{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:baseline;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-ga{margin:calc(6*var(--sp)) 0}.vm-ga .vm-move-actions{margin-top:calc(10*var(--sp))}.vm-ga-remember{margin-top:calc(8*var(--sp))}.vm-ga .vm-field input{box-sizing:border-box}
+.vm-guest-offline{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid #dbe3ed}
 .mp-signin{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2);margin:var(--s2) 0;padding:var(--s3);border:1px solid #e0c98a;border-radius:8px;background:#fffaf0}.mp-signin.hidden{display:none}.hv-wait{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2)}.hv-wait+.hv-wait{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid #ecdcb0}.hv-wait .sign-in-choice .migrate-account{margin-top:0}.mp-signin-remember{display:flex;gap:calc(6*var(--sp));align-items:flex-start;font-size:max(10.5px,calc(12*var(--fz)))}.mp-signin-remember input{flex:none;width:15px;height:15px;margin-top:2px}.vm-remember{margin-top:var(--s2);color:#3b4a61;user-select:none}.vc-remember-list{display:flex;flex-direction:column;gap:calc(4*var(--sp))}.vc-remember-row{display:flex;gap:calc(8*var(--sp));align-items:center;flex-wrap:wrap}.mp-signin-row{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.mp-signin-row input{width:16em;max-width:100%}
 .link-button{background:none;border:0;padding:2px calc(4*var(--sp));margin:0;color:#1f5fbf;font-weight:600;font-size:max(10.5px,calc(12*var(--fz)));cursor:pointer;border-radius:5px;text-decoration:underline;text-underline-offset:2px}.link-button:hover{color:#123f85}.link-button:focus-visible{outline:2px solid #2d6fd6;outline-offset:1px}.link-button:disabled{color:#94a0b3;cursor:default;text-decoration:none}
 .category-group{margin-top:calc(14*var(--sp))}.category-group+.category-group{margin-top:calc(16*var(--sp))}.category-group .category-grid{margin-top:calc(8*var(--sp))}.category-group-head{display:flex;align-items:center;gap:calc(10*var(--sp));padding-bottom:calc(6*var(--sp));border-bottom:1px solid #e3e8ef}.category-group-title{font-size:max(10.5px,calc(12*var(--fz)));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#45526a}.category-group-count{font-size:max(10.5px,calc(12*var(--fz)));color:#6a7790;margin-right:auto}
@@ -1560,6 +1561,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
                 <label class="vm-field hidden" data-guest-field="password">Password (kept in memory only)<input id="vmGuestPassword" type="password" autocomplete="off" maxlength="1024"></label>
               </div>
               <div id="vmGuestSignIn" class="hidden"></div>
+              <div id="vmGuestOffline" class="vm-guest-offline hidden"><span class="vm-sub">No administrator account for this VM? The fix-up can run from the Hyper-V host instead: Windows shuts down once, the fix-up is written onto its disk and it starts again.</span><span id="vmGuestOfflineSlot"></span><span class="vm-sub" id="vmGuestOfflineWhy"></span></div>
               <div class="migrate-row"><button class="secondary-button hidden" id="vmGuestForget" type="button">Forget the account</button><span class="vm-note" id="vmGuestTargetNote"></span></div>
               <div class="restore-alert danger hidden" id="vmGuestAdmin"><strong>Run the application as administrator</strong> to check this computer or a VM on this Hyper-V host.</div>
               <details class="vm-guest-vcenter" id="vmGuestIdentityBox">
@@ -10742,9 +10744,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       o.textContent=c.name+(bits.length?' ('+bits.join(', ')+')':'');if(c.name.toLowerCase()===name){o.selected=true;}g.appendChild(o);});sel.appendChild(g);}
     group('Cut over by this application',cut);group(vmGuestVMs.mode==='hostdirect'?'On the connected host or cluster':'On this Hyper-V host',rest);
     byId('vmGuestVmPickNote').textContent=problem||'';
+    if(typeof pfRender==='function'){pfRender();}
   }
   byId('vmGuestVmPick').addEventListener('change',function(){var n=byId('vmGuestVmPick').value;if(!n){return;}var c=vmGuestVMs.list.filter(function(x){return x.name===n;})[0]||{};byId('vmGuestVmName').value=n;vmGuestFormTouched=true;if(!vmGuestForm){vmGuestForm={};}vmGuestForm.vm=n;
-    if(vmGuestForm.mode==='hostdirect'&&c.host){var hs=byId('vmGuestHost');if(Array.prototype.some.call(hs.options,function(o){return o.value===c.host;})){hs.value=c.host;vmGuestForm.host=c.host;}}syncVmButtons();});
+    if(vmGuestForm.mode==='hostdirect'&&c.host){var hs=byId('vmGuestHost');if(Array.prototype.some.call(hs.options,function(o){return o.value===c.host;})){hs.value=c.host;vmGuestForm.host=c.host;}}syncVmButtons();if(typeof pfRender==='function'){pfRender();}});
   function vmGuestUse(){
     var f=vmGuestForm||{},body={mode:f.mode,vm:trimText(byId('vmGuestVmName').value),computer:trimText(byId('vmGuestComputerName').value),host:byId('vmGuestHost').value,user:trimText(byId('vmGuestUser').value),password:byId('vmGuestPassword').value,keepPassword:true};
     if(f.mode==='winrm'&&!body.vm&&vmGuestForm.vm){body.vm=vmGuestForm.vm;}
@@ -10895,6 +10898,25 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(pf.step===2){next.disabled=false;next.textContent='Next';why=vmGuest&&vmGuest.Capture?'':'Optional: record settings first, or go on.';}
     else if(pf.step===3){why=status.disabled?(vmGuestNeedsAdmin()&&!(latestState&&latestState.isAdministrator)?'Run the application as administrator.':'Wait for the running step to finish.'):'';}
     var err=pf.step===1&&!linux&&pf.err;wzWhy(byId('pfWhy'),err||why,!!err);
+    pfRenderOffline(m,linux);
+  }
+  // Fix up without an account from Prepare and fix up (2026-12-01,
+  // DESK2107VM1: not domain-joined, no local administrator account). Offered
+  // for a VM picked from the list (its Hyper-V ID is known) when the machine
+  // is a VM on this host or the connected host or cluster.
+  function pfOfflineChoice(m){
+    var n=trimText(byId('vmGuestVmName').value).toLowerCase();if(!n){return {why:'Pick the VM from the list first.'};}
+    var c=vmGuestVMs.list.filter(function(x){return String(x.name).toLowerCase()===n&&x.id;})[0];
+    if(!c){return {why:'Pick the VM from the list, so its Hyper-V ID is known.'};}
+    return {vm:c.name,id:c.id,host:m==='hostdirect'?(c.host||byId('vmGuestHost').value||''):''};
+  }
+  function pfRenderOffline(m,linux){
+    var box=byId('vmGuestOffline');if(!box){return;}
+    var on=!!pf&&pf.step===1&&!linux&&(m==='direct'||m==='hostdirect');box.classList.toggle('hidden',!on);if(!on){return;}
+    var c=pfOfflineChoice(m),sig=JSON.stringify(c);if(box.getAttribute('data-sig')===sig){return;}box.setAttribute('data-sig',sig);
+    var slot=byId('vmGuestOfflineSlot');slot.textContent='';
+    var b=c.id?fxOfflineButton(c.vm,c.id,c.host):el('button','secondary-button','Fix up without an account…');b.type='button';b.setAttribute('data-pf-offline','');if(!c.id){b.disabled=true;}
+    slot.appendChild(b);byId('vmGuestOfflineWhy').textContent=c.why||'';
   }
   byId('pfNext').addEventListener('click',function(){if(!byId('pfNext').disabled){pfGo(pf.step+1);}});
   byId('pfBack').addEventListener('click',function(){pfGo(pf.step-1);});

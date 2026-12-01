@@ -3849,7 +3849,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const groups=await f.page.locator('#vmGuestVmPick optgroup').evaluateAll(g=>g.map(x=>x.label));assert.deepEqual(groups,['Cut over by this application','On this Hyper-V host']);
   assert((await f.page.locator('#vmGuestVmPick optgroup').first().textContent()).includes('DC02 (cut over 2026-11-28 08:45 by Migration plan Wave 1, fix-up failed, running)'));
   await f.page.waitForFunction(()=>document.querySelector('#vmGuestUser').value==='EXAMPLE\\admin');
+  assert(await f.page.locator('#vmGuestOffline [data-pf-offline]').isDisabled(),'no account fix-up waits for a VM picked from the list');
   await f.page.locator('#vmGuestVmPick').selectOption('DC02');assert.equal(await f.page.locator('#vmGuestVmName').inputValue(),'DC02');
+  // No account for the VM: the fix-up runs from the host with one confirmation.
+  const off=f.page.locator('#vmGuestOffline [data-vm-fixup-offline="DC02"]');assert(!await off.isDisabled(),'Fix up without an account is offered for the picked VM');
+  await off.click();await f.page.locator('#migrateDialog').waitFor({state:'visible'});await f.page.locator('#migrateConfirmInput').fill('DC02');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!vmwareCalls(f,'guest-auto/offline').length;i++){await f.page.waitForTimeout(100);}
+  const offBody=vmwareCalls(f,'guest-auto/offline').at(-1).body;assert.equal(offBody.vm,'DC02');assert.equal(offBody.hyperVId,'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a');assert.equal(offBody.confirm,'DC02');
+  await f.page.locator('#migrateDialog').waitFor({state:'hidden'}).catch(()=>{});
   assert.equal(await f.page.locator('#vmGuestUser').inputValue(),'EXAMPLE\\admin','the fix-up account is filled in');
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
