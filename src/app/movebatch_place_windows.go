@@ -1,0 +1,150 @@
+//go:build windows
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+)
+
+const mbRoomPrefix = "SIMM-ROOM "
+
+// mbRoomScript reads, without changing anything, what this computer has
+// free for a new VM.
+func mbRoomScript(report string) string {
+	b := &strings.Builder{}
+	b.WriteString(`$ErrorActionPreference = 'Stop'
+$room = @{ name = [string]$env:COMPUTERNAME; availableMB = 0; totalMB = 0; cpus = 0; runningVMs = 0; runningVCPUs = 0; error = '' }
+try { $room.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { $room.error = 'memory: ' + $_.Exception.Message }
+try {
+    $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $room.totalMB = [int64]([double]$cs.TotalPhysicalMemory / 1MB)
+    $room.cpus = [int]$cs.NumberOfLogicalProcessors
+} catch { }
+try {
+    Import-Module Hyper-V -ErrorAction Stop
+    $running = @(Hyper-V\Get-VM -ErrorAction Stop | Where-Object { [string]$_.State -eq 'Running' })
+    $room.runningVMs = $running.Count
+    $sum = 0
+    foreach ($v in $running) { $sum += [int]$v.ProcessorCount }
+    $room.runningVCPUs = $sum
+} catch { }
+`)
+	b.WriteString(strings.Replace(report, "%s", "'"+mbRoomPrefix+"' + ($room | ConvertTo-Json -Compress)", 1) + "\n")
+	return b.String()
+}
+
+func mbRoomParse(lines []string) (mbNodeRoom, error) {
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(line, mbRoomPrefix) {
+			continue
+		}
+		var room mbNodeRoom
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, mbRoomPrefix)), &room); err != nil {
+			return room, errors.New("the host's answer could not be read")
+		}
+		return room, nil
+	}
+	return mbNodeRoom{}, errors.New("the host gave no answer")
+}
+
+// ReadPlacement reads what each node that could start the VM has free. It
+// only reads.
+func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM) (mbPlaceInput, error) {
+	_, m, err := t.machine(plan, vm)
+	if err != nil {
+		return mbPlaceInput{}, err
+	}
+	in := mbPlaceInput{}
+	in.MinMB, in.MinWhat = mbGuestMinMB(m)
+	m, _ = mbSized(m, vm.Size)
+	in.NeedMB, in.NeedCPUs = int64(m.MemoryMB), m.CPUs
+	if !mbRemote(plan) {
+		in.Planned = t.a.computerName
+		in.CanMoveWhy = "This plan creates its VMs on this computer, " + t.a.computerName + "."
+		out, runErr := vmRunPowerShell(mbRoomScript("[Console]::Out.WriteLine(%s)"))
+		room, perr := mbRoomParse(strings.Split(out, "\n"))
+		if perr != nil {
+			if runErr != nil {
+				return in, runErr
+			}
+			return in, perr
+		}
+		if room.Name == "" {
+			room.Name = t.a.computerName
+		}
+		in.Nodes = []mbNodeRoom{room}
+		return in, nil
+	}
+	hv, err := t.remoteHV(plan)
+	if err != nil {
+		return in, err
+	}
+	in.Planned = plan.Settings.Node
+	if node, nerr := hvRemoteNodeFor(hv.info, plan.Settings.Node); nerr == nil {
+		in.Planned = node
+	} else if in.Planned == "" {
+		in.Planned = hv.info.Computer
+	}
+	folder := vm.CopyFolder
+	if folder == "" {
+		folder, _ = mbRemoteCopyFolder(plan.Settings.CopyRoot, hv.info.VHDPath, vm.Name)
+	}
+	if volume := hvRemoteVolumeFor(hv.info, folder); volume != nil {
+		in.Storage, in.StorageFree = vmNonEmpty(volume.Label, volume.Path), volume.Free
+	}
+	type target struct{ name, state string }
+	targets := []target{}
+	if hv.info.Cluster != "" && len(hv.info.Nodes) > 0 {
+		for _, n := range hv.info.Nodes {
+			targets = append(targets, target{n.Name, n.State})
+		}
+		in.CanMove = folder != "" && hvRemoteOnCSV(hv.info, folder)
+		if !in.CanMove {
+			in.CanMoveWhy = "Its copies are in " + folder + ", on " + in.Planned + "'s own drive, so only " + in.Planned + " can start it; copies on a Cluster Shared Volume can start on any node."
+		}
+	} else {
+		targets = append(targets, target{in.Planned, ""})
+	}
+	rooms := make([]mbNodeRoom, len(targets))
+	var wg sync.WaitGroup
+	for index, tg := range targets {
+		rooms[index] = mbNodeRoom{Name: tg.name, State: tg.state}
+		if tg.state != "" && !strings.EqualFold(tg.state, "Up") {
+			continue
+		}
+		wg.Add(1)
+		go func(index int, name string) {
+			defer wg.Done()
+			var created struct {
+				Lines []string `json:"lines"`
+			}
+			if err := t.a.runHVRemote(ctx, name, hv.user, hv.password, "Create", mbRoomScript("Write-Output (%s)"), &created); err != nil {
+				rooms[index].Error = err.Error()
+				return
+			}
+			room, err := mbRoomParse(created.Lines)
+			if err != nil {
+				rooms[index].Error = err.Error()
+				return
+			}
+			room.Name, room.State = name, rooms[index].State
+			rooms[index] = room
+		}(index, tg.name)
+	}
+	wg.Wait()
+	in.Nodes = rooms
+	return in, nil
+}
+
+// mbVMNode is the node a plan VM's new VM lives on.
+func mbVMNode(plan *mbPlan, vm *mbVM) string {
+	if vm != nil && vm.StartedOn != "" {
+		return vm.StartedOn
+	}
+	return mbHANode(plan)
+}

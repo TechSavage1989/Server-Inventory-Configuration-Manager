@@ -499,7 +499,7 @@ func (a *application) handleCutoverActions(response http.ResponseWriter, request
 		}
 		a.mu.Unlock()
 		if inventory == nil {
-			fail(http.StatusBadRequest, "Open the inventory of these VMs in Discovery first.")
+			fail(http.StatusBadRequest, "Read the server these VMs are on in Discovery first.")
 			return
 		}
 		items, previews := []cxDNSItem{}, []cxDNSPreview{}
@@ -512,7 +512,7 @@ func (a *application) handleCutoverActions(response http.ResponseWriter, request
 				}
 			}
 			if m == nil {
-				previews = append(previews, cxDNSPreview{Key: vm.VMID, VM: vm.Name, Block: "it is not in the open inventory", Changes: []cxDNSChange{}})
+				previews = append(previews, cxDNSPreview{Key: vm.VMID, VM: vm.Name, Block: "it was not found in the server shown in Discovery", Changes: []cxDNSChange{}})
 				continue
 			}
 			item, why := cxDNSItemFor(*m, &vm, settings.DNS)

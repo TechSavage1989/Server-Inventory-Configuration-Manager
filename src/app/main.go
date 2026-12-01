@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.4.13"
-	collectorVersion   = "3.4.13"
+	appVersion         = "3.4.14"
+	collectorVersion   = "3.4.14"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -343,6 +343,8 @@ type application struct {
 	// in memory only, until Forget or exit; fixups is each VM's result.
 	guestAuto guestAutoAccount
 	fixups    guestFixBoard
+	// kicks lets Check now end a waiting loop's sleep (waitkick.go).
+	kicks waitKicks
 	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
 	// its passwords stay in memory only.
 	linuxFix linuxFixRuntime
@@ -2551,6 +2553,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/output-root", a.handleOutputRoot)
 	mux.HandleFunc("/api/vmware/cancel", a.handleVMwareCancel)
 	mux.HandleFunc("/api/vmware/open-inventory", a.handleVMwareOpenInventory)
+	mux.HandleFunc("/api/vmware/sources", a.handleVMwareSources)
 	mux.HandleFunc("/api/vmware/hyperv", a.handleVMwareHyperV)
 	mux.HandleFunc("/api/hvperf", a.handleHVPerf)
 	mux.HandleFunc("/api/backups", a.handleBackups)
@@ -2613,6 +2616,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/rollback/", a.handleRollback)
 	mux.HandleFunc("/api/vmware/preflight/", a.handlePreflight)
 	mux.HandleFunc("/api/vmware/guest-auto/", a.handleGuestAuto)
+	mux.HandleFunc("/api/checknow", a.handleCheckNow)
 	mux.HandleFunc("/api/vmware/guest-target", a.handleGuestTarget)
 	mux.HandleFunc("/api/vmware/guest-target/", a.handleGuestTarget)
 	mux.HandleFunc("/api/vmware/compare/browse", a.handleVMwareCompareBrowse)

@@ -23,7 +23,7 @@ import (
 func (a *application) mbRemoteReadyLocked(plan *mbPlan) string {
 	inventory := a.vmware.inventoryFor(plan.Server)
 	if inventory == nil {
-		return "Read the inventory of " + plan.Server + " in Discovery (VMware and Hyper-V) to let this plan copy." + a.vcRememberHint(plan.Server)
+		return "Read " + plan.Server + " in Discovery to let this plan copy." + a.vcRememberHint(plan.Server)
 	}
 	if strings.EqualFold(inventory.ServerType, hypervServerType) {
 		return "A plan run against another Hyper-V host moves VMware VMs only."
@@ -54,13 +54,20 @@ func (t *mbHostTarget) remoteHV(plan *mbPlan) (hvRemoteRuntime, error) {
 
 // remotePlace checks the node and folders for one VM.
 func (t *mbHostTarget) remotePlace(plan *mbPlan, vm *mbVM, info *hvRemoteInfo, cutover bool) (node, copyLocal, vmLocal, copyAdmin string, err error) {
+	return t.remotePlaceOn(plan, vm, info, cutover, plan.Settings.Node)
+}
+
+// remotePlaceOn is remotePlace for the node the new VM is created on, which
+// a cutover may choose (movebatch_place.go); copies always go through the
+// plan's node.
+func (t *mbHostTarget) remotePlaceOn(plan *mbPlan, vm *mbVM, info *hvRemoteInfo, cutover bool, onNode string) (node, copyLocal, vmLocal, copyAdmin string, err error) {
 	folder := vm.CopyFolder
 	if folder == "" {
 		if folder, err = mbRemoteCopyFolder(plan.Settings.CopyRoot, info.VHDPath, vm.Name); err != nil {
 			return
 		}
 	}
-	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: plan.Settings.Node, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: plan.Settings.Cluster, Cutover: cutover})
+	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: onNode, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: plan.Settings.Cluster, Cutover: cutover})
 }
 
 // remoteDraft plans the Hyper-V VM with the paths it will get, so a switch
@@ -78,7 +85,7 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 	}
 	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points),
 		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough}
-	draft, err := vmHyperVPlanFor(m, networks, options)
+	draft, err := mbHyperVPlanFor(m, vm, networks, options)
 	if err != nil {
 		return nil, nil, options, err
 	}
@@ -171,7 +178,11 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 	if err != nil {
 		return "", nil, err
 	}
-	node, _, vmLocal, _, err := t.remotePlace(plan, vm, hv.info, true)
+	onNode := plan.Settings.Node
+	if vm.StartedOn != "" {
+		onNode = vm.StartedOn
+	}
+	node, _, vmLocal, _, err := t.remotePlaceOn(plan, vm, hv.info, true, onNode)
 	if err != nil {
 		return "", nil, err
 	}
@@ -208,7 +219,7 @@ func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info 
 	for _, nic := range m.NICs {
 		switches[nic.Network] = plan.Settings.TestSwitch
 	}
-	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
+	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
 		return nil, err
 	}

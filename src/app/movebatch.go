@@ -249,6 +249,16 @@ type mbVM struct {
 	// as usual (kept as a point too), then the copies go back to this point
 	// before the VM is created. Zero is the newest copy.
 	CutoverPoint time.Time `json:"cutoverPoint,omitempty"`
+	// Node is the node the operator chose for the new VM ("" picks the
+	// best node at cutover, movebatch_place.go); StartedOn is the node the
+	// last cutover created it on, when not the plan's own; Placement is the
+	// last reading of where it can start.
+	Node      string       `json:"node,omitempty"`
+	StartedOn string       `json:"startedOn,omitempty"`
+	Placement *mbPlacement `json:"placement,omitempty"`
+	// Size is the VM's size on Hyper-V when the operator changed it
+	// (movebatch_size.go); nil keeps the source's.
+	Size *mbSize `json:"size,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -921,6 +931,7 @@ func (r *mbRunner) Load() error {
 	}
 	mbRollbackInterrupted(plans)
 	mbLeftoverInterrupted(plans)
+	mbMarkAdoptableAll(plans)
 	r.plans = plans
 	return nil
 }
@@ -1758,6 +1769,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	leftoverChecked := false
 	createTried := false
 	var memoryShort string
+	var placement *mbPlacement
 	findLeftover := func() (*mbLeftover, bool) {
 		finder, ok := r.target.(mbLeftoverTarget)
 		if !ok {
@@ -1792,9 +1804,24 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				err = errMBLeftover
 				return
 			}
-			// A host without the memory to start the new VM stops the
-			// cutover too, while the source still runs.
-			if memoryShort != "" {
+			// Where the new VM starts: the chosen or planned node when it
+			// has room, else the node with the most room when the copies are
+			// on storage every node reaches (movebatch_place.go). No node
+			// with room stops the cutover while the source still runs.
+			if p, ok := r.placeCutover(&snapshot, &vmCopy, log); ok {
+				placement = &p
+				if p.Chosen == "" {
+					err = fmt.Errorf("%w: %s %s", errMBNoRoom, p.Why, p.Detail)
+					return
+				}
+				vmCopy.StartedOn = ""
+				if !mbSameNode(p.Chosen, p.Planned) {
+					vmCopy.StartedOn = p.Chosen
+				}
+				log(p.Why)
+			} else if memoryShort != "" {
+				// A host without the memory to start the new VM stops the
+				// cutover too, while the source still runs.
 				err = errors.New(memoryShort)
 				return
 			}
@@ -1818,9 +1845,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				createTried = true
 				created, notes, err = r.target.Create(context.Background(), &snapshot, &vmCopy, result, log)
 				if err != nil {
+					createErr := err
 					err = errors.New("the disks are copied and the source VM is shut down, but the new VM was not created: " + err.Error() + ". Start the source VM again to go back, or fix the cause and cut over again")
-					// A VM made part way is offered Clean up and cut over again.
+					// A VM made part way is offered Clean up and cut over
+					// again, and says it was this cutover's, with the reason.
 					leftover, leftoverChecked = findLeftover()
+					mbLeftoverFromThisCutover(leftover, createErr)
 				}
 			}
 			return
@@ -1863,6 +1893,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	if vmCopy.CopyFolder != "" {
 		vm.CopyFolder = vmCopy.CopyFolder
 	}
+	if placement != nil {
+		vm.Placement = placement
+		if placement.Chosen != "" {
+			vm.StartedOn = vmCopy.StartedOn
+		}
+	}
 	switch {
 	case err == nil && item.Cutover:
 		if !vm.CutoverPoint.IsZero() {
@@ -1902,6 +1938,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		// Nothing was changed: not a failure, and never retried by itself.
 		vm.State, vm.Error, vm.CutoverAt, vm.CutoverPoint = mbReadyOrWaiting(vm), "", time.Time{}, time.Time{}
 		vm.Leftover = leftover
+		mbMarkAdoptable(vm, leftover)
 		r.logFor(vm.Name, "The cutover did not start: "+leftover.Why+" "+leftover.Detail)
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: "+leftover.Why)
@@ -1934,6 +1971,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			vm.CutoverAt, vm.CutoverFailed = time.Time{}, finished.UTC()
 			if leftoverChecked {
 				vm.Leftover = leftover
+				mbMarkAdoptable(vm, leftover)
 			} else if createTried {
 				// The new VM may exist on the copies; nothing writes to them
 				// until Check again finds the host clear.

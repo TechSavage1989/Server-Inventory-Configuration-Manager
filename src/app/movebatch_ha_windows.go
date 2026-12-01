@@ -45,7 +45,7 @@ func (t *mbHostTarget) ClusterRole(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	if err != nil {
 		return mbHA{}, err
 	}
-	node := mbHANode(plan)
+	node := mbVMNode(plan, vm)
 	var created struct {
 		Lines []string `json:"lines"`
 	}

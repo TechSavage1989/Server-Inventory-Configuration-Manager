@@ -847,15 +847,27 @@ func (a *application) handleVMwareCancel(response http.ResponseWriter, request *
 
 // handleVMwareOpenInventory loads a saved VMware-Inventory.json so a plan can
 // be made away from the customer's network.
+// With folder (a saved source the source list offered, rule 138) it opens
+// that folder without asking.
 func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, request *http.Request) {
-	if !a.requireAuthorization(response, request) || !decodeVMwareRequest(response, request, nil) {
+	var input struct {
+		Folder string `json:"folder"`
+	}
+	if !a.requireAuthorization(response, request) || !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	if input.Folder != "" && !vmSourceFolderAllowed(input.Folder, a.savedInventories()) {
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That saved inventory is no longer in the discovery folders. Choose the source again."})
 		return
 	}
 	if status, message := a.startVMwareActionWith("open", func() string { return "" }); status != 0 {
 		writeJSON(response, status, map[string]any{"ok": false, "error": message})
 		return
 	}
-	selected, ok, err := chooseFolder("Choose a VMware inventory folder (the one that contains " + vmInventoryFile + ").")
+	selected, ok, err := input.Folder, true, error(nil)
+	if input.Folder == "" {
+		selected, ok, err = chooseFolder("Choose a VMware inventory folder (the one that contains " + vmInventoryFile + ").")
+	}
 	if err != nil || !ok {
 		a.finishVMwareAction(a.vmwareIdleStatus(), "")
 		if err != nil {
@@ -1137,6 +1149,12 @@ func (a *application) handleVMwareSwitch(response http.ResponseWriter, request *
 	}
 	a.vmware.status = "connected"
 	a.vmware.message = "Showing " + vmConnServer(a.vmware.activeConn()) + "."
+	// The tab shown is the one that opens shown after a restart, so a source
+	// picked in New migration or Build Hyper-V hosts is remembered (rule 138).
+	if shown := a.vmware.activeConn(); vmConnServer(shown) != "" {
+		server, hyperV := vmConnServer(shown), shown.kind() == vmConnKindHyperV
+		go func() { _ = a.discoveryLastStore().Note(server, "", "", hyperV, time.Now()) }()
+	}
 	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "serial": a.vmware.inventorySerial})
 }
@@ -1814,7 +1832,7 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 	inventory, server, user, password, thumbprint := a.vmware.inventory, a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
 	a.mu.Unlock()
 	if inventory == nil || password == "" || !strings.EqualFold(inventory.Server, server) {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Read the inventory from vCenter or ESXi in this session first. A saved inventory cannot change anything."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Sign in to vCenter or ESXi in Discovery first. A saved read opened from a folder cannot change anything."})
 		return
 	}
 	var target *vmMachine
@@ -1824,7 +1842,7 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 		}
 	}
 	if target == nil {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM is not in the inventory. Read the inventory again."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM was not found when its server was last read. Read the server again in Discovery, then try again."})
 		return
 	}
 	if !strings.EqualFold(strings.TrimSpace(input.Confirm), target.Name) {
@@ -1926,7 +1944,7 @@ func (a *application) prepareVMwareBatch(response http.ResponseWriter, requests 
 	inventory, server, user, password, thumbprint := a.vmware.inventory, a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
 	a.mu.Unlock()
 	if inventory == nil || password == "" || !strings.EqualFold(inventory.Server, server) {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Read the inventory from vCenter or ESXi in this session first. A saved inventory cannot change anything."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Sign in to vCenter or ESXi in Discovery first. A saved read opened from a folder cannot change anything."})
 		return
 	}
 	items, err := vmPlanPrepareBatch(inventory, requests, confirm)
@@ -2084,4 +2102,42 @@ func (a *application) reopenLastDiscovery() {
 		a.vmware.message += fmt.Sprintf(" %d other tab(s) opened beside it.", len(a.vmware.others))
 	}
 	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+}
+
+// savedInventories is every discovery folder's inventory on this computer:
+// the output folder's VMware_ and HyperV_ folders, the folders Discovery
+// last opened and the folders of the open tabs.
+func (a *application) savedInventories() []vmSavedInventory {
+	folders := hostArchiveScanFolders(a.vmwareOutputRoot())
+	last := a.discoveryLastStore().Last()
+	if last.Folder != "" {
+		folders = append(folders, last.Folder)
+	}
+	for _, open := range last.Open {
+		if open.Folder != "" {
+			folders = append(folders, open.Folder)
+		}
+	}
+	a.mu.Lock()
+	folders = append(folders, a.vmware.outputFolders()...)
+	a.mu.Unlock()
+	return vmSavedInventoriesIn(folders)
+}
+
+// handleVMwareSources lists where VMs can be moved from (rule 138): the
+// open Discovery tabs, saved inventories and servers of recorded hosts. It
+// only reads.
+func (a *application) handleVMwareSources(response http.ResponseWriter, request *http.Request) {
+	if !a.requireAuthorization(response, request) {
+		return
+	}
+	if request.Method != http.MethodGet {
+		writeJSON(response, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "Use GET."})
+		return
+	}
+	saved := a.savedInventories()
+	a.mu.Lock()
+	open := a.vmware.connections()
+	a.mu.Unlock()
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "sources": vmBuildSources(open, saved, a.hostArchiveStore().List())})
 }

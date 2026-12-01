@@ -281,7 +281,7 @@ func (p *vmHyperVPlan) IdentityNotes() []string {
 // power state can be read live before anything changes.
 func vmIdentitySourceFor(inventory *vmInventory, name, sourceID string) (vmMachine, error) {
 	if inventory == nil {
-		return vmMachine{}, errors.New("open the VMware inventory the VM was moved from in Discovery first")
+		return vmMachine{}, errors.New("read the vCenter or ESXi host the VM was moved from in Discovery first")
 	}
 	var found []vmMachine
 	for _, vm := range inventory.VMs {
@@ -290,10 +290,10 @@ func vmIdentitySourceFor(inventory *vmInventory, name, sourceID string) (vmMachi
 		}
 	}
 	if len(found) == 0 {
-		return vmMachine{}, fmt.Errorf("the open inventory (%s) has no VMware VM named %s; open the inventory it was moved from", inventory.Server, name)
+		return vmMachine{}, fmt.Errorf("%s, shown in Discovery, has no VMware VM named %s; read the vCenter the VM was moved from", inventory.Server, name)
 	}
 	if len(found) > 1 {
-		return vmMachine{}, fmt.Errorf("the open inventory has %d VMs named %s; choose the old VM", len(found), name)
+		return vmMachine{}, fmt.Errorf("the server shown in Discovery has %d VMs named %s; choose the old VM", len(found), name)
 	}
 	vm := found[0]
 	if vm.Source == vmSourceHyperV {
