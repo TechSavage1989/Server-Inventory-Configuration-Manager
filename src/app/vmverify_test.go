@@ -120,7 +120,13 @@ func TestPlanVerifyHoldsSyncsAndRefusesBusyOrCutOverVMs(t *testing.T) {
 	if got := target.rounds[before:]; len(got) != 1 || got[0] != "app02" {
 		t.Fatalf("rounds while verifying: %v", got)
 	}
-	runner.VerifyProgress(plan.ID, "vm-app01", 40)
+	runner.VerifyProgress(plan.ID, "vm-app01", 40<<20, 100<<20)
+	if plans, _, _ := runner.View(); true {
+		v := plans[0].VMs[0].Verify
+		if v == nil || !v.Running || v.Percent != 40 || v.Bytes != 40<<20 || v.TotalBytes != 100<<20 || v.BytesPerSecond <= 0 || v.SecondsLeft <= 0 {
+			t.Fatalf("running verify view %+v", v)
+		}
+	}
 	runner.EndVerify(plan.ID, "vm-app01", vmVerifyReport{Passed: true, Disks: []vmVerifyDiskResult{{Passed: true, ReadBytes: 1 << 30}}}, `C:\Out\Verification\Wave_1\app01-verify.html`, nil)
 	if got := runner.VerifyReport(strings.ToUpper(plan.ID), "VM-APP01"); got != `C:\Out\Verification\Wave_1\app01-verify.html` {
 		t.Fatalf("report %q", got)

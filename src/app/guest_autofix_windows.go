@@ -148,6 +148,33 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+	case "/offline":
+		// Fix up without an account (guest_offline.go): the VM is shut
+		// down through Windows and fixed up from the host.
+		var input struct {
+			VM       string `json:"vm"`
+			HyperVID string `json:"hyperVId"`
+			Host     string `json:"host"`
+			Confirm  string `json:"confirm"`
+		}
+		if !decodeVMwareRequest(response, request, &input) {
+			return
+		}
+		if !strings.EqualFold(strings.TrimSpace(input.Confirm), strings.TrimSpace(input.VM)) {
+			fail(http.StatusBadRequest, "Confirm with the VM's name.")
+			return
+		}
+		vm := a.guestFixVMFor(input.VM)
+		if vm == nil {
+			fail(http.StatusBadRequest, "That VM is not in an inventory open now.")
+			return
+		}
+		if err := a.startOfflineFixup(*vm, input.HyperVID, strings.TrimSpace(input.Host)); err != nil {
+			fail(http.StatusBadRequest, err.Error())
+			return
+		}
+		a.vmLogFiles().Act(vmAction{VM: vm.Name, Action: "Fix up without an account", By: a.signedInAccount, Result: vmActionStarted, Text: "Shut down through Windows and fixed up from the Hyper-V host."})
+		writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
 	case "/mark":
 		// Mark as fixed up: the operator finished the fix-up by hand. Only
 		// the status changes; nothing is done to any VM.
@@ -381,6 +408,14 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 	a.mu.Lock()
 	user := a.guestAuto.user
 	a.mu.Unlock()
+	if ok, _ := guestAutoFixWanted(vm, started, user); !ok && started && a.planFixUpOffline(plan) {
+		if err := a.startOfflineFixup(vm, hyperVID, host); err == nil {
+			log("No guest account is held, so " + vm.Name + " is fixed up from the Hyper-V host: it is shut down through Windows once and the fix-up runs at its next start.")
+			return notes
+		} else {
+			log("The fix-up from the Hyper-V host could not start: " + err.Error() + ".")
+		}
+	}
 	if ok, why := guestAutoFixWanted(vm, started, user); !ok {
 		a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: "PowerShell Direct", State: guestFixSkipped, Message: why, Started: time.Now().UTC(), Finished: time.Now().UTC()})
 		log(why)

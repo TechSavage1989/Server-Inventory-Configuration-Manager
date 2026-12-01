@@ -19,8 +19,13 @@ type mbVerify struct {
 	Passed  bool      `json:"passed"`
 	Summary string    `json:"summary,omitempty"`
 	Report  string    `json:"report,omitempty"`
-	// Percent is in memory only while it runs.
-	Percent int `json:"percent"`
+	// Percent is in memory only while it runs, with the bytes read back
+	// of the total, the read speed and the time left.
+	Percent        int   `json:"percent"`
+	Bytes          int64 `json:"bytes,omitempty"`
+	TotalBytes     int64 `json:"totalBytes,omitempty"`
+	BytesPerSecond int64 `json:"bytesPerSecond,omitempty"`
+	SecondsLeft    int64 `json:"secondsLeft,omitempty"`
 }
 
 // mbVerifyJob is what a verification reads: the VM's copies on the host.
@@ -64,12 +69,17 @@ func (r *mbRunner) BeginVerify(id, vmID string) (mbVerifyJob, error) {
 }
 
 // VerifyProgress records how far a verification has read (not saved).
-func (r *mbRunner) VerifyProgress(id, vmID string, percent int) {
+func (r *mbRunner) VerifyProgress(id, vmID string, done, total int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if plan, err := r.planLocked(id); err == nil {
 		if vm := mbFindVM(plan, vmID); vm != nil && mbVerifyRunning(vm) {
-			vm.Verify.Percent = percent
+			f := vm.Verify
+			if total > 0 {
+				f.Percent = int(done * 100 / total)
+			}
+			f.Bytes, f.TotalBytes = done, total
+			f.BytesPerSecond, f.SecondsLeft = vmVerifyRate(done, total, f.Started, r.now())
 		}
 	}
 }

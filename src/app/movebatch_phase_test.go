@@ -47,6 +47,13 @@ func TestCutoverShowsItsPhaseAfterTheCopy(t *testing.T) {
 	if v := live.view(now); v.Phase != "verify" || v.VerifyPercent != 12 || v.SecondsLeft != 0 {
 		t.Fatalf("verifying: %+v", v)
 	}
+	// The read-back has its own bytes, speed and time left: disk0 checked
+	// 100 MB of 400 MB in 10 s, and disk1 (400 MB) has not started.
+	live.Disks["disk0"] = vmCopyProgress{Chunks: 100, Done: 100, VerifyTotal: 100, VerifyDone: 25, VerifyBytes: 100 << 20, VerifyTotalBytes: 400 << 20, VerifyStarted: now.Add(-10 * time.Second)}
+	live.Disks["disk1"] = vmCopyProgress{Chunks: 100, Done: 100}
+	if v := live.view(now); v.VerifyBytes != 100<<20 || v.VerifyTotalBytes != 100<<20*4+100*vmCopyChunkSize || v.VerifyBytesPerSecond != 10<<20 || v.VerifySecondsLeft <= 0 {
+		t.Fatalf("verify figures: %+v", v)
+	}
 	live.Creating = true
 	if v := live.view(now); v.Phase != "create" {
 		t.Fatalf("creating: %+v", v)

@@ -93,6 +93,10 @@ type mbSettings struct {
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
 	FixUp bool `json:"fixUp"`
+	// FixUpOffline fixes a new VM up from the Hyper-V host when no guest
+	// account is held (guest_offline.go): the VM is shut down through
+	// Windows once and a one-time startup fix-up is written onto its disk.
+	FixUpOffline bool `json:"fixUpOffline,omitempty"`
 	// EjectMedia sets CD/DVD and floppy drives that name an image file to
 	// a client device before a copy round (vmware_media.go).
 	EjectMedia bool `json:"ejectMedia"`
@@ -198,6 +202,12 @@ type mbVM struct {
 	// OldVM is the last reading of the old VM after the cutover
 	// (movebatch_oldvm.go); it replaces the cutover's notes about it.
 	OldVM *mbOldVM `json:"oldVM,omitempty"`
+	// HA is the new VM's failover cluster role, for a highly available
+	// plan (movebatch_ha.go): checked and added after every cutover.
+	HA *mbHA `json:"ha,omitempty"`
+	// RolledBack is set when the cutover was rolled back
+	// (movebatch_rollback.go).
+	RolledBack *mbRollback `json:"rolledBack,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying
@@ -683,6 +693,12 @@ type mbLiveView struct {
 	// is snapshot (taking the round's snapshot) or cleanup (removing it,
 	// which consolidates what changed meanwhile); -1 until it reports.
 	StagePercent int `json:"stagePercent"`
+	// While Phase is verify: bytes read back and checked of all the new
+	// disks, the read-back speed and the time it still needs.
+	VerifyBytes          int64 `json:"verifyBytes,omitempty"`
+	VerifyTotalBytes     int64 `json:"verifyTotalBytes,omitempty"`
+	VerifyBytesPerSecond int64 `json:"verifyBytesPerSecond,omitempty"`
+	VerifySecondsLeft    int64 `json:"verifySecondsLeft,omitempty"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
@@ -703,13 +719,25 @@ func (l *mbLive) view(now time.Time) mbLiveView {
 		}
 	}
 	verifyTotal, verifyDone := 0, 0
+	var verifyBytes, verifyTotalBytes int64
+	var verifyStarted time.Time
 	for _, p := range l.Disks {
 		if p.VerifyTotal > 0 {
 			verifyTotal += p.VerifyTotal
 			verifyDone += p.VerifyDone
+			verifyBytes += p.VerifyBytes
+			if p.VerifyTotalBytes > 0 {
+				verifyTotalBytes += p.VerifyTotalBytes
+			} else {
+				verifyTotalBytes += int64(p.VerifyTotal) * vmCopyChunkSize
+			}
+			if !p.VerifyStarted.IsZero() && (verifyStarted.IsZero() || p.VerifyStarted.Before(verifyStarted)) {
+				verifyStarted = p.VerifyStarted
+			}
 		} else if p.Done >= p.Chunks && p.Chunks > 0 && l.Cutover {
 			// A disk whose verify has not started yet still counts.
 			verifyTotal += p.Chunks
+			verifyTotalBytes += int64(p.Chunks) * vmCopyChunkSize
 		}
 	}
 	switch {
@@ -723,12 +751,32 @@ func (l *mbLive) view(now time.Time) mbLiveView {
 		v.Phase = "verify"
 		v.VerifyPercent = verifyDone * 100 / verifyTotal
 		v.SecondsLeft = 0
+		v.VerifyBytes, v.VerifyTotalBytes = verifyBytes, verifyTotalBytes
+		v.VerifyBytesPerSecond, v.VerifySecondsLeft = vmVerifyRate(verifyBytes, verifyTotalBytes, verifyStarted, now)
 	case l.Cutover && chunks == 0:
 		v.Phase = "shutdown"
 	default:
 		v.Phase = "copy"
 	}
 	return v
+}
+
+// vmVerifyRate is the read-back speed since started and the time the rest
+// needs at that speed; both are 0 until a second has passed.
+func vmVerifyRate(done, total int64, started, now time.Time) (perSecond, secondsLeft int64) {
+	if started.IsZero() || done <= 0 {
+		return 0, 0
+	}
+	elapsed := now.Sub(started).Seconds()
+	if elapsed < 1 {
+		return 0, 0
+	}
+	rate := float64(done) / elapsed
+	perSecond = int64(rate)
+	if total > done && rate > 0 {
+		secondsLeft = int64(float64(total-done)/rate + 0.5)
+	}
+	return perSecond, secondsLeft
 }
 
 func anyVerifying(disks map[string]vmCopyProgress) bool {
@@ -791,6 +839,9 @@ type mbRunner struct {
 	// hooks run the plan's cutover actions that come before the cutover
 	// (the operator's script); nil runs none.
 	hooks mbHooks
+	// onAgain, when set, is told that a rolled-back VM migrates again (its
+	// old fix-up result no longer applies). It must not lock the runner.
+	onAgain func(vm string)
 }
 
 // mbHooks run a plan's cutover actions around one VM's cutover.
@@ -843,6 +894,7 @@ func (r *mbRunner) Load() error {
 			}
 		}
 	}
+	mbRollbackInterrupted(plans)
 	r.plans = plans
 	return nil
 }
@@ -1161,6 +1213,8 @@ func (r *mbRunner) SyncRequest(id string, ids []string) (mbSyncAnswer, error) {
 // mbCanCutOver says why a VM cannot be scheduled for cutover, or "".
 func mbCanCutOver(vm *mbVM) string {
 	switch {
+	case mbRolledBackHeld(vm):
+		return vm.Name + " was rolled back; use Migrate again first"
 	case vm.State == mbDone:
 		return vm.Name + " is already cut over"
 	case vm.State == mbTesting:
@@ -1748,8 +1802,18 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.LastSync = finished.UTC()
-		vm.Notes = append(vm.Notes, notes...)
+		for _, note := range notes {
+			if mbHANote(note) {
+				r.logFor(vm.Name, mbHACreationText(note))
+				continue
+			}
+			vm.Notes = append(vm.Notes, note)
+		}
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if _, ok := r.target.(mbHATarget); ok && mbHAWanted(plan, vm) {
+			// Make it highly available now, whatever the fix-up does.
+			r.beginHALocked(plan, vm, true)
+		}
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
 		}

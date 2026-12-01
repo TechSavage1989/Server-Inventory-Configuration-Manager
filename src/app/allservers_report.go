@@ -31,7 +31,7 @@ type asReportTile struct {
 	Class string
 }
 
-var asReportClass = map[string]string{asFailed: "bad", asUnreachable: "bad", asBehind: "warn", asTesting: "warn", asPaused: "warn", asInSync: "good", asCutOver: "good", asFinished: "good", asSeeding: "live", asSyncing: "live", asCuttingOver: "live", asRunning: "live"}
+var asReportClass = map[string]string{asFailed: "bad", asUnreachable: "bad", asBehind: "warn", asRolledBack: "warn", asTesting: "warn", asPaused: "warn", asInSync: "good", asCutOver: "good", asFinished: "good", asSeeding: "live", asSyncing: "live", asCuttingOver: "live", asRunning: "live"}
 
 // asReportRows keeps the rows of one customer (customer "" keeps all, and
 // asCustomerNone the rows without one).

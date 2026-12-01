@@ -105,6 +105,8 @@ on('/api/plans',function(q){var d=q.data;
  if(d.action==='verify'){var vv=pick()[0];if(!vv||!vv.seeded||vv.state==='done'){return bad('Only a VM with a finished copy that is not cut over can be verified.');}vv.verify={running:true,started:iso(),percent:0};vlog('[INFO] '+vv.name+': verifying the copy: every chunk is read back and compared with its record; nothing is changed.');return ok();}
  if(d.action==='stopVerify'){var vx=pick()[0];if(vx&&vx.verify&&vx.verify.running){vx.verify={started:vx.verify.started,ended:iso(),passed:false,summary:'Stopped before every disk was read; nothing was changed.'};}return ok();}
  if(d.action==='markTested'){pick().forEach(function(v){v.testedAt=iso();});return ok();}
+ if(d.action==='deleteNewVM'||d.action==='migrateAgain'){pick().forEach(function(v){if(!v.rolledBack)return;v.rolledBack.deleted=v.rolledBack.deleted||iso();if(d.action==='migrateAgain'){v.rolledBack.again=iso();v.state='ready';v.hyperVId='';v.cutOver='';v.ha=null;v.syncNow=true;}});return ok();}
+ if(d.action==='ha'||d.action==='checkHA'){pick().forEach(function(v){if(v.state==='done'){v.ha={state:'added',at:iso(),cluster:'HVCL01',group:v.name,owner:'HV02',status:'Online',addedNow:d.action==='ha'};}});return ok();}
  if(d.action==='test'){var v=pick()[0];if(!v||!(v.state==='ready'||(v.state==='failed'&&v.seeded&&d.point))){return bad('Only a VM that is in sync can be tested, or choose one of its recovery points.');}if(d.point&&!demoPoints(p,v).some(function(x){return x.at===d.point;})){return bad('The recovery point of '+d.point.slice(0,16).replace('T',' ')+' is no longer kept; choose another.');}v.state='testing';v.test={name:v.name+'-TEST',vmId:uuid(),folder:p.settings.copyRoot+'\\Test cutovers\\'+v.name,copies:[v.name+'-disk0.vhdx'],children:[v.name+'-disk0-test.avhdx'],started:iso()};vlog('[INFO] Started '+v.test.name+' on differencing disks, its adapters not connected.');return ok();}
  if(d.action==='findTest'){var vf=pick()[0];if(!vf||!vf.test){return bad('That VM has no test VM.');}if(!vf.test.vmId){vf.test.vmId=uuid();}return ok({vmId:vf.test.vmId,state:vf.test.off?'Off':'Running'});}
  if(d.action==='startTestVM'){var vs=pick()[0];if(!vs||!vs.test){return bad('That VM has no test VM.');}delete vs.test.off;delete vs.test.error;vlog('[INFO] Started the test VM '+vs.test.name+'.');return ok({state:'Running'});}
@@ -166,8 +168,8 @@ X.afterCutover=function(vm,o){
 };
 /* Checkpoints of new VMs, taken before their first start. */
 X.keepCheckpoint=function(name,hyperVId,at){var h=(S.recoveryPoints&&S.recoveryPoints.checkpointHours)||72;if(S.recoveryPoints&&S.recoveryPoints.noCheckpoint){return;}
- S.targetCheckpoints.unshift({id:'tc'+(S.targetCheckpoints.length+1),vm:name,hyperVId:hyperVId,host:'',checkpointId:uuid(),name:'SIMM before first start',why:'first start',created:iso(at),removeAfter:iso(at+h*3600000),state:'kept'});
- vlog('[INFO] '+name+': checkpoint "SIMM before first start" taken before the first start (kept '+h+' hours).');};
+ S.targetCheckpoints.unshift({id:'tc'+(S.targetCheckpoints.length+1),vm:name,hyperVId:hyperVId,host:'',checkpointId:uuid(),name:'Before first start (Server Inventory and Migration Manager)',why:'first start',created:iso(at),removeAfter:iso(at+h*3600000),state:'kept'});
+ vlog('[INFO] '+name+': checkpoint "Before first start (Server Inventory and Migration Manager)" taken before the first start (kept '+h+' hours).');};
 on('/api/target-checkpoints',function(q){if(q.method==='GET'){return ok({checkpoints:S.targetCheckpoints});}var d=q.data,c=S.targetCheckpoints.filter(function(x){return x.id===d.id;})[0];
  if(!c||(c.state!=='kept'&&c.state!=='restored')){return bad('That checkpoint is not recorded here.');}
  if(d.action==='restore'){if(String(d.confirm||'').toLowerCase()!==c.vm.toLowerCase()){return bad('Confirm with the VM\'s name, '+c.vm+'.');}c.busy='going back';
