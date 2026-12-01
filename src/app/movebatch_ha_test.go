@@ -182,6 +182,9 @@ func TestClusterRoleScriptQuotesValuesAndOnlyAddsTheRole(t *testing.T) {
 			t.Fatalf("script lacks %q:\n%s", want, script)
 		}
 	}
+	if !strings.Contains(script, "Get-Cluster -Name $haCluster") || strings.Contains(script, "Get-Cluster @haArgs") {
+		t.Fatal("Get-Cluster must take the node as -Name: it has no -Cluster, and Windows Server 2025 bound it to ClusterSet")
+	}
 	for _, banned := range []string{"Remove-", "Stop-VM", "Move-", "Set-Cluster", "Start-VM", "-Force"} {
 		if strings.Contains(script, banned) {
 			t.Fatalf("script contains %q", banned)

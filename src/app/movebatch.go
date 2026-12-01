@@ -216,6 +216,9 @@ type mbVM struct {
 	CutoverFailed time.Time `json:"cutoverFailed,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
+	// Paused holds this VM alone: no rounds and no cutover until it is
+	// resumed, while the rest of its plan carries on (movebatch_pause.go).
+	Paused bool `json:"paused,omitempty"`
 	// Held says why the last round waited for space instead of copying
 	// (prodguard.go); it tries again pgRetryAfter after HeldAt. Held rounds
 	// are not failures.
@@ -534,6 +537,10 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				waveBusy[vm.Wave]++
 				continue
 			case mbDone, mbTesting:
+				continue
+			}
+			if vm.Paused {
+				// Paused by itself: nothing starts, cutover included.
 				continue
 			}
 			if mbVerifyRunning(vm) {
@@ -1168,6 +1175,9 @@ type mbSyncAnswer struct {
 
 // mbSyncSkipReason says why Sync now leaves a VM alone, or "".
 func mbSyncSkipReason(vm *mbVM) string {
+	if vm.Paused && vm.State != mbDone {
+		return vm.Name + " is paused; resume it to sync"
+	}
 	if vm.Leftover != nil {
 		return vm.Name + " does not sync while a VM named " + vm.Name + " is on the Hyper-V host, because it may run on the copies"
 	}
@@ -2358,6 +2368,9 @@ type mbVMView struct {
 	mbVM
 	NextSync time.Time   `json:"nextSync,omitempty"`
 	Live     *mbLiveView `json:"live,omitempty"`
+	// CutoverBlocked says why a cutover whose time has passed has not
+	// started ("" when none is overdue or it is about to start).
+	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
 }
 
 type mbPlanView struct {
@@ -2368,7 +2381,12 @@ type mbPlanView struct {
 	Paused   bool       `json:"paused"`
 	Settings mbSettings `json:"settings"`
 	Throttle string     `json:"throttle"`
-	Summary  mbSummary  `json:"summary"`
+	// Cutovers counts the VMs with a cutover scheduled and not run yet, and
+	// PausedVMs the VMs paused by themselves, so the page's whole-plan
+	// Pause says what it holds.
+	Cutovers  int       `json:"cutovers"`
+	PausedVMs int       `json:"pausedVMs"`
+	Summary   mbSummary `json:"summary"`
 	// Blocked says why due work cannot run now ("" when it can).
 	Blocked string     `json:"blocked,omitempty"`
 	VMs     []mbVMView `json:"vms"`
@@ -2382,12 +2400,17 @@ func (r *mbRunner) View() ([]mbPlanView, bool, string) {
 	views := []mbPlanView{}
 	for _, plan := range r.plans {
 		view := mbPlanView{ID: plan.ID, Name: plan.Name, Server: plan.Server, Created: plan.Created, Paused: plan.Paused, Settings: plan.Settings, Throttle: plan.Settings.Throttle.Describe(), Summary: mbSummarize(plan), VMs: []mbVMView{}}
-		if !plan.Paused {
-			view.Blocked = r.ready(plan)
+		ready := ""
+		if r.ready != nil {
+			ready = r.ready(plan)
 		}
+		if !plan.Paused {
+			view.Blocked = ready
+		}
+		view.Cutovers, view.PausedVMs = mbPauseCounts(plan)
 		for _, vm := range plan.VMs {
-			item := mbVMView{mbVM: *vm}
-			if !plan.Paused {
+			item := mbVMView{mbVM: *vm, CutoverBlocked: mbCutoverOverdue(plan, vm, now, ready)}
+			if !plan.Paused && !vm.Paused {
 				item.NextSync = mbNextSync(plan, vm)
 				if item.NextSync.Equal(mbDueNow) || item.NextSync.IsZero() && (vm.State == mbWaiting || vm.State == mbReady || vm.State == mbFailed) {
 					item.NextSync = now

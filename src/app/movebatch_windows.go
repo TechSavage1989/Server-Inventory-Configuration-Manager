@@ -594,8 +594,43 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 	case "update":
 		err = runner.Update(input.ID, input.Settings)
 	case "pause", "resume":
+		if input.Action == "pause" {
+			warning, werr := runner.PauseWarning(input.ID)
+			if werr != nil {
+				fail(http.StatusBadRequest, werr.Error())
+				return
+			}
+			if warning != "" && !confirmed() {
+				fail(http.StatusBadRequest, warning+" Confirm with the plan's name to pause it.")
+				return
+			}
+		}
 		err = runner.SetPaused(input.ID, input.Action == "pause")
 		if err == nil && input.Action == "resume" {
+			go runner.Sweep()
+		}
+	case "pauseVMs", "resumeVMs":
+		// One VM or a few, never the rest of the plan (movebatch_pause.go).
+		var names []string
+		names, err = runner.SetVMPaused(input.ID, input.VMIDs, input.Action == "pauseVMs")
+		if err == nil {
+			if input.Action == "resumeVMs" {
+				go runner.Sweep()
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
+			return
+		}
+	case "resumeCutover":
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now, its last changes are copied and the Hyper-V VM is created.")
+			return
+		}
+		err = runner.ResumeCutover(input.ID, input.VMIDs[0])
+		if err == nil {
 			go runner.Sweep()
 		}
 	case "sync":
