@@ -93,6 +93,10 @@ type mbSettings struct {
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
 	FixUp bool `json:"fixUp"`
+	// FixUpOffline fixes a new VM up from the Hyper-V host when no guest
+	// account is held (guest_offline.go): the VM is shut down through
+	// Windows once and a one-time startup fix-up is written onto its disk.
+	FixUpOffline bool `json:"fixUpOffline,omitempty"`
 	// EjectMedia sets CD/DVD and floppy drives that name an image file to
 	// a client device before a copy round (vmware_media.go).
 	EjectMedia bool `json:"ejectMedia"`

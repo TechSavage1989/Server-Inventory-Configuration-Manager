@@ -320,3 +320,19 @@ func (r *mbRunner) record(vm, plan, result, text string) {
 		r.act(vm, plan, result, text)
 	}
 }
+
+// FixUpOffline says whether the plan with this name fixes new VMs up from
+// the Hyper-V host when no guest account is held.
+func (r *mbRunner) FixUpOffline(planName string) bool {
+	if r == nil || strings.TrimSpace(planName) == "" {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, plan := range r.plans {
+		if strings.EqualFold(plan.Name, planName) {
+			return plan.Settings.FixUp && plan.Settings.FixUpOffline
+		}
+	}
+	return false
+}

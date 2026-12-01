@@ -9506,7 +9506,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var oldVm=vmArr(f.steps).filter(function(s){return s.step==='Old VM'&&s.status==='warning';})[0];
     if(oldVm&&(f.state==='done'||f.state==='warning')){var rr=el('div','vm-move-actions'),rn=el('button','secondary-button','Rename the old VM');rn.type='button';rn.setAttribute('data-vm-fixup-rename',f.vm);rn.title='Renames the old VM (VMware or Hyper-V) MIGRATED - DO NOT POWER ON and adds a note. It must be powered off. Roll back renames it back.';rn.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/rename-source',{vm:f.vm},null);});rr.appendChild(rn);wrap.appendChild(rr);}
     if(f.state==='failed'||f.state==='skipped'||f.state==='warning'){var row=el('div','vm-move-actions');
-      if(f.hyperVId&&(f.state!=='skipped'||(v.guestAuto&&v.guestAuto.hasPassword))){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',f.vm);again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:f.vm,hyperVId:f.hyperVId,host:f.host||''},null);});row.appendChild(again);}
+      if(f.hyperVId&&(f.state!=='skipped'||(v.guestAuto&&v.guestAuto.hasPassword))){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',f.vm);again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:f.vm,hyperVId:f.hyperVId,host:f.host||''},null);});row.appendChild(again);}if(f.hyperVId){row.appendChild(fxOfflineButton(f.vm,f.hyperVId,f.host||''));}
       var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(f.vm,f.host||'');showTool('guest');});row.appendChild(manual);if(f.state!=='warning'){row.appendChild(fxMarkButton(f.vm,f.hyperVId,f.host));}wrap.appendChild(row);}
     box.appendChild(wrap);return f;
   }
@@ -12787,7 +12787,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       box.appendChild(nwCheck('nwMarkSource','After cutover, rename the old VMware VM "MIGRATED - DO NOT POWER ON - name" and add a note saying where it moved (Roll back renames it back)',o.markSource,function(on){o.markSource=on;}));
     }
     if(isVMware||nwInvType()==='hyperv'){
-      box.appendChild(nwCheck('nwFixUp',isVMware?'Fix each new VM up once Windows starts: put back the IP settings, gateway and DNS recorded from vCenter, remove VMware Tools and the hidden VMware adapters, bring data disks online and activate Windows (needs Start)':'Fix each new VM up once Windows starts: put back the IP settings, gateway and DNS the Hyper-V host recorded from the running VM, remove the old hidden adapters, bring data disks online and check activation (needs Start)',o.fixUp,function(on){o.fixUp=on;nwGaShow();}));
+      box.appendChild(nwCheck('nwFixUp',isVMware?'Fix each new VM up once Windows starts: put back the IP settings, gateway and DNS recorded from vCenter, remove VMware Tools and the hidden VMware adapters, bring data disks online and activate Windows (needs Start)':'Fix each new VM up once Windows starts: put back the IP settings, gateway and DNS the Hyper-V host recorded from the running VM, remove the old hidden adapters, bring data disks online and check activation (needs Start)',o.fixUp,function(on){o.fixUp=on;nwGaShow();offCb.disabled=!on;}));
+      var offLine=nwCheck('nwFixUpOffline','If no guest administrator account is held for a VM, fix it up from the Hyper-V host instead: the new VM is shut down through Windows once, a one-time startup fix-up is written onto its disk, and it starts again (no account is created or changed)',o.fixUpOffline!==false,function(on){o.fixUpOffline=on;}),offCb=offLine.querySelector('input');offCb.disabled=!o.fixUp;box.appendChild(offLine);
       var gaHost=el('div','');gaHost.id='nwGaHost';box.appendChild(gaHost);
       var nwGaShow=function(){gaHost.textContent='';if(o.fixUp){vmGuestAutoPanel(gaHost,'nwGa');}};nwGaShow();}
     var adv=document.createElement('details');adv.className='nw-advanced';adv.id='nwAdvanced';adv.appendChild(el('summary','','Advanced: sync interval, VMs at once, bandwidth, test network'));
@@ -13206,7 +13207,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       vmPlan.vms=vmArr(vmPlan.vms);
       picked.forEach(function(vm){var w=nwWaveOf(vm.id),e=vmPlanEntry(vm.id);if(!e){e={id:vm.id,name:vm.name,wave:0,hold:false,exclude:false,notes:''};vmPlan.vms.push(e);}if(e.wave!==w||e.hold||e.exclude){e.wave=w;e.hold=false;e.exclude=false;e.manual=true;}});
     }
-    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,newIdentity:!o.keepIdentity,keepTimeSync:o.timeSyncOff===false,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:(nwInvType()==='vmware'||nwInvType()==='hyperv')&&o.startVms&&o.fixUp,
+    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,newIdentity:!o.keepIdentity,keepTimeSync:o.timeSyncOff===false,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:(nwInvType()==='vmware'||nwInvType()==='hyperv')&&o.startVms&&o.fixUp,fixUpOffline:o.fixUpOffline!==false,
       throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd}};
     if(o.waveConc>0){var wseen={};settings.waves=[];picked.forEach(function(vm){var w=nwWaveOf(vm.id);if(!wseen[w]){wseen[w]=true;settings.waves.push({wave:w,concurrency:Math.min(o.waveConc,o.concurrency),throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}});}});}
     if(nw.startMode==='at'){settings.startAt=new Date(nw.startAt).toISOString();}
@@ -13952,6 +13953,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Fix up now (the same /api/vmware/guest-auto/run as a failed fix-up).
   // Mark as fixed up: the operator finished a VM's fix-up by hand. Only its
   // status changes (/api/vmware/guest-auto/mark); nothing is done to the VM.
+  // Fix up without an account (guest_offline.go): the new VM is shut down
+  // through Windows, a one-time startup fix-up is written onto its disk from
+  // the Hyper-V host and it starts again. No account is created or changed.
+  function fxOfflineButton(name,hyperVId,host){
+    var b=el('button','secondary-button','Fix up without an account…');b.type='button';b.setAttribute('data-vm-fixup-offline',name);b.title='For a VM whose Windows administrator account you do not have';
+    b.addEventListener('click',function(){openMigrateDialog({title:'Fix up '+name+' without an account',path:'/api/vmware/guest-auto/offline',field:'confirm',expected:name,label:"Type the VM's name to confirm",button:'Fix up without an account',
+      understand:'I understand '+name+' is shut down through Windows once and started again',
+      paragraphs:['Windows in '+name+' is asked to shut down (never turned off). From the Hyper-V host its disk then gets the recorded IP settings and the fix-up as a one-time startup script of its own local Group Policy, and the VM starts again. The script runs as SYSTEM before anyone signs in, puts that policy back as it was, removes itself and reports here.','No account or password is created or changed. A checkpoint is taken first when none is kept. A disk protected by BitLocker cannot be fixed up this way.'],
+      body:{vm:name,hyperVId:hyperVId,host:host||''}});});
+    return b;
+  }
   function fxMarkButton(name,hyperVId,host){
     var b=el('button','secondary-button','Mark as fixed up');b.type='button';b.setAttribute('data-vm-fixup-mark',name);b.title='Records that you finished the fix-up of '+name+' yourself. Nothing is changed on the VM.';
     b.addEventListener('click',function(){cfmAsk({title:'Mark '+name+' as fixed up?',text:['Its row shows Fixed up. Nothing is changed on the VM, so check its IP settings, disks and activation first.'],button:'Mark as fixed up'},function(){vmPost('/api/vmware/guest-auto/mark',{vm:name,hyperVId:hyperVId||'',host:host||''},null);});});
@@ -13964,7 +13976,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     head.appendChild(el('span','',' No fix-up result is recorded for '+v.name+': it ran before this version kept fix-up results, or it never started. Check its IP settings, or run Fix up now.'));wrap.appendChild(head);
     var row=el('div','vm-move-actions'),host='';
     if(st.remoteHost){host=st.node||'';if(!host){vmArr(v.notes).forEach(function(n){var m=/^Created on (.+)\.$/.exec(n);if(m){host=m[1];}});}}
-    if(v.hyperVId){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',v.name);again.title='Reaches '+v.name+' through PowerShell Direct and puts its recorded IP settings, disks, VMware Tools removal and activation in place';again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:v.name,hyperVId:v.hyperVId,host:host},null);});row.appendChild(again);}
+    if(v.hyperVId){var again=el('button','secondary-button','Fix up now');again.type='button';again.setAttribute('data-vm-fixup-run',v.name);again.title='Reaches '+v.name+' through PowerShell Direct and puts its recorded IP settings, disks, VMware Tools removal and activation in place';again.addEventListener('click',function(){vmPost('/api/vmware/guest-auto/run',{vm:v.name,hyperVId:v.hyperVId,host:host},null);});row.appendChild(again);}if(v.hyperVId){row.appendChild(fxOfflineButton(v.name,v.hyperVId,host));}
     var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(v.name,host);showTool('guest');});row.appendChild(manual);row.appendChild(fxMarkButton(v.name,v.hyperVId,host));
     wrap.appendChild(row);td.appendChild(wrap);
   }
