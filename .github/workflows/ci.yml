@@ -62,6 +62,7 @@ jobs:
       - name: Layout, report renderer and baseline provenance
         run: |
           python3 scripts/check_layout.py
+          python3 scripts/check_release_notes.py
           python3 scripts/embed_report_renderer.py --check
           python3 scripts/verify_baseline.py
           python3 -m unittest discover -s tests -p 'test_ci_go_shards.py'

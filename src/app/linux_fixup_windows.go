@@ -298,6 +298,9 @@ func (a *application) lxRunOn(client *ssh.Client, target replSSHTarget, key stri
 		if state == guestFixDone || state == guestFixWarning {
 			a.markSourceAfterFixup(options.VM)
 		}
+		// The cutover actions that follow the fix-up (rule 119); only steps
+		// still pending run, so a second fix-up does not repeat them.
+		a.cxRunAfter(options.VM, status.HyperVID, state)
 	}
 }
 
@@ -325,6 +328,8 @@ func (a *application) startLinuxAfterCutover(vm vmMachine, hyperVID, host string
 	skip := func(why string) string {
 		a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: "SSH", State: guestFixSkipped, Message: why, Started: now, Finished: now})
 		a.vmwareLogFor(vm.Name, "%s", why)
+		// The cutover actions after the fix-up (DNS, the script) still run.
+		go a.cxRunAfter(vm.Name, hyperVID, guestFixSkipped)
 		return why
 	}
 	switch {
@@ -358,6 +363,7 @@ func (a *application) startLinuxAfterCutover(vm vmMachine, hyperVID, host string
 			a.fixups.Update(vm.Name, guestFixFailed, message)
 			a.lxUpdateRun(key, func(run *lxRunView) { run.State, run.Message, run.Finished = guestFixFailed, message, time.Now().UTC() })
 			a.vmwareLogFor(vm.Name, "%s", message)
+			a.cxRunAfter(vm.Name, hyperVID, guestFixFailed)
 			return
 		}
 		defer client.Close()
