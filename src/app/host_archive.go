@@ -127,6 +127,14 @@ type hostArchiveSummary struct {
 	// Buildable is true for a host record Build Hyper-V hosts can draft
 	// from: any Hyper-V host, or an ESXi host whose adapters were read.
 	Buildable bool `json:"buildable"`
+	// HostName is the host's own DNS name when it was read by address.
+	HostName string `json:"hostName,omitempty"`
+	// NICsRead is false when the read that made the record did not list
+	// physical adapters (Hyper-V reads before 3.4.9), so 0 means unknown.
+	NICsRead bool `json:"nicsRead"`
+	// Also lists the other records of the same machine or cluster (read
+	// through another server, by address or by name), shown in this row.
+	Also []hostArchiveAlias `json:"also,omitempty"`
 }
 
 // hostArchive is the store. Its folder holds servers.json and one file per
@@ -490,14 +498,13 @@ func (h *hostArchive) Get(keys []string) ([]hostArchiveRecord, error) {
 	return out, nil
 }
 
-// Delete moves one record to Host-Archive\Deleted. It is the only way a
-// record leaves the archive.
+// Delete moves a record, with the other records shown in its row, to
+// Host-Archive\Deleted. It is the only way a record leaves the archive.
 func (h *hostArchive) Delete(key string) error {
 	key = strings.ToLower(strings.TrimSpace(key))
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.loadLocked()
-	name := hostArchiveFileName(key)
 	if _, err := h.readRecordLocked(key); err != nil {
 		return errors.New("that record is not in the archive")
 	}
@@ -505,9 +512,14 @@ func (h *hostArchive) Delete(key string) error {
 	if err := os.MkdirAll(deleted, 0o700); err != nil {
 		return err
 	}
-	target := filepath.Join(deleted, strings.TrimSuffix(name, ".json")+"-"+time.Now().UTC().Format("20060102T150405Z")+".json")
-	if err := os.Rename(filepath.Join(h.recordsFolder(), name), target); err != nil {
-		return err
+	stamp := time.Now().UTC().Format("20060102T150405Z")
+	for _, k := range hostArchiveGroupKeys(h.allLocked(), key) {
+		name := hostArchiveFileName(k)
+		target := filepath.Join(deleted, strings.TrimSuffix(name, ".json")+"-"+stamp+".json")
+		if err := os.Rename(filepath.Join(h.recordsFolder(), name), target); err != nil {
+			h.serial++
+			return err
+		}
 	}
 	h.serial++
 	return nil
@@ -555,7 +567,18 @@ func hostArchiveSummarize(record hostArchiveRecord, servers map[string]hostArchi
 		if d := host.Details; d != nil {
 			s.Serial = d.SerialNumber
 			s.ManagementIP = vmHostManagementIP(d)
+			if s.ManagementIP == "" {
+				// Hyper-V hosts (and ESXi reads without VMkernel ports)
+				// carry the management address itself.
+				s.ManagementIP = strings.TrimSpace(d.ManagementIP)
+			}
 			s.NICs = len(d.PhysicalNICs)
+			s.NICsRead = len(d.PhysicalNICs) > 0 || record.Platform == hostArchiveVSphere
+			if full := hostArchiveFullName(d.HostName, d.Domain); full != "" && !strings.EqualFold(full, record.Name) {
+				s.HostName = full
+			} else if name := strings.TrimSpace(d.HostName); name != "" && hostArchiveIsAddress(record.Name) {
+				s.HostName = name
+			}
 			for _, nic := range d.PhysicalNICs {
 				if nic.MAC != "" {
 					s.MACs = append(s.MACs, strings.ToLower(nic.MAC))
@@ -591,14 +614,23 @@ func hostArchiveSummarize(record hostArchiveRecord, servers map[string]hostArchi
 	return s
 }
 
-// List returns every record's list entry.
+// List returns one entry per machine or cluster: the records of one
+// machine read through several servers, by address or by name, are one row
+// (hostArchiveGroups).
 func (h *hostArchive) List() []hostArchiveSummary {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	records := h.allLocked()
-	out := make([]hostArchiveSummary, 0, len(records))
-	for _, record := range records {
-		out = append(out, hostArchiveSummarize(record, h.servers))
+	return hostArchiveListOf(h.allLocked(), h.servers)
+}
+
+func hostArchiveListOf(records []hostArchiveRecord, servers map[string]hostArchiveServer) []hostArchiveSummary {
+	out := []hostArchiveSummary{}
+	for _, group := range hostArchiveGroups(records) {
+		summaries := make([]hostArchiveSummary, 0, len(group))
+		for _, index := range group {
+			summaries = append(summaries, hostArchiveSummarize(records[index], servers))
+		}
+		out = append(out, hostArchiveMergeSummaries(summaries))
 	}
 	return out
 }
