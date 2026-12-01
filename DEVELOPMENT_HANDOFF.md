@@ -1,6 +1,6 @@
 ## Release preparation for 3.4.16
 
-3.4.16 release preparation (2026-12-01). Migration plans keeps the action bar and details pane at the bottom of the window when the pane is resized or hidden (#484, rule 137); a VM with a virtual TPM starts only on a node whose Shielded VM local certificates every other node holds (#486, rule 140); Check the old VM shows its reading and a cluster role read as Offline is read again (#485). The published upgrade starts from the signed v3.4.15 executable, SHA-256 56cbb06a0c4f9dcab264c73f3fbb9a6196bd6ac4071bd60260bf63fdc6495304. Reading the Shielded VM certificate store on real cluster nodes still needs field validation.
+3.4.16 release preparation (2026-12-01). Tool headers and banners take one line, with About for the rest (#487); Migration plans keeps the action bar and details pane at the bottom of the window when the pane is resized or hidden (#484, rule 137); a VM with a virtual TPM starts only on a node whose Shielded VM local certificates every other node holds (#486, rule 140); Check the old VM shows its reading and a cluster role read as Offline is read again (#485). The published upgrade starts from the signed v3.4.15 executable, SHA-256 56cbb06a0c4f9dcab264c73f3fbb9a6196bd6ac4071bd60260bf63fdc6495304. Reading the Shielded VM certificate store on real cluster nodes still needs field validation.
 
 ## Published 3.4.15
 
