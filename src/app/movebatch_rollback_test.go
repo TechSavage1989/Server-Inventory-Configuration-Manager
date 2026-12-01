@@ -44,11 +44,14 @@ func mbWaitRB(t *testing.T, runner *mbRunner, plan, vmID string) mbVM {
 		runner.mu.Lock()
 		p, _ := runner.planLocked(plan)
 		vm := *mbFindVM(p, vmID)
-		rb := vm.RolledBack
+		var rb *mbRollback
+		if vm.RolledBack != nil {
+			copy := *vm.RolledBack
+			rb = &copy
+		}
 		runner.mu.Unlock()
 		if rb != nil && rb.Step == "" {
-			copy := *rb
-			vm.RolledBack = &copy
+			vm.RolledBack = rb
 			return vm
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -65,8 +68,8 @@ func TestRolledBackPlanVMShowsAndMigratesAgain(t *testing.T) {
 	target := &mbRBFakeTarget{mbFakeTarget: fake}
 	runner, now := mbTestRunner(t, fake)
 	runner.target = target
-	again := ""
-	runner.onAgain = func(vm string) { again = vm }
+	againCh := make(chan string, 4)
+	runner.onAgain = func(vm string) { againCh <- vm }
 	plan, _ := runner.Create("Wave 1", "vc.example.com", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2}, mbVMs("app01"))
 	runner.Sweep()
 	_ = runner.ScheduleCutover(plan.ID, []string{"vm-app01"}, *now)
@@ -114,7 +117,13 @@ func TestRolledBackPlanVMShowsAndMigratesAgain(t *testing.T) {
 	if len(target.deleted) != 1 || target.deleted[0] != newID+"|app01" || len(target.rescanned) != 1 {
 		t.Fatalf("deleted %v rescanned %v", target.deleted, target.rescanned)
 	}
-	if again != "app01" {
+	// onAgain runs just after the VM is updated, so wait for it.
+	select {
+	case again := <-againCh:
+		if again != "app01" {
+			t.Fatalf("the fix-up board was told about %q", again)
+		}
+	case <-time.After(5 * time.Second):
 		t.Fatal("the fix-up board was not told")
 	}
 	plans, _, _ = runner.View()
