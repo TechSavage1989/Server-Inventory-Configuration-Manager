@@ -214,7 +214,7 @@ func consoleOpenVMware(ctx context.Context, options vmConnectOptions, target con
 	}
 	if target.Name != "" && info.Name != target.Name {
 		vsphere.logout()
-		return nil, caps, "", fmt.Errorf("the VM with this ID is now called %q, not %q; read the inventory again", info.Name, target.Name)
+		return nil, caps, "", fmt.Errorf("the VM with this ID is now called %q, not %q; read its server again in Discovery", info.Name, target.Name)
 	}
 	if info.PowerState != string(types.VirtualMachinePowerStatePoweredOn) {
 		vsphere.logout()

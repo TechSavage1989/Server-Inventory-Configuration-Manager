@@ -154,7 +154,7 @@ func vmDecodeUTF16(data []byte) (string, error) {
 func mbPlanCSV(data []byte, inventory *vmInventory, inPlans map[string]string) (mbCSVResult, error) {
 	result := mbCSVResult{Rows: []mbCSVRow{}, Columns: []string{}}
 	if inventory == nil {
-		return result, errors.New("Read the inventory from vCenter, ESXi or a Hyper-V host in Discovery first.")
+		return result, errors.New("Read vCenter, ESXi or a Hyper-V host in Discovery first.")
 	}
 	reader, err := mbCSVReader(data)
 	if err != nil {
@@ -269,7 +269,7 @@ func mbCSVRowProblem(row *mbCSVRow, waveText, methodText string, byName map[stri
 	}
 	switch {
 	case len(matches) == 0:
-		return "Not in the inventory of " + server + ". Check the name, or read the inventory again."
+		return "Not found on " + server + " when it was last read. Check the name, or read " + server + " again in Discovery."
 	case len(matches) > 1:
 		return fmt.Sprintf("%d VMs answer to this name (in %s). Tick the right one in the list instead.", len(matches), mbCSVPlaces(matches))
 	}

@@ -286,7 +286,7 @@ func cxGuestExtraFor(vm vmMachine, actions *cxVM) (cxGuestExtra, error) {
 		}
 		mac := guestMACFromVMware(vmNonEmpty(vm.NICs[index].MACInGuest, vm.NICs[index].MAC))
 		if mac == "" {
-			return extra, fmt.Errorf("the MAC address of %s's adapter %d is not known; read the inventory again", vm.Name, actions.NIC)
+			return extra, fmt.Errorf("the MAC address of %s's adapter %d is not known; read its server again in Discovery", vm.Name, actions.NIC)
 		}
 		ip, prefix, err := parseIPv4WithMask(actions.Address)
 		if err != nil {
@@ -379,7 +379,7 @@ func cxDNSItemFor(vm vmMachine, actions *cxVM, dns cxDNSSettings) (cxDNSItem, st
 	item.New = cxBareIP(actions.Address)
 	item.Old = cxBareIP(cxOldAddress(vm, actions.NIC))
 	if item.Old == "" {
-		return item, "its old address is not in the inventory"
+		return item, "its old address was not recorded when its server was read"
 	}
 	if item.Old == item.New {
 		return item, "its address does not change"

@@ -120,23 +120,17 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 		if !decodeVMwareRequest(response, request, &input) {
 			return
 		}
-		a.mu.Lock()
-		inventory := a.vmware.inventory
-		a.mu.Unlock()
-		var vm *vmMachine
-		if inventory != nil {
-			for index := range inventory.VMs {
-				if strings.EqualFold(inventory.VMs[index].Name, input.VM) {
-					vm = &inventory.VMs[index]
-				}
-			}
-		}
-		if vm == nil {
-			fail(http.StatusBadRequest, "That VM is not in the inventory open now.")
+		if !vmHyperVIDPattern.MatchString(input.HyperVID) {
+			writeUserError(response, http.StatusBadRequest, &userMsg{Say: "This application did not record which Hyper-V VM is the new " + strings.TrimSpace(input.VM), Do: "Fix it up from Prepare and fix up, where you pick the VM", Fix: &userFix{Label: "Open Prepare and fix up", Action: "tool", Tool: "guest"}})
 			return
 		}
-		if !vmHyperVIDPattern.MatchString(input.HyperVID) {
-			fail(http.StatusBadRequest, "The new VM's ID is not known; use Prepare and fix up.")
+		vm, err := a.guestFixFindVM(input.VM)
+		if err != nil {
+			writeUserError(response, http.StatusBadRequest, err)
+			return
+		}
+		if input.Host, err = a.guestFixHostFor(vm.Name, input.HyperVID, input.Host); err != nil {
+			writeUserError(response, http.StatusBadRequest, err)
 			return
 		}
 		if previous := a.fixups.Get(vm.Name); previous != nil && (previous.State == guestFixWaiting || previous.State == guestFixRunning) {
@@ -164,13 +158,22 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			fail(http.StatusBadRequest, "Confirm with the VM's name.")
 			return
 		}
-		vm := a.guestFixVMFor(input.VM)
-		if vm == nil {
-			fail(http.StatusBadRequest, "That VM is not in an inventory open now.")
+		if !vmHyperVIDPattern.MatchString(input.HyperVID) {
+			writeUserError(response, http.StatusBadRequest, &userMsg{Say: "This application did not record which Hyper-V VM is the new " + strings.TrimSpace(input.VM), Do: "Fix it up from Prepare and fix up, where you pick the VM", Fix: &userFix{Label: "Open Prepare and fix up", Action: "tool", Tool: "guest"}})
 			return
 		}
-		if err := a.startOfflineFixup(*vm, input.HyperVID, strings.TrimSpace(input.Host)); err != nil {
-			fail(http.StatusBadRequest, err.Error())
+		vm, err := a.guestFixFindVM(input.VM)
+		if err != nil {
+			writeUserError(response, http.StatusBadRequest, err)
+			return
+		}
+		host, err := a.guestFixHostFor(vm.Name, input.HyperVID, input.Host)
+		if err != nil {
+			writeUserError(response, http.StatusBadRequest, err)
+			return
+		}
+		if err := a.startOfflineFixup(*vm, input.HyperVID, host); err != nil {
+			writeUserError(response, http.StatusBadRequest, err)
 			return
 		}
 		a.vmLogFiles().Act(vmAction{VM: vm.Name, Action: "Fix up without an account", By: a.signedInAccount, Result: vmActionStarted, Text: "Shut down through Windows and fixed up from the Hyper-V host."})

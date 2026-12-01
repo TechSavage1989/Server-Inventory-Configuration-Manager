@@ -53,7 +53,7 @@ func vmPrepareBatchConfirmText(count int) string {
 // returns the items to run, in the order given.
 func vmPlanPrepareBatch(inventory *vmInventory, requests []vmPrepareBatchRequest, confirm string) ([]vmPrepareBatchItem, error) {
 	if inventory == nil {
-		return nil, errors.New("Read the inventory from vCenter or ESXi in this session first.")
+		return nil, errors.New("Sign in to vCenter or ESXi in Discovery first.")
 	}
 	if len(requests) == 0 {
 		return nil, errors.New("Select at least one VM.")
@@ -70,7 +70,7 @@ func vmPlanPrepareBatch(inventory *vmInventory, requests []vmPrepareBatchRequest
 	for _, request := range requests {
 		vm, ok := byID[request.VMID]
 		if !ok {
-			return nil, errors.New("A selected VM is not in the inventory. Read the inventory again.")
+			return nil, errors.New("A selected VM was not found when its server was last read. Read the server again in Discovery, then try again.")
 		}
 		if seen[vm.ID] {
 			return nil, fmt.Errorf("%s is selected twice.", vm.Name)

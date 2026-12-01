@@ -356,7 +356,7 @@ func (a *application) startLinuxAfterCutover(vm vmMachine, hyperVID, host string
 		defer a.endCriticalOperation()
 		a.vmwareLogFor(vm.Name, "Fixing up %s over SSH at %s once Linux answers.", vm.Name, address)
 		ctx, cancel := context.WithTimeout(context.Background(), lxFixupWait+time.Minute)
-		client, err := lxDialUntil(ctx, target, lxFixupWait, lxFixupRetry, func(answer string) { a.fixups.Tried(vm.Name, answer) })
+		client, err := lxDialUntil(ctx, target, lxFixupWait, lxFixupRetry, func(answer string) { a.fixups.Tried(vm.Name, answer) }, func(d time.Duration) { a.kicks.Wait(waitKickKey("fixup", vm.Name), d) })
 		cancel()
 		if err != nil {
 			message := vm.Name + " was not fixed up: " + replSSHScrub(err.Error(), target.Password) + ". Fix it up in Prepare and fix up (Linux machine over SSH), or offline on a helper computer."

@@ -53,7 +53,7 @@ func TestPlanCSVChecksEveryRowAndSkipsBadOnesWithTheReason(t *testing.T) {
 		{"LEGACY01", "Blocked: An RDM disk.", false},
 		{"FILE01 - MIGRATED", "already moved", false},
 		{"PRINT01", "plan Wave 1", false},
-		{"NOPE01", "Not in the inventory of vc01.example.com", false},
+		{"NOPE01", "Not found on vc01.example.com", false},
 		{"APP01", "line 2 already", false},
 		{"DESK01", "not a number", false},
 		{"DESK01", "not live or at cutover", false},
