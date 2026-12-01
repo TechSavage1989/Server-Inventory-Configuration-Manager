@@ -4164,6 +4164,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Replication tab: local Windows and Linux setup is guided, existing agents can be paired, and no remote installation is offered',async()=>{const f=await fixture(browser);try{
   await goTool(f,'replicate');
   assert.equal(await f.page.locator('#rpPush,#rpHosts,#rpPlatform,#rpSignIn').count(),0,'remote installation controls must be absent');
+  if(await f.page.locator('#rpSetupFold').getAttribute('open')===null){await f.page.locator('#rpSetupFold > summary').click();}
   await f.page.locator('#rpSetup > summary').click();
   await f.page.locator('#rpWindowsSetup > summary').click();
   assert((await f.page.locator('#rpWindowsCommand').textContent()).includes('Server-Inventory-Configuration-Manager.exe --agent-install'));

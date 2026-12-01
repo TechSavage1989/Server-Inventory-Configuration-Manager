@@ -735,7 +735,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .mp-wave-rows{display:grid;gap:calc(6*var(--sp));margin:calc(6*var(--sp)) 0}.mp-wave-row{display:grid;grid-template-columns:minmax(4em,.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:calc(8*var(--sp));align-items:end}.mp-wave-limits summary{cursor:pointer;font-weight:600;color:#23334b}.pg-note{display:flex;gap:calc(8*var(--sp));align-items:center;flex-wrap:wrap}
 @media (max-width:1100px){.mp-wave-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .pg-banner{display:flex;align-items:center;gap:calc(10*var(--sp));flex-wrap:wrap;margin:0 0 calc(8*var(--sp));padding:calc(8*var(--sp)) calc(12*var(--sp));border:1px solid #e3c27a;border-left:4px solid #c98a12;border-radius:6px;background:#fff8e8;color:#5a4108;font-size:max(10.5px,calc(13*var(--fz)))}.pg-banner span{flex:1 1 320px;min-width:0}.pg-banner.hidden{display:none}.pg-holds{display:grid;gap:calc(4*var(--sp));margin-top:calc(6*var(--sp))}.pg-hold{padding:calc(6*var(--sp)) calc(8*var(--sp));border-radius:5px;background:#fff8e8;border:1px solid #ecd49b;font-size:max(10.5px,calc(12.5*var(--fz)))}.pg-hold.pg-stopped{background:#fdeeee;border-color:#e8b4b4}.pg-hold.pg-slot{background:#eef4fc;border-color:#c5d7ef}.mp-held{color:#7a5608}
-.rp-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:calc(12*var(--sp))}.rp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s3)}.rp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.rp-subhead{margin-top:calc(12*var(--sp));font-weight:700;color:#23334b}.tt-end-name{width:12em;max-width:100%;margin:0 calc(6*var(--sp)) 0 0}
+.rp-grid{display:block;max-width:900px;margin-top:var(--s2)}.rp-setup-fold>summary{cursor:pointer;font-weight:650;color:#1f5fbf;padding:var(--s1) 0}.rp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s3)}.rp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.rp-subhead{margin-top:calc(12*var(--sp));font-weight:700;color:#23334b}.tt-end-name{width:12em;max-width:100%;margin:0 calc(6*var(--sp)) 0 0}
 .fv-end-name{width:12em;max-width:100%;margin:calc(4*var(--sp)) calc(8*var(--sp)) 0 0}#vmFailover{margin-top:calc(12*var(--sp))}
 .rp-log{max-height:180px;overflow:auto;margin:calc(8*var(--sp)) 0 0;padding:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc;font:11px/1.45 Consolas,monospace;color:#23334b;white-space:pre-wrap;overflow-wrap:anywhere}
 .rp-setup-command{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2,8px) 0;padding:var(--s3,10px);background:#f4f7fb;border-radius:6px}
@@ -2309,6 +2309,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="rp-summary" id="rpSummary" aria-label="Replication summary"></div>
           <div class="restore-alert danger hidden" id="rpError"></div>
           <div class="hidden rp-empty-top" id="rpEmptyTop"></div>
+          <details class="rp-setup-fold" id="rpSetupFold"><summary>Add a server: set up or pair an agent</summary>
           <div class="rp-grid">
             <section class="migrate-card" aria-labelledby="rpPushTitle">
               <h4 id="rpPushTitle">Pair the agents on the servers you are copying</h4>
@@ -2331,12 +2332,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
               <details class="rp-manual" id="rpUninstallAccount"><summary>Account for uninstalling an existing agent</summary><p>Leave the account blank to use your current Windows sign-in. Linux agents require their SSH account. These fields only apply to Uninstall agent on an existing server.</p><div class="rp-two" id="rpAccountRow"><label class="vm-field">Account<input id="rpUser" type="text" spellcheck="false" autocomplete="off" placeholder="EXAMPLE\admin"></label><label class="vm-field">Password<input id="rpPassword" type="password" autocomplete="off"></label></div></details>
               <div class="migrate-inline-status" id="rpPushStatus" role="status" aria-live="polite"></div>
             </section>
-            <section class="migrate-card" aria-labelledby="rpAlertsTitle">
-              <h4 id="rpAlertsTitle">Alerts</h4>
-              <p class="migrate-help">A job raises an alert when its recovery point is older than its RPO limit, when three rounds fail in a row, or when a cutover is rolled back. Agents also write them to the server's Application event log (source SIMM Replication Agent, events 1001 to 1003) for your monitoring tools.</p>
-              <ul class="rp-alerts" id="rpAlerts"></ul>
-            </section>
           </div>
+          </details>
+          <section class="migrate-card hidden" id="rpAlertsBox" aria-labelledby="rpAlertsTitle">
+            <h4 id="rpAlertsTitle">Open alerts</h4>
+            <p class="migrate-help tool-intro">Alerts: a job raises an alert when its recovery point is older than its RPO limit, when three rounds fail in a row, or when a cutover is rolled back. Agents also write them to the server's Application event log (source SIMM Replication Agent, events 1001 to 1003) for your monitoring tools.</p>
+            <ul class="rp-alerts" id="rpAlerts"></ul>
+          </section>
           <h4 class="rp-heading">Servers and jobs</h4>
           <div class="migrate-row"><button class="secondary-button" id="rpRunbook" type="button" disabled>Write runbook</button><button class="secondary-button hidden" id="rpRunbookOpen" type="button">Open runbook</button><button class="secondary-button hidden" id="rpRunbookDocx" type="button">Open in Word</button><span class="vm-note">Every job with its steps: test failover, cutover, verify and fail back (HTML and Word).</span></div>
           <div class="migrate-inline-status" id="rpRunbookStatus" role="status" aria-live="polite"></div>
@@ -11663,7 +11665,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var list=byId('rpAlerts'),items=[];list.textContent='';
     rpAgents().forEach(function(a){vmArr(a.live&&a.live.alerts).forEach(function(al){if(!al.cleared){items.push({agent:a,alert:al});}});});
     items.sort(function(x,y){return String(y.alert.time).localeCompare(String(x.alert.time));});
-    if(!items.length){list.appendChild(el('li','rp-quiet','No open alerts.'));return;}
+    byId('rpAlertsBox').classList.toggle('hidden',!items.length);
+    var fold=byId('rpSetupFold');if(!fold.getAttribute('data-touched')&&rpState){fold.open=!rpAgents().length;}
+    if(!items.length){return;}
     items.slice(0,30).forEach(function(item){var li=el('li',item.alert.level==='error'?'danger':'warning');li.appendChild(el('strong','',item.agent.name+': '));li.appendChild(document.createTextNode(item.alert.text+' '));li.appendChild(el('span','vm-note',rpWhen(item.alert.time)));list.appendChild(li);});
   }
   function rpButton(text,attr,value,primary){var b=el('button',primary?'primary-button':'secondary-button',text);b.type='button';b.setAttribute(attr,value);return b;}
@@ -12014,10 +12018,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   byId('rpAgents').addEventListener('click',onRpAgentClick);byId('rpSummary').addEventListener('click',function(e){var b=e.target.closest('[data-rp-filter]');if(b){setRpFilter(b.getAttribute('data-rp-filter'));}});
   function rpOpenSetup(host){
-    showTool('replicate');byId('rpSetup').open=true;byId('rpManual').open=true;
+    showTool('replicate');byId('rpSetupFold').open=true;byId('rpSetup').open=true;byId('rpManual').open=true;
     if(host){byId('rpAddAddress').value=host;}
     byId('rpSetup').scrollIntoView({block:'start'});syncRpButtons();
   }
+  byId('rpSetupFold').querySelector('summary').addEventListener('click',function(){byId('rpSetupFold').setAttribute('data-touched','1');});
   byId('rpSetup').addEventListener('click',function(e){var b=e.target.closest('[data-rp-copy-setup]');if(!b){return;}var v=byId(b.getAttribute('data-rp-copy-setup'));if(v){copyText(v.textContent,function(ok){vmSetStatus('rpSetupStatus',ok?'Copied. Run this on the source server.':'Select the command text and copy it.',!ok);});}});
   byId('rpAdd').addEventListener('click',function(){rpPost('/api/repl/agent',{action:'add',address:trimText(byId('rpAddAddress').value),thumbprint:vmThumbHex(byId('rpAddThumbprint').value),key:trimText(byId('rpAddKey').value)},'rpAddStatus',function(err,data){if(!err){byId('rpAddKey').value='';byId('rpSetup').open=false;vmSetStatus('rpAddStatus','Added '+(data.name||'the agent')+'.',false);}});});
   byId('rpJobSave').addEventListener('click',saveRpJob);
