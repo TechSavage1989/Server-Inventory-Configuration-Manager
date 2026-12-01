@@ -397,7 +397,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .rb-body{display:flex;flex-direction:column;gap:calc(10*var(--sp))}.rb-headrow{display:flex;align-items:flex-end;justify-content:space-between;gap:calc(12*var(--sp));flex-wrap:wrap}.rb-headrow .rb-heading{margin:0}.rb-sort{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(13*var(--fz)));color:#334156}.rb-heading{margin:calc(8*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#23334b}
 .al-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.al-list{display:flex;flex-direction:column;gap:var(--s2)}.al-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(4*var(--sp))}.al-item.off{background:#f8fafc}.al-head{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(12*var(--sp))}.al-head strong{font-size:max(10.5px,calc(13*var(--fz)));color:#1b2942}.al-head .vm-check{margin-top:0}.al-head .secondary-button{margin-left:auto}.al-ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:calc(2*var(--sp)) calc(12*var(--sp))}.al-ticks .vm-check{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.al-sub{margin-top:calc(6*var(--sp));font-weight:700;font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.al-why{display:block;min-height:1.4em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c;overflow-wrap:anywhere}.al-why.error{color:#a33b3b;font-weight:600}.al-why.good{color:#1f6a3a;font-weight:600}.al-actions{align-items:center;margin-top:var(--s2)}.al-days{display:flex;flex-wrap:wrap;margin-top:var(--s1);gap:calc(2*var(--sp)) calc(10*var(--sp))}.al-days .vm-check{margin-top:calc(3*var(--sp))}.al-redirect{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2);font-size:max(10.5px,calc(12*var(--fz)))}.al-table td{vertical-align:top}.al-table .mp-err{display:block}
 .bk-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.bk-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.bk-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(6*var(--sp))}.bk-item.fail{border-color:#f1b3ad}.bk-item.warn{border-color:#f0cf8a}.bk-check-head{display:flex;align-items:center;gap:calc(8*var(--sp))}.bk-facts{display:grid;grid-template-columns:max-content 1fr;gap:calc(2*var(--sp)) calc(12*var(--sp));margin:0;font-size:max(10.5px,calc(12.5*var(--fz)))}.bk-facts dt{color:#52647c}.bk-facts dd{margin:0;overflow-wrap:anywhere}.bk-fields{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.bk-first{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.bk-path{grid-column:1/-1}
-.rb-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.rb-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}.rb-item.done{background:#f6fbf8}.rb-item.failed,.rb-item.partial{border-color:#f0cf8a}
+.rb-list{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.rb-body>*{flex:0 0 auto}.rb-body>.dock-bar{margin-top:auto}.rb-why>summary{cursor:pointer;color:#1f5fbf;font-size:max(10.5px,calc(12.5*var(--fz)))}.rb-why .migrate-help{margin:var(--s1) 0 0}#rbList .dp-cell{max-width:clamp(320px,40vw,760px)}.rb-item{border:1px solid #dbe3ed;border-radius:8px;padding:calc(10*var(--sp)) calc(12*var(--sp));background:#fff}.rb-item.done{background:#f6fbf8}.rb-item.failed,.rb-item.partial{border-color:#f0cf8a}
 .rb-item-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:calc(6*var(--sp)) calc(10*var(--sp))}.rb-item-head strong{font-size:max(10.5px,calc(14*var(--fz)))}
 .rb-line{margin-top:calc(5*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#3d4d63;overflow-wrap:anywhere}.rb-window{color:#52647c}
 .rb-steps{margin:calc(6*var(--sp)) 0 0;padding-left:calc(20*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));line-height:1.45}.rb-steps li{margin:calc(3*var(--sp)) 0}.rb-steps li.ok{color:#1d6b43}.rb-steps li.failed{color:#8c2626}.rb-steps li.manual,.rb-steps li.skipped{color:#7a5a12}
@@ -1010,7 +1010,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .dp-table td.as-progress .dp-cell{max-width:clamp(150px,13vw,320px)}
 .dp-table td.as-progress .as-phase,.dp-table td.as-progress .as-progress-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-table td.as-progress .as-bar{flex:0 0 clamp(48px,5vw,90px);margin:0}
-.dp-cell .vm-track{flex:0 0 auto;flex-wrap:nowrap;margin:0}.dp-cell .vm-track-next{display:none}.dp-table .dp-fix{flex:0 0 auto;width:auto;min-width:0;margin:0;height:auto;min-height:0;padding:1px var(--s2);font-size:max(10.5px,calc(12*var(--fz)));line-height:1.4;white-space:nowrap}.dp-cell>*{flex:0 0 auto}.dp-hint{flex:1 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.dp-hint.bad{color:#9b2c22}.dp-hint.warn{color:#8a5a00}.dp-hint.good{color:#1f6a3a}.dp-bar{position:relative;width:clamp(56px,7vw,110px);height:8px;border-radius:4px;background:#e6ebf2;overflow:hidden}.dp-bar>span{display:block;height:100%;border-radius:4px;background:#2563eb;transition:width .4s}.dp-bar.verify>span{background:#0f7f74}.dp-bar.danger>span{background:#c2413a}.dp-bar.busy>span{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@media (prefers-reduced-motion:reduce){.dp-bar.busy>span{animation:none;width:100%!important;opacity:.55}}.dp-read{display:inline-block;margin-left:var(--s1);font-weight:700}.dp-read.good{color:#1d8a52}.dp-read.warning{color:#b26b00}.dp-table .as-bar{width:clamp(56px,7vw,110px);height:8px;flex:0 0 auto}.dp-table .as-progress-text{margin:0}.dp-table .as-phase{margin:0;max-width:16em;overflow:hidden;text-overflow:ellipsis}.dp-table .as-chip,.dp-table .mp-chip{flex:0 0 auto}.dp-pane{display:flex;flex-direction:column;min-height:0;border:1px solid #cbd5e3;border-radius:8px;background:#fbfcfe;padding-bottom:calc(var(--s1) + 2px)}.dp-grip{flex:0 0 auto;height:9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;border-radius:8px 8px 0 0}.dp-grip::before{content:'';width:44px;height:3px;border-radius:2px;background:#b3c0d1}.dp-grip:hover::before,.dp-grip:focus-visible::before{background:#2563eb}.dp-grip:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}.dp-head{display:flex;align-items:center;gap:var(--s2);min-width:0;padding:0 var(--s3) var(--s1);border-bottom:1px solid #e3e9f2}.dp-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;color:#1b2942;font-size:max(10.5px,calc(13.5*var(--fz)))}.dp-sub{flex:0 0 auto}.dp-tools{display:flex;align-items:center;gap:var(--s2);margin-left:auto;flex:0 0 auto}.dp-lead{display:flex;align-items:center;gap:var(--s2)}.dp-tools button{min-width:0;width:auto;height:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.dp-body{overflow:auto;min-height:0;flex:0 0 auto;padding:var(--s2) var(--s3) var(--s3);height:var(--dp-h,150px)}.dp-body:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}.dp-pane.collapsed .dp-body,.dp-pane.collapsed .dp-grip{display:none}.dp-pane.collapsed .dp-head{border-bottom:0;padding-top:var(--s1)}.dp-split{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2) var(--s3)}@media (min-width:1101px){.dp-split{grid-template-columns:minmax(0,1fr) minmax(240px,34%)}}.dp-main>*:first-child{margin-top:0}.dp-main .mp-progress,.dp-main .as-progress{min-width:0;max-width:520px}.dp-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s2) var(--s3);align-content:start;margin:0}.dp-fact{min-width:0}.dp-fact dt{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.dp-fact dd{margin:2px 0 0;font-size:max(10.5px,calc(12.5*var(--fz)));color:#1b2942;overflow-wrap:anywhere}.dp-empty{color:#52647c;font-size:max(10.5px,calc(12.5*var(--fz)))}
+.dp-cell .vm-track{flex:0 0 auto;flex-wrap:nowrap;margin:0}.dp-cell .vm-track-next{display:none}.dp-table .dp-fix{flex:0 0 auto;width:auto;min-width:0;margin:0;height:auto;min-height:0;padding:1px var(--s2);font-size:max(10.5px,calc(12*var(--fz)));line-height:1.4;white-space:nowrap}.dp-cell>*{flex:0 0 auto}.dp-hint{flex:1 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.dp-hint.bad{color:#9b2c22}.dp-hint.warn{color:#8a5a00}.dp-hint.good{color:#1f6a3a}.dp-bar{position:relative;width:clamp(56px,7vw,110px);height:8px;border-radius:4px;background:#e6ebf2;overflow:hidden}.dp-bar>span{display:block;height:100%;border-radius:4px;background:#2563eb;transition:width .4s}.dp-bar.verify>span{background:#0f7f74}.dp-bar.danger>span{background:#c2413a}.dp-bar.busy>span{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@media (prefers-reduced-motion:reduce){.dp-bar.busy>span{animation:none;width:100%!important;opacity:.55}}.tc-has{position:relative}.tc-grip{position:absolute;top:0;right:0;bottom:0;width:8px;cursor:col-resize;z-index:2;touch-action:none}.tc-grip::after{content:'';position:absolute;top:22%;bottom:22%;right:0;width:1px;background:#cbd5e3}.tc-grip:hover::after,.tc-grip.on::after,.tc-grip:focus-visible::after{background:#2563eb;width:2px}.tc-grip:focus-visible{outline:none}table.tc-sized{table-layout:fixed}table.tc-sized>thead>tr>th{box-sizing:border-box}table.tc-sized td,table.tc-sized th{overflow:hidden;text-overflow:ellipsis}table.tc-sized .dp-cell{max-width:none!important}.dp-pct{flex:0 0 auto!important;white-space:nowrap;font-variant-numeric:tabular-nums;color:#1b2942;font-size:max(10.5px,calc(12*var(--fz)))}.dp-read{display:inline-block;margin-left:var(--s1);font-weight:700}.dp-read.good{color:#1d8a52}.dp-read.warning{color:#b26b00}.dp-table .as-bar{width:clamp(56px,7vw,110px);height:8px;flex:0 0 auto}.dp-table .as-progress-text{margin:0}.dp-table .as-phase{margin:0;max-width:16em;overflow:hidden;text-overflow:ellipsis}.dp-table .as-chip,.dp-table .mp-chip{flex:0 0 auto}.dp-pane{display:flex;flex-direction:column;min-height:0;border:1px solid #cbd5e3;border-radius:8px;background:#fbfcfe;padding-bottom:calc(var(--s1) + 2px)}.dp-grip{flex:0 0 auto;height:9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;border-radius:8px 8px 0 0}.dp-grip::before{content:'';width:44px;height:3px;border-radius:2px;background:#b3c0d1}.dp-grip:hover::before,.dp-grip:focus-visible::before{background:#2563eb}.dp-grip:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}.dp-head{display:flex;align-items:center;gap:var(--s2);min-width:0;padding:0 var(--s3) var(--s1);border-bottom:1px solid #e3e9f2}.dp-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;color:#1b2942;font-size:max(10.5px,calc(13.5*var(--fz)))}.dp-sub{flex:0 0 auto}.dp-tools{display:flex;align-items:center;gap:var(--s2);margin-left:auto;flex:0 0 auto}.dp-lead{display:flex;align-items:center;gap:var(--s2)}.dp-tools button{min-width:0;width:auto;height:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.dp-body{overflow:auto;min-height:0;flex:0 0 auto;padding:var(--s2) var(--s3) var(--s3);height:var(--dp-h,150px)}.dp-body:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}.dp-pane.collapsed .dp-body,.dp-pane.collapsed .dp-grip{display:none}.dp-pane.collapsed .dp-head{border-bottom:0;padding-top:var(--s1)}.dp-split{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2) var(--s3)}@media (min-width:1101px){.dp-split{grid-template-columns:minmax(0,1fr) minmax(240px,34%)}}.dp-main>*:first-child{margin-top:0}.dp-main .mp-progress,.dp-main .as-progress{min-width:0;max-width:520px}.dp-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s2) var(--s3);align-content:start;margin:0}.dp-fact{min-width:0}.dp-fact dt{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.dp-fact dd{margin:2px 0 0;font-size:max(10.5px,calc(12.5*var(--fz)));color:#1b2942;overflow-wrap:anywhere}.dp-empty{color:#52647c;font-size:max(10.5px,calc(12.5*var(--fz)))}
 /* VM console window (rule 68): one window for every platform's console. */
 .cn-dialog{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:100vw;max-height:100vh;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;overflow:hidden}
 .cn-dialog:not([open]){display:none}
@@ -1996,14 +1996,15 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <section class="tool-pane" id="tabRollback" aria-label="Roll back">
       <div class="restore-wrap"><div class="card">
         <div class="card-header"><div><div class="card-title">Roll back</div><div class="card-subtitle">Bring the original server back when the migrated one does not work. The new VM is shut down and disconnected first, and only once it is confirmed off does the original start again, with its own disks, addresses and network.</div></div></div>
-        <div class="card-body rb-body">
-          <div class="migrate-help"><strong>Why the original still works.</strong> A cutover only shuts the original down (through VMware Tools or the Hyper-V shutdown service) and, when ticked, sets its network adapters to not connect so it cannot clash with the new VM. Unless you untick it, it is renamed MIGRATED - DO NOT POWER ON with a note saying where it moved. Nothing else about it changes: it is not deleted or edited inside, and its disks stay where they were. The IP settings, VMware Tools removal and other fix-ups happen only in the new VM. Roll back gives it its own name back, puts the adapters back exactly as they were and starts it. Nothing is deleted: the new VM stays for review.</div>
+        <div class="card-body rb-body dock-list">
+          <details class="rb-why"><summary>Why the original still works</summary><div class="migrate-help"> A cutover only shuts the original down (through VMware Tools or the Hyper-V shutdown service) and, when ticked, sets its network adapters to not connect so it cannot clash with the new VM. Unless you untick it, it is renamed MIGRATED - DO NOT POWER ON with a note saying where it moved. Nothing else about it changes: it is not deleted or edited inside, and its disks stay where they were. The IP settings, VMware Tools removal and other fix-ups happen only in the new VM. Roll back gives it its own name back, puts the adapters back exactly as they were and starts it. Nothing is deleted: the new VM stays for review.</div></details>
           <div class="restore-alert danger hidden" id="rbError" role="alert"></div>
           <div class="rb-headrow"><h3 class="rb-heading">Cutovers you can roll back</h3><label class="rb-sort" for="rbSort">Sort by <select id="rbSort"><option value="new">Newest cutover first</option><option value="old">Oldest cutover first</option><option value="name">Name</option><option value="state">State, problems first</option></select></label></div>
-          <div class="rb-list" id="rbList" aria-live="polite"></div>
+          <table class="vm-table dp-table rb-table" data-nosort title="Sorted by the Sort by box above"><thead><tr><th>Server</th><th>State</th><th>How it moved</th><th>Cut over</th></tr></thead><tbody id="rbList" aria-live="polite"></tbody></table><div class="vm-note hidden" id="rbEmpty">No cutover has been made from this computer yet. Each cutover made with Move VMs, a migration plan, New migration, a move to HyperCore, Nutanix AHV or Proxmox VE, or a production VM started from copies appears here with its Roll back button. For any other way of moving, pick it below for its steps.</div>
           <h3 class="rb-heading">Every way of moving</h3>
           <div class="rb-guide-pick"><label for="rbMethod">How was it moved?</label><select id="rbMethod"></select></div>
           <div class="rb-guide" id="rbGuide"></div>
+          <div class="dock-bar rb-bar" id="rbBar" aria-label="Details of the selected cutover"></div>
         </div>
       </div></div>
     </section>
@@ -5375,27 +5376,59 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var by=byId('rbSort').value,rank={failed:0,partial:1,ready:2,running:3,done:4},when=function(r){var t=new Date(r.cutoverAt).getTime();return isNaN(t)?0:t;};
     records=records.slice().sort(function(a,b){return by==='old'?when(a)-when(b):by==='name'?String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}):by==='state'?((rank[a.state]===undefined?9:rank[a.state])-(rank[b.state]===undefined?9:rank[b.state]))||when(b)-when(a):when(b)-when(a);});
     var sig=by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
-    var list=byId('rbList');list.textContent='';
-    if(!records.length){list.appendChild(el('div','vm-note','No cutover has been made from this computer yet. Each cutover made with Move VMs, a migration plan, New migration, a move to HyperCore, Nutanix AHV or Proxmox VE, or a production VM started from copies appears here with its Roll back button. For any other way of moving, pick it below for its steps.'));return;}
+    var list=byId('rbList');list.textContent='';byId('rbEmpty').classList.toggle('hidden',records.length>0);list.closest('table').classList.toggle('hidden',!records.length);
+    // One line per cutover (rule 137): name, state, how it moved and when,
+    // with the one thing it needs and its button; the rest is in the pane.
     records.forEach(function(r){
-      var item=el('div','rb-item '+r.state);item.setAttribute('data-rb-item',r.id);
-      var head=el('div','rb-item-head');head.appendChild(el('strong','',r.name));head.appendChild(el('span','mp-chip'+({done:' good',ready:'',running:' warning',partial:' warning',failed:' danger'}[r.state]||''),rbStateText[r.state]||r.state));
-      if(r.dc){head.appendChild(el('span','mp-chip danger','Domain controller'));}
-      head.appendChild(el('span','vm-note',(rbMethodText[r.method]||r.method)+(r.plan?' by the plan '+r.plan:'')+'. Cut over '+rbWhen(r.cutoverAt)+'.'));
-      item.appendChild(head);
-      item.appendChild(el('div','rb-line','Original: '+r.source.name+(r.source.server?' on '+r.source.server:'')+'. New: '+(r.new.name||r.name)+(r.new.kind==='platform'?' on '+(r.new.platformHost||r.new.platform):(r.new.host?' on '+r.new.host:' on this Hyper-V host'))+'.'));
-      if(r.state!=='done'){item.appendChild(el('div','rb-line rb-window',r.window));}
-      if(r.message){item.appendChild(el('div','migrate-detail'+(r.state==='done'?'':' warning'),r.message));}
-      if(vmArr(r.steps).length&&r.state!=='ready'){var ol=el('ol','rb-steps rb-done');vmArr(r.steps).forEach(function(s){var li=el('li',s.state||'',s.title+(s.message?': '+s.message:''));ol.appendChild(li);});item.appendChild(ol);}
-      if(vmArr(r.manual).length){item.appendChild(el('div','rb-line','Do this by hand:'));var mo=el('ol','rb-steps');vmArr(r.manual).forEach(function(t){mo.appendChild(el('li','',t));});item.appendChild(mo);}
-      var row=el('div','vm-move-actions');
-      if(r.state!=='done'&&r.state!=='running'){var b=el('button','secondary-button danger-button','Roll back…');b.type='button';b.setAttribute('data-rb-open',r.id);row.appendChild(b);}
-      if(r.state==='running'){var st=el('button','secondary-button','Stop after this step');st.type='button';st.setAttribute('data-rb-stop','');row.appendChild(st);}
-      if(r.logPath){var lg=el('button','link-button','Open the log');lg.type='button';lg.setAttribute('data-rb-log',r.id);row.appendChild(lg);}
-      if(row.childNodes.length){item.appendChild(row);}
-      list.appendChild(item);
+      var tr=el('tr','rb-item '+r.state);tr.setAttribute('data-rb-item',r.id);tr.setAttribute('data-dp-id',r.id);tr.tabIndex=-1;
+      var nm=el('td');nm.appendChild(el('strong','',r.name));tr.appendChild(nm);
+      var st=el('td'),cell=el('div','dp-cell');cell.appendChild(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state));if(r.dc){cell.appendChild(el('span','mp-chip danger','Domain controller'));}
+      var h=rbRowHint(r);if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;cell.appendChild(hs);}
+      var fix=rbActionButton(r);if(fix){fix.classList.add('dp-fix');cell.appendChild(fix);}
+      st.appendChild(cell);tr.appendChild(st);
+      var how=el('td','',(rbMethodText[r.method]||r.method)+(r.plan?' ('+r.plan+')':''));how.title=how.textContent;tr.appendChild(how);
+      var cu=el('td','',rbWhen(r.cutoverAt));cu.setAttribute('data-sort',r.cutoverAt||'');tr.appendChild(cu);
+      list.appendChild(tr);
     });
+    rbPaneRender(records);
   }
+  function rbChipClass(state){return {done:' good',ready:'',running:' warning',partial:' warning',failed:' danger'}[state]||'';}
+  function rbRowHint(r){
+    if(r.state==='running'){var cur=vmArr(r.steps).filter(function(x){return x.state==='running';})[0];return {text:cur?cur.title:'Rolling back now',tone:'warn'};}
+    if(r.state==='failed'||r.state==='partial'){return {text:acFirst(r.message||'The roll back did not finish. See the details below.'),tone:'bad'};}
+    if(r.state==='done'){return {text:'Rolled back '+rbWhen(r.finished),tone:'good'};}
+    return {text:'',tone:''};
+  }
+  function rbActionButton(r){
+    if(r.state==='running'){var st=el('button','secondary-button','Stop after this step');st.type='button';st.setAttribute('data-rb-stop','');return st;}
+    if(r.state==='done'){return null;}
+    var b=el('button','secondary-button danger-button','Roll back…');b.type='button';b.setAttribute('data-rb-open',r.id);b.title='Turn the new VM off and start the original '+r.source.name+' again';return b;
+  }
+  var rbPaneId='';
+  function rbPaneRender(records){
+    var d=dpPane('rb',{id:'rbPane',label:'Details of the selected cutover',bar:byId('rbBar')});
+    dpRows(byId('rbList'),d,function(id,byHand){rbPaneId=id;if(byHand){place.pick.rb=id;placeSave();}rbPaneRender(rbSortedRecords());});
+    var ids=records.map(function(r){return r.id;}),want=rbPaneId||place.pick.rb||'';
+    if(ids.indexOf(want)<0){var att=records.filter(function(r){return r.state==='running'||r.state==='failed'||r.state==='partial';})[0];want=(att||records[0]||{}).id||'';}
+    rbPaneId=want;dpMark(byId('rbList'),want);byId('rbBar').classList.toggle('hidden',!records.length);
+    var r=records.filter(function(x){return x.id===want;})[0];
+    if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a cutover in the list to see its details here.'));});return;}
+    dpShow(d,r.name,el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000),function(f,lead){
+      var b=rbActionButton(r);if(b){if(b.hasAttribute('data-rb-open')){b.setAttribute('data-dp-default','');}lead.appendChild(b);}
+      if(r.logPath){var lg=el('button','secondary-button','Open the log');lg.type='button';lg.setAttribute('data-rb-log',r.id);lead.appendChild(lg);}
+      var split=el('div','dp-split'),main=el('div','dp-main');
+      if(r.dc){main.appendChild(el('div','migrate-detail warning','This is a domain controller. Roll back asks you to confirm separately, because starting the old copy can cause USN rollback.'));}
+      if(r.state!=='done'&&r.window){main.appendChild(el('div','rb-line rb-window',r.window));}
+      if(r.message){main.appendChild(el('div','migrate-detail'+(r.state==='done'?'':' warning'),r.message));}
+      if(vmArr(r.steps).length&&r.state!=='ready'){var ol=el('ol','rb-steps rb-done');vmArr(r.steps).forEach(function(s){ol.appendChild(el('li',s.state||'',s.title+(s.message?': '+s.message:'')));});main.appendChild(ol);}
+      if(vmArr(r.manual).length){main.appendChild(el('div','rb-line','Do this by hand:'));var mo=el('ol','rb-steps');vmArr(r.manual).forEach(function(t){mo.appendChild(el('li','',t));});main.appendChild(mo);}
+      if(!main.childNodes.length){main.appendChild(el('p','dp-empty','Nothing to do. Roll back is there if the new VM does not work.'));}
+      split.appendChild(main);
+      var nw=(r.new.name||r.name)+(r.new.kind==='platform'?' on '+(r.new.platformHost||r.new.platform):(r.new.host?' on '+r.new.host:' on this Hyper-V host'));
+      split.appendChild(dpFacts([['Original',r.source.name+(r.source.server?' on '+r.source.server:'')],['New',nw],['How it moved',(rbMethodText[r.method]||r.method)+(r.plan?' by the plan '+r.plan:'')],['Cut over',rbWhen(r.cutoverAt)],['Rolled back',r.state==='done'?rbWhen(r.finished):'']]));
+      f.appendChild(split);});
+  }
+  function rbSortedRecords(){return vmArr(Array.prototype.map.call(byId('rbList').querySelectorAll('tr[data-rb-item]'),function(tr){return rbFind(tr.getAttribute('data-rb-item'));})).filter(Boolean);}
   // Backups and identity (rule 100): coverage of every migrated VM in
   // Acronis, the next-morning first-backup check and the identity map that
   // explains duplicate Acronis and RMM records. Reads only; the one fix adds
@@ -9186,7 +9219,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{},cols:{},order:{},pick:{},pane:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{},colw:{},order:{},pick:{},pane:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -9251,7 +9284,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order,pick:place.pick,pane:place.pane},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,colw:place.colw,order:place.order,pick:place.pick,pane:place.pane},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -9268,6 +9301,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var pk=placeObj(saved.pick);Object.keys(pk).forEach(function(k){if(!place.pick[k]&&typeof pk[k]==='string'&&pk[k].length<200){place.pick[k]=pk[k];}});if(place.pick.plan&&mpState&&!mpPickedByHand&&!mpEditing){mpChoosePlan(place.pick.plan,false);}
       var pa=placeObj(saved.pane);Object.keys(pa).forEach(function(k){if(!place.pane[k]){place.pane[k]=placeObj(pa[k]);}});dpApplyAll();
       var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
+      var cw=placeObj(saved.colw);Object.keys(cw).forEach(function(k){if(!place.colw[k]){var o=placeObj(cw[k]),w={};Object.keys(o).forEach(function(l){var n=+o[l];if(n>=24&&n<=4000&&l.length<120){w[l]=Math.round(n);}});if(Object.keys(w).length){place.colw[k]=w;}}});tcScan(document.body);
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
         if(topTabs.indexOf(saved.top)>=0){switchTab(saved.top==='report'?'discovery':saved.top);}
@@ -9385,7 +9419,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var dpPanes={};
   function dpSaved(key){var s=place.pane&&place.pane[key];return s&&typeof s==='object'?s:{};}
   function dpScroller(n){var sc=n.parentElement;while(sc&&sc!==document.body&&!/auto|scroll/.test(getComputedStyle(sc).overflowY)){sc=sc.parentElement;}return sc&&sc!==document.body?sc:null;}
-  function dpLimits(d){var sc=dpScroller(d.pane),h=sc?sc.clientHeight:600;return {min:72,max:Math.max(110,Math.round(h*0.62)),def:Math.max(88,Math.min(240,Math.round(h*0.24)))};}
+  function dpLimits(d){var sc=dpScroller(d.pane),h=sc?sc.clientHeight:600;return {min:72,max:Math.max(110,Math.round(h*0.62)),def:h<600?Math.max(72,Math.round(h*0.16)):Math.max(88,Math.min(240,Math.round(h*0.24)))};}
   function dpApply(d){
     var s=dpSaved(d.key),lim=dpLimits(d),h=Number(s.h)||lim.def;h=Math.max(lim.min,Math.min(lim.max,h));
     d.body.style.setProperty('--dp-h',h+'px');d.grip.setAttribute('aria-valuenow',String(h));d.grip.setAttribute('aria-valuemin',String(lim.min));d.grip.setAttribute('aria-valuemax',String(lim.max));
@@ -9428,6 +9462,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function dpFacts(list){var dl=el('dl','dp-facts');list.forEach(function(f){if(!f||f[1]===''||f[1]===null||f[1]===undefined){return;}var w=el('div','dp-fact'),dd=el('dd','selectable');w.appendChild(el('dt','',f[0]));if(typeof f[1]==='string'){dd.textContent=f[1];}else{dd.appendChild(f[1]);}w.appendChild(dd);dl.appendChild(w);});return dl;}
   // A thin bar for a row: role and value like the full one in the pane.
+  // dpPct is a row's percentage and time left, kept whole whatever the
+  // column's width; dpPctParts takes them out of a list of progress bits.
+  function dpPct(keep){var sp=el('span','dp-pct',keep.join(' · '));sp.setAttribute('data-dp-pct','');if(!keep.length){sp.classList.add('hidden');}return sp;}
+  function dpPctParts(parts,pct){var keep=[],rest=[];(parts||[]).forEach(function(p){var t=String(p);if(/^(Verifying\s+)?\d+%$/.test(t)){return;}if(/\bleft$/.test(t)&&keep.length<2){keep.push(t);}else{rest.push(t);}});if(pct>=0){keep.unshift(pct+'%');}return {keep:keep,rest:rest};}
   function dpBar(pct,busy,cls,label){var b=el('div','dp-bar'+(busy?' busy':'')+(cls?' '+cls:'')),f=el('span');f.style.width=Math.max(0,Math.min(100,pct||0))+'%';b.appendChild(f);b.setAttribute('role','progressbar');b.setAttribute('aria-valuemin','0');b.setAttribute('aria-valuemax','100');b.setAttribute('aria-valuenow',String(pct||0));b.setAttribute('aria-label',label);return b;}
   // Rows: a click (not on a box, button or link) or the arrow keys pick a
   // row; Space ticks it; Enter moves to its details.
@@ -9587,7 +9625,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     tsBusy=false;if(tsObserver){tsObserver.takeRecords();}
   }
   function tsActive(table){var k=table&&table.getAttribute('data-tsort-key')||(table&&tsHeadRow(table)?tsKeyOf(table,tsHeadRow(table)):'');return !!(k&&tsSaved(k));}
-  function tsScan(root){var list=root.tagName==='TABLE'?[root]:Array.prototype.slice.call((root.getElementsByTagName?root:document).getElementsByTagName('table'));list.forEach(tsApply);}
+  function tsScan(root){var list=root.tagName==='TABLE'?[root]:Array.prototype.slice.call((root.getElementsByTagName?root:document).getElementsByTagName('table'));list.forEach(function(t){tsApply(t);tcApply(t);});}
   document.addEventListener('click',function(e){
     var b=e.target&&e.target.closest&&e.target.closest('[data-tsort-button]');if(!b){return;}e.stopPropagation();
     var th=b.closest('th'),table=th.closest('table'),key=table.getAttribute('data-tsort-key'),label=th.getAttribute('data-tsort'),saved=tsSaved(key);
@@ -9606,11 +9644,70 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(t.tagName==='TABLE'||t.tagName==='TBODY'||t.tagName==='THEAD'||t.tagName==='TR'){var tb=t.closest('table');if(tb){tables.add(tb);}}
       Array.prototype.forEach.call(r.addedNodes,function(n){if(n.nodeType!==1){return;}if(n.tagName==='TABLE'){tables.add(n);}else if(n.getElementsByTagName){Array.prototype.forEach.call(n.getElementsByTagName('table'),function(x){tables.add(x);});}});
     });
-    tables.forEach(function(t){if(t.isConnected){tsRenumber(t);tsApply(t);}});
+    tables.forEach(function(t){if(t.isConnected){tsRenumber(t);tsApply(t);tcApply(t);}});
   }):null;
   // Rows drawn by the screen just now get their place in its own order.
   function tsRenumber(table){var head=tsHeadRow(table);if(!head){return;}tsBodies(table,head).forEach(function(b){var fresh=b.rows.some(function(r){return !r.hasAttribute('data-tsort-i');});if(!fresh){return;}b.rows.forEach(function(r,i){r.setAttribute('data-tsort-i',String(i));});});}
   if(tsObserver){tsObserver.observe(document.body,{childList:true,subtree:true});}
+  // Columns resize by dragging the edge of their header (or its arrow keys
+  // once focused; a double click gives the column back its own width).
+  // Widths are kept per table in the remembered places (place.colw). A
+  // resized table lays its columns out fixed, the last column taking what
+  // is left, so it never grows wider than its box; text cut off shows in
+  // full when the pointer rests on it (tcTitle).
+  var tcMinW=40,tcDrag=null;
+  // A resized table is fitted again whenever its box changes size (shown,
+  // the window resized), so a width saved on a wider screen still fits.
+  var tcSeen=window.ResizeObserver?new ResizeObserver(function(es){if(tcDrag){return;}es.forEach(function(e){var t=e.target.tagName==='TABLE'?e.target:e.target.querySelector(':scope>table');if(t&&t.classList.contains('tc-sized')){tcApply(t);}});}):null;
+  function tcKey(table){var head=tsHeadRow(table);return head?tsKeyOf(table,head):'';}
+  function tcCols(head){return Array.prototype.filter.call(head.cells,function(c){return (c.colSpan||1)===1;});}
+  function tcRoom(table){var box=table.parentElement;return (box?box.clientWidth:table.clientWidth)||0;}
+  function tcApply(table){
+    if(table.hasAttribute('data-noresize')){return;}var head=tsHeadRow(table);if(!head||head.cells.length<2||!table.tBodies.length){return;}
+    var cols=tcCols(head);if(cols.length!==head.cells.length){return;}
+    cols.forEach(function(th,i){if(i===cols.length-1||th.querySelector('.tc-grip')){return;}var lab=tsLabel(th);if(!lab&&!th.querySelector('input')){return;}
+      var g=document.createElement('span');g.className='tc-grip';g.setAttribute('role','separator');g.setAttribute('aria-orientation','vertical');g.tabIndex=0;g.setAttribute('aria-label','Resize the '+(lab||'first')+' column');g.title='Drag to resize. Double-click for its own width.';th.appendChild(g);th.classList.add('tc-has');});
+    var key=tcKey(table),w=key&&place.colw[key];
+    if(!w||!Object.keys(w).length){if(table.classList.contains('tc-sized')){table.classList.remove('tc-sized');cols.forEach(function(th){th.style.width='';});}return;}
+    tcLay(table,cols,w);
+  }
+  function tcLay(table,cols,w){
+    var room=tcRoom(table),last=cols.length-1,sum=0,set=[];
+    cols.forEach(function(th,i){if(th.offsetParent===null&&getComputedStyle(th).display==='none'){set.push(-1);return;}var lab=tsLabel(th)||('#'+i),v=i<last?w[lab]:0;if(!v){v=i<last?th.offsetWidth||80:0;}set.push(v);if(i<last){sum+=v;}});
+    var scale=room&&sum>room-tcMinW+2?Math.max(0.2,(room-tcMinW)/sum):1;
+    table.classList.add('tc-sized');if(tcSeen&&!table._tcSeen){table._tcSeen=1;tcSeen.observe(table.parentElement||table);}
+    cols.forEach(function(th,i){if(set[i]<0){return;}th.style.width=i<last?Math.max(Math.min(tcMinW,set[i]),Math.floor(set[i]*scale))+'px':'';});
+  }
+  function tcScan(root){Array.prototype.forEach.call((root||document).getElementsByTagName('table'),tcApply);}
+  function tcSave(table){var key=tcKey(table),head=tsHeadRow(table);if(!key||!head){return;}var cols=tcCols(head),w={};cols.forEach(function(th,i){if(i<cols.length-1&&th.style.width){w[tsLabel(th)||('#'+i)]=parseInt(th.style.width,10);}});
+    if(Object.keys(w).length){delete place.colw[key];place.colw[key]=w;var ks=Object.keys(place.colw);if(ks.length>200){delete place.colw[ks[0]];}}else{delete place.colw[key];}placeSave();
+    Array.prototype.forEach.call(document.getElementsByTagName('table'),function(t){if(t!==table&&tcKey(t)===key){tcApply(t);}});}
+  // The first resize freezes every column at the width it shows now.
+  function tcFreeze(table){var head=tsHeadRow(table),cols=tcCols(head);if(table.classList.contains('tc-sized')){return cols;}var w={};cols.forEach(function(th,i){w[tsLabel(th)||('#'+i)]=th.offsetWidth;});tcLay(table,cols,w);return cols;}
+  // Widening a column takes the room the last column has to spare first,
+  // then the columns to its right down to their least width; narrowing
+  // gives the room to the last column.
+  function tcSet(table,th,px){var cols=tcFreeze(table),i=cols.indexOf(th),last=cols.length-1,room=tcRoom(table);if(i<0||i>=last){return;}
+    var vis=function(c){return getComputedStyle(c).display!=='none';},wOf=function(c){return parseInt(c.style.width,10)||0;},sum=0;
+    cols.forEach(function(c,j){if(j<last&&vis(c)){sum+=wOf(c);}});
+    var cur=wOf(th),delta=Math.max(tcMinW,Math.round(px))-cur,slack=room-sum-tcMinW;
+    if(delta>0&&delta>slack){var need=delta-Math.max(0,slack);for(var j=i+1;j<last&&need>0;j++){var c=cols[j];if(!vis(c)){continue;}var take=Math.min(need,Math.max(0,wOf(c)-tcMinW));if(take){c.style.width=(wOf(c)-take)+'px';need-=take;}}delta-=need;}
+    th.style.width=Math.max(tcMinW,cur+delta)+'px';}
+  document.addEventListener('pointerdown',function(e){var g=e.target&&e.target.closest&&e.target.closest('.tc-grip');if(!g||e.button!==0){return;}e.preventDefault();e.stopPropagation();
+    var th=g.closest('th'),table=th.closest('table');tcFreeze(table);tcDrag={g:g,th:th,table:table,x:e.clientX,w:th.offsetWidth};g.classList.add('on');try{g.setPointerCapture(e.pointerId);}catch(x){}},true);
+  document.addEventListener('pointermove',function(e){if(!tcDrag){return;}tcSet(tcDrag.table,tcDrag.th,tcDrag.w+e.clientX-tcDrag.x);},true);
+  function tcEnd(){if(!tcDrag){return;}var d=tcDrag;tcDrag=null;d.g.classList.remove('on');tcSave(d.table);}
+  document.addEventListener('pointerup',tcEnd,true);document.addEventListener('pointercancel',tcEnd,true);
+  // A click on the edge never sorts the column.
+  document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('.tc-grip')){e.stopPropagation();e.preventDefault();}},true);
+  document.addEventListener('dblclick',function(e){var g=e.target&&e.target.closest&&e.target.closest('.tc-grip');if(!g){return;}e.stopPropagation();e.preventDefault();var th=g.closest('th'),table=th.closest('table'),key=tcKey(table),w=place.colw[key];if(w){delete w[tsLabel(th)];}
+    table.classList.remove('tc-sized');tcCols(tsHeadRow(table)).forEach(function(c){c.style.width='';});if(w&&Object.keys(w).length){tcLay(table,tcCols(tsHeadRow(table)),w);}tcSave(table);},true);
+  document.addEventListener('keydown',function(e){var g=e.target&&e.target.closest&&e.target.closest('.tc-grip');if(!g){return;}var step=e.shiftKey?40:12,d=e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0;if(!d){return;}e.preventDefault();e.stopPropagation();var th=g.closest('th'),table=th.closest('table');tcSet(table,th,th.offsetWidth+d);tcSave(table);},true);
+  var tcResizeTimer=null;window.addEventListener('resize',function(){if(tcResizeTimer){clearTimeout(tcResizeTimer);}tcResizeTimer=setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll('table.tc-sized'),tcApply);},200);});
+  // Text cut off by its box shows in full when the pointer rests on it.
+  function tcTitle(n){for(var i=0;n&&n.nodeType===1&&i<4;i++,n=n.parentElement){if(n.tagName==='BODY'||n.tagName==='TABLE'){return;}
+    if(n.scrollWidth>n.clientWidth+1&&n.clientWidth>0){var cs=getComputedStyle(n);if(cs.overflowX!=='visible'||cs.textOverflow==='ellipsis'){var t=(n.innerText||n.textContent||'').replace(/\s+/g,' ').trim();if(t&&(!n.title||n.hasAttribute('data-auto-title'))){n.title=t.slice(0,2000);n.setAttribute('data-auto-title','');}return;}}}}
+  document.addEventListener('mouseover',function(e){tcTitle(e.target);},true);
   byId('rbSort').addEventListener('change',function(){tsSet('own:rb',this.value,1);rbListSig='';renderRollback();});
   // Saved sorts are read: tables already drawn follow them, and the two
   // tables that sort their own data take theirs.
@@ -12223,23 +12320,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     return st;
   }
   function asRowHint(r){
-    if(r.rolledBack&&r.kind==='plan'){return {text:'The old VM runs again. Migrate again or delete the new VM in the details.',tone:'warn'};}
-    if(r.placement&&r.kind==='plan'&&!r.placement.chosen){return {text:'No Hyper-V node has room to start it. Choose a node or a smaller size in the details.',tone:'bad'};}
-    if(r.leftover&&r.kind==='plan'){return {text:'An earlier cutover left a VM on the Hyper-V host. Clean up in the details.',tone:'bad'};}
-    if(r.reason&&(r.state==='failed'||r.state==='unreachable')){return {text:acFirst(r.reason),tone:'bad'};}
+    // A few words only; the whole message is in the details pane.
+    if(r.rolledBack&&r.kind==='plan'){return {text:'Rolled back',tone:'warn'};}
+    if(r.placement&&r.kind==='plan'&&!r.placement.chosen){return {text:'No host has room',tone:'bad'};}
+    if(r.leftover&&r.kind==='plan'){return {text:'A VM is in the way',tone:'bad'};}
+    if(r.cutoverBlocked){return {text:'Cutover overdue',tone:'warn'};}
+    if(r.reason&&(r.state==='failed'||r.state==='unreachable')){return {text:r.state==='unreachable'?'Not answering':'Failed',tone:'bad'};}
     if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')){var t=el('td');acAsCell(t,r);var hd=t.querySelector('[data-ac-head]');var tone=hd?hd.getAttribute('data-ac-head'):'';return {text:hd?hd.textContent:'',tone:tone==='good'?'good':(tone==='danger'?'bad':(tone==='warning'?'warn':''))};}
-    if(r.reason){return {text:acFirst(r.reason),tone:r.state==='behind'||r.state==='paused'?'warn':''};}
+    if(r.reason){return {text:r.stateText||'See details',tone:r.state==='behind'||r.state==='paused'?'warn':''};}
     var tk=rowTrack(r),nx=tk&&tk.querySelector('.vm-track-next');return {text:nx?nx.textContent:'',tone:''};
   }
   // The row's progress: its live step, a bar and the figures (one line in
   // the list, the whole text in the details pane).
   function asProgressInto(pg,r,line){
-    var step=asLiveStep(r),own=step&&step.own;if(step){pg.appendChild(el('div','as-phase',step.text));}
+    var step=asLiveStep(r),own=step&&step.own;if(step){var stx=line?step.text.replace(/\s+\d+%$/,''):step.text,phd=el('div','as-phase',stx);if(line){phd.title=step.text;}pg.appendChild(phd);}
     if(own||r.percent>=0){
       var pct=own?step.pct:Math.max(0,Math.min(100,Number(r.percent)||0)),bar=el('div','as-bar '+(r.state==='failed'?'danger':'active')+(own&&step.busy?' busy':''));bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label',r.name+' progress');
       var fill=el('span','as-bar-fill');fill.style.width=pct+'%';bar.appendChild(fill);pg.appendChild(bar);
       var parts;if(own){parts=step.bits;}else if(r.phase==='verify'){bar.classList.add('verify');bar.setAttribute('aria-label',r.name+' verification');parts=['Verifying '+pct+'%'].concat(verifyBits(r.bytesRead,r.bytesTotal,r.bytesPerSecond,r.secondsLeft));}
       else{var rate=Number(r.bytesPerSecond)||asMeasure(r.key,r.bytesRead);parts=[pct+'%'];parts.push(rate?formatBytesShort(rate)+'/s':'measuring speed');if(r.secondsLeft){parts.push(xferDuration(r.secondsLeft)+' left');}}
+      // In the one-line list the percentage and time left never shrink:
+      // only the words around them are cut (owner, 2026-12-01).
+      if(line){var busyBar=own&&step.busy,fixed=dpPctParts(parts,busyBar?-1:pct);pg.appendChild(dpPct(fixed.keep));parts=fixed.rest;}
       if(parts.length){var pt=el('div','as-progress-text',parts.join(' · '));pt.title=parts.join(' · ');pg.appendChild(pt);}
     }else if(!step){if(line){delete asMeters[r.key];}pg.appendChild(el('span','as-sub',r.state==='insync'||r.state==='behind'?'Idle between syncs':''));}
   }
@@ -15257,7 +15359,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // waits, or its next step). The rest is in the details pane.
   function mpRowState(v){
     var td=el('td'),line=el('div','dp-cell');td.appendChild(line);
-    if(v.live){var ph=mpLivePhase(v.live,v.seeded);line.appendChild(planTrack(v,mpPlanOfVM(v)));line.appendChild(dpBar(ph.pct,ph.busy,ph.verify?'verify':'',v.name+(ph.verify?' verification':' progress')));var t=ph.text+(ph.bits.length?' · '+ph.bits[0]:'');var ht=el('span','dp-hint',t);ht.title=t;line.appendChild(ht);return td;}
+    if(v.live){var ph=mpLivePhase(v.live,v.seeded);line.appendChild(planTrack(v,mpPlanOfVM(v)));line.appendChild(dpBar(ph.pct,ph.busy,ph.verify?'verify':'',v.name+(ph.verify?' verification':' progress')));var fx=dpPctParts(ph.bits,ph.busy?-1:ph.pct);line.appendChild(dpPct(fx.keep));var t=ph.text.replace(/\s+\d+%$/,'')+(fx.rest.length?' · '+fx.rest[0]:'');var ht=el('span','dp-hint',t);ht.title=ph.text+(ph.bits.length?' · '+ph.bits.join(' · '):'');line.appendChild(ht);return td;}
     line.appendChild(planTrack(v,mpPlanOfVM(v)));
     var h=mpRowHint(v);if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;line.appendChild(hs);}
     if(h.tone==='bad'||h.tone==='warn'){var fb=dpFixButton(mpStateCell(v));if(fb){line.appendChild(fb);}}
@@ -15265,14 +15367,18 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mpRowHint(v){
     var pp=mpPlanOfVM(v)||{};
-    if(mpRolledBack(v)){return {text:'The old VM runs again. Migrate again or delete the new VM in the details.',tone:'warn'};}
-    if(v.leftover){return {text:'An earlier cutover left a VM on the Hyper-V host. Clean up in the details.',tone:'bad'};}
-    if(v.state==='failed'&&v.error){return {text:acFirst(v.error),tone:'bad'};}
-    if(v.cutoverBlocked){return {text:acFirst(v.cutoverBlocked),tone:'warn'};}
-    if(v.test&&v.test.error){return {text:acFirst(v.test.error),tone:'bad'};}
-    if(v.state!=='done'&&(pp.paused||v.paused)){return {text:pp.paused?'Paused with the whole plan.':'Paused by itself.',tone:'warn'};}
-    if(v.held||v.waiting){return {text:acFirst(v.held||v.waiting),tone:'warn'};}
-    if(v.verify&&v.verify.running){return {text:'Verifying the copy.',tone:''};}
+    // A row says only what it is in a few words; the whole message, its
+    // reason and what to do are in the details pane (owner, 2026-12-01).
+    if(mpRolledBack(v)){return {text:'Rolled back',tone:'warn'};}
+    if(v.placement&&!v.placement.chosen&&v.state==='failed'){return {text:'No host has room',tone:'bad'};}
+    if(v.leftover){return {text:'A VM is in the way',tone:'bad'};}
+    if(v.state==='failed'&&v.error){return {text:/cutover|cut over/i.test(v.error)?'Cutover failed':'Failed',tone:'bad'};}
+    if(v.cutoverBlocked){return {text:'Cutover overdue',tone:'warn'};}
+    if(v.test&&v.test.error){return {text:'Test failed',tone:'bad'};}
+    if(v.state!=='done'&&(pp.paused||v.paused)){return {text:pp.paused?'Paused with the plan':'Paused',tone:'warn'};}
+    if(v.held){return {text:'Held',tone:'warn'};}
+    if(v.waiting){return {text:'Waiting',tone:'warn'};}
+    if(v.verify&&v.verify.running){return {text:'Verifying',tone:''};}
     if(v.state==='done'){var td=el('td');mpDoneCell(td,v);var hd=td.querySelector('[data-ac-head]');var tone=hd?hd.getAttribute('data-ac-head'):'';return {text:hd?hd.textContent:'',tone:tone==='good'?'good':(tone==='danger'?'bad':(tone==='warning'?'warn':''))};}
     var nx=planTrack(v,pp).querySelector('.vm-track-next');return {text:nx?nx.textContent:'',tone:''};
   }

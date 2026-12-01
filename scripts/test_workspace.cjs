@@ -714,6 +714,12 @@ function crampedControls(page){return page.evaluate(()=>{
   if(/^\s/.test(n.textContent)||/\s$/.test(t.textContent)){continue;}const a=t.getClientRects(),b=n.getClientRects();if(!a.length||!b.length){continue;}const A=a[a.length-1],B=b[0];
   if(Math.abs((A.top+A.bottom)/2-(B.top+B.bottom)/2)<A.height/2&&B.left-A.right<2&&B.left>=A.right-1){bad.push(name(t)+' runs into '+name(n));}
  }
+ // A percentage is never cut off (owner, 2026-12-01: "the % of progress
+ // should never get cut off"; 11% showed as 1): no visible element that
+ // shows one may be narrower than its text, nor sit in a box that hides it.
+ for(const e of document.querySelectorAll('body *')){if(e.children.length||!vis(e)){continue;}const t=e.textContent;if(!/\d\s?%/.test(t)){continue;}
+  if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX!=='visible'){if(/^\s*\d[\d.]*\s?%/.test(t)||e.hasAttribute('data-dp-pct')){bad.push('percentage cut off in '+name(e)+' ('+t.trim().slice(0,30)+')');}continue;}
+  const r=e.getBoundingClientRect();for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX==='visible'||cs.overflowX==='auto'||cs.overflowX==='scroll'){continue;}const pr=p.getBoundingClientRect();if(r.right>pr.right+1&&r.left<pr.right){bad.push('percentage cut off by '+name(p)+' ('+t.trim().slice(0,30)+')');}break;}}
  return [...new Set(bad)];
 });}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
@@ -1867,7 +1873,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await dc.locator('[data-ac-step]').count(),0,'the checklist is in the pane, not the row');
   assert.equal(await dc.locator('.dp-fix').count(),1,'a row that needs a hand keeps its one fix button');
   assert.equal(await f.page.locator('#mpRows tr[data-dp-id="vm-2"] [role=progressbar]').getAttribute('aria-valuenow'),'40','a running copy keeps its live bar');
-  assert((await f.page.locator('#mpRows tr[data-dp-id="vm-1"] .dp-hint').textContent()).startsWith('Datastore DS-NL-02 could not be reached'),'a failure is one line');
+  assert.equal(await f.page.locator('#mpRows tr[data-dp-id="vm-1"] .dp-hint').textContent(),'Failed','a failure is a short word in the row');
+  assert(!(await f.page.locator('#mpRows tr[data-dp-id="vm-1"]').textContent()).includes('DS-NL-02'),'the full failure is only in the details pane');
+  // The percentage and time left of a running copy are never cut off,
+  // however narrow the column (owner, 2026-12-01: 11% showed as 1).
+  for(const w of [1440,1008]){await f.page.setViewportSize({width:w,height:1000});
+    const pct=await f.page.locator('#mpRows tr[data-dp-id="vm-2"] [data-dp-pct]').evaluate(n=>({t:n.textContent,cut:n.scrollWidth>n.clientWidth+1,inside:n.getBoundingClientRect().right<=n.closest('td').getBoundingClientRect().right+1}));
+    assert(/^40%/.test(pct.t)&&!pct.cut&&pct.inside,'the percentage shows whole at '+w+': '+JSON.stringify(pct));}
+  await f.page.setViewportSize({width:1440,height:1000});
   // Picking a row shows everything else in the pane.
   await mpPick(f,'DC01');
   assert.equal(await dc.getAttribute('aria-selected'),'true');
@@ -1898,6 +1911,37 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asRows [data-ac-step]').count(),0,'the checklist is not in the row');
   await f.page.screenshot({path:out+'/details-pane-servers-1440x1000.png'});
   await layoutAt(f,'All jobs and servers with the details pane');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Columns of every list resize by dragging, keep their width after a restart, and cut-off text shows in full on hover',async()=>{const f=await fixture(browser);try{
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1'},o);
+  f.servers.rows=[row({key:'plan:p1|vm-1',vm:'vm-1',name:'WEB01-WITH-A-LONG-NAME-FOR-TESTING',state:'failed',stateText:'Failed',reason:'Datastore DS-NL-02 could not be reached.'}),row({key:'plan:p1|vm-2',vm:'vm-2',name:'SQL01',state:'seeding',stateText:'Initial copy',percent:11,bytesPerSecond:104857600,secondsLeft:600})];
+  f.servers.summary={total:2,states:{failed:1,seeding:1},scheduled:0,methods:{}};
+  f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await f.page.setViewportSize({width:1440,height:900});
+  const open=async()=>{await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr[data-dp-id]').length===2,null,{timeout:15000});};await open();
+  const table=f.page.locator('table:has(#asRows)'),head=table.locator('thead th');
+  const labels=await head.evaluateAll(l=>l.map(t=>t.textContent.trim()));const si=labels.findIndex(t=>/^Server/.test(t));assert(si>=0,'a Server column: '+labels);
+  const server=head.nth(si);assert.equal(await server.locator('.tc-grip').count(),1,'the Server header has a resize edge');
+  assert.equal(await head.last().locator('.tc-grip').count(),0,'the last column takes the rest and has none');
+  const tw0=await table.evaluate(t=>t.getBoundingClientRect().width),w0=Math.round((await server.boundingBox()).width),g=await server.locator('.tc-grip').boundingBox(),sortBefore=await server.getAttribute('aria-sort');
+  await f.page.mouse.move(g.x+g.width/2,g.y+g.height/2);await f.page.mouse.down();await f.page.mouse.move(g.x+g.width/2+60,g.y+g.height/2,{steps:6});await f.page.mouse.move(g.x+g.width/2+120,g.y+g.height/2,{steps:6});await f.page.mouse.up();
+  const w1=Math.round((await server.boundingBox()).width);assert(w1>=w0+90&&w1<=w0+126,'dragging widens the column: '+w0+' to '+w1);
+  assert.equal(await server.getAttribute('aria-sort'),sortBefore,'dragging the edge never sorts');
+  const tw=await table.evaluate(t=>[t.getBoundingClientRect().width,t.parentElement.clientWidth]);assert(tw[0]<=Math.max(tw[1],tw0)+1,'the table never grows wider than before: '+tw+' '+tw0);
+  await server.locator('.tc-grip').focus();await f.page.keyboard.press('ArrowLeft');const w2=Math.round((await server.boundingBox()).width);assert(w2<w1,'ArrowLeft narrows it');
+  await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(1600);assert(JSON.stringify(f.uiPlace.saved.colw||{}).includes('Server'),'the width is kept in the remembered places: '+JSON.stringify(f.uiPlace.saved.colw));
+  await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));await open();
+  await f.page.waitForFunction(w=>{const t=document.getElementById('asRows').closest('table'),h=[...t.tHead.rows[t.tHead.rows.length-1].cells].find(c=>/^Server/.test(c.textContent.trim()));return h&&Math.abs(h.getBoundingClientRect().width-w)<=3;},w2,{timeout:15000});
+  // Narrowed until the name is cut, resting on it shows it in full.
+  await server.locator('.tc-grip').focus();for(let i=0;i<40;i++){await f.page.keyboard.press('Shift+ArrowLeft');}
+  const name=f.page.locator('#asRows tr[data-dp-id="plan:p1|vm-1"]').locator('td').nth(si);
+  assert(await name.evaluate(n=>[n,...n.querySelectorAll('*')].some(e=>e.scrollWidth>e.clientWidth+1)),'the long name is cut in a narrow column');
+  await name.hover();await f.page.waitForTimeout(100);
+  const tip=await name.evaluate(n=>[n,...n.querySelectorAll('*')].map(e=>e.title).filter(Boolean).join('|'));assert(tip.includes('WEB01-WITH-A-LONG-NAME-FOR-TESTING'),'the full name shows on hover: '+tip);
+  const pct=await f.page.locator('#asRows tr[data-dp-id="plan:p1|vm-2"] [data-dp-pct]').evaluate(n=>({t:n.textContent,cut:n.scrollWidth>n.clientWidth+1}));assert(/^11%/.test(pct.t)&&!pct.cut,'11% shows whole: '+JSON.stringify(pct));
+  // A double click gives the column its own width back and forgets it.
+  await server.locator('.tc-grip').dblclick();await f.page.waitForTimeout(300);const w3=Math.round((await server.boundingBox()).width);assert(Math.abs(w3-w0)<=30,'a double click gives the column its own width: '+w0+' and '+w3);
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('List pages pin their summary and bulk actions while the list scrolls, and New plan never moves',async()=>{const f=await fixture(browser);try{
@@ -5629,9 +5673,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await goTool(f,'rollback');
   await f.page.waitForFunction(()=>document.querySelectorAll('#rbList .rb-item').length===3);
   assert.equal(await f.page.locator('#rollbackBadge').textContent(),'2');
-  assert((await f.page.locator('[data-rb-item="r1"]').textContent()).includes('stays in vcenter.example.com'));
+  await f.page.locator('[data-rb-item="r1"] td').first().click();await f.page.waitForFunction(()=>(document.querySelector('#rbPane .dp-title')||{}).textContent==='APP01');assert((await f.page.locator('#rbPane').textContent()).includes('stays in vcenter.example.com'),'the picked cutover shows how long it can be rolled back in the details pane');
+  assert.equal(await f.page.locator('[data-rb-item="r1"]').evaluate(tr=>tr.getBoundingClientRect().height<60),true,'a cutover takes one line');
   assert.equal(await f.page.locator('[data-rb-item="r3"] [data-rb-open]').count(),0,'a rolled back VM has no Roll back button');
-  await f.page.locator('[data-rb-item="r3"] [data-rb-log]').click();await f.page.waitForFunction(()=>true);
+  await f.page.locator('[data-rb-item="r3"] td').first().click();await f.page.locator('#rbPane [data-rb-log]').click();await f.page.waitForFunction(()=>true);
   await f.page.waitForTimeout(300);assert.deepEqual(f.opens.slice(-1),['rollbacklog:r3']);
   // Every other way of moving has its steps.
   await f.page.waitForFunction(()=>document.querySelectorAll('#rbMethod option').length===2);
@@ -5653,7 +5698,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#rbDialogGo').click();
   await f.page.waitForFunction(()=>!document.querySelector('#rbDialog').open);
   assert.deepEqual(f.rollbackCalls.filter(c=>c.action==='run').map(c=>c.body),[{turnOff:false,reconnect:true,start:true,dcConfirmed:false,id:'r1',confirm:'APP01'}]);
-  await f.page.waitForFunction(()=>(document.querySelector('[data-rb-item="r1"]')||{}).className==='rb-item running',null,{timeout:10000});
+  await f.page.waitForFunction(()=>(document.querySelector('[data-rb-item="r1"]')||{classList:{contains:()=>false}}).classList.contains('running'),null,{timeout:10000});
   // A domain controller needs its own tick, whatever the confirmation style.
   await f.page.locator('[data-rb-item="r2"] [data-rb-open]').click();await f.page.waitForFunction(()=>document.querySelector('#rbDialog').open);
   assert(await f.page.locator('#rbDialogDC').isVisible());assert((await f.page.locator('#rbDialogDCText').textContent()).includes('USN rollback'));
