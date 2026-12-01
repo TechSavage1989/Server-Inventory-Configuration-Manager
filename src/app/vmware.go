@@ -1814,7 +1814,7 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 	inventory, server, user, password, thumbprint := a.vmware.inventory, a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
 	a.mu.Unlock()
 	if inventory == nil || password == "" || !strings.EqualFold(inventory.Server, server) {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Read the inventory from vCenter or ESXi in this session first. A saved inventory cannot change anything."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Sign in to vCenter or ESXi in Discovery first. A saved read opened from a folder cannot change anything."})
 		return
 	}
 	var target *vmMachine
@@ -1824,7 +1824,7 @@ func (a *application) handleVMwarePrepare(response http.ResponseWriter, request 
 		}
 	}
 	if target == nil {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM is not in the inventory. Read the inventory again."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "That VM was not found when its server was last read. Read the server again in Discovery, then try again."})
 		return
 	}
 	if !strings.EqualFold(strings.TrimSpace(input.Confirm), target.Name) {
@@ -1926,7 +1926,7 @@ func (a *application) prepareVMwareBatch(response http.ResponseWriter, requests 
 	inventory, server, user, password, thumbprint := a.vmware.inventory, a.vmware.server, a.vmware.account, a.vmware.password, a.vmware.thumbprint
 	a.mu.Unlock()
 	if inventory == nil || password == "" || !strings.EqualFold(inventory.Server, server) {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Read the inventory from vCenter or ESXi in this session first. A saved inventory cannot change anything."})
+		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "Sign in to vCenter or ESXi in Discovery first. A saved read opened from a folder cannot change anything."})
 		return
 	}
 	items, err := vmPlanPrepareBatch(inventory, requests, confirm)

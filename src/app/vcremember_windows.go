@@ -86,7 +86,7 @@ func (a *application) runVCAutoSignIn() {
 		}
 		a.tryVCAutoSignIn(tried, time.Now())
 		a.connectWaitingPlanHosts()
-		time.Sleep(20 * time.Second)
+		a.kicks.Wait(waitKickKey("signin", ""), 20*time.Second)
 	}
 }
 

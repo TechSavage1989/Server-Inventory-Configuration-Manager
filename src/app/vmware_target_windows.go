@@ -331,7 +331,7 @@ func (a *application) vmwareTargetVM(response http.ResponseWriter, id, confirm s
 	a.mu.Unlock()
 	hyperVSource := inventory != nil && strings.EqualFold(inventory.ServerType, hypervServerType)
 	if inventory == nil || (needLive && !hyperVSource && (password == "" || !strings.EqualFold(inventory.Server, server))) {
-		vmTargetFail(response, http.StatusBadRequest, "Read the inventory from vCenter or ESXi in this session first.")
+		vmTargetFail(response, http.StatusBadRequest, "Sign in to vCenter or ESXi in Discovery first.")
 		return nil, "", false
 	}
 	for index := range inventory.VMs {
@@ -349,7 +349,7 @@ func (a *application) vmwareTargetVM(response http.ResponseWriter, id, confirm s
 		}
 		return &vm, inventory.Server, true
 	}
-	vmTargetFail(response, http.StatusBadRequest, "That VM is not in the inventory. Read the inventory again.")
+	vmTargetFail(response, http.StatusBadRequest, "That VM was not found when its server was last read. Read the server again in Discovery, then try again.")
 	return nil, "", false
 }
 
