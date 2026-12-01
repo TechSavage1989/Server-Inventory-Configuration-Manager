@@ -135,7 +135,8 @@ func mbLooksLikeAddress(name string) bool {
 }
 
 // mbNodeFits says whether a node can start a VM that needs needMB of memory
-// and cpus processors, and why not.
+// and cpus processors, and why not. The memory counts the headroom a start
+// takes on top of the VM's own (mbMemoryHeadroomMB).
 func mbNodeFits(n mbNodeRoom, needMB int64, cpus int) (bool, string) {
 	switch {
 	case n.Error != "":
@@ -144,8 +145,8 @@ func mbNodeFits(n mbNodeRoom, needMB int64, cpus int) (bool, string) {
 		return false, "is " + strings.ToLower(n.State) + " in the cluster"
 	case cpus > 0 && n.CPUs > 0 && n.CPUs < cpus:
 		return false, fmt.Sprintf("has %d logical processors and the VM is given %d", n.CPUs, cpus)
-	case needMB > 0 && n.AvailableMB < needMB:
-		return false, fmt.Sprintf("has %s of memory free", vmMemText(n.AvailableMB))
+	case needMB > 0 && n.AvailableMB < needMB+mbMemoryHeadroomMB(needMB):
+		return false, fmt.Sprintf("has %s of memory free (starting it takes about %s)", vmMemText(n.AvailableMB), vmMemText(needMB+mbMemoryHeadroomMB(needMB)))
 	}
 	return true, ""
 }

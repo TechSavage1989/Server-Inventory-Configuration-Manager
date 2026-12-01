@@ -70,13 +70,14 @@ func TestSizeWarningsSayWhatTheGuestNeeds(t *testing.T) {
 func TestPlacementOffersStartingWithLessMemory(t *testing.T) {
 	in := mbPlaceInput{Planned: "HV-HOST02", CanMove: true, NeedMB: 64 * 1024, MinMB: 4096, MinWhat: "a domain controller", Nodes: mbRoomNodes()}
 	p := mbDecidePlacement("DC01", "", in, time.Now())
-	if p.Chosen != "" || p.FitMB != 39*1024 || p.FitNode != "HV-HOST01" || !strings.Contains(p.Why, "would start on HV-HOST01 with 39.0 GB") || p.FitWarn != "" {
+	if p.Chosen != "" || p.FitMB != 36*1024 || p.FitNode != "HV-HOST01" || !strings.Contains(p.Why, "would start on HV-HOST01 with 36.0 GB") || p.FitWarn != "" {
 		t.Fatalf("%+v", p)
 	}
-	// Copies on one node's drive: only that node's memory counts.
-	in.CanMove, in.NeedMB = false, 16*1024
+	// Copies on one node's drive: only that node's memory counts, less what
+	// a start takes on top (mbMemoryHeadroomMB): 5.2 GB free gives 3 GB.
+	in.MinMB, in.CanMove, in.NeedMB = 2048, false, 16*1024
 	p = mbDecidePlacement("DC01", "", in, time.Now())
-	if p.FitNode != "HV-HOST02" || p.FitMB != 4*1024 || p.FitWarn != "" {
+	if p.FitNode != "HV-HOST02" || p.FitMB != 3*1024 || p.FitWarn != "" {
 		t.Fatalf("%+v", p)
 	}
 	in.MinMB = 8192

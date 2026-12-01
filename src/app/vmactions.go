@@ -179,6 +179,8 @@ func vmPlanActionName(action, at string) string {
 		return "Migrate again"
 	case "cleanupCutover":
 		return "Clean up and cut over again"
+	case "adoptLeftover":
+		return "Use this VM and finish the cutover"
 	case "ha":
 		return "Make highly available"
 	case "remove":

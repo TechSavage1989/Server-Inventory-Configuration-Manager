@@ -922,6 +922,33 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 		err = runner.BeginLeftoverCleanup(input.ID, input.VMIDs[0])
+	case "adoptLeftover":
+		// Use this VM and finish the cutover: the VM the last cutover made
+		// (it failed only after the VM existed) becomes the new VM once the
+		// host reads the same ID (movebatch_adopt.go). The VM's name is
+		// confirmed in the chosen style (rule 55).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		name := ""
+		plans, _, _ := runner.View()
+		for _, p := range plans {
+			if p.ID == input.ID {
+				for _, v := range p.VMs {
+					if v.ID == input.VMIDs[0] {
+						name = v.Name
+					}
+				}
+			}
+		}
+		if name == "" || !strings.EqualFold(strings.TrimSpace(input.Confirm), name) {
+			fail(http.StatusBadRequest, "Confirm with the VM's name: the VM the cutover made is used as the new VM.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		err = runner.AdoptLeftover(ctx, input.ID, input.VMIDs[0])
+		cancel()
 	case "findTest":
 		// Look for a test VM whose ID was not recorded (read only), so its
 		// console opens and End test removes it by ID.

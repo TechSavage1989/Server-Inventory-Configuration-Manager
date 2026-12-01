@@ -234,7 +234,9 @@ func mbFitMB(in mbPlaceInput) (int64, string) {
 		if !in.CanMove && in.Planned != "" && !mbSameNode(n.Name, in.Planned) && len(in.Nodes) > 1 {
 			continue
 		}
-		fit := (n.AvailableMB - 512) / 1024 * 1024
+		// The largest whole GB that still leaves the start's headroom:
+		// fit + 1024 + fit/16 <= available.
+		fit := (n.AvailableMB - 1024) * 16 / 17 / 1024 * 1024
 		if fit > best {
 			best, node = fit, n.Name
 		}
