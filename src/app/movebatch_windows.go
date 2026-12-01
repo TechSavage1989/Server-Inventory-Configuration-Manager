@@ -152,7 +152,7 @@ func (a *application) mbReady(plan *mbPlan) string {
 	defer a.mu.Unlock()
 	inventory := a.vmware.inventoryFor(plan.Server)
 	if inventory == nil {
-		return "Read the inventory of " + plan.Server + " in Discovery (VMware and Hyper-V) to let this plan copy." + a.vcRememberHint(plan.Server)
+		return "Read " + plan.Server + " in Discovery to let this plan copy." + a.vcRememberHint(plan.Server)
 	}
 	if _, signedIn := a.vmware.vsphereSignIn(plan.Server); !strings.EqualFold(inventory.ServerType, hypervServerType) && !signedIn {
 		return "Sign in to " + plan.Server + " in Discovery again: the password is kept only while the application runs." + a.vcRememberHint(plan.Server)
@@ -182,7 +182,7 @@ func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine,
 			return inventory, m, nil
 		}
 	}
-	return nil, vmMachine{}, errors.New("the VM is no longer in the inventory")
+	return nil, vmMachine{}, errors.New("the VM was not found when its server was last read; read the server again in Discovery")
 }
 
 // MemoryNeedMB is the memory the new VM is given (the source's, as
@@ -535,7 +535,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 		a.mu.Unlock()
 		if inventory == nil {
-			fail(http.StatusBadRequest, "Read the inventory from vCenter, ESXi or a Hyper-V host in Discovery first.")
+			fail(http.StatusBadRequest, "Read vCenter, ESXi or a Hyper-V host in Discovery first.")
 			return
 		}
 		if why := a.mbReady(&mbPlan{Server: inventory.Server, Settings: input.Settings}); why != "" {
@@ -550,7 +550,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		for _, id := range input.VMIDs {
 			m, ok := byID[id]
 			if !ok {
-				fail(http.StatusBadRequest, "A chosen VM is no longer in the inventory. Read it again.")
+				fail(http.StatusBadRequest, "A chosen VM was not found when its server was last read. Read the server again in Discovery, then try again.")
 				return
 			}
 			wave := waves[m.ID]

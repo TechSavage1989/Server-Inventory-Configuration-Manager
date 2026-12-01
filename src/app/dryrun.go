@@ -166,7 +166,7 @@ func drSeconds(bytes int64, rate float64) int64 {
 func drEstimate(in drInput, inventory *vmInventory, history drHistory, copyFree int64, global vmThrottleSchedule, pg pgSettings) (drResult, error) {
 	r := drResult{VMs: []drVM{}, Datastores: []drDatastore{}, Assumptions: []string{}, Warnings: []string{}, CopyFree: copyFree, CopyFolder: in.CopyRoot}
 	if inventory == nil {
-		return r, fmt.Errorf("open the inventory in Discovery first")
+		return r, fmt.Errorf("read the server these VMs are on in Discovery first")
 	}
 	if len(in.VMIDs) == 0 {
 		return r, fmt.Errorf("choose the VMs first")
@@ -209,7 +209,7 @@ func drEstimate(in drInput, inventory *vmInventory, history drHistory, copyFree 
 	for _, id := range in.VMIDs {
 		m := byID[strings.ToLower(id)]
 		if m == nil {
-			r.Warnings = append(r.Warnings, id+" is not in the open inventory.")
+			r.Warnings = append(r.Warnings, id+" was not found in the server shown in Discovery.")
 			continue
 		}
 		vm := drVM{ID: m.ID, Name: m.Name, Method: in.Methods[m.ID], UsedBytes: m.UsedBytes}

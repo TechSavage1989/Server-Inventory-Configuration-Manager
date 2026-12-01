@@ -477,8 +477,9 @@ func lxRun(ctx context.Context, client *ssh.Client, target replSSHTarget, option
 
 // lxDialUntil connects over SSH, trying again every retry until the wait
 // ends: a VM that has just started takes a while to answer. A refused
-// account or a host key that does not match ends the wait at once.
-func lxDialUntil(ctx context.Context, target replSSHTarget, wait, retry time.Duration, tried func(string)) (*ssh.Client, error) {
+// account or a host key that does not match ends the wait at once. pause,
+// when given, sleeps between tries (Check now ends it early, waitkick.go).
+func lxDialUntil(ctx context.Context, target replSSHTarget, wait, retry time.Duration, tried func(string), pause func(time.Duration)) (*ssh.Client, error) {
 	deadline := time.Now().Add(wait)
 	for {
 		client, err := replSSHDial(ctx, target)
@@ -491,6 +492,13 @@ func lxDialUntil(ctx context.Context, target replSSHTarget, wait, retry time.Dur
 		}
 		if tried != nil {
 			tried(err.Error())
+		}
+		if pause != nil {
+			pause(retry)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			continue
 		}
 		select {
 		case <-ctx.Done():

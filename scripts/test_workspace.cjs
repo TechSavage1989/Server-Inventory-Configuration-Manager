@@ -197,6 +197,7 @@ async function fixture(browser,old=false){
    const {bundlePassphrase,bundlePassphraseConfirm,...kept}=options;saved={schema:1,options:{...kept,includeSensitive:false,migrationBundle:false,exportCategories:options.exportCategories.filter(n=>n!=='NPS')}};
    send(200,{ok:true,preferencesSaved:true});return;
   }
+  if(url.pathname==='/api/checknow'){let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};vmwareCalls.push({action:'checknow',method:req.method,body:data,token:req.headers['x-app-token']});send(200,{ok:true,asked:true,message:'Asking '+data.name+' now. Its answer shows here in a few seconds.'});return;}
   if(url.pathname.startsWith('/api/servermove/')){
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{},action=url.pathname.slice(16);serverMoveCalls.push({action,data});
    if(action==='discover'){state.serverMove={...(state.serverMove||{}),status:'picking',step:'pick',message:'Pick what to move from '+data.old+'.',old:data.old,oldUser:data.oldUser,discoveredAt:'2026-11-28 10:10:00',discovery:serverMoveDiscovery(),logs:[]};send(202,{ok:true});return;}
@@ -2147,7 +2148,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('VMware prepare source: needs a live session, preselects the needed steps, and posts them only after the VM name is typed',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
-  await openVm(f,'vm-legacy03');await f.page.locator('#vmMoveLinkButton').waitFor();assert.equal(await f.page.locator('#vmPrepareButton').count(),0,'Discovery only reads: no Prepare there');await f.page.locator('#vmMoveLinkButton').click();assert.equal(await f.page.locator('#tabButtonMigration').getAttribute('aria-selected'),'true');assert.equal(await f.page.locator('[data-tool="movevms"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#vmDetail').isVisible(),'the VM stays open in Move VMs');assert(await f.page.locator('#vmServer').isHidden(),'Move VMs does not ask for the connection again');await openVm(f,'vm-legacy03');assert((await f.page.locator('#vmDetail').textContent()).includes('read the inventory from vCenter or ESXi in this session'));assert.equal(await f.page.locator('#vmPrepareButton').count(),0);
+  await openVm(f,'vm-legacy03');await f.page.locator('#vmMoveLinkButton').waitFor();assert.equal(await f.page.locator('#vmPrepareButton').count(),0,'Discovery only reads: no Prepare there');await f.page.locator('#vmMoveLinkButton').click();assert.equal(await f.page.locator('#tabButtonMigration').getAttribute('aria-selected'),'true');assert.equal(await f.page.locator('[data-tool="movevms"]').getAttribute('aria-pressed'),'true');assert(await f.page.locator('#vmDetail').isVisible(),'the VM stays open in Move VMs');assert(await f.page.locator('#vmServer').isHidden(),'Move VMs does not ask for the connection again');await openVm(f,'vm-legacy03');assert((await f.page.locator('#vmDetail').textContent()).includes('sign in to vCenter or ESXi in Discovery'));assert.equal(await f.page.locator('#vmPrepareButton').count(),0);
   Object.assign(f.vm.inventory.vms[2],{vtpm:true,encrypted:true});f.state.vmware.canPrepare=true;f.state.vmware.inventorySerial=2;
   await f.page.waitForFunction(()=>!!document.querySelector('#vmPrepareButton'));
   assert(!await f.page.locator('input[data-vm-prepare="snapshots"]').isChecked());for(const key of ['shutdown','removeTpm','decrypt']){assert(await f.page.locator('input[data-vm-prepare="'+key+'"]').isChecked(),key);}
@@ -2240,6 +2241,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'waiting',message:'Waiting for Windows in APP01 to start.',started:new Date(Date.now()-360000).toISOString(),waitUntil:new Date(Date.now()+540000).toISOString(),lastTry:'The credential is invalid.',lastTryAt:new Date().toISOString()}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('gives up at');});
   {const t=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(/Waiting 6 min so far/.test(t),t);assert(t.includes('Last answer from the VM')&&t.includes('The credential is invalid.')&&t.includes('domain administrator'),t);}
+  // Check now asks again at once (waitkick.go); once Windows is up the offline fix-up says it waits for the report, not for Windows.
+  await f.page.locator('[data-check-now="fixup:APP01"]').first().click();
+  await f.page.waitForFunction(()=>document.body.textContent.includes('Asking APP01 now.'));assert.deepEqual(vmwareCalls(f,'checknow').at(-1).body,{kind:'fixup',name:'APP01'});
+  f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'Offline from the Hyper-V host',state:'waiting',message:'APP01 is starting; the fix-up runs before anyone signs in and reports back here.',started:new Date(Date.now()-300000).toISOString(),waitUntil:new Date(Date.now()+1500000).toISOString(),lastTry:'Windows has been running for 165 s; no report yet',lastTryAt:new Date().toISOString()}];
+  await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Windows is up; waiting for the fix-up to report')&&x.textContent.includes('Guest-Migration.log');});
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fully fixed up: No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up. Use Prepare and fix up for this VM.',started:'2026-11-26T06:00:00Z',finished:'2026-11-26T06:04:00Z',
     steps:[{step:'Hidden adapters',status:'done',message:'Removed 1 hidden VMware adapter(s): vmxnet3 Ethernet Adapter.'},{step:'IP settings',status:'failed',message:'No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools.'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Not fixed up');});
@@ -3409,7 +3415,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
   const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
   assert(!vis.includes('Check again'),'no unlabelled Check again: '+vis.join(', '));
-  assert.equal(vis.filter(t=>/Check/.test(t)).length,0,'rechecks wait under Details: '+vis.join(', '));
+  assert.equal(vis.filter(t=>/Check/.test(t)&&t!=='Check now').length,0,'rechecks wait under Details: '+vis.join(', '));
+  // A step that waits keeps its one Check now on its row (rule 136).
+  assert.equal(vis.filter(t=>t==='Check now').length,1,'the waiting fix-up has Check now: '+vis.join(', '));
   const text=await row.evaluate(r=>r.innerText);
   assert(!text.includes('No guest administrator account was entered'),'the stale note is gone once a fix-up runs');
   assert(!text.includes('CLUSTER-ROLE-ADDED')&&!text.includes('Created on HV02.'),text);
@@ -4867,7 +4875,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('Migration plans: a CSV list ticks its VMs with their waves and copy methods, lists skipped rows with the reason, and saved defaults travel as a template file',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
-  f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not in the inventory of vc01.example.com. Check the name, or read the inventory again.'}]}}};
+  f.plans.answers={importList:{ok:true,list:{columns:['name','wave','method'],taken:2,skipped:2,rows:[{line:2,name:'APP01',id:'vm-app01',wave:1,ok:true},{line:3,name:'SQL01',id:'vm-sql01',wave:2,method:'offline',ok:true},{line:4,name:'LEGACY03',id:'vm-legacy03',ok:false,reason:'Blocked: Windows Server 2003 is not supported on Hyper-V.'},{line:5,name:'NOPE01',ok:false,reason:'Not found on vc01.example.com when it was last read. Check the name, or read vc01.example.com again in Discovery.'}]}}};
   await goTool(f,'plans');await f.page.waitForSelector('#mpNewButton');await f.page.locator('#mpNewButton').click();
   await f.page.waitForFunction(()=>document.querySelectorAll('#mpPicker [data-mp-pick]').length>0,null,{timeout:15000});
   await f.page.locator('#mpListCheck').click();assert.equal(await f.page.locator('#mpListStatus').textContent(),'Choose the list with Browse first.');

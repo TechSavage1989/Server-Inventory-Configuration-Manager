@@ -343,6 +343,8 @@ type application struct {
 	// in memory only, until Forget or exit; fixups is each VM's result.
 	guestAuto guestAutoAccount
 	fixups    guestFixBoard
+	// kicks lets Check now end a waiting loop's sleep (waitkick.go).
+	kicks waitKicks
 	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
 	// its passwords stay in memory only.
 	linuxFix linuxFixRuntime
@@ -2613,6 +2615,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/rollback/", a.handleRollback)
 	mux.HandleFunc("/api/vmware/preflight/", a.handlePreflight)
 	mux.HandleFunc("/api/vmware/guest-auto/", a.handleGuestAuto)
+	mux.HandleFunc("/api/checknow", a.handleCheckNow)
 	mux.HandleFunc("/api/vmware/guest-target", a.handleGuestTarget)
 	mux.HandleFunc("/api/vmware/guest-target/", a.handleGuestTarget)
 	mux.HandleFunc("/api/vmware/compare/browse", a.handleVMwareCompareBrowse)

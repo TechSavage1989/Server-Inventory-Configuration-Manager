@@ -103,7 +103,7 @@ func vmMoveRound(parent context.Context, options vmConnectOptions, request vmMov
 		return result, fmt.Errorf("the VM could not be read: %v", vmFriendlyConnectError(err, vsphere.host))
 	}
 	if machine.Name != request.Name {
-		return result, fmt.Errorf("the VM with this ID is now called %q, not %q. Read the inventory again", machine.Name, request.Name)
+		return result, fmt.Errorf("the VM with this ID is now called %q, not %q. Read its server again in Discovery", machine.Name, request.Name)
 	}
 	guestID, guestName := "", ""
 	if machine.Config != nil {
