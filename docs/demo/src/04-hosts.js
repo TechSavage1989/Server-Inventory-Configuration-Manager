@@ -1,4 +1,4 @@
-/* Recorded hosts (host archive, rule 124): every host and cluster the demo's
+/* Recorded hosts (host archive, rule 125): every host and cluster the demo's
    reads list, plus a fictional ESXi host removed from vCenter last week and
    rebuilt since, still recorded and usable in Build Hyper-V hosts, and a
    recorded Hyper-V host that can be drafted from too.
