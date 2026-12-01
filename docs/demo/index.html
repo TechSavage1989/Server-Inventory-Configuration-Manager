@@ -3894,7 +3894,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var existing=s.existing&&s.existing.kind===hbMode?s.existing:null;
     if(hbExistingMode()){var er=el('div','hb-grid');if(hbExistingName===null){hbExistingName=existing?vmArr(existing.names).join(', '):'';}
       var holder={v:hbExistingName};er.appendChild(hbInput(holder,'v',hbMode==='join'?'The cluster\'s name, or one of its nodes':'Hyper-V hosts you already have (separate several with commas)',{id:'hbExistingName',max:600,placeholder:hbMode==='join'?'HVCLU or HV-HOST01.example.com':'HV-HOST01.example.com',input:function(raw){hbExistingName=raw;hbOff(byId('hbSuggest'),!hbDraftAvailable());hbUpdateGuide();}}));
-      var rb=hbButton(existing?'Read again':(hbMode==='join'?'Read the cluster':'Read the host'),'hbReadExisting',function(){hbReadExisting();});er.appendChild(rb);start.appendChild(er);
+      var rb=hbButton(existing?'Read again':(hbMode==='join'?'Read the cluster':'Read the host'),'hbReadExisting',function(){hbReadExisting();});var rbw=el('div','vm-field'),rbl=el('span','',' ');rbl.setAttribute('aria-hidden','true');rb.style.alignSelf='flex-start';rbw.appendChild(rbl);rbw.appendChild(rb);er.appendChild(rbw);start.appendChild(er);
       if(existing){start.appendChild(hbExistingSummary(existing));}}
     var row=el('div','hb-actions'),startButton=null,slot=byId('hbGuideStart');slot.textContent='';
     var inventory=vmInventory&&vmInventory.serverType!=='Hyper-V host'?vmInventory:null;
