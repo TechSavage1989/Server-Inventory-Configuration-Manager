@@ -53,9 +53,18 @@ img, svg { -webkit-user-drag: none; }
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 .card { background: #fff; border: 1px solid #d6dee8; border-radius: 10px; box-shadow: 0 2px 7px rgba(30,48,72,.05); margin-bottom: calc(14*var(--sp)); overflow: hidden; }
-.card-header { padding: calc(14*var(--sp)) calc(18*var(--sp)); border-bottom: 1px solid #e3e8ef; display: flex; align-items: center; justify-content: space-between; background: #fbfcfe; }
+.card-header { gap: var(--s2) calc(14*var(--sp)); flex-wrap: wrap; padding: calc(9*var(--sp)) calc(18*var(--sp)); border-bottom: 1px solid #e3e8ef; display: flex; align-items: center; justify-content: space-between; background: #fbfcfe; }
 .card-title { font-size: max(10.5px,calc(15*var(--fz))); font-weight: 650; color: #1b2942; }
 .card-subtitle { color: #718096; font-size: max(10.5px,calc(12*var(--fz))); margin-top: calc(3*var(--sp)); }
+/* A card header is its title and an About button on one line; what the screen does opens under it (rule 142). */
+.card-header>div:first-child{min-width:0;flex:1 1 320px}.card-title-row{display:flex;align-items:center;gap:var(--s2);min-width:0}.card-title-row .card-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info-toggle{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:calc(22*var(--fz));min-height:20px;padding:0 8px;border:1px solid #d5deea;border-radius:999px;background:#fff;color:#1f4f9d;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));font-weight:600;cursor:pointer}
+.info-toggle::before{content:'i';display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:#1f4f9d;color:#fff;font-size:9.5px;font-weight:700;font-style:italic;font-family:Georgia,serif}.info-toggle::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:2px}.info-toggle.open::after{transform:translateY(1px) rotate(-135deg)}
+.info-toggle:hover{background:#eef4fd}.info-toggle:focus-visible{outline:2px solid #2f6fd6;outline-offset:1px}
+.tool-info{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2);padding-top:var(--s2);border-top:1px dashed #e0e6ef;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.tool-info.hidden{display:none}
+/* One line until clicked, for long setting summaries; open or closed is remembered (place.info). */
+.clip-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:4px}.clip-line.open{white-space:normal;overflow:visible}.clip-line:hover{background:#f3f6fb}.clip-line:focus-visible{outline:2px solid #2f6fd6;outline-offset:1px}.tool-info .card-subtitle{margin-top:0}.tool-info .tool-pane-works{margin-top:0}.tool-info>.vm-note,.tool-info>.migrate-help,.tool-info>.vm-runs-on{margin:0}
+
 .card-body { padding: calc(19*var(--sp)); }
 .setup-layout { display: flex; align-items: flex-start; width: 100%; }
 .sidebar { flex: 0 0 245px; width: 245px; margin-right: calc(15*var(--sp)); }
@@ -186,9 +195,11 @@ img, svg { -webkit-user-drag: none; }
 .update-banner.available { background: #eff6ff; border-color: #93c5fd; }
 .update-banner.warning { background: #fffaeb; border-color: #fec84b; }
 .update-banner.error { background: #fef3f2; border-color: #fda29b; }
-.update-copy { min-width: 0; }
+.update-copy { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px calc(10*var(--sp)); }
+/* One line: what's new opens under it (rule 142). */
+.update-whatsnew{flex:1 0 100%;font-size:max(10.5px,calc(12*var(--fz)))}.update-whatsnew>summary{display:inline;cursor:pointer;color:#1f4f9d;font-weight:600}.update-whatsnew.hidden{display:none}.update-copy:has(.update-whatsnew:not([open])) .update-whatsnew{flex:0 0 auto}
 .update-title { font-weight: 700; font-size: max(10.5px,calc(13*var(--fz))); color: #172033; }
-.update-status { color: #667085; font-size: max(10.5px,calc(12*var(--fz))); margin-top: 2px; }
+.update-status { color: #667085; font-size: max(10.5px,calc(12*var(--fz))); }
 .update-notes { margin: calc(5*var(--sp)) 0 0 calc(18*var(--sp)); padding: 0; color: #475467; font-size: max(10.5px,calc(12*var(--fz))); }
 .update-notes li { margin: 2px 0; }
 .update-actions { display: flex; gap: calc(7*var(--sp)); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -275,7 +286,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .topbar,.topbar-inner { height:calc(64*var(--fz)); }.topbar { flex-basis:calc(64*var(--sp)); box-shadow:none; }
 .topbar-inner { max-width:none; }.brand { flex:1; }.brand > div:last-child { min-width:0; }.top-badges { flex:none; }.page { padding-top:calc(16*var(--sp)); }
 .hero { margin-bottom:calc(8*var(--sp)); }.hero h1 { font-size:max(10.5px,calc(21*var(--fz))); }.hero p { font-size:max(10.5px,calc(12*var(--fz))); }
-.update-banner { margin:0 0 calc(12*var(--sp)); border-radius:9px; padding:calc(9*var(--sp)) calc(12*var(--sp)); }
+.update-banner { margin:0 0 calc(8*var(--sp)); border-radius:9px; padding:calc(5*var(--sp)) calc(12*var(--sp)); }
 .card { box-shadow:0 1px 3px rgba(30,48,72,.04); }.card-subtitle,.helper,.category-check small,.scope-note { color:#596b80; }
 .scope-panel { background:#fff; border-radius:10px; padding:calc(16*var(--sp)); }
 .scope-title { color:#1b2942; }.category-grid { gap:calc(8*var(--sp)); }.category-check { padding:calc(12*var(--sp)); transition:background .15s,border-color .15s; }
@@ -880,7 +891,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
  .tool-group{flex:0 0 auto;flex-direction:row;gap:6px}.tool-group+.tool-group{padding-left:6px;border-left:1px solid #dbe3ed}
  .tool-group-title,.tool-section-title,.tool-desc,.tool-runs,.tool-item .tool-works,.tool-item .tool-tags{display:none}
  .tool-item{width:auto;padding:5px 10px;white-space:nowrap}.tool-name{font-size:12px}
- .tool-current{display:block;flex:0 0 auto;padding:0 2px 6px;font-size:11.5px;color:#3d5170}.vm-tool-runs{display:none}
+ .tool-nav .tool-item .tool-desc,.tool-nav .tool-item.active .tool-desc{display:none}
+ /* The tool's card header names it and its About says where it runs, so no line repeats them (rule 142). */
 }
 @media(max-height:720px){.tool-nav{gap:8px}.tool-item{padding:6px 9px}.tool-desc{display:none}}
 .nw-guide{margin-top:calc(14*var(--sp))}
@@ -985,7 +997,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
  .help-button{height:28px}.help-list{top:33px}
  .hero{display:none}.footer{margin-top:4px}.status-note{display:none}.page{padding-top:8px;padding-bottom:6px}
  .app-tabs{margin-bottom:8px}.tab-button{height:34px}.app-notice{margin-bottom:8px;padding:6px 10px}
- .card-header{padding:8px 14px}.card-header .card-subtitle{display:none}.card-body{padding:12px 14px}
+ .card-header{padding:6px 14px}.card-body{padding:12px 14px}
  .setup-action-bar{padding:8px 14px}.primary-button{height:34px;box-shadow:none}.secondary-button{min-height:34px}
  .sidebar .card{margin-bottom:8px}.server-panel{padding:10px 14px}.server-label{margin-bottom:6px}.info-row{padding:5px 0}.workflow{padding:3px 0}.workflow-step{padding:7px 12px}.workflow-desc{display:none}
  .status-header{margin-bottom:8px}.status-indicator{box-shadow:none}.current-step{margin-top:8px;padding:5px 10px}
@@ -1003,7 +1015,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
  .scope-note #scopeHint{display:none}
 }
 
-.rp-target{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin:2px 0 calc(6*var(--sp))}.rp-folder-row{display:flex;gap:calc(6*var(--sp));align-items:center}.rp-folder-row input{flex:1 1 auto;min-width:0}.rp-folder-row button{min-width:0;width:auto;flex:0 0 auto}.as-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.as-help{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.as-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.as-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.as-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.as-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.as-stat.good{border-color:#a7d8b8;background:#f2fbf5}.as-stat.warning{border-color:#f0cf8a;background:#fff9ea}.as-stat.danger{border-color:#f1b3ad;background:#fff4f3}.as-stat.active{border-color:#b9cdf2;background:#f5f8ff}.as-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.as-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-customers{display:flex;gap:var(--s2);overflow-x:auto;padding-bottom:2px}.as-cust{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:120px;max-width:240px;padding:var(--s3);border:1px solid #dbe3ed;border-radius:9px;background:#fff;font:inherit;text-align:left;cursor:pointer}.as-cust strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1b2942;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-cust span.as-sub{white-space:nowrap}.as-cust[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-cust:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-cust-tag{display:inline-block;margin:2px 0 0 calc(6*var(--sp));padding:1px calc(7*var(--sp));border-radius:9px;border:1px solid #d9cdf0;background:#f8f5ff;font-size:max(10.5px,calc(11*var(--fz)));color:#4b3a78;white-space:nowrap}.vm-conn-cust{color:#4b3a78}.as-toolbar{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}.as-toolbar input[type=search]{flex:1 1 220px;min-width:160px;max-width:420px}.as-toolbar input[type=search],.as-toolbar select,.nw-vm-head input[type=search],.nw-vm-head select{height:calc(32*var(--fz));min-height:0;box-sizing:border-box}.as-inline{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-inline select{width:auto;max-width:220px}.as-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:center}.as-actions button{min-width:0;width:auto;height:auto;min-height:calc(30*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-why{min-height:1.45em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.as-form h4{margin:0 0 calc(4*var(--sp))}.as-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.as-narrow{max-width:260px}.as-preview{margin:calc(4*var(--sp)) 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-preview:empty{display:none}.as-results-head{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.as-results-head h4{margin:0;flex:1 1 auto}.as-results-head button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list{margin:calc(6*var(--sp)) 0 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list li.good{color:#1f6a3a}.as-result-list li.danger{color:#9b2c22}.as-log{max-height:160px;overflow:auto;margin:calc(6*var(--sp)) 0 0;padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:6px;background:#f8fafc;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:pre-wrap}.as-table-wrap{overflow-x:auto;border:1px solid #e3e9f2;border-radius:8px;flex:0 0 auto}.as-table{min-width:760px}.as-table td{vertical-align:top}.as-table tr.chosen td{background:#f5f8ff}.as-name{font-weight:600;color:#1b2942}.as-sub{display:block;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;overflow-wrap:anywhere}.as-method{display:inline-block;margin-top:2px;padding:1px calc(7*var(--sp));border-radius:9px;background:#eef2f8;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.as-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.as-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}.as-chip.active{border-color:#b9cdf2;background:#f5f8ff;color:#1f4fa8}.as-reason{display:block;margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;max-width:340px;overflow-wrap:anywhere}.as-progress{min-width:150px}.as-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.as-bar-fill{display:block;height:100%;width:0;border-radius:5px;background:#7b8aa0;transition:width .4s}.as-bar.active .as-bar-fill{background:#2563eb}.as-bar.good .as-bar-fill{background:#1d8a52}.as-bar.danger .as-bar-fill{background:#c2413a}.as-filter-hidden{font-weight:600;color:#1f4fa8}.as-phase{margin-bottom:var(--s1);font-size:max(10.5px,calc(11.5*var(--fz)));color:#1b2942}.as-bar.busy .as-bar-fill{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@media (prefers-reduced-motion:reduce){.as-bar.busy .as-bar-fill{animation:none;width:100%!important;opacity:.55}}.as-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.as-late{color:#9b5b00}.as-table td button{min-width:0;width:auto;white-space:nowrap;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}td>button:not(:only-child),td>a.secondary-button:not(:only-child){margin:2px var(--s1) 2px 0}td>button:not(:only-child):last-child{margin-right:0}@media (max-width:900px){.as-three{grid-template-columns:1fr}}
+.rp-target{display:flex;flex-direction:column;gap:calc(4*var(--sp));margin:2px 0 calc(6*var(--sp))}.rp-folder-row{display:flex;gap:calc(6*var(--sp));align-items:center}.rp-folder-row input{flex:1 1 auto;min-width:0}.rp-folder-row button{min-width:0;width:auto;flex:0 0 auto}.as-body{display:flex;flex-direction:column;gap:calc(10*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.as-help{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.as-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.as-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.as-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.as-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.as-stat.good{border-color:#a7d8b8;background:#f2fbf5}.as-stat.warning{border-color:#f0cf8a;background:#fff9ea}.as-stat.danger{border-color:#f1b3ad;background:#fff4f3}.as-stat.active{border-color:#b9cdf2;background:#f5f8ff}.as-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.as-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-customers{display:flex;gap:var(--s2);overflow-x:auto;padding-bottom:2px}.as-cust{flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:var(--s2);min-width:0;max-width:360px;padding:var(--s1) var(--s3);border:1px solid #dbe3ed;border-radius:9px;background:#fff;font:inherit;text-align:left;cursor:pointer}.as-cust strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1b2942;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-cust span.as-sub{white-space:nowrap}.as-cust[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.as-cust:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.as-cust-tag{display:inline-block;margin:2px 0 0 calc(6*var(--sp));padding:1px calc(7*var(--sp));border-radius:9px;border:1px solid #d9cdf0;background:#f8f5ff;font-size:max(10.5px,calc(11*var(--fz)));color:#4b3a78;white-space:nowrap}.vm-conn-cust{color:#4b3a78}.as-toolbar{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}.as-toolbar input[type=search]{flex:1 1 220px;min-width:160px;max-width:420px}.as-toolbar input[type=search],.as-toolbar select,.nw-vm-head input[type=search],.nw-vm-head select{height:calc(32*var(--fz));min-height:0;box-sizing:border-box}.as-inline{display:flex;align-items:center;gap:calc(6*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-inline select{width:auto;max-width:220px}.as-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.as-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:center}.as-actions button{min-width:0;width:auto;height:auto;min-height:calc(30*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-why{min-height:1.45em;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.as-form h4{margin:0 0 calc(4*var(--sp))}.as-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.as-narrow{max-width:260px}.as-preview{margin:calc(4*var(--sp)) 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));color:#334156}.as-preview:empty{display:none}.as-results-head{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp));align-items:center}.as-results-head h4{margin:0;flex:1 1 auto}.as-results-head button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list{margin:calc(6*var(--sp)) 0 0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.as-result-list li.good{color:#1f6a3a}.as-result-list li.danger{color:#9b2c22}.as-log{max-height:160px;overflow:auto;margin:calc(6*var(--sp)) 0 0;padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:6px;background:#f8fafc;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:pre-wrap}.as-table-wrap{overflow-x:auto;border:1px solid #e3e9f2;border-radius:8px;flex:0 0 auto}.as-table{min-width:760px}.as-table td{vertical-align:top}.as-table tr.chosen td{background:#f5f8ff}.as-name{font-weight:600;color:#1b2942}.as-sub{display:block;font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;overflow-wrap:anywhere}.as-method{display:inline-block;margin-top:2px;padding:1px calc(7*var(--sp));border-radius:9px;background:#eef2f8;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.as-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.as-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.as-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}.as-chip.active{border-color:#b9cdf2;background:#f5f8ff;color:#1f4fa8}.as-reason{display:block;margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c;max-width:340px;overflow-wrap:anywhere}.as-progress{min-width:150px}.as-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.as-bar-fill{display:block;height:100%;width:0;border-radius:5px;background:#7b8aa0;transition:width .4s}.as-bar.active .as-bar-fill{background:#2563eb}.as-bar.good .as-bar-fill{background:#1d8a52}.as-bar.danger .as-bar-fill{background:#c2413a}.as-filter-hidden{font-weight:600;color:#1f4fa8}.as-phase{margin-bottom:var(--s1);font-size:max(10.5px,calc(11.5*var(--fz)));color:#1b2942}.as-bar.busy .as-bar-fill{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@media (prefers-reduced-motion:reduce){.as-bar.busy .as-bar-fill{animation:none;width:100%!important;opacity:.55}}.as-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.as-late{color:#9b5b00}.as-table td button{min-width:0;width:auto;white-space:nowrap;min-height:calc(28*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}td>button:not(:only-child),td>a.secondary-button:not(:only-child){margin:2px var(--s1) 2px 0}td>button:not(:only-child):last-child{margin-right:0}@media (max-width:900px){.as-three{grid-template-columns:1fr}}
 .ha-body{display:flex;flex-direction:column;gap:var(--s2)}.ha-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s2)}.ha-search{flex:1 1 280px;max-width:520px}.ha-detail{margin-top:var(--s2)}.ha-detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}#haTable tr.selected td{background:#f2f7ff}.hb-source-choice{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s3);margin:var(--s1) 0}.hb-archive{margin:var(--s1) 0}.hb-archive tr.muted td{color:#6a7b92}.mp-summary{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}.mp-stat{min-width:86px;padding:calc(7*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:9px;background:#fbfcfe}.mp-stat strong{display:block;font-size:max(10.5px,calc(17*var(--fz)));color:#1b2942}.mp-stat span{font-size:max(10.5px,calc(11*var(--fz)));color:#52647c}.mp-stat.good{border-color:#a7d8b8;background:#f2fbf5}.mp-stat.warning{border-color:#f0cf8a;background:#fff9ea}.mp-stat.danger{border-color:#f1b3ad;background:#fff4f3}.mp-stat{font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}.mp-stat:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.14)}.mp-stat:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.mp-stat[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.mp-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(10*var(--sp));margin:calc(4*var(--sp)) 0 calc(8*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-progress{min-width:190px}.mp-bar{position:relative;height:10px;border-radius:5px;background:#e6ebf2;overflow:hidden}.mp-bar-fill{display:block;height:100%;border-radius:5px;background:#7b8aa0;transition:width .4s}.mp-bar.active .mp-bar-fill{background:#2563eb}.mp-bar.busy .mp-bar-fill{width:30%!important;transition:none;animation:mpBusy 1.6s linear infinite}@keyframes mpBusy{from{transform:translateX(-100%)}to{transform:translateX(340%)}}@media (prefers-reduced-motion:reduce){.mp-bar.busy .mp-bar-fill{animation:none;width:100%!important;opacity:.55}}.mp-bar.good .mp-bar-fill{background:#1d8a52}.mp-bar.verify .mp-bar-fill,.as-bar.verify .as-bar-fill{background:#0f7f74}progress.verify{accent-color:#0f7f74}.mp-bar.warning .mp-bar-fill{background:#d08a14}.mp-bar.danger .mp-bar-fill{background:#c2413a}.mp-progress-text{margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11.5*var(--fz)));color:#52647c}.mp-row-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}.mp-row-actions button{min-width:0;width:auto;min-height:calc(28*var(--fz));padding:calc(3*var(--sp)) calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.mp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.mp-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.mp-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.mp-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.mp-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}
 .dp-table tbody tr[data-dp-id]{cursor:pointer}.dp-table tbody td{vertical-align:middle;white-space:nowrap;padding-top:calc(4*var(--sp));padding-bottom:calc(4*var(--sp))}.dp-table tbody tr[data-dp-id]:hover td{background:#f7f9fc}.dp-table tbody tr.chosen td{background:#f5f8ff}.dp-table tbody tr.dp-selected td{background:#e6efff}.dp-table tbody tr.dp-selected td:first-child{box-shadow:inset 3px 0 0 #2563eb}.dp-table tbody tr[data-dp-id]:focus{outline:none}.dp-table tbody tr[data-dp-id]:focus-visible td{box-shadow:inset 0 2px 0 #2563eb,inset 0 -2px 0 #2563eb}.dp-table tbody tr[data-dp-id]:focus-visible td:first-child{box-shadow:inset 3px 0 0 #2563eb,inset 0 2px 0 #2563eb,inset 0 -2px 0 #2563eb}.dp-name{display:inline-block;max-width:clamp(140px,18vw,300px);overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-weight:600;color:#1b2942}.dp-namecell{display:flex;align-items:center;gap:var(--s1);min-width:0}.dp-namecell .as-method,.dp-namecell .as-cust-tag{margin:0}.dp-cell{display:flex;align-items:center;gap:var(--s2);min-width:0;max-width:clamp(300px,32vw,780px)}
 #mpRows .dp-cell{max-width:clamp(320px,46vw,780px)}
@@ -1091,7 +1103,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
         <div class="update-status" id="updateStatus">Installed v3.4.15. Update checks begin after startup.</div>
-        <ul class="update-notes hidden" id="updateNotes"></ul>
+        <details class="update-whatsnew hidden" id="updateWhatsNew"><summary>What&#39;s new</summary><ul class="update-notes hidden" id="updateNotes"></ul></details>
       </div>
       <div class="update-actions">
         <button class="secondary-button hidden" id="updateReadMoreButton" type="button">Read more</button>
@@ -1408,13 +1420,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 
     <section class="tool-pane" id="tabVmware" aria-labelledby="vmCardTitle">
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title" id="vmCardTitle">VMware and Hyper-V</div><div class="card-subtitle" id="vmCardSubtitle"></div></div></div>
-        <div class="vm-bar">
-          <div class="vm-runs-on vm-tool-runs" id="vmToolRuns"></div>
-          <div class="vm-target"><label class="vm-target-label" id="vmTargetLabel" for="vmTargetSelect">Moving to</label><select id="vmTargetSelect"><option value="hyperv">Hyper-V</option><option value="scale">Scale Computing HyperCore</option><option value="nutanix">Nutanix AHV</option><option value="proxmox">Proxmox VE (KVM)</option><option value="azure">Microsoft Azure</option><option value="aws">Amazon EC2</option><option value="physical">Physical server (V2P)</option></select></div>
-        </div>
-        <div class="card-body" id="vmwareBody">
-          <details class="vm-roles" id="vmRoles"><summary><span class="vm-roles-label">Which computer runs what?</span><span id="vmRolesSummary"></span></summary><div class="vm-roles-grid" id="vmRolesGrid"></div><div class="vm-roles-flow" id="vmRolesFlow"></div></details>
+        <div class="card-header"><div><div class="card-title" id="vmCardTitle">VMware and Hyper-V</div><div class="card-subtitle" id="vmCardSubtitle"></div><div class="vm-runs-on vm-tool-runs tool-intro" id="vmToolRuns"></div></div><div class="vm-target"><label class="vm-target-label" id="vmTargetLabel" for="vmTargetSelect">Moving to</label><select id="vmTargetSelect"><option value="hyperv">Hyper-V</option><option value="scale">Scale Computing HyperCore</option><option value="nutanix">Nutanix AHV</option><option value="proxmox">Proxmox VE (KVM)</option><option value="azure">Microsoft Azure</option><option value="aws">Amazon EC2</option><option value="physical">Physical server (V2P)</option></select></div></div>
+                <div class="card-body" id="vmwareBody">
+          <details class="vm-roles tool-intro" id="vmRoles"><summary><span class="vm-roles-label">Which computer runs what?</span><span id="vmRolesSummary"></span></summary><div class="vm-roles-grid" id="vmRolesGrid"></div><div class="vm-roles-flow" id="vmRolesFlow"></div></details>
           <div class="vm-conn-tabs vm-read-section hidden" id="vmConnTabs" role="tablist" aria-label="Open connections"></div>
           <div class="restore-status" id="vmwareMessage" role="status" aria-live="polite"></div>
           <div class="restore-alert busy-notice hidden" id="vmBusyNotice" role="status"><span id="vmBusyNoticeText"></span><button class="secondary-button hidden" id="vmBusyNoticeOpen" type="button"></button></div>
@@ -1738,7 +1746,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="log-view migrate-log" id="vmLog" tabindex="0" aria-label="VMware log"></div>
           </details>
         </div>
-        <div class="action-bar setup-action-bar"><div class="scope-note"><span id="vmFooter">Reading vCenter or ESXi changes nothing there. Every change asks first.</span></div><div class="setup-actions"><button class="secondary-button danger-button hidden" id="vmStop" type="button">Stop</button></div></div>
+        <div class="action-bar setup-action-bar hidden" id="vmActionBar"><div class="scope-note"><span id="vmFooter">Reading vCenter or ESXi changes nothing there. Every change asks first.</span></div><div class="setup-actions"><button class="secondary-button danger-button hidden" id="vmStop" type="button">Stop</button></div></div>
       </div></div>
     </section>
 
@@ -1913,7 +1921,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="restore-alert danger hidden" id="mpError" role="alert"></div>
           <div class="mp-planbar" id="mpPlanBar"><span class="mp-planbar-label" id="mpPlanBarLabel">Plans</span><div class="mp-plans" id="mpPlanList" aria-labelledby="mpPlanBarLabel"></div><button class="primary-button mp-new" id="mpNewButton" type="button">New plan</button></div>
           <div id="mpEmpty"></div>
-          <p class="vm-note mp-open-note">Plans run while this application is open on this computer, signed in to vCenter or ESXi in Discovery. Leave it open for scheduled copies and cutovers.</p>
+          <p class="vm-note mp-open-note tool-intro">Plans run while this application is open on this computer, signed in to vCenter or ESXi in Discovery. Leave it open for scheduled copies and cutovers.</p>
           <section class="migrate-card hidden" id="mpNew" aria-labelledby="mpNewTitle">
             <h4 id="mpNewTitle">New migration plan</h4>
             <p class="migrate-help" id="mpNewHelp">The VMs come from the inventory read in Discovery. Waves come from Plan and runbook; the network map there names the Hyper-V switch for each network.</p>
@@ -1968,7 +1976,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           </section>
           <section class="hidden dock-list" id="mpDetail" aria-labelledby="mpDetailTitle">
             <h4 class="mp-heading" id="mpDetailTitle"></h4>
-            <div class="vm-note" id="mpDetailSettings"></div>
+            <div class="vm-note clip-line" id="mpDetailSettings" data-clip-key="mpsettings" tabindex="0" role="button" aria-expanded="false" title="Show every setting"></div>
             <div class="dock-top" id="mpDock" aria-label="Plan summary and actions">
               <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
               <div class="dock-row"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
@@ -2201,7 +2209,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
       <div class="restore-wrap"><div class="card">
         <div class="card-header"><div><div class="card-title">All jobs and servers</div><div class="card-subtitle">Everything this console moves, replicates, converts or restores, in one list: agent replication jobs, Migration plans, Move VMs copies, disk conversions, restores and file share moves, servers with the agent but no job, and the VMs of the inventory read in Discovery that nothing moves yet. Tick as many as you like and act on them together; Open takes you to the tool with that job's own settings.</div></div></div>
         <div class="card-body as-body dock-list">
-          <div class="as-help migrate-help"><strong>How it works.</strong> Each row shows how it is moved and one state from the same set for every method. <strong>Initial copy</strong> means the first full copy is running; <strong>In sync</strong> means a whole copy exists and stays current, so it can be tested and cut over. Actions run one server after another through each method's own rules, and one server failing never stops the others. Migration plans and test failovers from replication copies show only when this runs on the Hyper-V host that holds them.</div>
+          <div class="as-help migrate-help tool-intro"><strong>How it works.</strong> Each row shows how it is moved and one state from the same set for every method. <strong>Initial copy</strong> means the first full copy is running; <strong>In sync</strong> means a whole copy exists and stays current, so it can be tested and cut over. Actions run one server after another through each method's own rules, and one server failing never stops the others. Migration plans and test failovers from replication copies show only when this runs on the Hyper-V host that holds them.</div>
           <div class="restore-alert danger hidden" id="asError" role="alert"></div>
           <div class="mp-signin hidden" id="asHvConnect" data-hv-wait="as"></div>
           <div class="dock-top" id="asDock" aria-label="Summary and filters">
@@ -2881,16 +2889,49 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var items=document.querySelectorAll('.tool-item[data-tool]');
     for(var i=0;i<items.length;i++){var info=toolWorksOf(items[i].getAttribute('data-tool'));if(!info){continue;}var runs=items[i].querySelector('.tool-runs');items[i].insertBefore(toolWorksLine(info),runs);items[i].insertBefore(modeTags(info.tags),runs);}
   })();
-  // The tool's header keeps Works with, Pick this when, its tags and where it
-  // runs folded under About this tool, so the tool itself starts higher.
+  // Card headers (rule 142, owner 2026-12-01: "there is barely any space
+  // because of the amounts of UI space used by text"). A header is its title
+  // on one line with an About button; the description, Works with, Pick this
+  // when, Runs on and the screen's own explaining notes (.tool-intro) open
+  // under it. Open or closed is remembered per screen (place.info).
+  function infoKeyOf(head){
+    var pane=head.closest('.tool-pane');if(pane&&pane.id==='tabVmware'){return 'tool:'+vmToolId;}
+    var box=pane||head.closest('.tab-panel');return box?box.id:'';
+  }
+  function infoSetUp(head){
+    var inner=head.firstElementChild;if(!inner||inner.querySelector('.info-toggle')){return inner&&inner.querySelector('.tool-info');}
+    var title=inner.querySelector('.card-title');if(!title){return null;}
+    var row=el('div','card-title-row');inner.insertBefore(row,title);row.appendChild(title);
+    var panel=el('div','tool-info hidden');var root=head.closest('.tool-pane,.tab-panel');panel.id='toolInfo-'+(root?root.id:'x')+'-'+document.querySelectorAll('.tool-info').length;
+    var btn=el('button','info-toggle','About');btn.type='button';btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-controls',panel.id);btn.title='What this screen does, what it works with and where it runs';
+    row.appendChild(btn);inner.appendChild(panel);
+    var sub=inner.querySelector('.card-subtitle');if(sub){panel.appendChild(sub);}
+    // Notes that explain the screen move up into the panel.
+    var card=head.parentNode,notes=card?card.querySelectorAll('.tool-intro'):[];
+    for(var i=0;i<notes.length;i++){if(notes[i].closest('.card')===card){panel.appendChild(notes[i]);}}
+    btn.addEventListener('click',function(){var key=infoKeyOf(head);if(!key){return;}var open=panel.classList.contains('hidden');if(!place.info){place.info={};}if(open){place.info[key]=1;}else{delete place.info[key];}infoApply(head);placeSave();});
+    return panel;
+  }
+  function infoApply(head){
+    var panel=infoSetUp(head),btn=head.querySelector('.info-toggle');if(!panel||!btn){return;}
+    var has=false;for(var i=0;i<panel.childNodes.length;i++){var c=panel.childNodes[i];if(c.nodeType===1&&!c.classList.contains('hidden')&&String(c.textContent||'').trim()){has=true;}}
+    btn.classList.toggle('hidden',!has);
+    var open=has&&!!(place.info&&place.info[infoKeyOf(head)]);
+    panel.classList.toggle('hidden',!open);btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('open',open);
+  }
+  function clipApply(n){var open=!!(place.info&&place.info['clip:'+n.getAttribute('data-clip-key')]);n.classList.toggle('open',open);n.setAttribute('aria-expanded',open?'true':'false');n.title=open?'Show on one line':'Show every setting';}
+  document.addEventListener('click',function(e){var n=e.target.closest&&e.target.closest('.clip-line[data-clip-key]');if(!n||String(window.getSelection&&window.getSelection()||'')){return;}var k='clip:'+n.getAttribute('data-clip-key');if(place.info[k]){delete place.info[k];}else{place.info[k]=1;}clipApply(n);placeSave();});
+  document.addEventListener('keydown',function(e){var n=e.target.closest&&e.target.closest('.clip-line[data-clip-key]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.click();}});
+  function infoApplyAll(){var clips=document.querySelectorAll('.clip-line[data-clip-key]');for(var c=0;c<clips.length;c++){clipApply(clips[c]);}var heads=document.querySelectorAll('.card-header');for(var i=0;i<heads.length;i++){if(heads[i].closest('dialog')){continue;}infoApply(heads[i]);}}
   function renderToolWorks(id){
-    var t=tools[id],pane=t&&byId(t.pane),head=pane&&pane.querySelector('.card-header>div');if(!head){return;}
-    var about=head.querySelector('.tool-about');if(!about){about=el('details','tool-about');about.id='toolAbout-'+t.pane;about.appendChild(el('summary','','About this tool: what it works with, when to pick it and where it runs'));head.appendChild(about);}
-    var box=about.querySelector('.tool-pane-works');if(!box){box=el('div','tool-pane-works');box.id='toolWorks-'+t.pane;about.appendChild(box);}
-    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+id+'"] .tool-runs');
-    about.classList.toggle('hidden',!info&&!item);
+    var t=tools[id],pane=t&&byId(t.pane),head=pane&&pane.querySelector('.card-header');if(!head){return;}
+    var panel=infoSetUp(head);if(!panel){return;}
+    var box=panel.querySelector('.tool-pane-works');if(!box){box=el('div','tool-pane-works');box.id='toolWorks-'+t.pane;var sub=panel.querySelector('.card-subtitle');panel.insertBefore(box,sub?sub.nextSibling:panel.firstChild);}
+    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+id+'"] .tool-runs'),runs;
+    box.classList.toggle('hidden',!info&&!(item&&t.pane!=='tabVmware'));
     if(info){box.appendChild(toolWorksLine(info));if(info.when){box.appendChild(toolWhenLine(info.when));}box.appendChild(modeTags(info.tags));}
-    if(item){var runs=el('span','tool-works');runs.appendChild(el('b','','Runs on'));runs.appendChild(document.createTextNode(' '+item.lastChild.textContent.replace(/^\s+/,'')));box.appendChild(runs);}
+    if(item&&t.pane!=='tabVmware'){runs=el('span','tool-works');runs.appendChild(el('b','','Runs on'));runs.appendChild(document.createTextNode(' '+item.lastChild.textContent.replace(/^\s+/,'')));box.appendChild(runs);}
+    infoApply(head);
   }
   // An empty screen: what goes here, and buttons for the next step.
   function emptyState(title,text,actions){
@@ -3408,7 +3449,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var notes=byId('updateNotes'); notes.innerHTML='';
     var list=update.notes||[];
     for(var i=0;i<list.length && i<3;i++){var li=document.createElement('li');li.textContent=list[i];notes.appendChild(li);}
-    notes.className=list.length?'update-notes':'update-notes hidden';
+    notes.className=list.length?'update-notes':'update-notes hidden';byId('updateWhatsNew').classList.toggle('hidden',!list.length);
     byId('updateReadMoreButton').className=update.readMore&&update.releaseUrl?'secondary-button':'secondary-button hidden';
     byId('updateDownloadButton').className=update.available?'secondary-button':'secondary-button hidden';
     byId('updateDownloadButton').disabled=!update.canDownload||!!update.downloading;
@@ -6187,6 +6228,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // row's Details open across the page's refreshes.
   var errOpen={};
   function errHead(t){var m=/^([\s\S]{20,110}?[.;:])(\s|$)/.exec(t);return m?m[1]:t.slice(0,100).replace(/\s+\S*$/,'')+'\u2026';}
+  // A banner's text as one short line, the rest under Details (owner 2026-12-01:
+  // the full warning, error or info text belongs behind Details, on every page).
+  function shortInto(node,text,key){node=typeof node==='string'?byId(node):node;if(!node){return;}text=String(text||'');if(node.getAttribute('data-full')===text){return;}node.setAttribute('data-full',text);node.textContent='';if(text.length<=120){node.textContent=text;return;}node.appendChild(errLine(text,'short-line',key||node.id));}
   function errLine(text,cls,key){text=String(text||'');if(text.length<=120){return el('div',cls,text);}
     var d=el('details',cls+' err-line');if(key&&errOpen[key]){d.open=true;}var sm=el('summary','',errHead(text)+' ');sm.appendChild(el('span','err-toggle','Details'));d.appendChild(sm);d.appendChild(el('div','err-more selectable',text));
     d.addEventListener('toggle',function(){if(!key){return;}if(d.open){errOpen[key]=1;}else{delete errOpen[key];}});return d;}
@@ -7296,7 +7340,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function renderBusyNotice(box,text,button,why,tone){
     box=byId(box);var b=byId(button);
     if(!why){box.classList.add('hidden');return;}
-    box.classList.remove('hidden');box.classList.toggle('info',tone==='info');byId(text).textContent=why.text;
+    box.classList.remove('hidden');box.classList.toggle('info',tone==='info');shortInto(text,why.text);
     b.classList.toggle('hidden',!why.open);b.textContent=why.label||'Open';b.onclick=why.open||null;
   }
   function convertIsRunning(){return !!(latestState&&latestState.convert&&latestState.convert.running);}
@@ -7677,7 +7721,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('vmOpenInventory').disabled=read.busy||read.keep;byId('vmCertTrust').disabled=read.busy||read.vc;
     byId('vmReset').classList.toggle('hidden',!v.server&&!v.summary);byId('vmReset').disabled=read.busy||!!vmConnPlanBusy(v,v.server);byId('vmReset').title=vmConnPlanBusy(v,v.server)||'Close the connection shown and forget the trust in its certificate. Other tabs stay open.';
     renderBusyNotice('vmReadNotice','vmReadNoticeText','vmReadNoticeOpen',read.why,read.tone);syncVmReadPanels(v);
-    var stop=byId('vmStop');stop.classList.toggle('hidden',!(running&&(v.action==='connect'||v.action==='hyperv'||v.action==='compare'||v.action==='move'||v.action==='hvconnect'||v.action==='hvmove'||v.action==='media'||v.action==='upload'||v.action==='target-create'||v.action==='send')));stop.disabled=!!v.cancelRequested;stop.textContent=v.cancelRequested?'Stopping...':'Stop';
+    var stop=byId('vmStop');stop.classList.toggle('hidden',!(running&&(v.action==='connect'||v.action==='hyperv'||v.action==='compare'||v.action==='move'||v.action==='hvconnect'||v.action==='hvmove'||v.action==='media'||v.action==='upload'||v.action==='target-create'||v.action==='send')));stop.disabled=!!v.cancelRequested;stop.textContent=v.cancelRequested?'Stopping...':'Stop';byId('vmActionBar').classList.toggle('hidden',stop.classList.contains('hidden'));
     byId('vmTargetSelect').disabled=vmBusy||running;
     var hasPlan=!!(vmInventory&&vmPlan);
     byId('vmSavePlan').disabled=vmPlanLocked()||!hasPlan;byId('vmSuggest').disabled=vmPlanLocked()||!hasPlan;byId('vmWriteRunbook').disabled=vmBusy||running||vmOtherBusy()||!hasPlan;
@@ -9198,7 +9242,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{},cols:{},order:{},pick:{},pane:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{},order:{},pick:{},pane:{},info:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -9263,7 +9307,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order,pick:place.pick,pane:place.pane},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order,pick:place.pick,pane:place.pane,info:place.info},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -9279,6 +9323,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var to=placeObj(saved.order);Object.keys(to).forEach(function(k){if(!place.order[k]&&Array.isArray(to[k])){place.order[k]=to[k].filter(function(x){return typeof x==='string';}).slice(0,tmMax);}});tmApplyAll();
       var pk=placeObj(saved.pick);Object.keys(pk).forEach(function(k){if(!place.pick[k]&&typeof pk[k]==='string'&&pk[k].length<200){place.pick[k]=pk[k];}});if(place.pick.plan&&mpState&&!mpPickedByHand&&!mpEditing){mpChoosePlan(place.pick.plan,false);}
       var pa=placeObj(saved.pane);Object.keys(pa).forEach(function(k){if(!place.pane[k]){place.pane[k]=placeObj(pa[k]);}});dpApplyAll();
+      var io=placeObj(saved.info);Object.keys(io).forEach(function(k){if(!(k in place.info)&&io[k]===1&&k.length<80){place.info[k]=1;}});infoApplyAll();
       var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
@@ -12347,7 +12392,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var where=box.getAttribute('data-hv-wait'),h=(vmwareState()||{}).hvRemote||{},list=vmArr(h.waiting);
     if(where==='mp'){var p=mpEditing?null:mpPlan(),host=p&&p.settings&&p.settings.remoteHost;list=list.filter(function(w){return host&&w.host.toLowerCase()===String(host).toLowerCase();});}
     box.classList.toggle('hidden',!list.length);
-    if(where==='mp'&&list.length){var mb=byId('mpBlocked');if(mb&&p&&mb.textContent===p.blocked){mb.classList.add('hidden');}}
+    if(where==='mp'&&list.length){var mb=byId('mpBlocked');if(mb&&p&&mb.getAttribute('data-full')===p.blocked){mb.classList.add('hidden');}}
     var sig=list.map(function(w){return w.host+'|'+(w.connecting?1:0)+'|'+w.text;}).join('\n');
     if(sig===hvWaitSig[where]){return;}
     var typing=box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
@@ -14475,7 +14520,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpError').textContent=mpState.error||'';byId('mpError').classList.toggle('hidden',!mpState.error);
     var notes=[];if(mpState.hyperVHere===false&&!(mpPlan()&&mpPlan().settings&&mpPlan().settings.remoteHost)){notes.push('This computer is not a Hyper-V host. Run the application on the Hyper-V host that will run the VMs: plans copy the disks and create the VMs on the computer running them.');}
     var plan=mpPlan(),hvw=vmArr(((vmwareState()||{}).hvRemote||{}).waiting);if(plan&&plan.blocked&&!(/the Hyper-V host \S+ (?:below|with|again)/.test(plan.blocked)&&hvw.length)){notes.push(plan.blocked);}else if(mpState.blocked){notes.push('Waiting: '+mpState.blocked);}
-    byId('mpBlocked').textContent=notes.join(' ');byId('mpBlocked').classList.toggle('hidden',!notes.length);
+    shortInto('mpBlocked',notes.join(' '));byId('mpBlocked').classList.toggle('hidden',!notes.length);
     renderMpSignIn(mpEditing?null:plan);
     renderHvWaits();
     var list=byId('mpPlanList');list.textContent='';
@@ -15243,7 +15288,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpDetailSettings').textContent=p.server+(s.remoteHost?' to Hyper-V host '+(s.node||s.remoteHost)+(s.node&&s.node.toLowerCase()!==s.remoteHost.toLowerCase()?' in '+s.remoteHost:'')+', run from this computer':' to this Hyper-V host')+' · sync every '+mpDuration(s.syncMinutes*60)+' · '+s.concurrency+' at once · bandwidth '+p.throttle+(mpTime(s.startAt)?' · starts '+mpTime(s.startAt):'')+(s.cluster?' · highly available':'')+(s.disconnectSource?' · old VM disconnected after cutover':'')+(s.keepSourceName?'':' · old VM renamed MIGRATED after cutover')+(s.ejectMedia?' · CD/DVD images ejected before copying':'')+(s.fixUp?' · new VMs fixed up automatically':'');
     var sum=byId('mpSummary');sum.textContent='';
     mpTiles.forEach(function(t){var n=p.summary[t[0]]||0;var b=el('button','mp-stat'+(n&&t[2]?' '+t[2]:''));b.type='button';b.setAttribute('data-mp-filter',t[0]);b.setAttribute('aria-pressed',mpFilter===t[0]&&t[0]!=='total'?'true':'false');b.appendChild(el('strong','',formatCount(n)));b.appendChild(el('span','',t[1]));b.title='Show '+(t[0]==='total'?'every VM':t[1].toLowerCase()+' VMs');sum.appendChild(b);});
-    byId('mpAdvice').textContent=mpAdvice(p);
+    shortInto('mpAdvice',mpAdvice(p));
     renderMpGoNoGo(p);mpRenderCutover(p);
     var pzn=vmArr(p.vms).length,pzc=p.cutovers||0;byId('mpPause').textContent=p.paused?'Resume the whole plan':'Pause the whole plan ('+pzn+' VM'+(pzn===1?'':'s')+(pzc?', '+pzc+' scheduled cutover'+(pzc===1?'':'s'):'')+')';
     var bar=byId('mpFilterBar');bar.textContent='';bar.classList.toggle('hidden',!mpFilter||mpFilter==='total');
@@ -15319,6 +15364,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(mpCx.id===p.id&&mpCx.sig===sig){return;}
     mpCx={id:p.id,sig:sig,c:cxFromSettings(saved)};
     var body=byId('mpCutoverBody');body.textContent='';var vms=mpCxVMs(p);
+    byId('mpCutover').classList.toggle('hidden',!vms.length);// Nothing left to set once every VM is cut over.
     if(!vms.length){body.appendChild(el('p','vm-note','Every VM of this plan is cut over.'));byId('mpCutoverSave').disabled=true;return;}
     byId('mpCutoverSave').disabled=false;
     cxEditor(body,mpCx.c,{prefix:'mpCx',vms:vms,server:p.server});
@@ -15983,7 +16029,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   setInterval(function(){if(activeTab==='plans'?Date.now()-mpLastPoll>=3000:Date.now()-mpLastPoll>=30000){mpLoad();}},1500);
   setInterval(function(){if(activeTab==='replication'?Date.now()-rpLastPoll>=4500:Date.now()-rpLastPoll>=30000){rpRefresh();}},1500);
   rpRefresh();
-  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); dockInit(); placeLoad();
+  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); dockInit(); infoApplyAll(); placeLoad();
   byId('vmInvTree').addEventListener('scroll',function(){placeInvSnapshot(false);});
   byId('vmDrawerBody').addEventListener('scroll',function(){placeInvSnapshot(false);});
   // ---- VM consoles (rule 68) ----
