@@ -46,7 +46,10 @@ type mbLeftoverInfo struct {
 	Count int `json:"count"`
 	// Elsewhere names the cluster node that owns a clustered role of this
 	// name when the host itself has no such VM.
-	Elsewhere   string           `json:"elsewhere"`
+	Elsewhere string `json:"elsewhere"`
+	// ElsewhereID is the Hyper-V ID of that clustered role's VM, when the
+	// cluster could say.
+	ElsewhereID string           `json:"elsewhereId"`
 	Disks       []mbLeftoverDisk `json:"disks"`
 	Checkpoints []string         `json:"checkpoints"`
 	Host        string           `json:"host"`
@@ -78,7 +81,12 @@ type mbLeftover struct {
 	CanClean bool `json:"canClean"`
 	// Direct is true when a disk is a copy itself (the VM may have written
 	// to it), so the copies are checked before the cutover.
-	Direct      bool     `json:"direct,omitempty"`
+	Direct bool `json:"direct,omitempty"`
+	// FromCutover is true when the cutover that just ran made this VM and
+	// then failed; CreateError is why (shown in place of "an earlier
+	// cutover left", which hid the real reason and invited a loop).
+	FromCutover bool     `json:"fromCutover,omitempty"`
+	CreateError string   `json:"createError,omitempty"`
 	Clustered   bool     `json:"clustered,omitempty"`
 	Checkpoints []string `json:"checkpoints,omitempty"`
 	// Why is the one-line reason; Detail says how it was recognised and
@@ -116,15 +124,24 @@ type mbMemoryTarget interface {
 // VM is given, so it could not start after the source is shut down. "" when
 // it fits or either figure is unknown.
 func mbMemoryShort(plan *mbPlan, vm *mbVM, needMB int64, info mbLeftoverInfo) string {
-	if !plan.Settings.StartVMs || needMB <= 0 || info.AvailableMB <= 0 || info.AvailableMB >= needMB {
+	if !plan.Settings.StartVMs || needMB <= 0 || info.AvailableMB <= 0 || info.AvailableMB >= needMB+mbMemoryHeadroomMB(needMB) {
 		return ""
 	}
 	host := info.Host
 	if host == "" {
 		host = "the Hyper-V host"
 	}
-	return fmt.Sprintf("The cutover did not start and nothing was changed: %s has %s of memory available and %s is given %s, so the new VM could not start. Free memory on %s (move or shut down other VMs there) or give the VM less memory, then cut over again.",
-		host, vmMemText(info.AvailableMB), vm.Name, vmMemText(needMB), host)
+	return fmt.Sprintf("The cutover did not start and nothing was changed: %s has %s of memory available and %s is given %s, which needs about %s free to start once Hyper-V's own share is counted, so the new VM could not start. Free memory on %s (move or shut down other VMs there) or give the VM less memory, then cut over again.",
+		host, vmMemText(info.AvailableMB), vm.Name, vmMemText(needMB), vmMemText(needMB+mbMemoryHeadroomMB(needMB)), host)
+}
+
+// mbMemoryHeadroomMB is what a VM needs on top of its own memory to start:
+// Hyper-V's per-VM overhead and the share of available memory (standby
+// cache, the host's reserve) it cannot hand to a new VM. DESK2107VM1
+// (2026-12-01) passed a check of available memory against its 16 GB alone
+// and then failed to start with "Not enough memory in the system".
+func mbMemoryHeadroomMB(needMB int64) int64 {
+	return 1024 + needMB/16
 }
 
 func vmMemText(mb int64) string {
@@ -220,6 +237,45 @@ func mbJudgeLeftover(plan *mbPlan, vm *mbVM, info mbLeftoverInfo, now time.Time)
 	detail += " The cutover copies the last changes and verifies every disk as always."
 	lo.Detail = detail
 	return lo
+}
+
+// mbLeftoverFromThisCutover rewrites a VM found right after a failed
+// creation: the cutover did run (the source is shut down), it made this VM
+// and the creation stopped for createErr. Clean up and cut over again makes
+// it again from the same copies, so it fails the same way until the cause
+// is fixed; the reason is therefore the first thing said.
+func mbLeftoverFromThisCutover(lo *mbLeftover, createErr error) {
+	if lo == nil || createErr == nil {
+		return
+	}
+	reason := strings.TrimSpace(createErr.Error())
+	lo.FromCutover, lo.CreateError = true, reason
+	if !lo.Ours {
+		return
+	}
+	host := lo.Host
+	if host == "" {
+		host = "the Hyper-V host"
+	}
+	lo.Why = fmt.Sprintf("The cutover made the new VM %s on %s but could not finish it.", lo.Name, host)
+	if mbStartFailedForMemory(reason) {
+		lo.Why = fmt.Sprintf("The cutover made the new VM %s on %s, but %s did not have enough free memory to start it.", lo.Name, host, host)
+		lo.Detail = "Everything else is done: the disks are copied and verified, the VM is created and the source VM is shut down, so nothing is lost. " +
+			"Make room for it (move or shut down another VM on " + host + ", or move this VM's role to a node with free memory in Failover Cluster Manager) and start it, then press Use this VM and finish the cutover. " +
+			"Clean up and cut over again would make the same VM again and stop the same way until there is room. To go back instead, start the source VM again."
+		return
+	}
+	lo.Detail = "The source VM is shut down and its last changes are copied and verified, so nothing is lost. " +
+		"If the VM only needs a step finished by hand (the reason is shown above), do it and press Use this VM and finish the cutover. " +
+		"Clean up and cut over again removes this unfinished VM and makes it again from the same copies; if the reason is still true it stops the same way, so fix that first. " +
+		"To go back instead, start the source VM again."
+}
+
+// mbStartFailedForMemory is a creation that stopped at Start-VM for lack
+// of memory on the host.
+func mbStartFailedForMemory(text string) bool {
+	t := strings.ToLower(text)
+	return strings.Contains(t, "not enough memory") || strings.Contains(t, "0x8007000e") || strings.Contains(t, "outofmemory")
 }
 
 // mbLeftoverText is the plan row's and All jobs and servers' line.
@@ -458,7 +514,7 @@ func mbLeftoverFindScript(name string, copies []string, report string) string {
 		quoted = append(quoted, vmPSQuote(strings.ToLower(c)))
 	}
 	fmt.Fprintf(b, "$ErrorActionPreference = 'Stop'\n$loName = %s\n$loCopies = @(%s)\n", vmPSQuote(name), strings.Join(quoted, ", "))
-	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0 }
+	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; elsewhereId = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0 }
 try { $lo.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { }
 try {
     Import-Module Hyper-V -ErrorAction Stop
@@ -493,7 +549,13 @@ try {
         try {
             Import-Module FailoverClusters -ErrorAction Stop
             $group = FailoverClusters\Get-ClusterGroup -Name $loName -ErrorAction SilentlyContinue
-            if ($group) { $lo.elsewhere = [string]$group.OwnerNode.Name }
+            if ($group) {
+                $lo.elsewhere = [string]$group.OwnerNode.Name
+                try {
+                    $res = @($group | FailoverClusters\Get-ClusterResource -ErrorAction Stop | Where-Object { [string]$_.ResourceType.Name -eq 'Virtual Machine' })
+                    if ($res.Count -eq 1) { $lo.elsewhereId = [string]($res[0] | FailoverClusters\Get-ClusterParameter -Name VmID -ErrorAction Stop).Value }
+                } catch { }
+            }
         } catch { }
     }
 } catch { $lo.error = $_.Exception.Message }

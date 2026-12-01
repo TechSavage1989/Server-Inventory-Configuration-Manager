@@ -1818,9 +1818,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				createTried = true
 				created, notes, err = r.target.Create(context.Background(), &snapshot, &vmCopy, result, log)
 				if err != nil {
+					createErr := err
 					err = errors.New("the disks are copied and the source VM is shut down, but the new VM was not created: " + err.Error() + ". Start the source VM again to go back, or fix the cause and cut over again")
-					// A VM made part way is offered Clean up and cut over again.
+					// A VM made part way is offered Clean up and cut over
+					// again, and says it was this cutover's, with the reason.
 					leftover, leftoverChecked = findLeftover()
+					mbLeftoverFromThisCutover(leftover, createErr)
 				}
 			}
 			return
