@@ -5735,7 +5735,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
 
   var tabButtons=document.querySelectorAll('.tab-button'); for(var i=0;i<tabButtons.length;i++){tabButtons[i].addEventListener('click',function(){switchTab(this.getAttribute('data-tab'));});}
-  // The top tabs move too (rule 126); Alt+1 to 5 keep naming the same
+  // The top tabs move too (rule 130); Alt+1 to 5 keep naming the same
   // sections wherever they are drawn, as Keyboard shortcuts lists them.
   tmMovable(document.querySelector('.app-tabs'),{key:'top',item:'.tab-button',natural:topTabs,id:function(n){return n.getAttribute('data-tab');},label:function(n){return n.childNodes[0].textContent.trim();}});
   ['migrationBundle','bundleWebContent'].forEach(function(id){byId(id).addEventListener('change',syncBundleCard);});
@@ -9159,7 +9159,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       placeMoved=true;
     });
   }
-  // ---- Movable tabs (rule 126, owner 2026-12-01: "tabs should be moveable
+  // ---- Movable tabs (rule 130, owner 2026-12-01: "tabs should be moveable
   // to organize at will"). tmMovable(strip,o) lets the items of one tab strip
   // be dragged into another order, or moved with Ctrl+Shift+Left/Right or the
   // right-click menu (Move left, Move right, Move to the start or end, Put
