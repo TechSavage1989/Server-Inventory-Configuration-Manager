@@ -2907,6 +2907,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // A note the cutover left while its fix-up had only started: the fix-up's
   // own status replaces it once it ends.
   var fixStartedNote=/^Fixing up .+ once Windows has started/;
+  // The cutover's note that no guest account was held is out of date once a
+  // fix-up of that VM is on the board (one without an account, say).
+  var fixNoAccountNote=/^No guest administrator account was entered/;
   // A migration plan VM's track and next step.
   function planTrack(v,plan){
     var fx=fixupStateOf(v.name),done=v.state==='done',failed=v.state==='failed',fixOn=!plan||!plan.settings||plan.settings.fixUp!==false;
@@ -14303,7 +14306,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(v.state!=='done'&&v.method!=='offline'&&mpEncHomeRe.test(v.error)){if(mpEncHomeVddkRe.test(v.error)){var rv=el('button','secondary-button','Retry with VDDK');rv.type='button';rv.setAttribute('data-mp-retry',v.id);rv.title='Copies '+v.name+' again now through VDDK';td.appendChild(rv);var lg=el('button','secondary-button','Open the VDDK log');lg.type='button';lg.setAttribute('data-mp-vddklog',v.id);lg.title='Opens VixDiskLib\'s own log on this computer';td.appendChild(lg);}else{var vd=el('button','secondary-button','Set up VDDK\u2026');vd.type='button';vd.setAttribute('data-mp-vddk',v.id);vd.title='Opens Help > Settings at the VDDK folder. Then Sync copies '+v.name+' while it runs.';td.appendChild(vd);}
         var of=el('button','secondary-button','Copy at cutover, while shut down');of.type='button';of.setAttribute('data-mp-offline',v.id);of.title=v.name+' is copied only when it is cut over, while it is off';td.appendChild(of);}
       if(canEject){var ej=el('button','secondary-button','Eject the CD/DVD images and copy again');ej.type='button';ej.setAttribute('data-mp-eject',v.id);ej.title='Turns on Eject CD/DVD and floppy images for this plan and copies '+v.name+' now';td.appendChild(ej);}}
-    vmArr(v.notes).filter(function(n){return !fixStartedNote.test(n)&&!(v.oldVM&&mpOldVMNote(n))&&!/^CLUSTER-ROLE-/.test(n);}).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',tcPlain(n)));});
+    var hasFix=vmArr((vmwareState()||{}).fixups).some(function(x){return String(x.vm).toLowerCase()===String(v.name).toLowerCase();});
+    vmArr(v.notes).filter(function(n){return !fixStartedNote.test(n)&&!(hasFix&&fixNoAccountNote.test(n))&&!(v.oldVM&&mpOldVMNote(n))&&!/^CLUSTER-ROLE-/.test(n);}).slice(-2).forEach(function(n){td.appendChild(el('div','mp-notes',tcPlain(n)));});
     if(v.verify){td.appendChild(mpVerifyBox(v));}
     if(v.state==='done'&&v.oldVM){td.appendChild(mpOldVMBox(v));}
     if(v.state==='done'&&v.hyperVId&&((mpPlanOfVM(v)||{}).settings||{}).cluster){td.appendChild(mpHABox(v,mpPlanOfVM(v)));}
