@@ -4615,8 +4615,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await f.page.locator('[data-mp-verify]').evaluateAll(n=>n.map(b=>b.getAttribute('data-mp-verify'))),['vm-a'],'only an in-sync VM that is not cut over offers Verify copy');
   await f.page.locator('[data-mp-verify="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='verify');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='verify');assert(call&&call.body.id==='p1'&&call.body.vmIds[0]==='vm-a',JSON.stringify(call&&call.body));
-  f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42};
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42% read back'),null,{timeout:15000});
+  f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42,bytes:42*1073741824,totalBytes:100*1073741824,bytesPerSecond:300*1048576,secondsLeft:198};
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-progress-text').textContent(),'42.0 GB of 100 GB checked · 300 MB/s · about 3 min left','Verify copy shows bytes checked, speed and time left like a copy');
+  assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-bar.verify[role=progressbar]').getAttribute('aria-valuenow'),'42','Verify copy has a live bar');
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),0,'a running verification is not started twice');
   await f.page.locator('[data-mp-verifystop="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='stopVerify');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
@@ -4726,6 +4728,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'cutting',live:{cutover:true,percent:100,phase:'verify',verifyPercent:37,bytesRead:2899102924,bytesPerSecond:1000,elapsed:600}});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 37%'),null,{timeout:15000});
   assert(!(await f.page.locator('#mpRows .mp-progress-text').textContent()).includes('/s'),'no falling average speed while verifying');
+  f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{verifyPercent:38,verifyBytes:38*1073741824,verifyTotalBytes:100*1073741824,verifyBytesPerSecond:250*1048576,verifySecondsLeft:254});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 38%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-progress-text').textContent(),'38.0 GB of 100 GB checked · 250 MB/s · about 4 min left · 10 min so far','the cutover\'s verify shows bytes checked, its own speed and time left');
+  assert.equal(await f.page.locator('#mpRows .mp-bar.verify').count(),1,'the verify bar is marked as a read-back');
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{phase:'create'});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
   assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'creating shows a moving bar');
@@ -5202,6 +5208,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===7);
   assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent()).includes('100 MB/s'));
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]').getAttribute('aria-valuenow'),'40');
+  // A cutover reading its new disks back fills Progress with the read-back, like the copy before it.
+  f.servers.rows[1]=Object.assign({},f.servers.rows[1],{state:'cuttingover',stateText:'Cutting over',reason:'The final copy is done; the new disks are being read back and checked (63%).',phase:'verify',percent:63,bytesRead:63*1073741824,bytesTotal:100*1073741824,bytesPerSecond:200*1048576,secondsLeft:190});
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]');return b&&b.getAttribute('aria-valuenow')==='63';},null,{timeout:15000});
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'Verifying 63% · 63.0 GB of 100 GB checked · 200 MB/s · about 3 min left');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');
   assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert(await f.page.locator('#asWhy').isVisible(),'the reason line keeps its space');
   await f.page.locator('#asSelectBy').selectOption('insync');await f.page.waitForFunction(()=>document.querySelector('#asSelCount').textContent==='2 servers selected');

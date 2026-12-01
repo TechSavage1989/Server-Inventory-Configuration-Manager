@@ -106,11 +106,16 @@ type asRow struct {
 	// Percent is the running copy's progress, -1 when nothing runs.
 	Percent int `json:"percent"`
 	// BytesRead lets the page measure speed when BytesPerSecond is 0.
-	BytesRead      int64     `json:"bytesRead,omitempty"`
-	BytesPerSecond int64     `json:"bytesPerSecond,omitempty"`
-	SecondsLeft    int64     `json:"secondsLeft,omitempty"`
-	LastSync       time.Time `json:"lastSync,omitempty"`
-	NextSync       time.Time `json:"nextSync,omitempty"`
+	BytesRead      int64 `json:"bytesRead,omitempty"`
+	BytesPerSecond int64 `json:"bytesPerSecond,omitempty"`
+	SecondsLeft    int64 `json:"secondsLeft,omitempty"`
+	// Phase is "verify" while the progress shown is a read-back of the new
+	// copies (a cutover's verify, or Verify copy), not a copy; BytesTotal
+	// is then the size being checked.
+	Phase      string    `json:"phase,omitempty"`
+	BytesTotal int64     `json:"bytesTotal,omitempty"`
+	LastSync   time.Time `json:"lastSync,omitempty"`
+	NextSync   time.Time `json:"nextSync,omitempty"`
 	// LastRound says how a plan VM's last round read its disks (the
 	// method, what change tracking reported, and why it read more).
 	LastRound *asLastRound `json:"lastRound,omitempty"`
@@ -357,6 +362,13 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	}
 	if vm.Live != nil {
 		row.Percent, row.BytesRead, row.BytesPerSecond, row.SecondsLeft = vm.Live.Percent, vm.Live.BytesRead, vm.Live.BytesPerSecond, vm.Live.SecondsLeft
+		if vm.Live.Phase == "verify" {
+			row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", vm.Live.VerifyPercent, vm.Live.VerifyBytes, vm.Live.VerifyTotalBytes
+			row.BytesPerSecond, row.SecondsLeft = vm.Live.VerifyBytesPerSecond, vm.Live.VerifySecondsLeft
+		}
+	} else if f := vm.Verify; f != nil && f.Running {
+		row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", f.Percent, f.Bytes, f.TotalBytes
+		row.BytesPerSecond, row.SecondsLeft = f.BytesPerSecond, f.SecondsLeft
 	}
 	behind := plan.Settings.SyncMinutes > 0 && row.LagSeconds > int64(plan.Settings.SyncMinutes)*60*2+600
 	switch {

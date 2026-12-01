@@ -683,6 +683,12 @@ type mbLiveView struct {
 	// is snapshot (taking the round's snapshot) or cleanup (removing it,
 	// which consolidates what changed meanwhile); -1 until it reports.
 	StagePercent int `json:"stagePercent"`
+	// While Phase is verify: bytes read back and checked of all the new
+	// disks, the read-back speed and the time it still needs.
+	VerifyBytes          int64 `json:"verifyBytes,omitempty"`
+	VerifyTotalBytes     int64 `json:"verifyTotalBytes,omitempty"`
+	VerifyBytesPerSecond int64 `json:"verifyBytesPerSecond,omitempty"`
+	VerifySecondsLeft    int64 `json:"verifySecondsLeft,omitempty"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
@@ -703,13 +709,25 @@ func (l *mbLive) view(now time.Time) mbLiveView {
 		}
 	}
 	verifyTotal, verifyDone := 0, 0
+	var verifyBytes, verifyTotalBytes int64
+	var verifyStarted time.Time
 	for _, p := range l.Disks {
 		if p.VerifyTotal > 0 {
 			verifyTotal += p.VerifyTotal
 			verifyDone += p.VerifyDone
+			verifyBytes += p.VerifyBytes
+			if p.VerifyTotalBytes > 0 {
+				verifyTotalBytes += p.VerifyTotalBytes
+			} else {
+				verifyTotalBytes += int64(p.VerifyTotal) * vmCopyChunkSize
+			}
+			if !p.VerifyStarted.IsZero() && (verifyStarted.IsZero() || p.VerifyStarted.Before(verifyStarted)) {
+				verifyStarted = p.VerifyStarted
+			}
 		} else if p.Done >= p.Chunks && p.Chunks > 0 && l.Cutover {
 			// A disk whose verify has not started yet still counts.
 			verifyTotal += p.Chunks
+			verifyTotalBytes += int64(p.Chunks) * vmCopyChunkSize
 		}
 	}
 	switch {
@@ -723,12 +741,32 @@ func (l *mbLive) view(now time.Time) mbLiveView {
 		v.Phase = "verify"
 		v.VerifyPercent = verifyDone * 100 / verifyTotal
 		v.SecondsLeft = 0
+		v.VerifyBytes, v.VerifyTotalBytes = verifyBytes, verifyTotalBytes
+		v.VerifyBytesPerSecond, v.VerifySecondsLeft = vmVerifyRate(verifyBytes, verifyTotalBytes, verifyStarted, now)
 	case l.Cutover && chunks == 0:
 		v.Phase = "shutdown"
 	default:
 		v.Phase = "copy"
 	}
 	return v
+}
+
+// vmVerifyRate is the read-back speed since started and the time the rest
+// needs at that speed; both are 0 until a second has passed.
+func vmVerifyRate(done, total int64, started, now time.Time) (perSecond, secondsLeft int64) {
+	if started.IsZero() || done <= 0 {
+		return 0, 0
+	}
+	elapsed := now.Sub(started).Seconds()
+	if elapsed < 1 {
+		return 0, 0
+	}
+	rate := float64(done) / elapsed
+	perSecond = int64(rate)
+	if total > done && rate > 0 {
+		secondsLeft = int64(float64(total-done)/rate + 0.5)
+	}
+	return perSecond, secondsLeft
 }
 
 func anyVerifying(disks map[string]vmCopyProgress) bool {
