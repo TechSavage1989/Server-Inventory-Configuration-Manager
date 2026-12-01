@@ -208,6 +208,12 @@ type mbVM struct {
 	// RolledBack is set when the cutover was rolled back
 	// (movebatch_rollback.go).
 	RolledBack *mbRollback `json:"rolledBack,omitempty"`
+	// Leftover is a VM found under the new VM's name before a cutover
+	// (movebatch_leftover.go); the cutover waits until it is cleaned up.
+	Leftover *mbLeftover `json:"leftover,omitempty"`
+	// CutoverFailed is when the last cutover failed; cleared by the next
+	// successful round or cutover.
+	CutoverFailed time.Time `json:"cutoverFailed,omitempty"`
 	// SyncNow asks for a round at the next sweep.
 	SyncNow bool `json:"syncNow,omitempty"`
 	// Held says why the last round waited for space instead of copying
@@ -532,6 +538,11 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 			}
 			if mbVerifyRunning(vm) {
 				// Its copies are being read back; it syncs once that ends.
+				continue
+			}
+			if mbLeftoverBusy(vm) {
+				// A VM an earlier cutover left is being removed and the
+				// copies may be checked; nothing writes to them meanwhile.
 				continue
 			}
 			if !vm.CutoverAt.IsZero() && !now.Before(vm.CutoverAt) && (vm.Seeded || mbOffline(vm)) {
@@ -895,6 +906,7 @@ func (r *mbRunner) Load() error {
 		}
 	}
 	mbRollbackInterrupted(plans)
+	mbLeftoverInterrupted(plans)
 	r.plans = plans
 	return nil
 }
@@ -1221,6 +1233,8 @@ func mbCanCutOver(vm *mbVM) string {
 		return vm.Name + " has a test VM running; end the test first"
 	case vm.State == mbCutting:
 		return vm.Name + " is being cut over"
+	case mbLeftoverBusy(vm):
+		return vm.Name + " is being cleaned up; it cuts over when that ends"
 	case !vm.Seeded && !mbOffline(vm):
 		return vm.Name + " has not finished its first copy yet"
 	}
@@ -1720,6 +1734,20 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	var err error
 	var created string
 	var notes []string
+	var leftover *mbLeftover
+	leftoverChecked := false
+	findLeftover := func() (*mbLeftover, bool) {
+		finder, ok := r.target.(mbLeftoverTarget)
+		if !ok {
+			return nil, false
+		}
+		info, ferr := finder.FindLeftover(context.Background(), &snapshot, &vmCopy)
+		if ferr != nil {
+			log("Could not check the Hyper-V host for a VM named " + vmCopy.Name + ": " + ferr.Error())
+			return nil, false
+		}
+		return mbJudgeLeftover(&snapshot, &vmCopy, info, r.now()), true
+	}
 	func() {
 		defer func() {
 			if p := recover(); p != nil {
@@ -1730,6 +1758,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			// A cutover is never stopped half way by a pause: the guest may
 			// already be shut down.
 			log("Cutting over.")
+			// A VM of the new VM's name (one an earlier cutover left, or
+			// any other) stops the cutover before the source is touched.
+			if leftover, leftoverChecked = findLeftover(); leftover != nil {
+				err = errMBLeftover
+				return
+			}
 			if r.hooks != nil {
 				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
 					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
@@ -1750,6 +1784,8 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				created, notes, err = r.target.Create(context.Background(), &snapshot, &vmCopy, result, log)
 				if err != nil {
 					err = errors.New("the disks are copied and the source VM is shut down, but the new VM was not created: " + err.Error() + ". Start the source VM again to go back, or fix the cause and cut over again")
+					// A VM made part way is offered Clean up and cut over again.
+					leftover, leftoverChecked = findLeftover()
 				}
 			}
 			return
@@ -1799,6 +1835,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 		vm.State, vm.HyperVID, vm.CutOver, vm.CutoverAt, vm.Failures = mbDone, created, finished.UTC(), time.Time{}, 0
 		vm.CutoverPoint = time.Time{}
+		vm.Leftover, vm.CutoverFailed = nil, time.Time{}
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.LastSync = finished.UTC()
@@ -1819,11 +1856,20 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 	case err == nil:
 		vm.State, vm.Seeded, vm.Failures, vm.LastSync = mbReady, true, 0, finished.UTC()
+		vm.CutoverFailed = time.Time{}
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.Held = ""
 		if result.Round != nil {
 			r.logFor(vm.Name, mbRoundSummary(vm))
+		}
+	case errors.Is(err, errMBLeftover):
+		// Nothing was changed: not a failure, and never retried by itself.
+		vm.State, vm.Error, vm.CutoverAt, vm.CutoverPoint = mbReadyOrWaiting(vm), "", time.Time{}, time.Time{}
+		vm.Leftover = leftover
+		r.logFor(vm.Name, "The cutover did not start: "+leftover.Why+" "+leftover.Detail)
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: "+leftover.Why)
 		}
 	case !item.Cutover && pgHeld(err):
 		// Waiting for space: not a failure. It asks again in a while.
@@ -1850,7 +1896,10 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.Failures++
 		if item.Cutover {
 			// Never retried by itself: someone must look at the source.
-			vm.CutoverAt = time.Time{}
+			vm.CutoverAt, vm.CutoverFailed = time.Time{}, finished.UTC()
+			if leftoverChecked {
+				vm.Leftover = leftover
+			}
 			if result != nil && result.ShutDown {
 				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
 			}

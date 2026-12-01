@@ -172,5 +172,7 @@ func mbTestScriptsForParsing(t *testing.T) map[string]string {
 	scripts["end-id"] = mbEndTestScript(test)
 	scripts["find-id"] = mbFindTestScript(test, mbTestRoot(nil, test))
 	scripts["start-vm"] = mbStartTestScript(test)
+	scripts["leftover-local"] = mbLeftoverFindScript("APP'01", []string{`D:\c\APP'01\disk1.vhdx`}, "[Console]::Out.WriteLine(%s)")
+	scripts["leftover-remote"] = mbLeftoverFindScript("APP'01", []string{`D:\c\APP'01\disk1.vhdx`}, "Write-Output (%s)")
 	return scripts
 }
