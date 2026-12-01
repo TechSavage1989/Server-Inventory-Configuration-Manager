@@ -32,6 +32,14 @@ try {
     foreach ($v in $running) { $sum += [int]$v.ProcessorCount }
     $room.runningVCPUs = $sum
 } catch { }
+# Shielded VM local certificates with their private key (read only): a
+# VM with a virtual TPM starts only where its node's certificates are.
+try {
+    $svmStore = 'Cert:\LocalMachine\Shielded VM Local Certificates'
+    $room.guardians = @()
+    if (Test-Path -LiteralPath $svmStore) { $room.guardians = @(Get-ChildItem -LiteralPath $svmStore -ErrorAction Stop | Where-Object { $_.HasPrivateKey } | ForEach-Object { [string]$_.Thumbprint }) }
+    $room.guardiansRead = $true
+} catch { $room.guardiansRead = $false }
 `)
 	b.WriteString(strings.Replace(report, "%s", "'"+mbRoomPrefix+"' + ($room | ConvertTo-Json -Compress)", 1) + "\n")
 	return b.String()
@@ -63,6 +71,7 @@ func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM
 	in.MinMB, in.MinWhat = mbGuestMinMB(m)
 	in.SourceMB, in.DynamicOK = int64(m.MemoryMB), !mbKeepsOwnMemory(m)
 	in.DynMinMB = in.MinMB
+	in.VTPM = m.VTPM && strings.EqualFold(m.Firmware, "efi")
 	m, _ = mbSized(m, vm.Size)
 	in.NeedMB, in.NeedCPUs = int64(m.MemoryMB), m.CPUs
 	if !mbRemote(plan) {

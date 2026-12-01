@@ -730,6 +730,8 @@ async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await 
 // for the pane to show it.
 async function mpPick(f,name){await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:name}).first().locator('td').nth(1).click();await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},name,{timeout:15000});return f.page.locator('#mpPane');}
 async function asPick(f,key){await f.page.locator('#asRows tr[data-as-key="'+key+'"] td').nth(1).click();await f.page.waitForFunction(k=>{const r=document.querySelector('#asRows tr.dp-selected');return r&&r.getAttribute('data-as-key')===k;},key,{timeout:15000});return f.page.locator('#asPane');}
+// Opens the shown tool's About (rule 142), where its description and explaining notes live.
+async function aboutOpen(f){const b=f.page.locator('.tool-pane.active .card-header .info-toggle:visible').first();if(await b.getAttribute('aria-expanded')!=='true'){await b.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
 // Prepare and fix up is a wizard: pick a machine card, or open a step from its step bar.
 async function pfPick(f,mode){await f.page.locator('#pfStepper [data-pf-go="0"]').click();await f.page.locator('[data-pf-mode="'+mode+'"]').click();await f.page.locator('#pfNext').click();}
@@ -1881,8 +1883,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Resize with the grip, hide, and both are remembered with the pick.
   const body=f.page.locator('#mpPane .dp-body'),h0=(await body.boundingBox()).height,g=await f.page.locator('#mpPane .dp-grip').boundingBox();
   await f.page.mouse.move(g.x+g.width/2,g.y+g.height/2);await f.page.mouse.down();await f.page.mouse.move(g.x+g.width/2,g.y-60,{steps:5});await f.page.mouse.up();
-  const h1=(await body.boundingBox()).height;assert(Math.abs(h1-h0-60)<=8,'the grip resizes the pane: '+h0+' to '+h1);
-  await f.page.locator('#mpPane [data-dp-hide]').click();assert(await body.isHidden(),'Hide details hides the pane body');
+  const h1=(await body.boundingBox()).height;assert(Math.abs(h1-h0-60)<=8,'the grip resizes the pane: '+h0+' to '+h1);const barAtBottom=async w=>{const vp=f.page.viewportSize();await f.page.setViewportSize({width:1904,height:3200});await f.page.waitForTimeout(250);const g=await f.page.evaluate(()=>{const b=document.getElementById('mpBar').getBoundingClientRect(),sc=document.getElementById('mpBar').closest('.mp-body').getBoundingClientRect();const r=document.getElementById('mpRows').getBoundingClientRect();return {b:b.bottom,s:sc.bottom,short:r.bottom<b.top-200};});assert(g.short,'the plan list is short enough at 3200 px to show the empty space: '+JSON.stringify(g));await f.page.setViewportSize(vp);await f.page.waitForTimeout(150);assert(Math.abs(g.b-g.s)<=3,'the plan action bar stays at the bottom of the window '+w+': '+JSON.stringify(g));};await barAtBottom('after the pane grows');
+  await f.page.locator('#mpPane [data-dp-hide]').click();assert(await body.isHidden(),'Hide details hides the pane body');await barAtBottom('with the details hidden');
   await f.page.waitForTimeout(1600);assert.equal(f.uiPlace.saved.pane.mp.hide,true);assert(Math.abs(f.uiPlace.saved.pane.mp.h-h1)<=2);assert.equal(f.uiPlace.saved.pick.mpvm,nextId);
   await f.page.reload();await goTool(f,'plans');await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},nextName,{timeout:15000});
   assert(await f.page.locator('#mpPane .dp-body').isHidden(),'the pane stays hidden after a restart');
@@ -2268,10 +2270,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const rolesOff=await f.page.locator('#vmRolesSummary').textContent();assert(rolesOff.includes('Run this application on the Hyper-V host')&&rolesOff.includes('SRV-DEMO-01) is not a Hyper-V host'),rolesOff);
   f.state.vmware.hyperVHere=true;f.state.vmware.inventorySerial=3;
   await f.page.waitForFunction(()=>document.querySelector('#vmMove .vm-runs-on').textContent.includes('Runs on the Hyper-V host (this computer)')&&!document.querySelector('#vmMoveCopy').disabled);
-  await f.page.locator('#vmRoles > summary').click();assert.equal(await f.page.locator('#vmRolesGrid .vm-role').count(),3);
+  await aboutOpen(f);await f.page.locator('#vmRoles > summary').click();assert.equal(await f.page.locator('#vmRolesGrid .vm-role').count(),3);
   assert.equal(await f.page.locator('#vmRolesGrid .vm-role.here h4').textContent(),'The Hyper-V host that will run the VM');assert((await f.page.locator('#vmRolesFlow').textContent()).includes('this application on the Hyper-V host'));
   await f.page.setViewportSize({width:1440,height:1000});await f.page.locator('#vmwareBody').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:shots+'/vmware-roles-1440x1000.png'});
-  await goTool(f,'movevms');await f.page.locator('#vmRoles > summary').click();await openVm(f,'vm-app01');await f.page.locator('#vmMoveCopy').waitFor();
+  await goTool(f,'movevms');await aboutOpen(f);await f.page.locator('#vmRoles > summary').click();await openVm(f,'vm-app01');await f.page.locator('#vmMoveCopy').waitFor();
   assert.equal(await f.page.locator('#vmMoveFolder').getAttribute('placeholder'),'D:\\Migration\\VMware-Copies\\APP01');
   assert((await f.page.locator('#vmMove').textContent()).includes('No Hyper-V switch is named for VM-Servers'));
   assert(await f.page.locator('input[data-vm-move="quiesce"]').isChecked());
@@ -2444,7 +2446,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await goTool(f,'plans');
   // The list shows each tool's name and one line; Works with and its tags are folded into the tool's About this tool.
   assert(!await f.page.locator('[data-tool="plans"] .tool-works').isVisible(),'Works with is not on the card');assert(!await f.page.locator('[data-tool="replicate"] .tool-runs').isVisible(),'only the selected card says where it runs');assert(await f.page.locator('[data-tool="plans"] .tool-runs').isVisible());
-  assert(!await f.page.locator('#toolWorks-tabPlans').isVisible(),'About this tool starts folded');await f.page.locator('#toolAbout-tabPlans summary').click();
+  assert(!await f.page.locator('#toolWorks-tabPlans').isVisible(),'About this tool starts folded');await aboutOpen(f);assert(await f.page.locator('#toolWorks-tabPlans').isVisible());
   const about=await f.page.locator('#toolWorks-tabPlans').textContent();assert(about.includes('Works with')&&about.includes('Pick this when')&&about.includes('Runs on the Hyper-V host'),about);
   assert.equal(await f.page.locator('.hero').count(),0,'no banner above the tabs on any screen');
   for(const size of [{width:1440,height:1000},{width:1008,height:690},{width:784,height:522}]){await f.page.setViewportSize(size);await f.page.keyboard.press('Alt+3');

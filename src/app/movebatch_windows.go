@@ -858,7 +858,23 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 	case "checkOldVM":
-		go a.recheckOldVMs(true)
+		// Read one cut-over VM's old VM from vCenter now and say what came
+		// of it (movebatch_oldvm_windows.go). Changes nothing.
+		if len(input.VMIDs) != 1 {
+			go a.recheckOldVMs(true)
+			break
+		}
+		message, checkErr := a.checkPlanOldVM(input.ID, input.VMIDs[0])
+		if checkErr != nil {
+			if m, ok := checkErr.(*userMsg); ok {
+				writeUserError(response, http.StatusBadRequest, m)
+				return
+			}
+			fail(http.StatusBadRequest, strings.ToUpper(checkErr.Error()[:1])+checkErr.Error()[1:]+".")
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "message": message})
+		return
 	case "ha", "checkHA":
 		// Make highly available (or Check again): read the VM's failover
 		// cluster role and, for ha, add it when it is missing

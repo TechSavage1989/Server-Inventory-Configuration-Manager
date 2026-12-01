@@ -278,8 +278,9 @@ func (r *mbRunner) SetSize(id string, vmIDs []string, size mbSize) ([]string, er
 // can give at least 1 GB or the VM's current size already fits.
 func mbFitMB(in mbPlaceInput) (int64, string) {
 	best, node := int64(0), ""
+	certs := mbVTPMProblems(in)
 	for _, n := range in.Nodes {
-		if n.Error != "" || (n.State != "" && !strings.EqualFold(n.State, "Up")) {
+		if n.Error != "" || (n.State != "" && !strings.EqualFold(n.State, "Up")) || mbVTPMProblemFor(certs, n.Name) != "" {
 			continue
 		}
 		if in.NeedCPUs > 0 && n.CPUs > 0 && n.CPUs < in.NeedCPUs {

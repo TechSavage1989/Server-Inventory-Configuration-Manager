@@ -457,7 +457,7 @@ func guestFixSummary(name, state string, report *guestAutoFixReport) string {
 func guestAutoFixWanted(vm vmMachine, started bool, user string) (bool, string) {
 	switch {
 	case !started:
-		return false, "The new VM was left off, so it was not fixed up. Start it, then use Prepare and fix up."
+		return false, "The new VM was not running when the cutover finished, so it was not fixed up. Start it, then use Fix up now or Fix up without an account on this row."
 	case strings.TrimSpace(user) == "":
 		return false, "No guest administrator account was entered, so the new VM was not fixed up. Enter one in Move VMs and use Fix up now, or use Prepare and fix up."
 	}

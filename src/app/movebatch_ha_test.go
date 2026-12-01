@@ -211,3 +211,31 @@ func TestClusterRoleScriptQuotesValuesAndOnlyAddsTheRole(t *testing.T) {
 		t.Fatalf("detail %q", merged.Detail)
 	}
 }
+
+// A role read while the cluster showed it Offline (the VM still off, or
+// started outside the cluster, DESK2107VM1 2026-12-01) is read again, so the
+// row never keeps an old Offline; an Online role is left alone.
+func TestPlanClusterRoleReadOfflineIsReadAgain(t *testing.T) {
+	fake := &mbFakeTarget{}
+	runner, now := mbTestRunner(t, fake)
+	runner.target = &mbHAFakeTarget{mbFakeTarget: fake, present: map[string]bool{}}
+	plan, _ := runner.Create("HA", "vc.example.com", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2, Cluster: true}, mbVMs("app01", "app02"))
+	runner.mu.Lock()
+	p, _ := runner.planLocked(plan.ID)
+	at := now.Add(-5 * time.Minute)
+	for i, status := range []string{"Offline", "Online"} {
+		p.VMs[i].State, p.VMs[i].HyperVID = mbDone, "11111111-2222-3333-4444-55555555555"+string(rune('0'+i))
+		p.VMs[i].HA = &mbHA{State: mbHAAdded, Status: status, At: at, Cluster: "CL01", Owner: "HV01"}
+	}
+	runner.mu.Unlock()
+	due := runner.HADue()
+	if len(due) != 1 || due[0].Name != "app01" {
+		t.Fatalf("due %v", due)
+	}
+	runner.mu.Lock()
+	p.VMs[0].HA.At = *now
+	runner.mu.Unlock()
+	if due := runner.HADue(); len(due) != 0 {
+		t.Fatalf("read again at once: %v", due)
+	}
+}

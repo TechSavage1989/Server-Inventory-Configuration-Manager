@@ -84,8 +84,8 @@ func TestGuestAutoFixWanted(t *testing.T) {
 		user    string
 		why     string
 	}{
-		{vmMachine{Name: "HV01", Source: vmSourceHyperV}, false, "x", "left off"},
-		{vmware, false, "x", "left off"},
+		{vmMachine{Name: "HV01", Source: vmSourceHyperV}, false, "x", "not running"},
+		{vmware, false, "x", "not running"},
 		{vmware, true, " ", "account"},
 	} {
 		if ok, why := guestAutoFixWanted(c.vm, c.started, c.user); ok || !strings.Contains(why, c.why) {

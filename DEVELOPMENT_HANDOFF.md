@@ -1,3 +1,11 @@
+## Release preparation for 3.4.16
+
+3.4.16 release preparation (2026-12-01). Tool headers and banners take one line, with About for the rest (#487); Migration plans keeps the action bar and details pane at the bottom of the window when the pane is resized or hidden (#484, rule 137); a VM with a virtual TPM starts only on a node whose Shielded VM local certificates every other node holds (#486, rule 140); Check the old VM shows its reading and a cluster role read as Offline is read again (#485). The published upgrade starts from the signed v3.4.15 executable, SHA-256 56cbb06a0c4f9dcab264c73f3fbb9a6196bd6ac4071bd60260bf63fdc6495304. Reading the Shielded VM certificate store on real cluster nodes still needs field validation.
+
+## Published 3.4.15
+
+v3.4.15 was published 2026-12-01 12:25 UTC (7:25 AM Eastern) from main b6cf244822bd1141083eb6c84f1a984dc36ebaa5 (fix #479, preparation #481, batch #482 merge commit 7a59250, publication #483). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46644090762 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.14. The executable's SHA-256 is 56cbb06a0c4f9dcab264c73f3fbb9a6196bd6ac4071bd60260bf63fdc6495304 (35787568 bytes), the baseline for the next published-upgrade check. The README, tour and demo were refreshed in #481. Dynamic memory on a real Hyper-V host still needs field validation.
+
 ## Release preparation for 3.4.15
 
 3.4.15 release preparation (2026-12-01). Dynamic memory on Hyper-V gets its own minimum and maximum per plan VM, and a cutover with no node that has room offers Turn on Dynamic Memory beside Start with less memory (#479, rule 141). The published upgrade starts from the signed v3.4.14 executable, SHA-256 34c2932d0281e7225c69bcb406a2ac9061ed1e9a08d4d3447725198418a00faa. Dynamic memory on a real Hyper-V host still needs field validation.
