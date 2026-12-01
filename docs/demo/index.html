@@ -371,6 +371,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-wrap{width:100%;height:100%;min-height:0;overflow:hidden}
 .restore-wrap>.card{height:100%;min-height:0;margin-bottom:0;display:flex;flex-direction:column;overflow:hidden}
 .restore-wrap>.card>.card-header{flex:0 0 auto}
+:where(.restore-wrap>.card>.card-body){flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
 #restoreBody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
 .restore-source-actions{display:flex;flex-wrap:wrap;gap:calc(8*var(--sp))}
 .restore-path{margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#34465f;overflow-wrap:anywhere}
@@ -3513,12 +3514,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function haChip(r){var c=el('span','mp-chip'+(haStatusCls[r.status]||''),haStatusText[r.status]||r.status||'');if(r.why){c.title=r.why;}return c;}
   function haKindText(r){return (r.platform==='hyperv'?'Hyper-V ':'ESXi ')+(r.kind==='cluster'?'cluster':'host');}
+  // Other records of the same machine or cluster (read by address, by name or through another server).
+  function haAlsoText(r){var a=vmArr(r.also);if(!a.length){return '';}return 'Also read as '+a.map(function(x){return x.name===x.server?x.name:x.name+' through '+x.server;}).join(', ');}
+  // Hyper-V reads before 3.4.9 did not list adapters, so 0 there means not recorded.
+  function haNicsText(r){return r.kind==='cluster'?vmArr(r.members).length+' hosts':(r.nicsRead===false&&!r.nics?'Not recorded':String(r.nics||0));}
   function haOpen(){haLoad(function(err){haShowError(err||'');haRender();},true);}
   function haShowError(t){var e=byId('haError');if(!e){return;}e.textContent=t||'';e.classList.toggle('hidden',!t);}
   function haMatches(r){
     if(haFilter&&haFilter!=='all'){if(haFilter==='hosts'?r.kind!=='host':r.status!==haFilter){return false;}}
     var q=trimText((byId('haSearch')||{}).value||'').toLowerCase();if(!q){return true;}
-    return [r.name,r.server,r.cluster,r.datacenter,r.model,r.serial,r.managementIp].concat(vmArr(r.macs)).join(' ').toLowerCase().indexOf(q)>=0;
+    return [r.name,r.server,r.cluster,r.datacenter,r.model,r.serial,r.managementIp,r.hostName||''].concat(vmArr(r.macs),vmArr(r.also).map(function(x){return x.name+' '+x.server;})).join(' ').toLowerCase().indexOf(q)>=0;
   }
   function haRender(){
     var tiles=byId('haTiles'),body=byId('haBody');if(!tiles||!body){return;}
@@ -3534,11 +3539,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(!shown.length){var tr2=el('tr',''),td2=el('td','','No recorded host matches.');td2.colSpan=8;tr2.appendChild(td2);body.appendChild(tr2);}
     shown.forEach(function(r){
       var tr=el('tr','');tr.setAttribute('data-ha-row',r.key);if(r.key===haOpenKey){tr.className='selected';}
-      var name=el('td',''),b=el('button','link-button',r.name);b.type='button';b.setAttribute('data-ha-open',r.key);b.addEventListener('click',function(){haShow(r.key);});name.appendChild(b);name.appendChild(el('div','vm-count-sub',haKindText(r)));tr.appendChild(name);
+      var name=el('td',''),b=el('button','link-button',r.name);b.type='button';b.setAttribute('data-ha-open',r.key);b.addEventListener('click',function(){haShow(r.key);});name.appendChild(b);name.appendChild(el('div','vm-count-sub',haKindText(r)+(r.hostName?' · '+r.hostName:'')));if(r.also&&r.also.length){name.appendChild(el('div','vm-count-sub',haAlsoText(r)));}tr.appendChild(name);
       var st=el('td','');st.setAttribute('data-sort',r.status);st.appendChild(haChip(r));tr.appendChild(st);
       tr.appendChild(el('td','',r.server||''));tr.appendChild(el('td','',r.cluster||''));tr.appendChild(el('td','',r.model||''));
       tr.appendChild(el('td','vm-mono',r.managementIp?ipMaskText(r.managementIp):''));
-      tr.appendChild(el('td','',r.kind==='cluster'?vmArr(r.members).length+' hosts':String(r.nics||0)));
+      var nc=el('td','',haNicsText(r));nc.setAttribute('data-sort',String(r.kind==='cluster'?vmArr(r.members).length:(r.nics||0)));if(r.nicsRead===false&&!r.nics&&r.kind!=='cluster'){nc.title='The read that made this record did not list network adapters. Read the host again in Discovery to record them.';}tr.appendChild(nc);
       var seen=el('td','',mpTime(r.lastSeen));seen.setAttribute('data-sort',r.lastSeen||'');tr.appendChild(seen);
       body.appendChild(tr);
     });
@@ -3551,7 +3556,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var rec=data.record||{},sum=(haRecords||[]).filter(function(r){return r.key===key;})[0]||{},h=rec.host||{},d=h.details||{};
       var card=el('div','hb-card ha-detail');var head=el('div','ha-detail-head');head.appendChild(el('h3','mp-heading',rec.name+' · '+haKindText(sum)));head.appendChild(haChip(sum));card.appendChild(head);
       if(sum.why){card.appendChild(el('div','migrate-help',sum.why));}
-      var kv=[['Read from',rec.server+(rec.serverType?' ('+rec.serverType+')':'')],['Datacenter',rec.datacenter||h.datacenter||''],['Cluster',rec.cluster||h.cluster||''],['First seen',mpTime(rec.firstSeen)],['Last seen',mpTime(rec.lastSeen)+(rec.readBy?' by '+rec.readBy:'')],['Model',sum.model||''],['Serial number',sum.serial||''],['Version',sum.version||''],['Processor',sum.cpu||''],['Memory',sum.memoryBytes?formatBytesShort(sum.memoryBytes):''],['Management address',sum.managementIp?ipMaskText(sum.managementIp):''],['Default gateway',d.defaultGateway||''],['DNS servers',vmArr(d.dnsServers).join(', ')],['NTP servers',vmArr(d.ntpServers).join(', ')],['VLANs',vmArr(sum.vlans).join(', ')],['Members',vmArr(rec.members).join(', ')],['VMs it ran',sum.vms?String(sum.vms):'']];
+      if(vmArr(sum.also).length){card.appendChild(el('div','migrate-help',haAlsoText(sum)+'. These are the same '+(sum.kind==='cluster'?'cluster':'machine (same serial number, BIOS UUID, adapter MAC address or DNS name)')+', so they are shown here once; the details below are from the read through '+rec.server+'.'));}
+      if(sum.kind==='host'&&sum.nicsRead===false&&!vmArr(d.physicalNics).length){card.appendChild(el('div','migrate-help','Its network adapters are not on record: the read that made this record did not list them. Read the host again in Discovery to record its adapters, MAC addresses and switches.'));}
+      var kv=[['Read from',rec.server+(rec.serverType?' ('+rec.serverType+')':'')],['Datacenter',rec.datacenter||h.datacenter||''],['Cluster',rec.cluster||h.cluster||''],['First seen',mpTime(rec.firstSeen)],['Last seen',mpTime(rec.lastSeen)+(rec.readBy?' by '+rec.readBy:'')],['Model',sum.model||''],['Serial number',sum.serial||''],['Version',sum.version||''],['Processor',sum.cpu||''],['Memory',sum.memoryBytes?formatBytesShort(sum.memoryBytes):''],['DNS name',sum.hostName||''],['Management address',sum.managementIp?ipMaskText(sum.managementIp):''],['Default gateway',d.defaultGateway||''],['DNS servers',vmArr(d.dnsServers).join(', ')],['NTP servers',vmArr(d.ntpServers).join(', ')],['VLANs',vmArr(sum.vlans).join(', ')],['Members',vmArr(rec.members).join(', ')],['VMs it ran',sum.vms?String(sum.vms):'']];
       card.appendChild(vmKv(kv.filter(function(p){return p[1];})));
       var table=function(title,heads,rows){if(!rows.length){return;}card.appendChild(el('h4','vm-subhead',title));var w=el('div','vm-table-wrap'),t=el('table','vm-table'),th=el('thead',''),hr=el('tr','');heads.forEach(function(x){hr.appendChild(el('th','',x));});th.appendChild(hr);t.appendChild(th);var tb=el('tbody','');rows.forEach(function(r){var tr=el('tr','');r.forEach(function(c,i){tr.appendChild(el('td',i===1?'vm-mono':'',c==null?'':String(c)));});tb.appendChild(tr);});t.appendChild(tb);w.appendChild(t);card.appendChild(w);};
       table('Network adapters',['Adapter','MAC address','Speed','Switch','Driver'],vmArr(d.physicalNics).map(function(n){return [n.device,n.mac,n.speedMb?(n.speedMb>=1000?n.speedMb/1000+' Gb/s':n.speedMb+' Mb/s'):'down',n.switch,n.driver];}));
@@ -3561,7 +3568,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       table('Datastores',['Datastore','Kind','Capacity'],vmArr(rec.datastores).map(function(s){return [s.name,s.type||'',s.capacityBytes?formatBytesShort(s.capacityBytes):''];}));
       var row=el('div','hb-actions');
       if(sum.buildable){row.appendChild(hbButton('Build a Hyper-V host from it','haBuild',function(){haBuildFrom([key]);},'primary-button'));}
-      var del=hbButton('Delete record…','haDelete',function(){openMigrateDialog({title:'Delete the record of '+rec.name+'?',paragraphs:['The record is moved to Host-Archive\\Deleted under this computer\'s application data, so it can be put back by hand. Nothing changes on any host.',sum.status==='removed'?'This host is no longer listed by '+rec.server+', so it is not recorded again unless it comes back.':'The next read of '+rec.server+' records it again while it is still listed.'],label:'Type the name',expected:rec.name,understand:'I understand the record of '+rec.name+' is removed from the list',button:'Delete record',path:'/api/hostarchive',body:{action:'delete',key:key},field:'confirm',after:function(data){{haRecords=vmArr(data.records);haOpenKey='';byId('haDetail').textContent='';haRender();}}});});
+      var del=hbButton('Delete record…','haDelete',function(){openMigrateDialog({title:'Delete the record of '+rec.name+'?',paragraphs:['The record is moved to Host-Archive\\Deleted under this computer\'s application data, so it can be put back by hand. Nothing changes on any host.'+(vmArr(sum.also).length?' The other records of the same '+(sum.kind==='cluster'?'cluster':'machine')+' ('+vmArr(sum.also).map(function(x){return x.name;}).join(', ')+') are moved with it.':''),sum.status==='removed'?'This host is no longer listed by '+rec.server+', so it is not recorded again unless it comes back.':'The next read of '+rec.server+' records it again while it is still listed.'],label:'Type the name',expected:rec.name,understand:'I understand the record of '+rec.name+' is removed from the list',button:'Delete record',path:'/api/hostarchive',body:{action:'delete',key:key},field:'confirm',after:function(data){{haRecords=vmArr(data.records);haOpenKey='';byId('haDetail').textContent='';haRender();}}});});
       row.appendChild(del);if(!sum.buildable&&sum.kind==='host'){row.appendChild(el('span','as-why','Its network adapters were not read, so it cannot be drafted from.'));}
       card.appendChild(row);box.appendChild(card);
     });
