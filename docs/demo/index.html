@@ -732,7 +732,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .rp-chip{display:inline-block;padding:2px calc(8*var(--sp));border-radius:10px;border:1px solid #d6e0ee;background:#f5f8fd;font-size:max(10.5px,calc(11*var(--fz)));color:#334156;white-space:nowrap}.rp-chip.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.rp-chip.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.rp-chip.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}
 .rp-jobs{margin-top:calc(8*var(--sp))}.rp-error{margin-top:calc(6*var(--sp));color:#9b2c22}.rp-editor,.rp-details{margin-top:calc(12*var(--sp))}.rp-disk-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:calc(4*var(--sp)) calc(12*var(--sp));align-items:end;padding:calc(6*var(--sp)) 0;border-bottom:1px solid #eef2f7}.rp-target select,.rp-target input{width:100%}.rp-disk-table{margin-top:calc(10*var(--sp))}
 @media (max-width:900px){.rp-grid,.rp-two,.rp-disk-row{grid-template-columns:minmax(0,1fr)}}
-.mp-body{display:flex;flex-direction:column;gap:calc(12*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.mp-plans{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp));align-items:center}.mp-plan-button[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#f7faff}.mp-open-note{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.mp-open-note ul{margin:calc(4*var(--sp)) 0 0 calc(18*var(--sp));padding:0}.mp-picker{max-height:260px;overflow:auto;border:1px solid #dbe3ed;border-radius:8px;padding:calc(4*var(--sp)) calc(8*var(--sp));background:#fff}.mp-pick{display:flex;gap:calc(8*var(--sp));align-items:center;padding:calc(3*var(--sp)) 0;border-bottom:1px solid #f0f3f8;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-pick:last-child{border-bottom:0}.mp-pick .vm-note{margin-left:auto}.mp-pick.disabled{color:#7a8597}.mp-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(4*var(--sp)) calc(14*var(--sp));margin-top:calc(6*var(--sp))}.mp-checks label{font-size:max(10.5px,calc(12.5*var(--fz)));display:flex;gap:calc(6*var(--sp));align-items:flex-start}.mp-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.mp-advice{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-actions{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:flex-end;margin-top:var(--s2)}.mp-actions .cfm-tick{margin:0 0 calc(7*var(--sp));align-items:center}.mp-actions .vm-field{margin-top:0}.mp-actions:not(:has(.vm-field)){align-items:center}.mp-actions .vm-field input{height:calc(32*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(9*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));background:#fff;color:inherit}:not(.migrate-cards)>.migrate-card+.migrate-card,.mp-actions+.migrate-card{margin-top:max(8px,calc(12*var(--sp)))}.mp-actions button{height:auto;min-width:0;min-height:calc(32*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-actions input{max-width:220px}.mp-table td{vertical-align:top}.mp-table .vm-note{display:block}.mp-err{color:#9b2c22;font-size:max(10.5px,calc(12*var(--fz)));overflow-wrap:anywhere}.err-line{display:block}.err-line>summary{cursor:pointer;list-style:none}.err-line>summary::-webkit-details-marker{display:none}.err-toggle{color:#1f5fbf;text-decoration:underline;white-space:nowrap}.err-line[open] .err-toggle{display:none}.err-more{margin-top:calc(3*var(--sp));white-space:pre-wrap;overflow-wrap:anywhere}.mp-oldvm,.mp-ha{margin-top:calc(4*var(--sp))}.mp-rb{margin-top:var(--s2);padding:var(--s2) var(--s3);border:1px solid #f0cf8a;border-radius:8px;background:#fff9ea;display:flex;flex-direction:column;gap:var(--s1)}.mp-rb-title{font-weight:600;color:#74551f}.mp-list{margin:calc(6*var(--sp)) 0}.mp-list-path{flex:1 1 420px;min-width:0}#mpListBox #mpListPath{width:auto;flex:1 1 0}.mp-list-table td,.mp-list-table th{text-align:left;padding:calc(3*var(--sp)) calc(8*var(--sp))}
+.mp-body{display:flex;flex-direction:column;gap:calc(12*var(--sp));overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto}.mp-planbar{display:flex;align-items:center;gap:var(--s2);min-width:0;padding:var(--s1) 0;border-bottom:1px solid #e6ebf2}.mp-planbar-label{flex:0 0 auto;font-weight:650;color:#334156;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-plans{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;gap:var(--s1);align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:2px}.mp-planbar .mp-new{flex:0 0 auto;margin-left:auto;height:calc(32*var(--fz));min-height:0;padding:0 calc(16*var(--sp))}.mp-plan-button{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--s1);max-width:clamp(150px,22vw,320px);height:calc(30*var(--fz));padding:0 calc(6*var(--sp)) 0 calc(12*var(--sp));border:1px solid #cbd5e3;border-radius:999px;background:#fff;color:#1f2d3d;font:inherit;font-size:max(10.5px,calc(12.5*var(--fz)));cursor:pointer;white-space:nowrap}.mp-plan-button:hover{border-color:#94a8c4;background:#f7f9fc}.mp-plan-button:focus-visible{outline:2px solid #2563eb;outline-offset:1px}.mp-plan-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mp-plan-badge{flex:0 0 auto;min-width:2.6em;text-align:center;padding:1px calc(6*var(--sp));border-radius:999px;background:#eef2f7;color:#41526a;font-size:max(10.5px,calc(11.5*var(--fz)));font-weight:650}.mp-plan-button.done .mp-plan-badge{background:#e3f4e8;color:#1d6b3a}.mp-plan-button.failed .mp-plan-badge{background:#fde8e6;color:#9b2c22}.mp-plan-button[aria-pressed="true"]{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;background:#eef4ff;color:#173e8f;font-weight:600}.mp-planbar.empty .mp-plans{display:none}.mp-open-note{margin:0;color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.dock-list{--dock-top-h:0px}.dock-top{position:sticky;top:calc(-1*var(--dock-pad-top,12px));z-index:5;display:flex;flex-direction:column;gap:var(--s2);margin:0 calc(-1*var(--dock-pad-x,14px));padding:var(--s2) var(--dock-pad-x,14px);background:#fff;border-bottom:1px solid #e6ebf2}.dock-bar{position:sticky;bottom:calc(-1*var(--dock-pad-bottom,12px));z-index:5;display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) calc(-1*var(--dock-pad-x,14px)) calc(-1*var(--dock-pad-bottom,12px));padding:var(--s2) var(--dock-pad-x,14px) var(--dock-pad-bottom,12px);background:#fff;border-top:1px solid #d5deea;box-shadow:0 -8px 14px -12px rgba(15,23,42,.45)}.as-body>.dock-bar{margin-top:auto}.dock-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.dock-row button{height:auto;min-width:0;min-height:calc(32*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.dock-count{flex:0 0 auto;min-width:10.5em;font-weight:650;color:#1f2d3d;font-size:max(10.5px,calc(12.5*var(--fz)))}.dock-label{flex:0 0 auto;color:#1f2d3d;font-size:max(10.5px,calc(12.5*var(--fz)))}.dock-field{flex-direction:row!important;align-items:center;margin-top:0!important;gap:var(--s1)!important;font-size:max(10.5px,calc(12*var(--fz)));color:#41526a}.dock-field input{height:calc(32*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(9*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));background:#fff;color:inherit;max-width:220px}.dock-row .cfm-tick{margin:0;align-items:center}.dock-row .dock-actions{flex:1 1 auto;min-width:0}.dock-more>summary{cursor:pointer;color:#1f5fbf;font-size:max(10.5px,calc(12*var(--fz)));white-space:nowrap}.dock-more[open]{flex:1 0 100%}.dock-more .migrate-help{margin:var(--s1) 0 0}.dock-bar .fv-why,.dock-bar .migrate-inline-status{margin:0}.dock-list .vm-table th{top:calc(var(--dock-top-h) - var(--dock-pad-top,12px))}.dock-list .vm-table-wrap .vm-table th,.dock-list .as-table-wrap .vm-table th{top:0}@media (min-width:1101px){.dock-list .as-table-wrap{overflow:visible}.dock-list .as-table-wrap .vm-table th{top:calc(var(--dock-top-h) - var(--dock-pad-top,12px))}}@media (max-height:760px){.dock-top .mp-stat,.dock-top .as-stat{display:flex;align-items:baseline;gap:6px;min-width:0;padding:4px 10px}.dock-top .mp-stat strong,.dock-top .as-stat strong{display:inline;font-size:14px}.dock-top .mp-stat span,.dock-top .as-stat span{white-space:nowrap}}.mp-open-note ul{margin:calc(4*var(--sp)) 0 0 calc(18*var(--sp));padding:0}.mp-picker{max-height:260px;overflow:auto;border:1px solid #dbe3ed;border-radius:8px;padding:calc(4*var(--sp)) calc(8*var(--sp));background:#fff}.mp-pick{display:flex;gap:calc(8*var(--sp));align-items:center;padding:calc(3*var(--sp)) 0;border-bottom:1px solid #f0f3f8;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-pick:last-child{border-bottom:0}.mp-pick .vm-note{margin-left:auto}.mp-pick.disabled{color:#7a8597}.mp-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(4*var(--sp)) calc(14*var(--sp));margin-top:calc(6*var(--sp))}.mp-checks label{font-size:max(10.5px,calc(12.5*var(--fz)));display:flex;gap:calc(6*var(--sp));align-items:flex-start}.mp-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(8*var(--sp)) calc(12*var(--sp))}.mp-advice{padding:calc(8*var(--sp)) calc(10*var(--sp));border:1px solid #c9d6ea;border-radius:8px;background:#f5f8fd;font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-actions{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:flex-end;margin-top:var(--s2)}.mp-actions .cfm-tick{margin:0 0 calc(7*var(--sp));align-items:center}.mp-actions .vm-field{margin-top:0}.mp-actions:not(:has(.vm-field)){align-items:center}.mp-actions .vm-field input{height:calc(32*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(9*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));background:#fff;color:inherit}:not(.migrate-cards)>.migrate-card+.migrate-card,.mp-actions+.migrate-card{margin-top:max(8px,calc(12*var(--sp)))}.mp-actions button{height:auto;min-width:0;min-height:calc(32*var(--fz));padding:2px calc(12*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)))}.mp-actions input{max-width:220px}.mp-table td{vertical-align:top}.mp-table .vm-note{display:block}.mp-err{color:#9b2c22;font-size:max(10.5px,calc(12*var(--fz)));overflow-wrap:anywhere}.err-line{display:block}.err-line>summary{cursor:pointer;list-style:none}.err-line>summary::-webkit-details-marker{display:none}.err-toggle{color:#1f5fbf;text-decoration:underline;white-space:nowrap}.err-line[open] .err-toggle{display:none}.err-more{margin-top:calc(3*var(--sp));white-space:pre-wrap;overflow-wrap:anywhere}.mp-oldvm,.mp-ha{margin-top:calc(4*var(--sp))}.mp-rb{margin-top:var(--s2);padding:var(--s2) var(--s3);border:1px solid #f0cf8a;border-radius:8px;background:#fff9ea;display:flex;flex-direction:column;gap:var(--s1)}.mp-rb-title{font-weight:600;color:#74551f}.mp-list{margin:calc(6*var(--sp)) 0}.mp-list-path{flex:1 1 420px;min-width:0}#mpListBox #mpListPath{width:auto;flex:1 1 0}.mp-list-table td,.mp-list-table th{text-align:left;padding:calc(3*var(--sp)) calc(8*var(--sp))}
 .ac{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s1);min-width:0}.ac-head{padding:var(--s2) var(--s3);border:1px solid #d6e0ee;border-radius:8px;background:#f5f8fd;color:#1b2942;font-size:max(10.5px,calc(13*var(--fz)))}.ac-head.good{border-color:#a7d8b8;background:#f2fbf5;color:#1f6a3a}.ac-head.warning{border-color:#f0cf8a;background:#fff9ea;color:#74551f}.ac-head.danger{border-color:#f1b3ad;background:#fff4f3;color:#9b2c22}.ac-head.active{border-color:#b7cbef;background:#f3f7fe;color:#1f4fa3}.ac-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1)}.ac-step{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);padding:var(--s1) 0;border-bottom:1px solid #eef2f7;font-size:max(10.5px,calc(12.5*var(--fz)))}.ac-step:last-child{border-bottom:0}.ac-label{flex:0 0 11em;font-weight:600;color:#1b2942}.ac-label::before{display:inline-block;width:1.4em;font-weight:700}.ac-step.ok .ac-label::before{content:"\2713";color:#1d8a52}.ac-step.run .ac-label::before{content:"\2026";color:#2563eb}.ac-step.warn .ac-label::before{content:"!";color:#b7791f}.ac-step.fail .ac-label::before{content:"\2715";color:#c2413a}.ac-step.todo .ac-label::before{content:"\25CB";color:#7a889b}.ac-step.skip .ac-label::before{content:"\2013";color:#9aa6b5}.ac-step.skip{color:#7a889b}.ac-text{flex:1 1 14em;min-width:0;color:#334156;overflow-wrap:anywhere}.ac-step button{margin-left:auto;min-width:0;width:auto;min-height:calc(28*var(--fz));padding:calc(3*var(--sp)) calc(12*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.ac-actions{margin-top:0}.ac-details>summary{cursor:pointer;color:#1f5fbf;font-size:max(10.5px,calc(12.5*var(--fz)))}.ac-details[open]{padding-bottom:var(--s1)}.ac-dsec{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid #eef2f7}.ac-dhead{font-weight:600;color:#33445c;font-size:max(10.5px,calc(12*var(--fz)));margin-bottom:var(--s1)}.ac-dsec .vm-fixup{margin-top:0}.tc-slot:not(:empty)+.ac-cp-none{display:none}.ac-dsec .tc-slot{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
 .mp-verify{margin-top:calc(4*var(--sp))}.mp-notes{color:#1f6a3a;font-size:max(10.5px,calc(12*var(--fz)))}.mp-read{margin-top:calc(2*var(--sp))}.mp-read-how{display:block;font-size:max(10.5px,calc(12*var(--fz)));font-weight:600;color:#33445c}.mp-read.good .mp-read-how{color:#1f6a3a}.mp-read.good .mp-read-how::before{content:"\2713  "}.mp-read.warning .mp-read-how{color:#7a5410}.mp-read.warning .mp-read-how::before{content:"!  "}.mp-why{color:#7a5410;font-size:max(10.5px,calc(11.5*var(--fz)));overflow-wrap:anywhere}
 .nw-subheading{margin:calc(10*var(--sp)) 0 calc(4*var(--sp));font-size:max(10.5px,calc(13*var(--fz)));font-weight:650;color:#33445c}.cx-vms{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.cx-vm,.cx-preview{border:1px solid #dbe3ed;border-radius:8px;padding:calc(8*var(--sp)) calc(10*var(--sp));background:#fbfcfe;display:flex;flex-direction:column;gap:calc(6*var(--sp))}.cx-vm-head{display:flex;flex-wrap:wrap;gap:calc(4*var(--sp)) calc(10*var(--sp));align-items:baseline}.cx-dns{display:flex;flex-direction:column;gap:calc(6*var(--sp));margin-top:calc(6*var(--sp))}.cx-preview-actions{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp)) calc(12*var(--sp));align-items:center}.cx-previews{display:flex;flex-direction:column;gap:calc(6*var(--sp))}.cx-changes,.cx-steps{margin:0;padding-left:calc(18*var(--sp));font-size:max(10.5px,calc(12*var(--fz)))}.cx-status{margin-top:calc(6*var(--sp));padding:calc(6*var(--sp)) calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#fbfcfe}.cx-step.failed{color:#9b2c22}.cx-step.waiting{color:#7a5410}.cx-step.done{color:#1f6a3a}.dr-panel{display:flex;flex-direction:column;gap:calc(8*var(--sp))}.dr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:calc(8*var(--sp))}.dr-tile{border:1px solid #dbe3ed;border-radius:8px;padding:calc(8*var(--sp)) calc(10*var(--sp));background:#fff;display:flex;flex-direction:column;gap:calc(2*var(--sp))}.dr-tile strong{font-size:max(12px,calc(16*var(--fz)))}.dr-tile span{font-size:max(10.5px,calc(12*var(--fz)));color:#4a5568}.dr-tile.bad{border-color:#e0a49d;background:#fdf3f2}.dr-table td,.dr-table th{white-space:nowrap}
@@ -988,7 +988,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 }
 @media(max-height:720px) and (max-width:800px){.server-panel{padding:6px 12px}.setup-layout{gap:8px}}
 @media(max-height:560px){
- .card-header{display:none}.collection-wrap>.card>.card-body{padding-top:9px}.status-message{display:none}
+ .card-header{display:none}.collection-wrap>.card>.card-body{padding-top:9px;--dock-pad-top:9px}.status-message{display:none}
  .log-title{display:none}.log-tools{width:100%}.log-tools input[type=search]{flex:1 1 120px;width:auto}
  .scope-note #scopeHint{display:none}
 }
@@ -1074,7 +1074,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.4.12. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.4.13. Update checks begin after startup.</div>
         <ul class="update-notes hidden" id="updateNotes"></ul>
       </div>
       <div class="update-actions">
@@ -1894,8 +1894,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
           <div class="mp-signin hidden" id="mpSignIn"></div>
           <div class="mp-signin hidden" id="mpHvConnect" data-hv-wait="mp"></div>
           <div class="restore-alert danger hidden" id="mpError" role="alert"></div>
+          <div class="mp-planbar" id="mpPlanBar"><span class="mp-planbar-label" id="mpPlanBarLabel">Plans</span><div class="mp-plans" id="mpPlanList" aria-labelledby="mpPlanBarLabel"></div><button class="primary-button mp-new" id="mpNewButton" type="button">New plan</button></div>
+          <div id="mpEmpty"></div>
           <p class="vm-note mp-open-note">Plans run while this application is open on this computer, signed in to vCenter or ESXi in Discovery. Leave it open for scheduled copies and cutovers.</p>
-          <div class="mp-plans" id="mpPlanList" aria-label="Plans"></div>
           <section class="migrate-card hidden" id="mpNew" aria-labelledby="mpNewTitle">
             <h4 id="mpNewTitle">New migration plan</h4>
             <p class="migrate-help" id="mpNewHelp">The VMs come from the inventory read in Discovery. Waves come from Plan and runbook; the network map there names the Hyper-V switch for each network.</p>
@@ -1948,29 +1949,29 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <div class="migrate-row"><button class="primary-button" id="mpCreate" type="button">Create plan</button><button class="secondary-button" id="mpCancelNew" type="button">Cancel</button></div>
             <div class="migrate-inline-status" id="mpNewStatus" role="status" aria-live="polite"></div>
           </section>
-          <section class="hidden" id="mpDetail" aria-labelledby="mpDetailTitle">
+          <section class="hidden dock-list" id="mpDetail" aria-labelledby="mpDetailTitle">
             <h4 class="mp-heading" id="mpDetailTitle"></h4>
             <div class="vm-note" id="mpDetailSettings"></div>
-            <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
+            <div class="dock-top" id="mpDock" aria-label="Plan summary and actions">
+              <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
+              <div class="dock-row"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
+            </div>
             <div class="mp-advice" id="mpAdvice" role="status"></div>
-            <div class="mp-actions"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button></div>
             <details class="nw-advanced" id="mpCutover"><summary>Cutover actions: new addresses, DNS records, services, a command and scripts</summary><div id="mpCutoverBody"></div><div class="mp-actions"><button class="secondary-button" id="mpCutoverSave" type="button">Save cutover actions</button><span class="helper" id="mpCutoverStatus"></span></div></details>
             <div class="mp-filter-bar hidden" id="mpFilterBar"></div>
             <table class="vm-table mp-table"><thead><tr><th><input type="checkbox" id="mpAllRows" aria-label="Select every VM shown"></th><th>VM</th><th>Wave</th><th>State</th><th>Last sync</th><th>Next</th><th>Cutover</th></tr></thead><tbody id="mpRows"></tbody></table>
-            <div class="mp-actions"><span class="vm-note" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
             <section class="migrate-card hidden" id="mpGoNoGo" aria-labelledby="mpGoTitle">
               <h4 id="mpGoTitle">Ready to cut over? Wave by wave</h4>
-              <p class="migrate-help">Each wave still to cut over is checked: every VM copied and in sync, nothing failed or under test, tested once, and no SQL Server or domain controller problem found by the optional checks. Cut over wave selects that wave's VMs for the cutover below.</p>
+              <p class="migrate-help">Each wave still to cut over is checked: every VM copied and in sync, nothing failed or under test, tested once, and no SQL Server or domain controller problem found by the optional checks. Cut over wave selects that wave's VMs in the bar below.</p>
               <div class="mp-go-list" id="mpGoRows"></div>
             </section>
-            <section class="migrate-card" aria-labelledby="mpCutTitle">
-              <h4 id="mpCutTitle">Cut over the selected VMs</h4>
-              <p class="migrate-help">Each VM's guest is shut down through VMware Tools (or the Hyper-V shutdown service), its last changes are copied and verified, and the Hyper-V VM is created on the copies. VMs cut over in wave order, each on its own: one failing never stops the others, and a VM whose final copy fails is never created. Test first: a test VM runs on differencing disks with its network disconnected, so production is untouched, and syncs for that VM wait until you end the test.</p>
-              <div class="mp-actions"><label class="vm-field">At (this computer's time)<input id="mpCutAt" type="datetime-local"></label><label class="vm-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label></div>
-              <div class="mp-actions"><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button></div>
+            <div class="dock-bar" id="mpBar" aria-labelledby="mpCutTitle">
+              <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
+              <div class="dock-row mp-cut-row"><strong class="dock-label" id="mpCutTitle">Cut over the selected VMs</strong><label class="vm-field dock-field">At (this computer's time)<input id="mpCutAt" type="datetime-local"></label><label class="vm-field dock-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button>
+                <details class="dock-more" id="mpCutMore"><summary>What happens</summary><p class="migrate-help">Each VM's guest is shut down through VMware Tools (or the Hyper-V shutdown service), its last changes are copied and verified, and the Hyper-V VM is created on the copies. VMs cut over in wave order, each on its own: one failing never stops the others, and a VM whose final copy fails is never created. Test first: a test VM runs on differencing disks with its network disconnected, so production is untouched, and syncs for that VM wait until you end the test.</p></details></div>
               <div class="fv-why" id="mpCutWhy"></div>
-            </section>
-            <div class="migrate-inline-status" id="mpStatus" role="status" aria-live="polite"></div>
+              <div class="migrate-inline-status" id="mpStatus" role="status" aria-live="polite"></div>
+            </div>
           </section>
         </div>
       </div></div>
@@ -2182,22 +2183,24 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
     <section class="tool-pane" id="tabServers" aria-label="All jobs and servers">
       <div class="restore-wrap"><div class="card">
         <div class="card-header"><div><div class="card-title">All jobs and servers</div><div class="card-subtitle">Everything this console moves, replicates, converts or restores, in one list: agent replication jobs, Migration plans, Move VMs copies, disk conversions, restores and file share moves, servers with the agent but no job, and the VMs of the inventory read in Discovery that nothing moves yet. Tick as many as you like and act on them together; Open takes you to the tool with that job's own settings.</div></div></div>
-        <div class="card-body as-body">
+        <div class="card-body as-body dock-list">
           <div class="as-help migrate-help"><strong>How it works.</strong> Each row shows how it is moved and one state from the same set for every method. <strong>Initial copy</strong> means the first full copy is running; <strong>In sync</strong> means a whole copy exists and stays current, so it can be tested and cut over. Actions run one server after another through each method's own rules, and one server failing never stops the others. Migration plans and test failovers from replication copies show only when this runs on the Hyper-V host that holds them.</div>
           <div class="restore-alert danger hidden" id="asError" role="alert"></div>
-          <div class="as-summary" id="asSummary" aria-label="Server summary"></div>
-          <div class="as-customers hidden" id="asCustomers" aria-label="Customers and sites"></div>
-          <div class="as-toolbar">
-            <input id="asSearch" type="search" placeholder="Filter by name, address or state" aria-label="Filter servers" spellcheck="false" autocomplete="off">
-            <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
-            <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
-            <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
-            <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
-            <span class="vm-note" id="asSelCount">No servers selected.</span>
+          <div class="mp-signin hidden" id="asHvConnect" data-hv-wait="as"></div>
+          <div class="dock-top" id="asDock" aria-label="Summary and filters">
+            <div class="as-summary" id="asSummary" aria-label="Server summary"></div>
+            <div class="as-customers hidden" id="asCustomers" aria-label="Customers and sites"></div>
+            <div class="as-toolbar">
+              <input id="asSearch" type="search" placeholder="Filter by name, address or state" aria-label="Filter servers" spellcheck="false" autocomplete="off">
+              <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
+              <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
+              <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
+              <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
+            </div>
+            <div class="as-filter-bar hidden" id="asFilterBar"></div>
           </div>
-          <div class="as-filter-bar hidden" id="asFilterBar"></div>
-          <div class="as-actions" id="asActions" aria-label="Actions on the selected servers"></div>
-          <div class="as-why" id="asWhy"></div>
+          <div class="as-table-wrap"><table class="vm-table as-table" id="asTable"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col" data-col="customer">Customer or site</th><th scope="col" data-col="method">Moved by</th><th scope="col">State</th><th scope="col" data-col="progress">Progress</th><th scope="col" data-col="last">Last copy</th><th scope="col" data-col="next">Next sync</th><th scope="col" data-col="wave">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
+          <div class="vm-empty hidden" id="asEmpty"></div>
           <section class="migrate-card as-form hidden" id="asFormInstall" aria-labelledby="asInstTitle">
             <h4 id="asInstTitle">Set up agents on the selected servers</h4>
             <p class="migrate-help">Install the agent locally on each source server, then pair it with this console. Existing jobs keep running. Edit a server name below if its guest name differs.</p>
@@ -2263,16 +2266,17 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
             <label class="vm-field as-narrow"><span id="asTestConfirmLabel">Type the number of servers to confirm</span><input id="asTestConfirm" type="text" inputmode="numeric" maxlength="4" spellcheck="false" autocomplete="off"></label>
             <div class="migrate-row"><button class="primary-button" id="asTestRun" type="button">Start test VMs</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
           </section>
-          <div class="migrate-inline-status" id="asStatus" role="status" aria-live="polite"></div>
-          <div class="mp-signin hidden" id="asHvConnect" data-hv-wait="as"></div>
           <section class="migrate-card as-results hidden" id="asResults" aria-labelledby="asResultsTitle">
             <div class="as-results-head"><h4 id="asResultsTitle"></h4><button class="secondary-button hidden" id="asBulkStop" type="button">Stop after this server</button><button class="secondary-button" id="asResultsClose" type="button">Close</button></div>
             <div class="as-bar active" id="asBulkBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="as-bar-fill"></span></div>
             <ul class="as-result-list" id="asBulkList"></ul>
             <pre class="as-log hidden" id="asPushLog"></pre>
           </section>
-          <div class="as-table-wrap"><table class="vm-table as-table" id="asTable"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col" data-col="customer">Customer or site</th><th scope="col" data-col="method">Moved by</th><th scope="col">State</th><th scope="col" data-col="progress">Progress</th><th scope="col" data-col="last">Last copy</th><th scope="col" data-col="next">Next sync</th><th scope="col" data-col="wave">Wave and cutover</th><th scope="col" aria-label="Open"></th></tr></thead><tbody id="asRows"></tbody></table></div>
-          <div class="vm-empty hidden" id="asEmpty"></div>
+          <div class="dock-bar" id="asBar" aria-label="Actions on the selected servers">
+            <div class="dock-row"><span class="dock-count" id="asSelCount">No servers selected.</span><div class="as-actions dock-actions" id="asActions" aria-label="Actions on the selected servers"></div></div>
+            <div class="as-why" id="asWhy"></div>
+            <div class="migrate-inline-status" id="asStatus" role="status" aria-live="polite"></div>
+          </div>
         </div>
       </div></div>
     </section>
@@ -2406,7 +2410,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.4.12</strong> · Collector <strong>v3.4.12</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.4.13</strong> · Collector <strong>v3.4.13</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2586,8 +2590,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.4.12 · Collector v3.4.12</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.4.12.</div></div>
+    <div class="about-versions">Interface v3.4.13 · Collector v3.4.13</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.4.13.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -9105,7 +9109,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // kept too. Switching back, or opening the application again, returns to
   // the same place. Saved in Settings\ui-place.json (ui_place.go) because the
   // guest browser profile is disposable.
-  var place={inv:{},scroll:{},sort:{},cols:{},order:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
+  var place={inv:{},scroll:{},sort:{},cols:{},order:{},pick:{}},placeKey='',placeLoaded=false,placeMoved=false,placeTimer=null,placeSent='',placeShown=null,placeInput=0;
   function placeKeyOf(inv){return inv?String(inv.server||'').toLowerCase()+'|'+(inv.serverType||''):'';}
   function placeVisible(n){return !!(n&&n.getClientRects().length);}
   // Copies the shown connection's place; force is for the moment a new
@@ -9170,7 +9174,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,order:place.order,pick:place.pick},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -9184,6 +9188,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
       var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
       var to=placeObj(saved.order);Object.keys(to).forEach(function(k){if(!place.order[k]&&Array.isArray(to[k])){place.order[k]=to[k].filter(function(x){return typeof x==='string';}).slice(0,tmMax);}});tmApplyAll();
+      var pk=placeObj(saved.pick);Object.keys(pk).forEach(function(k){if(!place.pick[k]&&typeof pk[k]==='string'&&pk[k].length<200){place.pick[k]=pk[k];}});if(place.pick.plan&&mpState&&!mpPickedByHand&&!mpEditing){mpChoosePlan(place.pick.plan,false);}
       var co=placeObj(saved.cols);Object.keys(co).forEach(function(k){if(!place.cols[k]){place.cols[k]=placeObj(co[k]);}});colsApplyAll();
       if(!placeMoved){
         var t=placeObj(saved.tools);['discovery','migration'].forEach(function(tab){if(tools[t[tab]]&&tools[t[tab]].tab===tab){activeTool[tab]=t[tab];}});
@@ -9265,6 +9270,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   ['mousedown','wheel'].forEach(function(t){window.addEventListener(t,function(e){if(tmMenuEl&&!(e.target&&e.target.nodeType===1&&tmMenuEl.contains(e.target))){tmMenuClose(false);}},true);});
   ['resize','blur'].forEach(function(t){window.addEventListener(t,function(e){if(e.target===window){tmMenuClose(false);}});});
   function tmClearMarks(strip){Array.prototype.forEach.call(strip.querySelectorAll('.tm-before,.tm-after,.tm-dragging'),function(n){n.classList.remove('tm-before','tm-after','tm-dragging');});}
+  // Pinned list layout (rule 135): a list page puts its summary and the
+  // buttons that act on the whole list in .dock-top, which stays at the top
+  // of the scrolling card, and the buttons that act on the ticked rows in
+  // .dock-bar, which stays at its bottom. The list scrolls between them, and
+  // a table's header row sticks just under .dock-top (--dock-top-h).
+  function dockInit(){
+    Array.prototype.forEach.call(document.querySelectorAll('.dock-top'),function(top){
+      var list=top.closest('.dock-list');if(!list||top.getAttribute('data-dock-ready')){return;}top.setAttribute('data-dock-ready','1');
+      var set=function(){var h=top.offsetHeight;list.style.setProperty('--dock-top-h',(h>0?h:0)+'px');
+        // The docks reach the scrolling box's edges, whatever padding it has.
+        var sc=list;while(sc&&sc!==document.body&&!/auto|scroll/.test(getComputedStyle(sc).overflowY)){sc=sc.parentElement;}
+        if(sc&&sc!==document.body){var cs=getComputedStyle(sc);list.style.setProperty('--dock-pad-top',cs.paddingTop);list.style.setProperty('--dock-pad-bottom',cs.paddingBottom);list.style.setProperty('--dock-pad-x',cs.paddingLeft);}};
+      set();if(window.ResizeObserver){new ResizeObserver(set).observe(top);}
+    });
+  }
+  // Scrolls a box into the part of its list that neither dock covers.
+  function dockReveal(e){
+    if(!e||!e.getClientRects().length){return;}var sc=e.parentElement;while(sc&&sc!==document.body&&!/auto|scroll/.test(getComputedStyle(sc).overflowY)){sc=sc.parentElement;}if(!sc||sc===document.body){return;}
+    var list=e.closest('.dock-list'),top=list&&list.querySelector('.dock-top'),bar=list&&list.querySelector('.dock-bar'),q=sc.getBoundingClientRect(),r=e.getBoundingClientRect();
+    var lo=q.top+(top?top.offsetHeight:0),hi=q.bottom-(bar?bar.offsetHeight:0);
+    if(r.top<lo){sc.scrollTop-=lo-r.top+8;}else if(r.bottom>hi){sc.scrollTop+=Math.min(r.bottom-hi+8,r.top-lo-8);}
+  }
   function tmMovable(strip,o){
     if(!strip){return;}
     strip.tmOpts=o;var items=tmItems(strip,o);
@@ -11931,7 +11958,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asOpen(){asLoad();custLoad();if(!rpState){rpRefresh();}if(!mpState){mpLoad();}}
   function asPost(body,done){
     if(asBusy){return;}asBusy=true;syncAs();vmSetStatus('asStatus','',false);
-    request('POST','/api/servers',body,function(err,data){asBusy=false;if(err){vmSetStatus('asStatus',err,true);}else{byId('asResults').classList.remove('hidden');}if(done){done(err,data||{});}asLoad();});
+    request('POST','/api/servers',body,function(err,data){asBusy=false;if(err){vmSetStatus('asStatus',err,true);}else{byId('asResults').classList.remove('hidden');dockReveal(byId('asResults'));}if(done){done(err,data||{});}asLoad();});
   }
   // asMeasure turns successive polls of bytes read into a speed when the
   // method does not report one.
@@ -12185,7 +12212,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       byId('asTestSwitchField').classList.toggle('hidden',!test||!list.some(function(r){return r.kind==='job';}));
       var sw=byId('asTestSwitch'),keep=sw.value;while(sw.options.length>1){sw.remove(1);}vmArr(mpState&&mpState.switches).forEach(function(s){sw.appendChild(new Option(s.name+' ('+s.type+')',s.name));});sw.value=keep;if(sw.value!==keep){sw.value='';}
     }
-    var form=byId(id);if(form.scrollIntoView){form.scrollIntoView({block:'nearest'});}
+    dockReveal(byId(id));
     syncAs();
   }
   // The cutover form's preview: when each wave of the selection cuts over.
@@ -13936,7 +13963,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     b.push(total?formatBytesShort(done)+' of '+formatBytesShort(total)+' checked':'Reading the new disks back to check every block');
     b.push(rate?formatBytesShort(rate)+'/s':'measuring speed');if(left){b.push(xferDuration(left)+' left');}return b;}
   function mpDuration(sec){sec=Math.round(Number(sec)||0);if(sec<60){return sec+' s';}if(sec<3600){return Math.round(sec/60)+' min';}var m=Math.round(sec%3600/60);return Math.floor(sec/3600)+' h'+(m?' '+m+' min':'');}
-  function mpLoad(){mpLastPoll=Date.now();var q=mpSwitchesLoaded?'':'?switches=1';request('GET','/api/plans'+q,null,function(err,data){if(err){return;}mpState=data||{};if(byId('ptDialog').open&&!pt.busy){ptRender();}if(!mpSwitchesLoaded&&mpState.switches){mpSwitchesLoaded=true;mpFillSwitches();}if(!mpSelected&&vmArr(mpState.plans).length){mpSelected=mpState.plans[0].id;}renderMp();});}
+  function mpLoad(){mpLastPoll=Date.now();var q=mpSwitchesLoaded?'':'?switches=1';request('GET','/api/plans'+q,null,function(err,data){if(err){return;}mpState=data||{};if(byId('ptDialog').open&&!pt.busy){ptRender();}if(!mpSwitchesLoaded&&mpState.switches){mpSwitchesLoaded=true;mpFillSwitches();}if(!mpSelected&&vmArr(mpState.plans).length){var rp=place.pick&&place.pick.plan;mpSelected=rp&&vmArr(mpState.plans).some(function(x){return x.id===rp;})?rp:mpState.plans[0].id;}renderMp();});}
   function mpFillSwitches(){var sel=byId('mpTestSwitch'),keep=sel.value;while(sel.options.length>1){sel.remove(1);}vmArr(mpState.switches).forEach(function(s){sel.appendChild(new Option(s.name+' ('+s.type+')',s.name));});sel.value=keep;}
   function mpOpen(){mpLoad();if(!vmInventory&&!vmInvLoading){loadVmInventory(0);}}
   function mpPost(body,statusId,done){if(mpBusy){return;}mpBusy=true;syncMpButtons();request('POST','/api/plans',body,function(err,data){mpBusy=false;if(statusId){vmSetStatus(statusId,err||'',!!err);}if(done){done(err,data||{});}mpLoad();});}
@@ -14028,10 +14055,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     renderMpSignIn(mpEditing?null:plan);
     renderHvWaits();
     var list=byId('mpPlanList');list.textContent='';
-    vmArr(mpState.plans).forEach(function(p){var pc=custForPlan(p),b=el('button','secondary-button mp-plan-button',p.name+(pc?' · '+pc:'')+' ('+p.summary.done+'/'+p.summary.total+' cut over)');b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');list.appendChild(b);});
-    var add=el('button','primary-button','New plan');add.type='button';add.id='mpNewButton';list.appendChild(add);
-    tmMovable(list,{key:'plans',item:'.mp-plan-button',id:function(n){return n.getAttribute('data-mp-plan');},label:function(n){return n.textContent;}});
-    if(!vmArr(mpState.plans).length&&!mpEditing){list.appendChild(emptyState('No plans yet','No plans yet. Read vCenter, ESXi or a Hyper-V host in Discovery, then choose New plan, or let New migration build the plan with you.',[{label:'Start in New migration',id:'mpEmptyWizard',run:function(){nwStartWith('vms');}},{label:'Read VMware or Hyper-V in Discovery',run:function(){showTool('environment');}}]));}
+    vmArr(mpState.plans).forEach(function(p){var pc=custForPlan(p),sm=p.summary||{},b=el('button','mp-plan-button'+(sm.failed?' failed':sm.total&&sm.done===sm.total?' done':''));b.type='button';b.setAttribute('data-mp-plan',p.id);b.setAttribute('aria-pressed',p.id===mpSelected&&!mpEditing?'true':'false');
+      b.title=p.name+(pc?' \u00b7 '+pc:'')+': '+(sm.done||0)+' of '+(sm.total||0)+' VMs cut over'+(sm.failed?', '+sm.failed+' failed':'');
+      b.appendChild(el('span','mp-plan-name',p.name+(pc?' \u00b7 '+pc:'')));b.appendChild(el('span','mp-plan-badge',(sm.done||0)+'/'+(sm.total||0)));list.appendChild(b);});
+    tmMovable(list,{key:'plans',item:'.mp-plan-button',id:function(n){return n.getAttribute('data-mp-plan');},label:function(n){return n.title||n.textContent;}});
+    byId('mpPlanBar').classList.toggle('empty',!vmArr(mpState.plans).length);
+    var sel=list.querySelector('[aria-pressed="true"]');if(sel&&sel!==mpShownPlanTab){mpShownPlanTab=sel;var lr=list.getBoundingClientRect(),br=sel.getBoundingClientRect();if(br.left<lr.left||br.right>lr.right){list.scrollLeft+=br.left-lr.left-24;}}
+    var empty=byId('mpEmpty');empty.textContent='';
+    if(!vmArr(mpState.plans).length&&!mpEditing){empty.appendChild(emptyState('No plans yet','No plans yet. Read vCenter, ESXi or a Hyper-V host in Discovery, then choose New plan, or let New migration build the plan with you.',[{label:'Start in New migration',id:'mpEmptyWizard',run:function(){nwStartWith('vms');}},{label:'Read VMware or Hyper-V in Discovery',run:function(){showTool('environment');}}]));}
+    byId('mpNewButton').setAttribute('aria-pressed',mpEditing&&!mpEditing.id?'true':'false');
     byId('mpNew').classList.toggle('hidden',!mpEditing);
     byId('mpDetail').classList.toggle('hidden',!plan||!!mpEditing);
     if(mpEditing){renderMpPicker();}
@@ -14740,9 +14772,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpCutCancel').disabled=mpBusy||!ids.length;byId('mpSyncSel').disabled=mpBusy||!ids.length;byId('mpRemoveSel').disabled=mpBusy||!ids.length;
     byId('mpCreate').disabled=mpBusy;byId('mpSyncAll').disabled=mpBusy||!p||p.paused;
   }
+  var mpShownPlanTab=null,mpPickedByHand=false;
   byId('mpPlanList').addEventListener('click',function(e){
-    var b=e.target.closest('[data-mp-plan]');if(b){mpSelected=b.getAttribute('data-mp-plan');mpEditing=null;mpRowsChosen={};mpFilter='';renderMp();return;}
-    if(e.target.closest('#mpNewButton')){mpEditing={};mpPicks={};mpListReset();mpFillForm(null);if(!vmInventory&&!vmInvLoading){loadVmInventory(0);}renderMp();byId('mpName').focus();}
+    var b=e.target.closest('[data-mp-plan]');if(b){mpPickedByHand=true;mpChoosePlan(b.getAttribute('data-mp-plan'),true);}
+  });
+  // The plan shown is remembered with the other places (ui-place.json), so it comes back after a restart.
+  function mpChoosePlan(id,save){if(!id){return;}if(mpState&&!vmArr(mpState.plans).some(function(x){return x.id===id;})){return;}mpSelected=id;mpEditing=null;mpRowsChosen={};mpFilter='';if(save){place.pick.plan=id;placeSave();}if(mpState){renderMp();}}
+  byId('mpNewButton').addEventListener('click',function(e){
+    {mpEditing={};mpPicks={};mpListReset();mpFillForm(null);if(!vmInventory&&!vmInvLoading){loadVmInventory(0);}renderMp();byId('mpName').focus();}
   });
   byId('mpStartMode').addEventListener('change',function(){byId('mpStartAtField').classList.toggle('hidden',byId('mpStartMode').value!=='at');});
   byId('mpPickFilter').addEventListener('input',function(){mpPickText=byId('mpPickFilter').value;renderMpPicker();});
@@ -14750,7 +14787,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('mpPickWaveGo').addEventListener('click',mpPickWave);
   byId('mpGoRows').addEventListener('click',function(e){var mk=e.target.closest('[data-mp-marktested]');if(mk){var mp=mpPlan();if(mp){mpPost({action:'markTested',id:mp.id,vmIds:mk.getAttribute('data-mp-marktested').split(',')},'mpStatus');}return;}var b=e.target.closest('[data-mp-gowave]');if(!b||b.disabled){return;}var p=mpPlan();if(!p){return;}var w=Number(b.getAttribute('data-mp-gowave'));
     mpRowsChosen={};vmArr(p.vms).forEach(function(v){if(v.state!=='done'&&(v.wave||0)===w){mpRowsChosen[v.id]=true;}});mpFilter='';renderMp();
-    var card=byId('mpCutTitle');if(card&&card.scrollIntoView){card.scrollIntoView({block:'start'});}var c=byId('mpConfirmTick')||byId('mpConfirm');if(c){c.focus();}});
+    var c=byId('mpConfirmTick')||byId('mpConfirm');if(c&&!c.disabled){c.focus();}else{var n=byId('mpCutNow');if(n){n.focus();}}});
   byId('mpPickAll').addEventListener('click',function(){Array.prototype.forEach.call(document.querySelectorAll('#mpPicker input[data-mp-pick]'),function(cb){if(!cb.disabled&&cb.parentNode.querySelector('.run-ready')){mpPicks[cb.getAttribute('data-mp-pick')]=true;}});renderMpPicker();});
   byId('mpCancelNew').addEventListener('click',function(){mpEditing=null;mpPickText='';byId('mpPickFilter').value='';renderMp();});
   // A list of VMs (plan_csv.go, action importList): every row is checked
@@ -15323,7 +15360,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   setInterval(function(){if(activeTab==='plans'?Date.now()-mpLastPoll>=3000:Date.now()-mpLastPoll>=30000){mpLoad();}},1500);
   setInterval(function(){if(activeTab==='replication'?Date.now()-rpLastPoll>=4500:Date.now()-rpLastPoll>=30000){rpRefresh();}},1500);
   rpRefresh();
-  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); placeLoad();
+  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); dockInit(); placeLoad();
   byId('vmInvTree').addEventListener('scroll',function(){placeInvSnapshot(false);});
   byId('vmDrawerBody').addEventListener('scroll',function(){placeInvSnapshot(false);});
   // ---- VM consoles (rule 68) ----
