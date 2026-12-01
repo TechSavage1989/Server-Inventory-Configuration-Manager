@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,7 +159,7 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 		deadline := time.Now().Add(guestOfflineWait)
 		last := ""
 		for time.Now().Before(deadline) {
-			time.Sleep(guestOfflinePollEvery)
+			a.kicks.Wait(waitKickKey("fixup", vm.Name), guestOfflinePollEvery)
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			lines, err := a.runHostScript(ctx, host, guestOfflinePollScript(hyperVID, vm.Name, a.guestOfflineReport(host)))
 			cancel()
@@ -219,6 +220,159 @@ func (a *application) guestFixVMFor(name string) *vmMachine {
 		}
 	}
 	return nil
+}
+
+// guestFixFindVM finds the old VM a fix-up needs: in a tab open in
+// Discovery, else in the read saved on this computer of the server the
+// migration plan came from (guest_fixsource.go). It returns the message to
+// show when neither has it.
+func (a *application) guestFixFindVM(name string) (*vmMachine, error) {
+	if vm := a.guestFixVMFor(name); vm != nil {
+		return vm, nil
+	}
+	sources := a.plansRunner().FixSources(name)
+	last := a.discoveryLastStore().Last()
+	root := a.vmwareOutputRoot()
+	tried := map[string]bool{}
+	for _, source := range sources {
+		for _, folder := range guestFixSavedFolders(last, root, source.Server, safeName(source.Server)) {
+			if tried[strings.ToLower(folder)] {
+				continue
+			}
+			tried[strings.ToLower(folder)] = true
+			inventory, err := readVMwareInventoryFolder(folder)
+			if err != nil || !strings.EqualFold(inventory.Server, source.Server) {
+				continue
+			}
+			if vm := guestFixPickVM(inventory, source.VMID, name); vm != nil {
+				a.vmwareLogFor(vm.Name, "Using the read of %s saved in %s for %s's network adapters and IP settings, because no tab in Discovery has it open.", inventory.Server, folder, vm.Name)
+				return vm, nil
+			}
+		}
+	}
+	return nil, guestFixNotFound(strings.TrimSpace(name), sources)
+}
+
+// guestFixLocateScript says where a Hyper-V VM runs, read only: HERE when
+// this computer has it, NODE <name> when this computer's failover cluster
+// gives it to another node, else NOTFOUND.
+func guestFixLocateScript(id string) string {
+	return `$ErrorActionPreference = 'Stop'
+$id = ` + vmPSQuote(id) + `
+try { if (Hyper-V\Get-VM -Id $id -ErrorAction SilentlyContinue) { [Console]::Out.WriteLine('HERE'); return } } catch { }
+try {
+    Import-Module FailoverClusters -ErrorAction Stop
+    foreach ($r in @(FailoverClusters\Get-ClusterResource -ErrorAction Stop | Where-Object { [string]$_.ResourceType -eq 'Virtual Machine' })) {
+        $p = $r | FailoverClusters\Get-ClusterParameter -Name VmID -ErrorAction SilentlyContinue
+        if ($p -and ([string]$p.Value) -eq $id) { [Console]::Out.WriteLine('NODE ' + [string]$r.OwnerNode.Name); return }
+    }
+} catch { }
+[Console]::Out.WriteLine('NOTFOUND')
+`
+}
+
+// guestFixHostFor works out which Hyper-V computer runs the new VM and
+// makes sure this computer can reach it. A VM of this computer's cluster
+// that runs on another node is reached through that node; when that node is
+// not connected yet it is connected by itself with the remembered account
+// or this Windows sign-in, and the fix-up carries on. Only when that cannot
+// work is the message returned, with a button that connects.
+func (a *application) guestFixHostFor(name, hyperVID, host string) (string, error) {
+	host = strings.TrimSpace(host)
+	if host != "" && !strings.EqualFold(host, a.computerName) {
+		return host, a.guestFixReach(name, host)
+	}
+	if !vmHyperVHere() {
+		return host, &userMsg{Say: "This computer is not a Hyper-V host, and " + name + "'s Hyper-V host is not known", Do: "Open this application on the Hyper-V host that runs " + name + ", or connect to that host in Move VMs"}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	lines, err := a.runHostScript(ctx, "", guestFixLocateScript(hyperVID))
+	cancel()
+	where := ""
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "HERE" || line == "NOTFOUND" || strings.HasPrefix(line, "NODE ") {
+			where = line
+		}
+	}
+	switch {
+	case where == "HERE":
+		return "", nil
+	case strings.HasPrefix(where, "NODE "):
+		node := strings.TrimSpace(strings.TrimPrefix(where, "NODE "))
+		if node == "" || strings.EqualFold(node, a.computerName) || strings.EqualFold(vmShortHost(node), vmShortHost(a.computerName)) {
+			return "", nil
+		}
+		a.vmwareLogFor(name, "%s runs on %s, so its fix-up runs there.", name, node)
+		return node, a.guestFixReach(name, node)
+	case err != nil && where == "":
+		return "", &userMsg{Say: "This computer could not look up where " + name + " runs", Do: "Try again; if it keeps failing, open this application on the Hyper-V host that runs " + name, Details: err.Error()}
+	}
+	return "", &userMsg{Say: name + " is not on this Hyper-V host or its cluster", Do: "Open this application on the Hyper-V host that runs " + name + ", or connect to that host in Move VMs", Fix: &userFix{Label: "Open Move VMs", Action: "tool", Tool: "movevms"}}
+}
+
+// vmShortHost is a computer's name without its domain (an address stays
+// whole).
+func vmShortHost(name string) string {
+	name = strings.TrimSpace(name)
+	if net.ParseIP(name) != nil {
+		return strings.ToLower(name)
+	}
+	if dot := strings.Index(name, "."); dot > 0 {
+		name = name[:dot]
+	}
+	return strings.ToLower(name)
+}
+
+// guestFixReach makes sure node is the connected Hyper-V host or one of its
+// cluster nodes, connecting it by itself when nothing else is connected.
+func (a *application) guestFixReach(name, node string) error {
+	a.mu.Lock()
+	err := a.guestCheckHostLocked(node)
+	held := a.hvRemote.info != nil
+	heldHost := a.hvRemote.host
+	a.mu.Unlock()
+	if err == nil {
+		return nil
+	}
+	connect := &userFix{Label: "Connect to " + node, Action: "hvconnect", Host: node}
+	if held {
+		return &userMsg{Say: name + " runs on " + node + ", but this computer is connected to " + heldHost + " instead", Do: "Connect to " + node + ", then try again", Fix: connect}
+	}
+	user, password := "", ""
+	store := a.vcRememberStore()
+	lastUser, recorded := a.hvRemoteLastStore().User(node)
+	switch hvRemoteAutoChoice(store.Has(hvRememberKey(node)), lastUser, recorded) {
+	case hvAutoRemembered:
+		user, password, _, _ = store.Get(hvRememberKey(node))
+	case hvAutoCurrent:
+	default:
+		return &userMsg{Say: name + " runs on " + node + ", which is not connected", Do: "Connect to " + node + " with the account you used last time, then try again", Fix: connect}
+	}
+	choice := hvAutoCurrent
+	if user != "" {
+		choice = hvAutoRemembered
+	}
+	if status, _ := a.startHVRemoteConnect(node, user, password, choice); status != 0 {
+		return &userMsg{Say: name + " runs on " + node + ", which is not connected, and another step is running", Do: "Wait for it to finish, then try again", Fix: connect}
+	}
+	password = ""
+	deadline := time.Now().Add(3 * time.Minute)
+	for time.Now().Before(deadline) {
+		time.Sleep(time.Second)
+		a.mu.Lock()
+		running := a.vmware.action == "hvconnect"
+		err = a.guestCheckHostLocked(node)
+		failed := a.hvRemote.message
+		a.mu.Unlock()
+		if err == nil {
+			return nil
+		}
+		if !running {
+			return &userMsg{Say: name + " runs on " + node + ", and this computer could not connect to it", Do: "Connect to " + node + " with an account that is an administrator there, then try again", Fix: connect, Details: failed}
+		}
+	}
+	return &userMsg{Say: name + " runs on " + node + ", and connecting to it is taking a while", Do: "Try again in a minute", Fix: connect}
 }
 
 // planFixUpOffline says whether the migration plan named plan fixes new VMs

@@ -422,7 +422,7 @@ const vmReportTemplate = `<!DOCTYPE html>
 <body>{{.Icons}}{{$m := .Model}}{{$w := $m.Words}}{{$inv := $m.Inventory}}
 <header class="top"><div class="mark"><svg width="20" height="20" viewBox="0 0 16 16" style="fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.7h.01M4.5 11.2h.01"/></svg></div>
 <div><h1>{{$m.Title}}</h1><p class="sub">{{if $inv.Customer}}Customer {{$inv.Customer}} · {{end}}{{$inv.ServerType}} {{$inv.Server}}{{if $inv.Product}} · {{$inv.Product}}{{end}} · read {{date $inv.CollectedAt}}{{if $inv.CollectedBy}} by {{$inv.CollectedBy}}{{end}}</p></div>
-<div class="tools"><input type="search" id="q" placeholder="Find a host, VM, datastore or network  ( / )" aria-label="Find in the inventory" autocomplete="off" spellcheck="false"><button class="btn" type="button" id="printAll">Print or save as PDF</button></div></header>
+<div class="tools"><input type="search" id="q" placeholder="Find a host, VM, datastore or network  ( / )" aria-label="Find a host, VM, datastore or network" autocomplete="off" spellcheck="false"><button class="btn" type="button" id="printAll">Print or save as PDF</button></div></header>
 <div class="shell">
 <nav class="side" aria-label="Report navigation">
 <h2>Report</h2>

@@ -187,7 +187,7 @@ func (a *application) handlePreflight(response http.ResponseWriter, request *htt
 		}
 		inventory := a.vmware.inventory
 		if inventory == nil {
-			fail(http.StatusBadRequest, "Read or open an inventory first.")
+			fail(http.StatusBadRequest, "Read vCenter, ESXi or a Hyper-V host in Discovery first.")
 			return
 		}
 		byID := map[string]vmMachine{}
@@ -199,7 +199,7 @@ func (a *application) handlePreflight(response http.ResponseWriter, request *htt
 		for _, item := range input.Items {
 			vm, ok := byID[item.ID]
 			if !ok {
-				fail(http.StatusBadRequest, "A VM is no longer in the inventory open now. Refresh and try again.")
+				fail(http.StatusBadRequest, "A VM was not found in the server shown in Discovery. Read the server again, then try again.")
 				return
 			}
 			if seen[item.ID] {
