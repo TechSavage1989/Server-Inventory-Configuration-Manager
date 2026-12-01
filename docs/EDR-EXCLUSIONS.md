@@ -38,6 +38,19 @@ A test (`TestAgentCodeStartsNoPowerShellAndDeletesNoShadowCopies`) fails the
 build if agent code starts PowerShell or uses `Win32_ShadowCopy`, `vssadmin`,
 `DeleteSnapshots`, `wmic` or `-EncodedCommand`.
 
+## Local setup only
+
+Remote agent service installation is disabled. The console no longer copies
+an agent through an administrative share or creates a service through remote
+SCM, and it refuses Linux agent installation over SSH. The former push API
+returns a refusal before reading hosts or credentials. Set up the signed
+Windows agent or the Linux release agent locally on its source server, then
+use **Replicate servers > Add an existing agent** with the key and certificate
+thumbprint printed by setup. Existing agents, jobs and their saved logs are
+kept. This change removes the remote service creation pattern; it does not
+claim that endpoint protection can never flag whole-disk reads or network
+transfers.
+
 ## Signing
 
 Every release is signed with Azure Artifact Signing and the release fails if
@@ -46,7 +59,7 @@ signing does not happen (see `CODE_SIGNING.md`).
 | File | Where it runs | Signed |
 | --- | --- | --- |
 | `Server-Inventory-Configuration-Manager.exe` | Admin computer (console), Hyper-V hosts, migration targets | Authenticode, timestamped |
-| `SIMM-Agent.exe` in `C:\Program Files\Server Inventory and Migration Manager Agent\` | Each Windows server being replicated | Same file as the console EXE, copied by push install or `--agent-install`; same signature and SHA-256 as the release |
+| `SIMM-Agent.exe` in `C:\Program Files\Server Inventory and Migration Manager Agent\` | Each Windows server being replicated | Same file as the console EXE, copied by local `--agent-install`; same signature and SHA-256 as the release |
 | `X:\Receiver\` on receiver media | New VM or server booted from the ISO | Same EXE; Windows PE itself comes from your own Windows ADK |
 | PowerShell scripts the console writes to disk and runs (restore, file share migration, guest preparation, receiver media, Hyper-V read and copy, disk fix-ups) | Admin computer or the server the console runs on | Authenticode-signed at release (3.2.34 and later) |
 | `Export-ServerInventory.ps1`, `Run-Inventory.ps1` (inventory collection) | Computer being inventoried | Not signed: their exact bytes are the protected baseline |
@@ -65,7 +78,6 @@ The SHA-256 must equal the release's `Server-Inventory-Configuration-Manager.exe
 
 | Behaviour | Why | When |
 | --- | --- | --- |
-| A service created remotely through the service manager and the administrative share | Push install (**Install agents**). Same pattern as PsExec | Once per server, from the console. Avoid it by installing locally: copy the EXE to the server and run `SIMM-Agent.exe --agent-install` as administrator, then add the server in the console with the key and thumbprint it prints |
 | Volume Shadow Copy backup sessions (VSS writers freeze and thaw) | Each round | Every round, on every NTFS and ReFS volume of the job's disks |
 | Raw reads of `\\.\PhysicalDriveN` and shadow copy devices | Copying disks | Every round |
 | `TerminateProcess` of one process of this same application (same executable path or name) that still listens on the receiver's port, after checking its path again | **Close the other copy and start receiving**, when a copy left running without a window holds port 44380 | Only when the operator chooses that button; no other process is ever ended |
@@ -147,6 +159,34 @@ VMware guest operations (running programs through VMware Tools) are
 deliberately not used, because endpoint protection flags programs started
 by `vmtoolsd.exe`. The accounts reach PowerShell only as one JSON line on
 standard input and stay in memory until **Forget the account** or exit.
+
+### Prepare and fix up a Linux machine, over SSH
+
+Linux VMs are fixed up through SSH from the computer running the
+application. Nothing is installed in the machine except the Hyper-V
+daemons, and only when the operator ticks them.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| An SSH connection (TCP 22) from the application, host key pinned by its SHA256 fingerprint | The computer running the application to the Linux machine (the source before the cutover, the new VM after it, or a Linux helper computer with the moved disk attached) | Runs the fix-up |
+| `mktemp -d /tmp/simm-fixup.XXXXXXXX`, a shell script written there, `sudo -S -p '' sh <script>`, then the folder removed | Inside the Linux machine | The fix-up itself; the password reaches sudo only on standard input |
+| `dracut`, `update-initramfs`, `grub2-mkconfig`, `update-grub`, `grubby`, `blkid`, `udevadm` | Inside the Linux machine | Adds the Hyper-V drivers to every kernel's initramfs and names disks by UUID |
+| `dnf`, `yum`, `zypper` or `apt-get` remove `open-vm-tools`; install `hyperv-daemons`, `hyper-v` or `linux-cloud-tools-virtual` | Inside the new VM only (never while it still runs on VMware) | Removes VMware Tools only when nothing else would go with it; installs the Hyper-V daemons when ticked |
+| Files written under `/etc/udev/rules.d`, the network configuration (`NetworkManager`, `netplan`, `ifcfg`, `wicked`, `ifupdown`), `/etc/fstab`, `/etc/default/grub`; every original saved first under `/var/lib/simm-fixup` | Inside the Linux machine | Keeps adapter names by MAC address and puts back the recorded IP settings; Undo puts the files back |
+| `vgchange -ay`, `mount`, `chroot`, then `umount -R` and `vgchange -an` | The Linux helper computer (offline mode only) | Fixes up a moved disk that does not start |
+| `shutdown -r +1` | Inside the new VM | Only when an adapter name or IP setting changed |
+
+No service, timer, cron entry or kernel module is installed, and no
+program is left behind.
+
+### Linux replication agent: change tracking
+
+The Linux agent keeps the last round's LVM snapshot (`simmbase_<job>_<n>`)
+until the next round has taken its own, and reads that snapshot's
+change table (`/dev/mapper/<vg>-simmbase_...-cow`, read only, O_DIRECT)
+to read only the chunks written since. It runs `lvcreate -s`, `lvrename`
+and `lvremove -f` only on its own snapshots, and removes them when a job
+is deleted or cut over and at `--agent-uninstall`.
 
 ### Move VMs from one console (remote Hyper-V host or cluster)
 
@@ -303,6 +343,18 @@ service and no program on the source VMs or hosts.
 | `New-VM`, `Add-VMHardDiskDrive`, `Add-VMNetworkAdapter`, optionally `Add-ClusterVirtualMachineRole` | Hyper-V host | Cutover, now or at the time the operator scheduled |
 | A vSphere reconfigure of the old VM's network adapters (not connected), with a JSON record saved first | vCenter/ESXi | Only when **After cutover, set the old VMware VM's adapters to not connect** is ticked |
 
+### Cutover actions (Migration plans, optional)
+
+Set per plan in New migration's How screen or in Migration plans. Nothing is
+installed in the new VM or on the DNS server.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Update-CutoverDns.ps1 -Mode Read\|Apply` (signed script, never Bypass, no encoded command), input as one JSON line on standard input | The computer running the migration plan | Reads and, once approved, changes DNS records at a cutover |
+| `Invoke-Command -ComputerName` over WinRM running the DnsServer module (`Get-`/`Add-DnsServerResourceRecordA`, `Add-DnsServerResourceRecordPtr`, `Remove-DnsServerResourceRecord` for the listed records only) | The Windows DNS server named in the plan | Moves the VM's A record and the PTR records of its old and new address; the old records are saved first so Roll back puts them back |
+| `Restart-Service`/`Start-Service` and one `cmd.exe /d /c <command>` inside the PowerShell Direct session the fix-up already uses | The new VM | Restarts the listed services in order and runs the operator's one command after the fix-up |
+| The operator's own script: `powershell.exe -ExecutionPolicy RemoteSigned -File <script.ps1>`, `cmd.exe /d /c call <script.cmd>` or `<program.exe>`, with `SIMM_*` environment variables | The computer running the migration plan | Runs before each cutover (a failure stops that cutover) and after each cutover and its fix-up. Sign or exclude these scripts according to your own policy |
+
 ### Roll back after a cutover
 
 **Roll back** changes only the two VMs of one cutover, after checking each one's ID and name. It installs nothing, starts no service or task and deletes nothing.
@@ -325,6 +377,17 @@ service and no program on the source VMs or hosts.
 | One HTTPS `POST /api/policy_management/v4/applications` for one plan and one VM, after the operator confirms | Computer running the application | Add the new VM to its old plan |
 | `CredWriteW`, `CredReadW`, `CredDeleteW` (advapi32) for one generic credential of the current user | Computer running the application | Keep the Acronis API secret when Keep is ticked |
 | Reads one CSV file the operator picked | Computer running the application | RMM device list for the identity map |
+
+### Alerts (e-mail and webhooks, optional)
+
+**Alerts** runs inside the application while it is open. It starts no PowerShell, program, service or task, and installs nothing anywhere.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| Outbound SMTP (587 STARTTLS, 465 TLS, or the port typed) to the mail server the operator chose | Computer running the application | E-mail alerts |
+| Outbound HTTPS (443) to the Teams, Slack or other webhook address the operator pasted, and to `login.microsoftonline.com` or `oauth2.googleapis.com` for a mail sign-in | Computer running the application | Webhook alerts and the Microsoft 365 or Gmail token |
+| A listening loopback port (`127.0.0.1`, and `[::1]` for Microsoft) on a random port for at most 5 minutes, plus the default browser opened at the sign-in page | Computer running the application | **Sign in with Microsoft** or **Sign in with Google**, only when the operator chooses it |
+| `CryptProtectData` and `CryptUnprotectData` (DPAPI, current user) | Computer running the application | Seal the channel passwords, tokens and webhook addresses in `Settings\alerts.json` |
 
 ### Copying running Hyper-V VMs (Move VMs and Migration plans)
 
@@ -397,13 +460,12 @@ Signer: the subject shown by `Get-AuthenticodeSignature` for the release EXE
 
 ## Shadow copies left by 3.2.33
 
-The 3.2.33 agent took persistent shadow copies. If it was ended during a round
-one or two may remain on the server. They were not recorded, so the agent does
-not remove them. List them with `vssadmin list shadows`: ours have type
-**ClientAccessible** and the time of the interrupted round. Windows' own
-Previous Versions copies have type **ClientAccessibleWriters**; leave those.
-Remove ours one at a time with `vssadmin delete shadows /shadow={ID}`
-(security software may ask you to confirm this on the console).
+The 3.2.33 agent took persistent shadow copies. If it was ended during a round,
+old snapshots may remain. They were not recorded, so this application does not
+remove them and must not offer a deletion command. Preserve existing shadow
+copies and have the backup administrator review their ownership and retention.
+Current agents use non-persistent, auto-release VSS backup sets and never call
+shadow-copy deletion APIs.
 
 ## When the agent stops answering
 

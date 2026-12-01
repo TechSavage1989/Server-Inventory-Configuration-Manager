@@ -22,18 +22,21 @@ type vmHyperVAdapter struct {
 }
 
 type vmHyperVPlan struct {
-	Name               string            `json:"name"`
-	Generation         int               `json:"generation"`
-	CPUs               int               `json:"cpus"`
-	MemoryBytes        int64             `json:"memoryBytes"`
-	SecureBoot         bool              `json:"secureBoot"`
-	SecureBootTemplate string            `json:"secureBootTemplate,omitempty"`
-	TPM                bool              `json:"tpm"`
-	Path               string            `json:"path"`
-	Disks              []string          `json:"disks"`
-	Adapters           []vmHyperVAdapter `json:"adapters"`
-	Start              bool              `json:"start"`
-	Notes              string            `json:"notes,omitempty"`
+	Name               string   `json:"name"`
+	Generation         int      `json:"generation"`
+	CPUs               int      `json:"cpus"`
+	MemoryBytes        int64    `json:"memoryBytes"`
+	SecureBoot         bool     `json:"secureBoot"`
+	SecureBootTemplate string   `json:"secureBootTemplate,omitempty"`
+	TPM                bool     `json:"tpm"`
+	Path               string   `json:"path"`
+	Disks              []string `json:"disks"`
+	// PassThrough are host disks (the LUNs of physical-mode RDMs left out
+	// of the copy) attached to the VM after its VHDX files (vmrdm.go).
+	PassThrough []vmHyperVPassThrough `json:"passThrough,omitempty"`
+	Adapters    []vmHyperVAdapter     `json:"adapters"`
+	Start       bool                  `json:"start"`
+	Notes       string                `json:"notes,omitempty"`
 	// ClusterRole adds the new VM to its failover cluster as a highly
 	// available role; ClusterResult is the script's report of that step.
 	ClusterRole   bool   `json:"clusterRole,omitempty"`
@@ -54,6 +57,10 @@ type vmHyperVPlan struct {
 	// back through PowerShell remoting (Invoke-Command) to the admin
 	// computer; [Console]::Out on a remote host reaches nobody.
 	Remote bool `json:"remote,omitempty"`
+	// Checkpoint takes a checkpoint of the new VM just before its first
+	// start (tcheckpoint.go); CheckpointResult is the script's report.
+	Checkpoint       bool   `json:"checkpoint,omitempty"`
+	CheckpointResult string `json:"checkpointResult,omitempty"`
 }
 
 type vmHyperVOptions struct {
@@ -76,6 +83,14 @@ type vmHyperVOptions struct {
 	// KeepTimeSync leaves Hyper-V's Time Synchronization service on even
 	// for a domain controller.
 	KeepTimeSync bool
+	// LeavePhysicalRDM: the copies leave physical-mode RDMs out, so Disks
+	// match the other disks; PassThrough maps such an RDM's label to the
+	// host disk number of its LUN (vmrdm.go).
+	LeavePhysicalRDM bool
+	PassThrough      map[string]int
+	// Checkpoint takes a checkpoint before the VM's first start
+	// (tcheckpoint.go), only when Start is set.
+	Checkpoint bool
 }
 
 // The script reports the cluster step on a line of its own, so a VM that was
@@ -95,10 +110,11 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 	if len(options.Disks) == 0 {
 		return nil, errors.New("there are no copied disks to attach")
 	}
-	if len(vm.Disks) > 0 && len(options.Disks) != len(vm.Disks) {
-		return nil, fmt.Errorf("the VM has %d disks but %d copies were given", len(vm.Disks), len(options.Disks))
+	copied := vmCopiedDisks(vm, options.LeavePhysicalRDM)
+	if len(vm.Disks) > 0 && len(options.Disks) != len(copied) {
+		return nil, fmt.Errorf("the VM has %d disks to copy but %d copies were given", len(copied), len(options.Disks))
 	}
-	plan := &vmHyperVPlan{Name: vm.Name, Generation: 1, CPUs: vm.CPUs, Path: options.Folder, Start: options.Start, ClusterRole: options.ClusterRole}
+	plan := &vmHyperVPlan{Name: vm.Name, Generation: 1, CPUs: vm.CPUs, Path: options.Folder, Start: options.Start, ClusterRole: options.ClusterRole, Checkpoint: options.Checkpoint && options.Start}
 	if strings.EqualFold(vm.Firmware, "efi") {
 		plan.Generation = 2
 		plan.SecureBoot = vm.SecureBoot
@@ -127,7 +143,7 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 
 	// The boot disk goes first: the VMware boot candidate, else disk order.
 	disks := append([]string(nil), options.Disks...)
-	for index, disk := range vm.Disks {
+	for index, disk := range copied {
 		if disk.BootCandidate && index > 0 && index < len(disks) {
 			boot := disks[index]
 			copy(disks[1:index+1], disks[:index])
@@ -182,6 +198,9 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 		case plan.BIOSSerial == "":
 			plan.Warnings = append(plan.Warnings, "The old VM's BIOS serial number is not one Hyper-V can take (printable characters, at most 64); the new VM gets a new one.")
 		}
+	}
+	if err := vmRDMPlan(plan, vm, options); err != nil {
+		return nil, err
 	}
 	return plan, nil
 }
@@ -257,6 +276,7 @@ func (p *vmHyperVPlan) Script() string {
 	}
 	line("$disks = @(%s)", strings.Join(disks, ", "))
 	line("foreach ($disk in $disks) { if (-not (Test-Path -LiteralPath $disk -PathType Leaf)) { throw ('The copied disk ' + $disk + ' is missing.') } }")
+	s.WriteString(p.passThroughCheckScript())
 	if p.Path != "" {
 		line("$vm = Hyper-V\\New-VM -Name $name -Generation %d -MemoryStartupBytes %d -Path %s -NoVHD", p.Generation, p.MemoryBytes, vmPSQuote(p.Path))
 	} else {
@@ -284,6 +304,7 @@ func (p *vmHyperVPlan) Script() string {
 			line("  Hyper-V\\Enable-VMTPM -VM $vm")
 		}
 	}
+	s.WriteString(p.passThroughAddScript())
 	for index, adapter := range p.Adapters {
 		name := fmt.Sprintf("Network Adapter %d", index+1)
 		if adapter.Switch != "" {
@@ -323,6 +344,9 @@ func (p *vmHyperVPlan) Script() string {
 		line("try { Import-Module FailoverClusters; Add-ClusterVirtualMachineRole -VMName $name -ErrorAction Stop | Out-Null; "+report+" } catch { "+report+" }", "'"+vmClusterRoleAdded+"'", "'"+vmClusterRoleFailed+" ' + $_.Exception.Message")
 	}
 	if p.Start {
+		if p.Checkpoint {
+			s.WriteString(tcCheckpointScript(report))
+		}
 		line("Hyper-V\\Start-VM -VM $vm")
 	}
 	line(final)

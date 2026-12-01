@@ -164,6 +164,10 @@ func (a *application) handleGuestAuto(response http.ResponseWriter, request *htt
 			return
 		}
 		a.vmwareLogFor(strings.TrimSpace(input.VM), "%s marked as fixed up by hand.", strings.TrimSpace(input.VM))
+		a.mu.Lock()
+		by := a.signedInAccount
+		a.mu.Unlock()
+		a.vmLogFiles().Act(vmAction{VM: strings.TrimSpace(input.VM), Action: "Mark as fixed up", By: by, Result: vmActionDone, Text: "Recorded as fixed up by hand; nothing was changed on the VM."})
 		go a.markSourceAfterFixup(strings.TrimSpace(input.VM))
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 	case "/rename-source":
@@ -366,6 +370,12 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		log(note)
 	}
 	if !fixUp {
+		go a.cxRunAfter(vm.Name, hyperVID, "off")
+		return notes
+	}
+	if lxIsLinux(vm) {
+		// A Linux guest is fixed up over SSH (linux_fixup_windows.go).
+		a.startLinuxAfterCutover(vm, hyperVID, host, started)
 		return notes
 	}
 	a.mu.Lock()
@@ -374,12 +384,14 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 	if ok, why := guestAutoFixWanted(vm, started, user); !ok {
 		a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: "PowerShell Direct", State: guestFixSkipped, Message: why, Started: time.Now().UTC(), Finished: time.Now().UTC()})
 		log(why)
+		go a.cxRunAfter(vm.Name, hyperVID, guestFixSkipped)
 		return append(notes, why)
 	}
 	if err := a.startAutoFixup(vm, hyperVID, host, false); err != nil {
 		message := "The new VM was not fixed up: " + err.Error() + ". Use Prepare and fix up."
 		a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: "PowerShell Direct", State: guestFixFailed, Message: message, Started: time.Now().UTC(), Finished: time.Now().UTC()})
 		log(message)
+		go a.cxRunAfter(vm.Name, hyperVID, guestFixFailed)
 		return append(notes, message)
 	}
 	// The fix-up's own status (a.fixups, saved) says how it went; a note
@@ -402,7 +414,7 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 	if target.User == "" || target.password == "" {
 		return errors.New("enter the guest administrator account first")
 	}
-	plan, err := guestAutoFixPlan(vm, guestAutoFixDefaults())
+	plan, err := guestAutoFixPlanWith(vm, guestAutoFixDefaults(), a.cxGuestExtra(vm, hyperVID))
 	if err != nil {
 		return err
 	}
@@ -421,6 +433,10 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 	a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: via, State: guestFixWaiting, Message: "Waiting for Windows in " + vm.Name + " to start.", Started: now, WaitUntil: now.Add(wait)})
 	go func() {
 		defer a.endCriticalOperation()
+		if again {
+			// Fix up now: a checkpoint first, when none is kept (tcheckpoint.go).
+			a.checkpointBeforeFixup(vm.Name, hyperVID, host)
+		}
 		a.vmwareLogFor(vm.Name, "Fixing up %s through %s once Windows answers.", vm.Name, via)
 		raw, err := a.runGuestRemoteWith(target, "AutoFixup", plan, guestRemoteExtra{WaitSeconds: int(wait / time.Second), VMID: hyperVID, Started: func() {
 			a.fixups.Update(vm.Name, guestFixRunning, "Windows answers; fixing up "+vm.Name+".")
@@ -453,6 +469,7 @@ func (a *application) startAutoFixup(vm vmMachine, hyperVID, host string, again 
 		if state == guestFixDone || state == guestFixWarning {
 			a.markSourceAfterFixup(vm.Name)
 		}
+		a.cxRunAfter(vm.Name, hyperVID, state)
 		if delay, ok := guestFixActivationCheckAfter(report, state); ok {
 			go a.checkActivationLater(vm, hyperVID, host, status.Finished, delay)
 		}

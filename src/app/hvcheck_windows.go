@@ -496,6 +496,7 @@ func (a *application) runHVCheckWatch() {
 		a.hvCheckKeep(plan, view)
 		for _, line := range hvCheckNewFailures(previous, view) {
 			a.vmwareLog("Watch after the build of %s found a new failure: %s", plan.Name, line)
+			a.alertEmit(alEvent{Kind: alVerifyFailed, Title: alEventInfoFor(alVerifyFailed).Title, Severity: "error", Key: "hvbuild:" + plan.Name, Name: plan.Name, Method: "Build Hyper-V hosts", Detail: "Checks after the build", Reason: line})
 		}
 	}
 }

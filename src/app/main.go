@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.4.6"
-	collectorVersion   = "3.4.6"
+	appVersion         = "3.4.7"
+	collectorVersion   = "3.4.7"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -145,6 +145,8 @@ type stateResponse struct {
 	CollectionPreferences   *collectionPreferences `json:"collectionPreferences,omitempty"`
 	UI                      uiSettings             `json:"ui"`
 	Production              pgView                 `json:"production"`
+	RecoveryPoints          vmPointPolicy          `json:"recoveryPoints"`
+	TargetCheckpoints       []tcRecord             `json:"targetCheckpoints"`
 	AppVersion              string                 `json:"appVersion"`
 	Closing                 bool                   `json:"closing"`
 	CollectorVersion        string                 `json:"collectorVersion"`
@@ -259,17 +261,24 @@ type application struct {
 	// prodGuard keeps production's space and bandwidth during copies
 	// (prodguard.go).
 	prodGuard *pgGuard
+	// pointPolicy is how many recovery points copies keep (vmpoints.go),
+	// under mu.
+	pointPolicy vmPointPolicy
+	// targetCheckpoints records the checkpoints of new VMs (tcheckpoint.go).
+	targetCheckpoints *tcStore
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
-	vcRemember              *vcRemember
-	discoveryLast           *discoveryLast
-	mu                      sync.Mutex
-	update                  updateRuntime
-	windowGeometry          windowGeometryRuntime
-	installing              bool
-	criticalOperations      int
-	uiReady                 bool
-	closing                 bool
-	token                   string
+	vcRemember         *vcRemember
+	discoveryLast      *discoveryLast
+	mu                 sync.Mutex
+	update             updateRuntime
+	windowGeometry     windowGeometryRuntime
+	installing         bool
+	criticalOperations int
+	uiReady            bool
+	closing            bool
+	token              string
+	// cliToken lets the command line (cli.go) reach only cliPaths.
+	cliToken                string
 	computerName            string
 	signedInAccount         string
 	admin                   bool
@@ -332,6 +341,10 @@ type application struct {
 	// in memory only, until Forget or exit; fixups is each VM's result.
 	guestAuto guestAutoAccount
 	fixups    guestFixBoard
+	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
+	// its passwords stay in memory only.
+	linuxFix linuxFixRuntime
+	cutovers cxBoard
 	// preflight is the optional domain controller and SQL Server checks
 	// (preflight_windows.go); its password stays in memory only.
 	preflight preflightRuntime
@@ -346,6 +359,9 @@ type application struct {
 	transfers *vmTransferBoard
 	repl      replRuntime
 	servers   asRuntime
+	// customers are the customer and site labels (customers.go).
+	customers *customerStore
+	support   supportRuntime
 	// rollback is Roll back after a cutover (rollback_windows.go).
 	rollback rbRuntime
 }
@@ -1226,8 +1242,13 @@ func newApplication() (*application, error) {
 		computerName = "This server"
 	}
 	psPath := powershellPath()
+	cliToken, err := randomHex(24)
+	if err != nil {
+		return nil, err
+	}
 	app := &application{
 		token:               token,
+		cliToken:            cliToken,
 		computerName:        computerName,
 		signedInAccount:     signedInAccountName(),
 		admin:               isAdministrator(),
@@ -1253,6 +1274,7 @@ func newApplication() (*application, error) {
 	app.loadCollectionPreferences()
 	app.uiSettings = loadUISettings(app.update.settingsDir)
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
+	app.pointPolicy = loadVMPointPolicy(app.update.settingsDir)
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
 	setVDDKFolder(loadVDDKSettings(app.update.settingsDir).Folder)
 	app.connectors()
@@ -1396,6 +1418,8 @@ func (a *application) snapshot(since int) stateResponse {
 		CollectionPreferences:   a.collectionPreferences,
 		UI:                      a.uiSettings,
 		Production:              a.prodGuard.View(),
+		RecoveryPoints:          a.pointPolicy,
+		TargetCheckpoints:       a.targetCheckpointsLocked(),
 		AppVersion:              appVersion,
 		Closing:                 a.closing,
 		CollectorVersion:        collectorVersion,
@@ -1452,7 +1476,10 @@ func (a *application) authorize(request *http.Request) bool {
 	if token == "" {
 		token = request.Header.Get("X-App-Token")
 	}
-	return token != "" && strings.EqualFold(token, a.token)
+	if token != "" && strings.EqualFold(token, a.token) {
+		return true
+	}
+	return token != "" && a.cliToken != "" && strings.EqualFold(token, a.cliToken) && cliAllowed(request.Method, request.URL.Path)
 }
 
 func writeJSON(response http.ResponseWriter, status int, value any) {
@@ -1850,6 +1877,10 @@ func (a *application) handleOpen(response http.ResponseWriter, request *http.Req
 	case "repository":
 		urlTarget = repositoryURL
 	default:
+		if chapter, ok := tourChapterURL(input.Kind); ok {
+			urlTarget = chapter
+			break
+		}
 		if vmTarget, vmFolder, known := a.vmwareOpenTarget(strings.ToLower(input.Kind)); known {
 			target = vmTarget
 			if vmFolder {
@@ -2484,6 +2515,8 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/profiles", a.handleMigrationProfiles)
 	mux.HandleFunc("/api/vddk", a.handleVDDK)
 	mux.HandleFunc("/api/production", a.handleProduction)
+	mux.HandleFunc("/api/recovery-points", a.handleRecoveryPoints)
+	mux.HandleFunc("/api/target-checkpoints", a.handleTargetCheckpoints)
 	mux.HandleFunc("/api/cancel", a.handleCancel)
 	mux.HandleFunc("/api/skip-acl-export", a.handleSkipACLExport)
 	mux.HandleFunc("/api/open", a.handleOpen)
@@ -2519,6 +2552,8 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/hyperv", a.handleVMwareHyperV)
 	mux.HandleFunc("/api/hvperf", a.handleHVPerf)
 	mux.HandleFunc("/api/backups", a.handleBackups)
+	mux.HandleFunc("/api/alerts", a.handleAlerts)
+	mux.HandleFunc("/api/alerts/", a.handleAlerts)
 	mux.HandleFunc("/api/backups/", a.handleBackups)
 	mux.HandleFunc("/api/vcperf", a.handleVCPerf)
 	mux.HandleFunc("/api/vmware/inventory", a.handleVMwareInventory)
@@ -2529,9 +2564,15 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/prepare", a.handleVMwarePrepare)
 	mux.HandleFunc("/api/vmware/move", a.handleVMwareMove)
 	mux.HandleFunc("/api/plans", a.handlePlans)
+	mux.HandleFunc("/api/cutover", a.handleCutoverActions)
+	mux.HandleFunc("/api/plans/dryrun", a.handleDryRun)
 	mux.HandleFunc("/api/servers", a.handleServers)
+	mux.HandleFunc("/api/customers", a.handleCustomers)
+	mux.HandleFunc("/api/servers/report", a.handleServersReport)
+	mux.HandleFunc("/api/support/bundle", a.handleSupportBundle)
 	go a.startPlans()
 	go a.startBackups()
+	go a.startAlerts()
 	go a.startSQL()
 	mux.HandleFunc("/api/sql/", a.handleSQL)
 	go a.startDCMig()
@@ -2565,6 +2606,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/guest/", a.handleVMwareGuest)
 	mux.HandleFunc("/api/vmware/guest-load", a.handleVMwareGuestLoad)
 	mux.HandleFunc("/api/vmware/guest-auto", a.handleGuestAuto)
+	mux.HandleFunc("/api/linuxfix", a.handleLinuxFix)
 	mux.HandleFunc("/api/rollback/", a.handleRollback)
 	mux.HandleFunc("/api/vmware/preflight/", a.handlePreflight)
 	mux.HandleFunc("/api/vmware/guest-auto/", a.handleGuestAuto)
@@ -2617,6 +2659,9 @@ func main() {
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "--receiver-service") {
 		os.Exit(runVMReceiverServiceCommand(os.Args[1:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "--cli" {
+		os.Exit(runCLICommand(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--receiver" {
 		os.Exit(runVMReceiverCommand(os.Args[2:]))
 	}
@@ -2653,6 +2698,7 @@ func main() {
 	_ = os.MkdirAll(runtimeDir, 0o700)
 	urlFile := filepath.Join(runtimeDir, "application-url.txt")
 	_ = os.WriteFile(urlFile, []byte(url), 0600)
+	cliFile := writeCLIEndpoint(runtimeDir, address.Port, app.cliToken)
 	windowIconPath := filepath.Join(runtimeDir, "application.ico")
 	if iconData, iconErr := embeddedPayloads.ReadFile("favicon.ico"); iconErr == nil {
 		_ = os.WriteFile(windowIconPath, iconData, 0600)
@@ -2686,6 +2732,7 @@ func main() {
 	// The authenticated UI-ready event starts the scheduler after the first paint.
 
 	<-app.shutdown
+	removeCLIEndpoint(cliFile, app.cliToken)
 	_ = os.Remove(urlFile)
 	_ = os.Remove(windowIconPath)
 }

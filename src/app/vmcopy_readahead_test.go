@@ -66,10 +66,18 @@ func TestCopyReadsAheadButNeverFarAheadOfTheWriter(t *testing.T) {
 		_, err := vmCopyTo(context.Background(), source, sink, vmCopyOptions{ChunkSize: 1 << 20})
 		done <- err
 	}()
+	// Wait for the reader to start (a loaded runner can take longer than any
+	// fixed sleep), then give it time to run ahead as far as it will.
+	reads := func() int {
+		source.mu.Lock()
+		defer source.mu.Unlock()
+		return source.reads
+	}
+	for deadline := time.Now().Add(10 * time.Second); reads() == 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
 	time.Sleep(200 * time.Millisecond)
-	source.mu.Lock()
-	ahead := source.reads
-	source.mu.Unlock()
+	ahead := reads()
 	// Nothing written yet: the reader holds at most every buffer.
 	if ahead == 0 || ahead > vmCopyReadAhead+1 {
 		t.Fatalf("read %d chunks before the first write; want 1 to %d", ahead, vmCopyReadAhead+1)

@@ -24,6 +24,8 @@ type asRuntime struct {
 	started time.Time
 	ended   time.Time
 	cancel  context.CancelFunc
+	// report is the last status report written (allservers_report.go).
+	report string
 }
 
 func (a *application) asWavesLocked() *asWaveStore {
@@ -81,7 +83,7 @@ func (a *application) asRows() ([]asRow, asSummary, *replConsole, *mbRunner) {
 	board := a.transfers
 	tasks := a.asTasksLocked(time.Now())
 	a.mu.Unlock()
-	in := asInput{Inventory: inventory, JobWaves: waves.All(), VMWaves: vmWaves, Now: time.Now()}
+	in := asInput{Inventory: inventory, JobWaves: waves.All(), VMWaves: vmWaves, Customers: a.customerStore().Snapshot(), Now: time.Now()}
 	if console != nil {
 		in.Agents, _ = console.Rows()
 	}
@@ -351,7 +353,13 @@ func (a *application) handleServers(response http.ResponseWriter, request *http.
 		results := bulk.Run(ctx, input, rows, func(result asBulkResult) {
 			a.mu.Lock()
 			a.servers.results = append(a.servers.results, result)
+			by := a.signedInAccount
 			a.mu.Unlock()
+			outcome := vmActionDone
+			if !result.OK {
+				outcome = vmActionFailed
+			}
+			a.vmLogFiles().Act(vmAction{VM: result.Name, Action: label, By: by, Result: outcome, Text: result.Text, Where: "All jobs and servers"})
 			if !result.OK {
 				a.vmwareLog("All servers: %s: %s", result.Name, result.Text)
 			}

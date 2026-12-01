@@ -103,6 +103,13 @@ type mbSettings struct {
 	// Node is the node of RemoteHost that runs the new VMs; empty is the
 	// connected host itself.
 	Node string `json:"node,omitempty"`
+	// CutoverActions are what each VM's cutover does besides the move
+	// (cutover_actions.go): a new address, DNS records, services, a command
+	// and scripts before and after.
+	CutoverActions *cxSettings `json:"cutoverActions,omitempty"`
+	// Points is how many recovery points this plan's copies keep
+	// (vmpoints.go); nil uses this computer's setting (Help > Settings).
+	Points *vmPointPolicy `json:"points,omitempty"`
 }
 
 // mbWaveLimit limits one wave of a plan. Concurrency 0 keeps the plan's;
@@ -130,6 +137,9 @@ type mbTest struct {
 	Copies   []string  `json:"copies"`
 	Children []string  `json:"children"`
 	Started  time.Time `json:"started"`
+	// Point is the recovery point the test VM runs at; zero is the newest
+	// copy.
+	Point time.Time `json:"point,omitempty"`
 	// Error is why making the test VM stopped, kept so the row says it
 	// after a refresh (the request's own answer is gone by then).
 	Error string `json:"error,omitempty"`
@@ -179,6 +189,8 @@ type mbVM struct {
 	// TestedAt is when the operator last ended a test VM of this VM, so the
 	// status track and the go/no-go check can say it was tested.
 	TestedAt time.Time `json:"testedAt,omitempty"`
+	// Verify is the last on-demand verification of the copies (movebatch_verify.go).
+	Verify   *mbVerify `json:"verify,omitempty"`
 	HyperVID string    `json:"hyperVId,omitempty"`
 	CutOver  time.Time `json:"cutOver,omitempty"`
 	// Notes are results worth keeping (cluster role, source adapters).
@@ -201,6 +213,45 @@ type mbVM struct {
 	// before cutover; the cutover shuts the guest down and copies the
 	// whole VM while it is off). One plan can mix them.
 	Method string `json:"method,omitempty"`
+	// RDM is mbRDMLeave when the VM's physical-mode raw device mappings
+	// stay out of its copies; PassThrough maps such an RDM's label to the
+	// host disk number of its LUN, attached to the new VM at cutover
+	// (vmrdm.go).
+	RDM         string         `json:"rdm,omitempty"`
+	PassThrough map[string]int `json:"passThrough,omitempty"`
+	// Points are the recovery points every disk of the copy has, newest
+	// first, read after each round (vmpoints.go); UsableAt is the newest
+	// one a test or cutover can start from (the last whole copy, even when
+	// the round after it stopped part way).
+	Points   []vmVMPoint `json:"points,omitempty"`
+	UsableAt time.Time   `json:"usableAt,omitempty"`
+	// CutoverPoint makes the cutover start the new VM from an earlier
+	// recovery point: the source is shut down and its last changes copied
+	// as usual (kept as a point too), then the copies go back to this point
+	// before the VM is created. Zero is the newest copy.
+	CutoverPoint time.Time `json:"cutoverPoint,omitempty"`
+	// testPoint is the point StartTest asks the target for (not saved).
+	testPoint time.Time
+}
+
+// mbPointsTarget is a target whose copies keep recovery points.
+type mbPointsTarget interface {
+	// Points lists the points all of the VM's copies share.
+	Points(ctx context.Context, plan *mbPlan, vm *mbVM) ([]vmVMPoint, error)
+	// Revert writes the copies back to a point (vmRevertCopy).
+	Revert(ctx context.Context, plan *mbPlan, vm *mbVM, at time.Time, log func(string)) error
+	// DropPoints removes the copies' points once a VM runs on them.
+	DropPoints(ctx context.Context, plan *mbPlan, vm *mbVM) error
+}
+
+// mbPointKnown finds a recorded point of a VM by time.
+func mbPointKnown(vm *mbVM, at time.Time) (vmVMPoint, bool) {
+	for _, p := range vm.Points {
+		if p.At.Truncate(time.Second).Equal(at.Truncate(time.Second)) {
+			return p, true
+		}
+	}
+	return vmVMPoint{}, false
 }
 
 // mbMethodOffline copies a VM only at its cutover, while it is shut down.
@@ -238,6 +289,12 @@ type mbPlan struct {
 const mbMinSyncMinutes = 5
 
 func mbValidateSettings(s *mbSettings) error {
+	if err := cxCheck(s.CutoverActions); err != nil {
+		return err
+	}
+	if cxEmpty(s.CutoverActions) && s.CutoverActions != nil && len(s.CutoverActions.DNS.Approved) == 0 {
+		s.CutoverActions = nil
+	}
 	if s.SyncMinutes == 0 {
 		s.SyncMinutes = 60
 	}
@@ -268,6 +325,11 @@ func mbValidateSettings(s *mbSettings) error {
 	}
 	if len(s.Waves) > 100 {
 		return errors.New("a plan holds at most 100 wave limits")
+	}
+	if s.Points != nil {
+		if err := s.Points.Validate(); err != nil {
+			return err
+		}
 	}
 	s.CopyRoot, s.VMFolder, s.TestSwitch = strings.TrimSpace(s.CopyRoot), strings.TrimSpace(s.VMFolder), strings.TrimSpace(s.TestSwitch)
 	s.RemoteHost, s.Node = strings.TrimSpace(s.RemoteHost), strings.TrimSpace(s.Node)
@@ -456,6 +518,10 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				waveBusy[vm.Wave]++
 				continue
 			case mbDone, mbTesting:
+				continue
+			}
+			if mbVerifyRunning(vm) {
+				// Its copies are being read back; it syncs once that ends.
 				continue
 			}
 			if !vm.CutoverAt.IsZero() && !now.Before(vm.CutoverAt) && (vm.Seeded || mbOffline(vm)) {
@@ -688,7 +754,10 @@ type mbRunner struct {
 	reclaim func(mbClaim)
 	log     func(string)
 	// logVM, when set, also gets each line about one VM (its own log).
-	logVM     func(vm, text string)
+	logVM func(vm, text string)
+	// act, when set, records the outcome of a cutover among the VM's
+	// recent actions (vmactions.go).
+	act       func(vm, plan, result, text string)
 	now       func() time.Time
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
@@ -719,6 +788,16 @@ type mbRunner struct {
 	// names where a VM is read and written for its caps. Both may be nil.
 	guard  *pgGuard
 	locate func(plan *mbPlan, vm *mbVM) pgSlotKeys
+	// hooks run the plan's cutover actions that come before the cutover
+	// (the operator's script); nil runs none.
+	hooks mbHooks
+}
+
+// mbHooks run a plan's cutover actions around one VM's cutover.
+type mbHooks interface {
+	// BeforeCutover runs before the guest is shut down; an error stops the
+	// cutover with nothing changed on the source.
+	BeforeCutover(ctx context.Context, plan *mbPlan, vm *mbVM, log func(string)) error
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
@@ -751,6 +830,9 @@ func (r *mbRunner) Load() error {
 	}
 	for _, plan := range plans {
 		for _, vm := range plan.VMs {
+			if mbVerifyRunning(vm) {
+				vm.Verify = &mbVerify{Started: vm.Verify.Started, Ended: vm.Verify.Started, Summary: "The application stopped while the copy was being verified; verify it again."}
+			}
 			switch vm.State {
 			case mbCopying:
 				vm.State, vm.Error = mbFailed, "The application stopped while this VM was being copied; the next round resumes where it stopped."
@@ -854,11 +936,23 @@ func (r *mbRunner) Create(name, server string, settings mbSettings, vms []mbVM) 
 		if err := mbCheckMethod(item.Method); err != nil {
 			return nil, fmt.Errorf("%s: %v", item.Name, err)
 		}
-		vm := &mbVM{ID: item.ID, Name: item.Name, Wave: item.Wave, State: mbWaiting, Method: item.Method}
+		if err := mbCheckRDM(item.RDM, item.PassThrough); err != nil {
+			return nil, fmt.Errorf("%s: %v", item.Name, err)
+		}
+		vm := &mbVM{ID: item.ID, Name: item.Name, Wave: item.Wave, State: mbWaiting, Method: item.Method, RDM: item.RDM, PassThrough: item.PassThrough}
 		if err := r.target.Check(plan, vm); err != nil {
 			return nil, fmt.Errorf("%s: %v", item.Name, err)
 		}
 		plan.VMs = append(plan.VMs, vm)
+	}
+	if actions := plan.Settings.CutoverActions; actions != nil {
+		kept := actions.VMs[:0]
+		for _, vm := range actions.VMs {
+			if mbFindVM(plan, vm.VMID) != nil {
+				kept = append(kept, vm)
+			}
+		}
+		actions.VMs = kept
 	}
 	r.plans = append(r.plans, plan)
 	if err := r.saveLocked(); err != nil {
@@ -880,6 +974,11 @@ func (r *mbRunner) Update(id string, settings mbSettings) error {
 	plan, err := r.planLocked(id)
 	if err != nil {
 		return err
+	}
+	if settings.CutoverActions == nil {
+		// The settings form does not carry them: they change through
+		// SetCutoverActions.
+		settings.CutoverActions = plan.Settings.CutoverActions
 	}
 	if !strings.EqualFold(settings.RemoteHost, plan.Settings.RemoteHost) {
 		return errors.New("the Hyper-V host a plan runs against cannot change; make a new plan for another host")
@@ -1078,6 +1177,32 @@ func mbCanCutOver(vm *mbVM) string {
 // being copied, cut over or tested keeps its method until that ends.
 // Switching to offline clears a failed round (nothing more is copied until
 // the cutover); switching back to live asks for a round at once.
+// SetCutoverActions replaces a plan's cutover actions. VMs already cutting
+// over keep the actions they started with.
+func (r *mbRunner) SetCutoverActions(id string, actions *cxSettings) error {
+	if err := cxCheck(actions); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		return err
+	}
+	for _, vm := range actions.VMs {
+		if mbFindVM(plan, vm.VMID) == nil {
+			return errors.New(vmNonEmpty(vm.Name, vm.VMID) + " is not in the plan")
+		}
+	}
+	if cxEmpty(actions) && len(actions.DNS.Approved) == 0 {
+		actions = nil
+	}
+	plan.Settings.CutoverActions = actions
+	r.log(fmt.Sprintf("%s: the cutover actions were changed.", plan.Name))
+	r.saveLocked()
+	return nil
+}
+
 func (r *mbRunner) SetMethod(id string, ids []string, method string) error {
 	if err := mbCheckMethod(method); err != nil {
 		return err
@@ -1133,9 +1258,70 @@ func (r *mbRunner) SetMethod(id string, ids []string, method string) error {
 	return r.saveLocked()
 }
 
+// SetRDM chooses whether a VM's physical-mode RDMs stay out of its copies
+// and which host disks are passed through for them at cutover (vmrdm.go).
+// Leaving them out changes which disks are copied, so it can change only
+// before the first copy; the pass-through disks can change until cutover.
+func (r *mbRunner) SetRDM(id, vmID, mode string, passThrough map[string]int) error {
+	if err := mbCheckRDM(mode, passThrough); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	plan, err := r.planLocked(id)
+	if err != nil {
+		return err
+	}
+	vm := mbFindVM(plan, vmID)
+	if vm == nil {
+		return errors.New("the VM is no longer in the plan")
+	}
+	switch vm.State {
+	case mbDone:
+		return errors.New(vm.Name + " is already cut over")
+	case mbCutting:
+		return errors.New(vm.Name + " is being cut over")
+	case mbCopying:
+		return errors.New(vm.Name + " is being copied; change it when the round ends")
+	}
+	if mode != vm.RDM && (vm.Seeded || len(vm.Disks) > 0 || vm.CopyFolder != "") {
+		return errors.New(vm.Name + " already has copies made with its disks as they are; remove it from the plan and add it again to change which disks are copied")
+	}
+	if mode != vm.RDM && r.target != nil {
+		old := vm.RDM
+		vm.RDM = mode
+		if err := r.target.Check(plan, vm); err != nil {
+			vm.RDM = old
+			return err
+		}
+	}
+	vm.RDM = mode
+	vm.PassThrough = nil
+	if len(passThrough) > 0 {
+		vm.PassThrough = map[string]int{}
+		for label, number := range passThrough {
+			vm.PassThrough[label] = number
+		}
+	}
+	text := "copies every disk"
+	if mode == mbRDMLeave {
+		text = fmt.Sprintf("leaves its physical-mode RDMs out of the copy, with %d pass-through disk(s) at cutover", len(passThrough))
+	}
+	r.log(fmt.Sprintf("%s: %s %s.", plan.Name, vm.Name, text))
+	r.vmOnly(vm.Name, text+" (plan "+plan.Name+").")
+	return r.saveLocked()
+}
+
 // ScheduleCutover sets (or with a zero time clears) the cutover time of the
 // given VMs. A time in the past means now.
 func (r *mbRunner) ScheduleCutover(id string, ids []string, at time.Time) error {
+	return r.ScheduleCutoverAt(id, ids, at, time.Time{})
+}
+
+// ScheduleCutoverAt also chooses the recovery point the new VM starts from
+// (zero: the newest copy, the usual cutover). A point is for one VM at a
+// time, because each VM's points have their own times.
+func (r *mbRunner) ScheduleCutoverAt(id string, ids []string, at, point time.Time) error {
 	if len(ids) == 0 {
 		return errors.New("choose the VMs to cut over")
 	}
@@ -1162,10 +1348,28 @@ func (r *mbRunner) ScheduleCutover(id string, ids []string, at time.Time) error 
 		}
 		chosen = append(chosen, vm)
 	}
+	if !point.IsZero() && !at.IsZero() {
+		if len(chosen) != 1 {
+			return errors.New("choose one VM to cut over to an earlier recovery point")
+		}
+		vm := chosen[0]
+		found, ok := mbPointKnown(vm, point)
+		switch {
+		case mbOffline(vm):
+			return errors.New(vm.Name + " is copied at its cutover only, so it has no earlier recovery points")
+		case !ok:
+			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+		case found.Latest:
+			point = time.Time{}
+		}
+	}
 	for _, vm := range chosen {
-		vm.CutoverAt = at.UTC()
+		vm.CutoverAt, vm.CutoverPoint = at.UTC(), point.UTC()
 		if at.IsZero() {
-			vm.CutoverAt = time.Time{}
+			vm.CutoverAt, vm.CutoverPoint = time.Time{}, time.Time{}
+		}
+		if point.IsZero() {
+			vm.CutoverPoint = time.Time{}
 		}
 	}
 	if !at.IsZero() {
@@ -1472,7 +1676,16 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			// A cutover is never stopped half way by a pause: the guest may
 			// already be shut down.
 			log("Cutting over.")
+			if r.hooks != nil {
+				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
+					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
+					return
+				}
+			}
 			result, err = r.target.Round(vmWithStage(context.Background(), stage), &snapshot, &vmCopy, true, nil, progress, log)
+			if err == nil && !vmCopy.CutoverPoint.IsZero() {
+				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
+			}
 			if err == nil {
 				r.mu.Lock()
 				if live := r.live[key]; live != nil {
@@ -1489,10 +1702,17 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 		result, err = r.target.Round(ctx, &snapshot, &vmCopy, false, throttle, progress, log)
 	}()
+	points, pointsRead := r.readPoints(&snapshot, &vmCopy, result, item.Cutover && err == nil)
 	finished := r.now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.live, key)
+	if pointsRead {
+		vm.Points, vm.UsableAt = points, time.Time{}
+		if len(points) > 0 {
+			vm.UsableAt = points[0].At
+		}
+	}
 	vm.LastEnded = finished.UTC()
 	if result != nil && result.Round != nil {
 		vm.LastRead, vm.LastWritten, vm.LastTracked = 0, 0, 0
@@ -1520,12 +1740,19 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	}
 	switch {
 	case err == nil && item.Cutover:
+		if !vm.CutoverPoint.IsZero() {
+			vm.Notes = append(vm.Notes, "Started from the recovery point of "+vm.CutoverPoint.Local().Format("2006-01-02 15:04")+".")
+		}
 		vm.State, vm.HyperVID, vm.CutOver, vm.CutoverAt, vm.Failures = mbDone, created, finished.UTC(), time.Time{}, 0
+		vm.CutoverPoint = time.Time{}
 		vm.Disks = result.Disks
 		vm.Rounds++
 		vm.LastSync = finished.UTC()
 		vm.Notes = append(vm.Notes, notes...)
 		r.logFor(vm.Name, "cut over; the new VM was created.")
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionDone, "Cutover finished: the new VM was created.")
+		}
 	case err == nil:
 		vm.State, vm.Seeded, vm.Failures, vm.LastSync = mbReady, true, 0, finished.UTC()
 		vm.Disks = result.Disks
@@ -1563,9 +1790,61 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			if result != nil && result.ShutDown {
 				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
 			}
+			if r.act != nil {
+				r.act(vm.Name, plan.Name, vmActionFailed, "Cutover failed: "+err.Error())
+			}
 		}
 		r.logFor(vm.Name, err.Error())
 	}
+}
+
+// revertForCutover writes the copies back to the cutover's chosen point
+// after the final round, before the VM is created.
+func (r *mbRunner) revertForCutover(plan *mbPlan, vm *mbVM, result *vmMoveResult, log func(string)) error {
+	target, ok := r.target.(mbPointsTarget)
+	when := vm.CutoverPoint.Local().Format("2006-01-02 15:04")
+	if !ok {
+		return errors.New("the source is shut down and its last changes are copied, but this target keeps no recovery points, so the copies could not go back to " + when + "; nothing was created. Cut over again with the newest copy, or start the source VM again")
+	}
+	probe := *vm
+	if result != nil && len(result.Disks) > 0 {
+		probe.Disks = result.Disks
+	}
+	log("Going back to the recovery point of " + when + " before creating the VM.")
+	if err := target.Revert(context.Background(), plan, &probe, vm.CutoverPoint, log); err != nil {
+		return errors.New("the source is shut down and its last changes are copied, but the copies could not go back to the recovery point of " + when + ": " + err.Error() + ". Nothing was created. Cut over again (it keeps the newest copy as a point), or start the source VM again")
+	}
+	return nil
+}
+
+// readPoints reads the copies' recovery points after a round. After a
+// cutover the VM runs on the copies, so their points are removed instead.
+func (r *mbRunner) readPoints(plan *mbPlan, vm *mbVM, result *vmMoveResult, cutOver bool) ([]vmVMPoint, bool) {
+	target, ok := r.target.(mbPointsTarget)
+	if !ok {
+		return nil, false
+	}
+	probe := *vm
+	if result != nil && len(result.Disks) > 0 {
+		probe.Disks = result.Disks
+	}
+	if len(probe.Disks) == 0 {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if cutOver {
+		if err := target.DropPoints(ctx, plan, &probe); err != nil {
+			r.logFor(vm.Name, "the recovery points of the copies were not removed: "+err.Error())
+		}
+		return nil, true
+	}
+	points, err := target.Points(ctx, plan, &probe)
+	if err != nil {
+		r.logFor(vm.Name, "the recovery points of the copies could not be read: "+err.Error())
+		return nil, false
+	}
+	return points, true
 }
 
 func mbUnique(list []string) []string {
@@ -1583,6 +1862,13 @@ func mbUnique(list []string) []string {
 // StartTest makes a test VM for one VM in sync. Copy rounds for that VM are
 // held while the test runs: they would change the test disks' parents.
 func (r *mbRunner) StartTest(ctx context.Context, id, vmID string) error {
+	return r.StartTestAt(ctx, id, vmID, time.Time{})
+}
+
+// StartTestAt makes the test VM from a recovery point (zero: the newest
+// copy). A VM whose last round stopped part way can still be tested at
+// the last whole copy it kept.
+func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.Time) error {
 	r.mu.Lock()
 	plan, err := r.planLocked(id)
 	if err != nil {
@@ -1597,18 +1883,36 @@ func (r *mbRunner) StartTest(ctx context.Context, id, vmID string) error {
 	case vm.State == mbTesting:
 		r.mu.Unlock()
 		return errors.New(vm.Name + " already has a test VM")
-	case vm.State != mbReady:
+	case mbVerifyRunning(vm):
 		r.mu.Unlock()
-		return errors.New(vm.Name + " must be in sync (its last round finished) to test it")
+		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
+	case vm.State != mbReady && !(vm.State == mbFailed && vm.Seeded && !point.IsZero()):
+		r.mu.Unlock()
+		return errors.New(vm.Name + " must be in sync (its last round finished) to test it, or choose one of its recovery points")
 	case !vm.CutoverAt.IsZero():
 		r.mu.Unlock()
 		return errors.New(vm.Name + " is scheduled to cut over; cancel that first")
 	}
+	if !point.IsZero() {
+		found, ok := mbPointKnown(vm, point)
+		switch {
+		case !ok:
+			r.mu.Unlock()
+			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+		case found.Latest && vm.State == mbReady:
+			point = time.Time{} // the newest copy: the usual test
+		}
+	}
+	previous := vm.State
 	vm.State = mbTesting
 	snapshot, vmCopy := *plan, *vm
+	vmCopy.testPoint = point
 	r.saveLocked()
 	r.mu.Unlock()
 	test, err := r.target.StartTest(ctx, &snapshot, &vmCopy, func(text string) { r.logFor(vmCopy.Name, text) })
+	if test != nil {
+		test.Point = point
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if test != nil {
@@ -1617,7 +1921,7 @@ func (r *mbRunner) StartTest(ctx context.Context, id, vmID string) error {
 	}
 	if err != nil {
 		if vm.Test == nil {
-			vm.State = mbReady
+			vm.State = previous
 		} else {
 			vm.Test.Error = err.Error()
 			r.logFor(vm.Name, err.Error())
@@ -1985,4 +2289,72 @@ func (r *mbRunner) vmOnly(vm, text string) {
 	if r.logVM != nil {
 		r.logVM(vm, text)
 	}
+}
+
+// mbPointChildPath is a test disk's path, as remoteStartTest and StartTest
+// name it.
+func mbPointChildPath(testRoot, name string, index int, disk string) string {
+	base := disk[strings.LastIndexAny(disk, `\/`)+1:]
+	return strings.TrimRight(testRoot, `\/`) + `\` + name + `\` + fmt.Sprintf("test-%d-%s", index, base)
+}
+
+// mbBuildPointChildren writes the test disks of a test at the VM's chosen
+// recovery point (vm.testPoint) as differencing disks of the copies.
+// reach maps a copy's path on the host to one this computer can open (an
+// administrative share for a remote node); local maps a test disk's host
+// path the same way. Every disk made is removed again when a later one
+// fails.
+func mbBuildPointChildren(vm *mbVM, testRoot, name string, reach, local func(string) (string, error), log func(string)) ([]string, error) {
+	copies := make([]string, len(vm.Disks))
+	for i, disk := range vm.Disks {
+		path, err := reach(disk)
+		if err != nil {
+			return nil, err
+		}
+		copies[i] = path
+	}
+	point, err := vmFindVMPoint(copies, vm.testPoint)
+	if err != nil {
+		return nil, err
+	}
+	made := []string{}
+	fail := func(err error) ([]string, error) {
+		for _, path := range made {
+			os.Remove(path)
+		}
+		return nil, err
+	}
+	when := vm.testPoint.Local().Format("2006-01-02 15:04")
+	if log != nil {
+		log("Writing the test disks at the recovery point of " + when + ".")
+	}
+	children := []string{}
+	for i, disk := range vm.Disks {
+		hostChild := mbPointChildPath(testRoot, name, i, disk)
+		child, err := local(hostChild)
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(child), 0700); err != nil {
+			return fail(err)
+		}
+		if point.Seqs[i] == 0 {
+			// This disk's newest copy is that point: an empty child.
+			disk, err := createDifferencingVHDX(child, copies[i], vm.Disks[i])
+			if err != nil {
+				return fail(err)
+			}
+			made = append(made, child)
+			if err := disk.Close(); err != nil {
+				return fail(err)
+			}
+		} else {
+			if _, err := vmBuildPointDisk(copies[i], point.Seqs[i], child, vm.Disks[i]); err != nil {
+				return fail(fmt.Errorf("the test disk for %s at %s could not be written: %w", filepath.Base(copies[i]), when, err))
+			}
+			made = append(made, child)
+		}
+		children = append(children, hostChild)
+	}
+	return children, nil
 }

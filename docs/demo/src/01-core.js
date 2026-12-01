@@ -24,8 +24,9 @@ var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,st
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick'},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
- appVersion:'3.4.6',closing:false,collectorVersion:'3.4.6',
- update:{status:'current',title:'Up to date',message:'Installed v3.4.6. Latest v3.4.6. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.6',latestVersion:'3.4.6',available:false,canDownload:false},
+ recoveryPoints:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,checkpointHours:72},targetCheckpoints:[],
+ appVersion:'3.4.7',closing:false,collectorVersion:'3.4.7',
+ update:{status:'current',title:'Up to date',message:'Installed v3.4.7. Latest v3.4.7. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.7',latestVersion:'3.4.7',available:false,canDownload:false},
  buildIdentity:'demo',computerName:COMPUTER,signedInAccount:ACCOUNT,isAdministrator:true,powerShellPath:'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',powerShellVersion:'5.1.26100.2161',
  defaultOutputRoot:'D:\\Reports',status:'idle',phase:'Ready',message:'Choose what to collect, then start.',currentStep:'',progress:0,completedSteps:0,totalSteps:0,warningCount:0,errorCount:0,startedAtUnixMs:0,endedAtUnixMs:0,running:false,runId:'',outputRoot:'D:\\Reports',
  packagePath:'',zipPath:'',docxReportPath:'',htmlReportPath:'',summaryTextPath:'',launcherLogPath:'',diagnosticPath:'',
@@ -74,6 +75,9 @@ on('/api/preferences',function(q){savedPrefs={schema:1,options:q.data};return ok
 var uiPlace={};
 on('/api/ui-place',function(q){if(q.method==='GET'){return ok({place:uiPlace});}uiPlace=q.data||{};return ok();});
 on('/api/ui-settings',function(q){if(['none','tick','prompt','typed'].indexOf(q.data.confirmStyle)<0){return bad('Choose how changes are confirmed.');}S.ui={schema:1,confirmStyle:q.data.confirmStyle};return ok({ui:S.ui});});
+on('/api/recovery-points',function(q){if(q.method==='GET'){return ok({recoveryPoints:S.recoveryPoints,defaults:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100}});}var d=q.data;
+ if(d.keep<0||d.keep>96){return bad('Keep 0 to 96 earlier recovery points.');}if(d.maxHours<0||d.maxHours>720){return bad('Keep recovery points for at most 720 hours (0 is no age limit).');}if(d.checkpointHours<0||d.checkpointHours>720){return bad('Keep checkpoints of new VMs for 1 to 720 hours.');}
+ S.recoveryPoints=d;log('Recovery points: keep '+d.keep+' earlier points.');return ok({recoveryPoints:d});});
 on('/api/output-root',function(q){S.defaultOutputRoot=q.data.outputRoot;S.outputRoot=q.data.outputRoot;return ok({outputRoot:q.data.outputRoot,saved:true});});
 var vddk={folder:'C:\\VDDK\\vmware-vix-disklib-distrib',ready:true,version:'8.0.3 build 24022515',signer:'Broadcom Inc.',loaded:true,message:'VDDK 8.0.3 build 24022515 (signed by Broadcom Inc.) is ready. Copies of running VMware VMs read only changed blocks through it.'};
 on('/api/vddk',function(q){if(q.method==='GET'){return ok({vddk:vddk});}
@@ -81,9 +85,9 @@ on('/api/vddk',function(q){if(q.method==='GET'){return ok({vddk:vddk});}
  return ok({vddk:vddk});});
 on('/api/production',function(q){var d=q.data;if(d.stopPercent>d.reservePercent){return bad('The stop level must not be above the free space kept for production.');}
  S.production.settings=d;var bw=d.bandwidth||{};S.production.limit=bw.limitMbps?(bw.limitMbps+' Mbps'+(bw.businessMbps?', '+bw.businessMbps+' Mbps in business hours':'')):'no limit';return ok({production:S.production});});
-on('/api/update/check',function(){S.update.message='Installed v3.4.6. Latest v3.4.6. Checked at '+hhmmss()+'. (Demo)';S.update.status='current';return ok({update:S.update});});
+on('/api/update/check',function(){S.update.message='Installed v3.4.7. Latest v3.4.7. Checked at '+hhmmss()+'. (Demo)';S.update.status='current';return ok({update:S.update});});
 on('/api/update/channel',function(q){var test=q.data.channel==='test';S.update.channel=q.data.channel;
- S.update.message=test?'Installed 3.4.6. You chose the Test channel; no newer test build is published in this demo.':'Installed 3.4.6.';return ok({update:S.update});});
+ S.update.message=test?'Installed 3.4.7. You chose the Test channel; no newer test build is published in this demo.':'Installed 3.4.7.';return ok({update:S.update});});
 on('/api/update/download',function(){return bad('Updates are not downloaded in the demo.');});
 on('/api/update/install',function(){return bad('Updates are not installed in the demo.');});
 on('/api/reset',function(){if(S.running){return bad('A collection is running.');}S.status='idle';S.phase='Ready';S.message='Choose what to collect, then start.';S.progress=0;S.currentStep='';return ok();});
@@ -115,14 +119,18 @@ on('/api/vmlog',function(q){
  if(q.method==='POST'){demoToast('In the real application Save as asks where to save '+(vm||'the VMware log')+' and writes it there.');return ok({cancelled:true});}
  var name=vm||'VMware',base='C:\\Users\\admin\\AppData\\Local\\Server Inventory Configuration Manager\\Logs\\';
  var lines=vm?['2026-11-27 21:10:04 Plan: '+vm+': Recorded '+vm+'\'s network settings from vCenter (1 adapter(s)).','2026-11-27 21:10:05 Plan: '+vm+': Taking the replication snapshot.','2026-11-27 21:10:06 Plan: '+vm+': Hard disk 1: reading through VDDK (nbdssl), only the blocks this round needs.','2026-11-27 21:10:31 Plan: '+vm+': Hard disk 1: changed copy finished, 1.2 GB read, 1.2 GB written.','2026-11-27 21:10:32 Plan: '+vm+': changed blocks through VDDK, 0.1 GB reported by change tracking, 1.2 GB read, 1.2 GB written in 26s.']:['2026-11-27 21:10:00 Plan: 3 VM(s) are due for a sync.','2026-11-27 21:10:32 Plan: APP01: changed blocks through VDDK, 1.2 GB read in 26s.'];
- return ok({vm:vm,text:lines.join('\n')+'\n',path:vm?base+'VMs\\'+name+'.log':base+'VMware.log',exists:true});
+ var now=Date.now(),iso=function(min){return new Date(now-min*60000).toISOString();};
+ var acts=vm?[{at:iso(12),vm:vm,action:'Sync now',by:'CONTOSO\\admin',result:'started',where:'Wave 1'},{at:iso(95),vm:vm,action:'Start test cutover',by:'CONTOSO\\admin',result:'done',where:'Wave 1'},{at:iso(70),vm:vm,action:'End test',by:'CONTOSO\\admin',result:'done',where:'Wave 1'}].sort(function(a,b){return a.at<b.at?1:-1;}):[];
+ return ok({vm:vm,text:lines.join('\n')+'\n',path:vm?base+'VMs\\'+name+'.log':base+'VMware.log',exists:true,actions:acts});
 });
-on('/api/pick',function(q){var k=q.data.kind;return ok({selected:true,path:k==='remote'?'C:\\ClusterStorage\\Volume1\\Hyper-V':k==='file'?'D:\\Media\\SIMM-Receiver.iso':'D:\\Migration'});});
+on('/api/pick',function(q){var k=q.data.kind;return ok({selected:true,path:k==='remote'?'C:\\ClusterStorage\\Volume1\\Hyper-V':k==='file'?(q.data.filter==='csv'?'C:\\Lists\\wave-1.csv':'D:\\Media\\SIMM-Receiver.iso'):'D:\\Migration'});});
 on('/api/browse',function(){return ok({selected:true,path:'D:\\Reports'});});
 on('/api/browse-report',function(){S.loadedReportSerial++;S.loadedReportAvailable=true;S.loadedReportName='HV01_2026-11-27_1810';return ok({selected:true,path:S.loadedReportPath});});
 var profiles=[{name:'Example Co (head office)',description:'Copies on CSV1, 5-minute syncs, 2 at a time',copyRoot:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Copies',vmFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V',syncMinutes:5,concurrency:2,keepMac:false,startVms:true,cluster:true,disconnectSource:true,fixUp:true,ejectMedia:true,networks:[]}];
 on('/api/profiles',function(q){var d=q.data;if(q.method==='GET'){return ok({profiles:profiles});}
  if(d.action==='save'){if(!d.profile||!d.profile.name){return bad('Name the defaults.');}profiles=profiles.filter(function(p){return p.name.toLowerCase()!==d.profile.name.toLowerCase();});profiles.push(d.profile);profiles.sort(function(a,b){return a.name.localeCompare(b.name);});return ok({profiles:profiles});}
+ if(d.action==='export'){var ep=profiles.filter(function(p){return p.name===d.name;})[0];if(!ep){return bad('Those defaults no longer exist.');}return ok({path:'C:\\Users\\admin\\Documents\\'+ep.name.replace(/[^A-Za-z0-9 -]/g,'_')+'.simm-template.json',profiles:profiles});}
+ if(d.action==='import'){var nm='Example Co (branch office)',n=2;while(profiles.some(function(p){return p.name===nm;})){nm='Example Co (branch office) ('+(n++)+')';}profiles.push(Object.assign(clone(profiles[0]||{}),{name:nm,syncMinutes:15}));profiles.sort(function(a,b){return a.name.localeCompare(b.name);});return ok({imported:nm,path:'branch-office.simm-template.json',profiles:profiles});}
  if(d.action==='delete'){profiles=profiles.filter(function(p){return p.name!==d.name;});return ok({profiles:profiles});}
  return bad('Unknown action.');});
 

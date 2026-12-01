@@ -2,30 +2,18 @@
 
 package main
 
-// The Replication tab's handlers: the central console that installs agents
-// on many servers at once, adds agents installed by hand, and creates,
-// watches and controls their replication jobs.
-//
-// Push install works like other Windows management tools: it connects to
-// the server's IPC$ share (with the account typed, or the signed-in user),
-// copies this executable into Program Files through the administrative
-// share, writes the agent's settings (only the SHA-256 of a new agent key),
-// and creates and starts the agent service through the remote service
-// manager. The agent's certificate thumbprint is then read back over the
-// same authenticated share, so the console pins the right certificate
-// without trusting anything on first use. The account is used for that
-// push only and is never saved or logged.
+// The replication console pairs with agents set up locally, then creates,
+// watches and controls their jobs. Remote installation is refused because
+// remote service creation can trigger endpoint protection.
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -240,112 +228,6 @@ func replSystemDrive(host string) (string, error) {
 	return strings.ToUpper(path[:1]), nil
 }
 
-// replPushOne installs or updates the agent on one server.
-func (a *application) replPushOne(ctx context.Context, host, user, password string, port int, log func(string)) error {
-	disconnect, err := replConnectIPC(host, user, password)
-	if err != nil {
-		return err
-	}
-	defer disconnect()
-	drive, err := replSystemDrive(host)
-	if err != nil {
-		return err
-	}
-	unc := `\\` + host + `\` + drive + `$`
-	programDir := filepath.Join(unc, "Program Files", replAgentFolderName)
-	dataDir := filepath.Join(unc, "ProgramData", replAgentFolderName)
-	for _, dir := range []string{programDir, dataDir} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			return fmt.Errorf("could not create %s: %w", dir, err)
-		}
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	log(fmt.Sprintf("%s: copying the agent.", host))
-	if err := replCopyFile(self, filepath.Join(programDir, replAgentExeName)); err != nil {
-		return fmt.Errorf("copying the agent: %w", err)
-	}
-	key := replNewAgentKey()
-	os.Remove(filepath.Join(dataDir, replUninstallTag))
-	thisComputer, _ := os.Hostname()
-	if err := saveReplAgentConfig(dataDir, replAgentConfig{Port: port, KeyHash: replKeyHash(key), Console: thisComputer}); err != nil {
-		return fmt.Errorf("writing the agent settings: %w", err)
-	}
-	log(fmt.Sprintf("%s: creating and starting the agent service.", host))
-	manager, err := mgr.ConnectRemote(host)
-	if err != nil {
-		return fmt.Errorf("the service manager of %s could not be reached: %w", host, err)
-	}
-	err = replCreateService(manager, drive+`:\Program Files\`+replAgentFolderName+`\`+replAgentExeName)
-	manager.Disconnect()
-	if err != nil {
-		return err
-	}
-	thumbprint := ""
-	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Second) {
-		if raw, err := os.ReadFile(filepath.Join(dataDir, replThumbName)); err == nil {
-			thumbprint = strings.TrimSpace(string(raw))
-			break
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-	}
-	if vmNormalizeThumbprint(thumbprint) == "" {
-		return errors.New("the agent started but did not write its certificate thumbprint; check the Application event log on " + host)
-	}
-	_, err = a.replRegister(ctx, host, port, thumbprint, key, log)
-	return err
-}
-
-// replRegister adds a newly installed agent to the console, waiting for it
-// to answer.
-func (a *application) replRegister(ctx context.Context, host string, port int, thumbprint, key string, log func(string)) (*replAgentRecord, error) {
-	a.mu.Lock()
-	console := a.replConsoleLocked()
-	a.mu.Unlock()
-	if console == nil {
-		return nil, errors.New("the console's records could not be opened")
-	}
-	var last error
-	for attempt := 0; attempt < 15; attempt++ {
-		callCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		record, err := console.Add(callCtx, net.JoinHostPort(host, strconv.Itoa(port)), thumbprint, key, true)
-		cancel()
-		if err == nil {
-			log(fmt.Sprintf("%s: the agent is installed and answering.", host))
-			return record, nil
-		}
-		last = err
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		time.Sleep(4 * time.Second)
-	}
-	return nil, fmt.Errorf("the agent is installed but does not answer on port %d (%v); check that the port is open between this computer and %s", port, last, host)
-}
-
-// replPushLinux installs the agent on a Linux server over SSH.
-func (a *application) replPushLinux(ctx context.Context, target replSSHTarget, agent []byte, port int, log func(string)) error {
-	key, thumbprint, err := replSSHInstallAgent(ctx, target, agent, port, log)
-	if err != nil {
-		return err
-	}
-	record, err := a.replRegister(ctx, target.Host, port, thumbprint, key, log)
-	if err != nil {
-		return err
-	}
-	a.mu.Lock()
-	console := a.replConsoleLocked()
-	a.mu.Unlock()
-	if console != nil {
-		console.SetSSH(record.ID, target.Port, target.HostKey)
-	}
-	return nil
-}
-
 // replUninstallOne removes the agent from one server.
 func replUninstallOne(host, user, password string) error {
 	disconnect, err := replConnectIPC(host, user, password)
@@ -471,115 +353,13 @@ func (a *application) replConsoleFor(response http.ResponseWriter) *replConsole 
 	return console
 }
 
+// Keep the former endpoint as an explicit refusal for old pages and clients.
+// Do not read credentials, open a connection or copy a program for this call.
 func (a *application) handleReplPush(response http.ResponseWriter, request *http.Request) {
 	if !a.requireAuthorization(response, request) {
 		return
 	}
-	var input struct {
-		Hosts    string `json:"hosts"`
-		User     string `json:"user"`
-		Password string `json:"password"`
-		Port     int    `json:"port"`
-		// Linux servers are reached over SSH.
-		Platform string            `json:"platform"`
-		SSHPort  int               `json:"sshPort"`
-		HostKeys map[string]string `json:"hostKeys"`
-	}
-	if !decodeVMwareRequest(response, request, &input) {
-		return
-	}
-	hosts, err := replSplitHosts(input.Hosts)
-	if err != nil {
-		a.replFail(response, http.StatusBadRequest, "The servers were not accepted: "+err.Error()+".")
-		return
-	}
-	port := input.Port
-	if port == 0 {
-		port = replAgentPort
-	}
-	if port < 1024 || port > 65535 {
-		a.replFail(response, http.StatusBadRequest, "Choose an agent port from 1024 to 65535.")
-		return
-	}
-	user, password := strings.TrimSpace(input.User), input.Password
-	linux := input.Platform == "linux"
-	var linuxAgent []byte
-	sshPort := input.SSHPort
-	if linux {
-		if user == "" || password == "" {
-			a.replFail(response, http.StatusBadRequest, "Type the Linux account (root, or an account that may use sudo) and its password.")
-			return
-		}
-		if sshPort == 0 {
-			sshPort = 22
-		}
-		if sshPort < 1 || sshPort > 65535 {
-			a.replFail(response, http.StatusBadRequest, "Choose an SSH port from 1 to 65535.")
-			return
-		}
-		self, err := os.Executable()
-		if err == nil {
-			linuxAgent, err = replLoadLinuxAgent(filepath.Join(filepath.Dir(self), replLinuxAgentName))
-		}
-		if err != nil {
-			a.replFail(response, http.StatusBadRequest, err.Error()+".")
-			return
-		}
-	} else if user != "" && password == "" {
-		a.replFail(response, http.StatusBadRequest, "Type the account's password, or leave the account blank to use your own sign-in.")
-		return
-	}
-	if a.replConsoleFor(response) == nil {
-		return
-	}
-	if !a.beginCriticalOperation() {
-		a.replFail(response, http.StatusConflict, "An update is being installed.")
-		return
-	}
-	a.mu.Lock()
-	if a.repl.pushing || a.closing {
-		a.mu.Unlock()
-		a.endCriticalOperation()
-		a.replFail(response, http.StatusConflict, "Agents are already being installed.")
-		return
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.repl.pushing, a.repl.cancel, a.repl.pushDone, a.repl.pushLog = true, cancel, nil, nil
-	a.mu.Unlock()
-	a.replLog(fmt.Sprintf("Installing the agent on %s.", vmPlural(len(hosts), "server", "servers")))
-	go func() {
-		defer a.endCriticalOperation()
-		defer cancel()
-		results := []replPushResult{}
-		for _, host := range hosts {
-			if ctx.Err() != nil {
-				results = append(results, replPushResult{Host: host, Error: "Stopped before this server."})
-				continue
-			}
-			var err error
-			if linux {
-				err = a.replPushLinux(ctx, replSSHTarget{Host: host, Port: sshPort, User: user, Password: password, HostKey: input.HostKeys[host]}, linuxAgent, port, a.replLog)
-			} else {
-				err = a.replPushOne(ctx, host, user, password, port, a.replLog)
-			}
-			result := replPushResult{Host: host, OK: err == nil}
-			if err != nil {
-				result.Error = err.Error()
-				var untrusted *replUntrustedHostKey
-				if errors.As(err, &untrusted) {
-					result.HostKey, result.Changed = untrusted.Fingerprint, untrusted.Changed
-				}
-				a.replLog(host + ": " + err.Error())
-			}
-			results = append(results, result)
-		}
-		a.mu.Lock()
-		a.repl.pushing, a.repl.cancel, a.repl.pushDone = false, nil, results
-		a.repl.serial++
-		a.mu.Unlock()
-		a.replLog("Finished installing agents.")
-	}()
-	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true})
+	a.replFail(response, http.StatusForbidden, replRemoteInstallDisabled)
 }
 
 func (a *application) handleReplAgent(response http.ResponseWriter, request *http.Request) {

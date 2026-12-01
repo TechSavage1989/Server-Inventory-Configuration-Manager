@@ -140,6 +140,25 @@ type vmReceiver struct {
 	freeBytes func() uint64
 	version   string
 	hostName  string
+	// points is how many recovery points received copies keep
+	// (vmpoints.go); nil keeps the defaults.
+	points *vmPointOptions
+}
+
+// SetPoints changes the recovery points kept for copies opened from now on.
+func (r *vmReceiver) SetPoints(points *vmPointOptions) {
+	r.mu.Lock()
+	r.points = points
+	r.mu.Unlock()
+}
+
+func (r *vmReceiver) pointOptions() *vmPointOptions {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.points != nil {
+		return r.points
+	}
+	return &vmPointOptions{Policy: vmDefaultPointPolicy(), Log: r.log}
 }
 
 // errVMReceiverHeld is wrapped by the sender when the receiver refuses a disk
@@ -638,7 +657,7 @@ claim:
 			sink = rawSink
 		}
 	} else {
-		local := &vmLocalSink{target: filepath.Join(r.folder, body.Name)}
+		local := &vmLocalSink{target: filepath.Join(r.folder, body.Name), points: r.pointOptions()}
 		state, resumed, err = local.Open(body.Source, body.Size, body.ChunkSize)
 		sink = local
 	}
@@ -890,6 +909,8 @@ type vmRemoteSink struct {
 	// Compress deflates chunks on the wire; the receiver inflates and
 	// checks each against its hash as before.
 	Compress bool
+	// Level is the deflate level (repl_compress.go); 0 is flate.BestSpeed.
+	Level int
 	// Throttle paces what is sent (after compression); nil sends at full speed.
 	Throttle *vmThrottle
 	// Rescan rebuilds the receiver's record from the target before copying.
@@ -1184,7 +1205,11 @@ func (s *vmRemoteSink) Write(index int, data []byte, hash string) (int64, error)
 		body = nil
 	} else if s.Compress {
 		var packed bytes.Buffer
-		writer, _ := flate.NewWriter(&packed, flate.BestSpeed)
+		level := s.Level
+		if level == 0 {
+			level = flate.BestSpeed
+		}
+		writer, _ := flate.NewWriter(&packed, level)
 		writer.Write(data)
 		writer.Close()
 		if packed.Len() < len(data) {

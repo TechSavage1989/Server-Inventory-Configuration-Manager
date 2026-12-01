@@ -65,13 +65,16 @@ func vmToolsVersionText(version string) string {
 }
 
 type vmInventory struct {
-	Schema      int           `json:"schema"`
-	Server      string        `json:"server"`
-	ServerType  string        `json:"serverType"`
-	Product     string        `json:"product"`
-	APIVersion  string        `json:"apiVersion"`
-	CollectedAt time.Time     `json:"collectedAt"`
-	CollectedBy string        `json:"collectedBy"`
+	Schema      int       `json:"schema"`
+	Server      string    `json:"server"`
+	ServerType  string    `json:"serverType"`
+	Product     string    `json:"product"`
+	APIVersion  string    `json:"apiVersion"`
+	CollectedAt time.Time `json:"collectedAt"`
+	CollectedBy string    `json:"collectedBy"`
+	// Customer is the customer or site label of this server (customers.go),
+	// copied in when the reports are written so they carry it.
+	Customer    string        `json:"customer,omitempty"`
 	Datacenters []string      `json:"datacenters"`
 	Clusters    []vmCluster   `json:"clusters"`
 	Hosts       []vmHost      `json:"hosts"`
@@ -685,6 +688,9 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 	}
 	if len(physicalRDM) > 0 {
 		action := "Copy the data to a virtual disk first, or present the LUN to the guest over iSCSI on the target."
+		if target == vmTargetHyperV && !hyperV {
+			action = "In New migration, leave it out of the copy and pass the LUN through to the Hyper-V VM (or present it to Windows over iSCSI), or replicate the server with the agent (Replicate servers), which copies the LUN's data into a virtual disk."
+		}
 		severity := vmSeverityBlocker
 		if profile.Kind == vmKindPhysical {
 			action = "Present the same LUN to the physical server over its HBA or iSCSI after cutover, and keep it out of the disk image."
@@ -699,7 +705,13 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 		}
 	}
 	if len(virtualRDM) > 0 {
-		add(vmSeverityWarning, "rdm-virtual", "Virtual-mode raw device mappings: "+strings.Join(virtualRDM, ", ")+".", "Convert them to virtual disks (a Storage vMotion that changes the disk format does this) before migrating.")
+		if hyperV || profile.Kind == vmKindCloud {
+			add(vmSeverityWarning, "rdm-virtual", "Virtual-mode raw device mappings: "+strings.Join(virtualRDM, ", ")+".", "Convert them to virtual disks (a Storage vMotion that changes the disk format does this) before migrating.")
+		} else {
+			// The copy rounds snapshot a virtual-mode RDM like any disk and
+			// read its LUN through VDDK or the snapshot export (rule 112).
+			add(vmSeverityInfo, "rdm-virtual", "Virtual-mode raw device mappings: "+strings.Join(virtualRDM, ", ")+". They are copied into virtual disks like the others.", "The datastore cannot serve their LUN, so a running VM's mapping is read from its snapshot through VDDK (only changed blocks, when its folder is set in Help > Settings) or vSphere's export (all used data each round).")
+		}
 	}
 	if len(independent) > 0 {
 		add(vmSeverityWarning, "independent-disk", "Independent disks are excluded from snapshots: "+strings.Join(independent, ", ")+".", "Snapshot-based migration and backup tools skip them. Make them dependent, or copy their data separately.")

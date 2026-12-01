@@ -235,6 +235,14 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 				file.Close()
 			}
 			store.Update(ended.ID, func(r *rbRecord) error { *r = ended; return nil })
+			outcome := vmActionFailed
+			if ended.State == rbStateDone {
+				outcome = vmActionDone
+			}
+			a.mu.Lock()
+			by := a.signedInAccount
+			a.mu.Unlock()
+			a.vmLogFiles().Act(vmAction{VM: ended.Name, Action: "Roll back", By: by, Result: outcome, Text: ended.Message})
 			a.mu.Lock()
 			a.rollback.running, a.rollback.cancel = "", nil
 			if ended.State == rbStateDone && a.vmware.inventory != nil && ended.Source.Kind != "agent" {
@@ -468,7 +476,7 @@ func (o *rbWindowsOps) RollbackAgent(ctx context.Context, rec *rbRecord, log fun
 	log("Asking the agent on " + rec.Source.Name + " to roll its job back.")
 	if err := client.Action(callCtx, rec.Source.Job, "rollback"); err != nil {
 		if strings.Contains(err.Error(), "unknown action") {
-			return errors.New("the agent on " + rec.Source.Name + " is older than this console and cannot roll back its job; update it with Install agents in Replicate servers")
+			return errors.New("the agent on " + rec.Source.Name + " is older than this console and cannot roll back its job; update it locally on the source server, then pair it again in Replicate servers")
 		}
 		return err
 	}

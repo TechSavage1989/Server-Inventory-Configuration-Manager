@@ -36,6 +36,10 @@ const vmReplicaSnapshotName = "Server Inventory and Migration Manager replicatio
 
 type vmReplicaOptions struct {
 	Datacenter string
+	// LeavePhysicalRDM leaves physical-mode raw device mappings out of the
+	// copy (their LUN is passed through to the new VM) instead of refusing
+	// the VM.
+	LeavePhysicalRDM bool
 	// Folder receives one VHDX per disk plus its copy record.
 	Folder string
 	// EnableCBT lets the round turn on changed block tracking when it is off.
@@ -73,6 +77,11 @@ type vmReplicaOptions struct {
 	Space        *pgGuard
 	SpaceOwner   string
 	TargetVolume func() (pgVolume, bool)
+	// Points keeps recovery points of the copies in Folder (vmpoints.go);
+	// nil keeps none. pointAt is the round's point time, the same for
+	// every disk.
+	Points  *vmPointOptions
+	pointAt time.Time
 }
 
 // vmThrottledSource paces reads through a throttle.
@@ -203,11 +212,22 @@ type vmReplicaDisk struct {
 	// chain lists the parent files under file, nearest first; empty for a
 	// disk with no snapshot delta.
 	chain []string
+	// rdm is "virtual" for a virtual-mode raw device mapping: the datastore
+	// cannot serve its LUN, so only VDDK or the snapshot export read it.
+	rdm string
 }
 
 // vmReplicaDiskList lists a VM's (or a snapshot's) virtual disks with their
 // delta chains, refusing disks that cannot be copied at all.
 func vmReplicaDiskList(devices []types.BaseVirtualDevice) ([]vmReplicaDisk, error) {
+	return vmReplicaDiskListWith(devices, false)
+}
+
+// vmReplicaDiskListWith is vmReplicaDiskList; leavePhysical leaves
+// physical-mode raw device mappings out instead of refusing the VM (their
+// LUN is passed through to the new VM, rule 112). Virtual-mode mappings are
+// copied like any disk.
+func vmReplicaDiskListWith(devices []types.BaseVirtualDevice, leavePhysical bool) ([]vmReplicaDisk, error) {
 	disks := []vmReplicaDisk{}
 	controllers := map[int32]types.BaseVirtualDevice{}
 	for _, device := range devices {
@@ -224,17 +244,6 @@ func vmReplicaDiskList(devices []types.BaseVirtualDevice) ([]vmReplicaDisk, erro
 		if info := disk.DeviceInfo; info != nil {
 			label = info.GetDescription().Label
 		}
-		backing, ok := disk.Backing.(*types.VirtualDiskFlatVer2BackingInfo)
-		if !ok {
-			return nil, fmt.Errorf("%s is not a flat VMDK (%T); raw device mappings and sparse disks are not copied by this step", label, disk.Backing)
-		}
-		if backing.KeyId != nil {
-			return nil, fmt.Errorf("%s is encrypted; decrypt the VM with Prepare source first", label)
-		}
-		chain := []string{}
-		for parent := backing.Parent; parent != nil && len(chain) < 64; parent = parent.Parent {
-			chain = append(chain, parent.FileName)
-		}
 		capacity := disk.CapacityInBytes
 		if capacity == 0 {
 			capacity = disk.CapacityInKB * 1024
@@ -242,6 +251,31 @@ func vmReplicaDiskList(devices []types.BaseVirtualDevice) ([]vmReplicaDisk, erro
 		slot := ""
 		if controller, ok := controllers[disk.ControllerKey]; ok && disk.UnitNumber != nil {
 			slot = fmt.Sprintf("%s%d:%d", strings.TrimPrefix(fmt.Sprintf("%T", controller), "*types."), controller.(types.BaseVirtualController).GetVirtualController().BusNumber, *disk.UnitNumber)
+		}
+		if rdm, ok := disk.Backing.(*types.VirtualDiskRawDiskMappingVer1BackingInfo); ok {
+			if rdm.CompatibilityMode == string(types.VirtualDiskCompatibilityModePhysicalMode) {
+				if leavePhysical {
+					continue
+				}
+				return nil, fmt.Errorf("%s is a physical-mode raw device mapping. %s", label, vmPhysicalRDMHint)
+			}
+			chain := []string{}
+			for parent := rdm.Parent; parent != nil && len(chain) < 64; parent = parent.Parent {
+				chain = append(chain, parent.FileName)
+			}
+			disks = append(disks, vmReplicaDisk{key: disk.Key, label: label, file: rdm.FileName, changeID: rdm.ChangeId, capacity: capacity, slot: slot, chain: chain, rdm: "virtual"})
+			continue
+		}
+		backing, ok := disk.Backing.(*types.VirtualDiskFlatVer2BackingInfo)
+		if !ok {
+			return nil, fmt.Errorf("%s is not a flat VMDK (%T); sparse disks are not copied by this step", label, disk.Backing)
+		}
+		if backing.KeyId != nil {
+			return nil, fmt.Errorf("%s is encrypted; decrypt the VM with Prepare source first", label)
+		}
+		chain := []string{}
+		for parent := backing.Parent; parent != nil && len(chain) < 64; parent = parent.Parent {
+			chain = append(chain, parent.FileName)
 		}
 		disks = append(disks, vmReplicaDisk{key: disk.Key, label: label, file: backing.FileName, changeID: backing.ChangeId, capacity: capacity, slot: slot, chain: chain})
 	}
@@ -287,12 +321,20 @@ func vmEncryptedHomeError(vddkSet bool, vddkWhy string) error {
 	return errors.New(text + " " + vmEncryptedHomeHint)
 }
 
+// vmPhysicalRDMHint ends the refusal of a physical-mode raw device mapping:
+// its LUN is not a virtual disk vSphere can snapshot or export.
+const vmPhysicalRDMHint = "vSphere cannot snapshot or export its LUN. In New migration, leave it out of the copy and pass the LUN through to the Hyper-V VM, or replicate the server with the agent (Replicate servers), which copies the LUN's data into a virtual disk from inside Windows."
+
 const vmConsolidateHint = "Consolidate the disks with Prepare source (Delete snapshots and consolidate), or Snapshots > Consolidate in vSphere, then copy again."
 
 // vmReplicaDisks lists the VM's current disks and refuses any that runs on
 // a snapshot delta: its base disk would not be the VM's current state.
 func vmReplicaDisks(devices []types.BaseVirtualDevice) ([]vmReplicaDisk, error) {
-	disks, err := vmReplicaDiskList(devices)
+	return vmReplicaDisksWith(devices, false)
+}
+
+func vmReplicaDisksWith(devices []types.BaseVirtualDevice, leavePhysical bool) ([]vmReplicaDisk, error) {
+	disks, err := vmReplicaDiskListWith(devices, leavePhysical)
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +358,11 @@ func vmReplicaDisks(devices []types.BaseVirtualDevice) ([]vmReplicaDisk, error) 
 // after it (including the quiesce delta once it is merged back) to the next
 // round. A chain that does not end in the VM's own base disk is refused.
 func vmFrozenReplicaDisks(frozenDevices []types.BaseVirtualDevice, before []vmReplicaDisk, log func(string)) ([]vmReplicaDisk, error) {
-	frozen, err := vmReplicaDiskList(frozenDevices)
+	return vmFrozenReplicaDisksWith(frozenDevices, before, false, log)
+}
+
+func vmFrozenReplicaDisksWith(frozenDevices []types.BaseVirtualDevice, before []vmReplicaDisk, leavePhysical bool, log func(string)) ([]vmReplicaDisk, error) {
+	frozen, err := vmReplicaDiskListWith(frozenDevices, leavePhysical)
 	if err != nil {
 		return nil, err
 	}
@@ -439,6 +485,9 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if log == nil {
 		log = func(string) {}
 	}
+	if options.pointAt.IsZero() {
+		options.pointAt = time.Now().UTC()
+	}
 	if options.Folder == "" && options.NewSink == nil {
 		return nil, errors.New("choose a folder for the copied disks")
 	}
@@ -454,7 +503,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if machine.Config.Template {
 		return nil, errors.New("templates are not replicated")
 	}
-	if _, err := vmReplicaDiskList(machine.Config.Hardware.Device); err != nil {
+	if _, err := vmReplicaDiskListWith(machine.Config.Hardware.Device, options.LeavePhysicalRDM); err != nil {
 		return nil, err
 	}
 	vmObject := object.NewVirtualMachine(client, ref)
@@ -488,7 +537,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 			return nil, err
 		}
 	}
-	if _, err := vmReplicaDisks(machine.Config.Hardware.Device); err != nil {
+	if _, err := vmReplicaDisksWith(machine.Config.Hardware.Device, options.LeavePhysicalRDM); err != nil {
 		return nil, err
 	}
 
@@ -542,7 +591,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if current.Config == nil {
 		return nil, errors.New("vSphere did not return this VM's configuration")
 	}
-	before, err := vmReplicaDisks(current.Config.Hardware.Device)
+	before, err := vmReplicaDisksWith(current.Config.Hardware.Device, options.LeavePhysicalRDM)
 	if err != nil {
 		return nil, err
 	}
@@ -580,7 +629,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if err := collector.RetrieveOne(ctx, snapshot, []string{"config"}, &frozen); err != nil {
 		return nil, err
 	}
-	disks, err := vmFrozenReplicaDisks(frozen.Config.Hardware.Device, before, log)
+	disks, err := vmFrozenReplicaDisksWith(frozen.Config.Hardware.Device, before, options.LeavePhysicalRDM, log)
 	if err != nil {
 		return nil, err
 	}
@@ -642,15 +691,22 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 			}
 		}
 		if export == nil {
-			source, err := openDatastoreVMDK(ctx, client, options.Datacenter, disk.file)
-			if err == nil {
-				readVia = "datastore"
-				return source, nil
+			var err error
+			if disk.rdm == "" {
+				source, folderErr := openDatastoreVMDK(ctx, client, options.Datacenter, disk.file)
+				if folderErr == nil {
+					readVia = "datastore"
+					return source, nil
+				}
+				if !vmFolderRefused(folderErr) {
+					return nil, folderErr
+				}
+				err = folderErr
+				log(fmt.Sprintf("%s: the datastore would not open %s while the VM runs (%v); reading this round's snapshot through vSphere's export instead. The export streams all of the disk's used data, so only changed chunks are written but every used block is read; a VDDK folder chosen in Help > Settings reads only changed blocks.", disk.label, disk.file, err))
+			} else {
+				err = fmt.Errorf("%s is a virtual-mode raw device mapping, whose LUN the datastore cannot serve", disk.file)
+				log(fmt.Sprintf("%s: %s is a virtual-mode raw device mapping; its LUN is read from this round's snapshot through vSphere's export and written as a VHDX. The export streams all of the disk's used data; a VDDK folder chosen in Help > Settings reads only changed blocks.", disk.label, disk.file))
 			}
-			if !vmFolderRefused(err) {
-				return nil, err
-			}
-			log(fmt.Sprintf("%s: the datastore would not open %s while the VM runs (%v); reading this round's snapshot through vSphere's export instead. The export streams all of the disk's used data, so only changed chunks are written but every used block is read; a VDDK folder chosen in Help > Settings reads only changed blocks.", disk.label, disk.file, err))
 			total := int64(0)
 			for _, item := range disks {
 				total += item.capacity
@@ -678,7 +734,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 		stage("copy", fmt.Sprintf("%s (%d of %d)", disk.label, index+1, len(disks)))
 		target := filepath.Join(options.Folder, vmReplicaFileName(machine.Name, index))
 		item := vmReplicaDiskResult{Label: disk.label, Source: disk.file, Target: target, ChangeID: disk.changeID}
-		copyOptions := vmCopyOptions{Verify: options.Verify, ChangeID: disk.changeID}
+		copyOptions := vmCopyOptions{Verify: options.Verify, ChangeID: disk.changeID, PointAt: options.pointAt}
 		if options.Progress != nil {
 			label := disk.label
 			copyOptions.Progress = func(p vmCopyProgress) { options.Progress(label, p) }
@@ -724,7 +780,7 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 			if source, err = openSource(disk); err != nil {
 				return nil, fmt.Errorf("%s: %w", disk.label, err)
 			}
-			sink = &vmLocalSink{target: target}
+			sink = &vmLocalSink{target: target, points: options.Points}
 		}
 		item.Read = readVia
 		if readVia == "export" && item.Mode != "full" && item.Why == "" {

@@ -94,6 +94,8 @@ type vmwareStateResponse struct {
 	// and Fixups each VM's latest automatic fix-up.
 	GuestAuto guestAutoState   `json:"guestAuto"`
 	Fixups    []guestFixStatus `json:"fixups"`
+	// LinuxFix is the Linux guest fix-up over SSH (user names only).
+	LinuxFix lxStateResponse `json:"linuxFix"`
 	// Preflight is the optional domain controller and SQL Server checks
 	// (user name only, never the password).
 	Preflight *preflightStateResponse `json:"preflight"`
@@ -289,7 +291,7 @@ func (a *application) vmwareSnapshotLocked() vmwareStateResponse {
 		Server: a.vmware.server, Account: a.vmware.account, Connections: a.vmware.connections(), Certificate: a.vmware.certificate,
 		InventorySerial: a.vmware.inventorySerial, OutputFolder: a.vmware.outputFolder, ReportPath: a.vmware.reportPath,
 		RunbookPath: a.vmware.runbookPath, RunbookDocxPath: vmRunbookDocxFor(a.vmware.runbookPath), DiscoveryPath: vmDiscoveryReportFor(a.vmware.reportPath), ReportDocxPath: vmReportBeside(a.vmware.reportPath, vmReportDocx), ReportPDFPath: vmReportBeside(a.vmware.reportPath, vmReportPDF), PlanCSVPath: a.vmware.planCSVPath,
-		GuestSerial: a.vmware.guestSerial, GuestMessage: a.vmware.guestMessage, GuestError: a.vmware.guestError, GuestWorkPath: a.guestWorkPath(), GuestTarget: a.guestTargetStateLocked(), GuestAuto: a.guestAutoStateLocked(), Fixups: a.fixups.List(), Preflight: a.preflightStateLocked(), Rollback: a.rbStateLocked(),
+		GuestSerial: a.vmware.guestSerial, GuestMessage: a.vmware.guestMessage, GuestError: a.vmware.guestError, GuestWorkPath: a.guestWorkPath(), GuestTarget: a.guestTargetStateLocked(), GuestAuto: a.guestAutoStateLocked(), Fixups: a.fixups.List(), LinuxFix: a.lxStateLocked(), Preflight: a.preflightStateLocked(), Rollback: a.rbStateLocked(),
 		CompareSerial: a.vmware.compareSerial, CompareError: a.vmware.compareError,
 		Prepare: a.vmware.prepare, PrepareSerial: a.vmware.prepareSerial, PrepareError: a.vmware.prepareError, PrepareBatch: append([]vmPrepareBatchItem{}, a.vmware.prepareBatch...),
 		Move: a.vmware.move, MoveSerial: a.vmware.moveSerial, MoveError: a.vmware.moveError, MoveStatus: a.vmware.moveStatus, MoveCopyRoot: a.vmwareCopyRootLocked(),
@@ -763,6 +765,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 				folder = ""
 			}
 		} else {
+			inventory.Customer = a.customerForServer(inventory.Server)
 			report, writeErr = writeDiscoveryOutputs(folder, inventory)
 		}
 		plan := a.loadVMwarePlan(inventory)
@@ -1645,6 +1648,19 @@ func (a *application) handleVMwareCompare(response http.ResponseWriter, request 
 
 // vmwareOpenTarget resolves an /api/open kind owned by the VMware tab.
 func (a *application) vmwareOpenTarget(kind string) (target string, folder bool, known bool) {
+	if strings.HasPrefix(kind, "planverify:") {
+		// A plan VM's last verification report, by plan and VM ID (the
+		// kind arrives in lower case). Asked before a.mu is taken, because
+		// the runner's lock comes first.
+		parts := strings.SplitN(strings.TrimPrefix(kind, "planverify:"), "|", 2)
+		a.mu.Lock()
+		runner := a.plans.runner
+		a.mu.Unlock()
+		if len(parts) == 2 && runner != nil {
+			return runner.VerifyReport(parts[0], parts[1]), false, true
+		}
+		return "", false, true
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if strings.HasPrefix(kind, "vmlog:") {
@@ -1702,6 +1718,18 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return a.hvBuild.report, false, true
 	case "hvcheckreport":
 		return a.hvBuild.verifyReport, false, true
+	case "asreport":
+		return a.servers.report, false, true
+	case "supportbundle":
+		if a.support.path == "" {
+			return "", true, true
+		}
+		return filepath.Dir(a.support.path), true, true
+	case "asreportfolder":
+		if a.servers.report == "" {
+			return "", true, true
+		}
+		return filepath.Dir(a.servers.report), true, true
 	case "hvcheckreportdocx":
 		if a.hvBuild.verifyReport == "" {
 			return "", false, true

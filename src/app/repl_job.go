@@ -137,6 +137,9 @@ type replJobSpec struct {
 	IntervalMinutes int                `json:"intervalMinutes"`
 	Throttle        vmThrottleSchedule `json:"throttle"`
 	Compress        bool               `json:"compress"`
+	// CompressLevel is fast (""), normal or best; older agents ignore it
+	// and compress fast.
+	CompressLevel string `json:"compressLevel,omitempty"`
 	// AllowLive copies a volume that cannot be snapshotted as it is.
 	AllowLive bool `json:"allowLive"`
 	// RPOMinutes raises an alert when the recovery point is older.
@@ -330,6 +333,16 @@ type replOpenedDisks struct {
 	// may be nil.
 	Commit func(results map[string]*vmCopyResult) error
 	Close  func()
+}
+
+// releaseTrackingLocked lets the platform drop what it keeps between rounds
+// (the Linux agent's tracking snapshots) once a job is cut over and no round
+// follows. It runs in the background, outside the lock.
+func (a *replAgent) releaseTrackingLocked(job *replJob) {
+	if releaser, ok := a.platform.(interface{ ReleaseTracking(job string) }); ok {
+		id := job.spec.ID
+		go releaser.ReleaseTracking(id)
+	}
 }
 
 // replPlatform is what the agent needs from the operating system.
@@ -615,6 +628,11 @@ var replServiceNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@:-][A-Za-z0-9 _.@
 // current spec when it is being changed.
 func validateReplSpec(spec *replJobSpec, existing *replJobSpec) error {
 	spec.Name = strings.TrimSpace(spec.Name)
+	level, err := vmCleanCompressLevel(spec.CompressLevel)
+	if err != nil {
+		return err
+	}
+	spec.CompressLevel = level
 	if spec.Name == "" || len(spec.Name) > 80 {
 		return errors.New("give the job a name of up to 80 characters")
 	}
@@ -846,7 +864,7 @@ func replDescribeSpec(spec replJobSpec) string {
 	if spec.IntervalMinutes > 0 {
 		every = fmt.Sprintf("every %d minutes", spec.IntervalMinutes)
 	}
-	return fmt.Sprintf("%s on %s, %s, RPO alert after %d minutes, bandwidth %s, compression %t", strings.Join(parts, ", "), spec.Receiver.Address, every, spec.RPOMinutes, spec.Throttle.Describe(), spec.Compress)
+	return fmt.Sprintf("%s on %s, %s, RPO alert after %d minutes, bandwidth %s, compression %s", strings.Join(parts, ", "), spec.Receiver.Address, every, spec.RPOMinutes, spec.Throttle.Describe(), replCompressText(spec))
 }
 
 func replDiskStatuses(spec replJobSpec, previous []replDiskStatus) []replDiskStatus {
@@ -966,6 +984,7 @@ func (a *replAgent) Action(id, action string) error {
 			a.clearAlertsLocked(job, kind)
 		}
 		a.logLocked(job, "The operator marked the cutover as finished by hand; replication stopped. Nothing on this server was changed.")
+		a.releaseTrackingLocked(job)
 	case "rollback":
 		// Roll back a finished cutover (rollback.go): the console has turned
 		// the new VM off. Start the services the cutover stopped and pause
@@ -1268,6 +1287,7 @@ func (a *replAgent) runRound(ctx context.Context, job *replJob, spec replJobSpec
 			sink.Configure(spec.Compress, job.throttle, rescan)
 			if remote, ok := sink.(*vmRemoteSink); ok {
 				remote.Owner = spec.ID
+				remote.Level = vmCompressFlateLevel(spec.CompressLevel)
 			}
 			if rescan {
 				log(fmt.Sprintf("Disk %s: rescanning %s on the receiver.", disk.Source, disk.Target))
@@ -1281,7 +1301,7 @@ func (a *replAgent) runRound(ctx context.Context, job *replJob, spec replJobSpec
 			}
 			round := spec.ID + "@" + opened.Snapshot.UTC().Format(time.RFC3339)
 			machine := replMachineInfo()
-			options := vmCopyOptions{Verify: final, Ranges: ranges, Round: round, Machine: &machine, Activity: activity, Progress: func(p vmCopyProgress) {
+			options := vmCopyOptions{Verify: final, Ranges: ranges, Round: round, Machine: &machine, PointAt: opened.Snapshot.UTC(), Activity: activity, Progress: func(p vmCopyProgress) {
 				a.mu.Lock()
 				if live() && index < len(job.status.Disks) {
 					d := &job.status.Disks[index]
@@ -1592,6 +1612,7 @@ func (a *replAgent) runCutover(ctx context.Context, job *replJob, spec replJobSp
 	a.clearAlertsLocked(job, "rpo")
 	a.clearAlertsLocked(job, "cutover")
 	a.logLocked(job, "Cutover finished; every disk was verified.")
+	a.releaseTrackingLocked(job)
 	shutdown := spec.ShutdownAfterCutover
 	if shutdown {
 		job.status.Message += " This server shuts down in 30 seconds."
@@ -1693,4 +1714,12 @@ func replReceiverWait(err error, address string) (waiting bool, reason string) {
 		return true, "Waiting for the receiver at " + address + ": it still has this disk open from an earlier round (it releases it two minutes after that round stops)."
 	}
 	return false, ""
+}
+
+// replCompressText says how a job compresses, for its log.
+func replCompressText(spec replJobSpec) string {
+	if !spec.Compress {
+		return "off"
+	}
+	return strings.ToLower(vmCompressLevelName(spec.CompressLevel))
 }

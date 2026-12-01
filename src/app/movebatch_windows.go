@@ -7,9 +7,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -39,9 +42,20 @@ func (a *application) startPlans() {
 			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
 		}
 	}
+	a.fixups.OnEnded(func(f guestFixStatus) {
+		result := map[string]string{guestFixDone: vmActionDone, guestFixWarning: vmActionDone, guestFixFailed: vmActionFailed}[f.State]
+		text := f.Message
+		if f.State == guestFixWarning {
+			text = "Finished with steps to check. " + text
+		}
+		a.vmLogFiles().Act(vmAction{VM: f.VM, Action: "Fix up", By: "Application", Result: result, Text: text})
+	})
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
 	runner.log = func(text string) { a.vmwareLog("Plan: %s", text) }
 	runner.logVM = func(vm, text string) { a.vmLogFiles().Write(vm, text) }
+	runner.act = func(vm, plan, result, text string) {
+		a.vmLogFiles().Act(vmAction{VM: vm, Action: "Cutover", By: "Migration plan", Result: result, Text: text, Where: plan})
+	}
 	runner.ready = a.mbReady
 	runner.wake = func(plan *mbPlan) {
 		if mbRemote(plan) {
@@ -50,6 +64,12 @@ func (a *application) startPlans() {
 		}
 	}
 	runner.guard = a.prodGuard
+	runner.hooks = &cxPlanHooks{a: a}
+	if a.update.appDataRoot != "" {
+		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
+			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
+		}
+	}
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
 		_, m, err := (&mbHostTarget{a: a}).machine(plan, vm)
 		if err != nil {
@@ -99,6 +119,7 @@ func (a *application) startPlans() {
 	go runner.Loop(context.Background())
 	go a.runVCAutoSignIn()
 	go a.runOldVMChecks()
+	go a.runTargetCheckpoints()
 }
 
 // mbReady says why a plan's work cannot run now, or "".
@@ -165,14 +186,16 @@ func (t *mbHostTarget) Check(plan *mbPlan, vm *mbVM) error {
 		return errors.New("the VM's disks are encrypted; decrypt it first (Decrypt in New migration's Review, or Prepare on VMware in Move VMs)")
 	}
 	if r := assessVM(m, vmTargetHyperV, time.Now()); r.Status == vmStatusBlocked {
-		reason := "it has a blocking readiness finding"
+		reason := ""
 		for _, f := range r.Findings {
-			if f.Severity == vmSeverityBlocker {
+			if f.Severity == vmSeverityBlocker && !(f.Code == "rdm-physical" && mbLeavesRDM(vm)) {
 				reason = f.Message
 				break
 			}
 		}
-		return errors.New(reason + " (see its details in Discovery)")
+		if reason != "" {
+			return errors.New(reason + " (see its details in Discovery)")
+		}
 	}
 	return nil
 }
@@ -192,6 +215,7 @@ func (t *mbHostTarget) copyFolder(plan *mbPlan, vm *mbVM) string {
 
 func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutover bool, throttle *vmThrottle, progress func(string, vmCopyProgress), log func(string)) (*vmMoveResult, error) {
 	a := t.a
+	ctx = vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log))
 	inventory, m, err := t.machine(plan, vm)
 	if err != nil {
 		return nil, err
@@ -199,6 +223,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	if mbRemote(plan) {
 		return t.remoteRound(ctx, plan, vm, inventory, m, cutover, throttle, progress, log)
 	}
+	ctx = vmWithLeavePhysicalRDM(ctx, mbLeavesRDM(vm))
 	folder := t.copyFolder(plan, vm)
 	if !filepath.IsAbs(folder) || (migrateProtectedFolder(folder) != "" && !vmHostDefaultAllowed(folder)) {
 		return nil, errors.New("choose a full path for the copied disks outside Windows, Program Files and profile folders")
@@ -252,7 +277,8 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, note := range switchNotes {
 		log(note)
 	}
-	hyperV, err := vmHyperVPlanFor(m, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync})
+	hyperV, err := vmHyperVPlanFor(m, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points),
+		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough})
 	if err != nil {
 		return "", nil, err
 	}
@@ -270,6 +296,8 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 		notes = append(notes, hyperV.ClusterResult)
 	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
+	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
+	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
 	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
@@ -291,6 +319,13 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	name := mbTestName(vm)
 	testRoot := filepath.Join(vm.CopyFolder, "Test cutovers")
+	var built []string
+	if !vm.testPoint.IsZero() {
+		var err error
+		if built, err = mbBuildPointChildren(vm, testRoot, name, func(disk string) (string, error) { return disk, nil }, func(local string) (string, error) { return local, nil }, log); err != nil {
+			return nil, err
+		}
+	}
 	copies, children := []string{}, []string{}
 	for index, disk := range vm.Disks {
 		if !strings.EqualFold(filepath.Dir(disk), vm.CopyFolder) {
@@ -303,7 +338,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	for _, nic := range m.NICs {
 		switches[nic.Network] = plan.Settings.TestSwitch
 	}
-	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true})
+	hyperV, err := vmHyperVPlanFor(m, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +349,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	test := &mbTest{Name: name, Folder: vm.CopyFolder, Copies: copies, Children: children, Started: time.Now().UTC()}
 	log("Making the test VM " + name + " on differencing disks.")
-	out, err := vmRunPowerShell(replFailoverScript(hyperV, vm.CopyFolder, copies, children))
+	out, err := vmRunPowerShell(replFailoverScriptWith(hyperV, vm.CopyFolder, copies, children, built != nil))
 	if err != nil {
 		// The test disks may exist: keep the record so End test removes them.
 		return test, errors.New("the test VM was not made: " + err.Error() + ". End the test to remove what was made")
@@ -373,7 +408,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 		testing := a.plans.testing
 		a.mu.Unlock()
-		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing}
+		state := map[string]any{"ok": true, "plans": plans, "sweeping": sweeping, "blocked": blocked, "hyperVHere": vmHyperVHere(), "inventory": info, "waves": waves, "testing": testing, "cutovers": a.cutovers.List()}
 		if loadErr != "" {
 			state["error"] = "The saved plans could not be read: " + loadErr
 		}
@@ -395,8 +430,23 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Method is the one the "method" action sets.
 		Methods map[string]string `json:"methods"`
 		Method  string            `json:"method"`
-		At      string            `json:"at"`
-		Confirm string            `json:"confirm"`
+		// CutoverActions are the ones the "cutoverActions" action sets.
+		CutoverActions *cxSettings `json:"cutoverActions"`
+		// RDMs gives a VM's physical RDM choice on create (mbVM.RDM and
+		// PassThrough); RDM and PassThrough are what the "rdm" action sets.
+		RDMs        map[string]mbRDMChoice `json:"rdms"`
+		RDM         string                 `json:"rdm"`
+		PassThrough map[string]int         `json:"passThrough"`
+		At          string                 `json:"at"`
+		Confirm     string                 `json:"confirm"`
+		// Point is a recovery point (RFC 3339) for test and cutover; empty
+		// is the newest copy.
+		Point string `json:"point"`
+		// Waves gives a VM's wave on create, from an imported list; a VM
+		// without one keeps its wave from Plan and runbook.
+		Waves map[string]int `json:"waves"`
+		// Path is the list importList reads (plan_csv.go).
+		Path string `json:"path"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -404,6 +454,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 	if loadErr != "" {
 		fail(http.StatusInternalServerError, "The saved plans could not be read: "+loadErr)
 		return
+	}
+	if label := vmPlanActionName(input.Action, input.At); label != "" && len(input.VMIDs) > 0 {
+		// Recent actions (vmactions.go): what the operator asked for, by whom,
+		// and whether it was accepted.
+		rec := &vmActionRecorder{ResponseWriter: response}
+		response = rec
+		defer a.recordPlanAction(runner, input.ID, input.VMIDs, label, input.At, input.Method, rec)
 	}
 	planName := func() string {
 		plans, _, _ := runner.View()
@@ -419,6 +476,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		return name != "" && strings.EqualFold(strings.TrimSpace(input.Confirm), name)
 	}
 	var err error
+	point := time.Time{}
+	if strings.TrimSpace(input.Point) != "" {
+		if point, err = time.Parse(time.RFC3339, strings.TrimSpace(input.Point)); err != nil {
+			fail(http.StatusBadRequest, "Choose a recovery point from the list.")
+			return
+		}
+	}
 	switch input.Action {
 	case "create":
 		remote := strings.TrimSpace(input.Settings.RemoteHost) != ""
@@ -463,7 +527,12 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 				fail(http.StatusBadRequest, "A chosen VM is no longer in the inventory. Read it again.")
 				return
 			}
-			vms = append(vms, mbVM{ID: m.ID, Name: m.Name, Wave: waves[m.ID], Method: input.Methods[m.ID]})
+			wave := waves[m.ID]
+			if w, ok := input.Waves[m.ID]; ok && w >= 0 && w <= mbCSVMaxWave {
+				wave = w
+			}
+			choice := input.RDMs[m.ID]
+			vms = append(vms, mbVM{ID: m.ID, Name: m.Name, Wave: wave, Method: input.Methods[m.ID], RDM: choice.Mode, PassThrough: choice.PassThrough})
 		}
 		var plan *mbPlan
 		plan, err = runner.Create(input.Name, inventory.Server, input.Settings, vms)
@@ -472,6 +541,30 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			go runner.Sweep()
 			return
 		}
+	case "importList":
+		// Reads a list of VMs for the new plan form; it changes nothing.
+		data, readErr := mbReadPlanList(input.Path)
+		if readErr != nil {
+			fail(http.StatusBadRequest, readErr.Error())
+			return
+		}
+		inPlans := map[string]string{}
+		plans, _, _ := runner.View()
+		for _, p := range plans {
+			for _, v := range p.VMs {
+				inPlans[v.ID] = p.Name
+			}
+		}
+		a.mu.Lock()
+		inventory := a.vmware.inventory
+		a.mu.Unlock()
+		result, listErr := mbPlanCSV(data, inventory, inPlans)
+		if listErr != nil {
+			fail(http.StatusBadRequest, listErr.Error())
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "list": result})
+		return
 	case "update":
 		err = runner.Update(input.ID, input.Settings)
 	case "pause", "resume":
@@ -503,7 +596,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 				return
 			}
 		}
-		err = runner.ScheduleCutover(input.ID, input.VMIDs, at)
+		err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, at, point)
 		if err == nil {
 			go runner.Sweep()
 		}
@@ -512,10 +605,35 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		if err == nil {
 			go runner.Sweep()
 		}
+	case "rdm":
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.SetRDM(input.ID, input.VMIDs[0], input.RDM, input.PassThrough)
 	case "cancelCutover":
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "cutoverActions":
+		if input.CutoverActions == nil {
+			input.CutoverActions = &cxSettings{}
+		}
+		err = runner.SetCutoverActions(input.ID, input.CutoverActions)
+	case "verify", "stopVerify":
+		// Read the VM's copies back against their records and write a pass
+		// or fail report (movebatch_verify.go); nothing is changed.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.Action == "stopVerify" {
+			if !stopPlanVerify(input.ID, input.VMIDs[0]) {
+				err = errors.New("that VM's copy is not being verified")
+			}
+		} else {
+			err = a.startPlanVerify(runner, input.ID, input.VMIDs[0])
+		}
 	case "oldvm":
 		// Disconnect and rename now: finish what the plan chose for a
 		// cut-over VM's old VM (movebatch_oldvm_windows.go).
@@ -583,7 +701,7 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		a.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		if input.Action == "test" {
-			err = runner.StartTest(ctx, input.ID, input.VMIDs[0])
+			err = runner.StartTestAt(ctx, input.ID, input.VMIDs[0], point)
 		} else {
 			err = runner.EndTest(ctx, input.ID, input.VMIDs[0])
 		}
@@ -650,4 +768,96 @@ func (t *mbHostTarget) testScript(ctx context.Context, plan *mbPlan, script stri
 		return nil, err
 	}
 	return strings.Split(out, "\n"), nil
+}
+
+// vmActionRecorder keeps the status and error of a response so the action
+// can be recorded with its result.
+type vmActionRecorder struct {
+	http.ResponseWriter
+	status int
+	body   []byte
+}
+
+func (r *vmActionRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *vmActionRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	if len(r.body) < 4096 {
+		r.body = append(r.body, b...)
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// recordPlanAction keeps one line per VM the action named.
+func (a *application) recordPlanAction(runner *mbRunner, planID string, vmIDs []string, label, at, method string, rec *vmActionRecorder) {
+	plans, _, _ := runner.View()
+	where, names := "", map[string]string{}
+	for _, p := range plans {
+		if p.ID == planID {
+			where = p.Name
+			for _, vm := range p.VMs {
+				names[vm.ID] = vm.Name
+			}
+		}
+	}
+	result, text := vmActionDone, ""
+	if rec.status >= 300 {
+		var answer struct {
+			Error string `json:"error"`
+		}
+		json.Unmarshal(rec.body, &answer)
+		result, text = vmActionFailed, answer.Error
+	} else {
+		switch {
+		case label == "Schedule cutover":
+			if t, err := time.Parse(time.RFC3339, at); err == nil {
+				text = "Cutover at " + t.Local().Format("2006-01-02 15:04")
+			}
+			result = vmActionStarted
+		case label == "Cut over now" || label == "Sync now":
+			result = vmActionStarted
+		case label == "Change copy method":
+			text = "Copy method: " + map[string]string{"": "live, while it runs", mbMethodOffline: "at cutover, while shut down"}[method]
+		}
+	}
+	logs := a.vmLogFiles()
+	a.mu.Lock()
+	by := a.signedInAccount
+	a.mu.Unlock()
+	for _, id := range vmIDs {
+		name := names[id]
+		if name == "" {
+			name = id
+		}
+		logs.Act(vmAction{VM: name, Action: label, By: by, Result: result, Text: text, Where: where})
+	}
+}
+
+// mbReadPlanList reads a CSV or text list of VMs chosen with Browse.
+func mbReadPlanList(path string) ([]byte, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, errors.New("Choose the list of VMs (a CSV file) first.")
+	}
+	if !filepath.IsAbs(path) {
+		return nil, errors.New("Choose the list with Browse, or type its full path.")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, errors.New("The list could not be opened: " + err.Error())
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, mbCSVMaxBytes+1))
+	if err != nil {
+		return nil, errors.New("The list could not be read: " + err.Error())
+	}
+	if len(data) > mbCSVMaxBytes {
+		return nil, errors.New("The list is larger than 2 MB. Split it into several lists.")
+	}
+	return data, nil
 }
