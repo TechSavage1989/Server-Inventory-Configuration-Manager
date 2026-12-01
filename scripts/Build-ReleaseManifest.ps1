@@ -57,7 +57,7 @@ $appPreviewHash=(Get-FileHash -LiteralPath $appPreviewPath -Algorithm SHA256).Ha
 $notesPath=Join-Path (Join-Path $PSScriptRoot '..\docs\release-notes') ($ExpectedVersion+'.md')
 $allNotes=@()
 if(Test-Path -LiteralPath $notesPath -PathType Leaf){
-    $allNotes=@(Get-Content -LiteralPath $notesPath|Where-Object{$_ -match '^\s*-\s+'}|ForEach-Object{($_ -replace '^\s*-\s+','').Trim()}|Where-Object{$_})
+    $allNotes=@(Get-Content -LiteralPath $notesPath|Where-Object{$_ -match '^\s*-\s+'}|ForEach-Object{(((($_ -replace '^\s*-\s+','') -replace '\[([^\]]*)\]\([^)]*\)','$1') -replace '(\*\*|__)(.+?)(\*\*|__)','$2') -replace '`','').Trim()}|Where-Object{$_})
 }
 $notes=@($allNotes|Select-Object -First 3)
 $manifest=[ordered]@{

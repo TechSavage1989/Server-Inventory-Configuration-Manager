@@ -325,3 +325,26 @@ func TestCutoverEngineReIPsAndRunsServicesAndCommand(t *testing.T) {
 		}
 	}
 }
+
+// A Linux VM keeps its recorded address: its Windows-only actions are left
+// out and nothing else of its own is lost.
+func TestLinuxVMsDropOnlyTheWindowsOnlyCutoverActions(t *testing.T) {
+	vm := cxVM{VMID: "vm-9", Name: "lin01", NIC: 1, Address: "10.0.20.15/24", Gateway: "10.0.20.1", DNSServers: []string{"10.0.0.10"}, HostName: "lin01.example.com", Services: []string{"nginx"}, Command: "echo hi", CommandMinutes: 3}
+	if !cxDropWindowsOnly(&vm) {
+		t.Fatal("a Linux VM with a new address and services must report what was left out")
+	}
+	if vm.Address != "" || vm.Gateway != "" || vm.DNSServers != nil || vm.Services != nil || vm.Command != "" || vm.NIC != 0 || vm.CommandMinutes != 0 {
+		t.Fatalf("Windows-only actions were kept: %+v", vm)
+	}
+	if vm.VMID != "vm-9" || vm.HostName != "lin01.example.com" {
+		t.Fatalf("the VM's own name and ID must stay: %+v", vm)
+	}
+	if cxDropWindowsOnly(&vm) {
+		t.Fatal("nothing is left to drop the second time")
+	}
+	s := &cxSettings{DNS: cxDNSSettings{Enabled: true, Server: "dc01"}, PostScript: `C:\Scripts\after.cmd`}
+	steps := cxStepsFor(s, vm, false)
+	if len(steps) != 1 || steps[0].Key != cxStepPost {
+		t.Fatalf("a Linux VM moves no DNS records but still runs the script after cutover: %+v", steps)
+	}
+}
