@@ -2201,7 +2201,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fully fixed up: No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up. Use Prepare and fix up for this VM.',started:'2026-11-26T06:00:00Z',finished:'2026-11-26T06:04:00Z',
     steps:[{step:'Hidden adapters',status:'done',message:'Removed 1 hidden VMware adapter(s): vmxnet3 Ethernet Adapter.'},{step:'IP settings',status:'failed',message:'No new adapter could be matched to Network adapter 1 (00-50-56-AA-BB-01). Choose it in Prepare and fix up.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools.'}]}];
   await f.page.waitForFunction(()=>{const x=document.querySelector('[data-vm-fixup="APP01"]');return x&&x.textContent.includes('Not fixed up');});
-  const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched')&&fix.includes('Open Prepare and fix up'),fix);
+  const fix=await f.page.locator('[data-vm-fixup="APP01"]').textContent();assert(fix.includes('IP settings: No new adapter could be matched'),fix);
+  // After the cutover: one headline, one checklist, the rest under Details.
+  assert.equal(await f.page.locator('#vmMove [data-ac-step="fixup"]').getAttribute('data-ac-state'),'fail');
+  assert((await f.page.locator('#vmMove [data-ac-head]').textContent()).includes('One step needs you'));
+  assert((await f.page.locator('#vmMove [data-ac="APP01"]').textContent()).includes('Open Prepare and fix up'));
+  if(!await f.page.locator('#vmMove details.ac-details').evaluate(d=>d.open)){await f.page.locator('#vmMove details.ac-details > summary').click();}
   // The steps fold away, closed by default, and say how many need a look.
   {const fold=f.page.locator('[data-vm-fixup="APP01"] details.vm-fixup-steps');assert.equal(await fold.evaluate(d=>d.open),false,'the steps start folded');
    assert.equal(await fold.locator('summary').textContent(),'3 steps · 1 to check');await fold.locator('summary').click();assert(await f.page.locator('[data-vm-fixup="APP01"] li.danger').isVisible());}
@@ -3317,6 +3322,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!text.includes('once Windows has started'),'the stale started note is gone');assert(text.includes('network adapter(s) were set to not connect'),'other notes stay');
   assert(text.includes('No fix-up result')&&!/Done\./.test(text),text);
   assert.equal(await row.locator('.vm-track-step').last().getAttribute('class'),'vm-track-step todo','Fixed up is not lit without a result');
+  // One headline and one checklist: each step names its own action, Details holds the rest.
+  assert.equal(await row.locator('[data-ac-step="fixup"]').getAttribute('data-ac-state'),'todo');
+  assert.equal(await row.locator('[data-ac-step="fixup"] button').count(),1,'one action per step');
+  assert(!await row.locator('details.ac-details').evaluate(d=>d.open),'Details starts closed');
+  assert.equal(await row.locator('.ac-steps button.primary-button').count(),1,'one primary next action');
+  await row.locator('details.ac-details > summary').click();
   await row.locator('[data-vm-fixup-run="APP01"]').click();
   await f.page.waitForFunction(()=>true);await f.page.waitForTimeout(200);
   const run=vmwareCalls(f,'guest-auto/run').at(-1);assert(run&&run.body.vm==='APP01'&&run.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(run));
@@ -3338,22 +3349,61 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#vmLogClose').click();
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('A cut-over VM is one headline, one checklist with one named action per step, and one Details fold, in Migration plans and All jobs and servers',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
+    notes:['Created on HV02.','No guest administrator account was entered, so the new VM was not fixed up. Enter one in Move VMs and use Fix up now, or use Prepare and fix up.','CLUSTER-ROLE-ADDED'],
+    verify:{passed:true,summary:'Passed: every chunk of 200 GB on 1 disk matches its record.',report:'C:\\Reports\\APP01.html'},
+    oldVM:{checked:'2026-11-29T04:00:00Z',name:'MIGRATED - DO NOT POWER ON - APP01',powerState:'poweredOff',lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - APP01.'},{text:'Its network adapters are set to not connect.'}]},
+    ha:{state:'added',group:'APP01',owner:'HV02',cluster:'CL01',status:'Online',at:'2026-11-29T04:00:00Z'}}]}];
+  await vmwareConnected(f);
+  f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'HV02',via:'Offline from the Hyper-V host',state:'waiting',message:'APP01 is starting; the fix-up runs before anyone signs in.',started:new Date(Date.now()-180000).toISOString()}];
+  f.state.targetCheckpoints=[{id:'tc9',vm:'APP01',name:'Before first start (Server Inventory and Migration Manager)',state:'kept',created:'2026-11-28T08:46:00Z',removeAfter:'2026-12-01T08:46:00Z',host:'HV02'}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac="APP01"]');
+  const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='run';});
+  assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). Finishing setup…');
+  assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
+  const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
+  assert(!vis.includes('Check again'),'no unlabelled Check again: '+vis.join(', '));
+  assert.equal(vis.filter(t=>/Check/.test(t)).length,0,'rechecks wait under Details: '+vis.join(', '));
+  const text=await row.evaluate(r=>r.innerText);
+  assert(!text.includes('No guest administrator account was entered'),'the stale note is gone once a fix-up runs');
+  assert(!text.includes('CLUSTER-ROLE-ADDED')&&!text.includes('Created on HV02.'),text);
+  await layoutAt(f,'cut-over plan row');
+  await row.locator('details.ac-details > summary').click();
+  for(const b of ['Check the old VM again','Check the cluster again','Go back to it…','Open the verification report','Open Prepare and fix up']){assert(await row.getByRole('button',{name:b}).isVisible(),b);}
+  await layoutAt(f,'cut-over plan row with Details');
+  await f.page.setViewportSize({width:1440,height:1000});await row.evaluate(r=>r.scrollIntoView({block:'start'}));await f.page.screenshot({path:out+'/cutover-row-1440x1000.png'});
+  // The fix-up fails: one step needs you, and its action is the primary button.
+  f.state.vmware.fixups[0]=Object.assign({},f.state.vmware.fixups[0],{state:'failed',message:'APP01 was not fixed up: the guest account was refused.'});
+  await f.page.waitForFunction(()=>{const x=document.querySelector('#mpRows [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='fail';});
+  assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). One step needs you.');
+  assert.equal(await row.locator('.ac-steps .primary-button').textContent(),'Fix up without an account…');
+  // All jobs and servers shows the same checklist.
+  f.servers.rows=[{key:'plan:p7|vm-app01',kind:'plan',plan:'p7',vm:'vm-app01',name:'APP01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[]}];
+  await goTool(f,'servers');await f.page.waitForSelector('#asRows [data-ac="APP01"]');
+  assert.deepEqual(await f.page.locator('#asRows [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail']);
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('A cut-over VM shows its old VM as vCenter has it now, not the stale cutover notes, and offers Disconnect and rename now',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p8',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{disconnectSource:true},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',
     notes:['CLUSTER-ROLE-ADDED',"The old VM's network adapters were not disconnected: the VM is not powered off; its adapters were not changed.",'The old VM was not renamed: the VM is not powered off; it was not renamed.'],
     oldVM:{checked:'2026-11-29T04:00:00Z',name:'MIGRATED - DO NOT POWER ON - APP01',powerState:'poweredOff',pending:true,fix:"Disconnect the old VM's network now",lines:[{text:'The old VM is powered off and called MIGRATED - DO NOT POWER ON - APP01.'},{text:'Its 1 network adapter(s) still connect when it starts.',warn:true}]}}]}];
   await vmwareConnected(f);f.state.vmware.fixups=[];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-mp-oldvm-box]');
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-ac-step="oldvm"]');
   const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});const text=await row.textContent();
   assert(!text.includes('was not renamed')&&!text.includes('were not disconnected'),'the stale cutover notes are gone: '+text);
   assert(!text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),'raw cluster markers stay hidden (the HA box shows the state): '+text);
-  await row.locator('[data-mp-oldvm="vm-app01"]').click();
+  assert.equal(await row.locator('[data-ac-step="oldvm"]').getAttribute('data-ac-state'),'warn');
+  assert.equal(await row.locator('text=Check again').count(),0,'no unlabelled Check again');
+  await row.locator('[data-ac-oldvm="APP01"]').click();
   const tick=f.page.locator('#migrateDialog [type=checkbox]');if(await tick.count()&&await tick.first().isVisible()){await tick.first().check();}
   const go=f.page.locator('#migrateDialog button.primary-button');if(await go.count()&&await go.first().isVisible()){await go.first().click();}
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='oldvm');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='oldvm');assert(call&&call.body.id==='p8'&&call.body.vmIds[0]==='vm-app01',JSON.stringify(f.planCalls.map(c=>c.body)));
-  await row.locator('[data-mp-oldcheck="vm-app01"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkOldVM');i++){await f.page.waitForTimeout(100);}
+  await row.locator('details.ac-details > summary').click();await row.locator('[data-mp-oldcheck="vm-app01"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='checkOldVM');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='checkOldVM'),'Check again reads it again');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
@@ -4131,7 +4181,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Migration plans: the row shows each step and DNS waiting for approval.
   const p=f.plans.plans[0];p.vms[0]=Object.assign(p.vms[0],{state:'done',seeded:true,cutOver:'2026-11-30T10:00:00Z'});
   f.plans.cutovers=[{vm:'APP01',vmId:'vm-app01',started:'2026-11-30T10:00:00Z',steps:[{key:'pre',title:'Before cutover: before.ps1',state:'done'},{key:'dns',title:'DNS records on dc01.example.com',state:'waiting',message:'The DNS server changed since you approved it.'}]}];
-  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]');
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-cx-status="APP01"]',{state:'attached'});
+  assert.equal(await f.page.locator('#mpRows [data-ac-step="cx"]').getAttribute('data-ac-state'),'warn');
   assert((await f.page.locator('#mpRows [data-cx-status="APP01"]').textContent()).includes('Waiting for you'));
   await f.page.locator('#mpRows [data-cx-dns="APP01"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   assert((await f.page.locator('#migrateDialogText').textContent()).includes('Add A app01.example.com'));await f.page.locator('#migrateConfirmTick').check();await f.page.locator('#migrateConfirmButton').click();
@@ -4788,7 +4839,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
-  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('[data-tc-restore="tc1"]').waitFor();
+  const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('details.ac-details > summary').click();await web.locator('[data-tc-restore="tc1"]').waitFor();
   assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
