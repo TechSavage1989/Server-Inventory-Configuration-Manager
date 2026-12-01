@@ -1,6 +1,10 @@
 ## Release preparation for 3.4.10
 
-3.4.10 release preparation (2026-12-01). Verifying new copies now shows the same live bar as copying, with percent, bytes checked of the total, read speed and time left, in Migration plans, Verify copy, All jobs and servers, Move VMs and the transfer lists (#440, rule 126). The published upgrade starts from the signed v3.4.9 executable, SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Read-back rates during a real cutover verify on a Hyper-V host still need field validation.
+3.4.10 release preparation (2026-12-01). Verifying new copies now shows the same live bar as copying, with percent, bytes checked of the total, read speed and time left, in Migration plans, Verify copy, All jobs and servers, Move VMs and the transfer lists (#440, rule 126). The published upgrade starts from the signed v3.4.9 executable, SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Read-back rates during a real cutover verify on a Hyper-V host still need field validation. It also ships the release/next fixes for migration plans: VMs of a plan set up for high availability are added to the failover cluster right after their cutover, a rolled-back VM shows as Rolled back with Delete the new VM and Migrate again, and Fix up without an account fixes a moved Windows VM from its Hyper-V host when no guest password is known (#441, rules 127 to 129).
+
+## Published 3.4.9
+
+v3.4.9 was published 2026-12-01 03:26 UTC from main 3b02a707820730312a6bd32f33ca8c65b075c5fe (batch #438, prepare #439, publication #443). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46567215659 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.8. Executable SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4 (35151144 bytes); this is the baseline for the next published-upgrade check. After publication the README gained a Recorded hosts screenshot (docs/images/recorded-hosts.png) and the feature tour a Recorded hosts shot in the VMware and Hyper-V chapter; the demo already answers /api/hostarchive. Not field-validated: recorded Hyper-V switch types and team members, and drafting from a real removed host.
 
 ## Release preparation for 3.4.9
 

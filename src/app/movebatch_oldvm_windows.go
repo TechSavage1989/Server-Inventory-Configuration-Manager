@@ -42,6 +42,7 @@ func (a *application) runOldVMChecks() {
 			return
 		}
 		a.recheckOldVMs(false)
+		a.recheckPlanHA()
 	}
 }
 

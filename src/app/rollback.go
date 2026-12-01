@@ -547,7 +547,20 @@ func rbAfterHelp(rec rbRecord) string {
 	case rbMethodPlatform:
 		return "The new VM stays on " + vmTargetLabel(rec.New.Platform) + " for review; delete it there when you no longer need it."
 	}
+	if rec.Plan != "" {
+		return "The new VM stays off for review. In Migration plans, " + rec.Name + "'s row in the plan " + rec.Plan + " shows it as rolled back and offers Migrate again (the copies are kept, so only what changed is sent) and Delete the new VM."
+	}
 	return "The new VM stays for review; delete it in Hyper-V Manager when you no longer need it. To migrate again, delete it, then copy and cut over again in Move VMs: the copies are kept, so the next copy sends only what changed."
+}
+
+// rbNewIsOff reports whether a rollback got as far as the new VM being off.
+func rbNewIsOff(rec rbRecord) bool {
+	for _, step := range rec.Steps {
+		if step.Key == "check" {
+			return step.State == rbStepOK
+		}
+	}
+	return false
 }
 
 // rbGuide is the rollback for one way of moving, for the Roll back tool's

@@ -65,6 +65,7 @@ func (a *application) startPlans() {
 	}
 	runner.guard = a.prodGuard
 	runner.hooks = &cxPlanHooks{a: a}
+	runner.onAgain = func(vm string) { a.fixups.Forget(vm) }
 	if a.update.appDataRoot != "" {
 		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
 			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
@@ -647,6 +648,39 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 	case "checkOldVM":
 		go a.recheckOldVMs(true)
+	case "ha", "checkHA":
+		// Make highly available (or Check again): read the VM's failover
+		// cluster role and, for ha, add it when it is missing
+		// (movebatch_ha.go). Nothing else on the cluster changes.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.BeginHA(input.ID, input.VMIDs[0], input.Action == "ha")
+	case "deleteNewVM", "migrateAgain":
+		// A rolled-back VM (movebatch_rollback.go): delete the new Hyper-V VM,
+		// or delete it and sync the old VM into the kept copies again. The
+		// VM's name is confirmed in the chosen style (rule 55).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		name := ""
+		plans, _, _ := runner.View()
+		for _, p := range plans {
+			if p.ID == input.ID {
+				for _, v := range p.VMs {
+					if v.ID == input.VMIDs[0] {
+						name = v.Name
+					}
+				}
+			}
+		}
+		if name == "" || !strings.EqualFold(strings.TrimSpace(input.Confirm), name) {
+			fail(http.StatusBadRequest, "Confirm with the VM's name.")
+			return
+		}
+		err = runner.BeginRollbackAction(input.ID, input.VMIDs[0], input.Action == "migrateAgain")
 	case "findTest":
 		// Look for a test VM whose ID was not recorded (read only), so its
 		// console opens and End test removes it by ID.

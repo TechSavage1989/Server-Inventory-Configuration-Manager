@@ -1,6 +1,10 @@
 ## Release preparation for 3.4.10
 
-3.4.10 release preparation (2026-12-01). Verifying new copies now shows the same live bar as copying, with percent, bytes checked of the total, read speed and time left, in Migration plans, Verify copy, All jobs and servers, Move VMs and the transfer lists (#440, rule 126). The published upgrade starts from the signed v3.4.9 executable, SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Read-back rates during a real cutover verify on a Hyper-V host still need field validation.
+3.4.10 release preparation (2026-12-01). Verifying new copies now shows the same live bar as copying, with percent, bytes checked of the total, read speed and time left, in Migration plans, Verify copy, All jobs and servers, Move VMs and the transfer lists (#440, rule 126). The published upgrade starts from the signed v3.4.9 executable, SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Read-back rates during a real cutover verify on a Hyper-V host still need field validation. It also ships the release/next fixes for migration plans: VMs of a plan set up for high availability are added to the failover cluster right after their cutover, a rolled-back VM shows as Rolled back with Delete the new VM and Migrate again, and Fix up without an account fixes a moved Windows VM from its Hyper-V host when no guest password is known (#441, rules 127 to 129).
+
+## Published 3.4.9
+
+v3.4.9 (main 3b02a70) passed the Publish Release run 46567215659: signed build, Go tests in four shards, workspace and report browser checks, native Test-Binary and Test-UpdateInstall on the signed bytes, publication and the published upgrade from v3.4.8. Executable SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Recorded hosts and drafting from recorded hosts are covered by synthetic Go and workspace tests only.
 
 ## Release preparation for 3.4.9
 
