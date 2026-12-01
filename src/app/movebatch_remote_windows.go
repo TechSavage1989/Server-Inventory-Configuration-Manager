@@ -54,13 +54,20 @@ func (t *mbHostTarget) remoteHV(plan *mbPlan) (hvRemoteRuntime, error) {
 
 // remotePlace checks the node and folders for one VM.
 func (t *mbHostTarget) remotePlace(plan *mbPlan, vm *mbVM, info *hvRemoteInfo, cutover bool) (node, copyLocal, vmLocal, copyAdmin string, err error) {
+	return t.remotePlaceOn(plan, vm, info, cutover, plan.Settings.Node)
+}
+
+// remotePlaceOn is remotePlace for the node the new VM is created on, which
+// a cutover may choose (movebatch_place.go); copies always go through the
+// plan's node.
+func (t *mbHostTarget) remotePlaceOn(plan *mbPlan, vm *mbVM, info *hvRemoteInfo, cutover bool, onNode string) (node, copyLocal, vmLocal, copyAdmin string, err error) {
 	folder := vm.CopyFolder
 	if folder == "" {
 		if folder, err = mbRemoteCopyFolder(plan.Settings.CopyRoot, info.VHDPath, vm.Name); err != nil {
 			return
 		}
 	}
-	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: plan.Settings.Node, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: plan.Settings.Cluster, Cutover: cutover})
+	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: onNode, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: plan.Settings.Cluster, Cutover: cutover})
 }
 
 // remoteDraft plans the Hyper-V VM with the paths it will get, so a switch
@@ -171,7 +178,11 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 	if err != nil {
 		return "", nil, err
 	}
-	node, _, vmLocal, _, err := t.remotePlace(plan, vm, hv.info, true)
+	onNode := plan.Settings.Node
+	if vm.StartedOn != "" {
+		onNode = vm.StartedOn
+	}
+	node, _, vmLocal, _, err := t.remotePlaceOn(plan, vm, hv.info, true, onNode)
 	if err != nil {
 		return "", nil, err
 	}

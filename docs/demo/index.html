@@ -328,6 +328,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* Workspace polish: grouped categories, quick actions, shortcuts */
 .vm-ack{display:inline-block;margin-top:calc(3*var(--sp))}
 .vl-dialog{width:min(1100px,94vw);max-width:94vw}
+.pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}
 .pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}
 .cut-slots{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot:empty{display:none}
 .usable-badge{display:inline-flex;align-items:center;gap:calc(6*var(--sp));margin-top:calc(4*var(--sp));padding:1px calc(8*var(--sp));border:1px solid #a7d8b8;border-radius:10px;background:#f2fbf5;color:#1f6a3a;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:nowrap;cursor:pointer;min-height:0;width:auto}.usable-badge.none{border-color:#d6e0ee;background:#f5f8fd;color:#52647c;cursor:default}.usable-badge:hover:not(.none){border-color:#1d8a52}.usable-badge:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.usable-badge small{color:#3c5a48;font-size:inherit;opacity:.85}
@@ -2510,6 +2511,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <div class="pt-list" id="ptList" role="radiogroup" aria-labelledby="ptTitle"></div>
     <div class="about-actions"><button class="secondary-button" id="ptTest" type="button">Test from this point</button><button class="primary-button" id="ptCut" type="button">Cut over to this point&hellip;</button></div>
     <div class="helper pt-why" id="ptWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog class="shortcuts-dialog pt-dialog" id="plDialog" aria-labelledby="plTitle">
+  <div class="shortcuts-head"><h2 id="plTitle">Where it starts</h2><button class="secondary-button" id="plClose" type="button">Close</button></div>
+  <div class="about-body">
+    <div class="helper" id="plIntro"></div>
+    <div class="pt-list" id="plList" role="radiogroup" aria-labelledby="plTitle"></div>
+    <div class="helper" id="plStorage"></div>
+    <div class="about-actions"><button class="secondary-button" id="plCheck" type="button">Read the hosts again</button><button class="primary-button" id="plSave" type="button">Use this choice</button></div>
+    <div class="helper pt-why" id="plWhy" role="status" aria-live="polite"></div>
   </div>
 </dialog>
 <dialog class="shortcuts-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
@@ -11988,7 +11999,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     var name=el('td');name.appendChild(el('span','as-name',r.name));if(r.detail){name.appendChild(el('span','as-sub',r.detail));}name.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';name.appendChild(ct);}tr.appendChild(name);
     var cu=el('td','',r.customer||'');cu.setAttribute('data-col','customer');tr.appendChild(cu);var me=el('td','',r.method||'');me.setAttribute('data-col','method');tr.appendChild(me);
-    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.rolledBack&&r.kind==='plan'){st.appendChild(asRollbackBox(r));}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.leftover&&r.kind==='plan'){st.appendChild(loBox(r.leftover,r.name,{key:'as:'+r.key,clean:function(){mpLoAsk(r.plan,r.vm,r.name,r.leftover,function(){asLoad();});},check:function(){mpLoCheck(r.plan,r.vm,null,function(){asLoad();});}}));}if(r.reason&&!r.leftover&&!(r.rolledBack&&r.kind==='plan')){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{leftover:function(){mpLoAsk(r.plan,r.vm,r.name,null,function(){asLoad();});},retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}if(vmArr(r.actions).indexOf('resumecutover')>=0){var rcb=el('button','secondary-button','Resume and cut over now');rcb.type='button';rcb.setAttribute('data-as-resumecut',r.key);rcb.title='Resumes '+r.name+' alone and starts its overdue cutover now';rcb.addEventListener('click',function(){cfmAsk({names:[r.name],title:'Resume and cut over '+r.name+'?',text:[r.name+' is resumed by itself (the rest of its plan stays as it is) and its scheduled cutover starts now: its guest is shut down, its last changes are copied and verified, and the Hyper-V VM is created.'],button:'Resume and cut over now'},function(){asPost({action:'resumecutover',keys:[r.key],confirm:'1'});});});st.appendChild(rcb);}tr.appendChild(st);
+    var st=el('td');st.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));var rtk=rowTrack(r);if(rtk){st.appendChild(rtk);}var ub=usableBadge(r.usableAt,r.earlierPoints||0,r.kind==='plan'?function(){ptOpen(r.plan,r.vm);}:null);if(ub){if(r.kind==='job'){ub.title='The newest whole copy of every disk (the last finished round). Start VMs from copies on the receiving Hyper-V host starts a test or production VM from it.';}st.appendChild(ub);}if(r.rolledBack&&r.kind==='plan'){st.appendChild(asRollbackBox(r));}if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&fixupStage(r.name)!=='done'&&fixupStateOf(r.name)!=='running'&&fixupStateOf(r.name)!=='waiting'){var mk=fxMarkButton(r.name,'','');mk.className='link-button';st.appendChild(mk);}if(r.placement&&r.kind==='plan'){st.appendChild(placeBox(r.placement,r.name,{key:'as:'+r.key,startOn:function(n){plStartAsk(r.plan,r.planName||'',r.vm,r.name,n,function(){asLoad();});},choose:function(){var go=function(){plOpen(r.plan,r.vm);};if(mpState&&vmArr(mpState.plans).length){go();}else{request('GET','/api/plans',null,function(e,d){if(!e){mpState=d||{};}go();});}}}));}if(r.leftover&&r.kind==='plan'){st.appendChild(loBox(r.leftover,r.name,{key:'as:'+r.key,clean:function(){mpLoAsk(r.plan,r.vm,r.name,r.leftover,function(){asLoad();});},check:function(){mpLoCheck(r.plan,r.vm,null,function(){asLoad();});}}));}if(r.reason&&!r.leftover&&!r.placement&&!(r.rolledBack&&r.kind==='plan')){var ah=r.state==='failed'||r.state==='unreachable'?errorHelp(r.reason,{fixes:r.kind==='plan'?{leftover:function(){mpLoAsk(r.plan,r.vm,r.name,null,function(){asLoad();});},retry:function(){asRetryRow(r);},signin:function(){showTool('environment');},readagain:function(){showTool('environment');},netmap:function(){showTool('plan');}}:{}}):null;if(ah){st.appendChild(ah);}st.appendChild(errLine(r.reason,'as-reason'+(ah?' explained':''),'as:'+r.key));}if(vmArr(r.actions).indexOf('resumecutover')>=0){var rcb=el('button','secondary-button','Resume and cut over now');rcb.type='button';rcb.setAttribute('data-as-resumecut',r.key);rcb.title='Resumes '+r.name+' alone and starts its overdue cutover now';rcb.addEventListener('click',function(){cfmAsk({names:[r.name],title:'Resume and cut over '+r.name+'?',text:[r.name+' is resumed by itself (the rest of its plan stays as it is) and its scheduled cutover starts now: its guest is shut down, its last changes are copied and verified, and the Hyper-V VM is created.'],button:'Resume and cut over now'},function(){asPost({action:'resumecutover',keys:[r.key],confirm:'1'});});});st.appendChild(rcb);}tr.appendChild(st);
     var pg=el('td','as-progress');pg.setAttribute('data-col','progress');
     var step=asLiveStep(r),own=step&&step.own;if(step){pg.appendChild(el('div','as-phase',step.text));}
     if(own||r.percent>=0){
@@ -14321,6 +14332,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function ptChosenPoint(){var f=ptVM();if(!f){return null;}var ps=vmArr(f.vm.points);for(var i=0;i<ps.length;i++){if(ps[i].at===pt.chosen){return ps[i];}}return null;}
   function ptClose(){var d=byId('ptDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
   byId('ptClose').addEventListener('click',ptClose);
+  byId('plClose').addEventListener('click',function(){var d=byId('plDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});byId('plCheck').addEventListener('click',plRead);byId('plSave').addEventListener('click',plSave);
   byId('ptTest').addEventListener('click',function(){
     var f=ptVM(),p=ptChosenPoint();if(!f||!p||this.disabled){return;}var b=this;b.disabled=true;pt.busy=true;byId('ptWhy').textContent='Making the test VM from the copy of '+mpTime(p.at)+'…';
     request('POST','/api/plans',{action:'test',id:f.plan.id,vmIds:[f.vm.id],point:p.latest?'':p.at},function(err){pt.busy=false;if(err){byId('ptWhy').textContent=err;b.disabled=false;return;}ptClose();if(typeof mpLoad==='function'){mpLoad();}});
@@ -14400,6 +14412,77 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       box.appendChild(row);}
     return box;
   }
+
+  // Where a plan VM starts (movebatch_place.go): the plan's node, or at
+  // cutover the node with the most room when the copies are on a Cluster
+  // Shared Volume; the operator can choose a node or go back to automatic.
+  var pl={plan:'',vm:'',name:'',data:null,chosen:'',busy:false};
+  function plGB(mb){return formatBytesShort((Number(mb)||0)*1048576);}
+  function plCanChoose(plan){var s=(plan||{}).settings||{};return !!(s.remoteHost&&s.node);}
+  function plNodeText(n){
+    if(n.error){return 'Could not be read: '+n.error;}
+    if(n.state&&!/^up$/i.test(n.state)){return 'Not up ('+n.state+')';}
+    var bits=[plGB(n.availableMB)+' memory free'+(n.totalMB?' of '+plGB(n.totalMB):'')];
+    if(n.cpus){bits.push(n.cpus+' logical processors');}
+    bits.push(n.runningVMs+' VMs running'+(n.runningVCPUs?' ('+n.runningVCPUs+' virtual processors)':''));
+    return bits.join(' · ');
+  }
+  function plLine(v,plan){
+    if(!plCanChoose(plan)||v.state==='done'){return null;}
+    var row=el('div','mp-notes mp-place');row.setAttribute('data-mp-place-line',v.id);
+    row.appendChild(document.createTextNode(v.node?'Starts on '+v.node+' (chosen by you). ':'Starts on the node with room at cutover. '));
+    if(v.state!=='cutting'){var b=el('button','link-button','Choose where it starts…');b.type='button';b.setAttribute('data-mp-place',v.id);b.title='Shows what '+v.name+' needs and what each Hyper-V host has free; nothing is changed until you choose';b.addEventListener('click',function(){plOpen(plan.id,v.id);});row.appendChild(b);}
+    return row;
+  }
+  function placeBox(p,name,o){
+    var box=el('div','mp-rb mp-place-box');box.setAttribute('data-place-box',o.key);
+    box.appendChild(el('div','mp-rb-title',p.pinned?'The host you chose does not have room for '+name:'No Hyper-V host has room for '+name+' now'));
+    box.appendChild(el('div','mp-notes',p.why||''));
+    if(p.detail){detailFold(box,p.detail,'placedetail:'+o.key);}
+    var row=el('div','mp-row-actions');
+    vmArr(p.others).forEach(function(n,i){var b=el('button',i===0?'primary-button':'secondary-button','Start on '+n+' instead');b.type='button';b.setAttribute('data-place-start',n);b.title=n+' has room for '+name+'. Its guest is shut down now, its last changes are copied and the new VM starts on '+n+'.';b.addEventListener('click',function(){o.startOn(n);});row.appendChild(b);});
+    var c=el('button','secondary-button','Choose where it starts…');c.type='button';c.setAttribute('data-place-choose',o.key);c.addEventListener('click',o.choose);row.appendChild(c);
+    box.appendChild(row);return box;
+  }
+  function plStartAsk(planId,planName,vmId,name,node,after){
+    openMigrateDialog({title:'Start '+name+' on '+node,path:'/api/plans',field:'confirm',expected:planName,label:"Type the plan's name to confirm",button:'Start on '+node,
+      understand:'I understand '+name+' is shut down now and its new VM is created and started on '+node,
+      paragraphs:[name+'\'s copies are on storage every node of the cluster reaches, so '+node+' can start it. Its guest is shut down now, its last changes are copied and verified, and the Hyper-V VM is created on '+node+'.','The copies stay where they are. Before anything changes, '+node+' is read again; if it no longer has room nothing is changed and this row says why.'],
+      body:{action:'startOn',id:planId,vmIds:[vmId],node:node},after:after});
+  }
+  function plOpen(planId,vmId){
+    var plan=null,v=null;vmArr((mpState||{}).plans).forEach(function(p){if(p.id===planId){plan=p;vmArr(p.vms).forEach(function(x){if(x.id===vmId){v=x;}});}});
+    pl={plan:planId,vm:vmId,name:v?v.name:'',data:v&&v.placement||null,chosen:v&&v.node||'',busy:false};
+    var d=byId('plDialog');plRender();if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('plClose').focus();plRead();
+  }
+  function plRead(){
+    pl.busy=true;plRender();byId('plWhy').textContent='Reading what each Hyper-V host has free…';
+    request('POST','/api/plans',{action:'placement',id:pl.plan,vmIds:[pl.vm]},function(err,data){
+      pl.busy=false;if(err){plRender();byId('plWhy').textContent='The hosts could not be read: '+err;return;}
+      pl.data=data&&data.placement||null;plRender();byId('plWhy').textContent=pl.data?pl.data.why:'';});
+  }
+  function plRender(){
+    var p=pl.data,list=byId('plList');list.textContent='';
+    byId('plTitle').textContent='Where '+(pl.name||'the VM')+' starts';
+    byId('plIntro').textContent=p?pl.name+' needs '+plGB(p.needMB)+' of memory'+(p.needCPUs?' and '+p.needCPUs+' processors':'')+'. '+(p.canMove?'Its copies are on storage every node reaches, so any node with room can start it.':(p.canMoveWhy||'')):'Reading what '+(pl.name||'the VM')+' needs…';
+    var opts=[{id:'',title:'Automatic',text:'At cutover, '+(p&&p.planned?p.planned+' if it has room, otherwise ':'')+'the node with the most memory free.'}];
+    vmArr(p&&p.nodes).forEach(function(n){if(p.canMove||n.name===p.planned){opts.push({id:n.name,title:n.name+(n.name===p.planned?' (the plan\'s node)':''),text:plNodeText(n),fits:n.fits,why:n.why});}});
+    opts.forEach(function(o){
+      var row=el('label','pt-row pl-row'+(o.id===pl.chosen?' pt-chosen':'')),r=el('input');r.type='radio';r.name='plNode';r.value=o.id;r.checked=o.id===pl.chosen;r.disabled=pl.busy;r.setAttribute('data-pl-node',o.id||'auto');
+      row.appendChild(r);var t=el('span','pl-text');t.appendChild(el('strong','',o.title));t.appendChild(el('span','',o.text));row.appendChild(t);
+      if(o.id){row.appendChild(el('span','pt-size '+(o.fits?'pl-fits':'pl-short'),o.fits?'Has room':'No room'));if(o.why){row.title=o.why;}}
+      r.addEventListener('change',function(){pl.chosen=o.id;plRender();});list.appendChild(row);
+    });
+    byId('plStorage').textContent=p&&p.storage?'Copies on '+p.storage+(p.storageFree?', '+formatBytesShort(p.storageFree)+' free':'')+'.':'';
+    byId('plSave').disabled=pl.busy||!p;byId('plCheck').disabled=pl.busy;
+  }
+  function plSave(){
+    var node=pl.chosen;pl.busy=true;plRender();
+    request('POST','/api/plans',{action:'setNode',id:pl.plan,vmIds:[pl.vm],node:node},function(err){
+      pl.busy=false;if(err){plRender();byId('plWhy').textContent=err;return;}
+      var d=byId('plDialog');if(d.close){d.close();}else{d.removeAttribute('open');}
+      if(typeof mpLoad==='function'){mpLoad();}if(typeof asLoad==='function'){asLoad();}});
+  }
   function mpStateCell(v){
     var rolled=mpRolledBack(v);
     var td=el('td'),label=rolled?'Rolled back':(v.method==='offline'&&(v.state==='waiting'||v.state==='ready')?'Copies at cutover':(mpStateNames[v.state]||v.state));td.appendChild(planTrack(v,mpPlanOfVM(v)));
@@ -14416,9 +14499,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.cutoverBlocked){var cb=el('div','mp-held mp-cutblocked',v.cutoverBlocked);if(pp0.paused||v.paused){var rc=el('button','secondary-button','Resume and cut over now');rc.type='button';rc.setAttribute('data-mp-resumecut',v.id);rc.title='Resumes '+v.name+' alone and starts its cutover now';cb.appendChild(document.createTextNode(' '));cb.appendChild(rc);}td.appendChild(cb);}
     if(v.method==='offline'&&v.state!=='done'){var on=el('div','vm-note','Copied at its cutover, while shut down: vSphere cannot read it while it runs, so it is off for its whole copy. ');if(v.state!=='cutting'){var lv=el('button','link-button','Copy it while it runs instead');lv.type='button';lv.setAttribute('data-mp-live',v.id);lv.title='Needs VDDK for a VM with a virtual TPM';on.appendChild(lv);}td.appendChild(on);}
     if(v.rdm==='leave'&&v.state!=='done'){var ptl=Object.keys(v.passThrough||{}).sort();td.appendChild(el('div','vm-note','Physical-mode RDMs are left out of the copy'+(ptl.length?'; at cutover the new VM gets '+ptl.map(function(l){return 'host disk '+v.passThrough[l]+' for '+l;}).join(', ')+'.':'; no host disk is passed through, so attach their LUNs after the cutover.')));}
+    if(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover){var pp1=mpPlanOfVM(v)||{};td.appendChild(placeBox(v.placement,v.name,{key:'mp:'+v.id,startOn:function(n){plStartAsk(pp1.id,pp1.name,v.id,v.name,n,function(){if(typeof mpLoad==='function'){mpLoad();}});},choose:function(){plOpen(pp1.id,v.id);}}));}
+    else{var pln=plLine(v,mpPlanOfVM(v));if(pln){td.appendChild(pln);}}
     if(v.leftover){var lp=mpPlanOfVM(v)||{};td.appendChild(loBox(v.leftover,v.name,{key:'mp:'+v.id,clean:function(){mpLoAsk(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},check:function(){mpLoCheck(lp.id,v.id,'mpStatus',function(){if(typeof mpLoad==='function'){mpLoad();}});}}));}
     if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}
-    if(v.error){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
+    if(v.error&&!(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover)){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;
       if(owner&&!v.leftover){fx.leftover=function(){mpLoAsk(owner.id,v.id,v.name,null,function(){if(typeof mpLoad==='function'){mpLoad();}});};}
       var help=errorHelp(v.error,{fixes:fx});if(help){td.appendChild(help);}

@@ -47,6 +47,11 @@ func (t *mbHostTarget) runRBScript(ctx context.Context, plan *mbPlan, script fun
 // formats the script's answer line. runErr is the local process's own
 // error (its output may still hold an answer); err means nothing ran.
 func (t *mbHostTarget) runPlanHostScript(ctx context.Context, plan *mbPlan, script func(report string) string) (lines []string, runErr, err error) {
+	return t.runPlanHostScriptOn(ctx, plan, mbHANode(plan), script)
+}
+
+// runPlanHostScriptOn runs a script on one node of a remote plan's host.
+func (t *mbHostTarget) runPlanHostScriptOn(ctx context.Context, plan *mbPlan, node string, script func(report string) string) (lines []string, runErr, err error) {
 	if !mbRemote(plan) {
 		out, runErr := vmRunPowerShell(script("[Console]::Out.WriteLine(%s)"))
 		return strings.Split(out, "\n"), runErr, nil
@@ -58,7 +63,7 @@ func (t *mbHostTarget) runPlanHostScript(ctx context.Context, plan *mbPlan, scri
 	var created struct {
 		Lines []string `json:"lines"`
 	}
-	if err := t.a.runHVRemote(ctx, mbHANode(plan), hv.user, hv.password, "Create", script("Write-Output (%s)"), &created); err != nil {
+	if err := t.a.runHVRemote(ctx, node, hv.user, hv.password, "Create", script("Write-Output (%s)"), &created); err != nil {
 		return nil, nil, err
 	}
 	return created.Lines, nil, nil
@@ -222,7 +227,7 @@ try {
 // FindLeftover reads the VM named like the plan VM where the plan creates
 // its VMs (movebatch_leftover.go). It only reads.
 func (t *mbHostTarget) FindLeftover(ctx context.Context, plan *mbPlan, vm *mbVM) (mbLeftoverInfo, error) {
-	lines, runErr, err := t.runPlanHostScript(ctx, plan, func(report string) string { return mbLeftoverFindScript(vm.Name, vm.Disks, report) })
+	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, mbVMNode(plan, vm), func(report string) string { return mbLeftoverFindScript(vm.Name, vm.Disks, report) })
 	if err != nil {
 		return mbLeftoverInfo{}, err
 	}
@@ -231,7 +236,7 @@ func (t *mbHostTarget) FindLeftover(ctx context.Context, plan *mbPlan, vm *mbVM)
 		return info, runErr
 	}
 	if info.Host == "" && mbRemote(plan) {
-		info.Host = mbHANode(plan)
+		info.Host = mbVMNode(plan, vm)
 	}
 	return info, perr
 }

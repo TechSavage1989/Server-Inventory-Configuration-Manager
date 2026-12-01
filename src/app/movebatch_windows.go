@@ -468,6 +468,9 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Point is a recovery point (RFC 3339) for test and cutover; empty
 		// is the newest copy.
 		Point string `json:"point"`
+		// Node is the node the "setNode" and "startOn" actions choose ("" is
+		// automatic, movebatch_place.go).
+		Node string `json:"node"`
 		// Waves gives a VM's wave on create, from an imported list; a VM
 		// without one keeps its wave from Plan and runbook.
 		Waves map[string]int `json:"waves"`
@@ -672,6 +675,43 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 		err = runner.SetRDM(input.ID, input.VMIDs[0], input.RDM, input.PassThrough)
+	case "placement":
+		// Where a VM can start: what each node has free now (read only).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		var p mbPlacement
+		p, err = runner.Placement(ctx, input.ID, input.VMIDs[0])
+		cancel()
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
+			return
+		}
+	case "setNode":
+		var names []string
+		names, err = runner.SetNode(input.ID, input.VMIDs, input.Node)
+		if err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
+			return
+		}
+	case "startOn":
+		// Start on <node> instead: choose the node, then cut over now. The
+		// plan's name is confirmed as for any cutover (rule 55).
+		if len(input.VMIDs) != 1 || strings.TrimSpace(input.Node) == "" {
+			fail(http.StatusBadRequest, "Choose one VM and the node it starts on.")
+			return
+		}
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now, its last changes are copied and the Hyper-V VM is created on "+input.Node+".")
+			return
+		}
+		if _, err = runner.SetNode(input.ID, input.VMIDs, input.Node); err == nil {
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
+		}
 	case "cancelCutover":
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
