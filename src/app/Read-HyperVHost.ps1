@@ -49,6 +49,11 @@ function Get-OptionalCim {
     try { return Get-Cim -Class $Class -Filter $Filter } catch { return @() }
 }
 
+function Get-OptionalCimIn {
+    param([string]$Namespace, [string]$Class)
+    try { return Get-Cim -Namespace $Namespace -Class $Class } catch { return @() }
+}
+
 # The VM's GUID is the part of an InstanceID between "Microsoft:" and the
 # first backslash or colon after it.
 function Get-VmGuid {
@@ -251,6 +256,75 @@ function Read-OneHost {
     $emulatedPorts = Get-OptionalCim -Class 'Msvm_EmulatedEthernetPortSettingData'
     $connections = Get-OptionalCim -Class 'Msvm_EthernetPortAllocationSettingData'
     $vlans = Get-OptionalCim -Class 'Msvm_EthernetSwitchPortVlanSettingData'
+
+    # Each switch's type, uplinks and team, and the host's physical adapters
+    # with their MAC addresses, read only, so a recorded host can be rebuilt
+    # without ticking adapters by hand. A switch's own ports are the port
+    # settings whose InstanceID starts with the switch's GUID; their
+    # HostResource is the external (physical or team) port or the internal
+    # (management OS) port. Nothing here fails the read.
+    try {
+        $netAdapters = @(Get-OptionalCimIn -Namespace 'root\StandardCimv2' -Class 'MSFT_NetAdapter')
+        $teamMembers = @(Get-OptionalCimIn -Namespace 'root\StandardCimv2' -Class 'MSFT_NetLbfoTeamMember')
+        $teamNics = @(Get-OptionalCimIn -Namespace 'root\StandardCimv2' -Class 'MSFT_NetLbfoTeamNic')
+        $externalPorts = @(Get-OptionalCim -Class 'Msvm_ExternalEthernetPort')
+        $portByDevice = @{}
+        foreach ($port in $externalPorts) { $portByDevice[[string]$port.DeviceID] = $port }
+        $adapterByMac = @{}; $adapterByDescription = @{}
+        foreach ($adapter in $netAdapters) {
+            $mac = ([string]$adapter.PermanentAddress -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+            if (-not $mac) { $mac = ([string]$adapter.MacAddress -replace '[^0-9A-Fa-f]', '').ToUpperInvariant() }
+            if ($mac.Length -eq 12) { $adapterByMac[$mac] = $adapter }
+            $adapterByDescription[[string]$adapter.InterfaceDescription] = $adapter
+        }
+        $switchOf = @{}
+        foreach ($entry in $switches) {
+            $id = [string]$entry.id
+            $uplinks = @(); $internal = $false; $team = ''
+            foreach ($connection in $connections) {
+                if ([string]$connection.InstanceID -notlike ('Microsoft:' + $id + '\*')) { continue }
+                foreach ($resource in @($connection.HostResource)) {
+                    $text = [string]$resource
+                    if ($text -match 'Msvm_InternalEthernetPort') { $internal = $true; continue }
+                    if ($text -notmatch 'Msvm_ExternalEthernetPort') { continue }
+                    $device = ''
+                    if ($text -match 'DeviceID="((?:[^"\\]|\\.)*)"') { $device = $Matches[1] -replace '\\\\', '\' }
+                    $port = $portByDevice[$device]
+                    if (-not $port) { continue }
+                    $mac = ([string]$port.PermanentAddress -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+                    $adapter = $null
+                    if ($mac -and $adapterByMac.ContainsKey($mac)) { $adapter = $adapterByMac[$mac] }
+                    elseif ($adapterByDescription.ContainsKey([string]$port.ElementName)) { $adapter = $adapterByDescription[[string]$port.ElementName] }
+                    $name = [string]$port.ElementName
+                    if ($adapter) { $name = [string]$adapter.Name }
+                    # An LBFO team's multiplexor: its members are the uplinks.
+                    $teamNic = $teamNics | Where-Object { $adapter -and [string]$_.Name -eq [string]$adapter.Name } | Select-Object -First 1
+                    if ($teamNic) {
+                        $team = [string]$teamNic.Team
+                        foreach ($member in ($teamMembers | Where-Object { [string]$_.Team -eq $team })) { $uplinks += [string]$member.Name; $switchOf[[string]$member.Name] = [string]$entry.name }
+                    } else {
+                        $uplinks += $name; $switchOf[$name] = [string]$entry.name
+                    }
+                }
+            }
+            if ($uplinks.Count -gt 0) { $entry.type = 'External' } elseif ($internal) { $entry.type = 'Internal' } else { $entry.type = 'Private' }
+            $entry.managementOs = $internal
+            $entry.uplinks = @($uplinks | Select-Object -Unique)
+            $entry.team = $team
+        }
+        $physical = @()
+        foreach ($adapter in $netAdapters) {
+            if (-not $adapter.HardwareInterface -or $adapter.Virtual) { continue }
+            $mac = ([string]$adapter.PermanentAddress -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+            if (-not $mac) { $mac = ([string]$adapter.MacAddress -replace '[^0-9A-Fa-f]', '').ToUpperInvariant() }
+            $speed = 0
+            try { $speed = [int]([int64]$adapter.Speed / 1000000) } catch { }
+            $physical += @{ name = [string]$adapter.Name; description = [string]$adapter.InterfaceDescription; mac = $mac; speedMb = $speed; switch = [string]$switchOf[[string]$adapter.Name] }
+        }
+        $hostInfo.physicalNics = $physical
+    } catch {
+        Add-Warning ('The host''s switch uplinks and adapters could not be read: ' + $_.Exception.Message)
+    }
     $guestNetworks = Get-OptionalCim -Class 'Msvm_GuestNetworkAdapterConfiguration'
     $security = Get-OptionalCim -Class 'Msvm_SecuritySettingData'
     $kvps = Get-OptionalCim -Class 'Msvm_KvpExchangeComponent'

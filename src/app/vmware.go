@@ -751,6 +751,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 			}
 		}
 		a.applySavedPreflight(inventory)
+		a.archiveInventory(inventory)
 		root := a.vmwareOutputRoot()
 		a.mu.Lock()
 		folder := a.vmwareDiscoveryFolderLocked(root, "VMware", inventory.Server)
@@ -871,6 +872,7 @@ func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, re
 		return
 	}
 	a.applySavedPreflight(inventory)
+	a.archiveInventory(inventory)
 	plan := a.loadVMwarePlan(inventory)
 	kind := vmConnKindVSphere
 	if strings.EqualFold(inventory.ServerType, hypervServerType) {
@@ -2041,6 +2043,7 @@ func (a *application) reopenLastDiscovery() {
 		return
 	}
 	a.applySavedPreflight(inventory)
+	a.archiveInventory(inventory)
 	plan := a.loadVMwarePlan(inventory)
 	// The tabs open beside it, in the order they were opened.
 	waiting := []vmConnection{}

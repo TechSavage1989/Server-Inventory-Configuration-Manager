@@ -267,8 +267,10 @@ type application struct {
 	// targetCheckpoints records the checkpoints of new VMs (tcheckpoint.go).
 	targetCheckpoints *tcStore
 	// vcRemember holds the opt-in remembered vCenter sign-ins (vcremember.go).
-	vcRemember         *vcRemember
-	discoveryLast      *discoveryLast
+	vcRemember    *vcRemember
+	discoveryLast *discoveryLast
+	// hostArchive keeps every host and cluster ever read (host_archive.go).
+	hostArchive        *hostArchive
 	mu                 sync.Mutex
 	update             updateRuntime
 	windowGeometry     windowGeometryRuntime
@@ -2583,6 +2585,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/hvremote/", a.handleHVRemote)
 	mux.HandleFunc("/api/console/", a.handleConsole)
 	mux.HandleFunc("/api/hvbuild/", a.handleHVBuild)
+	mux.HandleFunc("/api/hostarchive", a.handleHostArchive)
 	mux.HandleFunc("/api/netconn/", a.handleNetconn)
 	mux.HandleFunc("/api/san/", a.handleNetconn)
 	mux.HandleFunc("/api/vmware/target/", a.handleVMwareTarget)
