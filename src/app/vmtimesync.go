@@ -106,5 +106,13 @@ func (p *vmHyperVPlan) TimeSyncNotes(hyperVID, recordFolder string) []string {
 
 // CreationNotes are the notes of everything the creation script reported.
 func (p *vmHyperVPlan) CreationNotes(hyperVID, recordFolder string) []string {
-	return append(p.IdentityNotes(), p.TimeSyncNotes(hyperVID, recordFolder)...)
+	notes := append(p.IdentityNotes(), p.TimeSyncNotes(hyperVID, recordFolder)...)
+	if p.TPM {
+		notes = append(notes, vmTPMSignInNote)
+	}
+	return notes
 }
+
+// vmTPMSignInNote: a new virtual TPM means Windows Hello PINs (and anything
+// else sealed to the old TPM) no longer work (2026-12-01, DESK2107VM1).
+const vmTPMSignInNote = "The new VM has a new virtual TPM, so Windows Hello PINs from the old VM do not work: sign in with the account's password (Sign-in options, the key icon). A domain account signs in once the network is put back, or from Windows' cache if it signed in on the old VM before."

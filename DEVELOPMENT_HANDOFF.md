@@ -1,6 +1,24 @@
+## Release preparation for 3.4.10
+
+3.4.10 release preparation (2026-12-01). Verifying new copies now shows the same live bar as copying, with percent, bytes checked of the total, read speed and time left, in Migration plans, Verify copy, All jobs and servers, Move VMs and the transfer lists (#440, rule 126). The published upgrade starts from the signed v3.4.9 executable, SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4. Read-back rates during a real cutover verify on a Hyper-V host still need field validation. It also ships the release/next fixes for migration plans: VMs of a plan set up for high availability are added to the failover cluster right after their cutover, a rolled-back VM shows as Rolled back with Delete the new VM and Migrate again, and Fix up without an account fixes a moved Windows VM from its Hyper-V host when no guest password is known (#441, rules 127 to 129).
+
+## Published 3.4.9
+
+v3.4.9 was published 2026-12-01 03:26 UTC from main 3b02a707820730312a6bd32f33ca8c65b075c5fe (batch #438, prepare #439, publication #443). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46567215659 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.8. Executable SHA-256 73148b82afc3aa40140ac548621a848d6aff2efe8e3cf23573448242badf5fa4 (35151144 bytes); this is the baseline for the next published-upgrade check. After publication the README gained a Recorded hosts screenshot (docs/images/recorded-hosts.png) and the feature tour a Recorded hosts shot in the VMware and Hyper-V chapter; the demo already answers /api/hostarchive. Not field-validated: recorded Hyper-V switch types and team members, and drafting from a real removed host.
+
 ## Release preparation for 3.4.9
 
 3.4.9 release preparation (2026-12-01). Recorded hosts keeps every host and cluster read, removed ones included, across restarts, and Build Hyper-V hosts drafts plans from recorded ESXi and Hyper-V hosts (#437, rule 125); Build Hyper-V hosts shares the New migration wizard design (#436, rule 124). The published upgrade starts from the signed v3.4.8 executable, SHA-256 8886cff07f14ab7d91e6187d6357defe6fc1048daf782381020bd2da61f0d9d3. Recorded Hyper-V switch types, team members and drafting from a real removed host still need field validation.
+
+## Release 3.4.8
+
+Stable version 3.4.8 was published at 02:34 UTC on 2026-12-01 (9:34 PM Eastern, November 30) from commit 1d3778e668738c8580f5acd58d5e4349cc285198. [Release v3.4.8](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v3.4.8), fix [#430](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/430), preparation [#431](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/431), batch [#434](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/434) (merge commit `2ffea95`), publication [#435](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/pull/435).
+
+- Executable SHA-256 `8886cff07f14ab7d91e6187d6357defe6fc1048daf782381020bd2da61f0d9d3` (35,011,888 bytes), signed and timestamped with Azure Artifact Signing. This is the next release's upgrade baseline.
+- The [release workflow](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46560508264) built, signed and tested the signed build (four Go shards, three workspace parts, reports and native checks), published it and verified the public feed and downloads. The update feed's notes are plain text.
+- The published 3.4.7 executable downloaded 3.4.8 through the app and restarted into it; settings, the desktop shortcut, cleanup and rollback were verified ([Windows upgrade results](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46560508264/job/142352603932), passed 02:48 UTC).
+- README describes the Linux cutover behaviour. The tour and demo already show 3.4.8 (`check_tour.py` and `build_demo.py --check` pass); no screen changed.
+- Not field-validated: the after-cutover script and DNS changes on a real Linux guest on Hyper-V.
 
 ## Release preparation for 3.4.8
 

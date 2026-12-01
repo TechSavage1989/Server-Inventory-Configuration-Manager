@@ -30,6 +30,12 @@ type vmTransfer struct {
 	State        string    `json:"state"` // running, done, failed, stopped
 	Verified     bool      `json:"verified"`
 	Error        string    `json:"error,omitempty"`
+	// Verifying is set once the copy is being read back and checked; the
+	// percent, speed and time left then follow the read-back, and
+	// VerifyBytes of VerifyTotalBytes say how much is checked.
+	Verifying        bool  `json:"verifying,omitempty"`
+	VerifyBytes      int64 `json:"verifyBytes,omitempty"`
+	VerifyTotalBytes int64 `json:"verifyTotalBytes,omitempty"`
 	// Computed when listed.
 	Percent    float64 `json:"percent"`
 	Rate       float64 `json:"bytesPerSecond"`
@@ -74,6 +80,7 @@ type vmTransferEntry struct {
 	vmTransfer
 	bytes  vmRateMeter
 	chunks vmRateMeter
+	verify vmRateMeter
 }
 
 // vmTransferBoard keeps the transfers of one view: running ones, and
@@ -120,6 +127,13 @@ func (b *vmTransferBoard) Progress(id string, p vmCopyProgress) {
 	e.Pass, e.Chunks, e.Done, e.BytesRead, e.BytesWritten, e.BytesSent, e.Updated = p.Pass, p.Chunks, p.Done, p.BytesRead, p.BytesWritten, p.BytesSent, now
 	e.bytes.Add(now, p.BytesRead)
 	e.chunks.Add(now, int64(p.Done))
+	if p.VerifyTotal > 0 {
+		e.Verifying, e.VerifyBytes, e.VerifyTotalBytes = true, p.VerifyBytes, p.VerifyTotalBytes
+		if e.VerifyTotalBytes <= 0 {
+			e.VerifyBytes, e.VerifyTotalBytes = int64(p.VerifyDone)*vmCopyChunkSize, int64(p.VerifyTotal)*vmCopyChunkSize
+		}
+		e.verify.Add(now, e.VerifyBytes)
+	}
 }
 
 // End records how a transfer finished.
@@ -175,11 +189,27 @@ func (b *vmTransferBoard) List() []vmTransfer {
 	list := make([]vmTransfer, 0, len(b.entries))
 	for _, e := range b.entries {
 		t := e.vmTransfer
-		vmTransferFill(&t, e.bytes.Rate(now), e.chunks.Rate(now))
+		if t.Verifying && t.State == "running" {
+			vmTransferFillVerify(&t, e.verify.Rate(now))
+		} else {
+			vmTransferFill(&t, e.bytes.Rate(now), e.chunks.Rate(now))
+		}
 		list = append(list, t)
 	}
 	vmSortTransfers(list)
 	return list
+}
+
+// vmTransferFillVerify fills percent, speed and time left from the
+// read-back of a finished copy.
+func vmTransferFillVerify(t *vmTransfer, byteRate float64) {
+	if t.VerifyTotalBytes > 0 {
+		t.Percent = float64(t.VerifyBytes) * 100 / float64(t.VerifyTotalBytes)
+	}
+	t.Rate, t.ETASeconds = byteRate, 0
+	if remaining := t.VerifyTotalBytes - t.VerifyBytes; remaining > 0 && byteRate > 0 {
+		t.ETASeconds = int64(float64(remaining)/byteRate + 0.5)
+	}
 }
 
 func vmTransferFill(t *vmTransfer, byteRate, chunkRate float64) {

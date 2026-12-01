@@ -866,6 +866,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Nothing is cut off: every tool and every New migration screen at 1024x768, 1366x768 and 1920x1080 scrolls instead of clipping, and Back and Next stay in view',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
   f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:true,volumes:[{path:'C:\\ClusterStorage\\Volume1',freeBytes:1099511627776,totalBytes:2199023255552,csv:true}]}});
+  // Tools whose lists can be long get enough rows to be taller than the window.
+  f.hostArchive.records=[...Array(30).keys()].map(i=>({key:'vsphere|vc01.example.com|host|esx'+i,kind:'host',platform:'vsphere',server:'vc01.example.com',serverType:'vCenter Server',name:'esx'+i+'.example.com',status:'present',firstSeen:'2026-11-20T10:00:00Z',lastSeen:'2026-11-30T10:00:00Z',managementIp:'192.0.2.'+(10+i)+'/24',model:'Example Systems R750',nics:4,nicsRead:true,datastores:1,vms:2,buildable:true}));
+  f.hostArchive.full['vsphere|vc01.example.com|host|esx0']={key:'vsphere|vc01.example.com|host|esx0',kind:'host',platform:'vsphere',server:'vc01.example.com',serverType:'vCenter Server',name:'esx0.example.com',firstSeen:'2026-11-20T10:00:00Z',lastSeen:'2026-11-30T10:00:00Z',host:{name:'esx0.example.com',details:{physicalNics:[0,1,2,3,4,5].map(i=>({device:'vmnic'+i,mac:'00:50:56:a1:00:0'+i,speedMb:10000,switch:'vSwitch0',driver:'ixgben'})),defaultGateway:'192.0.2.1',dnsServers:['192.0.2.10']}},datastores:[0,1,2,3].map(i=>({name:'LUN0'+i,type:'VMFS',capacityBytes:2199023255552}))};
   // A box that hides overflow while its content is taller than it is cuts
   // content off; so does a panel that runs past the bottom of the window
   // when the page itself cannot scroll. One-line ellipsis and line clamps
@@ -879,6 +882,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
     const r=e.getBoundingClientRect();if(r.width<2||r.height<24){continue;}
     if(cs.whiteSpace==='nowrap'||cs.textOverflow==='ellipsis'||(cs.webkitLineClamp&&cs.webkitLineClamp!=='none')){continue;}
     if(/hidden|clip/.test(cs.overflowY)&&e.scrollHeight-e.clientHeight>2){bad.push(name(e)+' hides '+(e.scrollHeight-e.clientHeight)+' px');}
+    // Content below the window that no scroll box can bring into view (a
+    // panel that grew past the window instead of scrolling: Recorded hosts
+    // on 3.4.9).
+    if(!pageScrolls&&r.top<H-1&&r.bottom>H+1&&!/auto|scroll/.test(cs.overflowY)&&e.children.length===0){let scroller=false;for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){if(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.getBoundingClientRect().bottom<=H+1){scroller=true;break;}}if(!scroller){bad.push(name(e)+' runs '+Math.round(r.bottom-H)+' px past the window and cannot be scrolled to');}}
     if(!pageScrolls&&/auto|scroll/.test(cs.overflowY)&&r.bottom>H+1){let inner=false;for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){if(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.getBoundingClientRect().bottom<=H+1){inner=true;break;}}if(!inner){bad.push(name(e)+' runs '+Math.round(r.bottom-H)+' px past the window');}}
    }
    return [...new Set(bad)];
@@ -886,12 +893,14 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const inView=sel=>f.page.locator(sel).evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;});
   const sizes=[{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}];
   const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
-  const all=['server','environment',...migration];
+  const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  assert(discovery.includes('hosts'),'Discovery\'s tools are checked too');
+  const all=[...discovery,...migration];
   // A hidden console window leaves its Consoles button showing; it must cover nothing.
   await f.page.evaluate(()=>{const b=document.getElementById('cnReopen');b.textContent='Consoles (3)';b.classList.remove('hidden');});
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
@@ -3266,7 +3275,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await goTool(f,'plans');await f.page.waitForSelector('#mpRows [data-mp-oldvm-box]');
   const row=f.page.locator('#mpRows tr').filter({hasText:'APP01'});const text=await row.textContent();
   assert(!text.includes('was not renamed')&&!text.includes('were not disconnected'),'the stale cutover notes are gone: '+text);
-  assert(text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),text);
+  assert(!text.includes('CLUSTER-ROLE-ADDED')&&text.includes('called MIGRATED - DO NOT POWER ON - APP01'),'raw cluster markers stay hidden (the HA box shows the state): '+text);
   await row.locator('[data-mp-oldvm="vm-app01"]').click();
   const tick=f.page.locator('#migrateDialog [type=checkbox]');if(await tick.count()&&await tick.first().isVisible()){await tick.first().check();}
   const go=f.page.locator('#migrateDialog button.primary-button');if(await go.count()&&await go.first().isVisible()){await go.first().click();}
@@ -4615,8 +4624,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await f.page.locator('[data-mp-verify]').evaluateAll(n=>n.map(b=>b.getAttribute('data-mp-verify'))),['vm-a'],'only an in-sync VM that is not cut over offers Verify copy');
   await f.page.locator('[data-mp-verify="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='verify');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='verify');assert(call&&call.body.id==='p1'&&call.body.vmIds[0]==='vm-a',JSON.stringify(call&&call.body));
-  f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42};
-  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42% read back'),null,{timeout:15000});
+  f.plans.plans[0].vms[0].verify={running:true,started:new Date().toISOString(),percent:42,bytes:42*1073741824,totalBytes:100*1073741824,bytesPerSecond:300*1048576,secondsLeft:198};
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Verifying the copy: 42%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-progress-text').textContent(),'42.0 GB of 100 GB checked · 300 MB/s · about 3 min left','Verify copy shows bytes checked, speed and time left like a copy');
+  assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-bar.verify[role=progressbar]').getAttribute('aria-valuenow'),'42','Verify copy has a live bar');
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),0,'a running verification is not started twice');
   await f.page.locator('[data-mp-verifystop="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='stopVerify');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
@@ -4685,7 +4696,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
   const web=f.page.locator('#mpRows tr').filter({hasText:'WEB02'});await web.locator('[data-tc-restore="tc1"]').waitFor();
-  assert((await web.textContent()).includes('Checkpoint "SIMM before first start" kept until'));
+  assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const back=f.pointCalls.find(c=>c.path==='/api/target-checkpoints');assert(back&&back.body.action==='restore'&&back.body.confirm==='WEB02'&&back.body.id==='tc1',JSON.stringify(back));
@@ -4726,6 +4737,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.plans.plans[0].vms[1]=Object.assign({},f.plans.plans[0].vms[1],{state:'cutting',live:{cutover:true,percent:100,phase:'verify',verifyPercent:37,bytesRead:2899102924,bytesPerSecond:1000,elapsed:600}});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 37%'),null,{timeout:15000});
   assert(!(await f.page.locator('#mpRows .mp-progress-text').textContent()).includes('/s'),'no falling average speed while verifying');
+  f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{verifyPercent:38,verifyBytes:38*1073741824,verifyTotalBytes:100*1073741824,verifyBytesPerSecond:250*1048576,verifySecondsLeft:254});
+  await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: verifying the copy 38%'),null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpRows .mp-progress-text').textContent(),'38.0 GB of 100 GB checked · 250 MB/s · about 4 min left · 10 min so far','the cutover\'s verify shows bytes checked, its own speed and time left');
+  assert.equal(await f.page.locator('#mpRows .mp-bar.verify').count(),1,'the verify bar is marked as a read-back');
   f.plans.plans[0].vms[1].live=Object.assign({},f.plans.plans[0].vms[1].live,{phase:'create'});
   await f.page.waitForFunction(()=>document.querySelector('#mpRows').textContent.includes('Cutting over: creating the new VM'),null,{timeout:15000});
   assert.equal(await f.page.locator('#mpRows .mp-bar.busy').count(),1,'creating shows a moving bar');
@@ -5095,14 +5110,23 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Recorded hosts: a host removed from vCenter keeps its record, filters, details and delete, and Build Hyper-V hosts drafts from it',async()=>{const f=await fixture(browser);try{
   const nics=[0,1,2,3].map(i=>({device:'vmnic'+i,mac:'00:50:56:a1:04:0'+i,speedMb:10000,switch:i<2?'vSwitch0':'vSwitch1',driver:'ixgben'}));
   const gone={key:'vsphere|vc.example.com|host|esx04.example.com',kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',cluster:'Prod',name:'esx04.example.com',status:'removed',why:'Not listed by the read of vc.example.com on 2026-11-30 09:00; last seen 2026-11-24 10:00.',firstSeen:'2026-11-20T10:00:00Z',lastSeen:'2026-11-24T10:00:00Z',managementIp:'192.0.2.24/23',model:'Example Systems R750',serial:'DEMO-SN-4',nics:4,macs:nics.map(n=>n.mac),vlans:['120'],datastores:1,vms:0,buildable:true};
-  const here={...gone,key:'vsphere|vc.example.com|host|esx03.example.com',name:'esx03.example.com',status:'present',why:'',lastSeen:'2026-11-30T09:00:00Z',managementIp:'192.0.2.23/23'};
-  const hv={key:'hyperv|hv01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',status:'offline',why:'The last read could not reach it.',firstSeen:'2026-11-28T10:00:00Z',lastSeen:'2026-11-29T10:00:00Z',nics:0,datastores:1,vms:3,buildable:true};
-  f.hostArchive.records=[here,gone,hv];
+  const here={...gone,key:'vsphere|vc.example.com|host|esx03.example.com',name:'esx03.example.com',status:'present',why:'',lastSeen:'2026-11-30T09:00:00Z',managementIp:'192.0.2.23/23',also:[{key:'vsphere|192.0.2.23|host|esx03',name:'esx03',server:'192.0.2.23',serverType:'ESXi host',status:'present',lastSeen:'2026-11-30T09:00:00Z'}]};
+  const hv={key:'hyperv|hv01.example.com|host|hv-host01',kind:'host',platform:'hyperv',server:'hv01.example.com',serverType:'Hyper-V host',name:'HV-HOST01',status:'offline',why:'The last read could not reach it.',firstSeen:'2026-11-28T10:00:00Z',lastSeen:'2026-11-29T10:00:00Z',nics:0,nicsRead:false,datastores:1,vms:3,buildable:true,managementIp:'192.0.2.32/24'};
+  // Enough records that the list and an open record are taller than a 1024x768 window.
+  const more=[...Array(12).keys()].map(i=>({...here,also:[],macs:[],key:'vsphere|vc.example.com|host|esx1'+i,name:'esx1'+i+'.example.com',managementIp:'192.0.2.'+(40+i)+'/23'}));
+  f.hostArchive.records=[here,gone,hv,...more];
   f.hostArchive.full[gone.key]={key:gone.key,kind:'host',platform:'vsphere',server:'vc.example.com',serverType:'vCenter Server',name:gone.name,cluster:'Prod',firstSeen:gone.firstSeen,lastSeen:gone.lastSeen,readBy:'EXAMPLE\\admin',host:{name:gone.name,details:{physicalNics:nics,vmkernel:[{device:'vmk0',ip:'192.0.2.24',mask:'255.255.254.0',portgroup:'Management Network',vlan:'120',services:['management']}],defaultGateway:'192.0.2.1',dnsServers:['192.0.2.10']}},datastores:[{name:'LUN01',type:'VMFS',capacityBytes:2199023255552}]};
   f.hostArchive.full[hv.key]={key:hv.key,kind:'host',platform:'hyperv',server:hv.server,name:hv.name,firstSeen:hv.firstSeen,lastSeen:hv.lastSeen,host:{name:hv.name},datastores:[]};
   await goTool(f,'hosts');const p=f.page;
   await p.waitForSelector('[data-ha-row]');
-  assert.equal(await p.locator('[data-ha-row]').count(),3);
+  assert.equal(await p.locator('[data-ha-row]').count(),15);
+  // One machine read two ways is one row that names its other record; a
+  // Hyper-V record without adapters says so instead of 0, and shows its
+  // management address.
+  assert(/Also read as esx03 through 192\.0\.2\.23/.test(await p.locator('[data-ha-row="'+here.key+'"]').textContent()),'the other record of the same host is named in its row');
+  const hvRow=await p.locator('[data-ha-row="'+hv.key+'"]').textContent();
+  assert(/Not recorded/.test(hvRow)&&/192\.0\.2\.32 \/ 255\.255\.255\.0/.test(hvRow),'Hyper-V row: '+hvRow);
+  await p.locator('#haSearch').fill('192.0.2.23');assert.equal(await p.locator('[data-ha-row]').count(),1,'searching finds a host by the name of its other record');await p.locator('#haSearch').fill('');
   await p.locator('[data-ha-filter="removed"]').click();
   assert.equal(await p.locator('[data-ha-row]').count(),1,'the Removed tile filters the list');
   assert.equal(await p.locator('[data-ha-filter="removed"]').getAttribute('aria-pressed'),'true');
@@ -5115,12 +5139,17 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const detail=await p.locator('#haDetail').textContent();
   assert(/Not listed by the read/.test(detail)&&/vmnic3/.test(detail)&&/00:50:56:a1:04:03/.test(detail)&&/LUN01/.test(detail)&&/192\.0\.2\.24 \/ 255\.255\.254\.0/.test(detail),'the removed host keeps its adapters, addresses and storage');
   await layoutAt(f,'Recorded hosts');
+  // At 1024x768 the open record scrolls into view: nothing is cut off.
+  await p.setViewportSize({width:1008,height:690});await p.waitForTimeout(150);
+  const reach=await p.evaluate(()=>{const box=document.querySelector('#tabHostArchive .ha-body'),last=document.querySelector('#haDetail .ha-detail').lastElementChild;box.scrollTop=box.scrollHeight;const b=box.getBoundingClientRect(),r=last.getBoundingClientRect();return {scrolls:box.scrollHeight>box.clientHeight&&getComputedStyle(box).overflowY==='auto',seen:r.bottom<=b.bottom+1&&r.top>=b.top-1};});
+  assert(reach.scrolls&&reach.seen,'the Recorded hosts page scrolls to the end of the open record: '+JSON.stringify(reach));
+  await p.evaluate(()=>{document.querySelector('#tabHostArchive .ha-body').scrollTop=0;});await p.setViewportSize({width:1904,height:1000});
   // A Hyper-V record can be drafted from too; this one is deleted instead.
   await p.locator('[data-ha-open="'+hv.key+'"]').click();
   await p.waitForFunction(()=>/HV-HOST01/.test(document.querySelector('#haDetail').textContent)&&document.querySelector('#haBuild'));
   await p.locator('#haDelete').click();await p.waitForSelector('#migrateDialog[open]');
   await p.locator('#migrateConfirmInput').fill('HV-HOST01');await p.locator('#migrateConfirmButton').click();
-  await p.waitForFunction(()=>document.querySelectorAll('[data-ha-row]').length===2);
+  await p.waitForFunction(()=>document.querySelectorAll('[data-ha-row]').length===14);
   assert.deepEqual(f.hostArchive.calls.find(c=>c.action==='delete'),{action:'delete',key:hv.key,confirm:'HV-HOST01'});
   // Build a Hyper-V host from the removed host: the picker has it ticked.
   await p.locator('[data-ha-open="'+gone.key+'"]').click();await p.waitForSelector('#haBuild');await p.locator('#haBuild').click();
@@ -5202,6 +5231,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===7);
   assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent()).includes('100 MB/s'));
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]').getAttribute('aria-valuenow'),'40');
+  // A cutover reading its new disks back fills Progress with the read-back, like the copy before it.
+  f.servers.rows[1]=Object.assign({},f.servers.rows[1],{state:'cuttingover',stateText:'Cutting over',reason:'The final copy is done; the new disks are being read back and checked (63%).',phase:'verify',percent:63,bytesRead:63*1073741824,bytesTotal:100*1073741824,bytesPerSecond:200*1048576,secondsLeft:190});
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]');return b&&b.getAttribute('aria-valuenow')==='63';},null,{timeout:15000});
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'Verifying 63% · 63.0 GB of 100 GB checked · 200 MB/s · about 3 min left');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');
   assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert(await f.page.locator('#asWhy').isVisible(),'the reason line keeps its space');
   await f.page.locator('#asSelectBy').selectOption('insync');await f.page.waitForFunction(()=>document.querySelector('#asSelCount').textContent==='2 servers selected');

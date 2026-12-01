@@ -1,6 +1,6 @@
 // Written by scripts/capture_tour.cjs: the screen each tour screenshot shows and where its pins sit (percent of the image).
 window.TOUR_SHOTS = {
- "version": "3.4.9",
+ "version": "3.4.10",
  "width": 1440,
  "height": 900,
  "shots": {
@@ -956,6 +956,29 @@ window.TOUR_SHOTS = {
     [
      35.7,
      58.6
+    ]
+   ]
+  },
+  "recorded-hosts": {
+   "screen": "Discovery → Recorded hosts",
+   "sha256": "a070e658f8f1a68f26845398b52626b42e3f38e556ae85d1bbf737211690571c",
+   "selectors": [
+    "#haTiles [data-ha-filter=\"removed\"]",
+    "#haSearch",
+    "#haDetail"
+   ],
+   "pins": [
+    [
+     34.4,
+     23.5
+    ],
+    [
+     21.7,
+     31.6
+    ],
+    [
+     21.7,
+     45.9
     ]
    ]
   }

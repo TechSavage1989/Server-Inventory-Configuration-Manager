@@ -218,7 +218,7 @@ func (s *customerStore) Set(targets []customerTarget, name string) (string, erro
 
 // How bad a state is, worst first: the state a customer shows is its rows'
 // worst. Problems come first, then work running, then waiting, then done.
-var asStateSeverity = []string{asFailed, asUnreachable, asBehind, asPaused, asCuttingOver, asTesting, asSeeding, asSyncing, asRunning, asAtCutover, asAgent, asNotConfigured, asInSync, asFinished, asCutOver}
+var asStateSeverity = []string{asFailed, asUnreachable, asRolledBack, asBehind, asPaused, asCuttingOver, asTesting, asSeeding, asSyncing, asRunning, asAtCutover, asAgent, asNotConfigured, asInSync, asFinished, asCutOver}
 
 func asStateRank(state string) int {
 	for i, s := range asStateSeverity {

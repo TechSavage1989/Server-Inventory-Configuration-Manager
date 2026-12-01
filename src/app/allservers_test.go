@@ -459,3 +459,23 @@ func TestAllServersMatchesAnAgentByAnyOfTheVMsAddresses(t *testing.T) {
 		t.Fatal("an address has no short name, so a VM named 192 is not taken for the agent at 192.0.2.77")
 	}
 }
+
+// A cutover reading its new disks back, and Verify copy, fill the Progress
+// column with the read-back (owner 2026-12-01: the bar stayed at the copy's
+// 100% while only the reason text said how far verification had got).
+func TestAPlanVMVerifyingShowsTheReadBackInProgress(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	plan := mbPlanView{ID: "p1", Name: "Wave 1", Settings: mbSettings{SyncMinutes: 30}}
+	cut := mbVMView{mbVM: mbVM{ID: "vm-1", Name: "APP01", State: mbCutting, Seeded: true},
+		Live: &mbLiveView{Cutover: true, Phase: "verify", Percent: 100, BytesRead: 90 << 30, VerifyPercent: 42, VerifyBytes: 42 << 30, VerifyTotalBytes: 100 << 30, VerifyBytesPerSecond: 300 << 20, VerifySecondsLeft: 198}}
+	r := asPlanRow(plan, cut, now)
+	if r.Phase != "verify" || r.Percent != 42 || r.BytesRead != 42<<30 || r.BytesTotal != 100<<30 || r.BytesPerSecond != 300<<20 || r.SecondsLeft != 198 {
+		t.Fatalf("cutover verify row = %+v", r)
+	}
+	check := mbVMView{mbVM: mbVM{ID: "vm-2", Name: "APP02", State: mbReady, Seeded: true, LastSync: now.Add(-time.Minute),
+		Verify: &mbVerify{Running: true, Percent: 10, Bytes: 5 << 30, TotalBytes: 50 << 30, BytesPerSecond: 100 << 20, SecondsLeft: 460}}}
+	r = asPlanRow(plan, check, now)
+	if r.Phase != "verify" || r.Percent != 10 || r.BytesTotal != 50<<30 || r.SecondsLeft != 460 {
+		t.Fatalf("verify copy row = %+v", r)
+	}
+}

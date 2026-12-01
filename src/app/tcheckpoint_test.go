@@ -98,3 +98,23 @@ func TestCheckpointsAreRemovedOnlyWhenDueAndTheFixupIsSettled(t *testing.T) {
 		t.Fatal("a removed checkpoint is not kept")
 	}
 }
+
+// Checkpoint names are plain words; checkpoints taken before 3.4.10 keep
+// their short names in Hyper-V, are still found by them and shown plainly.
+func TestCheckpointNamesArePlainWords(t *testing.T) {
+	for _, name := range []string{tcFirstStartName, tcFixupName} {
+		if strings.Contains(name, "SIMM") || len(name) > 100 {
+			t.Fatalf("name %q", name)
+		}
+	}
+	if tcLabel(tcOldFirstStartName) != tcFirstStartName || tcLabel(tcOldFixupName) != tcFixupName || tcLabel("Mine") != "Mine" {
+		t.Fatal("old names are not shown plainly")
+	}
+	old := tcRecord{VM: "APP01", HyperVID: "4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a", CheckpointID: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", Name: tcOldFirstStartName, RemoveAfter: time.Now()}
+	if note := tcNote(old, ""); strings.Contains(note, "SIMM") || !strings.Contains(note, tcFirstStartName) {
+		t.Fatalf("note %q", note)
+	}
+	if script := tcFindVM(old); !strings.Contains(script, "$_.Name -eq '"+tcOldFirstStartName+"'") {
+		t.Fatal("an old checkpoint is no longer found by its real name")
+	}
+}

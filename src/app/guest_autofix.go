@@ -320,6 +320,20 @@ func (b *guestFixBoard) set(status guestFixStatus) {
 	}
 }
 
+// Forget drops one VM's fix-up (a rolled-back VM that migrates again: its
+// result was for the VM that was deleted). A running fix-up is kept.
+func (b *guestFixBoard) Forget(name string) {
+	b.mu.Lock()
+	item := b.items[b.key(name)]
+	if item == nil || item.State == guestFixWaiting || item.State == guestFixRunning {
+		b.mu.Unlock()
+		return
+	}
+	delete(b.items, b.key(name))
+	b.mu.Unlock()
+	b.save()
+}
+
 // Update changes one VM's state and message, keeping the rest.
 func (b *guestFixBoard) Update(name, state, message string) {
 	b.mu.Lock()

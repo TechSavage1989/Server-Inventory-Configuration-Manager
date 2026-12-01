@@ -38,6 +38,7 @@ const (
 	asTesting       = "testing" // a test VM runs from the copies
 	asCuttingOver   = "cuttingover"
 	asCutOver       = "cutover"
+	asRolledBack    = "rolledback" // the cutover was rolled back; the old machine runs again
 	asFailed        = "failed"
 	asRunning       = "running"  // a one-off task (conversion, restore, file shares) runs
 	asFinished      = "finished" // a one-off task finished
@@ -80,6 +81,7 @@ var asStateText = map[string]string{
 	asTesting:       "Testing",
 	asCuttingOver:   "Cutting over",
 	asCutOver:       "Cut over",
+	asRolledBack:    "Rolled back",
 	asFailed:        "Failed",
 	asRunning:       "Running",
 	asFinished:      "Finished",
@@ -106,11 +108,16 @@ type asRow struct {
 	// Percent is the running copy's progress, -1 when nothing runs.
 	Percent int `json:"percent"`
 	// BytesRead lets the page measure speed when BytesPerSecond is 0.
-	BytesRead      int64     `json:"bytesRead,omitempty"`
-	BytesPerSecond int64     `json:"bytesPerSecond,omitempty"`
-	SecondsLeft    int64     `json:"secondsLeft,omitempty"`
-	LastSync       time.Time `json:"lastSync,omitempty"`
-	NextSync       time.Time `json:"nextSync,omitempty"`
+	BytesRead      int64 `json:"bytesRead,omitempty"`
+	BytesPerSecond int64 `json:"bytesPerSecond,omitempty"`
+	SecondsLeft    int64 `json:"secondsLeft,omitempty"`
+	// Phase is "verify" while the progress shown is a read-back of the new
+	// copies (a cutover's verify, or Verify copy), not a copy; BytesTotal
+	// is then the size being checked.
+	Phase      string    `json:"phase,omitempty"`
+	BytesTotal int64     `json:"bytesTotal,omitempty"`
+	LastSync   time.Time `json:"lastSync,omitempty"`
+	NextSync   time.Time `json:"nextSync,omitempty"`
 	// LastRound says how a plan VM's last round read its disks (the
 	// method, what change tracking reported, and why it read more).
 	LastRound *asLastRound `json:"lastRound,omitempty"`
@@ -268,6 +275,10 @@ func asJobRow(agent replAgentRow, job replJobView, in asInput) asRow {
 		row.State, row.Reason = asUnreachable, "The agent on "+name+" does not answer, so no rounds run. "+agent.Live.Hint
 	case in.Testing[job.Spec.ID] || st.State == replStateHeld:
 		row.State, row.Reason = asTesting, "A test VM runs from the copies, so rounds are held. End the test to carry on replicating."
+	case st.State == replStatePaused && strings.HasPrefix(st.Message, "Rolled back"):
+		// Roll back (rollback.go) paused the job; Resume is Migrate again:
+		// its first round rescans the copies, so only what differs is sent.
+		row.State, row.Reason, row.UsableAt = asRolledBack, st.Message, time.Time{}
 	case st.State == replStatePaused:
 		row.State, row.Reason = asPaused, "Paused by an operator. Resume to carry on."
 	case st.State == replStateError:
@@ -297,6 +308,8 @@ func asJobRow(agent replAgentRow, job replJobView, in asInput) asRow {
 	acts := []string{}
 	switch row.State {
 	case asCutOver, asCuttingOver:
+	case asRolledBack:
+		acts = append(acts, asActResume)
 	case asUnreachable:
 		acts = append(acts, asActWave)
 	default:
@@ -357,9 +370,18 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	}
 	if vm.Live != nil {
 		row.Percent, row.BytesRead, row.BytesPerSecond, row.SecondsLeft = vm.Live.Percent, vm.Live.BytesRead, vm.Live.BytesPerSecond, vm.Live.SecondsLeft
+		if vm.Live.Phase == "verify" {
+			row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", vm.Live.VerifyPercent, vm.Live.VerifyBytes, vm.Live.VerifyTotalBytes
+			row.BytesPerSecond, row.SecondsLeft = vm.Live.VerifyBytesPerSecond, vm.Live.VerifySecondsLeft
+		}
+	} else if f := vm.Verify; f != nil && f.Running {
+		row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", f.Percent, f.Bytes, f.TotalBytes
+		row.BytesPerSecond, row.SecondsLeft = f.BytesPerSecond, f.SecondsLeft
 	}
 	behind := plan.Settings.SyncMinutes > 0 && row.LagSeconds > int64(plan.Settings.SyncMinutes)*60*2+600
 	switch {
+	case mbRolledBackHeld(&vm.mbVM):
+		row.State, row.Reason, row.UsableAt, row.EarlierPoints = asRolledBack, mbRollbackText(vm.RolledBack)+" Use Migrate again in the plan's row.", time.Time{}, 0
 	case vm.State == mbDone:
 		row.State, row.Reason = asCutOver, "Cut over: the Hyper-V VM was created from the final copy."
 	case vm.State == mbCutting:
@@ -398,7 +420,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	}
 	row.StateText = asStateText[row.State]
 	acts := []string{}
-	if row.State != asCutOver && row.State != asCuttingOver {
+	if row.State != asCutOver && row.State != asCuttingOver && row.State != asRolledBack {
 		if row.State != asTesting && row.State != asAtCutover {
 			acts = append(acts, asActSync)
 		}
@@ -615,7 +637,7 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 	for i := range rows {
 		// Once cut over, nothing syncs again: the last copy's age is not
 		// a warning (it showed "8 h 44 min old (limit 5 min)").
-		if rows[i].State == asCutOver {
+		if rows[i].State == asCutOver || rows[i].State == asRolledBack {
 			rows[i].LagSeconds, rows[i].LimitMins, rows[i].Overdue = -1, 0, false
 		}
 		rows[i].Method = asMethodText[rows[i].Kind]
