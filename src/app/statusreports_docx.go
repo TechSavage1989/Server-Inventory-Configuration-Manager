@@ -79,15 +79,37 @@ func writeStatusReportDocx(path string, doc srDoc, version string) error {
 		d.heading(1, "summary", "Summary")
 		d.tiles(srVMTiles(doc.Tiles), func(t vmReportTile) string { return sections[t.Target] })
 	}
-	wide := false
+	if len(doc.Omitted) > 0 {
+		d.note(srOmittedText(doc.Omitted))
+	}
+	wide, group := false, ""
+	groups := map[string]srGroup{}
+	for _, g := range srGroups(doc) {
+		groups[g.Name] = g
+	}
 	for _, s := range doc.Sections {
-		if s.Level == 1 && s.Wide != wide {
+		if s.Level <= 1 && s.Wide != wide {
 			d.section(s.Wide)
 			wide = s.Wide
 		}
 		level := s.Level
 		if level < 1 || level > 2 {
 			level = 1
+		}
+		if g, ok := groups[s.Group]; ok && s.Group != "" {
+			// An environment is a chapter of its own, its sections one
+			// level down.
+			if s.Group != group {
+				group = s.Group
+				d.heading(1, g.ID, g.Name)
+				if g.Note != "" {
+					d.para("Lead", dxText(g.Note))
+				}
+				if len(g.Tiles) > 0 {
+					d.tiles(srVMTiles(g.Tiles), func(t vmReportTile) string { return sections[t.Target] })
+				}
+			}
+			level++
 		}
 		d.heading(level, s.ID, s.Title)
 		if s.Lead != "" {
@@ -131,6 +153,8 @@ func srDocxTable(d *vmDocx, t *srTable) {
 			switch {
 			case c.Tone != "":
 				xml = dxChip(srStatusKey(c.Tone), c.Text)
+			case len(c.Badges) > 0:
+				xml = dxChip(vmSeverityInfo, strings.Join(c.Badges, ", "))
 			case c.Link != "":
 				xml = d.link(c.Link, c.Text)
 			case c.Bold:
@@ -146,6 +170,11 @@ func srDocxTable(d *vmDocx, t *srTable) {
 		rows = append(rows, cells)
 	}
 	d.table(t.Weights, t.Columns, rows)
+}
+
+// srOmittedText lists the parts left out because they had nothing to show.
+func srOmittedText(names []string) string {
+	return "Left out because they had nothing to show: " + strings.Join(names, "; ") + "."
 }
 
 // writeStatusReportPDF writes the PDF form.
@@ -255,44 +284,81 @@ func srPDFRender(p *vmPDF, doc srDoc, version string) {
 	if len(doc.Tiles) > 0 {
 		p.tiles(srVMTiles(doc.Tiles), func(t vmReportTile) string { return sections[t.Target] })
 	}
+	groups := map[string]srGroup{}
+	for _, g := range srGroups(doc) {
+		groups[g.Name] = g
+	}
 	// Contents when there is more than a page's worth.
 	if len(doc.Sections) > 3 {
 		p.f.Ln(2)
 		p.font(true, 13)
 		p.text("14274A")
 		p.f.CellFormat(p.width, 7, "Contents", "", 1, "L", false, 0, "")
-		for _, s := range doc.Sections {
+		line := func(id, text string, indent, size float64, bold bool) {
 			p.need(6)
-			indent, size, bold := 6.0, 9.0, false
-			if s.Level <= 1 {
-				indent, size, bold = 0, 10, true
-			}
 			page, link := "", 0
 			if p.tocAt != nil {
-				page, link = strconv.Itoa(p.tocAt[s.ID]), p.link(s.ID)
+				page, link = strconv.Itoa(p.tocAt[id]), p.link(id)
 			}
 			p.font(bold, size)
 			p.text("1D4ED8")
 			p.f.SetX(vmPDFMargin + indent)
-			p.f.CellFormat(p.width-indent-14, 5, p.clean(s.Title), "", 0, "L", false, link, "")
+			p.f.CellFormat(p.width-indent-14, 5, p.clean(text), "", 0, "L", false, link, "")
 			p.text("52647C")
 			p.f.CellFormat(14, 5, page, "", 1, "R", false, link, "")
 		}
+		group := ""
+		for _, s := range doc.Sections {
+			indent := 0.0
+			if g, ok := groups[s.Group]; ok && s.Group != "" {
+				if s.Group != group {
+					group = s.Group
+					line(g.ID, g.Name, 0, 10.5, true)
+				}
+				indent = 6
+			}
+			if s.Level <= 1 {
+				line(s.ID, s.Title, indent, 10, indent == 0)
+			} else {
+				line(s.ID, s.Title, indent+6, 9, false)
+			}
+		}
 	}
-	wide, first := false, true
+	if len(doc.Omitted) > 0 {
+		p.note(srOmittedText(doc.Omitted))
+	}
+	wide, first, group := false, true, ""
 	for _, s := range doc.Sections {
+		g, grouped := groups[s.Group]
+		grouped = grouped && s.Group != ""
 		if s.Level <= 1 {
-			if first || s.Wide != wide {
+			if first || s.Wide != wide || (grouped && s.Group != group) {
 				p.addPage(s.Wide)
 				p.f.SetY(vmPDFMargin + 6)
 				wide, first = s.Wide, false
 			}
+		}
+		if grouped && s.Group != group {
+			group = s.Group
+			srPDFChapter(p, g.ID, g.Name, accent)
+			if g.Note != "" {
+				p.para(g.Note, "52647C", 9, false)
+			}
+			if len(g.Tiles) > 0 {
+				p.tiles(srVMTiles(g.Tiles), func(t vmReportTile) string { return sections[t.Target] })
+			}
+		}
+		if s.Level <= 1 && !grouped {
 			srPDFChapter(p, s.ID, s.Title, accent)
 		} else {
+			level := 1
+			if grouped && s.Level >= 2 {
+				level = 2
+			}
 			p.need(30)
 			p.f.Ln(3)
 			p.place(s.ID)
-			p.f.Bookmark(p.clean(s.Title), 1, -1)
+			p.f.Bookmark(p.clean(s.Title), level, -1)
 			p.pages[s.ID] = p.f.PageNo()
 			p.font(true, 12.5)
 			p.text("1F3A68")
@@ -338,6 +404,9 @@ func srPDFTable(p *vmPDF, t *srTable) {
 			if c.Tone != "" {
 				colors := vmDocxStatus[srStatusKey(c.Tone)]
 				cell.Fill, cell.Color, cell.Bold = colors[0], colors[1], true
+			} else if len(c.Badges) > 0 {
+				colors := vmDocxStatus[vmSeverityInfo]
+				cell.Text, cell.Fill, cell.Color, cell.Bold = strings.Join(c.Badges, ", "), colors[0], colors[1], true
 			}
 			cells = append(cells, cell)
 		}
