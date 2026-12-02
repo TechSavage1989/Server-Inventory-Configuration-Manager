@@ -15292,8 +15292,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(busy&&!o.noBar){var pr=el('div','mp-progress');pr.appendChild(el('div','mp-phase',busy));var bar=el('div','mp-bar active'+(rb.percent?'':' busy')),fill=el('span','mp-bar-fill');fill.style.width=(rb.percent||0)+'%';bar.appendChild(fill);pr.appendChild(bar);box.appendChild(pr);}
     if(rb.error){box.appendChild(errLine('Last try failed: '+rb.error,'mp-err','mprb:'+v.id));}
     if(rb.message){detailFold(box,rb.message,'mprbmsg:'+v.id);}
+    var sc=rb.sourceCheck,scBad=sc&&!sc.running&&vmArr(sc.blocks).length;
+    if(sc){var sb=el('div','mp-held mp-gate'+(scBad?' mp-cutblocked':''));sb.setAttribute('data-mp-rb-source',v.id);
+      if(sc.running){sb.appendChild(el('span','','Checking the old server now that it runs again (read only)…'));}
+      else if(scBad){sb.appendChild(el('strong','','The old server did not pass its checks after the rollback: '));sb.appendChild(document.createTextNode('look at what is listed on it.'));vmArr(sc.blocks).forEach(function(b,i){sb.appendChild(errLine(b,'mp-err','mprbsc:'+v.id+':'+i));});}
+      else{sb.appendChild(el('span','','The old server passed its checks after the rollback, '+mpTime(sc.checkedAt)+'.'));}
+      vmArr(sc.notes).forEach(function(n,i){sb.appendChild(errLine(n,'vm-note','mprbscn:'+v.id+':'+i));});
+      box.appendChild(sb);}
     var row=el('div','mp-row-actions');
-    var again=el('button','primary-button','Migrate again');again.type='button';again.setAttribute('data-mp-again',v.id);again.disabled=!!busy;
+    if(sc&&!sc.running&&!busy){var scb=el('button',scBad?'primary-button':'secondary-button','Check the old server again');scb.type='button';scb.setAttribute('data-mp-rbcheck',v.id);scb.title='Runs the SQL Server and domain controller checks on the old server again, read only';row.appendChild(scb);}
+    var again=el('button',scBad?'secondary-button':'primary-button','Migrate again');again.type='button';again.setAttribute('data-mp-again',v.id);again.disabled=!!busy;
     again.title=(mpTime(rb.deleted)||!rb.newId?'':'Deletes the new VM first. ')+'Checks the kept copies, then syncs the running old VM into them; only what changed is sent. Test and cut over as before.';row.appendChild(again);
     if(!mpTime(rb.deleted)&&rb.newId){var del=el('button','secondary-button','Delete the new VM');del.type='button';del.setAttribute('data-mp-delnew',v.id);del.disabled=!!busy;del.title='Removes the Hyper-V VM '+(rb.newName||v.name)+' (off since the rollback)'+(((mpPlanOfVM(v)||{}).settings||{}).cluster?' and its failover cluster role':'')+'. The copies stay.';row.appendChild(del);}
     box.appendChild(row);return box;
@@ -15895,7 +15903,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var pp=mpPlanOfVM(v)||{};
     // A row says only what it is in a few words; the whole message, its
     // reason and what to do are in the details pane (owner, 2026-12-01).
-    if(mpRolledBack(v)){return {text:'Rolled back',tone:'warn'};}
+    if(mpRolledBack(v)){var rsc=v.rolledBack&&v.rolledBack.sourceCheck;if(rsc&&!rsc.running&&vmArr(rsc.blocks).length){return {text:'Rolled back, old server checks failed',tone:'bad'};}return {text:'Rolled back',tone:'warn'};}
     if(v.placement&&!v.placement.chosen&&v.state==='failed'){return {text:'No host has room',tone:'bad'};}
     if(v.leftover){return {text:'A VM is in the way',tone:'bad'};}
     if(v.state==='failed'&&v.error){return {text:/cutover|cut over/i.test(v.error)?'Cutover failed':'Failed',tone:'bad'};}
@@ -16111,6 +16119,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       openMigrateDialog({title:'Cut over '+gname+' without checking the old server',path:'/api/plans',field:'confirm',expected:p.name,label:"Type the plan's name to confirm",button:'Cut over without the checks',understand:'I understand '+gname+' is shut down and moved now although its old server did not pass its checks',
         paragraphs:[gname+' is cut over now: its guest is shut down, its last changes are copied and verified, and the Hyper-V VM is created. Its old server is not checked first this time, so a database that is not online or a directory that does not replicate is copied as it is.','The old VM stays as it is, so Roll back can start it again.'],
         body:{action:'cutoverNoChecks',id:p.id,vmIds:[gid]},after:function(){if(typeof mpLoad==='function'){mpLoad();}}});return;}
+    var rbc=e.target.closest('[data-mp-rbcheck]');if(rbc){rbc.disabled=true;vmSetStatus('mpStatus','Checking the old server (read only)...',false);mpPost({action:'checkSource',id:p.id,vmIds:[rbc.getAttribute('data-mp-rbcheck')]},'mpStatus');return;}
     var rcb=e.target.closest('[data-mp-resetcbt]');if(rcb){var cid=rcb.getAttribute('data-mp-resetcbt'),cvm=vmArr(p.vms).filter(function(x){return x.id===cid;})[0],cname=cvm?cvm.name:'this VM';
       openMigrateDialog({title:'Reset change tracking of '+cname,path:'/api/plans',field:'confirm',expected:p.name,label:"Type the plan's name to confirm",button:'Reset and copy every block',understand:'I understand '+cname+'\'s change tracking is turned off and on again and its next round reads every block',
         paragraphs:['In its next round, changed block tracking on the VMware VM '+cname+' is turned off and on again. While it runs, one snapshot is taken and removed in between to apply it, which pauses the VM for a moment, as any copy round does. A record of the VM is saved first.','That round reads every block of every disk and writes only the parts that differ, so it takes about as long as reading the disks. Nothing else on the VM changes. A VM moved from Hyper-V keeps its tracking and is read in full.'],

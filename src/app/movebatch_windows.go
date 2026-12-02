@@ -891,6 +891,14 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		if err = runner.CutOverWithoutChecks(input.ID, input.VMIDs, input.Confirm); err == nil {
 			go runner.Sweep()
 		}
+	case "checkSource":
+		// Reads the rolled-back VM's old server again (SQL Server and DC
+		// checks, read only).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.CheckSourceNow(input.ID, input.VMIDs[0])
 	case "resetCBT":
 		// Turns the VMware VM's change tracking off and on again in its next
 		// round, which reads every block (movebatch_resetcbt.go).

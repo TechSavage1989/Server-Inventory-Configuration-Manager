@@ -165,6 +165,8 @@ func vmPlanActionName(action, at string) string {
 		return "Cut over without the checks"
 	case "method":
 		return "Change copy method"
+	case "checkSource":
+		return "Check the old server after the rollback"
 	case "resetCBT":
 		return "Reset change tracking and copy every block"
 	case "setNode":
