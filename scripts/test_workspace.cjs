@@ -3932,7 +3932,35 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // The checklist replaces the messages, never the row's consoles (3.5.1
   // dropped them, so a cut-over VM had no New VM console here).
   await f.page.waitForFunction(()=>Array.prototype.some.call(document.querySelectorAll('#asPane .dp-tasks .dp-task'),b=>b.getAttribute('data-label')==='New VM console'));
-  assert.equal(await f.page.locator('#asPane [data-console]').count(),1,'the New VM console button is in the pane');
+  assert.equal(await f.page.locator('#asPane [data-console^="hyperv|4f6c1d6e"]').count(),1,'the New VM console button is in the pane once');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (rule 165)',async()=>{const f=await fixture(browser);try{
+  const nid='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a';
+  f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:nid,cutOver:'2026-11-28T08:45:00Z',notes:[]}]}];
+  await vmwareConnected(f);
+  f.state.vmware.rollback={running:'',serial:1,records:[{id:'r1',name:'APP01',method:'plan',plan:'Wave 1',state:'ready',cutoverAt:'2026-11-28T08:45:00Z',planned:[{key:'stop',title:'Shut the new VM down'}],window:'Roll back works while the old VM is kept.',dataWarning:'',source:{kind:'vmware',server:'vc01.example.com',vmId:'vm-app01',name:'APP01'},new:{kind:'hyperv',id:nid,name:'APP01',host:'HV02'}}]};
+  f.servers.rows=[{key:'plan:p7|vm-app01',kind:'plan',plan:'p7',vm:'vm-app01',name:'APP01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[],
+   consoles:[{label:'New VM',target:{platform:'hyperv',id:nid,name:'APP01',host:'HV02'}}]}];
+  const ids=async sel=>{await f.page.waitForTimeout(150);return (await f.page.locator(sel+' [data-va]').evaluateAll(l=>l.map(x=>x.getAttribute('data-va')))).filter((x,i,a)=>a.indexOf(x)===i).sort();};
+  const views={};
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-va="open-rollback"],#mpPane[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#mpPane [data-va="rollback"]',{state:'attached'});views.plans=await ids('#mpPane');
+  await goTool(f,'servers');await f.page.waitForSelector('#asPane [data-va="open-rollback"],#asPane[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#asPane [data-va="rollback"]',{state:'attached'});views.servers=await ids('#asPane');
+  assert.equal(await f.page.locator('#asPane [data-console^="hyperv|'+nid+'"]').count(),1,'the New VM console is drawn once');
+  await goTool(f,'rollback');await f.page.waitForSelector('#rbPane [data-va="open-rollback"],#rbPane[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#rbPane [data-va="rollback"]',{state:'attached'});views.rollback=await ids('#rbPane');
+  await goTool(f,'environment');await openVm(f,'vm-app01');await f.page.waitForSelector('#vmObjActions [data-va="open-rollback"],#vmObjActions[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#vmObjActions [data-va="rollback"]',{state:'attached'});views.discovery=await ids('#vmObjActions');
+  const shared=['console-new','console-source','log','rollback'];
+  for(const [view,got] of Object.entries(views)){
+   assert.deepEqual(got.filter(x=>!x.startsWith('open-')),shared,view+' lists the shared actions: '+got.join(', '));
+   assert.deepEqual(got.filter(x=>x.startsWith('open-')),['open-discovery','open-plans','open-rollback','open-servers'].filter(x=>x!=='open-'+view),view+' opens the VM in every other view');
+  }
+  // The Tasks column of each pane lists them.
+  await goTool(f,'servers');await f.page.waitForFunction(()=>['New VM console','Source console','Log','Open plan','Open in Roll back','Open in Discovery'].every(l=>Array.prototype.some.call(document.querySelectorAll('#asPane .dp-tasks .dp-task'),b=>b.getAttribute('data-label')===l)));
+  // Open in Migration plans shows the VM picked in its plan.
+  assert.equal(await f.page.locator('#asPane .dp-tasks .dp-task[data-label="Open in Migration plans"]').count(),0,'Open plan is the one way to the plan here');
+  await f.page.locator('#asPane .dp-tasks .dp-task[data-label="Open plan"]').click();
+  await f.page.waitForFunction(()=>{const p=document.getElementById('mpPane');return p&&p.offsetParent&&/APP01/.test(p.textContent);});
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('A cut-over VM shows its old VM as vCenter has it now, not the stale cutover notes, and offers Disconnect and rename now',async()=>{const f=await fixture(browser);try{
