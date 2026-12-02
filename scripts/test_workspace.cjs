@@ -773,6 +773,23 @@ async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await 
 async function mpPick(f,name){await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:name}).first().locator('td').nth(1).click();await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},name,{timeout:15000});return f.page.locator('#mpPane');}
 async function asPick(f,key){await f.page.locator('#asRows tr[data-as-key="'+key+'"] td').nth(1).click();await f.page.waitForFunction(k=>{const r=document.querySelector('#asRows tr.dp-selected');return r&&r.getAttribute('data-as-key')===k;},key,{timeout:15000});return f.page.locator('#asPane');}
 // Opens the shown tool's About (rule 142), where its description and explaining notes live.
+// Migration plans' cutover options open in their own window (rule 164).
+async function mpCutForm(f,open=true){const isOpen=await f.page.evaluate(()=>!!document.querySelector('#mpCutForm').open);if(open&&!isOpen){await f.page.locator('#mpCutOpen').click();await f.page.waitForFunction(()=>document.querySelector('#mpCutForm').open);}if(!open&&isOpen){await f.page.locator('#mpCutDismiss').click();await f.page.waitForFunction(()=>!document.querySelector('#mpCutForm').open);}}
+// Opens the cutover window until fn is true in it (a new confirmation style takes a poll to arrive).
+async function mpCutStyle(f,fn){for(let i=0;i<60;i++){await mpCutForm(f);if(await f.page.evaluate(fn)){return;}await mpCutForm(f,false);await f.page.waitForTimeout(250);}throw new Error('the cutover window never showed the new confirmation style');}
+// inlineActionForms (rule 164) lists the options of an action shown inside a list instead of its own
+// window: a confirmation (typed field or tick box) or a date and time field that is visible inside a
+// list area (.dock-list, its bars, a details pane, a status area of a wizard) and not in a dialog.
+// Tool setup forms that live there on purpose carry data-setup-form.
+function inlineActionForms(page){return page.evaluate(()=>{
+  const out=[],areas='.dock-list,.dock-bar,.dock-top,.dp-pane,.nw-status-actions,.rp-details,.sq-cut';
+  const shown=e=>!!(e.offsetParent||e.getClientRects().length)&&getComputedStyle(e).visibility!=='hidden';
+  for(const e of document.querySelectorAll('input[data-cfm-tick],input[type=datetime-local],input[type=text],input:not([type])')){
+    if(!shown(e)||e.closest('dialog')||e.closest('[data-setup-form]')||!e.closest(areas)){continue;}
+    const typed=e.type!=='checkbox'&&e.type!=='datetime-local';if(typed&&!e._cfm&&!(e.parentNode&&e.parentNode.querySelector&&e.closest('label')&&/to confirm/i.test(e.closest('label').textContent))){continue;}
+    out.push((e.id||e.name||e.type)+' in '+(e.closest(areas).id||e.closest(areas).className));
+  }
+  return out;});}
 async function aboutOpen(f){const b=f.page.locator('.tool-pane.active .card-header .info-toggle:visible').first();if(await b.getAttribute('aria-expanded')!=='true'){await b.click();}}
 async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
 // Prepare and fix up is a wizard: pick a machine card, or open a step from its step bar.
@@ -997,7 +1014,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   const looks={};const seen=async size=>{const k=size.width+'x'+size.height;looks[k]=kindsSeen(looks[k]||{},await kindSignatures(f.page));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);await seen(size);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const inl=await inlineActionForms(f.page);assert.deepEqual(inl,[],'action options shown inside a list in '+id+' at '+size.width+': '+inl.join('; '));const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);await seen(size);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
@@ -2156,7 +2173,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>[c.body.id,c.body.vmIds]),[['p1',['vm-2']],['p2',['vm-1']]]);
   // Cutting over asks for the number of VMs and sends each plan its own name.
   await f.page.locator('#mpRows [data-mp-row="p1|vm-2"]').uncheck();await f.page.locator('#mpRows [data-mp-row="p2|vm-3"]').uncheck().catch(()=>{});
-  assert((await f.page.locator('#mpConfirm').evaluate(e=>e.closest('label').textContent)).includes('number of selected VMs'));
+  await mpCutForm(f);assert((await f.page.locator('#mpConfirm').evaluate(e=>e.closest('label').textContent)).includes('number of selected VMs'));
   await f.page.locator('#mpConfirm').fill('1');await f.page.waitForFunction(()=>!document.querySelector('#mpCutNow').disabled);
   f.planCalls.length=0;await f.page.locator('#mpCutNow').click();await new Promise(r=>setTimeout(r,800));
   assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='cutover').map(c=>[c.body.id,c.body.vmIds,c.body.confirm]),[['p2',['vm-1'],'Wave B']]);
@@ -2842,6 +2859,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.planCalls.find(c=>c.body.action==='markTested').body.vmIds,['vm-a','vm-b'],'a test run another way can be recorded for the wave');assert(await w1.locator('[data-mp-gowave]').isDisabled());
   assert.equal(await w2.locator('.mp-chip').textContent(),'Go',await w2.textContent());
   await w2.locator('[data-mp-gowave]').click();assert(!await f.page.locator('#mpGoDialog').isVisible(),'Cut over wave closes the checks');assert.equal(await f.page.locator('#mpSelCount').textContent(),'1 VM(s) selected.');assert(await f.page.locator('[data-mp-row="vm-c"]').isChecked(),'the wave is selected for the cutover');
+  assert(await f.page.locator('#mpCutForm').isVisible(),'Cut over wave opens the cutover window');await mpCutForm(f,false);
   const help=(await mpPick(f,'WEB01')).locator('.err-help');assert((await help.textContent()).includes('ESXi'),await help.textContent());
   await help.locator('[data-err-fix]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
   const sync=f.planCalls.filter(c=>c.body.action==='sync').at(-1);assert(sync&&sync.body.vmIds[0]==='vm-b','the fix copies that VM again');
@@ -4591,7 +4609,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(await f.page.locator('#cvLocal').isDisabled(),'the disk list locks while converting');assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
 
- await check('Test failover: copies from one round start a disconnected test VM after the typed name; the copies show as held and End test needs the name again',async()=>{const f=await fixture(browser);try{
+ await check('Test failover: copies from one round start a disconnected test VM after the typed name; the copies show as held and End test asks for the name again in its own window',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await goTool(f,'diskcopy');
   assert(await f.page.locator('#vmFailover').isHidden(),'Start VMs from copies is its own tool');assert(await f.page.locator('#vmMediaCard').isVisible(),'receiver media is built in Receive and send disks');await goTool(f,'failover');
   await f.page.locator('#fvRefresh').click();await f.page.waitForFunction(()=>document.querySelectorAll('[data-fv-copy]').length===3);
@@ -4645,14 +4663,14 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.deepEqual(start,{action:'start',confirm:'app01-test',request:{mode:'test',name:'APP01-TEST',copies:['APP01-disk0.vhdx','APP01-disk1.vhdx'],generation:2,cpus:6,memoryMB:12288,secureBoot:'windows',tpm:false,switch:'',vlan:0,start:true,adapters:2,networks:[{switch:'',vlan:0},{switch:'',vlan:0}]}});
   assert((await f.page.locator('#fvList').textContent()).includes('Do not activate the test VM'));assert((await f.page.locator('#fvNext').textContent()).includes('Test running: APP01-TEST'));
   assert((await f.page.locator('#fvCopies').textContent()).includes('in use: test failover APP01-TEST'));
-  const end=f.page.locator('[data-fv-end="f1"]');assert(await end.isDisabled());
-  // The list refreshes every 4 seconds: an unchanged answer leaves the page alone (no jump while scrolled), and a changed one keeps what is typed and where.
-  await f.page.locator('[data-fv-endname="f1"]').fill('APP01');await f.page.evaluate(()=>{document.querySelector('#fvList li').simmMark=1;});await f.page.waitForTimeout(5500);
+  // Rule 153: the list holds no confirmation field; End test opens its own window.
+  const end=f.page.locator('[data-fv-end="f1"]');assert(await end.isEnabled());assert.equal(await f.page.locator('#fvList input').count(),0);
+  // The list refreshes every 4 seconds: an unchanged answer leaves the page alone (no jump while scrolled).
+  await f.page.evaluate(()=>{document.querySelector('#fvList li').simmMark=1;});await f.page.waitForTimeout(5500);
   assert(await f.page.evaluate(()=>document.querySelector('#fvList li').simmMark===1),'an unchanged refresh rebuilt the list');
-  f.failover.copies[0].updated='2026-11-25T14:30:00Z';await f.page.waitForFunction(()=>document.querySelector('#fvList li').simmMark!==1,null,{timeout:10000});
-  assert.equal(await f.page.locator('[data-fv-endname="f1"]').inputValue(),'APP01');assert(await f.page.evaluate(()=>document.activeElement&&document.activeElement.getAttribute('data-fv-endname')==='f1'));
-  await f.page.locator('[data-fv-endname="f1"]').fill('APP01-TEST');assert(await end.isEnabled());
-  await end.click();await f.page.waitForFunction(()=>document.querySelector('#fvRunning').classList.contains('hidden'));
+  await end.click();await f.page.waitForFunction(()=>document.querySelector('#migrateDialog').open);
+  assert(await f.page.locator('#migrateConfirmButton').isDisabled());await f.page.locator('#migrateConfirmInput').fill('APP01-TEST');
+  await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>document.querySelector('#fvRunning').classList.contains('hidden')&&!document.querySelector('#migrateDialog').open);
   assert((await f.page.locator('#fvStatus').textContent()).includes('catches up'));
   assert((await f.page.locator('#fvNext').textContent()).includes('Next: cut over'));await f.page.locator('[data-fv-next="replicate"]').click();await f.page.waitForFunction(()=>!document.querySelector('#tabReplication').classList.contains('hidden'));
   assert.deepEqual(f.dialogs,[]);
@@ -4711,12 +4729,15 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(await f.page.locator('#rpEditor').isHidden());assert.equal(await f.page.locator('#rpRecvCode').inputValue(),'','the pairing code is cleared');
   await f.page.waitForFunction(()=>document.querySelector('#rpDetailsFacts').textContent.includes('Every 5 minutes'));
   assert((await f.page.locator('#rpAgents').textContent()).includes('Up to date'));
+  await f.page.locator('#rpCutOpen').click();await f.page.waitForFunction(()=>document.querySelector('#rpCutForm').open);assert.deepEqual(await inlineActionForms(f.page),[],'the cutover options open in their own window');
   assert(await f.page.locator('#rpCutover').isDisabled(),'cutover needs the typed name');
   assert(await f.page.locator('#rpFinishByHand').isDisabled(),'finishing by hand needs the typed name');
   await f.page.locator('#rpCutoverTyped').fill('app01');assert(await f.page.locator('#rpCutover').isEnabled());assert(await f.page.locator('#rpFinishByHand').isEnabled());
+  await f.page.locator('#rpCutCancel').click();await f.page.waitForFunction(()=>!document.querySelector('#rpCutForm').open);
   await f.page.locator('#rpLogButton').click();await f.page.waitForFunction(()=>document.querySelector('#rpLog').textContent.includes('Round 2 finished'));
   // Receiver-media jobs offer the platform test failover.
   await f.page.waitForFunction(()=>!document.querySelector('#ttSection').classList.contains('hidden'));
+  await f.page.locator('#ttOpen').click();await f.page.waitForFunction(()=>document.querySelector('#ttForm').open);
   assert.equal(await f.page.locator('#ttSource').inputValue(),'APP01');assert.equal(await f.page.locator('#ttName').inputValue(),'APP01-TEST');
   assert(await f.page.locator('#ttStart').isDisabled(),'start needs a connection and the typed name');
   await f.page.locator('#ttPlatform').selectOption('proxmox');assert((await f.page.locator('#ttUserLabel').textContent()).includes('API token ID'));assert(await f.page.locator('#ttNodeField').isVisible());
@@ -4724,19 +4745,20 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await f.page.locator('#ttConnectButton').click();await f.page.waitForFunction(()=>document.querySelector('#ttConnected').textContent.includes('Connected to Proxmox VE at pve1.example.com'));
   assert.equal(await f.page.locator('#ttPassword').inputValue(),'','the token secret is cleared once sent');assert(await f.page.locator('#ttConnect').isHidden());
   await f.page.locator('#ttTyped').fill('app01-test');await f.page.locator('#ttStart').click();
-  await f.page.waitForFunction(()=>document.querySelector('#ttLog').textContent.includes('Pausing APP01'));
+  await f.page.waitForFunction(()=>document.querySelector('#ttLog').textContent.includes('Pausing APP01')&&!document.querySelector('#ttForm').open);
   assert.deepEqual(f.replCalls.filter(c=>c.action==='targettest'&&c.method==='POST').map(c=>c.body),[{action:'start',agent:'ag1',job:'a1b2c3d4e5f60718',sourceVM:'APP01',name:'APP01-TEST',confirm:'app01-test'}]);
   assert(await f.page.locator('#ttCancel').isVisible());
   Object.assign(f.targetTest,{running:false,log:f.targetTest.log.concat(['14:31:10  APP01-TEST is running from the recovery point of 2026-11-25 14:19:23 UTC with its network disconnected.']),tests:[{id:'t1',platform:'proxmox',server:'pve1.example.com',agent:'ag1',job:'a1b2c3d4e5f60718',jobName:'APP01',sourceVM:'APP01',sourceID:'150',name:'APP01-TEST',vmID:'205',recoveryPoint:'2026-11-25T14:19:23Z',started:'2026-11-25T14:31:10Z'}]});
   await f.page.waitForFunction(()=>document.querySelector('#ttTests').textContent.includes('APP01-TEST runs on pve1.example.com'),null,{timeout:15000});
-  assert(await f.page.locator('[data-tt-end="t1"]').isDisabled(),'End test needs the name');
-  await f.page.locator('[data-tt-typed="t1"]').fill('APP01-TEST');await f.page.locator('[data-tt-end="t1"]').click();
+  assert.equal(await f.page.locator('#ttTests input').count(),0,'End test asks in its own window');
+  await f.page.locator('[data-tt-end="t1"]').click();await f.page.waitForFunction(()=>document.querySelector('#migrateDialog').open);
+  await f.page.locator('#migrateConfirmInput').fill('APP01-TEST');await f.page.locator('#migrateConfirmButton').click();
   await f.page.waitForFunction(()=>document.querySelector('#ttLog').textContent.includes('replica was not touched'));
   assert.deepEqual(f.replCalls.filter(c=>c.action==='targettest'&&c.body.action==='end').map(c=>c.body),[{action:'end',id:'t1',confirm:'APP01-TEST'}]);
   await f.page.waitForFunction(()=>!document.querySelector('#rpRunbook').disabled);await f.page.locator('#rpRunbook').click();await f.page.waitForFunction(()=>!document.querySelector('#rpRunbookDocx').classList.contains('hidden'));
   assert.equal(f.replCalls.filter(c=>c.action==='runbook').length,1);assert(f.opens.includes('replrunbook'));await f.page.locator('#rpRunbookDocx').click();await f.page.waitForFunction(()=>true);
   await f.page.setViewportSize({width:1440,height:1000});await f.page.evaluate(()=>document.activeElement.blur());await f.page.locator('.rp-body').evaluate(e=>e.scrollTop=0);await f.page.screenshot({path:out+'/replication-1440x1000.png'});await f.page.locator('.rp-body').evaluate(e=>{const h=document.querySelector('.rp-heading');e.scrollTop=h.offsetTop-e.offsetTop-8;});await f.page.screenshot({path:out+'/replication-jobs-1440x1000.png'});
-  await f.page.locator('#rpCutover').click();await f.page.waitForFunction(()=>document.querySelector('#rpDetailsStatus').textContent.includes('Cutting over'));
+  await f.page.locator('#rpCutOpen').click();await f.page.locator('#rpCutoverTyped').fill('app01');await f.page.locator('#rpCutover').click();await f.page.waitForFunction(()=>document.querySelector('#rpDetailsStatus').textContent.includes('Cutting over')&&!document.querySelector('#rpCutForm').open);
   assert.deepEqual(f.replCalls.filter(c=>c.action==='job'&&c.body.action==='cutover').map(c=>c.body),[{agent:'ag1',id:'a1b2c3d4e5f60718',action:'cutover',typed:'app01'}]);
   assert(f.replCalls.every(c=>c.token==='workspace-test'));assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
@@ -4804,18 +4826,19 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.deepEqual(created.body.sizes,{'vm-sql01':{memoryMB:8192,cpus:2,dynamic:false}},'the Hyper-V size reaches the plan');
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut,'the timed cutover is scheduled at Start');assert.equal(cut.body.confirm,name);assert.equal(cut.body.vmIds.length,1);assert.equal(new Date(cut.body.at).getHours(),22);
   await f.page.waitForSelector('[data-nw-filter="total"]');assert((await f.page.locator('#nwStatusHead').textContent()).includes(name));
-  assert(await f.page.locator('#nwCutNow').isDisabled());
+  assert(await f.page.locator('#nwCutOpen').isDisabled());
   f.plans.plans[0].vms[0]=Object.assign(f.plans.plans[0].vms[0],{state:'ready',seeded:true,wave:1});f.plans.plans[0].vms[1]=Object.assign(f.plans.plans[0].vms[1],{state:'copying',wave:2,live:{percent:40,bytesRead:42949672960,bytesPerSecond:104857600,secondsLeft:600,elapsed:400}});f.plans.plans[0].summary=Object.assign(f.plans.plans[0].summary,{waiting:0,copying:1,ready:1});
   await f.page.waitForFunction(()=>document.querySelector('#nwStatusBody').textContent.includes('40%'),null,{timeout:15000});
   await f.page.locator('[data-nw-filter="copying"]').click();assert.equal(await f.page.locator('#nwStatusBody [data-nw-row]').count(),1,'tiles filter the list');await f.page.locator('[data-nw-filter="copying"]').click();
   await f.page.screenshot({path:out+'/new-migration-status-1440x1000.png'});
-  await f.page.locator('[data-nw-row="'+f.plans.plans[0].vms[0].id+'"]').check();assert((await f.page.locator('#nwStatusMsg').textContent()).startsWith('Tick "I understand"'));
-  for(const width of [1904,2560]){await f.page.setViewportSize({width,height:1000});await f.page.waitForTimeout(100);await f.page.locator('#nwCutNow').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/new-migration-status-'+width+'.png'});const apart=await apartControls(f.page);assert.deepEqual(apart,[],'Status at '+width+': '+apart.join('; '));
-   const g=await f.page.evaluate(()=>{const t=document.querySelector('#nwCutConfirmTick').closest('label').getBoundingClientRect(),b=document.querySelector('#nwCutNow').getBoundingClientRect(),m=document.querySelector('#nwStatusMsg').getBoundingClientRect();return {tickToButton:b.left-t.right,msgLeft:m.left,buttonLeft:b.left,msgTop:m.top,buttonBottom:b.bottom,buttonRight:b.right};});
-   assert(g.tickToButton>=0&&g.tickToButton<=32,'the cutover button sits beside its tick box at '+width+': '+JSON.stringify(g));assert(Math.abs(g.msgLeft-g.buttonLeft)<=2||(g.msgLeft>=g.buttonRight&&g.msgLeft-g.buttonRight<=32),'the reason sits under or beside the button at '+width+': '+JSON.stringify(g));}
+  await f.page.locator('[data-nw-row="'+f.plans.plans[0].vms[0].id+'"]').check();assert(!await f.page.locator('#nwCutOpen').isDisabled());assert.equal(await f.page.locator('#nwStatusMsg').textContent(),'');
+  for(const width of [1904,2560]){await f.page.setViewportSize({width,height:1000});await f.page.waitForTimeout(100);await f.page.locator('#nwCutOpen').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/new-migration-status-'+width+'.png'});const apart=await apartControls(f.page);assert.deepEqual(apart,[],'Status at '+width+': '+apart.join('; '));assert.deepEqual(await inlineActionForms(f.page),[],'the cutover options are not in the status list');}
   await f.page.setViewportSize({width:1440,height:1000});
+  await f.page.locator('#nwCutOpen').click();await f.page.waitForFunction(()=>document.querySelector('#nwActForm').open);
+  assert(await f.page.locator('#nwCutNow').isDisabled());assert((await f.page.locator('#nwActWhy').textContent()).startsWith('Tick "I understand"'));assert(!await f.page.locator('#nwSrvActConfirmTick').isVisible(),'only the cutover\'s own confirmation shows');
   await f.page.locator('#nwCutConfirmTick').check();await f.page.locator('#nwCutNow').click();
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='cutover').length<2;i++){await new Promise(r=>setTimeout(r,50));}const now=f.planCalls.filter(c=>c.body.action==='cutover').pop();assert.equal(now.body.at,'now');assert.equal(now.body.confirm,name);
+  await f.page.waitForFunction(()=>!document.querySelector('#nwActForm').open,null,{timeout:15000});
   await f.page.setViewportSize({width:1008,height:690});await f.page.locator('[data-nw-step]').first().waitFor();
   assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
   await f.page.setViewportSize({width:1440,height:1000});
@@ -5053,9 +5076,9 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   Object.assign(desk,{state:'waiting',failures:0,error:'',method:'offline'});
   await f.page.waitForFunction(()=>document.querySelector('#nwStatusBody').textContent.includes('Copied at its cutover, while shut down'),null,{timeout:15000});
   assert((await f.page.locator('#nwStatusBody').textContent()).includes('Copied at cutover'),'the cutover column says when it is copied');
-  await f.page.locator('[data-nw-row="vm-desk23"]').check();await f.page.locator('#nwCutConfirmTick').check();
+  await f.page.locator('[data-nw-row="vm-desk23"]').check();await f.page.locator('#nwCutOpen').click();await f.page.locator('#nwCutConfirmTick').check();
   assert(!(await f.page.locator('#nwCutNow').isDisabled()),'a VM copied at cutover can be cut over without an earlier copy');
-  await f.page.screenshot({path:out+'/new-migration-vtpm-status-1440x1000.png'});
+  await f.page.screenshot({path:out+'/new-migration-vtpm-status-1440x1000.png'});await f.page.locator('#nwActCancel').click();
   await f.page.locator('#nwStatusBody [data-mp-vddk="vm-desk23"]').waitFor({state:'detached'});
   await f.page.locator('#nwStatusBody [data-mp-live="vm-desk23"]').click();
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='method').length<2;i++){await new Promise(r=>setTimeout(r,50));}
@@ -5185,7 +5208,8 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert((await f.page.locator('#nwStatusHead').textContent()).includes('Replicating 1 server'));
   assert.equal(await f.page.evaluate(()=>window.localStorage.getItem('simm.wizard.servers')),'["a1"]');
   await f.page.locator('[data-nw-srvrow="job:a1|j1"]').check();await f.page.locator('#nwSrvAction').selectOption('cutover');
-  assert(await f.page.locator('#nwSrvRun').isDisabled());assert.equal(await f.page.locator('#nwStatusMsg').textContent(),'Tick "I understand" to confirm.');
+  assert.equal(await f.page.locator('#nwSrvGo').textContent(),'Run…');await f.page.locator('#nwSrvGo').click();await f.page.waitForFunction(()=>document.querySelector('#nwActForm').open);
+  assert(await f.page.locator('#nwSrvRun').isDisabled());assert.equal(await f.page.locator('#nwActWhy').textContent(),'Tick "I understand" to confirm.');
   await f.page.locator('#nwSrvActConfirmTick').check();await f.page.locator('#nwSrvRun').click();
   for(let i=0;i<100&&!f.serverCalls.some(c=>c.body.action==='cutover');i++){await new Promise(r=>setTimeout(r,50));}
   assert.deepEqual(f.serverCalls.filter(c=>c.body.action==='cutover').map(c=>c.body),[{action:'cutover',keys:['job:a1|j1'],confirm:'1'}]);
@@ -5886,12 +5910,13 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert((await f.page.locator('#mpAdvice').textContent()).startsWith('1 VM(s) failed'));
   await f.page.locator('#mpSummary [data-mp-filter="failed"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===1);assert.equal(await f.page.locator('#mpSummary [data-mp-filter="failed"]').getAttribute('aria-pressed'),'true');
   await f.page.locator('#mpFilterBar [data-mp-filter]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===3);
-  assert.equal(await f.page.locator('#mpCutWhy').textContent(),'Select the VMs to cut over in the list.');assert(await f.page.locator('#mpCutNow').isDisabled());
-  await f.page.locator('[data-mp-row="vm-sql01"]').check();assert.equal(await f.page.locator('#mpCutWhy').textContent(),'SQL01 has not finished its first copy yet.');
-  await f.page.locator('[data-mp-row="vm-sql01"]').uncheck();await f.page.locator('[data-mp-row="vm-app01"]').check();assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
+  assert(await f.page.locator('#mpCutOpen').isDisabled(),'nothing selected, nothing to cut over');
+  await f.page.locator('[data-mp-row="vm-sql01"]').check();await mpCutForm(f);assert.equal(await f.page.locator('#mpCutWhy').textContent(),'SQL01 has not finished its first copy yet.');assert(await f.page.locator('#mpCutNow').isDisabled());
+  assert.deepEqual(await inlineActionForms(f.page),[],'cutover options open in their own window');await mpCutForm(f,false);
+  await f.page.locator('[data-mp-row="vm-sql01"]').uncheck();await f.page.locator('[data-mp-row="vm-app01"]').check();await mpCutForm(f);assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
   await f.page.locator('#mpConfirm').fill('wave 1');assert(!await f.page.locator('#mpCutNow').isDisabled());assert(await f.page.locator('#mpCutSchedule').isDisabled(),'schedule needs a time');
   await f.page.locator('#mpCutAt').fill('2026-12-05T23:30');await f.page.locator('#mpCutSchedule').click();
-  await f.page.waitForFunction(()=>document.querySelector('#mpConfirm').value==='',null,{timeout:15000});
+  await f.page.waitForFunction(()=>document.querySelector('#mpConfirm').value===''&&!document.querySelector('#mpCutForm').open,null,{timeout:15000});
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert.deepEqual(cut.body.vmIds,['vm-app01']);assert.equal(cut.body.confirm,'wave 1');assert(cut.body.at.startsWith('2026-12-0'));
   await mpPick(f,'APP01');await viaTask(f,'#mpPane [data-mp-test="vm-app01"]');
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='test');i++){await new Promise(r=>setTimeout(r,100));}
@@ -5899,7 +5924,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   for(const size of [{width:784,height:522},{width:1008,height:690}]){await f.page.setViewportSize(size);
    const small=await f.page.evaluate(()=>Array.from(document.querySelectorAll('#tabPlans *')).filter(e=>e.offsetParent&&e.childNodes.length&&Array.from(e.childNodes).some(n=>n.nodeType===3&&n.nodeValue.trim())&&parseFloat(getComputedStyle(e).fontSize)<10.5).map(e=>e.className+':'+e.textContent.slice(0,30)));assert.deepEqual(small,[],'plans text below 10.5px at '+size.width);
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'plans overflow at '+size.width);
-   await f.page.locator('#mpCutNow').scrollIntoViewIfNeeded();assert(await f.page.locator('#mpCutNow').isVisible());}
+   await f.page.locator('#mpCutOpen').scrollIntoViewIfNeeded();assert(await f.page.locator('#mpCutOpen').isVisible());}
   await mpPick(f,'WEB01');f.plans.plans[0].vms[2].error='Datastore DS-NL-02 could not be reached; the next round retries in 10 minutes.';await f.page.waitForFunction(()=>document.querySelector('#mpPane .mp-err').textContent.startsWith('Datastore'),null,{timeout:15000});
   assert.equal(await f.page.locator('[data-mp-eject]').count(),0,'no eject button for an unrelated failure');
   // A missing ISO stopped vSphere's export: one button turns Eject on for the plan and copies the VM again.
@@ -6042,18 +6067,19 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   f.plans.plans[0]=Object.assign(f.plans.plans[0],{summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[{id:'vm-app01',name:'APP01',wave:1,state:'ready',seeded:true,failures:0},{id:'vm-web01',name:'WEB01',wave:1,state:'ready',seeded:true,failures:0}]});
   await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr').length===2,null,{timeout:15000});
   // Tick box: no name to type, the box says what happens and is cleared when the selection changes.
+  await f.page.locator('[data-mp-row="vm-app01"]').check();await mpCutForm(f);
   assert(!await f.page.locator('#mpConfirm').isVisible(),'no plan name to type');assert(await f.page.locator('#mpConfirmTick').isVisible());
   assert((await f.page.locator('label:has(#mpConfirmTick)').textContent()).includes('shut down and cut over'));
   for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(100);await f.page.locator('#mpCutNow').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/plans-cutover-'+size.width+'.png'});const apart=await apartControls(f.page);assert.deepEqual(apart,[],'Migration plans cutover at '+size.width+': '+apart.join('; '));}
   await f.page.setViewportSize({width:1440,height:1000});
-  await f.page.locator('[data-mp-row="vm-app01"]').check();assert.equal(await f.page.locator('#mpCutWhy').textContent(),'Tick "I understand" to cut over the selected VMs.');assert(await f.page.locator('#mpCutNow').isDisabled());
+  assert.equal(await f.page.locator('#mpCutWhy').textContent(),'Tick "I understand" to cut over the selected VMs.');assert(await f.page.locator('#mpCutNow').isDisabled());
   await f.page.locator('#mpConfirmTick').check();assert(!await f.page.locator('#mpCutNow').isDisabled());
   await f.page.locator('#mpCutNow').scrollIntoViewIfNeeded();await f.page.screenshot({path:out+'/confirm-tick-1440x1000.png'});
-  await f.page.locator('[data-mp-row="vm-web01"]').check();assert(!await f.page.locator('#mpConfirmTick').isChecked(),'a tick given for other VMs is cleared');assert(await f.page.locator('#mpCutNow').isDisabled());
-  await f.page.locator('[data-mp-row="vm-web01"]').uncheck();await f.page.locator('#mpConfirmTick').check();await f.page.locator('#mpCutNow').click();
+  await mpCutForm(f,false);await f.page.locator('[data-mp-row="vm-web01"]').check();await mpCutForm(f);assert(!await f.page.locator('#mpConfirmTick').isChecked(),'a tick given for other VMs is cleared');assert(await f.page.locator('#mpCutNow').isDisabled());
+  await mpCutForm(f,false);await f.page.locator('[data-mp-row="vm-web01"]').uncheck();await mpCutForm(f);await f.page.locator('#mpConfirmTick').check();await f.page.locator('#mpCutNow').click();
   for(let i=0;i<100&&!f.planCalls.some(c=>c.body.action==='cutover');i++){await new Promise(r=>setTimeout(r,50));}
   {const cut=f.planCalls.find(c=>c.body.action==='cutover');assert.deepEqual(cut.body.vmIds,['vm-app01']);assert.equal(cut.body.confirm,'Wave 1','the request still names the plan');}
-  await f.page.waitForFunction(()=>!document.querySelector('#mpConfirmTick').checked,null,{timeout:15000});
+  await f.page.waitForFunction(()=>!document.querySelector('#mpConfirmTick').checked&&!document.querySelector('#mpCutForm').open,null,{timeout:15000});
   // Delete opens its dialog with a tick box instead of a name.
   await f.page.locator('#mpDelete').click();assert(await f.page.locator('#migrateDialog').isVisible());assert(!await f.page.locator('#migrateConfirmInput').isVisible());
   assert.equal(await f.page.locator('#migrateConfirmTickLabel').textContent(),'I understand the plan Wave 1 is deleted and its schedules stop');assert(await f.page.locator('#migrateConfirmButton').isDisabled());
@@ -6061,18 +6087,19 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(!f.planCalls.some(c=>c.body.action==='delete'),'Cancel changes nothing');
   // Dialog: the button is on at once and asks in a dialog first; Cancel sends nothing.
   f.state.ui={schema:1,confirmStyle:'prompt'};await f.page.waitForFunction(()=>!document.querySelector('#mpConfirmTick').offsetParent,null,{timeout:15000});
-  await f.page.locator('[data-mp-row="vm-app01"]').check();await f.page.waitForFunction(()=>!document.querySelector('#mpCutNow').disabled,null,{timeout:15000});
+  await f.page.locator('[data-mp-row="vm-app01"]').check();await mpCutForm(f);await f.page.waitForFunction(()=>!document.querySelector('#mpCutNow').disabled,null,{timeout:15000});
   await f.page.locator('#mpCutNow').click();assert(await f.page.locator('#cfmDialog').isVisible());assert.equal(await f.page.locator('#cfmDialogTitle').textContent(),'Cut over 1 VM');assert(/shut down now/.test(await f.page.locator('#cfmDialogText').textContent()));
   await f.page.locator('#cfmDialogCancel').click();await new Promise(r=>setTimeout(r,300));assert.equal(f.planCalls.filter(c=>c.body.action==='cutover').length,1,'Cancel sends nothing');
   await f.page.locator('#mpCutNow').click();await f.page.locator('#cfmDialogGo').click();
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='cutover').length<2;i++){await new Promise(r=>setTimeout(r,50));}
   assert.equal(f.planCalls.filter(c=>c.body.action==='cutover').pop().body.confirm,'Wave 1');
+  await f.page.waitForFunction(()=>!document.querySelector('#mpCutForm').open,null,{timeout:15000});
   await f.page.locator('#mpDelete').click();assert(!await f.page.locator('#migrateConfirmTickRow').isVisible());assert(!await f.page.locator('#migrateConfirmButton').isDisabled(),'the dialog itself is the confirmation');await f.page.locator('#migrateDialogCancel').click();
   // Typed: the old behaviour.
-  f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};await f.page.waitForFunction(()=>!!document.querySelector('#mpConfirm').offsetParent,null,{timeout:15000});
-  await f.page.locator('[data-mp-row="vm-app01"]').check();assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
+  f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
+  await f.page.locator('[data-mp-row="vm-app01"]').check();await mpCutStyle(f,()=>!!document.querySelector('#mpConfirm').offsetParent);assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
   // Don't ask: Delete runs at once with the plan name.
-  f.state.ui={schema:1,confirmStyle:'none'};await f.page.waitForFunction(()=>!document.querySelector('#mpConfirm').offsetParent&&!document.querySelector('#mpConfirmTick').offsetParent,null,{timeout:15000});
+  await mpCutForm(f,false);f.state.ui={schema:1,confirmStyle:'none'};await mpCutStyle(f,()=>!document.querySelector('#mpConfirm').offsetParent&&!document.querySelector('#mpConfirmTick').offsetParent);await mpCutForm(f,false);
   await f.page.locator('#mpDelete').click();
   for(let i=0;i<100&&!f.planCalls.some(c=>c.body.action==='delete');i++){await new Promise(r=>setTimeout(r,50));}
   assert(!await f.page.locator('#migrateDialog').isVisible());assert.equal(f.planCalls.find(c=>c.body.action==='delete').body.confirm,'Wave 1');
@@ -6119,8 +6146,10 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.match(await f.page.locator('#sqPane').textContent(),/How it moves/);
   assert(await plan.locator('[data-sq-act="cutover"]').isDisabled(),'Cut over waits for ticked databases');
   await plan.locator('[data-sq-row="q1"][data-sq-dbname="Payroll"]').check();
-  await plan.locator('#sqCut_q1').fill('1');
-  await plan.locator('[data-sq-act="cutover"]').click();
+  await plan.locator('[data-sq-act="cutover"]').click();await f.page.waitForFunction(()=>document.querySelector('#sqCutForm').open);
+  assert.deepEqual(await inlineActionForms(f.page),[],'the cutover options open in their own window');
+  assert(await f.page.locator('#sqCutRun').isDisabled(),'the window waits for the confirmation');assert.match(await f.page.locator('#sqCutWho').textContent(),/Payroll/);
+  await f.page.locator('#sqCutConfirm').fill('1');await f.page.locator('#sqCutRun').click();await f.page.waitForFunction(()=>!document.querySelector('#sqCutForm').open);
   await f.page.waitForFunction(()=>/Cutting over/.test(document.querySelector('[data-sq-plan="q1"]').textContent));
   const cut=f.sqlCalls.find(c=>c.action==='action'&&c.body.action==='cutover');
   assert.deepEqual(cut.body.names,['Payroll']);assert.equal(cut.body.confirm,'1');
@@ -6467,10 +6496,13 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.equal(await f.page.locator('[data-as-act="cutover"]').textContent(),'Cut over (2)');
   await f.page.evaluate(()=>document.activeElement.blur());if(!f.errors.length){await f.page.screenshot({path:out+'/all-jobs-and-servers.png'});}assert.equal(await f.page.locator('[data-as-act="createjob"]').textContent(),'Create replication jobs (0)');
   await f.page.locator('[data-as-act="cutover"]').click();await f.page.waitForSelector('#asFormCutover:not(.hidden)');
+  assert(await f.page.evaluate(()=>document.querySelector('#asFormCutover').open),'the cutover options open in their own window');assert.deepEqual(await inlineActionForms(f.page),[]);
   assert.deepEqual(await f.page.locator('#asCutPreview li').allTextContents(),['Wave 1: 1 server now',(await f.page.locator('#asCutPreview li').nth(1).textContent())]);
   assert((await f.page.locator('#asCutPreview li').nth(1).textContent()).startsWith('Wave 2: 1 server at '));
   assert(await f.page.locator('#asCutRun').isDisabled(),'the count must be typed');await f.page.locator('#asCutConfirm').fill('2');assert(!await f.page.locator('#asCutRun').isDisabled());
-  await f.page.locator('#asCutRun').click();await f.page.waitForFunction(()=>document.querySelector('#asResultsTitle').textContent.includes('2 of 2 done'),null,{timeout:15000});
+  await f.page.locator('#asCutRun').click();await f.page.waitForFunction(()=>document.querySelector('#asBulkText').textContent.includes('2 of 2 done'),null,{timeout:15000});
+  assert(!await f.page.evaluate(()=>document.querySelector('#asFormCutover').open||document.querySelector('#asResults').open),'the window closes and the result is one line in the bottom bar');
+  await f.page.locator('#asBulkDetails').click();assert(await f.page.evaluate(()=>document.querySelector('#asResults').open));assert.equal(await f.page.locator('#asBulkList li').count(),2);await f.page.locator('#asResultsClose').click();
   const cut=f.serverCalls.find(c=>c.body.action==='cutover');assert.deepEqual(cut.body.keys.sort(),['job:a1|j1','plan:p1|vm-10']);assert.equal(cut.body.staggerMinutes,60);assert.equal(cut.body.confirm,'2');assert(!cut.body.at,'now has no time');
   // Create jobs: this Hyper-V host is the default target; no receiver details to type.
   await f.page.locator('#asSelectBy').selectOption('none');await f.page.locator('[data-as-row="agent:a4"]').check();
@@ -6493,7 +6525,8 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   for(const size of [{width:784,height:522},{width:1008,height:690}]){await f.page.setViewportSize(size);
    const small=await f.page.evaluate(()=>Array.from(document.querySelectorAll('#tabServers *')).filter(e=>e.offsetParent&&e.childNodes.length&&Array.from(e.childNodes).some(n=>n.nodeType===3&&n.nodeValue.trim())&&parseFloat(getComputedStyle(e).fontSize)<10.5).map(e=>e.className+':'+e.textContent.slice(0,30)));assert.deepEqual(small,[],'text below 10.5px at '+size.width);
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow at '+size.width);
-   await f.page.locator('[data-as-act="cutover"]').scrollIntoViewIfNeeded();assert(await f.page.locator('[data-as-act="cutover"]').isVisible());}
+   // The bottom bar redraws on each poll, so scroll the button that is there now.
+   await f.page.waitForFunction(()=>{const b=document.querySelector('[data-as-act="cutover"]');if(!b){return false;}b.scrollIntoView({block:'nearest'});const r=b.getBoundingClientRect();return r.width>0&&r.bottom<=innerHeight&&r.top>=0;});}
   await f.page.setViewportSize({width:1440,height:1000});
   // A task row opens its own tool.
   await asPick(f,'task:convert');await viaTask(f,'#asPane [data-as-open="task:convert"]');await f.page.waitForFunction(()=>document.querySelector('[data-tool="convert"]').getAttribute('aria-pressed')==='true');
@@ -6529,7 +6562,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert((await f.page.locator('#rpSummary [data-rp-filter="healthy"]').getAttribute('title')).includes('initial copy is complete'));
   f.repl.agents[0].live.jobs[1].status=Object.assign({},f.repl.agents[0].live.jobs[1].status,{state:'idle',rounds:1,recoveryPoint:'2026-11-25T14:05:00Z',initialCopyAt:'2026-11-25T14:06:00Z',disks:[]});
   await f.page.waitForFunction(()=>document.querySelector('#appNoticeText').textContent.includes('Initial copy complete: PRINT01 on APP01'),null,{timeout:15000});assert((await f.page.locator('#appNoticeText').textContent()).includes('ready for a test failover or cutover'));
-  await f.page.locator('[data-rp-goto-cutover="ag1|j4"]').click();await f.page.waitForFunction(()=>document.activeElement&&document.activeElement.id==='rpCutoverTyped');
+  await f.page.locator('[data-rp-goto-cutover="ag1|j4"]').click();await f.page.waitForFunction(()=>document.activeElement&&document.activeElement.id==='rpCutoverTyped'&&document.querySelector('#rpCutForm').open);await f.page.locator('#rpCutCancel').click();
   assert((await f.page.locator('#rpDetailsFacts').textContent()).includes('Initial copy complete'));
   f.repl.agents[0].live.jobs[1].status=Object.assign({},f.repl.agents[0].live.jobs[1].status,{state:'syncing',rounds:0,recoveryPoint:'',initialCopyAt:'',disks:[{source:'0',target:'PRINT01-disk0.vhdx',size:53687091200,chunks:12800,done:3200,read:13421772800,sent:6442450944}]});
   await f.page.waitForFunction(()=>!document.querySelector('[data-rp-test="ag1|j4"]'),null,{timeout:15000});await f.page.locator('#rpDetailsClose').click();
