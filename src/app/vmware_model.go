@@ -953,7 +953,7 @@ type vmInventorySummary struct {
 func summarizeInventory(inventory *vmInventory) vmInventorySummary {
 	summary := vmInventorySummary{Server: inventory.Server, ServerType: inventory.ServerType, Product: inventory.Product, Hosts: len(inventory.Hosts), Clusters: len(inventory.Clusters), Datastores: len(inventory.Datastores), Networks: len(inventory.Networks)}
 	if !inventory.CollectedAt.IsZero() {
-		summary.CollectedAt = inventory.CollectedAt.Format("2006-01-02 15:04")
+		summary.CollectedAt = uiWhen(inventory.CollectedAt)
 	}
 	counts := map[string]*vmReadinessSummary{}
 	for _, target := range vmTargets {

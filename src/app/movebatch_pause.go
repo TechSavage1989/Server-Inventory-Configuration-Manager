@@ -40,7 +40,7 @@ func mbCutoverOverdue(plan *mbPlan, vm *mbVM, now time.Time, ready string) strin
 	if vm.CutoverAt.IsZero() || vm.State == mbDone || vm.State == mbCutting || now.Sub(vm.CutoverAt) < mbCutoverGrace {
 		return ""
 	}
-	when := "Its cutover was due at " + vm.CutoverAt.Local().Format("2006-01-02 15:04") + " and has not started: "
+	when := "Its cutover was due at " + uiWhen(vm.CutoverAt) + " and has not started: "
 	switch {
 	case plan.Paused:
 		return when + "the whole plan " + plan.Name + " is paused."

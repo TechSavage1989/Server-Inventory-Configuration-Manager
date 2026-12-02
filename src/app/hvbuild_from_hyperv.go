@@ -266,7 +266,7 @@ func hvBuildSuggestFromHyperV(records []hostArchiveRecord, only string) (hvBuild
 		}
 	}
 	plan.Suggested = append(plan.Suggested, hvBuildSettingKeys...)
-	plan.Notes = append(plan.Notes, "Drafted from the host archive: what "+first.Server+" reported for these hosts when it last listed them ("+first.LastSeen.Local().Format("2006-01-02 15:04")+"). Every value can be changed.")
+	plan.Notes = append(plan.Notes, "Drafted from the host archive: what "+first.Server+" reported for these hosts when it last listed them ("+uiWhen(first.LastSeen)+"). Every value can be changed.")
 	if clusterName != "" && len(hosts) > 1 {
 		plan.Name = hvBuildCleanName(clusterName)
 	} else {

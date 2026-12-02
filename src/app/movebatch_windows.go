@@ -39,7 +39,7 @@ func (a *application) startPlans() {
 	}
 	if a.update.appDataRoot != "" {
 		if err := a.fixups.Open(filepath.Join(a.vmwareRoot(), "fixups.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved fix-up results could not be read: " + err.Error())
 		}
 	}
 	a.fixups.OnEnded(func(f guestFixStatus) {
@@ -53,7 +53,7 @@ func (a *application) startPlans() {
 	})
 	if a.update.appDataRoot != "" {
 		if err := a.roleChecks.Open(filepath.Join(a.vmwareRoot(), "role-checks.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved role checks could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved role checks could not be read: " + err.Error())
 		}
 	}
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
@@ -74,7 +74,7 @@ func (a *application) startPlans() {
 	runner.onAgain = func(vm string) { a.fixups.Forget(vm) }
 	if a.update.appDataRoot != "" {
 		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved cutover actions could not be read: " + err.Error())
 		}
 	}
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
@@ -1154,7 +1154,7 @@ func (a *application) recordPlanAction(runner *mbRunner, planID string, vmIDs []
 		switch {
 		case label == "Schedule cutover":
 			if t, err := time.Parse(time.RFC3339, at); err == nil {
-				text = "Cutover at " + t.Local().Format("2006-01-02 15:04")
+				text = "Cutover at " + uiWhen(t)
 			}
 			result = vmActionStarted
 		case label == "Cut over now" || label == "Sync now":

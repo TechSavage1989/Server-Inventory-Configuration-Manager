@@ -157,7 +157,7 @@ func (a *application) appendRestoreLogLocked(text string) {
 
 func (a *application) restoreLog(format string, values ...any) {
 	a.mu.Lock()
-	a.appendRestoreLogLocked(fmt.Sprintf("%s [GUI] %s", time.Now().Format("2006-01-02 15:04:05"), fmt.Sprintf(format, values...)))
+	a.appendRestoreLogLocked(fmt.Sprintf("%s [GUI] %s", uiLogStamp(time.Now()), fmt.Sprintf(format, values...)))
 	a.mu.Unlock()
 }
 
@@ -775,7 +775,7 @@ func (a *application) handleRestoreCancel(response http.ResponseWriter, request 
 	cancelPath := a.restore.cancelPath
 	a.restore.cancelAsked = true
 	a.restore.message = "Stopping after the current item finishes."
-	a.appendRestoreLogLocked(time.Now().Format("2006-01-02 15:04:05") + " [GUI] Stop requested; the restore stops after the current item.")
+	a.appendRestoreLogLocked(uiLogStamp(time.Now()) + " [GUI] Stop requested; the restore stops after the current item.")
 	a.mu.Unlock()
 	// Stopping mid-item could leave a component half restored, so the engine
 	// checks this marker between items instead of being terminated.

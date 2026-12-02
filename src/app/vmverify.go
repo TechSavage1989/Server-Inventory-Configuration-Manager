@@ -234,7 +234,7 @@ var vmVerifyTemplate = template.Must(template.New("verify").Funcs(template.FuncM
 		if t.IsZero() {
 			return "not recorded"
 		}
-		return t.Local().Format("2006-01-02 15:04:05 MST")
+		return uiWhenSec(t) + " " + uiZone(t)
 	},
 	"seconds": func(s float64) string { return (time.Duration(s * float64(time.Second))).Round(time.Second).String() },
 	"summary": vmVerifySummary,

@@ -2640,6 +2640,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <div class="about-actions"><button class="primary-button" id="ptSave" type="button">Save</button><button class="secondary-button" id="ptDefaultsButton" type="button">Use the recommended values</button></div>
       <div class="helper" id="ptStatus" role="status" aria-live="polite"></div>
     </fieldset>
+    <fieldset class="cfm-styles" id="timeSettings"><legend>Show times as</legend>
+      <label class="cfm-style"><input type="radio" name="timeFormat" value="12" id="timeFormat12"><span><strong>12-hour (11:45 PM)</strong><small>Every time in lists, details, logs and reports, in this computer's time zone.</small></span></label>
+      <label class="cfm-style"><input type="radio" name="timeFormat" value="24" id="timeFormat24"><span><strong>24-hour (23:45)</strong><small>The same times on a 24-hour clock.</small></span></label>
+    </fieldset>
     <fieldset class="cfm-styles hidden" id="updateChannelSettings"><legend>Updates</legend>
       <label class="cfm-style"><input type="checkbox" id="updateTestChannel"><span><strong>Also offer test builds (Test channel)</strong><small>Test builds hold new features before they reach a stable release. They are signed like stable releases but are tried by fewer people. With this ticked, the update bar offers whichever is newer: the newest test build or the newest stable release. Untick it to go back to stable releases only; if a test build is installed, the newest stable release is offered in its place. Nothing downloads or installs until you choose to.</small></span></label>
       <div class="helper" id="updateChannelStatus" role="status" aria-live="polite"></div>
@@ -3269,13 +3273,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var vmLogActsSig='';
   function vmLogActions(name,list){
     var d=byId('vmLogActions');d.classList.toggle('hidden',!name);if(!name){return;}
-    list=vmArr(list);var sig=name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
+    list=vmArr(list);var sig=tfSig()+name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
     var failed=list.filter(function(a){return a.result==='failed';}).length;
     byId('vmLogActionsSummary').textContent='Recent actions ('+list.length+(failed?', '+failed+' failed':'')+')';
     var body=byId('vmLogActionsRows');body.textContent='';
     if(!list.length){var tr=el('tr','');var td=el('td','','None recorded yet: Sync now, tests, cutovers, rollbacks and fix-ups appear here.');td.colSpan=5;tr.appendChild(td);body.appendChild(tr);return;}
     list.forEach(function(a){var tr=el('tr','');var when=a.at?new Date(a.at):null;
-      tr.appendChild(el('td','',when&&!isNaN(when)?when.toLocaleString([], {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):''));
+      tr.appendChild(el('td','',fmtWhen(when)));
       tr.appendChild(el('td','',a.action+(a.where?' ('+a.where+')':'')));tr.appendChild(el('td','selectable',a.by||''));
       tr.appendChild(el('td','vl-act-'+(a.result||'done'),{done:'Done',failed:'Failed',started:'Started'}[a.result]||a.result||''));
       tr.appendChild(el('td','selectable',a.text||''));body.appendChild(tr);});
@@ -3439,7 +3443,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var kind=updateCheckError?'error':(updateExists(update)?'available':(update.status==='error'||update.status==='offline'?'error':(update.status==='cooldown'?'warning':'')));
     byId('aboutUpdate').className='about-update'+(kind?' '+kind:'');
     byId('aboutUpdateTitle').textContent=updateCheckError?'Update check unavailable':(update.title||'Update status');
-    var checked=update.lastCheckUnixMs?' Last checked '+new Date(update.lastCheckUnixMs).toLocaleTimeString()+'.':'';
+    var checked=update.lastCheckUnixMs?' Last checked '+fmtClock(update.lastCheckUnixMs,{seconds:true})+'.':'';
     byId('aboutUpdateStatus').textContent=updateCheckError||((update.message||('Installed '+(update.installedVersion||'')))+(update.notice?' '+update.notice:'')+checked);
     byId('updateCheckButton').disabled=uiLifecycle!=='active'||!update.canCheck||!!update.checking||!!update.downloading;
     byId('updateCheckButton').textContent=update.checking?'Checking…':'Check for updates';
@@ -3576,7 +3580,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // sent; passwords live in Windows Credential Manager.
   var ncState=null,ncBusy=false;
   function ncFill(sel,list,ready){if(sel.options.length){return;}list.forEach(function(v){var o=document.createElement('option');o.value=v.id;o.textContent=v.label+(ready&&!v.ready?' (not yet)':'');if(ready&&!v.ready){o.disabled=true;}sel.appendChild(o);});}
-  function ncTime(t){var d=t?new Date(t):null;return d&&d.getFullYear()>2000?d.toLocaleString():'';}
+  function ncTime(t){return fmtWhen(t);}
   function ncRender(st){if(!st){return;}ncState=st;ncFill(byId('ncSwVendor'),vmArr(st.switchVendors),false);ncFill(byId('ncSanVendor'),vmArr(st.arrayVendors),true);
     var box=byId('ncDevices');box.textContent='';
     vmArr(st.switches).forEach(function(sw){var row=el('div','nc-device');row.setAttribute('data-nc-switch',sw.host);var t=el('div','nc-device-text');t.appendChild(el('strong','',sw.host));t.appendChild(document.createTextNode(' · '+(sw.label||sw.vendor)+' · '+sw.user));
@@ -4077,7 +4081,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function hbReadNodes(){var go=function(){vmPost('/api/hvbuild/read',{},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Reading the nodes.');}});};if(hbDirty){hbSave(function(err){if(!err){go();}});}else{go();}}
   function hbReadExisting(){var name=trimText(hbExistingName);if(!name){hbStatus(hbMode==='join'?'Type the cluster\'s name, or one of its nodes, first.':'Type the Hyper-V host\'s name first.',true);return;}vmPost('/api/hvbuild/readexisting',{name:name,kind:hbMode},'hbSaveStatus',function(err){if(!err){vmMarkRunning('hvbuild','hvbuilding','Reading '+name+'.');}});}
   function hbExistingSummary(read){var box=el('div','hb-card hb-existing');box.id='hbExisting';var t=read.template||{},c=read.cluster;
-    var head=el('div','hb-card-head');head.appendChild(el('strong','',c?'Cluster '+c.name:(t.computer||read.readFrom)));head.appendChild(el('span','hb-from','read through '+(read.readFrom||t.computer)+' at '+new Date(read.at).toLocaleTimeString()));box.appendChild(head);
+    var head=el('div','hb-card-head');head.appendChild(el('strong','',c?'Cluster '+c.name:(t.computer||read.readFrom)));head.appendChild(el('span','hb-from','read through '+(read.readFrom||t.computer)+' at '+fmtClock(read.at,{seconds:true})));box.appendChild(head);
     var ul=el('ul','vm-findings hb-facts');
     if(c){ul.appendChild(el('li','','Nodes: '+vmArr(c.nodes).map(function(n){return n.name+(n.state&&n.state!=='Up'?' ('+n.state+')':'');}).join(', ')+(vmArr(c.addresses).length?'. Address '+vmArr(c.addresses).join(', '):'')+'.'));ul.appendChild(el('li','',(c.witnessType?c.witnessType+(c.witnessPath?' '+c.witnessPath:''):'No witness')+'; '+vmArr(c.csvs).length+' Cluster Shared Volume'+(vmArr(c.csvs).length===1?'':'s')+(vmArr(c.csvs).length?' ('+vmArr(c.csvs).map(function(v){return v.name+', '+formatBytesShort(v.freeBytes)+' free';}).join('; ')+')':'')+'; '+(c.vms||0)+' VM'+(c.vms===1?'':'s')+'.'));}
     else if(t.cluster){ul.appendChild(el('li','warning','In cluster '+t.cluster+', which could not be read from here.'));}
@@ -4095,7 +4099,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // Its network layout must be in the plan before it leaves vCenter:
     // after the rebuild its ports and addresses are matched to it.
     var lay=hbLayoutFor(plan,node.esxi),lc=el('li','hb-layout-check');lc.setAttribute('data-hb-layoutcheck',node.esxi||'');
-    if(lay){lc.classList.add('good');lc.appendChild(el('span','','Its network layout is saved in this plan (read '+new Date(lay.savedAt).toLocaleString()+'): '+vmArr(lay.nics).length+' adapters, '+vmArr(lay.vmkernel).map(function(v){return v.device+(v.ip?' '+ipMaskText(v.ip):'')+' ('+v.role+')';}).join(', ')+'. After the rebuild its ports, iSCSI and live migration addresses are matched to it by MAC address.'));}
+    if(lay){lc.classList.add('good');lc.appendChild(el('span','','Its network layout is saved in this plan (read '+fmtWhen(lay.savedAt)+'): '+vmArr(lay.nics).length+' adapters, '+vmArr(lay.vmkernel).map(function(v){return v.device+(v.ip?' '+ipMaskText(v.ip):'')+' ('+v.role+')';}).join(', ')+'. After the rebuild its ports, iSCSI and live migration addresses are matched to it by MAC address.'));}
     else{lc.classList.add('warning');lc.appendChild(el('span','',host&&d.physicalNics?'Its network layout is not saved in this plan yet. Save it before you remove the host from vCenter; without it the tool has to guess which port did what after the rebuild.':'Its network layout is not saved, and the vCenter read shown in Discovery has no network details for it. Read vCenter in Discovery while the host is still in it, then save its layout here; without it the tool has to guess which port did what after the rebuild.'));
       var sl2=hbButton('Save this host\'s layout now','hbSaveLayout',function(){var go=function(){vmPost('/api/hvbuild/layout',{host:node.esxi},'hbSaveStatus',function(err,data){if(!err){hbStatus('Saved the network layout of '+node.esxi+' in the plan.',false);if(data&&data.plan&&!hbDirty){hbPlan=hbClone(data.plan);hbRenderEditor();}}});};if(hbDirty){hbSave(function(e){if(!e){go();}});}else{go();}});hbOff(sl2,!host);lc.appendChild(sl2);}
     ol.appendChild(lc);
@@ -4412,7 +4416,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       'The existing cluster supplies its name, networks, shared volumes and quorum settings. Check that the new node can reach the same storage.':
       'Give the cluster its own name and a free management IP address. A witness provides an extra vote so the cluster can decide which nodes may keep running. For a two-node cluster, choose a witness that can stay online if either host fails.'));}
     if(cl.join){var cg0=el('div','hb-grid');cg0.appendChild(hbInput(cl,'name','Cluster the nodes join',{id:'hbClusterName',max:15,placeholder:'Its name, as read in step 1'}));cs.appendChild(cg0);
-      var ex=plan.existing;cs.appendChild(el('div','migrate-detail',ex?'Read at '+new Date(ex.readAt).toLocaleString()+': '+vmArr(ex.members).length+' node'+(vmArr(ex.members).length===1?'':'s')+(ex.witness?', '+ex.witness:'')+'. Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.':'Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.'));}
+      var ex=plan.existing;cs.appendChild(el('div','migrate-detail',ex?'Read at '+fmtWhen(ex.readAt)+': '+vmArr(ex.members).length+' node'+(vmArr(ex.members).length===1?'':'s')+(ex.witness?', '+ex.witness:'')+'. Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.':'Its networks, quorum and Cluster Shared Volumes are left as they are; the new nodes only join.'));}
     else if(multi){var cg=el('div','hb-grid');cg.appendChild(hbInput(cl,'name','Cluster name (its computer name in AD)',{id:'hbClusterName',max:15,placeholder:'Up to 15 characters',sug:{o:plan,k:'cluster.name'}}));cg.appendChild(hbInput(cl,'addresses','Cluster IP address',{list:true,max:120,placeholder:'A free address',id:'hbClusterAddress',sug:{o:plan,k:'cluster.addresses'}}));
       cg.appendChild(hbSelect(cl,'witness','Quorum witness',[['disk','Disk witness'],['fileshare','File share witness'],['cloud','Cloud witness (Azure)'],['none','None (not recommended)']],{change:function(){hbRenderEditor();},sug:{o:plan,k:'witness'}}));cs.appendChild(cg);
       if(cl.witness==='fileshare'){cs.appendChild(hbInput(cl,'witnessShare','Witness share (the cluster\'s computer account needs Full Control)',{max:260,placeholder:'\\\\server\\share'}));}
@@ -4547,7 +4551,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function hbCheckGated(s,step){return vmArr(s.checkCatalog).some(function(c){return vmArr(c.gates).some(function(g){return g.step===step;});});}
   function hbCheckRun(s,key){var c=s.checks;return c&&c.runs?c.runs[key]||null:null;}
   function hbCheckChip(run){if(!run){return null;}if(run.error){return ['Checks could not run','run-failed'];}var n=run.counts||{};if(run.worst==='fail'){return [(n.fail||0)+' check'+(n.fail===1?'':'s')+' failed','run-failed'];}if(run.worst==='warn'){return [(n.warn||0)+' to review','run-skipped'];}if(run.worst==='pass'){return ['Checks passed','run-succeeded'];}return null;}
-  function hbCheckSummary(run){if(!run){return '';}if(run.error){return 'The checks could not run: '+run.error;}var n=run.counts||{},parts=[(n.pass||0)+' passed'];if(n.warn){parts.push(n.warn+' to review');}if(n.fail){parts.push(n.fail+' failed');}if(n.skip){parts.push(n.skip+' not applicable');}return parts.join(', ')+'. Read '+new Date(run.at).toLocaleString()+'.';}
+  function hbCheckSummary(run){if(!run){return '';}if(run.error){return 'The checks could not run: '+run.error;}var n=run.counts||{},parts=[(n.pass||0)+' passed'];if(n.warn){parts.push(n.warn+' to review');}if(n.fail){parts.push(n.fail+' failed');}if(n.skip){parts.push(n.skip+' not applicable');}return parts.join(', ')+'. Read '+fmtWhen(run.at)+'.';}
   function hbFixFor(r,s){var f=r.fixId&&s.checkFixes?s.checkFixes[r.fixId]:null;return f||null;}
   function hbDoFix(r,s,evidenceRow){var f=hbFixFor(r,s);if(!f){return;}
     if(f.kind==='guidance'){if(evidenceRow){evidenceRow.classList.remove('hidden');}return;}
@@ -4636,7 +4640,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(result&&result.storageReportPath){row.appendChild(hbButton('Open storage test report','',function(){request('POST','/api/open',{kind:'hvbuildstoragereport'},function(err){if(err){notice(err,true);}});}));}
       li.appendChild(row);
       if(crun){li.appendChild(hbChecksBox(crun,s,step.id,crun.phase==='pre'?'Checks before this step':crun.phase==='post'?'Checks after this step':'Verified'));}
-      if(result){var det=document.createElement('details');det.className='hb-result';det.open=!!hbOpenSteps[step.id];det.addEventListener('toggle',function(){hbOpenSteps[step.id]=det.open;});var sum=document.createElement('summary');sum.textContent=(result.mode==='preview'?(result.auto?'Checked again by itself':'Preview'):'Applied')+' '+new Date(result.at).toLocaleTimeString();det.appendChild(sum);
+      if(result){var det=document.createElement('details');det.className='hb-result';det.open=!!hbOpenSteps[step.id];det.addEventListener('toggle',function(){hbOpenSteps[step.id]=det.open;});var sum=document.createElement('summary');sum.textContent=(result.mode==='preview'?(result.auto?'Checked again by itself':'Preview'):'Applied')+' '+fmtClock(result.at,{seconds:true});det.appendChild(sum);
         if(result.live&&!(s.live&&s.live.step===step.id)){det.appendChild(hbLiveBox(result.live));}
         vmArr(result.runs).forEach(function(r){var box=el('div','hb-run');box.appendChild(el('strong','',r.computer&&r.computer!=='.'?hbLabelFor(r.computer):('this computer'+(s.here?' ('+s.here+')':''))));var ul=el('ul','vm-findings');
           if(r.skipped){ul.appendChild(el('li','warning','Not run: an earlier computer stopped the step.'));}
@@ -4651,7 +4655,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
             if(step.id==='storage'&&r.computer&&r.computer!=='.'&&(vmArr(o.notes).some(function(t){return t.indexOf('Duplicate persistent logins')===0;})||(s.results&&s.results['iscsidedupe:'+r.computer]))){box.appendChild(hbDedupeBox(r.computer,s));}
             if(o.storageReport){ul.appendChild(el('li',vmArr(o.storageWarnings).length?'warning':'good','Storage tests on the test disk: '+(vmArr(o.storageWarnings).length?vmArr(o.storageWarnings).length+' warning(s).':'no warnings.')));vmArr(o.storageWarnings).forEach(function(t){ul.appendChild(el('li','warning','Storage test: '+t));});}
             if(o.restart&&step.where!=='here'){ul.appendChild(el('li','warning','Waits for a restart: run Restart nodes that need it.'));}}
-          if(r.restarted){ul.appendChild(el('li','good','Restarted and answering over WinRM again'+(r.bootTime?' (started at '+new Date(r.bootTime).toLocaleTimeString()+')':'')+'.'));}
+          if(r.restarted){ul.appendChild(el('li','good','Restarted and answering over WinRM again'+(r.bootTime?' (started at '+fmtWhen(r.bootTime,{today:true})+')':'')+'.'));}
           if(r.verify){var vf=r.verify;ul.appendChild(el('li',vf.reachable?'good':'blocker',vf.reachable?'Answers over WinRM again after '+hbAgo(vf.waited*1000)+'.':'Did not answer over WinRM within '+hbAgo(vf.waited*1000)+'.'));vmArr(vf.checks).forEach(function(c){ul.appendChild(el('li',c.ok?'good':'blocker',c.detail));});if(vf.advice){ul.appendChild(el('li','warning',vf.advice));}}
           box.appendChild(ul);det.appendChild(box);});li.appendChild(det);}
       list.appendChild(li);});
@@ -5455,7 +5459,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // Roll back lists cards, not a table: Sort by orders them (rule 105) and is remembered.
     var by=byId('rbSort').value,rank={failed:0,partial:1,ready:2,running:3,done:4},when=function(r){var t=new Date(r.cutoverAt).getTime();return isNaN(t)?0:t;};
     records=records.slice().sort(function(a,b){return by==='old'?when(a)-when(b):by==='name'?String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}):by==='state'?((rank[a.state]===undefined?9:rank[a.state])-(rank[b.state]===undefined?9:rank[b.state]))||when(b)-when(a):when(b)-when(a);});
-    var sig=by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
+    var sig=tfSig()+by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
     var list=byId('rbList');list.textContent='';byId('rbEmpty').classList.toggle('hidden',records.length>0);list.closest('table').classList.toggle('hidden',!records.length);
     // One line per cutover (rule 137): name, state, how it moved and when,
     // with the one thing it needs and its button; the rest is in the pane.
@@ -5688,14 +5692,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     for(var i=0;i<saved.length;i++){var c=saved[i];var line=document.querySelector('[data-al-ch-status="'+c.id+'"]');if(c.enabled&&c.problem){problems++;}
       if(line&&al.testing[c.id]){line.className='al-why';line.textContent='Sending a test…';}else if(line){var msg=al.chMsg[c.id];line.className='al-why'+(msg?(msg.error?' error':' good'):(c.problem?' error':''));line.textContent=msg?msg.text:(c.problem||(c.quietNow?'In quiet hours'+(c.held?': '+c.held+' held.':'.'):(c.held?c.held+' held.':'')));}
       var os=document.querySelector('[data-al-oauth-status="'+c.id+'"]');if(os){var o=v.oauth&&v.oauth.channel===c.id?v.oauth:null;os.className='al-why'+(o&&o.state==='failed'?' error':(c.has&&c.has.refreshToken?' good':''));
-        os.textContent=o&&o.state==='waiting'?'Waiting for the sign-in in your browser. '+(o.message||''):(o&&o.state==='failed'?o.message:(c.has&&c.has.refreshToken?'Signed in as '+(c.oauthUser||'the mailbox')+(c.oauthAt?' on '+new Date(c.oauthAt).toLocaleString():'')+'.':'Not signed in.'));
+        os.textContent=o&&o.state==='waiting'?'Waiting for the sign-in in your browser. '+(o.message||''):(o&&o.state==='failed'?o.message:(c.has&&c.has.refreshToken?'Signed in as '+(c.oauthUser||'the mailbox')+(c.oauthAt?' on '+fmtWhen(c.oauthAt):'')+'.':'Not signed in.'));
         var ob=document.querySelector('[data-al-oauth="'+c.id+'"]');if(ob){ob.textContent=o&&o.state==='waiting'?'Stop the sign-in':(c.auth==='microsoft'?'Sign in with Microsoft':'Sign in with Google');ob.setAttribute('data-al-waiting',o&&o.state==='waiting'?'1':'');}
         if(o&&o.state==='waiting'&&o.url){var cp=os.querySelector('button');if(!cp){var a=el('button','secondary-button','Copy the sign-in address');a.type='button';a.addEventListener('click',function(u){return function(){copyText(u,function(){});};}(o.url));os.appendChild(document.createTextNode(' '));os.appendChild(a);}}}
     }
     setToolBadge('alertsBadge',v.settings.enabled?(problems?'Check':'On'):'');alRowStatus();
     var tb=byId('alHistory');tb.innerHTML='';var h=vmArr(v.history);
     if(!h.length){var tr=el('tr');var td=el('td','vm-note','Nothing sent yet.');td.colSpan=4;tr.appendChild(td);tb.appendChild(tr);}
-    for(var j=0;j<h.length&&j<50;j++){var x=h[j];var row=el('tr');row.appendChild(el('td','',new Date(x.time).toLocaleString()));row.appendChild(el('td','',x.name));var m=el('td','selectable',x.subject+(x.count>1?' ('+x.count+')':''));row.appendChild(m);var r=el('td','');r.appendChild(el('span','mp-chip'+(x.result==='sent'?' good':(x.result==='failed'?' danger':' warning')),{sent:'Sent',failed:'Failed',retrying:'Trying again',held:'Held for quiet hours'}[x.result]||x.result));if(x.test){r.appendChild(el('span','vm-note',' Test'));}if(x.error){r.appendChild(errLine(x.error,'mp-err','alh'+j));}row.appendChild(r);tb.appendChild(row);}
+    for(var j=0;j<h.length&&j<50;j++){var x=h[j];var row=el('tr');row.appendChild(el('td','',fmtWhen(x.time,{seconds:true})));row.appendChild(el('td','',x.name));var m=el('td','selectable',x.subject+(x.count>1?' ('+x.count+')':''));row.appendChild(m);var r=el('td','');r.appendChild(el('span','mp-chip'+(x.result==='sent'?' good':(x.result==='failed'?' danger':' warning')),{sent:'Sent',failed:'Failed',retrying:'Trying again',held:'Held for quiet hours'}[x.result]||x.result));if(x.test){r.appendChild(el('span','vm-note',' Test'));}if(x.error){r.appendChild(errLine(x.error,'mp-err','alh'+j));}row.appendChild(r);tb.appendChild(row);}
   }
   function alBody(){var d=al.draft;var out={enabled:byId('alEnabled').checked,repeatMinutes:parseInt(byId('alRepeat').value,10)||0,offlineMinutes:parseInt(byId('alOffline').value,10)||0,channels:[],rules:d.rules};
     for(var i=0;i<d.channels.length;i++){var c=d.channels[i];var x={};for(var k in c){if(c.hasOwnProperty(k)&&k!=='secrets'&&k!=='clear'){x[k]=c[k];}}x.secrets={};for(var n in c.secrets){if(c.secrets.hasOwnProperty(n)&&c.secrets[n]){x.secrets[n]=c.secrets[n];}}x.clear=c.clear;out.channels.push(x);}return out;}
@@ -5762,7 +5766,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var bad=counts.fail+counts.warn;setToolBadge('backupsBadge',counts.fail?counts.fail+' unprotected':(counts.warn?String(counts.warn):''));
     var rmm=s.rmm;byId('bkRmmStatus').textContent=rmm?(s.counts.rmmDevices||0)+' devices from '+rmm.file+', read '+mpTime(rmm.importedAt)+'.'+(rmm.warning?' '+rmm.warning:''):'No devices read.';
     byId('bkRmmClear').disabled=!rmm;
-    var sig=JSON.stringify([rows,s.identity,s.firstRuns,s.fixing,s.fixNote,s.warnings,!!s.readAt]);if(sig===bkSig){return;}bkSig=sig;
+    var sig=tfSig()+JSON.stringify([rows,s.identity,s.firstRuns,s.fixing,s.fixNote,s.warnings,!!s.readAt]);if(sig===bkSig){return;}bkSig=sig;
     var sum=byId('bkSummary');sum.textContent='';
     [['VMs migrated',s.counts.vms||0,''],['Covered',counts.pass,'good'],['To check',counts.warn,'warning'],['Not protected',counts.fail,'danger']].forEach(function(t){var b=el('button','mp-stat '+t[2]);b.type='button';b.appendChild(el('strong','',String(t[1])));b.appendChild(el('span','',t[0]));b.setAttribute('data-bk-filter',t[2]);sum.appendChild(b);});
     var notes=byId('bkNotes');notes.textContent='';
@@ -6363,7 +6367,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       Array.prototype.forEach.call(m.addedNodes,function(n){fieldRowsIn(n).forEach(function(r){fieldRowObserver.observe(r);});});});})
     .observe(document.documentElement,{childList:true,subtree:true});
     fieldRowsIn(document.documentElement).forEach(function(r){fieldRowObserver.observe(r);});}
-  function el(tag,className,text){var node=document.createElement(tag);if(className){node.className=className;}if(text!==undefined&&text!==null){node.textContent=text;}return node;}
+  function el(tag,className,text){var node=document.createElement(tag);if(className){node.className=className;}if(text!==undefined&&text!==null){node.textContent=typeof text==='string'&&text.indexOf(' UTC')>=0?fmtText(text):text;}return node;}
   // errLine shows a long error or reason as one line with the full text on
   // demand (Details), keeping a table's state column short. errOpen keeps a
   // row's Details open across the page's refreshes.
@@ -6505,7 +6509,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function cfmApplyStyle(){var s=cfmStyle();if(s!==cfmLastStyle){cfmLastStyle=s;cfmRefresh();}}
   function cfmRefresh(){cfmInputs=cfmInputs.filter(function(x){return document.body.contains(x);});cfmInputs.forEach(function(x){cfmClear(x);cfmShow(x);});}
   function openSettings(){
-    var d=byId('settingsDialog'),s=cfmStyle();Array.prototype.forEach.call(document.querySelectorAll('input[name="cfmStyle"]'),function(r){r.checked=r.value===s;});
+    var d=byId('settingsDialog'),s=cfmStyle(),tf=timeIs24()?'24':'12';Array.prototype.forEach.call(document.querySelectorAll('input[name="cfmStyle"]'),function(r){r.checked=r.value===s;});Array.prototype.forEach.call(document.querySelectorAll('input[name="timeFormat"]'),function(r){r.checked=r.value===tf;});
     byId('settingsStatus').textContent='Saved for your Windows account on this computer.';byId('settingsStatus').className='helper';
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('settingsClose').focus();
     pgDirty=false;pgFill(pgSettings());pgShow('');renderPgHolds();
@@ -6601,11 +6605,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-vm-log]');if(t){e.preventDefault();openVmLog(t.getAttribute('data-vm-log'));}});
   byId('settingsDialog').addEventListener('click',function(e){if(e.target===this){closeSettings();}});
   byId('settingsDialog').addEventListener('change',function(e){
-    var r=e.target;if(r.name!=='cfmStyle'){return;}var before=cfmStyle(),status=byId('settingsStatus');
-    request('POST','/api/ui-settings',{confirmStyle:r.value},function(err){
-      if(err){status.textContent=err;status.className='helper error';Array.prototype.forEach.call(document.querySelectorAll('input[name="cfmStyle"]'),function(x){x.checked=x.value===before;});return;}
-      if(latestState){latestState.ui={schema:1,confirmStyle:r.value};}
-      status.textContent='Saved. Confirmations now: '+r.parentNode.querySelector('strong').textContent+'.';status.className='helper';
+    var r=e.target;if(r.name!=='cfmStyle'&&r.name!=='timeFormat'){return;}var isTime=r.name==='timeFormat',before=isTime?(timeIs24()?'24':'12'):cfmStyle(),status=byId('settingsStatus'),body=isTime?{timeFormat:r.value}:{confirmStyle:r.value};
+    request('POST','/api/ui-settings',body,function(err,data){
+      if(err){status.textContent=err;status.className='helper error';Array.prototype.forEach.call(document.querySelectorAll('input[name="'+r.name+'"]'),function(x){x.checked=x.value===before;});return;}
+      if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},body);}
+      status.textContent=isTime?'Saved. Times now show as '+fmtClock(new Date())+'.':'Saved. Confirmations now: '+r.parentNode.querySelector('strong').textContent+'.';status.className='helper';
       if(latestState){renderState(latestState);}if(typeof renderNw==='function'&&activeTab==='wizard'){renderNw();}
     });
   });
@@ -7175,7 +7179,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(on&&document.activeElement!==sel){sel.value=String(m.autoSyncMinutes);}
     box.disabled=locked&&!migrateIsRunning()||migrateBusy||!plan||(dirty&&!on);sel.disabled=box.disabled;
     var text='';
-    if(on){text=m.autoSyncWaiting||(m.nextAutoSyncUnixMs?'Next copy about '+new Date(m.nextAutoSyncUnixMs).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'. ':'')+'Runs while this application stays open on '+((latestState&&latestState.computerName)||'this computer')+'.';}
+    if(on){text=m.autoSyncWaiting||(m.nextAutoSyncUnixMs?'Next copy about '+fmtClock(m.nextAutoSyncUnixMs)+'. ':'')+'Runs while this application stays open on '+((latestState&&latestState.computerName)||'this computer')+'.';}
     else if(anyCreated){text='';}
     else if(dirty){text='Check the plan first.';}
     note.textContent=text;note.className='migrate-help'+(on&&m.autoSyncWaiting?' migrate-auto-wait':'');
@@ -7218,7 +7222,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         if(status==='planned'&&p.previouslySynced){status='succeeded';}
         top.appendChild(el('span','run-chip run-'+status,migrateStatusLabels[status]||status));
         top.appendChild(el('span','migrate-run-name',p.name+' → '+p.destPath));
-        var detail=p.message||'';if(p.lastSyncUnixMs){detail=(detail?detail+' ':'')+'Last copied '+new Date(p.lastSyncUnixMs).toLocaleString()+'.';}
+        var detail=p.message||'';if(p.lastSyncUnixMs){detail=(detail?detail+' ':'')+'Last copied '+fmtWhen(p.lastSyncUnixMs)+'.';}
         if(detail){top.appendChild(el('span','migrate-run-detail',detail));}
         row.appendChild(top);
         if(status==='copying'){var bar=el('div','migrate-bar'),fill=el('span','');fill.style.width=Math.max(0,Math.min(100,Number(p.percent)||0))+'%';bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuenow',String(Number(p.percent)||0));bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.appendChild(fill);row.appendChild(bar);
@@ -7698,7 +7702,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if((v.moveSerial||0)!==vmMoveSerial){vmMoveSerial=v.moveSerial||0;renderVmDetail();}
     if(v.target&&v.target.serial!==vmTargetSerial){vmTargetSerial=v.target.serial;renderVmDetail();}
     if(v.hvRemote&&v.hvRemote.serial!==vmHvrSerial){vmHvrSerial=v.hvRemote.serial;renderVmDetail();}
-    var fixKey=JSON.stringify([v.guestAuto||{},vmArr(v.fixups).map(function(f){return [f.vm,f.state,f.message,vmArr(f.steps).length,f.waitUntil,f.lastTry,f.lastTryAt,f.state==='waiting'?Math.floor(Date.now()/60000):0];})]);if(fixKey!==vmFixKey){vmFixKey=fixKey;renderVmDetail();}
+    var fixKey=tfSig()+JSON.stringify([v.guestAuto||{},vmArr(v.fixups).map(function(f){return [f.vm,f.state,f.message,vmArr(f.steps).length,f.waitUntil,f.lastTry,f.lastTryAt,f.state==='waiting'?Math.floor(Date.now()/60000):0];})]);if(fixKey!==vmFixKey){vmFixKey=fixKey;renderVmDetail();}
     renderVmDiskCopy(state,v);renderVmRoles();renderVmMedia(v);renderVmMoveIntro();pfUpdate();
     var batchKey=JSON.stringify(v.prepareBatch||null),lockKey=vmLocked()+'|'+vmPlanLocked()+'|'+(v.canPrepare?1:0);if(batchKey!==vmBulkPollKey){vmBulkPollKey=batchKey;renderVmBulkBatch(v);vmFillPrepareSlots(v);}if(lockKey!==vmBulkLockKey){vmBulkLockKey=lockKey;renderVmBulk();}
     byId('vmGuestHere').textContent=vmComputer()?'This computer: '+vmComputer()+'.':'';
@@ -7791,7 +7795,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!show){box.textContent='';vmConnTabsSig='';return;}
     var reading=v.running&&(v.action==='connect'||v.action==='hyperv')?(v.action==='hyperv'?'hyperv':'vsphere'):'';
     var plan=v.planCopy?vmArr(v.planCopy.servers):[];
-    var sig=JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing,custTags().servers]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
+    var sig=tfSig()+JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing,custTags().servers]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
     var focused=box.contains(document.activeElement)?document.activeElement.getAttribute('data-conn-key'):'';
     var keepScroll={};Array.prototype.forEach.call(box.querySelectorAll('.vm-conn-strip'),function(st){keepScroll[st.getAttribute('data-kind')]=st.scrollLeft;});
     box.textContent='';var selEl=null;
@@ -8220,9 +8224,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function vmJoin(parts,sep){return parts.filter(function(x){return x!==undefined&&x!==null&&x!=='';}).join(sep===undefined?' · ':sep);}
   // When an inventory was read, from the inventory itself (never the state's
   // summary, which belongs to the connection shown last), in local time.
-  function vmReadAt(inv){var t=inv&&inv.collectedAt,d=t?new Date(t):null;if(!d||isNaN(d.getTime())||d.getFullYear()<2000){return vmWhen(t);}
-    function p(n){return (n<10?'0':'')+n;}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
-  function vmWhen(text){return String(text||'').replace('T',' ').replace(/(:\d\d)(\.\d+)?Z$/,'$1 UTC');}
+  function vmReadAt(inv){var t=inv&&inv.collectedAt;return fmtWhen(t)||vmWhen(t);}
+  function vmWhen(text){return fmtWhen(text)||fmtText(String(text||'').replace('T',' ').replace(/(:\d\d)(\.\d+)?Z$/,'$1 UTC'));}
   function vmKv(pairs){
     var dl=el('dl','vm-kv');
     pairs.forEach(function(p){var v=p[1];if(v===undefined||v===null||v===''){return;}dl.appendChild(el('dt','',p[0]));var dd=el('dd','');if(typeof v==='string'||typeof v==='number'){dd.textContent=String(v);}else{dd.appendChild(v);}dl.appendChild(dd);});
@@ -8579,7 +8582,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function hvuBits(bytesPerSec){var n=(Number(bytesPerSec)||0)*8,u=['bps','Kbps','Mbps','Gbps','Tbps'],i=0;while(n>=1000&&i<u.length-1){n/=1000;i++;}return (i===0?Math.round(n):n>=100?n.toFixed(0):n.toFixed(1))+' '+u[i];}
   function hvuRate(bytesPerSec){return formatBytesShort(Math.round(Number(bytesPerSec)||0))+'/s';}
   function hvuUptime(s){s=Number(s)||0;if(s<=0){return '';}var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+' d '+h+' h':h?h+' h '+m+' min':m+' min';}
-  function hvuClock(t){if(!t){return '';}var d=new Date(t);if(isNaN(d.getTime())||d.getFullYear()<2000){return '';}return d.toLocaleTimeString();}
+  function hvuClock(t){return fmtClock(t,{seconds:true});}
   function hvuInvHost(name){var hit=null;vmArr(vmInventory&&vmInventory.hosts).forEach(function(h){if(!hit&&String(h.name).toUpperCase()===String(name||'').toUpperCase()){hit=h;}});vmArr(vmInventory&&vmInventory.hosts).forEach(function(h){if(!hit&&hvuSameHost(h.name,name)){hit=h;}});return hit;}
   function hvuInvVM(v){var id=String(v.id||'').toUpperCase(),byName=null,hit=null;vmArr(vmInventory&&vmInventory.vms).forEach(function(x){if(!hit&&id&&String(x.id||'').toUpperCase()===id){hit=x;}if(!byName&&x.name===v.name){byName=x;}});return hit||byName;}
   function hvuHostCell(name){var h=hvuInvHost(name);return h?vmHostLink(h.datacenter,h.name):document.createTextNode(name);}
@@ -9646,7 +9649,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // pane's scroll, focus and open sections exactly as they were.
   function dpShow(d,title,chip,sig,build){
     d.title.textContent=title;d.title.title=title;d.sub.textContent='';if(chip){d.sub.appendChild(chip);}
-    if(sig!==null&&sig===d.sig){return;}d.sig=sig;
+    if(sig!==null){sig+='|'+tfSig();}if(sig!==null&&sig===d.sig){return;}d.sig=sig;
     var top=d.body.scrollTop,frag=document.createDocumentFragment();d.lead.textContent='';build(frag,d.lead);
     d.body.textContent='';d.body.appendChild(frag);d.body.scrollTop=top;
   }
@@ -9720,8 +9723,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var tsDur={s:1,sec:1,secs:1,second:1,seconds:1,m:60,min:60,mins:60,minute:60,minutes:60,h:3600,hr:3600,hrs:3600,hour:3600,hours:3600,d:86400,day:86400,days:86400,w:604800,week:604800,weeks:604800};
   function tsNum(s){return Number(String(s).replace(/,/g,''));}
   function tsTime(t){
-    var m=/(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?/.exec(t);
-    if(m){return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)).getTime();}
+    var m=/(\d{4})-(\d\d)-(\d\d)(?:[ T](\d{1,2}):(\d\d)(?::(\d\d))?(?:\s*([AaPp][Mm]))?)?/.exec(t);
+    if(m){var hh=+(m[4]||0);if(m[7]){hh=hh%12+(/p/i.test(m[7])?12:0);}return new Date(+m[1],+m[2]-1,+m[3],hh,+(m[5]||0),+(m[6]||0)).getTime();}
+    m=/^\s*(\d{1,2}):(\d\d)(?::(\d\d))?(?:\s*([AaPp][Mm]))?\s*$/.exec(t);
+    if(m){var th=+m[1];if(m[4]){th=th%12+(/p/i.test(m[4])?12:0);}var td=new Date();return new Date(td.getFullYear(),td.getMonth(),td.getDate(),th,+m[2],+(m[3]||0)).getTime();}
     m=/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4}),?(?:\s+(\d{1,2}):(\d\d)(?::(\d\d))?\s*([AaPp][Mm])?)?/.exec(t);
     if(m){var h=+(m[4]||0);if(m[7]){h=h%12+(/p/i.test(m[7])?12:0);}var day=tsDayFirst?+m[1]:+m[2],mon=tsDayFirst?+m[2]:+m[1];return new Date(+m[3],mon-1,day,h,+(m[5]||0),+(m[6]||0)).getTime();}
     var d=tsDuration(t);if(d!==null){if(/\bago\b|\bold\b/i.test(t)){return Date.now()-d*1000;}if(/^\s*in\s/i.test(t)){return Date.now()+d*1000;}}
@@ -10125,8 +10130,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     head.appendChild(el('span','',' '+f.message));wrap.appendChild(head);
     if(f.state==='waiting'||f.state==='running'){wrap.appendChild(el('div','migrate-help','Through '+f.via+'. This can take several minutes while Windows sets up the new hardware.'));}
     if(f.state==='waiting'){var since=mpTime(f.started)?Math.max(0,(Date.now()-new Date(f.started).getTime())/1000):0,until=mpTime(f.waitUntil);
-      wrap.appendChild(el('div','vm-fixup-wait','Waiting '+mpDuration(since)+' so far'+(until?' · gives up at '+until.slice(11)+', then Fix up now tries again':'')));
-      if(f.lastTry){var tried=el('div','vm-fixup-try');tried.appendChild(el('strong','','Last answer from the VM'+(mpTime(f.lastTryAt)?' ('+mpTime(f.lastTryAt).slice(11)+')':'')+': '));tried.appendChild(el('span','selectable',f.lastTry));wrap.appendChild(tried);
+      wrap.appendChild(el('div','vm-fixup-wait','Waiting '+mpDuration(since)+' so far'+(until?' · gives up at '+fmtWhen(f.waitUntil,{today:true})+', then Fix up now tries again':'')));
+      if(f.lastTry){var tried=el('div','vm-fixup-try');tried.appendChild(el('strong','','Last answer from the VM'+(mpTime(f.lastTryAt)?' ('+fmtWhen(f.lastTryAt,{today:true})+')':'')+': '));tried.appendChild(el('span','selectable',f.lastTry));wrap.appendChild(tried);
         var hint=vmFixWaitHint(f.lastTry);if(hint){wrap.appendChild(el('div','migrate-detail warning',hint));}}
       if(fxWindowsUp(f)>=0){wrap.appendChild(el('div','migrate-help','Windows started '+mpDuration(fxWindowsUp(f))+' ago. The fix-up runs as it starts, before anyone signs in: it puts the IP settings back and removes VMware Tools, which can take several minutes, then reports here. If nothing comes back within 15 minutes, open the console and look at C:\\ProgramData\\Server Inventory and Migration Manager\\Guest-Migration\\Guest-Migration.log.'));}
       if(!quiet){var cr=el('div','vm-move-actions');cr.appendChild(checkNowButton('fixup',f.vm));wrap.appendChild(cr);}}
@@ -11018,7 +11023,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     vmGuestSignIn.refresh();
     byId('vmGuestUser').placeholder='.\\Administrator or DOMAIN\\admin';
     var note=t.mode&&t.mode!=='local'?'Checks run on '+t.label+' ('+(t.modeName||t.mode)+')'+(t.user?' as '+t.user:'')+'.':'Checks run on this computer'+(vmComputer()?' ('+vmComputer()+')':'')+'.';
-    if(t.kept){note+=' Recording kept here: from '+t.keptSource+(t.keptAt?', '+String(t.keptAt).replace('T',' ').slice(0,16):'')+'.';}
+    if(t.kept){note+=' Recording kept here: from '+t.keptSource+(t.keptAt?', '+(fmtWhen(t.keptAt)||String(t.keptAt)):'')+'.';}
     else if(t.mode&&t.mode!=='local'){note+=' No recording kept here for it yet.';}
     byId('vmGuestTargetNote').textContent=note;
     byId('vmGuestForget').classList.toggle('hidden',!t.mode||t.mode==='local');
@@ -11059,7 +11064,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var first=document.createElement('option');first.value='';first.textContent=list.length?'Choose a VM\u2026':'No VMs found; type the name below';sel.appendChild(first);
     var cut=list.filter(function(c){return mpTime(c.cutOver)&&c.via;}),rest=list.filter(function(c){return !(mpTime(c.cutOver)&&c.via);});
     function group(label,items){if(!items.length){return;}var g=document.createElement('optgroup');g.label=label;items.forEach(function(c){var o=document.createElement('option');o.value=c.name;
-      var bits=[];if(mpTime(c.cutOver)&&c.via){bits.push('cut over '+mpTime(c.cutOver).slice(0,16).replace('T',' ')+' by '+c.via);}if(c.fix){bits.push(vmGuestFixWords[c.fix]||c.fix);}else if(c.via){bits.push('no fix-up result');}if(c.state){bits.push(String(c.state).toLowerCase());}if(c.host&&vmGuestVMs.mode==='hostdirect'){bits.push('on '+c.host);}
+      var bits=[];if(mpTime(c.cutOver)&&c.via){bits.push('cut over '+mpTime(c.cutOver)+' by '+c.via);}if(c.fix){bits.push(vmGuestFixWords[c.fix]||c.fix);}else if(c.via){bits.push('no fix-up result');}if(c.state){bits.push(String(c.state).toLowerCase());}if(c.host&&vmGuestVMs.mode==='hostdirect'){bits.push('on '+c.host);}
       o.textContent=c.name+(bits.length?' ('+bits.join(', ')+')':'');if(c.name.toLowerCase()===name){o.selected=true;}g.appendChild(o);});sel.appendChild(g);}
     group('Cut over by this application',cut);group(vmGuestVMs.mode==='hostdirect'?'On the connected host or cluster':'On this Hyper-V host',rest);
     byId('vmGuestVmPickNote').textContent=problem||'';
@@ -11254,7 +11259,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('vmGuestComputer').textContent=state.ComputerName+(state.Domain?' ('+state.Domain+')':'');
     byId('vmGuestPlatform').textContent=platform.Name||'Unknown';
     byId('vmGuestOs').textContent=(state.OperatingSystem||'')+(state.Firmware?', '+state.Firmware+(state.SecureBoot?' with Secure Boot':''):'');
-    byId('vmGuestRecorded').textContent=capture&&capture.CapturedAt?String(capture.CapturedAt).replace('T',' ').slice(0,16):'Not recorded yet';
+    byId('vmGuestRecorded').textContent=capture&&capture.CapturedAt?(fmtWhen(capture.CapturedAt)||String(capture.CapturedAt)):'Not recorded yet';
     vmArr(capture&&capture.Findings).forEach(function(f){findings.appendChild(el('li',f.Severity==='warning'?'warning':(f.Severity==='good'?'good':''),f.Message));});
     // Driver checks for the chosen target only; the live state is newer than the capture.
     vmArr(g.TargetChecks||(capture&&capture.TargetChecks)).forEach(function(f){if(f.Target===vmTarget()){findings.appendChild(el('li',f.Severity==='warning'?'warning':(f.Severity==='good'?'good':''),'For '+vmTargetName(vmTarget())+': '+f.Message));}});
@@ -11840,7 +11845,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     fvBusy=true;syncFv();vmSetStatus('fvStatus',body.action==='start'?'Creating the VM. This can take a minute.':'Working.',false);
     request('POST','/api/repl/failover',body,function(err,data){fvBusy=false;if(err){vmSetStatus('fvStatus',err,true);}else{done(data||{});}fvLoad(false);});
   }
-  function rpWhen(text){if(!text||/^0001-/.test(text)){return '';}var d=new Date(text);if(isNaN(d.getTime())){return '';}return d.toLocaleString();}
+  function rpWhen(text){return fmtWhen(text);}
   function rpBehind(j){var st=j.status||{};return st.state!=='cut-over'&&st.state!=='paused'&&st.state!=='held'&&(!st.recoveryPoint||/^0001-/.test(st.recoveryPoint)||(Number(j.rpoSeconds)||0)>(Number(j.spec&&j.spec.rpoMinutes)||15)*60);}
   // The initial copy milestone: the receiver holds a whole copy from the
   // first finished round on (older agents report only rounds and the
@@ -12335,7 +12340,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rpJobName(){var j=rpDetail&&rpJob(rpDetail.agent,rpDetail.id);return j?j.spec.name:'';}
   function rpTyped(){return cfmVal(byId('rpCutoverTyped'),rpJobName());}
   byId('rpCutover').addEventListener('click',function(){var n=rpJobName();cfmAsk({title:'Cut over '+n,text:['The listed services on the server are stopped, a last verified round is sent and, if the job is set to, the server shuts down. If anything fails the services start again and replication carries on.'],button:'Cut over now'},function(){rpJobAction('cutover',{typed:rpTyped()});});});
-  byId('rpSchedule').addEventListener('click',function(){var d=new Date(byId('rpCutoverAt').value);if(isNaN(d.getTime())){vmSetStatus('rpDetailsStatus','Choose the date and time to cut over.',true);return;}var n=rpJobName();cfmAsk({title:'Schedule the cutover of '+n,text:['At '+d.toLocaleString()+' the listed services are stopped, a last verified round is sent and, if the job is set to, the server shuts down.'],button:'Schedule cutover'},function(){rpJobAction('schedule',{at:d.toISOString(),typed:rpTyped()});});});
+  byId('rpSchedule').addEventListener('click',function(){var d=new Date(byId('rpCutoverAt').value);if(isNaN(d.getTime())){vmSetStatus('rpDetailsStatus','Choose the date and time to cut over.',true);return;}var n=rpJobName();cfmAsk({title:'Schedule the cutover of '+n,text:['At '+fmtWhen(d)+' the listed services are stopped, a last verified round is sent and, if the job is set to, the server shuts down.'],button:'Schedule cutover'},function(){rpJobAction('schedule',{at:d.toISOString(),typed:rpTyped()});});});
   byId('rpUnschedule').addEventListener('click',function(){var j=rpDetail&&rpJob(rpDetail.agent,rpDetail.id),running=!!(j&&j.status&&j.status.state==='cutting-over');rpCancelRunning=running;rpJobAction('cancel-cutover');});
   byId('rpReceiverLog').addEventListener('click',function(){request('POST','/api/open',{kind:'receiverlog'},function(err){vmSetStatus('rpDetailsStatus',err?('The receiver log could not be opened: '+err+' It is written only on the computer that receives the copies, once its receiver has started.'):'The receiver log opened.',!!err);});});
   byId('rpDelete').addEventListener('click',function(){if(!rpDetail){return;}var d=rpDetail,n=rpJobName();
@@ -13401,7 +13406,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(i===0){if(nw.source==='vms'){return vmPlural(nwPickedVMs().length,'VM');}if(nwSrvMode()){return vmPlural(nwSrvPicked().length,'server');}var src=nwSources.filter(function(x){return x.id===nw.source;})[0];return src?src.name:'';}
       if(i===1){var t=nwTargetInfo[nw.target];return t?t.name:'';}
       if(i===2){var m=nwMode(nw.method);return m?m.name:'';}
-      if(i===3){var w={};nwPickedVMs().forEach(function(vm){w[nwWaveOf(vm.id)]=true;});var n=Object.keys(w).length;return (nw.startMode==='at'?'Starts '+nw.startAt.replace('T',' '):'Starts now')+(n?', '+vmPlural(n,'wave'):'');}
+      if(i===3){var w={};nwPickedVMs().forEach(function(vm){w[nwWaveOf(vm.id)]=true;});var n=Object.keys(w).length;return (nw.startMode==='at'?'Starts '+fmtWhen(nw.startAt):'Starts now')+(n?', '+vmPlural(n,'wave'):'');}
       if(i===4){return nw.planId?'Started':'';}
     }catch(e){}
     return '';
@@ -13971,7 +13976,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var d=o.state,wrap=el('div','dr-panel');wrap.id=o.id;
     var head=el('div','cx-preview-actions'),b=el('button','secondary-button',d.busy?'Estimating…':(d.result?'Estimate again':'Estimate time, bandwidth and space'));b.type='button';b.id=o.id+'Run';b.disabled=!!d.busy;head.appendChild(b);
     var st=el('span','helper'+(d.err?' error':''),d.err||(d.result?'Estimated '+d.at+'. Nothing was copied or changed.':'Reads the inventory, this plan\'s settings and earlier copies; it copies nothing.'));head.appendChild(st);wrap.appendChild(head);
-    b.addEventListener('click',function(){d.busy=true;d.err='';b.disabled=true;b.textContent='Estimating…';request('POST','/api/plans/dryrun',o.body(),function(err,data){d.busy=false;if(err){d.err=err;}else{d.result=data.dryRun;d.at=new Date().toLocaleTimeString();}o.redraw();});});
+    b.addEventListener('click',function(){d.busy=true;d.err='';b.disabled=true;b.textContent='Estimating…';request('POST','/api/plans/dryrun',o.body(),function(err,data){d.busy=false;if(err){d.err=err;}else{d.result=data.dryRun;d.at=fmtClock(new Date());}o.redraw();});});
     var r=d.result;
     if(r){
       var tiles=el('div','dr-tiles'),tile=function(v,l,cls){var t=el('div','dr-tile'+(cls?' '+cls:''));t.appendChild(el('strong','',v));t.appendChild(el('span','',l));tiles.appendChild(t);};
@@ -14073,7 +14078,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var snaps=safe.some(function(f){return f.id==='snapshots';});
     if(safe.some(function(f){return f.id==='vddk';})){nwVddkSave();}
     if(snaps){nwRemoveSnapshots();}}
-  function nwRecheck(){nw.recheckedAt=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});nwVddkLoad(true);
+  function nwRecheck(){nw.recheckedAt=fmtClock(new Date(),{seconds:true});nwVddkLoad(true);
     if(typeof mpLoad==='function'){try{mpLoad();}catch(e){}}
     request('GET','/api/state?since='+encodeURIComponent(String(lastLogIndex)),null,function(err,data){if(!err&&data){appendLogs(data.logs||[]);lastLogIndex=data.nextLogIndex||lastLogIndex;renderState(data);}renderNw();});}
   function renderNwReview(box){
@@ -14088,7 +14093,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     row('How',(m?m.name:'')+': sync every '+mpDuration(o.syncMinutes*60)+', '+o.concurrency+' at once'+(Number(o.bizMbps)||Number(o.offMbps)?', bandwidth limited':'')+(o.keepMac?', MAC addresses kept':'')+(o.keepIdentity?', BIOS UUID and serial number kept':'')+(o.startVms?', new VMs started':'')+(o.ejectMedia&&nwInvType()==='vmware'&&nwPickedVMs().some(function(v){return vmArr(v.mediaImages).length>0;})?', CD/DVD images ejected before copying':'')+(o.disconnectSource&&nwInvType()==='vmware'?', old adapters disconnected after cutover':'')+(o.markSource&&nwInvType()==='vmware'?', old VM renamed MIGRATED after cutover':'')+(o.fixUp&&o.startVms&&(nwInvType()==='vmware'||nwInvType()==='hyperv')?', IP settings put back automatically':'')+(nwOfflineVMs().length?', '+vmPlural(nwOfflineVMs().length,'VM')+' copied at cutover while shut down ('+nwOfflineVMs().map(function(vm){return vm.name;}).join(', ')+')':'')+'.',2);
     var waves=nwWaveList();
     if(nw.cx){row('Cutover actions',cxSummary(nw.cx,picked),2);}
-    row('When','First copies '+(nw.startMode==='at'?'at '+nw.startAt.replace('T',' '):'now')+'. '+waves.map(function(w){var c=nw.cut[w]||{};return 'Wave '+w+' ('+nwPickedVMs().filter(function(vm){return nwWaveOf(vm.id)===w;}).length+'): '+(c.mode==='at'?'cut over at '+c.at.replace('T',' '):'cut over when you press Cut over');}).join('; ')+'.',3);
+    row('When','First copies '+(nw.startMode==='at'?'at '+fmtWhen(nw.startAt):'now')+'. '+waves.map(function(w){var c=nw.cut[w]||{};return 'Wave '+w+' ('+nwPickedVMs().filter(function(vm){return nwWaveOf(vm.id)===w;}).length+'): '+(c.mode==='at'?'cut over at '+fmtWhen(c.at):'cut over when you press Cut over');}).join('; ')+'.',3);
     box.appendChild(dl);
     box.appendChild(nwHeading('Checks'));
     var checks=nwSortChecks(nwChecks()),cn={block:0,warn:0,ok:0};checks.forEach(function(c){cn[c.s]++;});
@@ -14435,7 +14440,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function renderNwSrvStatusBody(){
     var body=byId('nwStatusBody'),head=byId('nwStatusHead');if(!body){return;}
-    var rows=nwSrvStatusRows(),bulk=(nwAs&&nwAs.bulk)||{},sig=JSON.stringify(rows)+'|'+JSON.stringify(bulk)+'|'+nw.statusFilter+'|'+JSON.stringify(nwSrvChosen);
+    var rows=nwSrvStatusRows(),bulk=(nwAs&&nwAs.bulk)||{},sig=tfSig()+JSON.stringify(rows)+'|'+JSON.stringify(bulk)+'|'+nw.statusFilter+'|'+JSON.stringify(nwSrvChosen);
     if(sig===nwSrvStatusSig){nwSrvSyncRun();return;}nwSrvStatusSig=sig;
     head.textContent='';body.textContent='';
     var title=el('div','nw-status-title'),l=nwSrvLocal();title.appendChild(el('strong','','Replicating '+vmPlural(vmArr(nw.srv.agents).length,'server')));title.appendChild(el('span','vm-note','to this Hyper-V host'+(l.running?', copies in '+l.folder:'')));
@@ -14514,7 +14519,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function renderNwStatusBody(){
     var body=byId('nwStatusBody'),head=byId('nwStatusHead');if(!body){return;}
-    var p=nwPlan(),sig=JSON.stringify(p)+'|'+nw.statusFilter+'|'+JSON.stringify(nwRowsChosen)+'|'+(mpState&&mpState.blocked);
+    var p=nwPlan(),sig=tfSig()+JSON.stringify(p)+'|'+nw.statusFilter+'|'+JSON.stringify(nwRowsChosen)+'|'+(mpState&&mpState.blocked);
     if(sig===nwStatusSig){return;}nwStatusSig=sig;
     head.textContent='';body.textContent='';
     if(!p){body.appendChild(el('div','vm-note',mpState?'This migration is no longer listed. It may have been deleted in Migration plans.':'Loading…'));return;}
@@ -14670,7 +14675,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function mpPlan(){var list=mpState?vmArr(mpState.plans):[];for(var i=0;i<list.length;i++){if(list[i].id===mpSelected){return list[i];}}return null;}
   var hbSavedPick='';
   function hbSavedText(p){var parts=[p.name||p.file];if(p.problem){parts.push(p.problem);}else{if(p.kind){parts.push(p.kind);}if(p.nodes){parts.push(p.nodes+(p.nodes===1?' node':' nodes'));}}var when=mpTime(p.savedAt);if(when){parts.push('saved '+when);}return parts.join(' \u00b7 ');}
-  function mpTime(t){if(!t||/^0001-/.test(t)){return '';}var d=new Date(t);if(isNaN(d.getTime())){return '';}var p=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
+  // Times people read (rule 145): local time, 12-hour (11:45 PM) unless Help > Settings chose 24-hour. Every time the page shows goes through these; the workspace check "Times use one format" fails on any other.
+  function tfSig(){return timeIs24()?'t24|':'t12|';}
+  function timeIs24(){return !!(latestState&&latestState.ui&&latestState.ui.timeFormat==='24');}
+  function timeDate(t){if(t===null||t===undefined||t===''){return null;}if(typeof t==='string'&&/^0001-/.test(t)){return null;}var d=t instanceof Date?t:new Date(t);return isNaN(d.getTime())||d.getFullYear()<1971?null:d;}
+  function fmtClock(t,o){var d=timeDate(t);if(!d){return '';}o=o||{};var p=function(n){return (n<10?'0':'')+n;},h=d.getHours(),x=':'+p(d.getMinutes())+(o.seconds?':'+p(d.getSeconds()):'');return timeIs24()?p(h)+x:((h%12)||12)+x+' '+(h<12?'AM':'PM');}
+  function fmtDay(t){var d=timeDate(t);if(!d){return '';}var p=function(n){return (n<10?'0':'')+n;};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+  function fmtWhen(t,o){var d=timeDate(t);if(!d){return '';}o=o||{};if(o.today&&d.toDateString()===new Date().toDateString()){return fmtClock(d,o);}return fmtDay(d)+' '+fmtClock(d,o);}
+  function fmtText(text){text=String(text===undefined||text===null?'':text);if(text.indexOf(' UTC')<0){return text;}return text.replace(/\b(?:(\d{4})-(\d\d)-(\d\d)[ T])?(\d{1,2}):(\d\d)(?::(\d\d))? UTC\b/g,function(m,y,mo,da,h,mi,se){var d;if(y){d=new Date(Date.UTC(+y,+mo-1,+da,+h,+mi,+(se||0)));}else{var n=new Date();d=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),+h,+mi,+(se||0)));var gap=d.getTime()-n.getTime();if(gap>43200000){d=new Date(d.getTime()-86400000);}else if(gap<-43200000){d=new Date(d.getTime()+86400000);}}return y?fmtWhen(d,{seconds:!!se}):fmtClock(d,{seconds:!!se});});}
+  function mpTime(t){return fmtWhen(t);}
   function mpLocalInput(t){var s=mpTime(t);return s?s.replace(' ','T'):'';}
   // mpLivePhase says what a running round does now. After a cutover's final
   // copy reaches 100% it reads the copy back (verify) and then creates the
@@ -15045,7 +15058,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Recovery points (vmpoints.go): each copy keeps earlier points; the
   // badge names the newest whole copy a test or cutover can start from and
   // opens the list, where a test or cutover can pick an earlier one.
-  function ptClock(t){var full=mpTime(t);if(!full){return '';}var d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?full.slice(11):full;}
+  function ptClock(t){return fmtWhen(t,{today:true});}
   function usableBadge(at,earlier,open){
     var when=ptClock(at);if(!when){return null;}
     var b=el(open?'button':'span','usable-badge'+(open?'':' none'));if(open){b.type='button';}b.setAttribute('data-usable',at);
@@ -15860,7 +15873,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       paragraphs:['The plan stops syncing and its scheduled cutovers are cancelled. Copied disks and created VMs are left in place.'],after:function(){mpSelected='';mpLoad();}});});
   function mpCutAsk(at,fn){var p=mpPlan(),n=mpChosenIds().length;cfmAsk({names:vmArr(p&&p.vms).filter(function(v){return mpRowsChosen[v.id];}).map(function(v){return v.name;}),title:'Cut over '+vmPlural(n,'VM'),text:['Each chosen VM\'s guest is shut down'+(at?' at '+at:' now')+', its last changes are copied and the Hyper-V VM is created. The VMware VM is left off so you can roll back by starting it.'],button:at?'Schedule cutover':'Cut over now'},fn);}
   byId('mpCutNow').addEventListener('click',function(){var p=mpPlan();if(p){mpCutAsk('',function(){mpPost({action:'cutover',id:p.id,vmIds:mpChosenIds(),at:'now',confirm:cfmVal(byId('mpConfirm'),p.name)},'mpStatus',function(err){if(!err){cfmClear(byId('mpConfirm'));mpRowsChosen={};}});});}});
-  byId('mpCutSchedule').addEventListener('click',function(){var p=mpPlan();if(p&&byId('mpCutAt').value){mpCutAsk(new Date(byId('mpCutAt').value).toLocaleString(),function(){mpPost({action:'cutover',id:p.id,vmIds:mpChosenIds(),at:new Date(byId('mpCutAt').value).toISOString(),confirm:cfmVal(byId('mpConfirm'),p.name)},'mpStatus',function(err){if(!err){cfmClear(byId('mpConfirm'));mpRowsChosen={};}});});}});
+  byId('mpCutSchedule').addEventListener('click',function(){var p=mpPlan();if(p&&byId('mpCutAt').value){mpCutAsk(fmtWhen(new Date(byId('mpCutAt').value)),function(){mpPost({action:'cutover',id:p.id,vmIds:mpChosenIds(),at:new Date(byId('mpCutAt').value).toISOString(),confirm:cfmVal(byId('mpConfirm'),p.name)},'mpStatus',function(err){if(!err){cfmClear(byId('mpConfirm'));mpRowsChosen={};}});});}});
   byId('mpCutCancel').addEventListener('click',function(){var p=mpPlan();if(p){mpPost({action:'cancelCutover',id:p.id,vmIds:mpChosenIds()},'mpStatus');}});
   cfmBox(byId('mpConfirm'),{what:'I understand the selected VMs are shut down and cut over (now, or at the time chosen)'});
   ['mpConfirm','mpCutAt'].forEach(function(id){byId(id).addEventListener('input',syncMpButtons);});
@@ -16035,7 +16048,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function sqPlanChosen(p){return vmArr(p.databases).filter(function(d){return (sqPlanPick[p.id]||{})[d.name];}).map(function(d){return d.name;});}
   function renderSqPlans(plans){
-    var sig=JSON.stringify([plans,sqState.running,sqState.ready,sqPlanPick,cfmStyle()]);if(sig===sqPlansSig){return;}sqPlansSig=sig;
+    var sig=tfSig()+JSON.stringify([plans,sqState.running,sqState.ready,sqPlanPick,cfmStyle()]);if(sig===sqPlansSig){return;}sqPlansSig=sig;
     var box=byId('sqPlans');
     var keep={};Array.prototype.forEach.call(box.querySelectorAll('input[data-sq-keep]'),function(i){keep[i.getAttribute('data-sq-keep')]=i.value;});
     box.textContent='';
@@ -16291,7 +16304,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     return need;
   }
   function renderDcPlans(plans){
-    var sig=JSON.stringify([plans,dcState.running,dcState.ready,dcState.checks,dcState.rollback,dcState.user,dcState.hasDsrm,dcState.hasLocal,dcState.hasNewLocal,cfmStyle()]);if(sig===dcPlansSig){return;}dcPlansSig=sig;
+    var sig=tfSig()+JSON.stringify([plans,dcState.running,dcState.ready,dcState.checks,dcState.rollback,dcState.user,dcState.hasDsrm,dcState.hasLocal,dcState.hasNewLocal,cfmStyle()]);if(sig===dcPlansSig){return;}dcPlansSig=sig;
     var box=byId('dcPlans');box.textContent='';
     if(!plans.length){return;}
     plans.forEach(function(p){
@@ -16364,7 +16377,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
     if(act==='schedule'){
       var phase=byId('dcSchedPhase_'+id).value,when=byId('dcSchedAt_'+id).value;if(!when){vmSetStatus(st,'Choose the date and time.',true);return;}
-      dcSendPasswords(p,st,function(){openMigrateDialog({title:'Schedule '+((dcState.phases||{})[phase]||phase).toLowerCase()+'?',paragraphs:[dcPhaseWarn[phase],'It starts at '+when.replace('T',' ')+' while this application is open on this computer. If it cannot start then, it is cancelled with a note, never run late.'],label:'Plan name',expected:p.name,understand:'I understand: '+dcPhaseWarn[phase],button:'Schedule',path:'/api/dc/schedule',body:{id:id,phase:phase,at:when},field:'confirm',after:dcLoad});});
+      dcSendPasswords(p,st,function(){openMigrateDialog({title:'Schedule '+((dcState.phases||{})[phase]||phase).toLowerCase()+'?',paragraphs:[dcPhaseWarn[phase],'It starts at '+fmtWhen(when)+' while this application is open on this computer. If it cannot start then, it is cancelled with a note, never run late.'],label:'Plan name',expected:p.name,understand:'I understand: '+dcPhaseWarn[phase],button:'Schedule',path:'/api/dc/schedule',body:{id:id,phase:phase,at:when},field:'confirm',after:dcLoad});});
       return;
     }
     if(act==='rollback'){

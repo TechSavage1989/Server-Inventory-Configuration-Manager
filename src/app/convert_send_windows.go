@@ -174,7 +174,7 @@ func (a *application) handleConvertConnect(response http.ResponseWriter, request
 	a.mu.Lock()
 	a.convertSend = next
 	state := a.convertSendStateLocked()
-	a.appendConvertLogLocked(time.Now().Format("2006-01-02 15:04:05") + " Connected to " + vmNonEmpty(state.Server, "this computer") + " (" + next.version + ").")
+	a.appendConvertLogLocked(uiLogStamp(time.Now()) + " Connected to " + vmNonEmpty(state.Server, "this computer") + " (" + next.version + ").")
 	a.mu.Unlock()
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "send": state})
 }
@@ -272,7 +272,7 @@ func (a *application) handleConvertSend(response http.ResponseWriter, request *h
 	a.convert.cancel, a.convert.source, a.convert.info = cancel, info.Path, &info
 	a.convert.message = "Sending " + filepath.Base(info.Path) + " to " + vmSendWhere(spec.Platform) + " as " + spec.Name + "."
 	a.convert.sendStage = "Starting"
-	a.appendConvertLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.convert.message)
+	a.appendConvertLogLocked(uiLogStamp(time.Now()) + " " + a.convert.message)
 	a.mu.Unlock()
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 

@@ -108,7 +108,7 @@ func (r *mbRunner) AdoptLeftover(ctx context.Context, id, vmID string) error {
 	if node != "" {
 		where = node
 	}
-	note := now.Local().Format("2006-01-02 15:04") + ": the VM the cutover made is used as the new VM (on " + where + ")"
+	note := uiWhen(now) + ": the VM the cutover made is used as the new VM (on " + where + ")"
 	if !running {
 		note += "; it is not running yet, so start it"
 	}

@@ -696,5 +696,5 @@ func vddkLogLine(level, text string) {
 	if vddkLog.file == nil {
 		return
 	}
-	fmt.Fprintf(vddkLog.file, "%s %s %s\r\n", time.Now().Format("2006-01-02 15:04:05.000"), level, text)
+	fmt.Fprintf(vddkLog.file, "%s %s %s\r\n", uiLogStamp(time.Now()), level, text)
 }

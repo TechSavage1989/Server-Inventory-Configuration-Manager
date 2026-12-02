@@ -64,7 +64,7 @@ func vmLogStamp(line string, now time.Time) string {
 	if len(line) >= 19 && line[4] == '-' && line[7] == '-' && line[10] == ' ' && line[13] == ':' {
 		return line
 	}
-	return now.Format("2006-01-02 15:04:05") + " " + line
+	return uiLogStamp(now) + " " + line
 }
 
 func (l *vmLogFiles) append(path, line string) {
@@ -153,7 +153,7 @@ func (l *vmLogFiles) Read(path string) (string, error) {
 // VM, so the Log dialog never sits empty (2026-11-28: MATCHC-DC02 was cut
 // over by 3.3.2, and 3.3.3's Log button showed only "Loading").
 func vmLogHistory(name string, plans []mbPlanView, fix *guestFixStatus, shared string) string {
-	at := func(t time.Time) string { return t.Local().Format("2006-01-02 15:04:05") }
+	at := func(t time.Time) string { return uiWhenSec(t) }
 	lines := []string{}
 	for _, plan := range plans {
 		for _, vm := range plan.VMs {

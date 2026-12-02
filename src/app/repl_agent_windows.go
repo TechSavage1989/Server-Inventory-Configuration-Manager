@@ -535,7 +535,7 @@ func runReplAgentCommand(args []string) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
 		var mu sync.Mutex
-		log := func(text string) { mu.Lock(); fmt.Println(time.Now().Format("15:04:05"), text); mu.Unlock() }
+		log := func(text string) { mu.Lock(); fmt.Println(uiClockSec(time.Now()), text); mu.Unlock() }
 		if err := runReplAgentWith(ctx, replAgentDataDir(), replWindowsPlatform{TrackDir: filepath.Join(replAgentDataDir(), "Tracking")}, replAgentVersion(), log, func(alert replAlert) { log("ALERT: " + alert.Text) }); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

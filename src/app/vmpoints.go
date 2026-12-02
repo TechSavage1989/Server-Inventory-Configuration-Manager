@@ -612,7 +612,7 @@ func vmPruneCopyPoints(target string, options *vmPointOptions, keepAtLeast int) 
 			return
 		}
 		if reason != "" {
-			options.log(fmt.Sprintf("%s: the recovery point from %s was removed (%s).", filepath.Base(target), oldest.at.Local().Format("2006-01-02 15:04"), reason))
+			options.log(fmt.Sprintf("%s: the recovery point from %s was removed (%s).", filepath.Base(target), uiWhen(oldest.at), reason))
 		}
 		total -= oldest.bytes
 		items = items[1:]
@@ -825,7 +825,7 @@ func vmFindVMPoint(targets []string, at time.Time) (vmVMPoint, error) {
 			return p, nil
 		}
 	}
-	return vmVMPoint{}, fmt.Errorf("the recovery point from %s is no longer kept for every disk", at.Local().Format("2006-01-02 15:04"))
+	return vmVMPoint{}, fmt.Errorf("the recovery point from %s is no longer kept for every disk", uiWhen(at))
 }
 
 // vmUsableAt is the newest point every disk of a VM can be started from.
