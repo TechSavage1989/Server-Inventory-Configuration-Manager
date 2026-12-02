@@ -145,6 +145,37 @@ func (a *application) catchUpPlanRollbacks(runner *mbRunner) {
 	for _, name := range runner.CatchUpRollbacks(list) {
 		a.vmwareLog("%s was rolled back earlier; its migration plan now shows it as rolled back.", name)
 	}
+	a.fillPlanNewVMIDs(runner, list)
+}
+
+// fillPlanNewVMIDs gives cut-over plan VMs with no new VM ID recorded the
+// one their cutover's rollback record (newest first, not rolled back) or
+// their fix-up kept, so their consoles open from every list.
+func (a *application) fillPlanNewVMIDs(runner *mbRunner, list []rbRecord) {
+	find := func(planName, vmName string) (mbNewVMRef, bool) {
+		var best *rbRecord
+		for i := range list {
+			rec := &list[i]
+			if rec.New.Kind != "hyperv" || rec.New.ID == "" || !strings.EqualFold(rec.Plan, planName) ||
+				!(strings.EqualFold(rec.Name, vmName) || strings.EqualFold(rec.New.Name, vmName)) ||
+				rec.State == rbStateDone || rec.State == rbStatePartial {
+				continue
+			}
+			if best == nil || rec.CutoverAt.After(best.CutoverAt) {
+				best = rec
+			}
+		}
+		if best != nil {
+			return mbNewVMRef{ID: best.New.ID, From: "its cutover's rollback record"}, true
+		}
+		if fix := a.fixups.Get(vmName); fix != nil && fix.HyperVID != "" {
+			return mbNewVMRef{ID: fix.HyperVID, From: "its fix-up"}, true
+		}
+		return mbNewVMRef{}, false
+	}
+	for _, name := range runner.FillNewVMIDs(find) {
+		a.vmwareLog("%s: the new Hyper-V VM's ID was recorded again, so its console opens from Migration plans and All jobs and servers.", name)
+	}
 }
 
 // mbReady says why a plan's work cannot run now, or "".
