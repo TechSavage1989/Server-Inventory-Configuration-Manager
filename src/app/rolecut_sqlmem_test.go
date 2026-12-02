@@ -33,8 +33,29 @@ func TestSQLMaxMemoryAboveTheVMIsOfferedAFix(t *testing.T) {
 	if c := rcJudgeSQLMemory(rcMemFacts(54272, 61440, false), nil, 0, false); c[0].Fix != nil {
 		t.Fatalf("the restart is never offered while another role check fails: %+v", c[0])
 	}
-	if c := rcJudgeSQLMemory(rcMemFacts(54272, rcSQLUnlimited, true), nil, 0, true); c[0].State != "pass" || c[0].Fix != nil {
-		t.Fatalf("SQL Server's default limit passes: %+v", c[0])
+	if c := rcJudgeSQLMemory(rcMemFacts(54272, rcSQLUnlimited, true), nil, 0, true); c[0].State != "warn" || c[0].Fix == nil || c[0].Fix.ToMB != 48640 || c[0].Found != "no limit set" {
+		t.Fatalf("no limit (SQL Server's default) is a review with the fix: %+v", c[0])
+	}
+	// The owner's SQL Server (2026-12-02): 54270 MB, no limit, Analysis
+	// Services running beside it.
+	facts := rcMemFacts(54270, rcSQLUnlimited, true)
+	facts.Others = []rcMemUser{{Name: "MSSQLServerOLAPService", Display: "SQL Server Analysis Services (MSSQLSERVER)", WorkingSetMB: 1200}}
+	c := rcJudgeSQLMemory(facts, nil, 0, true)
+	if c[0].Fix == nil || c[0].Fix.ToMB != 44544 || !strings.Contains(c[0].Why, "4 GB for Analysis Services (it uses 1.2 GB now)") {
+		t.Fatalf("room is kept for Analysis Services: %+v", c[0])
+	}
+	facts.Others[0].WorkingSetMB = 8000
+	if c = rcJudgeSQLMemory(facts, nil, 0, true); c[0].Fix.ToMB != 38400 {
+		t.Fatalf("a busy Analysis Services keeps what it uses and a quarter more: %+v", c[0].Fix)
+	}
+	if c = rcJudgeSQLMemory(facts, nil, 0, true); c[0].State != "warn" {
+		t.Fatal(c[0])
+	}
+	two := rcMemFacts(65536, rcSQLUnlimited, true)
+	two.SQL.Instances = append(two.SQL.Instances, two.SQL.Instances[0])
+	two.SQL.Instances[1].Name = "DENTAL"
+	if c = rcJudgeSQLMemory(two, nil, 0, true); len(c) != 2 || c[0].Fix.ToMB != 29696 || !strings.Contains(c[0].Why, "shared by the 2") {
+		t.Fatalf("two instances share what SQL Server may take: %+v", c)
 	}
 	if c := rcJudgeSQLMemory(rcMemFacts(54272, 32768, true), nil, 0, true); c[0].State != "pass" {
 		t.Fatalf("a limit that fits passes: %+v", c[0])

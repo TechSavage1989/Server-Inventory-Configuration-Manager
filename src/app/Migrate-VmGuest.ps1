@@ -1734,8 +1734,23 @@ function Invoke-RoleCheck {
     $cs = Get-WmiObject -Class Win32_ComputerSystem
     $profiles = @()
     try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; category = [string]$_.NetworkCategory } }) } catch { }
-    $result = [pscustomobject]@{ computer = $env:COMPUTERNAME; memoryMB = [long]([double]$cs.TotalPhysicalMemory / 1MB); bootTime = $os.ConvertToDateTime($os.LastBootUpTime).ToUniversalTime().ToString('o'); domain = [string]$cs.Domain; domainRole = [int]$cs.DomainRole; profiles = $profiles; sql = $null; dc = $null }
-    if ($roles -contains 'sql') { $result.sql = Get-RoleSqlFacts ([bool]$plan.checkdb) }
+    $result = [pscustomobject]@{ computer = $env:COMPUTERNAME; memoryMB = [long]([double]$cs.TotalPhysicalMemory / 1MB); bootTime = $os.ConvertToDateTime($os.LastBootUpTime).ToUniversalTime().ToString('o'); domain = [string]$cs.Domain; domainRole = [int]$cs.DomainRole; profiles = $profiles; sql = $null; dc = $null; otherServices = @() }
+    if ($roles -contains 'sql') {
+        $result.sql = Get-RoleSqlFacts ([bool]$plan.checkdb)
+        # Services that share the VM's memory with SQL Server (read only).
+        $others = @()
+        try {
+            foreach ($svc in @(Get-WmiObject -Class Win32_Service -Filter "State='Running'" -ErrorAction Stop | Where-Object { [string]$_.Name -match '^(MSSQLServerOLAPService|MSOLAP\$.+|ReportServer(\$.+)?|SQLServerReportingServices|PowerBIReportServer|MsDtsServer\d*)$' })) {
+                $ws = [long]0
+                try {
+                    $proc = Get-WmiObject -Class Win32_Process -Filter ('ProcessId=' + [int]$svc.ProcessId) -ErrorAction Stop
+                    if ($proc) { $ws = [long]([double]$proc.WorkingSetSize / 1MB) }
+                } catch { }
+                $others += [pscustomobject]@{ name = [string]$svc.Name; display = [string]$svc.DisplayName; workingSetMB = $ws }
+            }
+        } catch { }
+        $result.otherServices = $others
+    }
     if ($roles -contains 'dc') { $result.dc = Get-RoleDcFacts }
     Write-GuestLog ('Role checks read on ' + $env:COMPUTERNAME + '.')
     return $result

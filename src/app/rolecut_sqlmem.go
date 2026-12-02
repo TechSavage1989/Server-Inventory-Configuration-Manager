@@ -64,6 +64,70 @@ func rcSQLSafeMaxMB(memMB int64) int64 {
 	return safe
 }
 
+// rcOtherReserveMB is the memory kept for a service beside SQL Server: what
+// its process uses now and a quarter more, at least 4 GB for Analysis
+// Services, 2 GB for Reporting Services and 1 GB for anything else.
+func rcOtherReserveMB(u rcMemUser) (int64, string) {
+	name := strings.ToLower(u.Name)
+	floor, what := int64(1024), u.Display
+	switch {
+	case name == "mssqlserverolapservice" || strings.HasPrefix(name, "msolap$"):
+		floor, what = 4096, "Analysis Services"
+	case name == "reportserver" || strings.HasPrefix(name, "reportserver$") || name == "sqlserverreportingservices" || name == "powerbireportserver":
+		floor, what = 2048, "Reporting Services"
+	case strings.HasPrefix(name, "msdtsserver"):
+		what = "Integration Services"
+	}
+	if what == "" {
+		what = u.Name
+	}
+	reserve := u.WorkingSetMB * 5 / 4
+	if reserve < floor {
+		reserve = floor
+	}
+	return (reserve + 511) / 512 * 512, what
+}
+
+// rcSQLSafeFor is the most each running SQL Server instance should take on
+// this VM: rcSQLSafeMaxMB less what the other services need, shared by
+// the instances. why says what was kept for whom ("" when only Windows).
+func rcSQLSafeFor(facts rcFacts) (int64, string) {
+	safe := rcSQLSafeMaxMB(facts.MemoryMB)
+	var kept []string
+	for _, u := range facts.Others {
+		reserve, what := rcOtherReserveMB(u)
+		safe -= reserve
+		text := rcMB(reserve) + " for " + what
+		if u.WorkingSetMB > 0 {
+			text += " (it uses " + rcMB(u.WorkingSetMB) + " now)"
+		}
+		kept = append(kept, text)
+	}
+	n := int64(0)
+	if facts.SQL != nil {
+		for _, in := range facts.SQL.Instances {
+			if !in.Clustered && (in.Service == nil || rcRunningService(in.Service)) {
+				n++
+			}
+		}
+	}
+	if n > 1 {
+		safe /= n
+		kept = append(kept, fmt.Sprintf("the rest shared by the %d SQL Server instances", n))
+	}
+	safe = safe / 512 * 512
+	if floor := rcSQLSafeMaxMB(facts.MemoryMB) / 4 / 512 * 512; safe < floor {
+		safe = floor
+	}
+	if safe < 512 {
+		safe = 512
+	}
+	if len(kept) == 0 {
+		return safe, ""
+	}
+	return safe, " It leaves Windows its share and keeps " + strings.Join(kept, ", ") + "."
+}
+
 func rcMB(mb int64) string {
 	if mb >= rcSQLUnlimited {
 		return "no limit (SQL Server's default)"
@@ -87,7 +151,7 @@ func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory, sourceMB int64, othe
 	if facts.SQL == nil || facts.MemoryMB <= 0 {
 		return nil
 	}
-	safe := rcSQLSafeMaxMB(facts.MemoryMB)
+	safe, kept := rcSQLSafeFor(facts)
 	var out []rcCheck
 	for _, in := range facts.SQL.Instances {
 		if in.Clustered || !rcRunningService(in.Service) && in.Service != nil {
@@ -125,10 +189,13 @@ func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory, sourceMB int64, othe
 		}
 		switch {
 		case max >= rcSQLUnlimited:
-			c.Why = "SQL Server takes memory as it needs it and gives it back when Windows is short."
+			c.State = "warn"
+			c.Found = "no limit set"
+			c.Why = "SQL Server has no maximum memory set, so under load it takes nearly all of the VM's " + rcMB(facts.MemoryMB) + " and leaves Windows" + map[bool]string{true: " and the other services", false: ""}[len(facts.Others) > 0] + " short. Set it to " + rcMB(safe) + "." + kept
+			offer(safe, "Set it to "+rcMB(safe))
 		case max > safe:
 			c.State = "warn"
-			c.Why = "The limit is above what this VM can give SQL Server and still leave Windows enough, so Windows may run short of memory under load. Set it to " + rcMB(safe) + "."
+			c.Why = "The limit is above what this VM can give SQL Server and still leave Windows" + map[bool]string{true: " and the other services", false: ""}[len(facts.Others) > 0] + " enough, so Windows may run short of memory under load. Set it to " + rcMB(safe) + "." + kept
 			offer(safe, "Set it to "+rcMB(safe))
 		case record != nil && max == record.NewMB && record.OldMB > max && safe-max >= 1024:
 			to := record.OldMB

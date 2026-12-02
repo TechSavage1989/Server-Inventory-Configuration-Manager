@@ -287,6 +287,16 @@ type rcFacts struct {
 	Profiles   []rcProfile `json:"profiles"`
 	SQL        *rcSQLFacts `json:"sql"`
 	DC         *rcDCFacts  `json:"dc"`
+	// Others are running services that share the VM's memory with SQL
+	// Server: Analysis, Reporting and Integration Services.
+	Others []rcMemUser `json:"otherServices"`
+}
+
+// rcMemUser is a running service and the memory its process uses now.
+type rcMemUser struct {
+	Name         string `json:"name"`
+	Display      string `json:"display"`
+	WorkingSetMB int64  `json:"workingSetMB"`
 }
 
 type rcProfile struct {
