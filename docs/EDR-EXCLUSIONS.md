@@ -362,6 +362,19 @@ service and no program on the source VMs or hosts.
 | `New-VM`, `Add-VMHardDiskDrive`, `Add-VMNetworkAdapter`, optionally `Add-ClusterVirtualMachineRole` | Hyper-V host | Cutover, now or at the time the operator scheduled |
 | A vSphere reconfigure of the old VM's network adapters (not connected), with a JSON record saved first | vCenter/ESXi | Only when **After cutover, set the old VMware VM's adapters to not connect** is ticked |
 
+### Read other servers (Discovery, optional)
+
+Discovery's **Other servers** reads other Windows servers with the same inventory collector This server uses. Nothing is installed on them and nothing is left behind.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Invoke-RemoteDiscovery.ps1 -Mode Check\|Read\|Directory` (signed script, never Bypass, no encoded command), the account as one JSON line on standard input | The admin computer running the application | Checks that a server can be read, reads it, or lists the domain's server computers |
+| `New-PSSession`/`Invoke-Command` over WinRM (two sessions per read) running the inventory collector's text as a script block, read-only commands only | The server being read | Collects the inventory and makes its package |
+| A folder `%ProgramData%\Server Inventory and Migration Manager\Remote-Discovery\<run>` protected to SYSTEM and Administrators, removed at the end of every read, stop or failure | The server being read | Holds the package until it is copied back over the same WinRM connection |
+| LDAP query for enabled computer objects whose operating system names a server (read only) | The admin computer, against its own domain | Fills the picker's Active Directory list |
+
+It never copies a program or script file to the server, creates a service or scheduled task, starts a process through WMI, uses an administrative share, CredSSP or encoded commands, or changes TrustedHosts or WinRM settings.
+
 ### Cutover actions (Migration plans, optional)
 
 Set per plan in New migration's How screen or in Migration plans. Nothing is
