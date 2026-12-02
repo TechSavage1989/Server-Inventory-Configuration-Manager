@@ -148,6 +148,9 @@ type asRow struct {
 	Overdue    bool      `json:"overdue,omitempty"` // the last whole copy is older than its limit
 	Wave       int       `json:"wave"`
 	CutoverAt  time.Time `json:"cutoverAt,omitempty"`
+	// CutOver is when a plan VM was cut over (zero until then), shown in
+	// the Cutover column as Migration plans shows it.
+	CutOver time.Time `json:"cutOver,omitempty"`
 	// CutoverBlocked says why a cutover whose time has passed has not
 	// started (a paused plan or VM, a lost connection).
 	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
@@ -374,7 +377,7 @@ type asLastRound struct {
 // asPlanRow is one VM of a Migration plan.
 func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	row := asRow{Key: asKey(asKindPlan, plan.ID, vm.ID), Kind: asKindPlan, Name: vm.Name, Detail: "Plan " + plan.Name, Plan: plan.ID, VM: vm.ID, Tested: !vm.TestedAt.IsZero(),
-		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: plan.Settings.SyncMinutes}
+		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: plan.Settings.SyncMinutes}
 	row.UsableAt = vm.UsableAt
 	if len(vm.Points) > 1 {
 		row.EarlierPoints = len(vm.Points) - 1
