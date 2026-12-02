@@ -279,6 +279,12 @@ type mbVM struct {
 	// trusting change tracking (a round failed part way); cleared by the
 	// next successful round.
 	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
+	// Attention is what the last round's clean-up left on the source VM (its
+	// replication snapshot still there, disks that need consolidating or run
+	// on a delta), read again after the snapshot was removed
+	// (vmware_cleanupcheck.go); "" when the VM was clean. The next round
+	// reads every block while it is set.
+	Attention string `json:"attention,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -1801,6 +1807,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		log("Reading every block this round: " + fullWhy + ".")
 	}
 	ctx = vmWithFullRead(ctx, fullWhy)
+	// The VMware round reads the VM again after removing its snapshot.
+	cleanupChecked, cleanupProblem := false, ""
+	reportCleanup := func(problem string) {
+		r.mu.Lock()
+		cleanupChecked, cleanupProblem = true, problem
+		r.mu.Unlock()
+	}
+	ctx = vmWithCleanupReport(ctx, reportCleanup)
 	started := r.now()
 	var result *vmMoveResult
 	var err error
@@ -1872,7 +1886,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithCleanupReport(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1948,6 +1962,17 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		vm.CBTUntrusted = ""
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
+	}
+	if cleanupChecked {
+		if cleanupProblem != "" && vm.Attention != cleanupProblem {
+			r.logFor(vm.Name, "Needs attention: "+cleanupProblem)
+		}
+		vm.Attention = cleanupProblem
+		if cleanupProblem != "" {
+			// Writes made while the VM ran on a delta vSphere could not
+			// merge may be missing from change tracking.
+			vm.CBTUntrusted = rcUntrustedAfterCleanup
+		}
 	}
 	switch {
 	case err == nil && item.Cutover:

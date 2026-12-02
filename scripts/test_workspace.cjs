@@ -5271,6 +5271,21 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='adoptLeftover');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='adoptLeftover');assert(call&&call.body.vmIds[0]==='vm-a'&&call.body.confirm==='DESK01',JSON.stringify(call&&call.body));
  }finally{await f.close();}});
+ await check('Migration plans: a VM whose copy round left a snapshot chain on vSphere needs attention, says why in its details and offers the fix',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
+   {id:'vm-a',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,attention:'vSphere says the VM\'s disks need consolidation after the replication snapshot was removed, so the VM still has a snapshot chain. Consolidate the disks with Prepare source (Delete snapshots and consolidate), or Snapshots > Consolidate in vSphere, then copy again.',cbtUntrusted:'the last copy round left the VM with a snapshot chain'},
+   {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0,attention:'The replication snapshot is still on the VM after the copy round (the operation timed out). The next copy round removes it first; if it stays, remove "Server Inventory and Migration Manager replication" in vSphere.'}]}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows tr[data-dp-id]');
+  assert((await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:'SQL01'}).innerText()).includes('Needs attention'),'the row says it needs attention');
+  assert(!(await f.page.locator('#mpRows').innerText()).includes('need consolidation'),'the full text stays in the details pane');
+  const pane=await mpPick(f,'SQL01');await f.page.waitForSelector('#mpPane [data-mp-attention="vm-a"]');
+  assert((await pane.innerText()).includes('need consolidation'),'the pane shows what is left');
+  assert(await f.page.locator('#mpPane [data-err-fix="consolidate"]').count(),'the pane offers Consolidate the disks');
+  await mpPick(f,'APP02');await f.page.waitForSelector('#mpPane [data-mp-attention="vm-b"]');
+  await f.page.locator('#mpPane [data-err-fix="retry"]').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
+  const sc=f.planCalls.find(c=>c.body.action==='sync');assert(sc&&sc.body.vmIds&&sc.body.vmIds[0]==='vm-b','Copy again now syncs that VM: '+JSON.stringify(sc&&sc.body));
+ }finally{await f.close();}});
  await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
   const due=new Date(Date.now()-3600000).toISOString();
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
