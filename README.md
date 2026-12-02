@@ -188,6 +188,8 @@ Use the Collection log's search and severity filter to focus on issues; the filt
 
 In the Report Viewer search, `Enter` moves to the next match and `Shift+Enter` to the previous one (`F3` / `Shift+F3` also work); `Esc` clears the search.
 
+The **menu bar** at the top (File, View, Go, Tools, Help) reaches every tool, and the small icon buttons beside it open New migration, Migration plans, All jobs and servers, Replicate servers, Discovery and Roll back in one click (hover for the name). **Right-click any row** of a list (or press the menu key or `Shift+F10`) for that VM, server or job's actions: the ones that do not apply right now are shown greyed, and when rows are ticked the menu also offers the actions for the ticked rows. The details pane under each list has a **Tasks** column that lists every action for the selected item, so nothing is hidden behind Details. **Read again** next to "Moving from" (or `F5`) reads the source vCenter, ESXi or Hyper-V host again so the VM list is current; on list screens `F5` refreshes the list.
+
 **Keyboard shortcuts** (press `?` or choose **Help → Keyboard shortcuts**): `Alt+1` to `Alt+5` switch tabs (Discovery, Collection, Report Viewer, Restore, Migration and replication), `/` or `Ctrl+K` focuses the current tab's search, `Ctrl+S` saves choices and `Ctrl+Enter` starts collection from **Discovery → This server**.
 
 
