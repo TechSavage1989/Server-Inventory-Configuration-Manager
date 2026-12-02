@@ -583,7 +583,11 @@ function coveredControls(page){return page.evaluate(()=>{
  return [...new Set(bad)];
 });}
 function apartControls(page){return page.evaluate(()=>{
- const bad=[],root=document.querySelector('.tab-panel.active');if(!root){return ['no active tab'];}
+ const bad=[],tabRoot=document.querySelector('.tab-panel.active');if(!tabRoot){return ['no active tab'];}
+ // Open dialogs are checked too (2026-12-02, owner: Help > Settings'
+ // boxes sat at three heights because their labels wrapped differently,
+ // and no check looked inside dialogs).
+ for(const root of [tabRoot,...document.querySelectorAll('dialog[open]')]){
  const name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/)[0]:''))+(e.getAttribute('data-cfm-tick')!==null?'[tick '+e.getAttribute('data-cfm-tick')+']':'')+(e.parentElement&&typeof e.parentElement.className==='string'&&e.parentElement.className?' in .'+e.parentElement.className.trim().split(/\s+/)[0]:'');
  for(const i of root.querySelectorAll('input[type=checkbox],input[type=radio]')){
   if(!i.getClientRects().length||getComputedStyle(i).visibility==='hidden'||getComputedStyle(i).opacity==='0'||i.closest('.toggle')){continue;}
@@ -614,15 +618,29 @@ function apartControls(page){return page.evaluate(()=>{
  const fieldSel='select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color])';
  const fields=[...root.querySelectorAll(fieldSel)].filter(e=>vis(e)&&!e.closest('.vm-inv-tree,.wz-stepper,.tool-nav,table'));
  const cellOf=(e,top)=>{let c=e;while(c.parentElement&&c.parentElement!==top){c=c.parentElement;}return c;};
- const fieldCount=c=>c.matches(fieldSel)?1:c.querySelectorAll(fieldSel).length;
+ // A cell holds one field, or several side by side on one line (a pair
+ // of boxes under one label); its first box is the one measured.
+ const cellFields=c=>c.matches(fieldSel)?[c]:[...c.querySelectorAll(fieldSel)].filter(vis);
+ const oneLine=c=>{const fs=cellFields(c);if(!fs.length){return false;}const t=fs[0].getBoundingClientRect().top;return fs.every(x=>Math.abs(x.getBoundingClientRect().top-t)<=2);};
+ const firstOf=c=>cellFields(c)[0];
  for(let a=0;a<fields.length;a++){for(let b=a+1;b<fields.length;b++){
   const A=fields[a],B=fields[b];let top=A.parentElement;while(top&&!top.contains(B)){top=top.parentElement;}if(!top){continue;}
-  const ca=cellOf(A,top),cb=cellOf(B,top);if(ca===cb||fieldCount(ca)!==1||fieldCount(cb)!==1){continue;}
+  const ca=cellOf(A,top),cb=cellOf(B,top);if(ca===cb||!oneLine(ca)||!oneLine(cb)||firstOf(ca)!==A||firstOf(cb)!==B){continue;}
   const cs=getComputedStyle(top);if(!/flex|grid/.test(cs.display)||/column/.test(cs.flexDirection)&&/flex/.test(cs.display)){continue;}
   const ra=ca.getBoundingClientRect(),rb=cb.getBoundingClientRect();if(Math.min(ra.bottom,rb.bottom)-Math.max(ra.top,rb.top)<4){continue;}
   if(Math.min(ra.right,rb.right)-Math.max(ra.left,rb.left)>2){continue;}
   const fa=A.getBoundingClientRect(),fb=B.getBoundingClientRect();if(Math.abs(fa.top-fb.top)>2){const lab=e=>{const w=e.closest('label');return w?' ("'+w.textContent.trim().slice(0,40)+'")':'';};bad.push(name(A)+lab(A)+' and '+name(B)+lab(B)+' in '+name(top)+' start '+Math.round(Math.abs(fa.top-fb.top))+' px apart in one row');}
  }}
+ // Fields of one grid row are the same width (2026-12-02, owner: a pair
+ // of narrow boxes sat beside full-width ones in Help > Settings): cells of
+ // the same width in one line of a grid whose single box fills its cell
+ // differ by no more than 4 px.
+ for(const g of new Set(fields.map(x=>x.closest('.vm-field')).filter(Boolean).map(c=>c.parentElement))){
+  if(!g||!/grid/.test(getComputedStyle(g).display)){continue;}
+  const cells=[...g.children].filter(c=>c.matches('.vm-field')&&vis(c)&&!c.querySelector('button')&&cellFields(c).length===1);
+  for(let i=0;i<cells.length;i++){for(let j=i+1;j<cells.length;j++){const ci=cells[i].getBoundingClientRect(),cj=cells[j].getBoundingClientRect();if(Math.abs(ci.top-cj.top)>2&&Math.min(ci.bottom,cj.bottom)-Math.max(ci.top,cj.top)<4){continue;}if(Math.abs(ci.width-cj.width)>2){continue;}
+   const wi=cellFields(cells[i])[0].getBoundingClientRect().width,wj=cellFields(cells[j])[0].getBoundingClientRect().width;if(Math.abs(wi-wj)>4){bad.push(name(cellFields(cells[i])[0])+' and '+name(cellFields(cells[j])[0])+' in '+name(g)+' are '+Math.round(wi)+' and '+Math.round(wj)+' px wide in one row');}}}
+ }
  // Bordered boxes stacked with no space between them.
  const boxed=e=>{const cs=getComputedStyle(e);return parseFloat(cs.borderTopWidth)>0&&cs.borderTopStyle!=='none'&&parseFloat(cs.borderBottomWidth)>0&&cs.borderBottomStyle!=='none'&&parseFloat(cs.borderLeftWidth)>0;};
  for(const e of root.querySelectorAll('section,div,details,fieldset')){
@@ -640,6 +658,7 @@ function apartControls(page){return page.evaluate(()=>{
  for(const e of root.querySelectorAll('p,div,span,label,h3,h4,li')){
   if(!vis(e)){continue;}const cs=getComputedStyle(e);if(cs.whiteSpace==='nowrap'||cs.textOverflow==='ellipsis'){continue;}
   if(/hidden|clip/.test(cs.overflowX)&&e.scrollWidth-e.clientWidth>2){bad.push(name(e)+' hides '+(e.scrollWidth-e.clientWidth)+' px at the side');}
+ }
  }
  return [...new Set(bad)];
 });}
@@ -5634,6 +5653,20 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(f.vddkCalls,[{folder:'C:\\Bad'},{folder:'C:\\VDDK\\vix-disklib-8.0.3'},{folder:''}]);
   await f.page.setViewportSize({width:1008,height:690});
   assert(await f.page.evaluate(()=>{const d=document.querySelector('#settingsDialog');const r=d.getBoundingClientRect();return r.bottom<=innerHeight&&d.scrollHeight<=d.clientHeight+2||getComputedStyle(d).overflowY!=='visible';}),'Settings scrolls instead of clipping at 1024x768');
+  await f.page.locator('#settingsClose').click();assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Help > Settings lines up its boxes: every box of a row starts at the same height and is the same width, whatever its label says',async()=>{const f=await fixture(browser);try{
+  const defaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,maxRunningPerSourceHost:1,maxRunningPerDatastore:1,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
+  f.state.production={settings:defaults,defaults:defaults,holds:[],active:[],running:0,limit:'no limit'};
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.waitForSelector('#settingsDialog[open]');
+  for(const size of [{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}]){await f.page.setViewportSize(size);await f.page.waitForTimeout(200);
+   // Each line of each grid: the boxes' tops and widths.
+   const rows=await f.page.evaluate(()=>{const out=[];for(const g of document.querySelectorAll('#settingsDialog .set-grid')){const lines={};for(const c of g.children){const b=c.querySelector('input,select');if(!b){continue;}const r=b.getBoundingClientRect(),k=Math.round(c.getBoundingClientRect().top);(lines[k]=lines[k]||[]).push({id:b.id,top:r.top,width:r.width});}for(const k of Object.keys(lines)){if(lines[k].length>1){out.push(lines[k]);}}}return out;});
+   assert(rows.length>=4,'Settings has rows of boxes at '+size.width+': '+rows.length);
+   for(const line of rows){const tops=line.map(x=>x.top),widths=line.map(x=>x.width);assert(Math.max(...tops)-Math.min(...tops)<=1,'boxes '+line.map(x=>x.id).join(', ')+' start at '+tops.map(Math.round).join(', ')+' at '+size.width);assert(Math.max(...widths)-Math.min(...widths)<=2,'boxes '+line.map(x=>x.id).join(', ')+' are '+widths.map(Math.round).join(', ')+' px wide at '+size.width);}
+   for(const id of ['pgReservePct','pgReserveGB','pgGrowthPct','pgGrowthGB','pgBizStart','pgBizEnd','ptKeep']){assert(await f.page.locator('#'+id).isVisible(),id+' shows');}
+   await f.page.locator('#pgSettings').scrollIntoViewIfNeeded();if(size.width===1904){await f.page.screenshot({path:out+'/settings-aligned-'+size.width+'.png'});}
+   const apart=await apartControls(f.page);assert.deepEqual(apart,[],'Settings at '+size.width+': '+apart.join('; '));}
   await f.page.locator('#settingsClose').click();assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Help > Settings protects production: free space kept, the stop level, copy caps and this computer\'s bandwidth; a copy that waits says why in a banner and in its plan row',async()=>{const f=await fixture(browser);try{

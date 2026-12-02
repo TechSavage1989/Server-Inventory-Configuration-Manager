@@ -461,7 +461,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-dialog-error{margin-top:calc(8*var(--sp));color:#a33b3b;font-size:max(10.5px,calc(12*var(--fz)));font-weight:600}
 .cfm-tick{display:flex;align-items:flex-start;gap:calc(8*var(--sp));margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:600;color:#23334b;line-height:1.35;cursor:pointer}.cfm-tick input[type=checkbox]{margin:2px 0 0!important;flex:0 0 auto!important;width:15px!important;min-width:0!important;max-width:none!important;height:15px!important;display:inline-block!important;padding:0!important}
 .cfm-hint{color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}
-.cfm-styles{border:0;margin:0;padding:0;display:grid;gap:calc(8*var(--sp))}.set-general{gap:var(--s2)}.set-status{margin:var(--s1) 0 var(--s3)}.set-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);grid-template-rows:auto auto;column-gap:var(--s3);row-gap:2px;align-items:center;padding:var(--s1) 0;border-bottom:1px solid #e3e8ef}.set-row:last-child{border-bottom:0}.set-name{grid-column:1;grid-row:1;font-weight:600;color:#23334b}.set-row select{grid-column:2;grid-row:1/3;width:100%}.set-hint{grid-column:1;grid-row:2;color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-styles legend{font-weight:650;color:#23334b;margin-bottom:calc(6*var(--sp));padding:0}
+.cfm-styles{border:0;margin:0;padding:0;display:grid;gap:calc(8*var(--sp))}#settingsDialog{width:min(820px,calc(100vw - 32px))}.set-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2) var(--s3);align-items:start}.set-grid.set-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.set-grid .vm-field{margin-top:0;min-width:0}.set-grid .vm-field input,.set-grid .vm-field select{width:100%;max-width:none;box-sizing:border-box;height:calc(32*var(--fz))}@media (max-width:760px){.set-grid,.set-grid.set-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}.set-general{gap:var(--s2)}.set-status{margin:var(--s1) 0 var(--s3)}.set-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);grid-template-rows:auto auto;column-gap:var(--s3);row-gap:2px;align-items:center;padding:var(--s1) 0;border-bottom:1px solid #e3e8ef}.set-row:last-child{border-bottom:0}.set-name{grid-column:1;grid-row:1;font-weight:600;color:#23334b}.set-row select{grid-column:2;grid-row:1/3;width:100%}.set-hint{grid-column:1;grid-row:2;color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-styles legend{font-weight:650;color:#23334b;margin-bottom:calc(6*var(--sp));padding:0}
 .cfm-style{display:flex;gap:calc(10*var(--sp));align-items:flex-start;border:1px solid #d6dde8;border-radius:9px;padding:calc(8*var(--sp)) calc(10*var(--sp));cursor:pointer}.cfm-style input{margin-top:calc(3*var(--sp))}.cfm-style span{display:grid;gap:2px}.cfm-style small{color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-style:has(input:checked){border-color:#2f6fb5;background:#f2f7fd}
 .danger-primary{background:#c2412d;box-shadow:none}.danger-primary:hover:not(:disabled){background:#a63523}
 /* Migrate: a four-step file share move from an old server to this server. */
@@ -2673,30 +2673,26 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <div class="helper set-status" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
     <fieldset class="cfm-styles" id="pgSettings"><legend>Protect production while copying</legend>
       <div class="helper">While a running VM is copied, everything it writes lands in a snapshot (VMware) or checkpoint (Hyper-V) on its own datastore or volume, next to your production VMs, and copies at once add up. Before each snapshot this computer checks the space it would leave; a copy waits instead of starting when it would leave less than you keep here, and a running copy is stopped (its snapshot removed) at the stop level. Waiting is never a failure: it tries again by itself.</div>
-      <div class="mp-three">
+      <div class="set-grid">
         <label class="vm-field">Keep free on each datastore or volume (% of its size)<input id="pgReservePct" type="text" inputmode="numeric" maxlength="2"></label>
-        <label class="vm-field">and at least (GB)<input id="pgReserveGB" type="text" inputmode="numeric" maxlength="6"></label>
-        <label class="vm-field">Expect a snapshot to grow by (% of the VM's disks there, at least GB)<span class="rp-two"><input id="pgGrowthPct" type="text" inputmode="numeric" maxlength="3" aria-label="Snapshot growth in percent"><input id="pgGrowthGB" type="text" inputmode="numeric" maxlength="5" aria-label="Snapshot growth at least, in GB"></span></label>
-      </div>
-      <div class="mp-three">
+        <label class="vm-field">and at least (GB free)<input id="pgReserveGB" type="text" inputmode="numeric" maxlength="6"></label>
+        <label class="vm-field">Expect a snapshot to grow by (% of the VM's disks there)<input id="pgGrowthPct" type="text" inputmode="numeric" maxlength="3"></label>
+        <label class="vm-field">and at least (GB)<input id="pgGrowthGB" type="text" inputmode="numeric" maxlength="5"></label>
         <label class="vm-field">Stop a running copy below (% free)<input id="pgStopPct" type="text" inputmode="numeric" maxlength="2"></label>
         <label class="vm-field">or below (GB free)<input id="pgStopGB" type="text" inputmode="numeric" maxlength="6"></label>
         <label class="vm-field">Copies at once on this computer<select id="pgMaxCopies"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
-      </div>
-      <div class="mp-three">
         <label class="vm-field">At once per source datastore (0: no cap)<select id="pgPerDs"></select></label>
         <label class="vm-field">At once per source host<select id="pgPerHost"></select></label>
         <label class="vm-field">At once per destination host<select id="pgPerTarget"></select></label>
-      </div>
-      <div class="mp-three">
         <label class="vm-field">Running VMs read at once per source host<select id="pgRunHost"></select></label>
         <label class="vm-field">Running VMs read at once per source datastore<select id="pgRunDs"></select></label>
       </div>
       <div class="helper">Bandwidth for everything this computer copies without an agent (Move VMs, migration plans, Hyper-V moves), on top of each plan's and wave's own limit, whichever is lower. It also limits file share copies and is the starting limit of new replication jobs, which keep their own.</div>
-      <div class="mp-three">
+      <div class="set-grid">
         <label class="vm-field">Limit during business hours (Mbps, 0 for none)<input id="pgBizMbps" type="text" inputmode="numeric" maxlength="6"></label>
         <label class="vm-field">Limit at other times (Mbps, 0 for none)<input id="pgOffMbps" type="text" inputmode="numeric" maxlength="6"></label>
-        <label class="vm-field">Business hours, Monday to Friday<span class="rp-two"><select id="pgBizStart" aria-label="Business hours start"></select><select id="pgBizEnd" aria-label="Business hours end"></select></span></label>
+        <label class="vm-field">Business hours start (Monday to Friday)<select id="pgBizStart"></select></label>
+        <label class="vm-field">Business hours end<select id="pgBizEnd"></select></label>
       </div>
       <div class="about-actions"><button class="primary-button" id="pgSave" type="button">Save</button><button class="secondary-button" id="pgDefaultsButton" type="button">Use the recommended values</button></div>
       <div class="helper" id="pgStatus" role="status" aria-live="polite"></div>
@@ -2704,12 +2700,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     </fieldset>
     <fieldset class="cfm-styles" id="ptSettings"><legend>Recovery points of copies</legend>
       <div class="helper">Each copy round keeps the blocks it overwrites, so a test or cutover can start from an earlier copy, for example one taken before a problem reached the source. Only the blocks that changed are kept. The oldest points are removed first when there are too many, when they are too old, or when the copies' volume runs short of free space. Migration plans can set their own.</div>
-      <div class="mp-three">
+      <div class="set-grid set-grid-3">
         <label class="vm-field">Earlier points to keep (0 keeps only the newest copy)<input id="ptKeep" type="text" inputmode="numeric" maxlength="2"></label>
         <label class="vm-field">Remove points older than (hours, 0 for no limit)<input id="ptHours" type="text" inputmode="numeric" maxlength="4"></label>
         <label class="vm-field">Points of a disk use at most (% of its size, 0 for no limit)<input id="ptMaxPct" type="text" inputmode="numeric" maxlength="4"></label>
-      </div>
-      <div class="mp-three">
         <label class="vm-field">Keep free on the copies' volume (% of its size)<input id="ptFreePct" type="text" inputmode="numeric" maxlength="2"></label>
         <label class="vm-field">and at least (GB)<input id="ptFreeGB" type="text" inputmode="numeric" maxlength="6"></label>
         <label class="vm-field">Keep checkpoints of new VMs for (hours)<input id="ptCpHours" type="text" inputmode="numeric" maxlength="3"></label>
@@ -6460,25 +6454,33 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     for(var k in map){if(Object.prototype.hasOwnProperty.call(map,k)){any=true;}}
     if(any){restoreSelection[component.id]=map;}else{delete restoreSelection[component.id];}
   }
-  // Field rows (2026-11-29, owner: "make sure inputs are not misaligned",
-  // after Build Hyper-V hosts' Management VLAN box sat higher than the boxes
-  // beside it): the fields of a row start at its top, and every label in one
-  // line of the row is made as tall as the tallest, with its text at the
-  // bottom, so the boxes line up whatever a label, tag or reason says. Rows
-  // are found as they are added and aligned again whenever they change size.
-  var fieldRowSel='.hb-grid,.field-row';
+  // Field rows (2026-11-29, owner: "make sure inputs are not misaligned";
+  // 2026-12-02, owner on Help > Settings, whose labels wrapped to one, two
+  // and three lines: "input boxes and other UI elements should be
+  // intuitively aligned"). Any element holding two or more .vm-field cells
+  // side by side (a grid, or a flex row such as .hb-grid) is a field row:
+  // the boxes of the cells in one line of the row start at the same height,
+  // so a label that wraps, a tag or a bare text label never moves a box.
+  // The cell whose box sits lowest is left as it is; the others get just
+  // enough padding above their label to match it. Reasons and help under a
+  // box are not measured. Rows are found as fields are added and aligned
+  // again whenever a field or its row changes size.
+  var fieldBoxSel='select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=file])';
+  function fieldRowOf(c){var r=c.parentElement;if(!r){return null;}var n=0;for(var k=r.firstElementChild;k;k=k.nextElementSibling){if(k.classList.contains('vm-field')){n++;}}if(n<2){return null;}var cs=getComputedStyle(r);if(cs.display.indexOf('grid')>=0){return r;}if(cs.display.indexOf('flex')>=0&&cs.flexDirection.indexOf('column')<0){return r;}return null;}
   function alignFieldRow(row){var items=[];
-    Array.prototype.forEach.call(row.children,function(c){var l=c.classList.contains('vm-field')?c.firstElementChild:null;if(l&&!/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(l.tagName)){l.style.minHeight='';items.push({c:c,l:l});}});
-    var lines={};items.forEach(function(it){if(!it.c.getClientRects().length){return;}var k=Math.round(it.c.offsetTop);(lines[k]=lines[k]||[]).push(it);});
-    Object.keys(lines).forEach(function(k){var g=lines[k],h=0;if(g.length<2){return;}g.forEach(function(it){h=Math.max(h,it.l.getBoundingClientRect().height);});g.forEach(function(it){if(it.l.getBoundingClientRect().height<h-0.5){it.l.style.minHeight=h+'px';}});});}
+    Array.prototype.forEach.call(row.children,function(c){if(!c.classList.contains('vm-field')){return;}
+      if(c.hasAttribute('data-align-pad')){c.style.paddingTop='';c.removeAttribute('data-align-pad');}
+      if(!c.getClientRects().length){return;}var box=null;Array.prototype.some.call(c.querySelectorAll(fieldBoxSel),function(b){if(b.getClientRects().length&&b.closest('.vm-field')===c){box=b;return true;}return false;});if(!box){return;}items.push({c:c,box:box});});
+    if(items.length<2){return;}var lines={};items.forEach(function(it){var r=it.c.getBoundingClientRect(),k=Math.round(r.top);it.top=r.top;it.off=it.box.getBoundingClientRect().top-r.top;var key=null;Object.keys(lines).some(function(x){if(Math.abs(+x-k)<=2){key=x;return true;}return false;});(lines[key===null?k:key]=lines[key===null?k:key]||[]).push(it);});
+    Object.keys(lines).forEach(function(k){var g=lines[k],h=-Infinity;if(g.length<2){return;}g.forEach(function(it){h=Math.max(h,it.top+it.off);});g.forEach(function(it){var d=h-(it.top+it.off);if(d>0.5){var base=parseFloat(getComputedStyle(it.c).paddingTop)||0;it.c.style.paddingTop=(base+d)+'px';it.c.setAttribute('data-align-pad','');}});});}
   var fieldRowsDue=[],fieldRowsFrame=0;
-  function alignFieldRowsSoon(rows){rows.forEach(function(r){if(fieldRowsDue.indexOf(r)<0){fieldRowsDue.push(r);}});if(fieldRowsFrame){return;}
+  function alignFieldRowsSoon(rows){rows.forEach(function(r){if(r&&fieldRowsDue.indexOf(r)<0){fieldRowsDue.push(r);}});if(fieldRowsFrame){return;}
     fieldRowsFrame=requestAnimationFrame(function(){var due=fieldRowsDue;fieldRowsDue=[];fieldRowsFrame=0;due.forEach(function(r){if(r.isConnected){alignFieldRow(r);}});});}
-  var fieldRowObserver=window.ResizeObserver?new ResizeObserver(function(es){alignFieldRowsSoon(es.map(function(e){return e.target.matches(fieldRowSel)?e.target:e.target.parentElement;}).filter(function(r){return r;}));}):null;
+  var fieldRowObserver=window.ResizeObserver?new ResizeObserver(function(es){alignFieldRowsSoon(es.map(function(e){var t=e.target;return t.classList.contains('vm-field')?fieldRowOf(t):t;}));}):null;
   // A row is watched with its fields, because a label that grows (a tag
   // turning into Set by you) can leave the row's own size unchanged.
-  function fieldRowsIn(n){if(n.nodeType!==1){return [];}var list=Array.prototype.slice.call(n.querySelectorAll(fieldRowSel));if(n.matches(fieldRowSel)){list.unshift(n);}
-    var all=[];list.forEach(function(r){all.push(r);Array.prototype.forEach.call(r.children,function(c){if(c.classList.contains('vm-field')){all.push(c);}});});return all;}
+  function fieldRowsIn(n){if(n.nodeType!==1){return [];}var cells=Array.prototype.slice.call(n.querySelectorAll('.vm-field'));if(n.classList.contains('vm-field')){cells.unshift(n);}
+    var all=[];cells.forEach(function(c){all.push(c);if(c.parentElement&&all.indexOf(c.parentElement)<0){all.push(c.parentElement);}});return all;}
   if(fieldRowObserver&&window.MutationObserver){new MutationObserver(function(ms){ms.forEach(function(m){
       Array.prototype.forEach.call(m.removedNodes,function(n){fieldRowsIn(n).forEach(function(r){fieldRowObserver.unobserve(r);});});
       Array.prototype.forEach.call(m.addedNodes,function(n){fieldRowsIn(n).forEach(function(r){fieldRowObserver.observe(r);});});});})
