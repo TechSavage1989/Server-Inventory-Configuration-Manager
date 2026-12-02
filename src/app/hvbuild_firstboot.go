@@ -240,7 +240,7 @@ func hvBuildFirstBootSuggest(plan hvBuildPlan, nodeName string, env hvBuildFirst
 	}
 	from := ""
 	if layout != nil {
-		from = " under ESXi (" + layout.Host + ", layout read " + layout.SavedAt.Local().Format("2006-01-02 15:04") + ")"
+		from = " under ESXi (" + layout.Host + ", layout read " + uiWhen(layout.SavedAt) + ")"
 	}
 
 	set("computerName", fb.ComputerName == "", func() bool {

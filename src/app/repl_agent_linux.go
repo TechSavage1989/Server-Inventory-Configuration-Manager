@@ -192,7 +192,7 @@ func runReplAgentLinuxCommand(args []string) int {
 			if service {
 				fmt.Println(text) // journald adds the time
 			} else {
-				fmt.Println(time.Now().Format("15:04:05"), text)
+				fmt.Println(uiClockSec(time.Now()), text)
 			}
 		}
 		notify := func(alert replAlert) {

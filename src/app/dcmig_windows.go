@@ -102,7 +102,7 @@ func (a *application) dcBusy() bool {
 }
 
 func (a *application) dcLog(p *dcPlan, text string) {
-	line := time.Now().Format("2006-01-02 15:04:05") + " "
+	line := uiLogStamp(time.Now()) + " "
 	if p != nil {
 		line += "[" + p.Name + "] "
 	}
@@ -299,7 +299,7 @@ func (h dcScriptHost) Health(ctx context.Context, p *dcPlan, dc string) ([]vmFin
 	if facts == nil || facts.DC == nil {
 		return nil, errors.New("the checks returned nothing")
 	}
-	return preflightDCFindings(facts.DC, facts, time.Now().Format("2006-01-02 15:04")), nil
+	return preflightDCFindings(facts.DC, facts, uiWhen(time.Now())), nil
 }
 
 func (h dcScriptHost) Step(ctx context.Context, p *dcPlan, step string) (dcStepResult, error) {

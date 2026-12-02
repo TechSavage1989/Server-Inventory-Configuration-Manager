@@ -415,7 +415,7 @@ func (a *application) applyMigrateLineLocked(line string) {
 
 func (a *application) migrateLog(format string, values ...any) {
 	a.mu.Lock()
-	a.appendMigrateLogLocked(fmt.Sprintf("%s [GUI] %s", time.Now().Format("2006-01-02 15:04:05"), fmt.Sprintf(format, values...)))
+	a.appendMigrateLogLocked(fmt.Sprintf("%s [GUI] %s", uiLogStamp(time.Now()), fmt.Sprintf(format, values...)))
 	a.mu.Unlock()
 }
 
@@ -1545,7 +1545,7 @@ func (a *application) handleMigrateCancel(response http.ResponseWriter, request 
 		return
 	}
 	a.migrate.cancelRequested = true
-	a.appendMigrateLogLocked(time.Now().Format("2006-01-02 15:04:05") + " [GUI] Stop requested.")
+	a.appendMigrateLogLocked(uiLogStamp(time.Now()) + " [GUI] Stop requested.")
 	if err := os.WriteFile(a.migrate.cancelPath, []byte("stop"), 0600); err != nil {
 		writeJSON(response, http.StatusInternalServerError, map[string]any{"ok": false, "error": "The stop request could not be recorded: " + err.Error()})
 		return

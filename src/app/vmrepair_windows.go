@@ -267,7 +267,7 @@ func (a *application) finishConvertTask(status, message string, report *vmRepair
 	if report != nil {
 		a.convert.repair = report
 	}
-	a.appendConvertLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + message)
+	a.appendConvertLogLocked(uiLogStamp(time.Now()) + " " + message)
 }
 
 func (a *application) convertLog(line string) {

@@ -1054,7 +1054,7 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 					if immediate {
 						err, text = c.Action(callCtx, row.Job, "cutover"), "Cutting over now."
 					} else {
-						err, text = c.Schedule(callCtx, row.Job, &at), "Cuts over at "+at.Local().Format("2006-01-02 15:04")+"."
+						err, text = c.Schedule(callCtx, row.Job, &at), "Cuts over at "+uiWhen(at)+"."
 					}
 				}
 			} else if err = plans(); err == nil {
@@ -1062,7 +1062,7 @@ func (r *asRunner) Run(ctx context.Context, req asBulkRequest, rows []asRow, rep
 					at = now()
 					text = "Cutting over now."
 				} else {
-					text = "Cuts over at " + at.Local().Format("2006-01-02 15:04") + "."
+					text = "Cuts over at " + uiWhen(at) + "."
 				}
 				err = r.plans.ScheduleCutover(row.Plan, []string{row.VM}, at)
 			}

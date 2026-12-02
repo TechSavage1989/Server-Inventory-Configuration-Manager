@@ -102,11 +102,11 @@ func (a *application) serverMoveSnapshotLocked() smStateResponse {
 	}
 	readAt := ""
 	if !m.readAt.IsZero() {
-		readAt = m.readAt.Format("2006-01-02 15:04:05")
+		readAt = uiWhenSec(m.readAt)
 	}
 	discoveredAt := ""
 	if !m.discoveredAt.IsZero() {
-		discoveredAt = m.discoveredAt.Format("2006-01-02 15:04:05")
+		discoveredAt = uiWhenSec(m.discoveredAt)
 	}
 	sites := []string{}
 	if m.read != nil {
@@ -136,7 +136,7 @@ func (a *application) serverMoveLogLocked(text string) {
 
 func (a *application) serverMoveLog(format string, values ...any) {
 	a.mu.Lock()
-	a.serverMoveLogLocked(time.Now().Format("2006-01-02 15:04:05") + " [GUI] " + fmt.Sprintf(format, values...))
+	a.serverMoveLogLocked(uiLogStamp(time.Now()) + " [GUI] " + fmt.Sprintf(format, values...))
 	a.mu.Unlock()
 }
 
@@ -344,7 +344,7 @@ func (a *application) serverMoveFail(message string) {
 	a.mu.Lock()
 	a.serverMove.status = "failed"
 	a.serverMove.message = message
-	a.serverMoveLogLocked(time.Now().Format("2006-01-02 15:04:05") + " [ERROR] " + message)
+	a.serverMoveLogLocked(uiLogStamp(time.Now()) + " [ERROR] " + message)
 	a.mu.Unlock()
 }
 
@@ -659,7 +659,7 @@ func (a *application) handleServerMoveSites(response http.ResponseWriter, reques
 		}
 		if err != nil {
 			a.serverMove.message = err.Error()
-			a.serverMoveLogLocked(time.Now().Format("2006-01-02 15:04:05") + " [ERROR] " + err.Error())
+			a.serverMoveLogLocked(uiLogStamp(time.Now()) + " [ERROR] " + err.Error())
 			return
 		}
 		if input.Action == "stop" {

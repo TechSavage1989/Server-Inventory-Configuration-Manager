@@ -85,7 +85,7 @@ func (a *application) handleVMwareHyperV(response http.ResponseWriter, request *
 	a.vmware.cancel = cancel
 	a.vmware.status = "connecting"
 	a.vmware.message = "Reading Hyper-V host " + label + "."
-	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " " + a.vmware.message)
 	a.mu.Unlock()
 	go func() {
 		defer cancel()

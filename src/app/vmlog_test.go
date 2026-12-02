@@ -51,7 +51,7 @@ func TestVMLogsKeepEachVMsLinesAndRotate(t *testing.T) {
 	if !strings.HasSuffix(strings.TrimSpace(got), "last line") || len(got) > vmLogReadLimit {
 		t.Fatalf("read %d bytes", len(got))
 	}
-	if vmLogStamp("hello", time.Date(2026, 11, 28, 1, 2, 3, 0, time.Local)) != "2026-11-28 01:02:03 hello" {
+	if vmLogStamp("hello", time.Date(2026, 11, 28, 1, 2, 3, 0, time.Local)) != "2026-11-28 01:02:03 AM hello" {
 		t.Fatal("stamp")
 	}
 }

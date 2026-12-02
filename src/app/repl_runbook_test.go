@@ -32,7 +32,7 @@ func TestReplicationRunbookListsEveryJobWithStepsInHTMLAndWord(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(raw)
-	for _, want := range []string{"APP01 &lt;main&gt;", "Test failover", "End test", "Production", "MSSQLSERVER", "2026-11-25 14:19 UTC", "paused for a test failover", "boot from its disks", "Rescan the receiver", "script-src '" + strings.ReplaceAll(vmRunbookScriptHash(), "+", "&#43;") + "'", "<script>" + vmRunbookScript + "</script>", `data-step="a1|cutover|`, "simm-replication-agent"} {
+	for _, want := range []string{"APP01 &lt;main&gt;", "Test failover", "End test", "Production", "MSSQLSERVER", uiWhen(time.Date(2026, 11, 25, 14, 19, 0, 0, time.UTC)), "paused for a test failover", "boot from its disks", "Rescan the receiver", "script-src '" + strings.ReplaceAll(vmRunbookScriptHash(), "+", "&#43;") + "'", "<script>" + vmRunbookScript + "</script>", `data-step="a1|cutover|`, "simm-replication-agent"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the HTML runbook lacks %q", want)
 		}

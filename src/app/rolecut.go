@@ -143,7 +143,7 @@ func vmHostRestartWhy(host string, boot, lastCopy time.Time) string {
 	} else {
 		name = "The source host " + name
 	}
-	return name + " started at " + boot.Local().Format("2006-01-02 15:04") + ", after this disk's last copy, so changed block tracking may have missed writes and the disk is read in full once"
+	return name + " started at " + uiWhen(boot) + ", after this disk's last copy, so changed block tracking may have missed writes and the disk is read in full once"
 }
 
 // --- Role checks on the new VM ---------------------------------------
