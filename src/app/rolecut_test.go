@@ -74,6 +74,30 @@ func TestSQLServerCutoverReadsEveryBlock(t *testing.T) {
 	}
 }
 
+// TestPlanCanTrustChangeTrackingForRoleVMs: the full read at a SQL Server
+// or domain controller cutover is on by default and a plan can turn it off.
+func TestPlanCanTrustChangeTrackingForRoleVMs(t *testing.T) {
+	target := &rcFullReadTarget{mbFakeTarget: &mbFakeTarget{}, roles: map[string][]string{"dental": {rcRoleSQL}}}
+	runner := newMBRunner(filepath.Join(t.TempDir(), "plans.json"), target)
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	runner.now = func() time.Time { return now }
+	if err := runner.Load(); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := runner.Create("P", "vc", mbSettings{SyncMinutes: 60, Concurrency: 4, TrustRoleCBT: true}, mbVMs("dental"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.Sweep()
+	if err := runner.ScheduleCutover(plan.ID, []string{"vm-dental"}, now); err != nil {
+		t.Fatal(err)
+	}
+	runner.Sweep()
+	if why := target.last("dental"); why != "" {
+		t.Fatalf("with the full read turned off the cutover keeps change tracking, got %q", why)
+	}
+}
+
 func TestFailedRoundDistrustsChangeTrackingUntilAFullRound(t *testing.T) {
 	target := &rcFullReadTarget{mbFakeTarget: &mbFakeTarget{}}
 	runner := newMBRunner(filepath.Join(t.TempDir(), "plans.json"), target)
