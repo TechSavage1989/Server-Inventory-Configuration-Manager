@@ -3682,6 +3682,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('SQL01');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.roleCalls.some(c=>c.body.action==='sqlmemory');i++){await f.page.waitForTimeout(100);}
   const c=f.roleCalls.find(c=>c.body.action==='sqlmemory');assert(c&&c.body.vm==='SQL01'&&c.body.instance==='MSSQLSERVER'&&c.body.toMB===48640&&c.body.confirm==='SQL01',JSON.stringify(c&&c.body));
+  // Without a sysadmin login the fix restarts SQL Server, and the dialog says so.
+  await f.page.waitForSelector('#migrateDialog',{state:'hidden'});
+  const k=f.state.vmware.roleChecks[0].checks[1];k.found='not read (no SQL Server login)';k.fix=Object.assign({},k.fix,{fromMB:0,label:'Set it to 47.5 GB (restarts SQL Server)',restart:true,mode:'lower'});
+  const rbtn=f.page.locator('#mpPane [data-rc-fix="SQL01"]');await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPane [data-rc-fix="SQL01"]');return b&&/restarts SQL Server/.test(b.textContent);});
+  await rbtn.click();await dialog.waitFor({state:'visible'});const dt=await dialog.innerText();
+  assert(dt.includes('single-user mode')&&dt.includes('other computer is connected')&&dt.includes('started normally again'),dt);
+  await f.page.locator('#migrateDialogCancel').click();
  }finally{await f.close();}});
  await check('A cut-over VM is one headline, one checklist with one named action per step, and one Details fold, in Migration plans and All jobs and servers',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[

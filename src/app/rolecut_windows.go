@@ -156,7 +156,7 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 				status.Raw = raw
 				checks, settled = rcJudge(r.roles, facts, r.before)
 				if rcHas(r.roles, rcRoleSQL) {
-					checks = append(checks, rcJudgeSQLMemory(facts, status.SQLMemory)...)
+					checks = append(checks, rcJudgeSQLMemory(facts, status.SQLMemory, r.machine.MemoryMB, rcOthersPass(checks))...)
 				}
 			}
 		}
@@ -283,11 +283,23 @@ func (a *application) handleSQLMemoryFix(response http.ResponseWriter, name, ins
 		return
 	}
 	plan, _ := json.Marshal(map[string]any{"instance": fix.Instance, "maxMB": fix.ToMB, "expectMB": fix.FromMB})
-	raw, err := a.runGuestRemoteWith(target, "SqlMemory", plan, guestRemoteExtra{WaitSeconds: 300, VMID: status.HyperVID, LogVM: name})
+	mode, wait := "SqlMemory", 300
+	if fix.Restart {
+		if !rcOthersPass(status.Checks) {
+			writeUserError(response, http.StatusConflict, &userMsg{Say: "SQL Server was not restarted because another role check of " + name + " failed", Do: "Fix that first, run the role checks again, then try again"})
+			return
+		}
+		mode, wait = "SqlMemoryRestart", 1200
+		plan, _ = json.Marshal(map[string]any{"instance": fix.Instance, "maxMB": fix.ToMB, "expectMB": fix.FromMB, "mode": fix.Mode})
+		a.vmwareLogFor(name, "Restarting SQL Server %s once in single-user mode to set its maximum memory, as confirmed.", fix.Instance)
+	}
+	raw, err := a.runGuestRemoteWith(target, mode, plan, guestRemoteExtra{WaitSeconds: wait, VMID: status.HyperVID, LogVM: name})
 	target.password = ""
 	var result struct {
-		OldMB int64 `json:"oldMB"`
-		NewMB int64 `json:"newMB"`
+		OldMB   int64  `json:"oldMB"`
+		NewMB   int64  `json:"newMB"`
+		Changed *bool  `json:"changed"`
+		Note    string `json:"note"`
 	}
 	if err == nil && json.Unmarshal(raw, &result) != nil {
 		err = errors.New("the result could not be read")
@@ -299,9 +311,16 @@ func (a *application) handleSQLMemoryFix(response http.ResponseWriter, name, ins
 		return
 	}
 	text := fmt.Sprintf("SQL Server %s maximum memory changed from %s to %s.", fix.Instance, rcMB(result.OldMB), rcMB(result.NewMB))
+	if result.Changed != nil && !*result.Changed {
+		text = fmt.Sprintf("SQL Server %s maximum memory is %s, so it was left as it is; SQL Server was restarted normally.", fix.Instance, rcMB(result.OldMB))
+	} else if fix.Restart {
+		text += " SQL Server was restarted normally again."
+	}
 	a.vmwareLogFor(name, "%s", text)
 	a.vmLogFiles().Act(vmAction{VM: name, Action: "Set SQL Server maximum memory", By: a.signedInAccount, Result: vmActionDone, Text: text, Where: r.plan.Name})
-	status.SQLMemory = rcNoteSQLMemory(status.SQLMemory, fix.Instance, result.OldMB, result.NewMB, time.Now().UTC())
+	if result.Changed == nil || *result.Changed {
+		status.SQLMemory = rcNoteSQLMemory(status.SQLMemory, fix.Instance, result.OldMB, result.NewMB, time.Now().UTC())
+	}
 	a.roleChecks.Set(*status)
 	_ = a.startRoleChecks(r, status.HyperVID, status.Host)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "message": text, "check": a.roleChecks.Get(name)})

@@ -25,6 +25,11 @@ type rcFix struct {
 	FromMB   int64  `json:"fromMB"`
 	ToMB     int64  `json:"toMB"`
 	Label    string `json:"label"`
+	// Restart is set when no sysadmin login works: the change is made by
+	// restarting SQL Server once in single-user mode (Mode lower sets ToMB
+	// only when the limit is higher; restore only while it is FromMB).
+	Restart bool   `json:"restart,omitempty"`
+	Mode    string `json:"mode,omitempty"`
 }
 
 // rcSQLMemory is one change of an instance's maximum memory.
@@ -74,16 +79,24 @@ func rcSQLMemoryCommand(mb int64) string {
 	return fmt.Sprintf("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)', %d; RECONFIGURE;", mb)
 }
 
-// rcJudgeSQLMemory adds one check per running instance whose maximum memory
-// was read. records are the changes made earlier.
-func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory) []rcCheck {
+// rcJudgeSQLMemory adds one check per running instance. records are the
+// changes made earlier; sourceMB is the memory the VM had before the move (0
+// when not known); othersPass says no other role check failed, the only time
+// a restart in single-user mode is offered.
+func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory, sourceMB int64, othersPass bool) []rcCheck {
 	if facts.SQL == nil || facts.MemoryMB <= 0 {
 		return nil
 	}
 	safe := rcSQLSafeMaxMB(facts.MemoryMB)
 	var out []rcCheck
 	for _, in := range facts.SQL.Instances {
-		if in.Clustered || in.MaxMemoryMB == nil {
+		if in.Clustered || !rcRunningService(in.Service) && in.Service != nil {
+			continue
+		}
+		if in.MaxMemoryMB == nil {
+			if c, ok := rcSQLMemoryUnread(facts, in, safe, records, sourceMB, othersPass); ok {
+				out = append(out, c)
+			}
 			continue
 		}
 		max := *in.MaxMemoryMB
@@ -100,7 +113,15 @@ func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory) []rcCheck {
 				c.Fix = &rcFix{Kind: "sqlmemory", Instance: in.Name, FromMB: max, ToMB: to, Label: label}
 				return
 			}
-			c.Why += " The guest account is not a sysadmin in SQL Server, so it cannot be changed from here: sign in with SQL Server Management Studio as a sysadmin and run " + rcSQLMemoryCommand(to)
+			c.Why += " The guest account is not a sysadmin in SQL Server. Sign in with SQL Server Management Studio as a sysadmin and run " + rcSQLMemoryCommand(to)
+			if othersPass {
+				mode := "lower"
+				if to > max {
+					mode = "restore"
+				}
+				c.Fix = &rcFix{Kind: "sqlmemory", Instance: in.Name, FromMB: max, ToMB: to, Label: label + " (restarts SQL Server)", Restart: true, Mode: mode}
+				c.Why += ", or use " + c.Fix.Label + " before users come back."
+			}
 		}
 		switch {
 		case max >= rcSQLUnlimited:
@@ -157,4 +178,56 @@ func rcFindFix(status *rcStatus, instance string, toMB int64) *rcFix {
 		}
 	}
 	return nil
+}
+
+// rcSQLMemoryUnread is the check of an instance whose maximum memory could
+// not be read (no SQL Server login for the guest account). It is shown only
+// when the VM has less memory than before the move, or a lowered value may be
+// put back, because only then can the limit be a problem.
+func rcSQLMemoryUnread(facts rcFacts, in rcSQLInstance, safe int64, records []rcSQLMemory, sourceMB int64, othersPass bool) (rcCheck, bool) {
+	c := rcCheck{Role: rcRoleSQL, Name: in.Name + ": maximum memory", State: "warn", Found: "not read (no SQL Server login)"}
+	var record *rcSQLMemory
+	for i := range records {
+		if strings.EqualFold(records[i].Instance, in.Name) {
+			record = &records[i]
+		}
+	}
+	mode, to, from := "", safe, int64(0)
+	switch {
+	case record != nil && record.OldMB > record.NewMB && safe-record.NewMB >= 1024:
+		mode, from = "restore", record.NewMB
+		if record.OldMB < to {
+			to = record.OldMB
+		}
+		c.Expected = rcMB(to)
+		c.Why = fmt.Sprintf("It was lowered from %s to %s to fit the smaller VM. The VM now has %s, so it can have %s again.", rcMB(record.OldMB), rcMB(record.NewMB), rcMB(facts.MemoryMB), rcMB(to))
+	case sourceMB > facts.MemoryMB:
+		mode = "lower"
+		c.Expected = "at most " + rcMB(safe) + " of the VM's " + rcMB(facts.MemoryMB)
+		c.Why = fmt.Sprintf("The VM had %s before the move and has %s now. The guest account has no SQL Server login, so whether SQL Server's limit is fixed above what fits could not be read.", rcMB(sourceMB), rcMB(facts.MemoryMB))
+	default:
+		return c, false
+	}
+	c.Why += " Sign in with SQL Server Management Studio as a sysadmin and run " + rcSQLMemoryCommand(to)
+	label := "Set it to " + rcMB(to)
+	if mode == "restore" {
+		label = "Put it back to " + rcMB(to)
+	}
+	if othersPass {
+		c.Fix = &rcFix{Kind: "sqlmemory", Instance: in.Name, FromMB: from, ToMB: to, Label: label + " (restarts SQL Server)", Restart: true, Mode: mode}
+		c.Why += ", or use " + c.Fix.Label + " before users come back: SQL Server is restarted once in single-user mode open only to this application, the limit is changed only if it is higher, and SQL Server is restarted normally again."
+	} else {
+		c.Why += "."
+	}
+	return c, true
+}
+
+// rcOthersPass says no role check other than the maximum memory failed.
+func rcOthersPass(checks []rcCheck) bool {
+	for _, c := range checks {
+		if c.State == "fail" {
+			return false
+		}
+	}
+	return len(checks) > 0
 }

@@ -41,6 +41,12 @@ Modes
   SqlMemory        On the new VM: sets one SQL Server instance's maximum memory
                    to the value the role checks offered, only while it still
                    holds the value they read and the account is a sysadmin.
+  SqlMemoryRestart Without a SQL Server login: refuses while anything outside
+                   the VM is connected to SQL Server, restarts the instance
+                   once in single-user mode open only to this script (as the
+                   local administrator, Microsoft's documented recovery), sets
+                   the maximum memory, and always restarts it normally again,
+                   with SQL Server Agent as it was, and checks it listens.
   SaveBitLocker    Before removing a virtual TPM: writes every BitLocker
                    volume's recovery password to a file in ExportPath (never
                    to the log) and suspends BitLocker until it is resumed.
@@ -56,7 +62,7 @@ machine being moved.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup', 'RoleCheck', 'SqlMemory')]
+    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup', 'RoleCheck', 'SqlMemory', 'SqlMemoryRestart')]
     [string]$Mode,
     [Parameter(Mandatory = $true)][string]$WorkPath,
     [Parameter(Mandatory = $true)][string]$ResultPath,
@@ -1603,6 +1609,122 @@ function Invoke-SqlMemory {
     return [pscustomobject]@{ instance = $name; oldMB = $current; newMB = $set }
 }
 
+function Wait-SqlServiceState {
+    param([string]$Name, [string]$State, [int]$Seconds = 180)
+    $sc = New-Object System.ServiceProcess.ServiceController($Name)
+    try { $sc.WaitForStatus($State, [TimeSpan]::FromSeconds($Seconds)) } catch { throw ('SQL Server service ' + $Name + ' did not reach ' + $State + ' within ' + $Seconds + ' seconds.') }
+}
+
+function Invoke-SqlMemoryRestart {
+    # Microsoft's documented way in for a local administrator when no login
+    # works: start the instance once with -m restricted to one program name;
+    # the local Administrators group is then sysadmin for that one start. The
+    # -m flag is never saved in the service, so any later restart clears it.
+    Add-Type -AssemblyName System.ServiceProcess
+    $plan = Read-JsonFile $PlanPath
+    $name = [string]$plan.instance
+    if ($name -notmatch '^[A-Za-z0-9_$#]{1,32}$') { throw 'The SQL Server instance name is not valid.' }
+    $target = [long]$plan.maxMB
+    $mode = [string]$plan.mode
+    $expect = [long]$plan.expectMB
+    if ($target -lt 512) { throw 'The maximum memory to set is too small.' }
+    if ($mode -ne 'lower' -and $mode -ne 'restore') { throw 'The change to make is not valid.' }
+    $serviceName = 'MSSQLSERVER'; $agentName = 'SQLSERVERAGENT'; $server = '.'
+    if ($name -ne 'MSSQLSERVER') { $serviceName = 'MSSQL$' + $name; $agentName = 'SQLAgent$' + $name; $server = '.\' + $name }
+    $svc = Get-RoleService $serviceName
+    if (-not $svc -or $svc.state -ne 'Running') { throw ('SQL Server ' + $name + ' is not running, so nothing was changed.') }
+    $root = ''
+    try {
+        $id = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL' -ErrorAction Stop).$name
+        if ($id) { $root = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\' + $id }
+    } catch { }
+    if ($root -and (Test-Path -LiteralPath ($root + '\Cluster'))) { throw ('SQL Server ' + $name + ' is a failover cluster instance, so it is not restarted from here.') }
+    # Refuse while anything outside this VM is connected to SQL Server.
+    $procId = (Get-WmiObject -Class Win32_Service -Filter ("Name='" + ($serviceName -replace "'", "''") + "'")).ProcessId
+    $outside = @()
+    try {
+        $outside = @(Get-NetTCPConnection -State Established -OwningProcess $procId -ErrorAction Stop | Where-Object { $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0$|::$)' -and $_.RemoteAddress -ne $_.LocalAddress })
+    } catch { throw ('The connections to SQL Server could not be read, so nothing was changed: ' + $_.Exception.Message) }
+    if ($outside.Count -gt 0) { throw ('SQL Server ' + $name + ' has ' + $outside.Count + ' connection(s) from other computers (' + ((@($outside | ForEach-Object { [string]$_.RemoteAddress } | Select-Object -Unique) -join ', ')) + '), so it was not restarted. Try again before users come back, or set the maximum memory with a sysadmin login.') }
+    $agent = Get-RoleService $agentName
+    $agentWasRunning = ($agent -and $agent.state -eq 'Running')
+    $app = 'ServerInventoryMaxMemory'
+    $result = [pscustomobject]@{ instance = $name; oldMB = 0; newMB = 0; changed = $false; restarted = $false; listening = $false; note = '' }
+    $failure = $null
+    $touched = $false
+    try {
+        if ($agentWasRunning) { Stop-Service -Name $agentName -ErrorAction Stop; Wait-SqlServiceState $agentName 'Stopped' 120 }
+        $touched = $true
+        Stop-Service -Name $serviceName -ErrorAction Stop
+        Wait-SqlServiceState $serviceName 'Stopped' 300
+        Write-GuestLog ('SQL Server ' + $name + ' stopped; starting it once in single-user mode for ' + $app + '.')
+        $sc = New-Object System.ServiceProcess.ServiceController($serviceName)
+        $sc.Start(@('-m' + $app))
+        Wait-SqlServiceState $serviceName 'Running' 300
+        $connection = New-Object System.Data.SqlClient.SqlConnection
+        $connection.ConnectionString = 'Server=' + $server + ';Database=master;Integrated Security=SSPI;Connect Timeout=15;Application Name=' + $app
+        $opened = $false
+        for ($i = 0; $i -lt 24 -and -not $opened; $i++) {
+            try { $connection.Open(); $opened = $true } catch { Start-Sleep -Seconds 5 }
+        }
+        if (-not $opened) { throw ('SQL Server ' + $name + ' did not accept the single-user connection.') }
+        try {
+            $command = $connection.CreateCommand()
+            $command.CommandTimeout = 60
+            $command.CommandText = "SELECT CAST(value_in_use AS bigint) FROM sys.configurations WHERE name = 'max server memory (MB)'"
+            $current = [long]$command.ExecuteScalar()
+            $command.CommandText = "SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = 'show advanced options'"
+            $advanced = [int]$command.ExecuteScalar()
+            $result.oldMB = $current
+            $result.newMB = $current
+            $change = ($mode -eq 'lower' -and $current -gt $target) -or ($mode -eq 'restore' -and $current -eq $expect -and $current -ne $target)
+            if (-not $change) {
+                $result.note = 'SQL Server ' + $name + ' maximum memory is ' + $current + ' MB, so it was left as it is.'
+            } else {
+                if ($advanced -eq 0) { $command.CommandText = "EXEC sys.sp_configure N'show advanced options', 1; RECONFIGURE;"; $null = $command.ExecuteNonQuery() }
+                $command.CommandText = "EXEC sys.sp_configure N'max server memory (MB)', " + $target + "; RECONFIGURE;"
+                $null = $command.ExecuteNonQuery()
+                if ($advanced -eq 0) { $command.CommandText = "EXEC sys.sp_configure N'show advanced options', 0; RECONFIGURE;"; $null = $command.ExecuteNonQuery() }
+                $command.CommandText = "SELECT CAST(value_in_use AS bigint) FROM sys.configurations WHERE name = 'max server memory (MB)'"
+                $result.newMB = [long]$command.ExecuteScalar()
+                $result.changed = $true
+            }
+        } finally { $connection.Dispose() }
+    } catch { $failure = $_.Exception.Message }
+    finally {
+        # Always end with SQL Server started normally, and Agent as it was.
+        try {
+            if ($touched) {
+                $state = (New-Object System.ServiceProcess.ServiceController($serviceName)).Status
+                if ([string]$state -ne 'Stopped') { Stop-Service -Name $serviceName -Force -ErrorAction Stop; Wait-SqlServiceState $serviceName 'Stopped' 300 }
+                Start-Service -Name $serviceName -ErrorAction Stop
+                Wait-SqlServiceState $serviceName 'Running' 300
+            }
+            $result.restarted = $true
+            if ($agentWasRunning) { Start-Service -Name $agentName -ErrorAction Stop }
+        } catch {
+            $failure = (@($failure, ('SQL Server ' + $name + ' did not start again normally: ' + $_.Exception.Message + ' Start it in Services, or restart the VM.')) | Where-Object { $_ }) -join ' '
+        }
+    }
+    if ($result.restarted) {
+        $port = ''
+        if ($root) { try { $tcp = Get-ItemProperty -LiteralPath ($root + '\MSSQLServer\SuperSocketNetLib\Tcp\IPAll') -ErrorAction Stop; $port = [string]$tcp.TcpPort; if (-not $port) { $port = [string]$tcp.TcpDynamicPorts }; $port = ($port -split ',')[0].Trim() } catch { } }
+        $procId = (Get-WmiObject -Class Win32_Service -Filter ("Name='" + ($serviceName -replace "'", "''") + "'")).ProcessId
+        for ($i = 0; $i -lt 24 -and -not $result.listening; $i++) {
+            try {
+                $listen = @(Get-NetTCPConnection -State Listen -OwningProcess $procId -ErrorAction Stop)
+                if ($port -match '^\d+$') { $listen = @($listen | Where-Object { $_.LocalPort -eq [int]$port }) }
+                $result.listening = ($listen.Count -gt 0)
+            } catch { }
+            if (-not $result.listening) { Start-Sleep -Seconds 5 }
+        }
+    }
+    if ($failure) { throw $failure }
+    if (-not $result.listening) { throw ('SQL Server ' + $name + ' started again normally but is not listening for connections yet. Run the role checks again in a minute.') }
+    Write-GuestLog ('SQL Server ' + $name + ' maximum memory ' + $result.oldMB + ' MB to ' + $result.newMB + ' MB; restarted normally.')
+    return $result
+}
+
 function Invoke-RoleCheck {
     $plan = $null
     if ($PlanPath -and (Test-Path -LiteralPath $PlanPath)) { $plan = Read-JsonFile $PlanPath }
@@ -1638,6 +1760,7 @@ try {
         'AutoFixup' { $result = Invoke-AutoFixup }
         'RoleCheck' { $result = Invoke-RoleCheck }
         'SqlMemory' { $result = Invoke-SqlMemory }
+        'SqlMemoryRestart' { $result = Invoke-SqlMemoryRestart }
     }
     Write-JsonFile $ResultPath ([pscustomobject]@{ ok = $true; mode = $Mode; result = $result })
 }

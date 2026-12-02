@@ -22,18 +22,21 @@ func TestSafeSQLMaxMemory(t *testing.T) {
 // fixed at 60 GB gets a review with one fix, and only a sysadmin login gets
 // the button; without one the manual command is given.
 func TestSQLMaxMemoryAboveTheVMIsOfferedAFix(t *testing.T) {
-	checks := rcJudgeSQLMemory(rcMemFacts(54272, 61440, true), nil)
+	checks := rcJudgeSQLMemory(rcMemFacts(54272, 61440, true), nil, 0, true)
 	if len(checks) != 1 || checks[0].State != "warn" || checks[0].Fix == nil || checks[0].Fix.ToMB != 48640 || checks[0].Fix.FromMB != 61440 {
 		t.Fatalf("a limit above the VM is a review with a fix: %+v", checks)
 	}
-	checks = rcJudgeSQLMemory(rcMemFacts(54272, 61440, false), nil)
-	if checks[0].Fix != nil || !strings.Contains(checks[0].Why, "max server memory (MB)', 48640") {
-		t.Fatalf("without a sysadmin login the command is given instead: %+v", checks[0])
+	checks = rcJudgeSQLMemory(rcMemFacts(54272, 61440, false), nil, 0, true)
+	if f := checks[0].Fix; f == nil || !f.Restart || f.Mode != "lower" || f.ToMB != 48640 || !strings.Contains(checks[0].Why, "max server memory (MB)', 48640") {
+		t.Fatalf("without a sysadmin login the command and the restart are offered: %+v", checks[0])
 	}
-	if c := rcJudgeSQLMemory(rcMemFacts(54272, rcSQLUnlimited, true), nil); c[0].State != "pass" || c[0].Fix != nil {
+	if c := rcJudgeSQLMemory(rcMemFacts(54272, 61440, false), nil, 0, false); c[0].Fix != nil {
+		t.Fatalf("the restart is never offered while another role check fails: %+v", c[0])
+	}
+	if c := rcJudgeSQLMemory(rcMemFacts(54272, rcSQLUnlimited, true), nil, 0, true); c[0].State != "pass" || c[0].Fix != nil {
 		t.Fatalf("SQL Server's default limit passes: %+v", c[0])
 	}
-	if c := rcJudgeSQLMemory(rcMemFacts(54272, 32768, true), nil); c[0].State != "pass" {
+	if c := rcJudgeSQLMemory(rcMemFacts(54272, 32768, true), nil, 0, true); c[0].State != "pass" {
 		t.Fatalf("a limit that fits passes: %+v", c[0])
 	}
 }
@@ -43,10 +46,10 @@ func TestSQLMaxMemoryAboveTheVMIsOfferedAFix(t *testing.T) {
 func TestSQLMaxMemoryIsPutBackWhenTheVMGetsItsMemoryBack(t *testing.T) {
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	records := rcNoteSQLMemory(nil, "MSSQLSERVER", 57344, 48640, now)
-	if c := rcJudgeSQLMemory(rcMemFacts(54272, 48640, true), records); c[0].State != "pass" || !strings.Contains(c[0].Why, "56 GB before the move") {
+	if c := rcJudgeSQLMemory(rcMemFacts(54272, 48640, true), records, 0, true); c[0].State != "pass" || !strings.Contains(c[0].Why, "56 GB before the move") {
 		t.Fatalf("at the same memory the lowered value passes and says what it was: %+v", c[0])
 	}
-	c := rcJudgeSQLMemory(rcMemFacts(65536, 48640, true), records)
+	c := rcJudgeSQLMemory(rcMemFacts(65536, 48640, true), records, 0, true)
 	if c[0].State != "warn" || c[0].Fix == nil || c[0].Fix.ToMB != 57344 {
 		t.Fatalf("with the memory back the old value is offered: %+v", c[0])
 	}
@@ -56,5 +59,31 @@ func TestSQLMaxMemoryIsPutBackWhenTheVMGetsItsMemoryBack(t *testing.T) {
 	status := &rcStatus{Checks: c}
 	if rcFindFix(status, "MSSQLSERVER", 57344) == nil || rcFindFix(status, "MSSQLSERVER", 99999) != nil {
 		t.Fatal("only an offered change is accepted")
+	}
+}
+
+// TestSQLMaxMemoryThatCouldNotBeReadIsOfferedARestart: with no SQL Server
+// login the limit cannot be read; only a VM made smaller (or a lowered value
+// to put back) gets the check, and the restart only when the others pass.
+func TestSQLMaxMemoryThatCouldNotBeReadIsOfferedARestart(t *testing.T) {
+	facts := rcFacts{MemoryMB: 54272, SQL: &rcSQLFacts{Instances: []rcSQLInstance{{Name: "MSSQLSERVER"}}}}
+	if c := rcJudgeSQLMemory(facts, nil, 54272, true); len(c) != 0 {
+		t.Fatalf("a VM of the same size needs no check: %+v", c)
+	}
+	c := rcJudgeSQLMemory(facts, nil, 65536, true)
+	if len(c) != 1 || c[0].State != "warn" || c[0].Fix == nil || !c[0].Fix.Restart || c[0].Fix.Mode != "lower" || c[0].Fix.ToMB != 48640 {
+		t.Fatalf("a smaller VM whose limit could not be read is offered the restart: %+v", c)
+	}
+	if c := rcJudgeSQLMemory(facts, nil, 65536, false); c[0].Fix != nil {
+		t.Fatalf("no restart while another check fails: %+v", c[0])
+	}
+	records := rcNoteSQLMemory(nil, "MSSQLSERVER", 57344, 48640, time.Now())
+	facts.MemoryMB = 65536
+	c = rcJudgeSQLMemory(facts, records, 65536, true)
+	if len(c) != 1 || c[0].Fix == nil || c[0].Fix.Mode != "restore" || c[0].Fix.FromMB != 48640 || c[0].Fix.ToMB != 57344 {
+		t.Fatalf("a lowered value is offered back with the restart: %+v", c)
+	}
+	if !rcOthersPass([]rcCheck{{State: "pass"}, {State: "warn"}}) || rcOthersPass([]rcCheck{{State: "fail"}}) || rcOthersPass(nil) {
+		t.Fatal("rcOthersPass")
 	}
 }
