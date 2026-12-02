@@ -67,6 +67,7 @@ func (t *mbHostTarget) checkOldServer(plan *mbPlan, m vmMachine, roles []string,
 		check.Facts = facts
 	}
 	check.Summary = preflightFacts(check)
+	a.noteRoleScan(plan.Server, m.ID, "", vmRoleScanFrom(computer, item.Via, facts, runErr, time.Now()))
 	saved := a.loadPreflightStore(plan.Server)
 	saved[m.ID] = check
 	if err := a.savePreflightStore(plan.Server, saved); err != nil {

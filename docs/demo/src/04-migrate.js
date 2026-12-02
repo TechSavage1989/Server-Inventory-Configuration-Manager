@@ -54,7 +54,7 @@ on('/api/rolecheck',function(q){var n=q.method==='GET'?q.query.get('vm'):q.data.
 function planView(p){
  var sum={total:p.vms.length,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},t=now();
  var vms=p.vms.map(function(v){var o={};for(var k in v){if(k[0]!=='_'){o[k]=v[k];}}
-  o.roles=demoRolesOf(v);o.roleWhy=v.role?'Set by you.':(o.roles.length?'Found by the SQL Server and DC check.':'');
+  o.roles=demoRolesOf(v);o.roleWhy=v.role?'Set by you.':(o.roles.length?'Found inside Windows today.':'');o.found=X.demoRoleHits(v.name,o.roles);
   if(v.state==='waiting'){sum.waiting++;}else if(v.state==='copying'||v.state==='cutting'){sum.copying++;}else if(v.state==='ready'){sum.ready++;}else if(v.state==='testing'){sum.testing++;}else if(v.state==='done'){sum.done++;}else if(v.state==='failed'){sum.failed++;}
   if(v.cutoverAt&&v.state!=='done'){sum.scheduled++;}
   if(!p.paused&&v.state!=='done'&&v.state!=='cutting'&&v.method!=='offline'){var ns=v.lastEnded?Date.parse(v.lastEnded)+p.settings.syncMinutes*MIN:t;o.nextSync=iso(Math.max(ns,t));}
