@@ -292,10 +292,17 @@ try {
         if ([string]$vm.State -ne 'Running') { throw ($ofName + ' is ' + [string]$vm.State + '. Start it or turn it off first; nothing was changed.') }
         # Without a heartbeat, Windows is not running (often a startup repair
         # screen) and Stop-VM would ask whether to turn the VM off, which a
-        # script cannot answer. The fix-up never turns a VM off.
+        # script cannot answer. The fix-up never turns a VM off. A VM just
+        # started (the automatic fix-up runs right after a cutover starts it)
+        # gets up to five minutes for Windows to answer first.
+        $hbUntil = (Get-Date).AddMinutes(5)
+        while ([string]$vm.Heartbeat -notmatch '^Ok' -and [string]$vm.State -eq 'Running' -and (Get-Date) -lt $hbUntil) {
+            Start-Sleep -Seconds 5
+            $vm = Hyper-V\Get-VM -Id $ofId -ErrorAction Stop
+        }
         if ([string]$vm.Heartbeat -notmatch '^Ok') {
             $of.noWindows = $true
-            throw ('Windows is not running in ' + $ofName + ': Hyper-V gets no heartbeat from it (' + [string]$vm.Heartbeat + '), so it is most likely stuck on a startup repair screen. A fix-up cannot help until Windows starts, and nothing was changed. Roll it back, or turn it off and run Fix up without an account again to read why Windows did not start.')
+            throw ('Windows is not running in ' + $ofName + ': Hyper-V got no heartbeat from it for five minutes (' + [string]$vm.Heartbeat + '), so it is most likely stuck on a startup repair screen. A fix-up cannot help until Windows starts, and nothing was changed. Roll it back, or turn it off and run Fix up without an account again to read why Windows did not start.')
         }
         try { Hyper-V\Stop-VM -VM $vm -Confirm:$false -ErrorAction Stop }
         catch {
