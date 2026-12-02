@@ -244,4 +244,41 @@ tickers.push(function(){
   if(cv.t<=lines.length){c.log.push(lines[cv.t-1]);return;}
   c.repair={mode:cv.mode,ok:true,changes:cv.mode==='check'?0:6};end('success',cv.mode==='check'?'Check finished. Nothing was changed.':'Fixed up for '+(c.repairTarget||'the new platform')+'. Undo puts every value back.');}
 });
+/* ---------- Discovery > Other servers (read other Windows servers) ---------- */
+var RD={view:{servers:[
+ {name:'fs01.contoso.example.com',source:'ad',addedAt:'2026-12-01T09:00:00Z',state:'done',percent:100,warnings:2,errors:0,sections:49,readAt:'2026-12-01T09:12:00Z',checkedAt:'2026-12-01T09:01:00Z',package:'D:\\Reports\\FS01_ServerInventory_20261201_0900',
+  facts:{connected:true,computer:'FS01',domain:'contoso.example.com',admin:true,is64:true,psVersion:'5.1',os:'Microsoft Windows Server 2022 Standard',freeBytes:85899345920,account:'CONTOSO\\admin'},
+  checks:[{id:'winrm',state:'ok',title:'PowerShell remoting',say:'FS01 answers on WinRM.'},{id:'admin',state:'ok',title:'Administrator rights',say:'CONTOSO\\admin is an administrator there.'},{id:'ps',state:'ok',title:'Windows PowerShell',say:'5.1, 64-bit.'},{id:'space',state:'ok',title:'Free space',say:'80 GB free on C:.'}],log:['Connected to FS01.','Read 49 sections.','Copied the package (12 MB).']},
+ {name:'legacy-app.contoso.example.com',source:'typed',addedAt:'2026-12-01T09:00:00Z',state:'problem',percent:0,warnings:0,errors:0,sections:0,checkedAt:'2026-12-01T09:02:00Z',message:'legacy-app.contoso.example.com cannot be read yet: fix the checks below.',
+  checks:[{id:'winrm',state:'fail',title:'PowerShell remoting',say:'legacy-app.contoso.example.com did not answer on WinRM.',do:'Turn on PowerShell remoting on the server, then check again.',command:'Enable-PSRemoting -Force',details:'WinRM cannot complete the operation. Verify that the specified computer name is valid.'}]}
+],atOnce:2,account:'',serial:1},directory:{domain:'contoso.example.com',computers:[{name:'FS01',dns:'fs01.contoso.example.com',os:'Windows Server 2022 Standard',lastLogon:'2026-12-01T08:00:00Z'},{name:'APP02',dns:'app02.contoso.example.com',os:'Windows Server 2019 Standard',lastLogon:'2026-12-01T07:00:00Z'},{name:'PRINT01',dns:'print01.contoso.example.com',os:'Windows Server 2016 Standard',lastLogon:'2026-11-30T19:00:00Z'}]}};
+function rdFindRow(n){n=String(n).toLowerCase();for(var i=0;i<RD.view.servers.length;i++){if(RD.view.servers[i].name.toLowerCase()===n){return RD.view.servers[i];}}return null;}
+function rdShortName(n){return String(n).split('.')[0].toUpperCase();}
+function rdOkFacts(r){return {connected:true,computer:rdShortName(r.name),domain:'contoso.example.com',admin:true,is64:true,psVersion:'5.1',os:'Microsoft Windows Server 2019 Standard',freeBytes:64424509440,account:RD.view.account||ACCOUNT};}
+function rdOkChecks(r){return [{id:'winrm',state:'ok',title:'PowerShell remoting',say:rdShortName(r.name)+' answers on WinRM.'},{id:'admin',state:'ok',title:'Administrator rights',say:(RD.view.account||ACCOUNT)+' is an administrator there.'},{id:'ps',state:'ok',title:'Windows PowerShell',say:'5.1, 64-bit.'},{id:'space',state:'ok',title:'Free space',say:'60 GB free on C:.'}];}
+function rdStartRead(r){
+ Object.assign(r,{state:'reading',step:'connect',percent:3,current:'Connecting',sections:0,startedAt:new Date().toISOString(),log:['Connecting to '+r.name+' through PowerShell remoting.']});RD.view.serial++;
+ var steps=['Hardware','Operating system','Storage','Networking','Installed software','Services','Scheduled tasks','Local users and groups','Shares and permissions','Event logs'];
+ steps.forEach(function(s,i){X.later(900*(i+1),function(){if(r.state!=='reading'){return;}r.step='collect';r.current='Collecting '+s;r.sections=(i+1)*5;r.percent=Math.min(92,8+Math.round((i+1)*84/steps.length));r.log.push('Completed: '+s);RD.view.serial++;});});
+ X.later(900*(steps.length+1),function(){if(r.state!=='reading'){return;}r.step='copy';r.current='Copying the package';r.percent=96;r.copyDone=6291456;r.copyTotal=12582912;RD.view.serial++;});
+ X.later(900*(steps.length+2),function(){if(r.state!=='reading'){return;}Object.assign(r,{state:'done',step:'',current:'',percent:100,copyDone:0,copyTotal:0,warnings:1,errors:0,sections:49,readAt:new Date().toISOString(),package:'D:\\Reports\\'+rdShortName(r.name)+'_ServerInventory_20261202_1000',facts:rdOkFacts(r),checks:rdOkChecks(r),message:''});r.log.push('Copied the package (12 MB).');RD.view.serial++;});
+}
+on('/api/remotediscovery',function(q){
+ if(q.method==='GET'){return ok({view:RD.view});}
+ var d=q.data||{},reply={view:RD.view};
+ if(d.action==='add'){reply.added=[];reply.refused=[];(d.servers||[]).forEach(function(x){var n=String(x.name||'').trim();if(!n){return;}if(rdFindRow(n)){reply.refused.push(n+' is already in the list.');return;}RD.view.servers.push({name:n,source:x.source||'typed',addedAt:new Date().toISOString(),state:'idle',percent:0,warnings:0,errors:0,sections:0});reply.added.push(n);});}
+ else if(d.action==='remove'){RD.view.servers=RD.view.servers.filter(function(r){return !(d.names||[]).some(function(n){return n.toLowerCase()===r.name.toLowerCase();});});}
+ else if(d.action==='account'){RD.view.account=d.user||'';}
+ else if(d.action==='atonce'){RD.view.atOnce=d.atOnce;}
+ else if(d.action==='check'||d.action==='read'){reply.queued=[];reply.skipped=[];(d.names||[]).forEach(function(n){var r=rdFindRow(n);if(!r){return;}reply.queued.push(r.name);
+   if(/legacy/i.test(r.name)){Object.assign(r,{state:'checking',step:'check'});X.later(1200,function(){r.state='problem';r.checkedAt=new Date().toISOString();RD.view.serial++;});return;}
+   if(d.action==='check'){Object.assign(r,{state:'checking',step:'check'});X.later(1200,function(){Object.assign(r,{state:'ready',step:'',facts:rdOkFacts(r),checks:rdOkChecks(r),checkedAt:new Date().toISOString(),message:''});RD.view.serial++;});}
+   else{rdStartRead(r);}});}
+ else if(d.action==='stop'){(d.names||[]).forEach(function(n){var r=rdFindRow(n);if(r){r.state='stopped';r.percent=0;r.message='Stopped. Nothing was left on the server.';}});}
+ else if(d.action==='directory'){reply.domain=RD.directory.domain;reply.computers=RD.directory.computers;}
+ else if(d.action==='open'||d.action==='folder'){var r=rdFindRow((d.names||[])[0]||'');if(!r||!r.package){return J(404,{ok:false,error:'That server has not been read yet. Read it first.'});}
+   if(d.action==='open'){S.loadedReportAvailable=true;S.loadedReportSerial++;}}
+ else{return bad('That action is not known.');}
+ RD.view.serial++;return ok(reply);
+});
 })();
