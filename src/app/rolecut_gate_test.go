@@ -70,6 +70,7 @@ func rcGateRunner(t *testing.T, target *rcGateTarget, settings mbSettings) (*mbR
 		t.Fatal(err)
 	}
 	runner.Sweep()
+	runner.SetTestCheck(plan.ID, "vm-dental", &rcTestCheck{TestVM: "dental-TEST", State: rcPassed, Finished: now})
 	return runner, plan, now
 }
 

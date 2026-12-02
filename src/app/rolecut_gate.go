@@ -32,6 +32,9 @@ type rcGate struct {
 	Skipped string `json:"skipped,omitempty"`
 	// Running is set while a check asked for by hand runs.
 	Running bool `json:"running,omitempty"`
+	// Test is set when the cutover waits for SQL Server checks on a test VM
+	// rather than for the old server's checks (rolecut_testvm.go).
+	Test bool `json:"test,omitempty"`
 }
 
 // Passed says whether the cutover may start.
@@ -103,6 +106,9 @@ func rcGateText(g *rcGate) string {
 	if g == nil || len(g.Blocks) == 0 {
 		return ""
 	}
+	if g.Computer == "" && len(g.Blocks) == 1 && strings.Contains(g.Blocks[0], "test VM") {
+		return "The cutover did not start and nothing was changed. " + g.Blocks[0]
+	}
 	return fmt.Sprintf("The cutover did not start and nothing was changed: the old server did not pass %s before the cutover. %s", vmPlural(len(g.Blocks), "check", "checks"), strings.Join(g.Blocks, " "))
 }
 
@@ -115,6 +121,11 @@ func (r *mbRunner) checkGate(plan *mbPlan, vm *mbVM, log func(string)) (*rcGate,
 			log("Cutting over without the checks of the old server, as chosen.")
 		}
 		return nil, true
+	}
+	if why := rcTestGateBlock(vm, roles, r.now()); why != "" {
+		gate := rcGate{CheckedAt: r.now().UTC(), Blocks: []string{why}, Test: true}
+		log(rcGateText(&gate))
+		return &gate, false
 	}
 	target, ok := r.target.(mbRoleGateTarget)
 	if !ok {
