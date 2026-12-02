@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 )
@@ -44,15 +45,23 @@ func (a *application) startTestRoleChecks(plan mbPlan, vm mbVM, test mbTest) {
 		finish(rcFailed, "The test VM "+test.Name+"'s ID was not recorded, so SQL Server was not checked on it. Use Test VM console (it finds the test VM), then Run the checks on the test VM.")
 		return
 	}
-	host := mbHANode(&plan)
+	host, err := a.guestFixHostFor(test.Name, test.VMID, mbHANode(&plan))
 	r.vm.Name, r.roles = test.Name, roles
 	r.before = nil
-	target, err := a.guestAutoTarget(r.machine, test.VMID, host)
+	var target guestTarget
+	if err == nil {
+		target, err = a.guestAutoTarget(r.machine, test.VMID, host)
+	}
 	if err == nil && (target.User == "" || target.password == "") {
 		finish(rcAccount, "SQL Server was not checked on the test VM "+test.Name+": the checks need an account that is an administrator in "+vm.Name+". Enter it here (a domain account signs in on the isolated test VM only if Windows has it cached; .\\Administrator always works), then Run the checks on the test VM.")
 		return
 	}
 	if err != nil {
+		var msg *userMsg
+		if errors.As(err, &msg) {
+			finish(rcFailed, "SQL Server was not checked on the test VM "+test.Name+": "+msg.Say+". "+msg.Do+".")
+			return
+		}
 		finish(rcFailed, "SQL Server was not checked on the test VM "+test.Name+": "+strings.TrimSuffix(err.Error(), ".")+".")
 		return
 	}

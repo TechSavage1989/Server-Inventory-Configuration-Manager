@@ -69,3 +69,16 @@ func TestUntestedSQLServerCutoverIsBlockedWithNothingChanged(t *testing.T) {
 		t.Fatalf("checks on a test VM need one: %v", err)
 	}
 }
+
+func TestRoleCheckRefusalSaysHowItReachedWindowsAndWhatWindowsSaid(t *testing.T) {
+	err := "The VM refused the account MATCHC\\hubtech. Windows inside the VM checks it itself ... Windows said: The credential is invalid."
+	if got := rcWindowsSaid(err); got != " Windows said: The credential is invalid." {
+		t.Fatalf("%q", got)
+	}
+	if rcWindowsSaid("timed out") != "" {
+		t.Fatal("no words, nothing added")
+	}
+	if got := rcReachedThrough(guestTarget{Mode: "hostdirect", Host: "HV-HOST02"}); !strings.Contains(got, "on HV-HOST02") {
+		t.Fatal(got)
+	}
+}

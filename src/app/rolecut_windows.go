@@ -123,7 +123,13 @@ func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
 	if before := a.roleChecks.Get(name); before != nil {
 		status.SQLMemory = before.SQLMemory
 	}
-	target, err := a.guestAutoTarget(r.machine, hyperVID, host)
+	// Reach the VM on the node it runs on now, not where it was created.
+	where, err := a.guestFixHostFor(name, hyperVID, host)
+	var target guestTarget
+	if err == nil {
+		status.Host = where
+		target, err = a.guestAutoTarget(r.machine, hyperVID, where)
+	}
 	if err == nil && (target.User == "" || target.password == "") {
 		status.State, status.Finished = rcAccount, now
 		status.Message = "The role checks of " + name + " need an account that is an administrator in " + name + ". Enter it here, then use Run the role checks."
@@ -132,7 +138,12 @@ func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
 	}
 	if err != nil {
 		status.State, status.Finished = rcFailed, now
-		status.Message = "The role checks of " + name + " could not start: " + err.Error() + "."
+		var msg *userMsg
+		if errors.As(err, &msg) {
+			status.Message = "The role checks of " + name + " could not start: " + msg.Say + ". " + msg.Do + "."
+		} else {
+			status.Message = "The role checks of " + name + " could not start: " + strings.TrimSuffix(err.Error(), ".") + "."
+		}
 		a.roleChecks.Set(status)
 		return err
 	}
@@ -187,7 +198,7 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 			if strings.Contains(err.Error(), "refused the account") {
 				status.State, status.Finished = rcAccount, time.Now().UTC()
 				status.RefusedUser = target.User
-				status.Message = "Windows in " + name + " refused the guest administrator account " + target.User + ", so its roles were not checked. Enter an account that is an administrator in " + name + " here, then use Run the role checks."
+				status.Message = "Windows in " + name + " refused the guest administrator account " + target.User + rcReachedThrough(target) + ", so its roles were not checked. Check the password held here (Forget, then type it again), or enter another account that is an administrator in " + name + ", then use Run the role checks." + rcWindowsSaid(err.Error())
 				a.roleChecks.Set(status)
 				a.vmwareLogFor(name, "%s", status.Message)
 				a.noteTestCheck(status)

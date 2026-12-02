@@ -974,3 +974,26 @@ func rcMarkedByHand(before *rcStatus, name, by string, now time.Time) rcStatus {
 	out.Message = "Marked as checked by hand" + who + " on " + uiWhen(now) + ". The application did not read the roles; the checks it ran are kept below."
 	return out
 }
+
+// rcWindowsSaid is Windows' own words from a guest connection error, so a
+// refusal shows what PowerShell Direct reported ("" when there are none).
+func rcWindowsSaid(text string) string {
+	if i := strings.LastIndex(text, "Windows said: "); i >= 0 {
+		said := strings.TrimSpace(text[i+len("Windows said: "):])
+		if said != "" {
+			return " Windows said: " + said
+		}
+	}
+	return ""
+}
+
+// rcReachedThrough says how the checks reached Windows in the VM.
+func rcReachedThrough(t guestTarget) string {
+	switch t.Mode {
+	case "direct":
+		return " (through PowerShell Direct on this Hyper-V host)"
+	case "hostdirect":
+		return " (through PowerShell Direct on " + t.Host + ")"
+	}
+	return ""
+}
