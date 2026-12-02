@@ -301,6 +301,15 @@ type rbWindowsOps struct{ a *application }
 
 func (o *rbWindowsOps) runHyperV(ctx context.Context, rec *rbRecord, script string, log func(string)) ([]string, error) {
 	a := o.a
+	// The new VM may have moved to another node since it was created
+	// (AGENTS rule 151): ask where it runs now, every time.
+	if rec.New.ID != "" {
+		node, err := a.vmOwnerNode(ctx, rec.New.ID, rec.New.Name, rec.New.Host, log)
+		if err != nil {
+			return nil, err
+		}
+		rec.New.Host = node
+	}
 	if rec.New.Host == "" {
 		out, err := vmRunPowerShell(script)
 		lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
@@ -440,7 +449,7 @@ func (o *rbWindowsOps) StartSource(ctx context.Context, rec *rbRecord, log func(
 		defer func() { options.Password = "" }()
 		return vmPowerOnSource(ctx, options, rec.Source.VMID, rec.Source.Name, log)
 	case "hyperv":
-		return o.a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log).run(ctx, "Start", rec.Source.VMID, []string{"-VMName", rec.Source.Name}, nil)
+		return o.a.hypervSourceHostNow(ctx, rec, log).run(ctx, "Start", rec.Source.VMID, []string{"-VMName", rec.Source.Name}, nil)
 	}
 	return errors.New("this kind of old machine is not known")
 }
@@ -622,7 +631,7 @@ func (a *application) markSourceAfterFixup(name string) {
 // (Move-HyperVVM.ps1 Rename) under the same rules as a VMware VM: powered
 // off, still its own name, the record saved first.
 func (a *application) hypervMarkSource(ctx context.Context, rec *rbRecord, target, records string, log func(string)) (string, string, error) {
-	host := a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log)
+	host := a.hypervSourceHostNow(ctx, rec, log)
 	var state struct {
 		Name       string `json:"name"`
 		PowerState string `json:"powerState"`
@@ -660,7 +669,7 @@ func (a *application) hypervUnmarkSource(ctx context.Context, rec *rbRecord, log
 	var result struct {
 		Renamed bool `json:"renamed"`
 	}
-	err = a.hypervHostFor(hypervSourceHost(rec.Source.Server, rec.Source.Host), log).run(ctx, "RestoreName", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName,
+	err = a.hypervSourceHostNow(ctx, rec, log).run(ctx, "RestoreName", rec.Source.VMID, []string{"-VMName", record.VM, "-NewName", record.NewName,
 		"-NoteBase64", base64.StdEncoding.EncodeToString([]byte(record.Annotation)), "-ExpectNoteBase64", base64.StdEncoding.EncodeToString([]byte(record.NewAnnotation))}, &result)
 	return result.Renamed, err
 }

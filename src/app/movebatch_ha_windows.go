@@ -45,7 +45,10 @@ func (t *mbHostTarget) ClusterRole(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	if err != nil {
 		return mbHA{}, err
 	}
-	node := mbVMNode(plan, vm)
+	node, err := t.planVMNodeNow(ctx, plan, vm, vm.HyperVID, "", log)
+	if err != nil {
+		return mbHA{State: mbHAFailed, At: time.Now().UTC(), Message: err.Error(), Detail: err.Error()}, nil
+	}
 	var created struct {
 		Lines []string `json:"lines"`
 	}
