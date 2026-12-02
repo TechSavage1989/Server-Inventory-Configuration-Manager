@@ -484,3 +484,54 @@ func TestVMwareRoundWaitsForDatastoreSpaceBeforeItsSnapshot(t *testing.T) {
 		t.Fatal("datastore of path")
 	}
 }
+
+func TestRunningVMsAreReadOneAtATimePerHostAndDatastore(t *testing.T) {
+	g := newPGGuard(defaultPGSettings())
+	vm := func(name, host, ds, power string) vmMachine {
+		return vmMachine{Name: name, Host: host, Datacenter: "dc", PowerState: power, Disks: []vmDisk{{Datastore: ds}}}
+	}
+	release1, why := g.TryAcquire("SQL01", pgSlotKeysFor(vm("SQL01", "esx01", "DS1", "poweredOn"), "hv01"))
+	if why != "" {
+		t.Fatal(why)
+	}
+	if _, why := g.TryAcquire("APP01", pgSlotKeysFor(vm("APP01", "esx01", "DS2", "poweredOn"), "hv01")); !strings.Contains(why, "host esx01") {
+		t.Fatalf("a second running VM on the same host must wait: %q", why)
+	}
+	if _, why := g.TryAcquire("APP02", pgSlotKeysFor(vm("APP02", "esx02", "DS1", "poweredOn"), "hv01")); !strings.Contains(why, "datastore DS1") {
+		t.Fatalf("a second running VM on the same datastore must wait: %q", why)
+	}
+	// A VM that is off holds no snapshot and only counts against the other caps.
+	releaseOff, why := g.TryAcquire("OLD01", pgSlotKeysFor(vm("OLD01", "esx01", "DS1", "poweredOff"), "hv02"))
+	if why != "" {
+		t.Fatalf("a powered-off VM must not wait for the running-VM cap: %q", why)
+	}
+	releaseOff()
+	release2, why := g.TryAcquire("APP03", pgSlotKeysFor(vm("APP03", "esx03", "DS3", "poweredOn"), "hv02"))
+	if why != "" {
+		t.Fatal(why)
+	}
+	release1()
+	release3, why := g.TryAcquire("APP01", pgSlotKeysFor(vm("APP01", "esx01", "DS2", "poweredOn"), "hv01"))
+	if why != "" {
+		t.Fatalf("once the first is done the next running VM starts: %q", why)
+	}
+	release2()
+	release3()
+	// The cap is a setting: 0 turns it off, and a file saved before it keeps 1.
+	s := defaultPGSettings()
+	s.MaxRunningPerSourceHost, s.MaxRunningPerDatastore = 0, 0
+	g = newPGGuard(s)
+	g.TryAcquire("A", pgSlotKeysFor(vm("A", "esx01", "DS1", "poweredOn"), ""))
+	if _, why := g.TryAcquire("B", pgSlotKeysFor(vm("B", "esx01", "DS2", "poweredOn"), "")); why != "" {
+		t.Fatalf("with no cap the second running VM starts: %q", why)
+	}
+	s.MaxRunningPerSourceHost = 9
+	if validatePGSettings(&s) == nil {
+		t.Fatal("9 running VMs per host must be refused")
+	}
+	dir := t.TempDir()
+	os.WriteFile(pgSettingsPath(dir), []byte(`{"schema":1,"reservePercent":10,"reserveGB":50,"stopPercent":5,"stopGB":20,"growthPercent":10,"growthMinGB":4,"maxCopies":4,"maxPerDatastore":2,"maxPerSourceHost":2,"maxPerTarget":2}`), 0600)
+	if got := loadPGSettings(dir); got.MaxRunningPerSourceHost != 1 || got.MaxRunningPerDatastore != 1 {
+		t.Fatalf("a file saved before the setting must keep the default, got %+v", got)
+	}
+}

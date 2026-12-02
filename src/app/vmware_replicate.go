@@ -648,8 +648,21 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 		defer cancel()
 		stage("cleanup", "")
 		log("Removing the replication snapshot.")
-		if err := vmRemoveReplicaSnapshotProgress(cleanup, client, snapshot, vmStagePercent(stage, "cleanup")); err != nil {
-			log("Could not remove the replication snapshot: " + err.Error() + ". Remove \"" + vmReplicaSnapshotName + "\" in vSphere.")
+		removeErr := vmRemoveReplicaSnapshotProgress(cleanup, client, snapshot, vmStagePercent(stage, "cleanup"))
+		if removeErr != nil {
+			log("Could not remove the replication snapshot: " + removeErr.Error() + ". Remove \"" + vmReplicaSnapshotName + "\" in vSphere.")
+		}
+		// Read the VM again: the snapshot must be gone and no disk may be
+		// left running on a delta (vmware_cleanupcheck.go).
+		problem, checkErr := vmCheckAfterCleanup(cleanup, collector, ref, removeErr)
+		switch {
+		case checkErr != nil:
+			log("Could not read the VM again after removing the replication snapshot: " + checkErr.Error() + ".")
+		case problem != "":
+			log("Needs attention: " + problem)
+		}
+		if report := vmCleanupReportFrom(ctx); report != nil && checkErr == nil {
+			report(problem)
 		}
 	}()
 

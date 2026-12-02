@@ -453,7 +453,7 @@ func (c cliRun) plan(args cliArgs) cliOutcome {
 func mbSettingsFromProfile(p migrationProfile) mbSettings {
 	o := p.Options
 	return mbSettings{SyncMinutes: p.SyncMinutes, Concurrency: p.Concurrency, Throttle: p.Throttle, CopyRoot: p.CopyRoot, VMFolder: p.VMFolder, TestSwitch: p.TestSwitch,
-		KeepMAC: o.KeepMAC, StartVMs: o.StartVMs, Cluster: o.Cluster, Quiesce: o.Quiesce, EjectMedia: o.EjectMedia, DisconnectSource: o.DisconnectSource, FixUp: o.FixUp, NewIdentity: o.NewIdentity, KeepTimeSync: o.KeepTimeSync}
+		KeepMAC: o.KeepMAC, StartVMs: o.StartVMs, Cluster: o.Cluster, Quiesce: o.Quiesce, EjectMedia: o.EjectMedia, DisconnectSource: o.DisconnectSource, FixUp: o.FixUp, NewIdentity: o.NewIdentity, KeepTimeSync: o.KeepTimeSync, TrustRoleCBT: o.TrustRoleCBT, SkipRoleGate: o.SkipRoleGate}
 }
 
 func (c cliRun) planAction(command string, args cliArgs) cliOutcome {

@@ -20,7 +20,7 @@ var timers=[];function later(ms,fn){timers.push({at:now()+ms,fn:fn});}
 /* ---------- main application state ---------- */
 var logs=[];
 function log(text){logs.push('['+stamp()+'] '+text);}
-var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
+var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,maxRunningPerSourceHost:1,maxRunningPerDatastore:1,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick',timeFormat:'12'},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
@@ -74,7 +74,7 @@ on('/api/preferences',function(q){savedPrefs={schema:1,options:q.data};return ok
 // Remembered places (ui_place.go): kept for this visit only.
 var uiPlace={};
 on('/api/ui-place',function(q){if(q.method==='GET'){return ok({place:uiPlace});}uiPlace=q.data||{};return ok();});
-on('/api/ui-settings',function(q){var u=Object.assign({},S.ui,q.data||{});if(['none','tick','prompt','typed'].indexOf(u.confirmStyle)<0){return bad('Choose how changes are confirmed.');}if(u.timeFormat!=='12'&&u.timeFormat!=='24'){return bad('Choose how times are shown: 12-hour or 24-hour.');}S.ui={schema:1,confirmStyle:u.confirmStyle,timeFormat:u.timeFormat};return ok({ui:S.ui});});
+on('/api/ui-settings',function(q){var u=Object.assign({},S.ui,q.data||{});if(['none','tick','prompt','typed'].indexOf(u.confirmStyle)<0){return bad('Choose how changes are confirmed.');}if(u.timeFormat!=='12'&&u.timeFormat!=='24'){return bad('Choose how times are shown: 12-hour or 24-hour.');}if(u.theme&&u.theme!=='light'&&u.theme!=='dark'){return bad('Choose Light, Dark or Follow Windows.');}S.ui={schema:1,confirmStyle:u.confirmStyle,timeFormat:u.timeFormat,theme:u.theme||''};return ok({ui:S.ui});});
 on('/api/recovery-points',function(q){if(q.method==='GET'){return ok({recoveryPoints:S.recoveryPoints,defaults:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100}});}var d=q.data;
  if(d.keep<0||d.keep>96){return bad('Keep 0 to 96 earlier recovery points.');}if(d.maxHours<0||d.maxHours>720){return bad('Keep recovery points for at most 720 hours (0 is no age limit).');}if(d.checkpointHours<0||d.checkpointHours>720){return bad('Keep checkpoints of new VMs for 1 to 720 hours.');}
  S.recoveryPoints=d;log('Recovery points: keep '+d.keep+' earlier points.');return ok({recoveryPoints:d});});

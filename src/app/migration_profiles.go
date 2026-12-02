@@ -35,6 +35,8 @@ type migrationProfileOptions struct {
 	FixUp            bool `json:"fixUp"`
 	NewIdentity      bool `json:"newIdentity,omitempty"`
 	KeepTimeSync     bool `json:"keepTimeSync,omitempty"`
+	TrustRoleCBT     bool `json:"trustRoleCBT,omitempty"`
+	SkipRoleGate     bool `json:"skipRoleGate,omitempty"`
 }
 
 type migrationProfile struct {

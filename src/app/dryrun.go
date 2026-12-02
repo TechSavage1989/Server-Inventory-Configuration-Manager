@@ -109,11 +109,11 @@ type drHistory struct {
 func drHistoryFrom(plans []*mbPlan) drHistory {
 	h := drHistory{change: map[string]int64{}}
 	for _, plan := range plans {
-		minutes := plan.Settings.SyncMinutes
-		if minutes <= 0 {
-			minutes = 60
-		}
 		for _, vm := range plan.VMs {
+			minutes := mbSettingsFor(plan.Settings, vm).SyncMinutes
+			if minutes <= 0 {
+				minutes = 60
+			}
 			if vm.LastSeconds >= 60 && vm.LastRead >= drMinMeasured {
 				h.rates = append(h.rates, float64(vm.LastRead)/float64(vm.LastSeconds))
 			}
