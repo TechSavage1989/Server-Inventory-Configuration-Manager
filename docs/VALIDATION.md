@@ -1,3 +1,11 @@
+## Release preparation for 3.5.3
+
+3.5.3 release preparation (2026-12-02). Every feature has its own icon and the status bar buttons follow light and dark mode; every greyed-out button and menu item says why on hover; a VMware VM a plan cut over opens its new VM's console and its plan row from Discovery (#536, rules 166 to 168). A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (#540, rule 165). The published upgrade starts from the signed v3.5.2 executable, SHA-256 bc3982d3e1c36156010976298ff2ac98d6d02ae2c3c4ae93cf43a6e0d601193e. The new icons on a real high-DPI screen still need field validation.
+
+## Published 3.5.2
+
+v3.5.2 was published 2026-12-02 13:59 UTC (8:59 AM Eastern) from main d45ca486 (batch #541 merge commit 8b1cf0c with #515, #528, #530, #531, #532, #533, #534, #535, #537, #538 and #539). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46894544616 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.1. Stable EXE SHA-256 bc3982d3e1c36156010976298ff2ac98d6d02ae2c3c4ae93cf43a6e0d601193e, 36718384 bytes, the baseline for the next published-upgrade check. Not field-validated: finding the owner node on a real cluster after a VM moved, and the SQL checks inside a real test VM.
+
 ## Release preparation for 3.5.2
 
 3.5.2 release preparation (2026-12-02). Every step that acts on a Hyper-V VM by its ID asks which node holds it when it starts, instead of the host recorded at the cutover: fix-ups, role checks, roll back, checkpoints, Make highly available and Delete the new VM (#531, rule 160). The VM console of a clustered VM opens on the node that owns it, and Virtual Machine Connection and the enhanced session do too (#530, rule 68). The published upgrade starts from the signed v3.5.1 executable, SHA-256 e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd. Finding the owner node on a real cluster after a VM moved still needs field validation.
