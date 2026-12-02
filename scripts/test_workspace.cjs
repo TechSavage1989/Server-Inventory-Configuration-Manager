@@ -3971,11 +3971,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateDialog').waitFor({state:'hidden'}).catch(()=>{});
   assert.equal(await f.page.locator('#vmGuestUser').inputValue(),'EXAMPLE\\admin','the fix-up account is filled in');
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
+  // The server then reports the machine it holds, as the real one does.
+  f.state.vmware.guestTarget={mode:'direct',vm:'DC02',computer:'',host:'',user:'EXAMPLE\\admin',label:'DC02',modeName:'PowerShell Direct'};
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   // Signing in opens Record settings, never skips it; a VM already cut over
   // says which recording its fix-up uses instead of offering Record settings.
-  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));assert(await f.page.locator('#vmGuestCapture').isHidden());
+  await f.page.waitForFunction(()=>{const r=document.getElementById('pfRecordNote'),c=document.getElementById('vmGuestCapture');return !!r.offsetParent&&!c.offsetParent;},null,{timeout:5000});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
