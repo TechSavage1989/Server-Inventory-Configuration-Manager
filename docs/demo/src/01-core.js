@@ -78,6 +78,13 @@ on('/api/ui-settings',function(q){var u=Object.assign({},S.ui,q.data||{});if(['n
 on('/api/recovery-points',function(q){if(q.method==='GET'){return ok({recoveryPoints:S.recoveryPoints,defaults:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100}});}var d=q.data;
  if(d.keep<0||d.keep>96){return bad('Keep 0 to 96 earlier recovery points.');}if(d.maxHours<0||d.maxHours>720){return bad('Keep recovery points for at most 720 hours (0 is no age limit).');}if(d.checkpointHours<0||d.checkpointHours>720){return bad('Keep checkpoints of new VMs for 1 to 720 hours.');}
  S.recoveryPoints=d;log('Recovery points: keep '+d.keep+' earlier points.');return ok({recoveryPoints:d});});
+// Earlier output outside the output folder (output_tidy.go): a fictional
+// Desktop with two reads made before the output folder was moved off it.
+var tidyDesk='C:\\Users\\admin\\Desktop',tidyItems=[{name:'VMware_vc01.example.com',what:'VMware discovery read',folder:true,bytes:48234496,exists:true},{name:'Verification',what:'Reports',folder:true,bytes:912384,exists:false}];
+function tidyView(){return {outputRoot:S.defaultOutputRoot,folders:tidyItems.length?[{folder:tidyDesk,items:tidyItems}]:[]};}
+on('/api/output-root/tidy',function(q){if(q.method==='GET'){return ok(tidyView());}var names=(q.data&&q.data.names)||[],moved=[];
+ tidyItems=tidyItems.filter(function(it){if(names.indexOf(it.name)>=0){moved.push(it.name);return false;}return true;});log('Moved '+moved.length+' item(s) of earlier output into '+S.defaultOutputRoot+'.');
+ return ok(Object.assign(tidyView(),{result:{moved:moved,left:[],failed:[]}}));});
 on('/api/output-root',function(q){S.defaultOutputRoot=q.data.outputRoot;S.outputRoot=q.data.outputRoot;return ok({outputRoot:q.data.outputRoot,saved:true});});
 var vddk={folder:'C:\\VDDK\\vmware-vix-disklib-distrib',ready:true,version:'8.0.3 build 24022515',signer:'Broadcom Inc.',loaded:true,message:'VDDK 8.0.3 build 24022515 (signed by Broadcom Inc.) is ready. Copies of running VMware VMs read only changed blocks through it.'};
 on('/api/vddk',function(q){if(q.method==='GET'){return ok({vddk:vddk});}

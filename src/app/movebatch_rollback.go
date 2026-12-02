@@ -393,3 +393,38 @@ func (r *mbRunner) FixUpOffline(planName string, vmName ...string) bool {
 	}
 	return false
 }
+
+// mbNewVMRef is where a cut-over plan VM's new Hyper-V VM was recorded
+// outside the plan (a cutover's rollback record or its fix-up).
+type mbNewVMRef struct {
+	ID, From string
+}
+
+// FillNewVMIDs gives a cut-over plan VM that has no new VM ID recorded
+// the ID its rollback record or fix-up kept, so every list offers its new
+// VM's console (2026-12-02: MATCHC-DC01 showed only Open plan and Log in
+// All jobs and servers). find answers by plan name and VM name. It
+// returns the names of the VMs it filled.
+func (r *mbRunner) FillNewVMIDs(find func(planName, vmName string) (mbNewVMRef, bool)) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var filled []string
+	for _, plan := range r.plans {
+		for _, vm := range plan.VMs {
+			if vm.State != mbDone || vm.HyperVID != "" || vm.RolledBack != nil {
+				continue
+			}
+			ref, ok := find(plan.Name, vm.Name)
+			if !ok || !vmHyperVIDPattern.MatchString(strings.Trim(ref.ID, "{}")) {
+				continue
+			}
+			vm.HyperVID = strings.Trim(ref.ID, "{}")
+			r.logFor(vm.Name, "The new Hyper-V VM's ID was taken from "+ref.From+", so its console opens from every list.")
+			filled = append(filled, vm.Name)
+		}
+	}
+	if len(filled) > 0 {
+		_ = r.saveLocked()
+	}
+	return filled
+}
