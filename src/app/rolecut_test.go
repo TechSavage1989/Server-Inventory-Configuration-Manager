@@ -344,3 +344,40 @@ func TestSetRoleOnAPlanVM(t *testing.T) {
 		t.Fatal("an unknown role must be refused")
 	}
 }
+
+func TestRoleCheckProgressSaysWhatIsStillStartingAndWhenItGivesUp(t *testing.T) {
+	checks := []rcCheck{
+		{Name: "MSSQLSERVER: service", State: "pass", Found: "Running"},
+		{Name: "MSSQLSERVER: databases", State: "fail", Found: "Still recovering: Dental (RECOVERING)"},
+		{Name: "MSSQLSERVER: SQL Server Agent", State: "fail", Found: "StartPending"},
+	}
+	waiting := rcStillStarting(checks)
+	if len(waiting) != 2 || waiting[0] != "MSSQLSERVER: databases: Still recovering: Dental (RECOVERING)" {
+		t.Fatalf("waiting = %q", waiting)
+	}
+	next := time.Date(2026, 12, 2, 14, 1, 0, 0, time.UTC)
+	text := rcWaitMessage("SQL01", 2, waiting, next, next.Add(17*time.Minute))
+	for _, want := range []string{"Still starting on SQL01", "Dental (RECOVERING)", "Try 2 of up to 21", "the next try is at", "report it as failed", "Roll back"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("%q lacks %q", text, want)
+		}
+	}
+	if rcMaxTries != 21 {
+		t.Fatalf("rcMaxTries = %d", rcMaxTries)
+	}
+	if got := rcTimedOut("Needs attention: role checks failed on SQL01 (x).", 21); !strings.Contains(got, "still not up after 21 tries over 20 minutes") {
+		t.Fatal(got)
+	}
+}
+
+func TestRoleChecksMarkedByHandCountAsDoneAndKeepTheChecks(t *testing.T) {
+	before := &rcStatus{VM: "SQL01", Roles: []string{rcRoleSQL}, State: rcAccount, Checks: []rcCheck{{Name: "Reach Windows", State: "fail"}}, RefusedUser: `.\Administrator`}
+	now := time.Date(2026, 12, 2, 11, 10, 0, 0, time.UTC)
+	got := rcMarkedByHand(before, "SQL01", `CORP\admin`, now)
+	if !rcGatesDone(&got) || !got.ByHand || len(got.Checks) != 1 || !strings.Contains(got.Message, `by CORP\admin`) {
+		t.Fatalf("%+v", got)
+	}
+	if before.State != rcAccount {
+		t.Fatal("the earlier status changed")
+	}
+}

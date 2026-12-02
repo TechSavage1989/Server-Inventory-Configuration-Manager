@@ -171,6 +171,56 @@ const rcSettleFor = 20 * time.Minute
 // rcRetryEvery is the wait between tries while something is still starting.
 const rcRetryEvery = time.Minute
 
+// rcMaxTries is the most tries the checks make while something is still
+// starting (one at once, then one a minute until rcSettleFor ends), not
+// counting the CHECKDB pass.
+const rcMaxTries = int(rcSettleFor/rcRetryEvery) + 1
+
+// What a running role check is doing now (rcStatus.Step), so the page can
+// show it with how long it has run and the try count.
+const (
+	rcStepReach   = "reach"   // reaching Windows and reading the roles
+	rcStepCheckDB = "checkdb" // DBCC CHECKDB of the system databases
+	rcStepWait    = "wait"    // something still starting; next try at NextAt
+)
+
+// rcStillStarting names, in a few words each, what the last try found not
+// up yet (at most three), for the progress line.
+func rcStillStarting(checks []rcCheck) []string {
+	out := []string{}
+	for _, c := range checks {
+		if c.State == "pass" {
+			continue
+		}
+		text := c.Name
+		if c.Found != "" {
+			text += ": " + c.Found
+		}
+		if len(text) > 120 {
+			text = text[:117] + "..."
+		}
+		out = append(out, text)
+		if len(out) == 3 {
+			break
+		}
+	}
+	return out
+}
+
+// rcWaitMessage is the message while the checks wait for the next try.
+func rcWaitMessage(name string, tries int, waiting []string, next, deadline time.Time) string {
+	what := "something is still starting"
+	if len(waiting) > 0 {
+		what = waiting[0]
+	}
+	return fmt.Sprintf("Still starting on %s (%s). Try %d of up to %d; the next try is at %s. If it is still not up at %s, the checks stop and report it as failed, with Roll back ready.", name, what, tries, rcMaxTries, uiClock(next), uiClock(deadline))
+}
+
+// rcTimedOut adds to a failed outcome that the checks gave up waiting.
+func rcTimedOut(message string, tries int) string {
+	return message + fmt.Sprintf(" It was still not up after %d tries over %d minutes.", tries, int(rcSettleFor/time.Minute))
+}
+
 // rcCheck is one line of evidence.
 type rcCheck struct {
 	Role     string `json:"role"`
@@ -195,6 +245,23 @@ type rcStatus struct {
 	Message  string    `json:"message"`
 	Checks   []rcCheck `json:"checks,omitempty"`
 	Tries    int       `json:"tries,omitempty"`
+	// MaxTries, Step, StepAt, NextAt, Deadline and Waiting say what a
+	// running check does now, so the row and the details show progress.
+	MaxTries int       `json:"maxTries,omitempty"`
+	Step     string    `json:"step,omitempty"`
+	StepAt   time.Time `json:"stepAt,omitempty"`
+	NextAt   time.Time `json:"nextAt,omitempty"`
+	Deadline time.Time `json:"deadline,omitempty"`
+	Waiting  []string  `json:"waiting,omitempty"`
+	// TimedOut is set when the checks stopped because something was still
+	// not up when rcSettleFor ended.
+	TimedOut bool `json:"timedOut,omitempty"`
+	// RefusedUser is the guest account Windows refused, so the page can name
+	// it beside the box for another one.
+	RefusedUser string `json:"refusedUser,omitempty"`
+	// ByHand is set when the operator marked the checks done after checking
+	// the roles themselves; it changes nothing in the VM.
+	ByHand   bool      `json:"byHand,omitempty"`
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitempty"`
 	// Raw is the last facts the guest returned, for the evidence.
@@ -874,4 +941,21 @@ func rcSQLReadyForCheckDB(checks []rcCheck) bool {
 		}
 	}
 	return answered
+}
+
+// rcMarkedByHand is a VM's checks marked done by the operator after they
+// checked the roles themselves. The checks the application ran are kept.
+func rcMarkedByHand(before *rcStatus, name, by string, now time.Time) rcStatus {
+	out := rcStatus{VM: name, Started: now}
+	if before != nil {
+		out = *before
+	}
+	out.State, out.ByHand, out.Finished = rcPassed, true, now
+	out.Step, out.NextAt, out.Waiting = "", time.Time{}, nil
+	who := ""
+	if by != "" {
+		who = " by " + by
+	}
+	out.Message = "Marked as checked by hand" + who + " on " + uiWhen(now) + ". The application did not read the roles; the checks it ran are kept below."
+	return out
 }

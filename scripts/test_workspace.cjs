@@ -3748,6 +3748,43 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(dt.includes('single-user mode')&&dt.includes('other computer is connected')&&dt.includes('started normally again'),dt);
   await f.page.locator('#migrateDialogCancel').click();
  }finally{await f.close();}});
+ await check('A running SQL Server check shows its step, the try count, how long it has run and when it gives up, in the row and the details',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',settings:{fixUp:true},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-sql01',name:'SQL01',wave:1,state:'done',seeded:true,failures:0,roles:['sql'],hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-12-02T08:45:00Z'}]}];
+  await vmwareConnected(f);
+  f.state.vmware.fixups=[{vm:'SQL01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'HV02',via:'PowerShell Direct',state:'done',message:'Fixed up.',started:'2026-12-02T08:50:00Z',finished:'2026-12-02T08:55:00Z'}];
+  const started=new Date(Date.now()-150000).toISOString(),next=new Date(Date.now()+40000).toISOString(),dead=new Date(Date.now()+1050000).toISOString();
+  f.state.vmware.roleChecks=[{vm:'SQL01',roles:['sql'],state:'waiting',step:'wait',tries:2,maxTries:21,started:started,stepAt:started,nextAt:next,deadline:dead,waiting:['MSSQLSERVER: databases: Still recovering: Dental (RECOVERING)'],
+   message:'Still starting on SQL01 (MSSQLSERVER: databases: Still recovering: Dental (RECOVERING)). Try 2 of up to 21; the next try is at 9:01 AM. If it is still not up at 9:18 AM, the checks stop and report it as failed, with Roll back ready.'}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-ac="SQL01"]');
+  // The row: a moving bar, the try count and a few words.
+  await f.page.waitForSelector('#mpRows [data-rc-row="SQL01"]');
+  assert.equal(await f.page.locator('#mpRows [data-rc-row="SQL01"]').textContent(),'Waiting for SQL Server');
+  assert.equal(await f.page.locator('#mpRows [data-rc-row-tries="SQL01"]').textContent(),'Try 2 of 21');
+  assert(await f.page.locator('#mpRows tr[data-dp-id] .dp-bar.busy').count()===1,'the row has a moving bar');
+  // The headline and the checklist say what runs, and the details give the times and what is still starting.
+  assert.equal(await f.page.locator('#mpPane [data-ac-step="roles"]').getAttribute('data-ac-state'),'run');
+  assert((await f.page.locator('#mpPane [data-ac-step="roles"] .ac-text').textContent()).startsWith('Still starting on SQL01'));
+  const pr=f.page.locator('#mpPane [data-rc-progress="SQL01"]');await pr.waitFor();const pt=await pr.innerText();
+  assert(/Try 2 of 21/.test(pt)&&/next try/.test(pt)&&/gives up/.test(pt)&&/running 2 min/.test(pt),pt);
+  assert((await f.page.locator('#mpPane [data-rc-waiting="SQL01"]').textContent()).includes('Dental (RECOVERING)'));
+  assert(await f.page.locator('#mpPane [data-check-now="rolecheck:SQL01"]').isVisible(),'Check now stays on the row');
+  await layoutAt(f,'running role check');
+  // All jobs and servers shows the same progress in its row.
+  f.servers.rows=[{key:'plan:p7|vm-sql01',kind:'plan',plan:'p7',vm:'vm-sql01',name:'SQL01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[]}];
+  await goTool(f,'servers');await f.page.waitForSelector('#asRows [data-rc-row="SQL01"]');
+  assert.equal(await f.page.locator('#asRows [data-rc-row-tries="SQL01"]').textContent(),'Try 2 of 21');
+  // Windows refuses the account: the step asks for another one right there and offers Mark as checked by hand.
+  f.state.vmware.roleChecks=[{vm:'SQL01',roles:['sql'],state:'account',refusedUser:'.\\Administrator',started:started,finished:new Date().toISOString(),message:'Windows in SQL01 refused the guest administrator account .\\Administrator, so its roles were not checked. Enter an account that is an administrator in SQL01 here, then use Run the role checks.'}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpPane [data-rc-account="SQL01"] input[type=password]');
+  assert(!(await f.page.locator('#mpRows [data-rc-row="SQL01"]').count()),'no progress once it stopped');
+  await f.page.locator('#mpPane [data-ac-step="roles"] [data-rc-mark="SQL01"]').click();
+  const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  await f.page.locator('#migrateConfirmInput').fill('SQL01');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.roleCalls.some(c=>c.body.action==='markByHand');i++){await f.page.waitForTimeout(100);}
+  const m=f.roleCalls.find(c=>c.body.action==='markByHand');assert(m&&m.body.vm==='SQL01'&&m.body.confirm==='SQL01',JSON.stringify(m&&m.body));
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('A cut-over VM is one headline, one checklist with one named action per step, and one Details fold, in Migration plans and All jobs and servers',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',

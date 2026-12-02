@@ -126,7 +126,7 @@ func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
 	target, err := a.guestAutoTarget(r.machine, hyperVID, host)
 	if err == nil && (target.User == "" || target.password == "") {
 		status.State, status.Finished = rcAccount, now
-		status.Message = "The role checks of " + name + " need the guest administrator account. Enter it under Fix up, then use Run the role checks."
+		status.Message = "The role checks of " + name + " need an account that is an administrator in " + name + ". Enter it here, then use Run the role checks."
 		a.roleChecks.Set(status)
 		return nil
 	}
@@ -146,10 +146,17 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 	name := r.vm.Name
 	defer func() { target.password = "" }()
 	deadline := time.Now().Add(rcSettleFor)
+	status.Deadline, status.MaxTries = deadline.UTC(), rcMaxTries
 	checkdb := false
 	for {
 		status.Tries++
-		status.State = rcRunning
+		status.State, status.NextAt = rcRunning, time.Time{}
+		status.Step, status.StepAt = rcStepReach, time.Now().UTC()
+		if checkdb {
+			status.Step = rcStepCheckDB
+		} else {
+			status.Message = fmt.Sprintf("Try %d of up to %d: reading %s inside Windows on %s (services, the error log and databases).", status.Tries, rcMaxTries, rcRoleNames(r.roles), name)
+		}
 		a.roleChecks.Set(status)
 		plan, _ := json.Marshal(map[string]any{"roles": r.roles, "checkdb": checkdb})
 		raw, err := a.runGuestRemoteWith(target, "RoleCheck", plan, guestRemoteExtra{WaitSeconds: 600, VMID: status.HyperVID, LogVM: name})
@@ -170,7 +177,8 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 		if err != nil {
 			if strings.Contains(err.Error(), "refused the account") {
 				status.State, status.Finished = rcAccount, time.Now().UTC()
-				status.Message = "Windows in " + name + " refused the guest administrator account, so its roles were not checked. Enter the account under Fix up, then use Run the role checks."
+				status.RefusedUser = target.User
+				status.Message = "Windows in " + name + " refused the guest administrator account " + target.User + ", so its roles were not checked. Enter an account that is an administrator in " + name + " here, then use Run the role checks."
 				a.roleChecks.Set(status)
 				a.vmwareLogFor(name, "%s", status.Message)
 				return
@@ -187,6 +195,11 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 		}
 		if settled || time.Now().After(deadline) {
 			status.State, status.Message = rcOutcome(name, checks)
+			if !settled {
+				status.TimedOut = true
+				status.Message = rcTimedOut(status.Message, status.Tries)
+			}
+			status.Step, status.Waiting, status.NextAt = "", nil, time.Time{}
 			status.Finished = time.Now().UTC()
 			a.roleChecks.Set(status)
 			a.vmwareLogFor(name, "%s", status.Message)
@@ -201,9 +214,16 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 			}
 			return
 		}
-		status.State = rcWaiting
-		status.Message = "Still starting on " + name + "; checking again in a minute."
+		now := time.Now().UTC()
+		status.State, status.Step, status.StepAt = rcWaiting, rcStepWait, now
+		status.NextAt = now.Add(rcRetryEvery)
+		if status.NextAt.After(deadline) {
+			status.NextAt = deadline.UTC()
+		}
+		status.Waiting = rcStillStarting(checks)
+		status.Message = rcWaitMessage(name, status.Tries, status.Waiting, status.NextAt, deadline)
 		a.roleChecks.Set(status)
+		a.vmwareLogFor(name, "%s", status.Message)
 		a.kicks.Wait(waitKickKey("rolecheck", name), rcRetryEvery)
 	}
 }
@@ -233,6 +253,10 @@ func (a *application) handleRoleChecks(response http.ResponseWriter, request *ht
 	name := strings.TrimSpace(input.VM)
 	if input.Action == "sqlmemory" {
 		a.handleSQLMemoryFix(response, name, input.Instance, input.ToMB, input.Confirm)
+		return
+	}
+	if input.Action == "markByHand" {
+		a.handleRoleChecksByHand(response, name, input.Confirm)
 		return
 	}
 	r, ok := a.roleVMFor(name)
@@ -331,4 +355,35 @@ func (a *application) handleSQLMemoryFix(response http.ResponseWriter, name, ins
 	a.roleChecks.Set(*status)
 	_ = a.startRoleChecks(r, status.HyperVID, status.Host)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "message": text, "check": a.roleChecks.Get(name)})
+}
+
+// handleRoleChecksByHand is Mark as checked by hand: the operator checked
+// the roles themselves, so the VM counts as done and its old VM may be
+// renamed. It changes nothing in the VM. Confirmed with the VM's name.
+func (a *application) handleRoleChecksByHand(response http.ResponseWriter, name, confirm string) {
+	r, ok := a.roleVMFor(name)
+	if !ok || r.vm.State != mbDone {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: name + " is not a cut-over VM of a migration plan", Do: "Mark it once its cutover is done"})
+		return
+	}
+	if !strings.EqualFold(strings.TrimSpace(confirm), name) {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: "The VM's name was not confirmed", Do: "Confirm " + name + " and try again"})
+		return
+	}
+	if a.roleChecks.Busy(name) {
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "The role checks of " + name + " are running now", Do: "Wait for them to finish, or mark it by hand after they do"})
+		return
+	}
+	a.mu.Lock()
+	by := a.signedInAccount
+	a.mu.Unlock()
+	status := rcMarkedByHand(a.roleChecks.Get(name), name, by, time.Now().UTC())
+	if len(status.Roles) == 0 {
+		status.Roles, status.Plan = r.roles, r.plan.Name
+	}
+	a.roleChecks.Set(status)
+	a.vmwareLogFor(name, "%s", status.Message)
+	a.vmLogFiles().Act(vmAction{VM: name, Action: "Role checks marked as checked by hand", By: by, Result: vmActionDone, Text: status.Message, Where: r.plan.Name})
+	go a.markSourceAfterFixup(name)
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "check": a.roleChecks.Get(name)})
 }
