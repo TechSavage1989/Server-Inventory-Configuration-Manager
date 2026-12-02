@@ -49,6 +49,9 @@ type mbRollback struct {
 	Error   string `json:"error,omitempty"`
 	// Again is when Migrate again finished preparing; the VM syncs again.
 	Again time.Time `json:"again,omitempty"`
+	// SourceCheck is the SQL Server and DC check of the old server after
+	// the rollback (movebatch_sourcecheck.go), for a VM with such a role.
+	SourceCheck *rcGate `json:"sourceCheck,omitempty"`
 }
 
 const (
