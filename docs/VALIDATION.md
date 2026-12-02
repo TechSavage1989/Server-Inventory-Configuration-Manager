@@ -4,7 +4,7 @@
 
 ## Release preparation for 3.5.6
 
-Status, environment and operations reports look and work like the Discovery and readiness report: a side tree, a summary page, one page per cluster, vCenter or host, an environment read twice reported once, and empty tables and columns left out (#556, rule 170). Discovery's Other servers tool reads other Windows servers over PowerShell remoting, from typed names, Active Directory, recorded hosts or Discovery VMs, with checks that say how to fix each problem (#557, rule 172). The published upgrade starts from the signed v3.5.5 executable, SHA-256 f64cab864b9fc5a1f5a95a692ae0a06524a2fa2dd446bb6595e5e8cf581d97fe. Reports of a real customer estate with many clusters still need field validation.
+Status, environment and operations reports look and work like the Discovery and readiness report: a side tree, a summary page, one page per cluster, vCenter or host, an environment read twice reported once, and empty tables and columns left out (#556, rule 170). Discovery's Other servers tool reads other Windows servers over PowerShell remoting, from typed names, Active Directory, recorded hosts or Discovery VMs, with checks that say how to fix each problem (#557, rule 172). Lists leave no empty space under their actions and every details pane's VM actions are in its Tasks column (#553, rule 173). The published upgrade starts from the signed v3.5.5 executable, SHA-256 f64cab864b9fc5a1f5a95a692ae0a06524a2fa2dd446bb6595e5e8cf581d97fe. Reports of a real customer estate with many clusters still need field validation.
 
 ## Published 3.5.5
 
