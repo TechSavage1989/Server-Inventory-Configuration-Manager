@@ -93,6 +93,10 @@ type mbPlaceInput struct {
 	Storage     string
 	StorageFree uint64
 	Nodes       []mbNodeRoom
+	// KeepStatic names VMs plans mark as SQL Server or domain
+	// controllers (lower case Hyper-V ID or name, to why), which Make room
+	// never switches to Dynamic Memory (movebatch_makeroom_dynamic.go).
+	KeepStatic map[string]string
 }
 
 // mbPlacement is the last reading of where a VM can start, kept on the VM.
@@ -134,6 +138,10 @@ type mbPlacement struct {
 	// node (movebatch_rebalance.go); RebalanceWhy says why none can.
 	Rebalance    *mbRebalance `json:"rebalance,omitempty"`
 	RebalanceWhy string       `json:"rebalanceWhy,omitempty"`
+	// Dynamic suggests switching other VMs of one node to Dynamic Memory
+	// (movebatch_makeroom_dynamic.go); DynamicWhy says why that cannot make room.
+	Dynamic    *mbDynPlan `json:"dynamic,omitempty"`
+	DynamicWhy string     `json:"dynamicWhy,omitempty"`
 }
 
 // errMBNoRoom stops a cutover before it changes anything.
@@ -207,6 +215,7 @@ func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mb
 	p := mbDecidePlacementOnly(vmName, pinned, in, now)
 	if p.Chosen == "" {
 		p.Rebalance, p.RebalanceWhy = mbPlanRebalance(vmName, pinned, in)
+		p.Dynamic, p.DynamicWhy = mbPlanDynamic(vmName, pinned, in)
 		p.FitMB, p.FitNode = mbFitMB(in)
 		if p.FitMB > 0 {
 			p.Why += fmt.Sprintf(" It would start on %s with %s of memory.", p.FitNode, vmMemText(p.FitMB))
@@ -472,11 +481,13 @@ func (r *mbRunner) Placement(ctx context.Context, id, vmID string) (mbPlacement,
 		return mbPlacement{}, errors.New("the VM is no longer in the plan")
 	}
 	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
+	keep := r.keepStaticLocked()
 	r.mu.Unlock()
 	in, err := reader.ReadPlacement(ctx, &snapshot, &vmCopy)
 	if err != nil {
 		return mbPlacement{}, err
 	}
+	in.KeepStatic = keep
 	p := mbDecidePlacement(vmCopy.Name, vmCopy.Node, in, r.now())
 	return p, r.SetPlacement(id, vmID, p)
 }
@@ -498,5 +509,8 @@ func (r *mbRunner) placeCutover(plan *mbPlan, vm *mbVM, log func(string)) (mbPla
 	if len(in.Nodes) == 0 {
 		return mbPlacement{}, false
 	}
+	r.mu.Lock()
+	in.KeepStatic = r.keepStaticLocked()
+	r.mu.Unlock()
 	return mbDecidePlacement(vm.Name, vm.Node, in, r.now()), true
 }

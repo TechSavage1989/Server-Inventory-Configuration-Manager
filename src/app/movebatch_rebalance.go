@@ -35,6 +35,13 @@ type mbRunningVM struct {
 	CPUs      int    `json:"cpus,omitempty"`
 	Clustered bool   `json:"clustered"`
 	VTPM      bool   `json:"vtpm,omitempty"`
+	// Dynamic is true when the VM already uses Dynamic Memory; StartupMB
+	// is its startup memory and OS the operating system Windows reported
+	// to Hyper-V ("" when the guest did not say), for Make room's switch
+	// to Dynamic Memory (movebatch_makeroom_dynamic.go).
+	Dynamic   bool   `json:"dynamic,omitempty"`
+	StartupMB int64  `json:"startupMB,omitempty"`
+	OS        string `json:"os,omitempty"`
 }
 
 // mbRebalanceMove is one live migration of the plan.
@@ -65,6 +72,9 @@ type mbRebalance struct {
 
 // mbRebalanceRun is the state of a Make room run on a plan VM.
 type mbRebalanceRun struct {
+	// Kind is "" for live migrations and "dynamic" for switching VMs to
+	// Dynamic Memory (movebatch_makeroom_dynamic.go).
+	Kind    string    `json:"kind,omitempty"`
 	State   string    `json:"state"` // running, done, failed
 	Started time.Time `json:"started"`
 	Ended   time.Time `json:"ended,omitempty"`
@@ -378,6 +388,13 @@ func (r *mbRunner) RunRebalance(id, vmID string, plan mbRebalance) {
 		r.logFor(name, m.VM+" now runs on "+m.To+".")
 		set(func(run *mbRebalanceRun) { run.Done = i + 1 })
 	}
+	r.makeRoomFinish(id, vmID, plan.Node, name, fmt.Sprintf("Made room on {node} by moving %d VMs; %s is cutting over there now.", len(plan.Moves), name), "The VMs that moved keep running where they went.", set, fail)
+}
+
+// makeRoomFinish reads the nodes again after Make room changed them, then
+// cuts the VM over on the node that has room. done is the message with {node}
+// for that node; kept says what stays as it is when no node has room yet.
+func (r *mbRunner) makeRoomFinish(id, vmID, node, name, done, kept string, set func(func(run *mbRebalanceRun)), fail func(string)) {
 	set(func(run *mbRebalanceRun) { run.Step = "Reading the nodes again" })
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	got, err := r.Placement(ctx, id, vmID)
@@ -386,9 +403,8 @@ func (r *mbRunner) RunRebalance(id, vmID string, plan mbRebalance) {
 		fail("the nodes could not be read again: " + err.Error())
 		return
 	}
-	node := plan.Node
 	if got.Chosen == "" {
-		fail(fmt.Sprintf("after the moves no node has room yet (%s). The VMs that moved keep running where they went.", got.Why))
+		fail(fmt.Sprintf("no node has room yet (%s). %s", got.Why, kept))
 		return
 	}
 	if !mbSameNode(got.Chosen, node) {
@@ -402,7 +418,7 @@ func (r *mbRunner) RunRebalance(id, vmID string, plan mbRebalance) {
 		fail(err.Error())
 		return
 	}
-	msg := fmt.Sprintf("Made room on %s by moving %d VMs; %s is cutting over there now.", node, len(plan.Moves), name)
+	msg := strings.ReplaceAll(done, "{node}", node)
 	r.logFor(name, msg)
 	set(func(run *mbRebalanceRun) {
 		run.State, run.Ended, run.Step, run.Message = "done", r.now().UTC(), "", msg

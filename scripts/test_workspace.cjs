@@ -5318,6 +5318,30 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert((await f.page.locator('#mpPane [data-place-rebal-why]').textContent()).includes('all the nodes together have 66.2 GB free'),'it says plainly why moving VMs cannot help');
   assert.equal(await f.page.locator('#mpPane [data-place-rebalance]').count(),0,'no Make room button when it cannot work');
  }finally{await f.close();}});
+ await check('Migration plans: Make room switches other Windows VMs to Dynamic Memory after a dialog that shows every change',async()=>{const f=await fixture(browser);try{
+  const nodes=[{name:'HV-NODE01',state:'Up',availableMB:8192,totalMB:131072,cpus:32,runningVMs:4,runningVCPUs:12,fits:false,why:'has 8.0 GB of memory free'}];
+  const dynamic={node:'HV-NODE01',needMB:57344,availableMB:8192,afterMB:57344,hash:'dyn123',why:'Switching APP02 (32.0 GB, starting with 16.0 GB) to Dynamic Memory frees about 16.0 GB on HV-NODE01.',
+   changes:[{vm:'APP02',id:'a2',node:'HV-NODE01',os:'Windows Server 2022 Standard',memoryMB:32768,startupMB:16384,minMB:8192,maxMB:32768,gainMB:16384,guestMinMB:2048,chosen:true},{vm:'APP01',id:'a1',node:'HV-NODE01',os:'Windows Server 2019 Standard',memoryMB:65536,startupMB:32768,minMB:16384,maxMB:65536,gainMB:32768,guestMinMB:2048,chosen:true},{vm:'WEB01',id:'w1',node:'HV-NODE01',os:'Windows Server 2022 Standard',memoryMB:8192,startupMB:4096,minMB:2048,maxMB:8192,gainMB:4096,guestMinMB:2048}],
+   left:[{vm:'SQL02',why:'SQL Server and Exchange manage their own memory, so they stay on fixed memory.'},{vm:'DC01',why:'Domain controllers stay on fixed memory.'}]};
+  const placement={checked:new Date().toISOString(),needMB:53248,planned:'HV-NODE01',chosen:'',canMove:false,nodes,others:[],dynamic,rebalanceWhy:'Moving other VMs cannot make room: only one Hyper-V host could be read.',why:'No node has room to start SQL01 now.'};
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[
+   {id:'vm-a',name:'SQL01',wave:1,state:'failed',seeded:true,failures:1,error:placement.why,placement}]}];
+  await goTool(f,'plans');await mpPick(f,'SQL01');await f.page.waitForFunction(()=>!!document.querySelector('#mpPane [data-place-dynamicmem]'),null,{timeout:15000});
+  const b=f.page.locator('#mpPane [data-place-dynamicmem]');assert.equal(await b.textContent(),'Make room: switch 2 VMs to Dynamic Memory…');assert((await b.getAttribute('class')).includes('primary-button'),'it is the main fix when no moves can help');
+  await b.click();const d=f.page.locator('#dmDialog');await d.waitFor({state:'visible'});
+  const dt=await d.innerText();assert(dt.includes('SQL02: SQL Server and Exchange')||(await f.page.locator('#dmLeft').textContent()).includes('SQL02'),'it lists the VMs left as they are, with why');
+  assert(dt.includes('shut down from inside Windows'),'it says each VM is restarted');
+  assert.equal(await f.page.locator('[data-dm-pick="w1"]').isChecked(),false,'only the suggested VMs are ticked');
+  assert((await f.page.locator('#dmTotal').textContent()).includes('These free 48.0 GB'),await f.page.locator('#dmTotal').textContent());
+  await f.page.locator('[data-dm-pick="a1"]').uncheck();assert((await f.page.locator('#dmTotal').textContent()).includes('more is needed'),'too little says so');assert(await f.page.locator('#dmApply').isDisabled(),'and cannot be applied');
+  await f.page.locator('[data-dm-pick="a1"]').check();await f.page.locator('[data-dm-start="a2"]').fill('12');assert(await f.page.locator('#dmApply').isEnabled());
+  await f.page.locator('#dmApply').click();await f.page.locator('#migrateDialog').waitFor({state:'visible'});const mt=await f.page.locator('#migrateDialog').innerText();
+  assert(mt.includes('APP02: now 32.0 GB fixed; starts with 12.0 GB'),mt);
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='dynamicMemory');i++){await f.page.waitForTimeout(100);}
+  const call=f.planCalls.find(c=>c.body.action==='dynamicMemory');assert(call&&call.body.dynamicHash==='dyn123'&&call.body.confirm==='Wave 1'&&call.body.vmIds[0]==='vm-a',JSON.stringify(call&&call.body));
+  assert.deepEqual(call.body.dynamic,[{id:'a2',startupMB:12288,minMB:8192},{id:'a1',startupMB:32768,minMB:16384}],JSON.stringify(call.body.dynamic));
+ }finally{await f.close();}});
  await check('Migration plans: a VM can have its own plan settings, shown in its details with a way back to the plan',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Dental',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,keepMac:true,startVms:true,fixUp:true,newIdentity:false},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
    {id:'vm-a',name:'DESK01',wave:1,state:'ready',seeded:true,failures:0,overrides:{newIdentity:true,syncMinutes:15}},
