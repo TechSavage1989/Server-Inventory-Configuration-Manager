@@ -462,7 +462,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .sr-dialog{width:960px}.sr-body{max-height:calc(100vh - 110px);overflow:hidden}.sr-body .wz-step{min-height:260px;max-height:calc(100vh - 290px)}
 .sr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.sr-tools label{display:flex;align-items:center;gap:var(--s1)}
 .sr-choice-for{color:#52647c!important;font-size:max(10.5px,calc(11.5*var(--fz)))}
-.sr-tabs{display:flex;flex-wrap:wrap;gap:var(--s1)}.sr-prev{border:1px solid #dbe3ed;border-radius:9px;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.sr-tabs{display:flex;flex-wrap:wrap;gap:var(--s1)}.sr-tabs button{min-width:0;width:auto}.sr-prev{border:1px solid #dbe3ed;border-radius:9px;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
 .sr-prev h4{margin:0;font-size:max(10.5px,calc(15*var(--fz)))}.sr-prev h5{margin:var(--s1) 0 0;font-size:max(10.5px,calc(13*var(--fz)));border-bottom:2px solid #2563eb;padding-bottom:2px}.sr-prev h6{margin:var(--s1) 0 0;font-size:max(10.5px,calc(12.5*var(--fz)))}
 .sr-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px var(--s3);font-size:max(10.5px,calc(12*var(--fz)))}.sr-facts b{color:#52647c;margin-right:var(--s1)}
 .sr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s2)}.sr-tile{border:1px solid #dbe3ed;border-left:4px solid #c7d3e3;border-radius:7px;padding:var(--s1) var(--s2);background:#f7f9fc}.sr-tile strong{display:block;font-size:max(10.5px,calc(18*var(--fz)))}
@@ -2316,7 +2316,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
               <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
               <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
-              <button class="secondary-button" id="asReport" type="button" title="Write status, cutover, risk and summary reports as an interactive web page, Word, PDF or CSV">Write reports&hellip;</button>
+              <button class="secondary-button" id="asReport" type="button" aria-haspopup="dialog" title="Write status, cutover, risk and summary reports as an interactive web page, Word, PDF or CSV">Write reports&hellip;</button>
             </div>
             <div class="as-filter-bar hidden" id="asFilterBar"></div>
           </div>
