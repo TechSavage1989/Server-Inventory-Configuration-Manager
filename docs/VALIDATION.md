@@ -1,3 +1,11 @@
+## Release preparation for 3.5.5
+
+3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
+
+## Published 3.5.4
+
+v3.5.4 was published 2026-12-02 16:03 UTC (11:03 AM Eastern) from main 58f4b419 (batch #550 merge commit 117f58c6 with #544, #546, #547 and #549). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46919622172 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.3. The batch reused every Windows and Linux result of the prep pull request. Stable EXE SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d, 37333288 bytes, the baseline for the next published-upgrade check. Not field-validated: reports from a real customer's estate and the Excel files in older Excel versions.
+
 ## Release preparation for 3.5.4
 
 3.5.4 release preparation (2026-12-02). All jobs and servers' Write reports writes migration, environment (as-built, capacity, hardware, storage, networks, licensing) and operations reports as an interactive web page, Word, PDF, Excel, CSV, Markdown or JSON, with an Options step, and every report on disk can be saved elsewhere with Save a copy (#544, #547, rule 170). CI reuses Linux checks for a tree that already passed them (#546, rule 85). The published upgrade starts from the signed v3.5.3 executable, SHA-256 dfdfeedeccaca3afd62e2101c3ad4fe9d3abc459f573ffc86974fe04a3f007ba. Reports from a real customer's estate and the Excel files in older Excel versions still need field validation.
