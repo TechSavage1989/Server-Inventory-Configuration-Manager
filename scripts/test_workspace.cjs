@@ -1910,6 +1910,47 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#themeSelect').selectOption('');await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='dark',null,{timeout:3000});
   await f.page.locator('#settingsClose').click();
  }finally{await f.close();}});
+ await check('Every feature has its own icon on the toolbar and in the menus, and the status bar switches between light and dark',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
+  const sig=sel=>f.page.locator(sel).evaluateAll(n=>n.filter(b=>b.getClientRects().length).map(b=>({name:b.getAttribute('aria-label')||b.textContent.trim(),d:Array.prototype.map.call(b.querySelectorAll('svg path'),p=>p.getAttribute('d')).join('|')})));
+  const dupes=list=>{const by={},bad=[];list.forEach(x=>{if(!x.d){return;}if(by[x.d]&&by[x.d]!==x.name){bad.push(by[x.d]+' = '+x.name);}by[x.d]=by[x.d]||x.name;});return bad;};
+  // Every tool on the toolbar, then each screen's own actions beside them.
+  await f.page.locator('#mbViewButton').click();await f.page.locator('#mbCustomize').click();await f.page.waitForSelector('#tbDialog[open]');
+  for(const c of await f.page.locator('#tbList [data-tb-choice]').all()){if(!await c.isChecked()){await c.check();}}
+  await f.page.keyboard.press('Escape');await f.page.waitForSelector('#tbDialog[open]',{state:'detached'});
+  const tools=await sig('#tbTools .mb-tool');assert(tools.length>=21,'every tool is on the toolbar: '+tools.length);assert.deepEqual(dupes(tools),[],'two tools share an icon');
+  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const bad=[];for(const id of all){await goTool(f,id);await f.page.waitForTimeout(500);const d=dupes(await sig('#mbToolbar .mb-tool'));if(d.length){bad.push(id+': '+d.join(', '));}}
+  assert.deepEqual(bad,[],'toolbar buttons of different features share an icon: '+JSON.stringify(bad));
+  for(const m of ['#mbFileButton','#mbViewButton','#mbGoButton','#mbToolsButton','#helpMenuButton']){await f.page.locator(m).click();const list=await sig(m.replace('Button','List').replace('helpMenuList','helpMenuList')+' > button');
+   assert.deepEqual(dupes(list),[],'menu '+m+' has two items with one icon');await f.page.keyboard.press('Escape');}
+  // Light and dark from the status bar.
+  assert.equal(await f.page.locator('#statusLight').getAttribute('aria-pressed'),'true','light is shown');
+  assert.equal(await f.page.locator('#statusLight svg path').count()>0&&await f.page.locator('#statusDark svg path').count()>0,true,'sun and moon are drawn');
+  await f.page.locator('#statusDark').click();await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='dark');
+  await f.page.waitForFunction(()=>document.querySelector('#statusDark').getAttribute('aria-pressed')==='true');
+  assert.deepEqual(f.uiCalls,[{theme:'dark'}]);assert.equal(f.state.ui.theme,'dark');
+  await f.page.locator('#statusLight').click();await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='light');
+  assert.deepEqual(f.uiCalls,[{theme:'dark'},{theme:'light'}]);assert.equal(await f.page.locator('#statusDark').getAttribute('aria-pressed'),'false');
+ }finally{await f.close();}});
+ await check('Every disabled button and menu item says why on hover',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
+  const offs=()=>f.page.evaluate(()=>Array.prototype.filter.call(document.querySelectorAll('button,[role=menuitem]'),b=>(b.disabled||b.getAttribute('aria-disabled')==='true')&&b.getClientRects().length&&!b.closest('.hidden,[hidden]'))
+   .map(b=>({name:(b.getAttribute('aria-label')||b.textContent||'').replace(/\s+/g,' ').trim().slice(0,40),why:b.title||'',desc:b.getAttribute('aria-description')||''})));
+  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const bad=[];let seen=0;
+  for(const id of all){await goTool(f,id);await f.page.waitForTimeout(300);for(const o of await offs()){seen++;if(o.why.length<12||o.desc!==o.why){bad.push(id+': '+o.name+' -> '+JSON.stringify(o.why));}}}
+  for(const t of ['Alt+2','Alt+3','Alt+4']){await f.page.keyboard.press(t);await f.page.waitForTimeout(300);for(const o of await offs()){seen++;if(o.why.length<12){bad.push(t+': '+o.name);}}}
+  assert(seen>10,'disabled controls were found: '+seen);
+  assert.deepEqual(bad,[],'a disabled control does not say why');
+  // A screen's own reason wins, and the title goes back when the button turns on.
+  const r=await f.page.evaluate(async()=>{const b=document.createElement('button');b.textContent='Try';b.title='Runs the try.';document.querySelector('.status-bar').appendChild(b);
+   b.setAttribute('data-why','Sign in first.');b.disabled=true;await new Promise(x=>setTimeout(x,120));const off=b.title;b.disabled=false;await new Promise(x=>setTimeout(x,120));const on=b.title;b.remove();return [off,on];});
+  assert.deepEqual(r,['Sign in first.','Runs the try.']);
+  // Menu bar items that are off say why too.
+  await f.page.locator('#mbToolsButton').click();const cons=f.page.locator('#mbConsoles');
+  await f.page.waitForFunction(()=>/No console is open/.test(document.querySelector('#mbConsoles').title));assert(await cons.isDisabled(),'Consoles is off');await f.page.keyboard.press('Escape');
+ }finally{await f.close();}});
  await check('Right-click menus on list rows run the row\'s own actions, grey out what does not apply, and the menu bar and icon toolbar reach every tool',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString();
   const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
