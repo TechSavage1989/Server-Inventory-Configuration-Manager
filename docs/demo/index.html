@@ -9809,7 +9809,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       by[g].forEach(function(x,i){var b=el('button','dp-task'+(x.primary?' strong':''));b.type='button';b.setAttribute('role','link');b.setAttribute('data-label',x.label);b.setAttribute('aria-label',x.label+(g!=='More'&&g!=='Next step'?' ('+g+')':''));
         b.appendChild(uiIcon(uiIconFor(x.label)||'go','ctx-ico'));
         if(x.btn.disabled){b.disabled=true;b.title=x.btn.title||'Not available now';}else if(x.btn.title){b.title=x.btn.title;}
-        b.addEventListener('click',function(){var cur=(t._map||[]).filter(function(y){return y.label===x.label;})[0];ctxRun(cur?cur.btn:x.btn,x.label,d.pane)();});box.appendChild(b);});
+        b.addEventListener('click',function(){var cur=(t._map||[]).filter(function(y){return y.label===x.label;})[0];ctxRun(cur?cur.btn:x.btn,x.label,function(){return d.pane;})();});box.appendChild(b);});
       t.appendChild(box);});
   }
   // Draws the picked row's details. build fills a fragment; it runs again
