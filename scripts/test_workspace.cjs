@@ -5327,6 +5327,19 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='cutoverNoChecks');i++){await f.page.waitForTimeout(100);}
   const nc=f.planCalls.find(c=>c.body.action==='cutoverNoChecks');assert(nc&&nc.body.vmIds[0]==='vm-a'&&nc.body.confirm==='Wave 1',JSON.stringify(nc&&nc.body));
  }finally{await f.close();}});
+ await check('Migration plans: Reset change tracking and copy every block is offered in the details pane, confirmed, and says it is pending',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:1,testing:0,scheduled:0,done:0,failed:0},vms:[
+   {id:'vm-a',name:'APP01',wave:1,state:'ready',seeded:true,failures:0}]}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows tr[data-dp-id]');
+  await mpPick(f,'APP01');const btn=f.page.locator('#mpPane [data-mp-resetcbt="vm-a"]');await btn.waitFor();
+  await btn.click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});
+  assert((await dialog.innerText()).includes('reads every block'),'the dialog says what the reset does');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='resetCBT');i++){await f.page.waitForTimeout(100);}
+  const rc=f.planCalls.find(c=>c.body.action==='resetCBT');assert(rc&&rc.body.vmIds[0]==='vm-a'&&rc.body.confirm==='Wave 1',JSON.stringify(rc&&rc.body));
+  f.plans.plans[0].vms[0].resetCbt=true;
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPane [data-mp-resetbox="vm-a"]');return b&&b.textContent.includes('reset in the next round');},null,{timeout:15000});
+ }finally{await f.close();}});
  await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
   const due=new Date(Date.now()-3600000).toISOString();
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[

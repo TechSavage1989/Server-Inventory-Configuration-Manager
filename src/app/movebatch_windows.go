@@ -891,6 +891,16 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		if err = runner.CutOverWithoutChecks(input.ID, input.VMIDs, input.Confirm); err == nil {
 			go runner.Sweep()
 		}
+	case "resetCBT":
+		// Turns the VMware VM's change tracking off and on again in its next
+		// round, which reads every block (movebatch_resetcbt.go).
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: change tracking is turned off and on again on the VMware VM and every block is read in its next round.")
+			return
+		}
+		if err = runner.ResetCBT(input.ID, input.VMIDs); err == nil {
+			go runner.Sweep()
+		}
 	case "cutoverActions":
 		if input.CutoverActions == nil {
 			input.CutoverActions = &cxSettings{}

@@ -165,6 +165,8 @@ func vmPlanActionName(action, at string) string {
 		return "Cut over without the checks"
 	case "method":
 		return "Change copy method"
+	case "resetCBT":
+		return "Reset change tracking and copy every block"
 	case "setNode":
 		return "Choose where it starts"
 	case "startOn":

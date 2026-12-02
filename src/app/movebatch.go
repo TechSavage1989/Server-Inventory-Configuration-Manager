@@ -283,6 +283,10 @@ type mbVM struct {
 	// trusting change tracking (a round failed part way); cleared by the
 	// next successful round.
 	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
+	// ResetCBT asks the next round to turn the VMware VM's change tracking
+	// off and on again before it reads every block (movebatch_resetcbt.go);
+	// cleared by the next successful round.
+	ResetCBT bool `json:"resetCbt,omitempty"`
 	// Attention is what the last round's clean-up left on the source VM (its
 	// replication snapshot still there, disks that need consolidating or run
 	// on a delta), read again after the snapshot was removed
@@ -1815,7 +1819,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	if fullWhy != "" {
 		log("Reading every block this round: " + fullWhy + ".")
 	}
-	ctx = vmWithFullRead(ctx, fullWhy)
+	ctx = vmWithResetCBT(vmWithFullRead(ctx, fullWhy), vmCopy.ResetCBT)
 	// The VMware round reads the VM again after removing its snapshot.
 	cleanupChecked, cleanupProblem := false, ""
 	reportCleanup := func(problem string) {
@@ -1904,7 +1908,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithCleanupReport(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithCleanupReport(vmWithResetCBT(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), vmCopy.ResetCBT), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1977,7 +1981,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 	}
 	if err == nil {
-		vm.CBTUntrusted = ""
+		vm.CBTUntrusted, vm.ResetCBT = "", false
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
 	}
