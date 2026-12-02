@@ -47,11 +47,11 @@ func (a *application) tcStoreNow() *tcStore {
 }
 
 // tcRun runs one of the checkpoint scripts on this host or the VM's node.
-func (a *application) tcRun(ctx context.Context, host, script string, log func(string)) ([]string, error) {
+func (a *application) tcRun(ctx context.Context, host, id, name, script string, log func(string)) ([]string, error) {
 	if log == nil {
 		log = func(string) {}
 	}
-	return (&rbWindowsOps{a: a}).runHyperV(ctx, &rbRecord{New: rbNew{Kind: "hyperv", Host: host}}, script, log)
+	return (&rbWindowsOps{a: a}).runHyperV(ctx, &rbRecord{New: rbNew{Kind: "hyperv", Host: host, ID: id, Name: name}}, script, log)
 }
 
 // recordFirstStartCheckpoint records the checkpoint the creation script
@@ -88,7 +88,7 @@ func (a *application) checkpointBeforeFixup(name, hyperVID, host string) {
 	record := tcRecord{VM: name, HyperVID: hyperVID, Host: host, Name: tcFixupName, Why: "fix-up", Created: now, RemoveAfter: now.Add(time.Duration(a.tcHours()) * time.Hour)}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	lines, err := a.tcRun(ctx, host, tcTakeScript(record), func(text string) { a.vmwareLogFor(name, "%s", text) })
+	lines, err := a.tcRun(ctx, host, hyperVID, name, tcTakeScript(record), func(text string) { a.vmwareLogFor(name, "%s", text) })
 	id, _ := tcParseKept(lines)
 	if err != nil || id == "" {
 		why := "no checkpoint was reported"
@@ -126,7 +126,7 @@ func (a *application) tcRemove(id, why string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	lines, err := a.tcRun(ctx, record.Host, tcRemoveScript(record), func(text string) { a.vmwareLogFor(record.VM, "%s", text) })
+	lines, err := a.tcRun(ctx, record.Host, record.HyperVID, record.VM, tcRemoveScript(record), func(text string) { a.vmwareLogFor(record.VM, "%s", text) })
 	outcome := tcOutcome(lines)
 	store.End(id, func(r *tcRecord) {
 		switch {
@@ -161,7 +161,7 @@ func (a *application) tcRestore(id string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		a.vmwareLogFor(record.VM, "Going back to the checkpoint %q.", tcLabel(record.Name))
-		lines, err := a.tcRun(ctx, record.Host, tcRestoreScript(record), func(text string) { a.vmwareLogFor(record.VM, "%s", text) })
+		lines, err := a.tcRun(ctx, record.Host, record.HyperVID, record.VM, tcRestoreScript(record), func(text string) { a.vmwareLogFor(record.VM, "%s", text) })
 		outcome := tcOutcome(lines)
 		now := time.Now().UTC()
 		store.End(id, func(r *tcRecord) {

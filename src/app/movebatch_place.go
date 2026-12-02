@@ -41,10 +41,15 @@ import (
 type mbNodeRoom struct {
 	Name  string `json:"name"`
 	State string `json:"state,omitempty"`
-	// AvailableMB is memory Windows can give a starting VM (free and
-	// standby); TotalMB the node's physical memory.
+	// AvailableMB is memory a starting VM can be given: the lower of what
+	// Windows calls available (free and standby) and what Hyper-V's own
+	// memory balancer says it can give out (mbAvailableMemoryPS); TotalMB
+	// the node's physical memory.
 	AvailableMB int64 `json:"availableMB"`
-	TotalMB     int64 `json:"totalMB,omitempty"`
+	// WindowsMB and HyperVMB are those two readings (0 when not read).
+	WindowsMB int64 `json:"windowsMB,omitempty"`
+	HyperVMB  int64 `json:"hypervMB,omitempty"`
+	TotalMB   int64 `json:"totalMB,omitempty"`
 	// CPUs is the node's logical processors; a VM cannot be given more.
 	CPUs         int `json:"cpus,omitempty"`
 	RunningVMs   int `json:"runningVMs"`
@@ -93,6 +98,10 @@ type mbPlaceInput struct {
 	Storage     string
 	StorageFree uint64
 	Nodes       []mbNodeRoom
+	// KeepStatic names VMs plans mark as SQL Server or domain
+	// controllers (lower case Hyper-V ID or name, to why), which Make room
+	// never switches to Dynamic Memory (movebatch_makeroom_dynamic.go).
+	KeepStatic map[string]string
 }
 
 // mbPlacement is the last reading of where a VM can start, kept on the VM.
@@ -134,6 +143,10 @@ type mbPlacement struct {
 	// node (movebatch_rebalance.go); RebalanceWhy says why none can.
 	Rebalance    *mbRebalance `json:"rebalance,omitempty"`
 	RebalanceWhy string       `json:"rebalanceWhy,omitempty"`
+	// Dynamic suggests switching other VMs of one node to Dynamic Memory
+	// (movebatch_makeroom_dynamic.go); DynamicWhy says why that cannot make room.
+	Dynamic    *mbDynPlan `json:"dynamic,omitempty"`
+	DynamicWhy string     `json:"dynamicWhy,omitempty"`
 }
 
 // errMBNoRoom stops a cutover before it changes anything.
@@ -191,6 +204,9 @@ func mbNodeLine(n mbNodeRoom) string {
 	} else {
 		parts[0] += " memory"
 	}
+	if n.HyperVMB > 0 && n.WindowsMB > n.HyperVMB+1024 {
+		parts[0] += fmt.Sprintf(" (Hyper-V can give out %s; Windows counts %s available, including file cache and memory kept for the host)", vmMemText(n.HyperVMB), vmMemText(n.WindowsMB))
+	}
 	if n.CPUs > 0 {
 		parts = append(parts, fmt.Sprintf("%d logical processors with %d virtual processors in use by %d running VMs", n.CPUs, n.RunningVCPUs, n.RunningVMs))
 	}
@@ -207,6 +223,7 @@ func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mb
 	p := mbDecidePlacementOnly(vmName, pinned, in, now)
 	if p.Chosen == "" {
 		p.Rebalance, p.RebalanceWhy = mbPlanRebalance(vmName, pinned, in)
+		p.Dynamic, p.DynamicWhy = mbPlanDynamic(vmName, pinned, in)
 		p.FitMB, p.FitNode = mbFitMB(in)
 		if p.FitMB > 0 {
 			p.Why += fmt.Sprintf(" It would start on %s with %s of memory.", p.FitNode, vmMemText(p.FitMB))
@@ -472,11 +489,13 @@ func (r *mbRunner) Placement(ctx context.Context, id, vmID string) (mbPlacement,
 		return mbPlacement{}, errors.New("the VM is no longer in the plan")
 	}
 	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
+	keep := r.keepStaticLocked()
 	r.mu.Unlock()
 	in, err := reader.ReadPlacement(ctx, &snapshot, &vmCopy)
 	if err != nil {
 		return mbPlacement{}, err
 	}
+	in.KeepStatic = keep
 	p := mbDecidePlacement(vmCopy.Name, vmCopy.Node, in, r.now())
 	return p, r.SetPlacement(id, vmID, p)
 }
@@ -498,5 +517,30 @@ func (r *mbRunner) placeCutover(plan *mbPlan, vm *mbVM, log func(string)) (mbPla
 	if len(in.Nodes) == 0 {
 		return mbPlacement{}, false
 	}
+	r.mu.Lock()
+	in.KeepStatic = r.keepStaticLocked()
+	r.mu.Unlock()
 	return mbDecidePlacement(vm.Name, vm.Node, in, r.now()), true
+}
+
+// mbAvailableMemoryPS is PowerShell that sets target.availableMB (and
+// windowsMB, hypervMB) to the memory a starting VM can be given. Windows'
+// available memory counts the file cache and the memory Hyper-V keeps back
+// for the host, so on its own it said HV-HOST02 had room for a 53 GB VM
+// that Hyper-V then could not start (2026-12-02). Hyper-V's Dynamic Memory
+// Balancer reports what it can actually give out; the lower of the two is
+// used. It only reads. onError runs with the exception in $_ when Windows'
+// figure cannot be read.
+func mbAvailableMemoryPS(target, onError string) string {
+	return `try { $memWin = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB); ` + target + `.availableMB = $memWin; ` + target + `.windowsMB = $memWin } catch { ` + onError + ` }
+try {
+    $memBal = @(Get-CimInstance -ClassName Win32_PerfFormattedData_BalancerStats_HyperVDynamicMemoryBalancer -ErrorAction Stop | Where-Object { [string]$_.Name -eq 'System Balancer' })
+    if ($memBal.Count -eq 1 -and $memBal[0].AvailableMemory -ne $null) {
+        $memHv = [int64]$memBal[0].AvailableMemory
+        if ($memHv -lt 0) { $memHv = 0 }
+        ` + target + `.hypervMB = $memHv
+        if (` + target + `.availableMB -le 0 -or $memHv -lt ` + target + `.availableMB) { ` + target + `.availableMB = $memHv }
+    }
+} catch { }
+`
 }

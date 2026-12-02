@@ -1,7 +1,14 @@
-## Unreleased: appearance, toolbar and VM menus
+## Release preparation for 3.5.1
+
+3.5.1 release preparation (2026-12-02). Whatever runs for a row now shows in the row itself as a short label, a bar and its percentage, not only in the details pane: Migrate again checking the copies or deleting the new VM, a leftover VM's clean-up, Verify copy, adding the cluster role, a fix-up and the role checks in Migration plans and All jobs and servers, a running roll back and a SQL database's step (#510, rule 152). All plans lists every VM again (a VM in sync with no cutover scheduled stopped the list from drawing), Pause on one VM stops its running copy at once, Stop copies and install installs an update while plan copies run and carries on with them after the restart, plans are picked from one dropdown with a search, running work is stacked in one row cell and details panes list each action once in Tasks (#510, rules 132, 135 and 137). Light and dark mode, a customizable toolbar, compact General settings and consoles in VM right-click menus are in it too (#517, rule 151), with the snapshot check after each copy round (#516) and making room on the cluster for a VM that will not fit (#519) and the check of the old server before a SQL Server or domain controller cutover (#518), and a cutover that checks the memory Hyper-V can actually give the new VM before it shuts the old one down (#525). Per-VM plan settings (#513), the SQL Server and domain controller full-read setting (#512) and one running-VM read per source host and datastore (#514) are in the batch too. The published upgrade starts from the signed v3.5.0 executable, SHA-256 1a2b608e8d1115155edd568ebff863d58457b7dd3a50ff86160b7aa29a86d61d. The rows during a real Migrate again on a Hyper-V host still need field validation.
+
+Appearance, toolbar and VM menus (#517):
 
 Help > Settings is compact (one dropdown per setting) and adds Light, Dark or Follow Windows; the dark look is generated from the one stylesheet (AGENTS rule 151). The toolbar shows chosen tools (customizable, reorderable, a gear for Settings) and the current screen's own actions. Tool lists put New migration, All jobs and servers, Migration plans first. VM right-click menus list their consoles. Covered by the workspace checks "Light and dark mode" and "Right-click menus on list rows"; dark mode on a real Windows high-contrast or Edge 109 install is not field-validated.
 
+## Published 3.5.0
+
+v3.5.0 was published 2026-12-02 08:41 UTC (3:41 AM Eastern) from main 299492c (fixes #497, #498, #500, #501, #502, #504, #506 and #507, folded in #508, batch #509). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46841886060: signed build, the whole Windows suite on the signed bytes and publish passed; the published upgrade from v3.4.17 passed. The executable's SHA-256 is 1a2b608e8d1115155edd568ebff863d58457b7dd3a50ff86160b7aa29a86d61d (36056880 bytes), the baseline for the next published-upgrade check. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation.
 ## Release preparation for 3.5.0
 
 3.5.0 release preparation (2026-12-02). SQL Server and domain controller VMs of a migration plan are read in full at cutover, any VM is read in full after a failed round, a consolidation or an ESXi host restart, read-only role checks inside Windows gate Fixed up with Roll back offered on failure, and the old VM keeps its name until they pass (#497, rule 145). The published upgrade starts from the signed v3.4.17 executable, SHA-256 76ea82e8da6fb316e85067162ee89de0c70d390e7834e30720f379c70e2945d9. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation. It also ships the copy check that re-reads differing chunks (#501), All jobs and servers matching Migration plans with All plans (#500), right-click menus, a menu bar, icon toolbar and Tasks column (#504), local 12-hour times (#498), Mark as fixed up on a failed step (#502) and starting a plan's VM on any node of this computer's cluster (#507).
@@ -421,6 +428,12 @@ The owner asked to publish 3.3.4 stable as soon as its fixes merge and to publis
 ## 3.3.3 release preparation — 2026-11-28
 
 The owner approved publishing the next stable release on 2026-11-28 ("publish when ready", "no test, just stable"). 3.3.3 carries #251 and #255 (move a server live, rule 75), #258 (choose what to restore and what a live move copies, rule 76) and #260 (Move a domain controller, rule 77). The owner then held it for #265 (smooth consoles), #267 (Hyper-V commands name their module, rule 78), #268 (full subnet masks, renumbered rule 80), #270 (Hyper-V paste as key presses) and #272 (per-VM logs, cutover phase, MIGRATED marker, rule 79), and asked that every release update the README, tour and demo (rule 81). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.3; notes in `docs/release-notes/3.3.3.md`; the published-upgrade check starts from 3.3.2 (#257). No test build for this release.
+
+## Unreleased: act where the VM runs now — 2026-12-02
+
+- Steps that act on a Hyper-V VM by ID ask which node holds it when they start (AGENTS rule 160): PowerShell Direct fix-ups and role checks, rollback's Hyper-V steps, target checkpoints, Make highly available and Delete the new VM. Before, they used the host recorded at the cutover and failed once the cluster moved the VM.
+- New: `src/app/vmowner.go`, `vmowner_windows.go`, `vmowner_test.go`.
+- Not field-validated on a real cluster.
 
 ## Unreleased: move a domain controller — 2026-11-28
 

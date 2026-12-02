@@ -17,9 +17,8 @@ const mbRoomPrefix = "SIMM-ROOM "
 func mbRoomScript(report string) string {
 	b := &strings.Builder{}
 	b.WriteString(`$ErrorActionPreference = 'Stop'
-$room = @{ name = [string]$env:COMPUTERNAME; availableMB = 0; totalMB = 0; cpus = 0; runningVMs = 0; runningVCPUs = 0; error = '' }
-try { $room.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { $room.error = 'memory: ' + $_.Exception.Message }
-try {
+$room = @{ name = [string]$env:COMPUTERNAME; availableMB = 0; windowsMB = 0; hypervMB = 0; totalMB = 0; cpus = 0; runningVMs = 0; runningVCPUs = 0; error = '' }
+` + mbAvailableMemoryPS("$room", "$room.error = 'memory: ' + $_.Exception.Message") + `try {
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     $room.totalMB = [int64]([double]$cs.TotalPhysicalMemory / 1MB)
     $room.cpus = [int]$cs.NumberOfLogicalProcessors
@@ -33,10 +32,28 @@ try {
     $room.runningVCPUs = $sum
     # The running VMs, for Make room (read only).
     $room.vms = @()
+    # The operating system each guest reported through data exchange
+    # (read only), for Make room's switch to Dynamic Memory.
+    $osById = @{}
+    try {
+        foreach ($kvp in @(Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_KvpExchangeComponent -ErrorAction Stop)) {
+            foreach ($item in @($kvp.GuestIntrinsicExchangeItems)) {
+                try {
+                    $x = [xml]$item
+                    $kn = @($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Name' })[0]
+                    if ($kn -and [string]$kn.VALUE -eq 'OSName') {
+                        $kd = @($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Data' })[0]
+                        if ($kd) { $osById[([string]$kvp.SystemName).ToLower()] = [string]$kd.VALUE }
+                    }
+                } catch { }
+            }
+        }
+    } catch { }
     foreach ($v in @($running | Select-Object -First 200)) {
         $tpm = $false
         try { $tpm = [bool](Hyper-V\Get-VMSecurity -VM $v -ErrorAction Stop).TpmEnabled } catch { }
-        $room.vms += @{ name = [string]$v.Name; id = ([string]$v.Id).ToLower(); memoryMB = [int64]([double]$v.MemoryAssigned / 1MB); cpus = [int]$v.ProcessorCount; clustered = [bool]$v.IsClustered; vtpm = $tpm }
+        $vid = ([string]$v.Id).ToLower()
+        $room.vms += @{ name = [string]$v.Name; id = $vid; memoryMB = [int64]([double]$v.MemoryAssigned / 1MB); cpus = [int]$v.ProcessorCount; clustered = [bool]$v.IsClustered; vtpm = $tpm; dynamic = [bool]$v.DynamicMemoryEnabled; startupMB = [int64]([double]$v.MemoryStartup / 1MB); os = [string]$osById[$vid] }
     }
 } catch { }
 # Shielded VM local certificates with their private key (read only): a

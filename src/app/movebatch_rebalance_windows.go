@@ -49,3 +49,37 @@ func (t *mbHostTarget) LiveMigrate(ctx context.Context, plan *mbPlan, move mbReb
 	}
 	return errors.New("the host gave no answer")
 }
+
+// SwitchDynamic shuts one VM down from inside Windows, turns on Dynamic
+// Memory and starts it again, on the node it runs on.
+func (t *mbHostTarget) SwitchDynamic(ctx context.Context, plan *mbPlan, change mbDynChange) error {
+	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, change.Node, func(report string) string {
+		return mbDynamicScript(change, report)
+	})
+	if err != nil {
+		return err
+	}
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(line, mbDMPrefix) {
+			continue
+		}
+		var reply struct {
+			Error      string `json:"error"`
+			Note       string `json:"note"`
+			AssignedMB int64  `json:"assignedMB"`
+			Started    bool   `json:"started"`
+		}
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, mbDMPrefix)), &reply); err != nil {
+			return errors.New("the host's answer could not be read")
+		}
+		if reply.Error != "" {
+			return errors.New(reply.Error)
+		}
+		return nil
+	}
+	if runErr != nil {
+		return runErr
+	}
+	return errors.New("the host gave no answer")
+}

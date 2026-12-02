@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.5.0"
-	collectorVersion   = "3.5.0"
+	appVersion         = "3.5.1"
+	collectorVersion   = "3.5.1"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -2009,8 +2009,20 @@ func (a *application) handleUpdateInstall(response http.ResponseWriter, request 
 		writeJSON(response, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST is required."})
 		return
 	}
-	if err := a.installReadyUpdate(); err != nil {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+	var payload struct {
+		StopCopies bool `json:"stopCopies"`
+	}
+	if request.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(request.Body, 4096)).Decode(&payload)
+	}
+	if err := a.installReadyUpdateWith(payload.StopCopies); err != nil {
+		body := map[string]any{"ok": false, "error": err.Error()}
+		var copies installCopiesError
+		if errors.As(err, &copies) {
+			body["stopCopies"] = true
+			body["copying"] = copies.names
+		}
+		writeJSON(response, http.StatusConflict, body)
 		return
 	}
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true, "restarting": true})

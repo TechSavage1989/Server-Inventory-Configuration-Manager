@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -63,8 +64,10 @@ func mbCutoverOverdue(plan *mbPlan, vm *mbVM, now time.Time, ready string) strin
 // SetVMPaused pauses or resumes the given VMs of a plan (all of them when
 // ids is empty) and leaves the others as they are. Resuming a VM of a
 // paused plan resumes only that VM: the plan's pause becomes a pause of
-// each of its other VMs, so they stay held. A round already running for a
-// VM finishes; a running cutover is never stopped. It returns the names of
+// each of its other VMs, so they stay held. Pausing stops a copy round
+// already running for a VM at once, as pausing the whole plan does (owner,
+// 2026-12-02: "i pressed pause, but it's still syncing"); it resumes where
+// it stopped. A running cutover is never stopped. It returns the names of
 // the VMs it changed.
 func (r *mbRunner) SetVMPaused(id string, ids []string, paused bool) ([]string, error) {
 	r.mu.Lock()
@@ -100,6 +103,8 @@ func (r *mbRunner) SetVMPaused(id string, ids []string, paused bool) ([]string, 
 		vm.Paused = paused
 		if !paused {
 			vm.Waiting = ""
+		} else {
+			r.stopRoundLocked(plan.ID, vm.ID, "pause")
 		}
 		changed = append(changed, vm.Name)
 	}
@@ -168,4 +173,79 @@ func (r *mbRunner) PauseWarning(id string) (string, error) {
 		return "", err
 	}
 	return mbPausePlanWarning(plan), nil
+}
+
+// StopCopyRounds stops every running copy round of every plan so an update
+// can be installed (rule 132): each resumes where it stopped after the
+// restart (its copy records are kept and SyncNow is set). Cutovers are
+// never stopped; it returns the names of the VMs whose rounds it stopped
+// and of the VMs being cut over now.
+func (r *mbRunner) StopCopyRounds() (stopped, cutting []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, item := range r.active {
+		if item.Cutover {
+			cutting = append(cutting, item.VM.Name)
+			continue
+		}
+		if r.stopRoundLocked(item.Plan.ID, item.VM.ID, "install") {
+			stopped = append(stopped, item.VM.Name)
+		}
+	}
+	return stopped, cutting
+}
+
+// CopyActivity counts the copy rounds and cutovers running now.
+func (r *mbRunner) CopyActivity() (rounds, cutovers int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, item := range r.active {
+		if item.Cutover {
+			cutovers++
+		} else {
+			rounds++
+		}
+	}
+	return rounds, cutovers
+}
+
+// Hold keeps sweeps from starting any round or cutover, with reason as the
+// plans' blocked text, until Unhold; work already running is not touched.
+func (r *mbRunner) Hold(reason string) {
+	r.mu.Lock()
+	r.holding = reason
+	r.mu.Unlock()
+}
+
+// Unhold lets sweeps start work again.
+func (r *mbRunner) Unhold() {
+	r.mu.Lock()
+	r.holding = ""
+	r.mu.Unlock()
+}
+
+// ActiveNames lists the VMs whose copy rounds run now.
+func (r *mbRunner) ActiveNames() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	names := []string{}
+	for _, item := range r.active {
+		if !item.Cutover {
+			names = append(names, item.VM.Name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+// mbStopCopiesText says which copy rounds keep an update from installing
+// and what Stop copies and install does.
+func mbStopCopiesText(names []string) string {
+	what := "A migration plan copy round is running"
+	if len(names) == 1 {
+		what = "A copy round of " + names[0] + " is running"
+	} else if len(names) > 1 {
+		what = fmt.Sprintf("Copy rounds of %d VMs are running (%s)", len(names), strings.Join(names, ", "))
+	}
+	return what + ". Stop copies and install stops them safely, installs the update and carries on from where they stopped after the restart."
 }
