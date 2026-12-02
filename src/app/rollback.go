@@ -243,7 +243,7 @@ const rbDCWarning = "This is a domain controller. Starting the old copy after th
 
 // rbDataWarning is shown before every rollback.
 func rbDataWarning(rec rbRecord, now time.Time) string {
-	return fmt.Sprintf("Anything written on the new %s since the cutover %s (%s ago) is not on the old one. Users' changes, mail, database rows and files saved there since then are left on the new VM's disks and must be copied back by hand.", vmNonEmpty(rec.New.Name, rec.Name), rec.CutoverAt.UTC().Format("2006-01-02 15:04 UTC"), rbAge(now.Sub(rec.CutoverAt)))
+	return fmt.Sprintf("Anything written on the new %s since the cutover %s (%s ago) is not on the old one. Users' changes, mail, database rows and files saved there since then are left on the new VM's disks and must be copied back by hand.", vmNonEmpty(rec.New.Name, rec.Name), uiWhen(rec.CutoverAt), rbAge(now.Sub(rec.CutoverAt)))
 }
 
 func rbAge(d time.Duration) string {
@@ -384,7 +384,7 @@ func rbRun(ctx context.Context, rec rbRecord, options rbOptions, ops rbOps, log 
 		log(message)
 		return rec
 	}
-	log(fmt.Sprintf("Rolling %s back (cut over %s).", rec.Name, rec.CutoverAt.UTC().Format("2006-01-02 15:04:05 UTC")))
+	log(fmt.Sprintf("Rolling %s back (cut over %s).", rec.Name, uiWhenSec(rec.CutoverAt)))
 	adapters, err := ops.StopNew(ctx, &rec, options.TurnOff, log)
 	if len(adapters) > 0 {
 		rec.New.Adapters = adapters

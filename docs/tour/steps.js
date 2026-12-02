@@ -615,7 +615,7 @@ window.TOUR_STEPS = [
      [
       "#mpRows .vm-track",
       "One line per VM",
-      "Copy, In sync, Tested, Cut over, Fixed up, with what it needs or does next, its fix button and a live bar while a step runs."
+      "Copy, In sync, Tested, Cut over, Fixed up, with what it needs or does next, its fix button and a live bar while a step runs. A SQL Server or domain controller shows Fixed up only after read-only role checks inside Windows pass; a failure offers Roll back."
      ],
      [
       "#mpRows .dp-read",

@@ -385,7 +385,7 @@ func supportBuild(target, root string, extra []supportEntry, now time.Time, prog
 		return 0, err
 	}
 	var readme strings.Builder
-	readme.WriteString("Support bundle of Server Inventory and Migration Manager, written " + now.Local().Format("2006-01-02 15:04:05 MST") + ".\r\n\r\n")
+	readme.WriteString("Support bundle of Server Inventory and Migration Manager, written " + uiWhenSec(now) + " " + uiZone(now) + ".\r\n\r\n")
 	readme.WriteString("about.json       versions, Windows and this computer\r\n")
 	readme.WriteString("state.json       what the window showed when the bundle was made\r\n")
 	readme.WriteString("servers.json     the All jobs and servers list\r\n")

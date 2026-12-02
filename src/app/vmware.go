@@ -94,6 +94,9 @@ type vmwareStateResponse struct {
 	// and Fixups each VM's latest automatic fix-up.
 	GuestAuto guestAutoState   `json:"guestAuto"`
 	Fixups    []guestFixStatus `json:"fixups"`
+	// RoleChecks is each cut-over SQL Server or domain controller's latest
+	// role checks (rolecut.go), without the raw facts.
+	RoleChecks []rcStatus `json:"roleChecks"`
 	// LinuxFix is the Linux guest fix-up over SSH (user names only).
 	LinuxFix lxStateResponse `json:"linuxFix"`
 	// Preflight is the optional domain controller and SQL Server checks
@@ -291,7 +294,7 @@ func (a *application) vmwareSnapshotLocked() vmwareStateResponse {
 		Server: a.vmware.server, Account: a.vmware.account, Connections: a.vmware.connections(), Certificate: a.vmware.certificate,
 		InventorySerial: a.vmware.inventorySerial, OutputFolder: a.vmware.outputFolder, ReportPath: a.vmware.reportPath,
 		RunbookPath: a.vmware.runbookPath, RunbookDocxPath: vmRunbookDocxFor(a.vmware.runbookPath), DiscoveryPath: vmDiscoveryReportFor(a.vmware.reportPath), ReportDocxPath: vmReportBeside(a.vmware.reportPath, vmReportDocx), ReportPDFPath: vmReportBeside(a.vmware.reportPath, vmReportPDF), PlanCSVPath: a.vmware.planCSVPath,
-		GuestSerial: a.vmware.guestSerial, GuestMessage: a.vmware.guestMessage, GuestError: a.vmware.guestError, GuestWorkPath: a.guestWorkPath(), GuestTarget: a.guestTargetStateLocked(), GuestAuto: a.guestAutoStateLocked(), Fixups: a.fixups.List(), LinuxFix: a.lxStateLocked(), Preflight: a.preflightStateLocked(), Rollback: a.rbStateLocked(),
+		GuestSerial: a.vmware.guestSerial, GuestMessage: a.vmware.guestMessage, GuestError: a.vmware.guestError, GuestWorkPath: a.guestWorkPath(), GuestTarget: a.guestTargetStateLocked(), GuestAuto: a.guestAutoStateLocked(), Fixups: a.fixups.List(), RoleChecks: a.roleChecks.List(), LinuxFix: a.lxStateLocked(), Preflight: a.preflightStateLocked(), Rollback: a.rbStateLocked(),
 		CompareSerial: a.vmware.compareSerial, CompareError: a.vmware.compareError,
 		Prepare: a.vmware.prepare, PrepareSerial: a.vmware.prepareSerial, PrepareError: a.vmware.prepareError, PrepareBatch: append([]vmPrepareBatchItem{}, a.vmware.prepareBatch...),
 		Move: a.vmware.move, MoveSerial: a.vmware.moveSerial, MoveError: a.vmware.moveError, MoveStatus: a.vmware.moveStatus, MoveCopyRoot: a.vmwareCopyRootLocked(),
@@ -353,7 +356,7 @@ func (a *application) vmLogFiles() *vmLogFiles {
 
 // vmwareLogFor writes a line to the VMware log and to one VM's own log.
 func (a *application) vmwareLogFor(vm, format string, values ...any) {
-	line := time.Now().Format("2006-01-02 15:04:05") + " " + fmt.Sprintf(format, values...)
+	line := uiLogStamp(time.Now()) + " " + fmt.Sprintf(format, values...)
 	a.mu.Lock()
 	a.appendVMwareLogLocked(line)
 	logs := a.vmLogFilesLocked()
@@ -363,7 +366,7 @@ func (a *application) vmwareLogFor(vm, format string, values ...any) {
 
 func (a *application) vmwareLog(format string, values ...any) {
 	a.mu.Lock()
-	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + fmt.Sprintf(format, values...))
+	a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " " + fmt.Sprintf(format, values...))
 	a.mu.Unlock()
 }
 
@@ -713,7 +716,7 @@ func (a *application) startVMwareConnect(endpoint *url.URL, user, password, thum
 	if auto {
 		a.vmware.message = "Signing in to " + endpoint.Host + " as " + user + " with the remembered sign-in."
 	}
-	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " " + a.vmware.message)
 	a.mu.Unlock()
 	go func() {
 		defer cancel()
@@ -914,7 +917,7 @@ func (a *application) handleVMwareOpenInventory(response http.ResponseWriter, re
 	a.vmware.planCSVPath = existingFile(filepath.Join(selected, vmPlanCSV))
 	a.mu.Unlock()
 	_ = a.discoveryLastStore().Note(inventory.Server, "", filepath.Clean(selected), strings.EqualFold(inventory.ServerType, hypervServerType), time.Now())
-	message := fmt.Sprintf("Opened the inventory of %s read on %s.", inventory.Server, inventory.CollectedAt.Local().Format("2006-01-02 15:04"))
+	message := fmt.Sprintf("Opened the inventory of %s read on %s.", inventory.Server, uiWhen(inventory.CollectedAt))
 	a.vmwareLog("%s", message)
 	a.finishVMwareAction("connected", message)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "selected": true})
@@ -1155,7 +1158,7 @@ func (a *application) handleVMwareSwitch(response http.ResponseWriter, request *
 		server, hyperV := vmConnServer(shown), shown.kind() == vmConnKindHyperV
 		go func() { _ = a.discoveryLastStore().Note(server, "", "", hyperV, time.Now()) }()
 	}
-	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " " + a.vmware.message)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "serial": a.vmware.inventorySerial})
 }
 
@@ -1419,7 +1422,8 @@ func (a *application) runGuestEngine(mode string, plan []byte) (json.RawMessage,
 	target := a.guestRemote
 	a.mu.Unlock()
 	if target.Mode != "" && target.Mode != "local" {
-		return a.runGuestRemote(target, mode, plan)
+		result, err := a.runGuestRemote(target, mode, plan)
+		return result, guestNotOnHostError(target, a.computerName, err)
 	}
 	runtimeDir, script, err := a.prepareRestoreEngineNamed("Guest-", guestEngineName)
 	if err != nil {
@@ -2097,11 +2101,11 @@ func (a *application) reopenLastDiscovery() {
 	a.vmware.runbookPath = existingFile(filepath.Join(last.Folder, vmRunbookReport))
 	a.vmware.planCSVPath = existingFile(filepath.Join(last.Folder, vmPlanCSV))
 	a.vmware.status = "connected"
-	a.vmware.message = fmt.Sprintf("Opened the inventory of %s read on %s, the one open when the application last ran.", inventory.Server, inventory.CollectedAt.Local().Format("2006-01-02 15:04"))
+	a.vmware.message = fmt.Sprintf("Opened the inventory of %s read on %s, the one open when the application last ran.", inventory.Server, uiWhen(inventory.CollectedAt))
 	if len(a.vmware.others) > 0 {
 		a.vmware.message += fmt.Sprintf(" %d other tab(s) opened beside it.", len(a.vmware.others))
 	}
-	a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " " + a.vmware.message)
+	a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " " + a.vmware.message)
 }
 
 // savedInventories is every discovery folder's inventory on this computer:

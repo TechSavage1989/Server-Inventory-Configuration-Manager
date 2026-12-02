@@ -70,7 +70,7 @@ func (a *application) recordFirstStartCheckpoint(plan *vmHyperVPlan, hyperVID, h
 	if err := a.tcStoreNow().Add(record); err != nil {
 		a.vmwareLogFor(plan.Name, "The checkpoint before the first start could not be recorded: %s", err.Error())
 	}
-	a.vmwareLogFor(plan.Name, "Checkpoint %q taken before the first start (kept until %s).", tcFirstStartName, record.RemoveAfter.Local().Format("2006-01-02 15:04"))
+	a.vmwareLogFor(plan.Name, "Checkpoint %q taken before the first start (kept until %s).", tcFirstStartName, uiWhen(record.RemoveAfter))
 	return []string{tcNote(record, "")}
 }
 
@@ -100,7 +100,7 @@ func (a *application) checkpointBeforeFixup(name, hyperVID, host string) {
 	}
 	record.CheckpointID = id
 	store.Add(record)
-	a.vmwareLogFor(name, "Checkpoint %q taken before the fix-up (kept until %s).", tcFixupName, record.RemoveAfter.Local().Format("2006-01-02 15:04"))
+	a.vmwareLogFor(name, "Checkpoint %q taken before the fix-up (kept until %s).", tcFixupName, uiWhen(record.RemoveAfter))
 }
 
 // removeDueCheckpoints removes checkpoints whose time is up. It runs from
@@ -172,7 +172,7 @@ func (a *application) tcRestore(id string) error {
 				r.State, r.Note = tcStateGone, "The checkpoint was no longer on the VM, so nothing was changed."
 			default:
 				r.State, r.Restored = tcStateRestored, now
-				r.Note = "Went back to it " + now.Local().Format("2006-01-02 15:04") + " and started the VM again."
+				r.Note = "Went back to it " + uiWhen(now) + " and started the VM again."
 				// It stays until its time is up again, counted from now.
 				if minimum := now.Add(time.Duration(a.tcHours()) * time.Hour); r.RemoveAfter.Before(minimum) {
 					r.RemoveAfter = minimum
@@ -186,7 +186,7 @@ func (a *application) tcRestore(id string) error {
 		if outcome == "TC-RESTORED" {
 			a.vmwareLogFor(record.VM, "Went back to the checkpoint %q and started %s again.", tcLabel(record.Name), record.VM)
 			a.fixups.Set(guestFixStatus{VM: record.VM, HyperVID: record.HyperVID, Host: record.Host, Via: "checkpoint", State: guestFixFailed,
-				Message: "Went back to the checkpoint " + tcLabel(record.Name) + " at " + now.Local().Format("15:04") + ", so the fix-up has to run again. Use Fix up now.", Started: now, Finished: now})
+				Message: "Went back to the checkpoint " + tcLabel(record.Name) + " at " + uiClock(now) + ", so the fix-up has to run again. Use Fix up now.", Started: now, Finished: now})
 		}
 	}()
 	return nil

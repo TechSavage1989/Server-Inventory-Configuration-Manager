@@ -225,7 +225,7 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 			log := func(text string) {
 				a.vmwareLog("Roll back %s: %s", started.Name, text)
 				if file != nil {
-					fmt.Fprintf(file, "%s %s\r\n", time.Now().Format("2006-01-02 15:04:05"), text)
+					fmt.Fprintf(file, "%s %s\r\n", uiLogStamp(time.Now()), text)
 				}
 			}
 			log(fmt.Sprintf("Options: turn off if it does not shut down %v, put the network back %v, start the old machine %v, domain controller warning confirmed %v.", options.TurnOff, options.Reconnect, options.Start, options.DCConfirmed))
@@ -542,6 +542,10 @@ func (a *application) recordPlatformCutover(vm vmMachine, created vmTargetRecord
 // result is a step on the VM's fix-up status.
 func (a *application) markSourceAfterFixup(name string) {
 	name = strings.TrimSpace(name)
+	if why := a.roleChecksHoldSource(name); why != "" {
+		a.fixups.NoteStep(name, guestAutoFixStep{Step: fxRenameStep, Status: "skipped", Message: why})
+		return
+	}
 	a.mu.Lock()
 	store := a.rbStoreLocked()
 	a.mu.Unlock()

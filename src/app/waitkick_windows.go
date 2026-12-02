@@ -31,6 +31,16 @@ func (a *application) handleCheckNow(response http.ResponseWriter, request *http
 		}
 		asked = a.kicks.Kick(waitKickKey(kind, name))
 		message = checkNowText(name, asked, fix.Via)
+	case "rolecheck":
+		if !a.roleChecks.Busy(name) {
+			message = "Nothing is waiting for " + name + " now."
+			break
+		}
+		asked = a.kicks.Kick(waitKickKey(kind, name))
+		message = "Checking the roles of " + name + " again now."
+		if !asked {
+			message = "The role checks of " + name + " are running; their result shows here in a moment."
+		}
 	case "signin":
 		asked = a.kicks.Kick(waitKickKey(kind, ""))
 		message = "Signing in and connecting again now."

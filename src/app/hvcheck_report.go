@@ -137,7 +137,7 @@ ul{margin:4px 0 0;padding-left:18px;color:#52647c}
 
 var hvCheckReportTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
 	"status": func(s string) string { return hvCheckStatusText[s] },
-	"when":   func(t time.Time) string { return t.Local().Format("2006-01-02 15:04") },
+	"when":   func(t time.Time) string { return uiWhen(t) },
 }).Parse(hvCheckReportPage))
 
 // hvCheckReportHTML writes the self-contained HTML report (no script, no
@@ -147,7 +147,7 @@ func hvCheckReportHTML(plan hvBuildPlan, record *hvCheckRecord, scope string, at
 	totals := hvCheckTotals(groups)
 	var out bytes.Buffer
 	err := hvCheckReportTemplate.Execute(&out, map[string]any{
-		"Title": hvCheckReportTitle(plan, scope), "At": at.Local().Format("2006-01-02 15:04"),
+		"Title": hvCheckReportTitle(plan, scope), "At": uiWhen(at),
 		"Pass": totals[hvCheckPass], "Warn": totals[hvCheckWarn], "Fail": totals[hvCheckFail], "Groups": groups,
 	})
 	return out.String(), err
@@ -158,7 +158,7 @@ func hvCheckReportDocx(plan hvBuildPlan, record *hvCheckRecord, scope string, at
 	groups := hvCheckReportModel(plan, record, scope)
 	d := &docxBuilder{}
 	d.paragraph("Title", hvCheckReportTitle(plan, scope))
-	d.paragraph("Subtitle", "Read "+at.Local().Format("2006-01-02 15:04")+". Every check only read the computers; nothing was changed. "+hvCheckCountsText(hvCheckTotals(groups))+".")
+	d.paragraph("Subtitle", "Read "+uiWhen(at)+". Every check only read the computers; nothing was changed. "+hvCheckCountsText(hvCheckTotals(groups))+".")
 	if len(groups) == 0 {
 		d.paragraph("Normal", "Nothing verified yet.")
 	}
@@ -203,7 +203,7 @@ func hvCheckTicketNote(plan hvBuildPlan, record *hvCheckRecord, scope string, at
 	} else if plan.Cluster.Enabled && plan.Cluster.Name != "" {
 		subject = "cluster " + plan.Cluster.Name
 	}
-	fmt.Fprintf(&b, "Verification of %s, %s\n", subject, at.Local().Format("2006-01-02 15:04"))
+	fmt.Fprintf(&b, "Verification of %s, %s\n", subject, uiWhen(at))
 	computers := []string{}
 	for _, group := range groups {
 		if group.Target != "plan" && group.Target != "cluster" && group.Target != "check" {

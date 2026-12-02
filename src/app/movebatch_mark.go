@@ -51,7 +51,7 @@ func vmMigratedName(name string) string {
 // vmMigratedNote is the note put first in the old VM's annotation.
 func vmMigratedNote(name, target string, at time.Time) string {
 	return fmt.Sprintf("MIGRATED %s by %s: %s now runs as a new VM on %s. Do not power this VM on, or two copies of the server run at once. Roll back in %s renames this VM back and removes this note.",
-		at.UTC().Format("2006-01-02 15:04 UTC"), vmMarkAppName, name, target, vmMarkAppName)
+		uiWhen(at), vmMarkAppName, name, target, vmMarkAppName)
 }
 
 // vmMarkRecord is the JSON record saved before the old VM is marked.

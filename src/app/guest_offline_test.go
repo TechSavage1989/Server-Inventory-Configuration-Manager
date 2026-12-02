@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
@@ -40,6 +41,17 @@ func TestOfflineFixupScriptsQuoteValuesAndChangeNoAccount(t *testing.T) {
 	if !regexp.MustCompile(`Restore-Policy`).MatchString(runner) || !strings.Contains(runner, guestOfflineKVPName) {
 		t.Fatal("the runner does not put the policy back or report")
 	}
+	// The guest must write where the host reads: the Guest key arrives as
+	// GuestExchangeItems; a value under Auto never reaches the host.
+	if !strings.Contains(runner, `HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest'`) || strings.Contains(runner, `Virtual Machine\Auto`) {
+		t.Fatal("the runner does not report through the guest data exchange key")
+	}
+	if !strings.Contains(poll, "GuestExchangeItems") || !strings.Contains(poll, "GuestIntrinsicExchangeItems") {
+		t.Fatal("the poll does not read the guest's data exchange items")
+	}
+	if !strings.Contains(runner, "$report.running = $true; Send-Report") {
+		t.Fatal("the runner does not report that it started")
+	}
 	bad := in
 	bad.VMID = "x"
 	if guestOfflineCheck(bad) == nil {
@@ -56,6 +68,12 @@ func TestOfflineFixupResultFollowsTheGuestsReport(t *testing.T) {
 	run := "0123456789abcdef"
 	if _, _, _, ok := guestOfflineResult(`{"run":"ffffffffffffffff","ok":true,"net":true,"cleaned":true}`, run); ok {
 		t.Fatal("another run's report was taken")
+	}
+	if _, _, _, ok := guestOfflineResult(`{"run":"0123456789abcdef","ok":false,"running":true,"cleaned":false}`, run); ok {
+		t.Fatal("the started report was taken as the result")
+	}
+	if !guestOfflineStarted(`{"run":"0123456789abcdef","running":true}`, run) || guestOfflineStarted(`{"run":"ffffffffffffffff","running":true}`, run) || guestOfflineStarted(`{"run":"0123456789abcdef","ok":true}`, run) {
+		t.Fatal("the started report was not recognised")
 	}
 	if _, _, _, ok := guestOfflineResult("", run); ok {
 		t.Fatal("no report was taken")
@@ -113,5 +131,20 @@ func TestOfflineRepairCauseReadsStartupRepairsOwnWords(t *testing.T) {
 	}
 	if guestOfflineRepairCause("nothing here") != "" {
 		t.Fatal("a log without a root cause gives none")
+	}
+}
+
+func TestGuestNotOnHostErrorSaysWhichNodeToPick(t *testing.T) {
+	raw := errors.New(`Hyper-V was unable to find a virtual machine with name "MCHCAI".`)
+	got := guestNotOnHostError(guestTarget{Mode: "direct", VM: "MCHCAI"}, "HV-HOST01", raw).Error()
+	if !strings.Contains(got, "MCHCAI is not on this Hyper-V host (HV-HOST01)") || !strings.Contains(got, "connected Hyper-V host or cluster") {
+		t.Fatal(got)
+	}
+	if got := guestNotOnHostError(guestTarget{Mode: "hostdirect", VM: "MCHCAI", Host: "HV-HOST01"}, "", raw).Error(); !strings.Contains(got, "is not on HV-HOST01") {
+		t.Fatal(got)
+	}
+	other := errors.New("access is denied")
+	if guestNotOnHostError(guestTarget{Mode: "direct", VM: "x"}, "", other) != other || guestNotOnHostError(guestTarget{Mode: "winrm"}, "", raw) != raw {
+		t.Fatal("an unrelated error was changed")
 	}
 }

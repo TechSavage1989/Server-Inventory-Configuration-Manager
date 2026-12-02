@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.4.17"
-	collectorVersion   = "3.4.17"
+	appVersion         = "3.5.0"
+	collectorVersion   = "3.5.0"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -341,8 +341,9 @@ type application struct {
 	// guestAuto is the guest administrator account for the automatic
 	// fix-up after a cutover (guest_autofix_windows.go), typed once and kept
 	// in memory only, until Forget or exit; fixups is each VM's result.
-	guestAuto guestAutoAccount
-	fixups    guestFixBoard
+	guestAuto  guestAutoAccount
+	fixups     guestFixBoard
+	roleChecks rcBoard
 	// kicks lets Check now end a waiting loop's sleep (waitkick.go).
 	kicks waitKicks
 	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
@@ -1277,6 +1278,7 @@ func newApplication() (*application, error) {
 	}
 	app.loadCollectionPreferences()
 	app.uiSettings = loadUISettings(app.update.settingsDir)
+	setUITimeFormat(app.uiSettings.TimeFormat)
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
 	app.pointPolicy = loadVMPointPolicy(app.update.settingsDir)
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
@@ -1309,7 +1311,7 @@ func (a *application) appendLog(text string) {
 
 func (a *application) logLauncher(format string, values ...any) {
 	message := fmt.Sprintf(format, values...)
-	a.appendLog(fmt.Sprintf("%s [GUI] %s", time.Now().Format("2006-01-02 15:04:05"), message))
+	a.appendLog(fmt.Sprintf("%s [GUI] %s", uiLogStamp(time.Now()), message))
 }
 
 func (a *application) parseLineLocked(line string) {
@@ -2569,6 +2571,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/prepare", a.handleVMwarePrepare)
 	mux.HandleFunc("/api/vmware/move", a.handleVMwareMove)
 	mux.HandleFunc("/api/plans", a.handlePlans)
+	mux.HandleFunc("/api/rolecheck", a.handleRoleChecks)
 	mux.HandleFunc("/api/cutover", a.handleCutoverActions)
 	mux.HandleFunc("/api/plans/dryrun", a.handleDryRun)
 	mux.HandleFunc("/api/servers", a.handleServers)

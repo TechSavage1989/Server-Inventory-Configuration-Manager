@@ -288,7 +288,7 @@ func (vmReceiverServiceHandler) Execute(args []string, requests <-chan svc.Chang
 		mu.Lock()
 		defer mu.Unlock()
 		if logFile != nil {
-			fmt.Fprintln(logFile, time.Now().Format("2006-01-02 15:04:05"), text)
+			fmt.Fprintln(logFile, uiLogStamp(time.Now()), text)
 		}
 	}
 	stop, err := vmRunReceiverService(dir, log)

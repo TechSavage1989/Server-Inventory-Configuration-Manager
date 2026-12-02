@@ -195,7 +195,7 @@ func mbJudgeLeftover(plan *mbPlan, vm *mbVM, info mbLeftoverInfo, now time.Time)
 	}
 	made := ""
 	if t, err := time.Parse(time.RFC3339, info.Created); err == nil {
-		made = ", made " + t.Local().Format("2006-01-02 15:04")
+		made = ", made " + uiWhen(t)
 	}
 	state := strings.ToLower(info.State)
 	if state == "" {

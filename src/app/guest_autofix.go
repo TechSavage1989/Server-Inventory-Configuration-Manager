@@ -550,7 +550,7 @@ func (b *guestFixBoard) MarkByHand(vm, hyperVID, host string, now time.Time) err
 	}
 	status.State, status.Via, status.Finished = guestFixDone, "by hand", now.UTC()
 	status.WaitUntil, status.LastTry, status.LastTryAt = time.Time{}, "", time.Time{}
-	status.Message = "Marked as fixed up by hand on " + now.Local().Format("2006-01-02 15:04") + "."
+	status.Message = "Marked as fixed up by hand on " + uiWhen(now) + "."
 	b.Set(status)
 	return nil
 }

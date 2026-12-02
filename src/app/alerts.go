@@ -789,7 +789,7 @@ func alFacts(e alEvent, computer string) [][2]string {
 	if e.Reason != "" {
 		facts = append(facts, [2]string{"Why", e.Reason})
 	}
-	facts = append(facts, [2]string{"When", e.Time.Local().Format("Mon 2 Jan 2006 15:04 MST")})
+	facts = append(facts, [2]string{"When", e.Time.Local().Format("Mon 2 Jan 2006") + ", " + uiClock(e.Time) + " " + uiZone(e.Time)})
 	if computer != "" {
 		facts = append(facts, [2]string{"Sent by", computer})
 	}

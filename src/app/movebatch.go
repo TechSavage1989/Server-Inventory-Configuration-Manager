@@ -262,6 +262,14 @@ type mbVM struct {
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
+	// Role is the operator's choice of this VM's role ("" detects it,
+	// rolecut.go): "sql", "dc", "sql,dc" or "none". A SQL Server or domain
+	// controller is read in full at cutover and checked inside the new VM.
+	Role string `json:"role,omitempty"`
+	// CBTUntrusted says why the next round reads every block instead of
+	// trusting change tracking (a round failed part way); cleared by the
+	// next successful round.
+	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -648,7 +656,7 @@ func mbMissedCutovers(plans []*mbPlan, now time.Time) bool {
 			if vm.CutoverAt.IsZero() || now.Before(vm.CutoverAt) || vm.Seeded || mbOffline(vm) || vm.State == mbDone || vm.State == mbCutting {
 				continue
 			}
-			vm.Notes = append(vm.Notes, vm.CutoverAt.Local().Format("2006-01-02 15:04")+": the scheduled cutover did not run because the first copy had not finished. Schedule it again.")
+			vm.Notes = append(vm.Notes, uiWhen(vm.CutoverAt)+": the scheduled cutover did not run because the first copy had not finished. Schedule it again.")
 			vm.CutoverAt = time.Time{}
 			changed = true
 		}
@@ -1465,7 +1473,7 @@ func (r *mbRunner) ScheduleCutoverAt(id string, ids []string, at, point time.Tim
 		case mbOffline(vm):
 			return errors.New(vm.Name + " is copied at its cutover only, so it has no earlier recovery points")
 		case !ok:
-			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+			return errors.New("the recovery point of " + uiWhen(point) + " is no longer kept; choose another")
 		case found.Latest:
 			point = time.Time{}
 		}
@@ -1480,7 +1488,7 @@ func (r *mbRunner) ScheduleCutoverAt(id string, ids []string, at, point time.Tim
 		}
 	}
 	if !at.IsZero() {
-		r.log(fmt.Sprintf("%s: %d VM(s) scheduled to cut over at %s.", plan.Name, len(chosen), at.Local().Format("2006-01-02 15:04")))
+		r.log(fmt.Sprintf("%s: %d VM(s) scheduled to cut over at %s.", plan.Name, len(chosen), uiWhen(at)))
 	}
 	return r.saveLocked()
 }
@@ -1753,8 +1761,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	vmCopy := *vm
 	r.mu.Unlock()
 	log := func(text string) { r.logFor(vmCopy.Name, text) }
+	// copying is set once the round reached the disks: only a round that
+	// failed after that leaves change tracking untrusted (rolecut.go).
+	copying := false
 	progress := func(disk string, p vmCopyProgress) {
 		r.mu.Lock()
+		copying = true
 		if live := r.live[key]; live != nil {
 			live.Disks[disk] = p
 		}
@@ -1768,6 +1780,18 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		r.mu.Unlock()
 	}
 	ctx = vmWithStage(ctx, stage)
+	// Every block is read instead of trusting change tracking after a
+	// failed round, and at the cutover of a SQL Server or domain controller.
+	fullWhy := vmCopy.CBTUntrusted
+	if item.Cutover {
+		if why := rcFullReadWhy(r.rolesOf(&snapshot, &vmCopy)); why != "" {
+			fullWhy = why
+		}
+	}
+	if fullWhy != "" {
+		log("Reading every block this round: " + fullWhy + ".")
+	}
+	ctx = vmWithFullRead(ctx, fullWhy)
 	started := r.now()
 	var result *vmMoveResult
 	var err error
@@ -1839,7 +1863,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithStage(context.Background(), stage), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1911,10 +1935,15 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 			vm.StartedOn = vmCopy.StartedOn
 		}
 	}
+	if err == nil {
+		vm.CBTUntrusted = ""
+	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
+		vm.CBTUntrusted = rcUntrustedAfterFailure
+	}
 	switch {
 	case err == nil && item.Cutover:
 		if !vm.CutoverPoint.IsZero() {
-			vm.Notes = append(vm.Notes, "Started from the recovery point of "+vm.CutoverPoint.Local().Format("2006-01-02 15:04")+".")
+			vm.Notes = append(vm.Notes, "Started from the recovery point of "+uiWhen(vm.CutoverPoint)+".")
 		}
 		vm.State, vm.HyperVID, vm.CutOver, vm.CutoverAt, vm.Failures = mbDone, created, finished.UTC(), time.Time{}, 0
 		vm.CutoverPoint = time.Time{}
@@ -1990,7 +2019,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				vm.Leftover = mbUncheckedLeftover(&snapshot, vm, finished)
 			}
 			if result != nil && result.ShutDown {
-				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
+				vm.Notes = append(vm.Notes, uiWhen(finished)+": the cutover stopped after the source was shut down.")
 			}
 			if r.act != nil {
 				r.act(vm.Name, plan.Name, vmActionFailed, "Cutover failed: "+err.Error())
@@ -2004,7 +2033,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 // after the final round, before the VM is created.
 func (r *mbRunner) revertForCutover(plan *mbPlan, vm *mbVM, result *vmMoveResult, log func(string)) error {
 	target, ok := r.target.(mbPointsTarget)
-	when := vm.CutoverPoint.Local().Format("2006-01-02 15:04")
+	when := uiWhen(vm.CutoverPoint)
 	if !ok {
 		return errors.New("the source is shut down and its last changes are copied, but this target keeps no recovery points, so the copies could not go back to " + when + "; nothing was created. Cut over again with the newest copy, or start the source VM again")
 	}
@@ -2128,7 +2157,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		switch {
 		case !ok:
 			r.mu.Unlock()
-			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+			return errors.New("the recovery point of " + uiWhen(point) + " is no longer kept; choose another")
 		case found.Latest && vm.State == mbReady:
 			point = time.Time{} // the newest copy: the usual test
 		}
@@ -2449,6 +2478,10 @@ type mbVMView struct {
 	// CutoverBlocked says why a cutover whose time has passed has not
 	// started ("" when none is overdue or it is about to start).
 	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
+	// Roles and RoleWhy are the VM's SQL Server and domain controller roles
+	// and how they were found (rolecut.go), filled in by the handler.
+	Roles   []string `json:"roles,omitempty"`
+	RoleWhy string   `json:"roleWhy,omitempty"`
 }
 
 type mbPlanView struct {
@@ -2567,7 +2600,7 @@ func mbBuildPointChildren(vm *mbVM, testRoot, name string, reach, local func(str
 		}
 		return nil, err
 	}
-	when := vm.testPoint.Local().Format("2006-01-02 15:04")
+	when := uiWhen(vm.testPoint)
 	if log != nil {
 		log("Writing the test disks at the recovery point of " + when + ".")
 	}

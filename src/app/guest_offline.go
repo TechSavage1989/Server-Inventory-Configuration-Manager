@@ -37,7 +37,9 @@ import (
 const (
 	guestOfflinePrefix = "SIMM-OFFLINE "
 	// guestOfflineKVPName is the data exchange item the startup script
-	// writes in the guest (HKLM\SOFTWARE\Microsoft\Virtual Machine\Auto).
+	// writes in the guest (HKLM\SOFTWARE\Microsoft\Virtual Machine\Guest,
+	// which the host reads as GuestExchangeItems; the Auto key belongs to the
+	// integration services and a value written there never reached the host).
 	guestOfflineKVPName = "SIMM-OfflineFixup"
 	// guestOfflineFolder is where the files land inside the VM.
 	guestOfflineFolder = `ProgramData\Server Inventory and Migration Manager\Guest-Migration\Offline`
@@ -130,6 +132,19 @@ type guestOfflineCompact struct {
 	Computer   string     `json:"computer,omitempty"`
 	Steps      [][]string `json:"steps,omitempty"` // step, status, message
 	Cleaned    bool       `json:"cleaned"`
+	// Running marks the early report the guest sends as soon as the startup
+	// script starts, so the host can tell "started" from "never ran".
+	Running bool `json:"running,omitempty"`
+}
+
+// guestOfflineStarted says whether the value is this run's early report:
+// the fix-up has started inside Windows and has not finished yet.
+func guestOfflineStarted(value, run string) bool {
+	var compact guestOfflineCompact
+	if strings.TrimSpace(value) == "" || json.Unmarshal([]byte(value), &compact) != nil {
+		return false
+	}
+	return compact.Run == run && compact.Running
 }
 
 func guestOfflineNewRun() string {
@@ -182,7 +197,7 @@ function Send-Report {
         if ($text.Length -le ` + fmt.Sprint(guestOfflineKVPLimit) + `) { break }
     }
     try {
-        $key = 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Auto'
+        $key = 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest'
         if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
         New-ItemProperty -LiteralPath $key -Name '` + guestOfflineKVPName + `' -Value $text -PropertyType String -Force | Out-Null
     } catch { }
@@ -216,6 +231,8 @@ try {
     $done = Join-Path $offline ('done-' + $run)
     if (-not (Test-Path -LiteralPath $done)) {
         [IO.File]::WriteAllText($done, (Get-Date).ToString('o'))
+        # Tell the host at once that the fix-up has started.
+        $report.running = $true; Send-Report; $report.Remove('running')
         $capture = Join-Path $offline 'Guest-Capture.json'
         if ((Test-Path -LiteralPath $capture) -and -not (Test-Path -LiteralPath (Join-Path $work 'Guest-Capture.json'))) { Copy-Item -LiteralPath $capture -Destination (Join-Path $work 'Guest-Capture.json') }
         # The new virtual network adapters appear a little after start.
@@ -429,7 +446,9 @@ try {
         if (-not $kvp) { $kvp = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_KvpExchangeComponent -Filter ("SystemName='" + $ofId + "'") -ErrorAction SilentlyContinue }
         if ($kvp) {
             $of.kvp = $true
-            foreach ($item in @($kvp.GuestExchangeItems)) {
+            # Guest-written values arrive as GuestExchangeItems. Builds before
+            # 3.4.18 wrote to the Auto key, so the intrinsic items are read too.
+            foreach ($item in @(@($kvp.GuestExchangeItems) + @($kvp.GuestIntrinsicExchangeItems) | Where-Object { $_ })) {
                 $x = [xml]$item
                 $n = ($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Name' }).VALUE
                 if ($n -eq '` + guestOfflineKVPName + `') { $of.value = [string](($x.INSTANCE.PROPERTY | Where-Object { $_.NAME -eq 'Data' }).VALUE) }
@@ -463,7 +482,7 @@ func guestOfflineResult(value, run string) (report *guestAutoFixReport, state, m
 		return nil, "", "", false
 	}
 	var compact guestOfflineCompact
-	if json.Unmarshal([]byte(value), &compact) != nil || compact.Run != run {
+	if json.Unmarshal([]byte(value), &compact) != nil || compact.Run != run || compact.Running {
 		return nil, "", "", false
 	}
 	if !compact.OK {

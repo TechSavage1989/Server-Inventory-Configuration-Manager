@@ -236,7 +236,7 @@ func (a *application) updateSnapshot() updateStateResponse {
 }
 
 func (a *application) logUpdate(format string, args ...any) {
-	line := time.Now().Format("2006-01-02 15:04:05.000") + "  " + fmt.Sprintf(format, args...) + "\r\n"
+	line := uiLogStamp(time.Now()) + "  " + fmt.Sprintf(format, args...) + "\r\n"
 	_ = os.MkdirAll(a.update.logsDir, 0o755)
 	file, err := os.OpenFile(a.update.updateLogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err == nil {
@@ -460,7 +460,7 @@ func (a *application) beginUpdateCheck(manual bool, focus bool) error {
 		if until, err := time.Parse(time.RFC3339, cache.BackoffUntilUTC); err == nil && now.Before(until) {
 			a.update.state.Status = "cooldown"
 			a.update.state.Title = "Update checks paused"
-			a.update.state.Message = fmt.Sprintf("Installed %s. Check unavailable; retry after %s.", appVersion, until.Local().Format("15:04:05"))
+			a.update.state.Message = fmt.Sprintf("Installed %s. Check unavailable; retry after %s.", appVersion, uiClockSec(until))
 			return nil
 		}
 	}
@@ -1161,7 +1161,7 @@ func unsafePointer(value *uint32) uintptr {
 }
 
 func helperLog(path, format string, args ...any) {
-	line := time.Now().Format("2006-01-02 15:04:05.000") + "  " + fmt.Sprintf(format, args...) + "\r\n"
+	line := uiLogStamp(time.Now()) + "  " + fmt.Sprintf(format, args...) + "\r\n"
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err == nil {

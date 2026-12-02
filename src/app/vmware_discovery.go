@@ -300,7 +300,7 @@ func vmDurationText(t *time.Time) string {
 	if t == nil || t.IsZero() {
 		return ""
 	}
-	return t.UTC().Format("2006-01-02 15:04 UTC")
+	return uiWhen(*t)
 }
 
 func vmPercent(part, whole int64) int {
