@@ -154,6 +154,9 @@ type asRow struct {
 	// CutoverBlocked says why a cutover whose time has passed has not
 	// started (a paused plan or VM, a lost connection).
 	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
+	// Attention is what a plan VM's last copy round left on its source VM
+	// to clean up (mbVM.Attention).
+	Attention string `json:"attention,omitempty"`
 	// Host is the name or address an agent would be installed on.
 	Host    string   `json:"host,omitempty"`
 	OS      string   `json:"os,omitempty"`
@@ -503,6 +506,12 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		}
 		if plan.Paused || vm.Paused {
 			acts = append(acts, asActResumeCut)
+		}
+	}
+	if vm.Attention != "" && vm.State != mbDone {
+		row.Attention = vm.Attention
+		if row.State != asFailed {
+			row.Reason = strings.TrimSpace("Needs attention: " + vm.Attention + " " + row.Reason)
 		}
 	}
 	row.Actions = acts

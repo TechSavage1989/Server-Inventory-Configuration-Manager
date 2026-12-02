@@ -3001,6 +3001,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     {re:/of memory available and .* is given|Not enough memory in the system to start|not enough memory to start/i,title:'The Hyper-V host does not have the memory to start the new VM',text:'The cutover stops before anything changes while the host is short. Free memory on that host (move or shut down other VMs there) or give the VM less memory, then cut over again. A failure after creation leaves the new VM for Clean up and cut over again, and its copies do not sync meanwhile.',fix:'',fixText:'',tour:'plans'},
     {re:/vSphere will not let this VM be read while it runs/i,title:'This VM can be read only through VDDK or while it is off',text:'Its own files are encrypted (it has a virtual TPM), so vSphere refuses the export and the host locks the running disk. The buttons below copy it through VDDK or at its cutover.',fix:'',fixText:'',tour:'plans'},
     {re:/Tick Eject CD\/DVD and floppy images|names an image file/i,title:'A missing CD/DVD image blocked the copy',text:'vSphere could not open an ISO the VM still names, so the snapshot could not be read.',fix:'eject',fixText:'Eject the CD/DVD images and copy again',tour:'movevms'},
+    {re:/replication snapshot is still on the VM/i,title:'The replication snapshot is still on the VM',text:'vSphere did not remove it after the copy round. The next copy round removes it first.',fix:'retry',fixText:'Copy again now',tour:'movevms'},
     {re:/snapshot chain|does not end in the disk the VM ran on|still run on snapshot deltas/i,title:'The VM still runs on snapshot files',text:'Its disks need consolidating before they can be copied.',fix:'consolidate',fixText:'Consolidate the disks',tour:'movevms'},
     {re:/snapshot\(s\) not made by this application/i,title:'The VM has its own snapshots',text:'Copies need the VM without snapshots, so the copy is its current state.',fix:'snapshots',fixText:'Remove the snapshots',tour:'wizard'},
     {re:/is encrypted; decrypt|encrypted disk/i,title:'The VM\'s disks are encrypted',text:'vSphere encryption must be removed before the disks can be read.',fix:'decrypt',fixText:'Decrypt in New migration',tour:'wizard'},
@@ -12617,6 +12618,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(r.placement&&r.kind==='plan'&&!r.placement.chosen){return {text:'No host has room',tone:'bad'};}
     if(r.leftover&&r.kind==='plan'){return {text:'A VM is in the way',tone:'bad'};}
     if(r.cutoverBlocked){return {text:'Cutover overdue',tone:'warn'};}
+    if(r.attention&&r.state!=='failed'){return {text:'Needs attention',tone:'warn'};}
     if(r.reason&&(r.state==='failed'||r.state==='unreachable')){return {text:r.state==='unreachable'?'Not answering':'Failed',tone:'bad'};}
     if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')){var t=el('td');acAsCell(t,r);var hd=t.querySelector('[data-ac-head]');var tone=hd?hd.getAttribute('data-ac-head'):'';return {text:hd?hd.getAttribute('data-ac-short'):'',title:hd?hd.textContent:'',tone:tone==='good'?'good':(tone==='danger'?'bad':(tone==='warning'?'warn':''))};}
     if(r.reason){return {text:r.stateText||'See details',tone:r.state==='behind'||r.state==='paused'?'warn':''};}
@@ -15461,6 +15463,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover){var pp1=mpPlanOfVM(v)||{};td.appendChild(placeBox(v.placement,v.name,{key:'mp:'+v.id,startOn:function(n){plStartAsk(pp1.id,pp1.name,v.id,v.name,n,function(){if(typeof mpLoad==='function'){mpLoad();}});},startSmaller:function(mb,node,warn,dyn){szStartAsk(pp1.id,pp1.name,v.id,v.name,mb,node,warn,function(){if(typeof mpLoad==='function'){mpLoad();}},dyn);},choose:function(){plOpen(pp1.id,v.id);}}));}
     else{var pln=plLine(v,mpPlanOfVM(v));if(pln){td.appendChild(pln);}}
     if(v.leftover){var lp=mpPlanOfVM(v)||{};td.appendChild(loBox(v.leftover,v.name,{key:'mp:'+v.id,adopt:function(){mpLoAdopt(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},clean:function(){mpLoAsk(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},check:function(){mpLoCheck(lp.id,v.id,'mpStatus',function(){if(typeof mpLoad==='function'){mpLoad();}});}}));}
+    if(v.attention&&v.state!=='done'){var atOwner=mpPlanOfVM(v),atHelp=errorHelp(v.attention,{fixes:vmErrorFixes(v.id,atOwner&&!v.test&&v.method!=='offline'&&v.state!=='cutting'?function(){mpRetryVM(atOwner,v.id);}:null)}),atBox=el('div','mp-held mp-attention');atBox.setAttribute('data-mp-attention',v.id);atBox.appendChild(el('strong','','Needs attention: '));atBox.appendChild(document.createTextNode('the last copy round left the VM on vSphere with something to clean up. The next round reads every block until it is clean.'));td.appendChild(atBox);if(atHelp){td.appendChild(atHelp);}td.appendChild(errLine(v.attention,'mp-err'+(atHelp?' explained':''),'mpatt:'+v.id));}
     if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}
     if(v.error&&!(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover)&&!(v.leftover&&v.leftover.fromCutover&&v.leftover.createError)){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;
@@ -15773,6 +15776,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.leftover){return {text:'A VM is in the way',tone:'bad'};}
     if(v.state==='failed'&&v.error){return {text:/cutover|cut over/i.test(v.error)?'Cutover failed':'Failed',tone:'bad'};}
     if(v.cutoverBlocked){return {text:'Cutover overdue',tone:'warn'};}
+    if(v.attention&&v.state!=='done'){return {text:'Needs attention',tone:'warn'};}
     if(v.test&&v.test.error){return {text:'Test failed',tone:'bad'};}
     if(v.state!=='done'&&(pp.paused||v.paused)){return {text:pp.paused?'Paused with the plan':'Paused',tone:'warn'};}
     if(v.held){return {text:'Held',tone:'warn'};}
@@ -15789,7 +15793,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var d=dpPane('mp',{id:'mpPane',label:'Details of the selected VM',bar:byId('mpBar'),click:mpListClick});
     dpRows(byId('mpRows'),d,function(id,byHand){mpPaneVm=id;if(byHand){place.pick.mpvm=id;placeSave();}var pl=mpViewPlan();if(pl){mpPaneRender(pl,mpShownVms(pl));}});
     var ids=shown.map(mpKey),want=mpPaneVm||place.pick.mpvm||'';
-    if(ids.indexOf(want)<0){var att=shown.filter(function(v){return v.state==='failed'||v.leftover||v.cutoverBlocked||mpRolledBack(v);})[0];want=(att||shown[0])?mpKey(att||shown[0]):'';}
+    if(ids.indexOf(want)<0){var att=shown.filter(function(v){return v.state==='failed'||v.leftover||v.cutoverBlocked||(v.attention&&v.state!=='done')||mpRolledBack(v);})[0];want=(att||shown[0])?mpKey(att||shown[0]):'';}
     mpPaneVm=want;dpMark(byId('mpRows'),want);
     var v=shown.filter(function(x){return mpKey(x)===want;})[0];if(v&&p.all){p=mpPlanOfVM(v)||p;}
     if(!v){dpShow(d,'No VM selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a VM in the list to see its messages, actions and settings here.'));});return;}
