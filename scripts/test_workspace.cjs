@@ -3870,6 +3870,35 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(dt.includes('single-user mode')&&dt.includes('other computer is connected')&&dt.includes('started normally again'),dt);
   await f.page.locator('#migrateDialogCancel').click();
  }finally{await f.close();}});
+ await check('VMs with a detected role show it beside their name in every list and in the details',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vms=[{id:'vm-sql01',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['sql'],roleWhy:'Found by the SQL Server and DC check.'},
+   {id:'vm-dc01',name:'DC01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['dc'],roleWhy:'Named like a domain controller; run SQL and DC checks in Discovery to be sure, or set the role here.'},
+   {id:'vm-app01',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now}];
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',settings:{fixUp:true},throttle:'no limit',summary:{total:3,waiting:0,copying:0,ready:3,testing:0,scheduled:0,done:0,failed:0},vms}];
+  await vmwareConnected(f);
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===3,null,{timeout:15000});
+  const badges=async sel=>f.page.locator(sel).evaluateAll(l=>l.map(tr=>{const n=tr.querySelector('.dp-name,strong');const b=tr.querySelector('.role-badges');return (n?n.textContent:'')+':'+(b?b.getAttribute('data-roles'):'');}));
+  assert.deepEqual((await badges('#mpRows tr[data-dp-id]')).sort(),['APP01:','DC01:dc','SQL01:sql']);
+  const sql=f.page.locator('#mpRows .role-badge[data-role="sql"]');assert.equal((await sql.textContent()).trim(),'SQL');
+  assert((await sql.getAttribute('title')).startsWith('SQL Server. Found by'),await sql.getAttribute('title'));assert(!(await sql.getAttribute('class')).includes('guess'));
+  const dc=f.page.locator('#mpRows .role-badge[data-role="dc"]');assert((await dc.getAttribute('class')).includes('guess'),'a role guessed from the name has a dashed edge');assert((await dc.getAttribute('title')).includes('guessed from its name'));
+  assert.notEqual(await sql.evaluate(e=>e.querySelector('svg path').getAttribute('d')),await dc.evaluate(e=>e.querySelector('svg path').getAttribute('d')),'each role has its own icon');
+  await f.page.locator('#mpRows tr[data-dp-id] .dp-name',{hasText:'SQL01'}).click();
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPane .dp-sub .role-badge[data-role="sql"]');return b&&b.textContent.trim()==='SQL Server';});
+  // All jobs and servers: a plan row takes its roles from the server; a row without them is looked up by name.
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1',state:'ready',stateText:'In sync'},o);
+  f.servers.rows=[row({key:'plan:p1|vm-sql01',vm:'vm-sql01',name:'SQL01',roles:['sql'],roleWhy:'Found by the SQL Server and DC check.'}),row({key:'plan:p1|vm-dc01',vm:'vm-dc01',name:'DC01'}),row({key:'plan:p1|vm-app01',vm:'vm-app01',name:'APP01'})];
+  f.servers.summary={total:3,states:{ready:3},scheduled:0,methods:{}};
+  await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr[data-dp-id]').length===3,null,{timeout:15000});
+  assert.deepEqual((await badges('#asRows tr[data-dp-id]')).sort(),['APP01:','DC01:dc','SQL01:sql']);
+  const ah=await f.page.locator('#asRows tr[data-dp-id]').evaluateAll(l=>l.map(t=>Math.round(t.getBoundingClientRect().height)));assert(ah.every(h=>h<=40),'rows stay one line: '+ah);
+  await asPick(f,'plan:p1|vm-sql01');await f.page.waitForSelector('#asPane .dp-sub .role-badge[data-role="sql"]');
+  await layoutAt(f,'All jobs and servers with role badges');
+  for(const theme of ['dark']){await f.page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+   const c=await f.page.locator('#asRows .role-badge[data-role="sql"]').evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).backgroundColor]);assert.notEqual(c[0],c[1]);}
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('A running SQL Server check shows its step, the try count, how long it has run and when it gives up, in the row and the details',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',settings:{fixUp:true},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-sql01',name:'SQL01',wave:1,state:'done',seeded:true,failures:0,roles:['sql'],hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-12-02T08:45:00Z'}]}];

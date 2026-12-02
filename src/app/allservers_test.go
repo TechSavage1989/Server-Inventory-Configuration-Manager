@@ -516,3 +516,34 @@ func TestAllServersForgetsADeletedPlansCopies(t *testing.T) {
 		t.Fatalf("Forget should drop finished copies of the VM only, got %+v", list)
 	}
 }
+
+// Rows carry the roles shown beside a server's name: a plan VM's from the
+// plan (rcRolesFor through decoratePlanRoles), an inventory VM's worked out
+// the same way, and none for a Linux VM.
+func TestAllServersRowsCarryDetectedRoles(t *testing.T) {
+	now := time.Now()
+	in := asInput{Now: now,
+		Plans: []mbPlanView{{ID: "p1", Name: "Wave 1", VMs: []mbVMView{
+			{mbVM: mbVM{ID: "vm-1", Name: "SQL01", State: mbReady}, Roles: []string{rcRoleSQL}, RoleWhy: "Found by the SQL Server and DC check."},
+		}}},
+		Inventory: &vmInventory{Server: "vc1", VMs: []vmMachine{
+			{ID: "vm-2", Name: "DC02", GuestOS: "Microsoft Windows Server 2022 (64-bit)", PowerState: "poweredOn"},
+			{ID: "vm-3", Name: "db-linux", GuestOS: "Ubuntu Linux (64-bit)", PowerState: "poweredOn"},
+			{ID: "vm-4", Name: "APP04", GuestOS: "Microsoft Windows Server 2022 (64-bit)", PowerState: "poweredOn"},
+		}},
+	}
+	rows, _ := asBuild(in)
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Name] = strings.Join(r.Roles, ",")
+		if len(r.Roles) > 0 && r.RoleWhy == "" {
+			t.Fatalf("%s has roles without saying how they were found", r.Name)
+		}
+	}
+	want := map[string]string{"SQL01": "sql", "DC02": "dc", "db-linux": "", "APP04": ""}
+	for name, roles := range want {
+		if got[name] != roles {
+			t.Fatalf("%s: roles %q, want %q (all: %v)", name, got[name], roles, got)
+		}
+	}
+}
