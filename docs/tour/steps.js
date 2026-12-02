@@ -595,7 +595,7 @@ window.TOUR_STEPS = [
   "title": "Migration plans and waves",
   "where": "Migration and replication → Migration plans",
   "runs": "the Hyper-V host (or an admin computer for a remote host or cluster)",
-  "lede": "Seed many VMs from a start time, keep them in sync every 5 to 1440 minutes, test any VM, then cut over now or on a schedule, wave by wave.",
+  "lede": "Seed many VMs from a start time, keep them in sync every 5 to 1440 minutes, test any VM, then cut over now or on a schedule, wave by wave. SQL Server and domain controller VMs are copied in full at cutover and checked inside Windows before they count as fixed up; All plans lists every VM of every plan at once.",
   "shots": [
    {
     "name": "migration-plans",
@@ -1140,7 +1140,7 @@ window.TOUR_STEPS = [
   "title": "All jobs and servers",
   "where": "Migration and replication → All jobs and servers",
   "runs": "your admin computer, or the Hyper-V host for plans and tests",
-  "lede": "One list of every server and job, whatever moves it: agent replication, migration plans, Move VMs copies, conversions, restores and file share moves, plus VMs that nothing moves yet. Tick many and act at once.",
+  "lede": "One list of every server and job, whatever moves it: agent replication, migration plans, Move VMs copies, conversions, restores and file share moves, plus VMs that nothing moves yet. Tick many and act at once, or right-click a row for its actions; times show in local 12-hour format (Help > Settings switches to 24-hour).",
   "shots": [
    {
     "name": "all-servers",

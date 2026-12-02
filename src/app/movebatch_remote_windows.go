@@ -67,7 +67,7 @@ func (t *mbHostTarget) remotePlaceOn(plan *mbPlan, vm *mbVM, info *hvRemoteInfo,
 			return
 		}
 	}
-	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: onNode, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: plan.Settings.Cluster, Cutover: cutover})
+	return hvRemotePlanMove(info, vm.Name, hvRemoteMoveChoice{Node: onNode, CopyFolder: folder, VMFolder: plan.Settings.VMFolder, Cluster: mbSettingsFor(plan.Settings, vm).Cluster, Cutover: cutover})
 }
 
 // remoteDraft plans the Hyper-V VM with the paths it will get, so a switch
@@ -83,7 +83,7 @@ func (t *mbHostTarget) remoteDraft(plan *mbPlan, inventory *vmInventory, m vmMac
 			log(note)
 		}
 	}
-	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points),
+	options := vmHyperVOptions{Folder: vmLocal, Disks: disks, Switches: switches, KeepMAC: mbSettingsFor(plan.Settings, vm).KeepMAC, Start: mbSettingsFor(plan.Settings, vm).StartVMs, ClusterRole: mbSettingsFor(plan.Settings, vm).Cluster, KeepIdentity: !mbSettingsFor(plan.Settings, vm).NewIdentity, KeepTimeSync: mbSettingsFor(plan.Settings, vm).KeepTimeSync, Checkpoint: t.a.checkpointNewVMsFor(plan.Settings.Points),
 		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough}
 	draft, err := mbHyperVPlanFor(m, vm, networks, options)
 	if err != nil {
@@ -158,7 +158,7 @@ func (t *mbHostTarget) remoteRound(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	ctx = vmWithLeavePhysicalRDM(ctx, mbLeavesRDM(vm))
-	result, err := a.hvRemoteRound(ctx, hv, m, node, copyLocal, copyAdmin, cutover, plan.Settings.Quiesce && !cutover, plan.Settings.EjectMedia, need, false, vmReceiverLink{}, nil, copyLocal+" on "+node, connect, throttle, progress, log)
+	result, err := a.hvRemoteRound(ctx, hv, m, node, copyLocal, copyAdmin, cutover, mbSettingsFor(plan.Settings, vm).Quiesce && !cutover, mbSettingsFor(plan.Settings, vm).EjectMedia, need, false, vmReceiverLink{}, nil, copyLocal+" on "+node, connect, throttle, progress, log)
 	connect.Password = ""
 	if result != nil {
 		result.Host = node
@@ -207,7 +207,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 	a.mu.Unlock()
 	notes = append(notes, "Created on "+node+".")
 	a.cxBeginAfterCutover(plan, m, result.HyperVID, node, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
-	notes = append(notes, a.afterCutover(ctx, m, result.HyperVID, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect,
+	notes = append(notes, a.afterCutover(ctx, m, result.HyperVID, node, mbSettingsFor(plan.Settings, vm).StartVMs, mbSettingsFor(plan.Settings, vm).DisconnectSource, mbSettingsFor(plan.Settings, vm).KeepSourceName, mbSettingsFor(plan.Settings, vm).FixUp, connect,
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
 	return result.HyperVID, notes, nil
 }
@@ -217,7 +217,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info *hvRemoteInfo, children []string, testRoot string) (*vmHyperVPlan, error) {
 	switches := map[string]string{}
 	for _, nic := range m.NICs {
-		switches[nic.Network] = plan.Settings.TestSwitch
+		switches[nic.Network] = mbSettingsFor(plan.Settings, vm).TestSwitch
 	}
 	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
@@ -229,7 +229,7 @@ func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info 
 	for index := range hyperV.Adapters {
 		hyperV.Adapters[index].VLAN, hyperV.Adapters[index].MAC = 0, ""
 	}
-	if plan.Settings.TestSwitch != "" {
+	if mbSettingsFor(plan.Settings, vm).TestSwitch != "" {
 		if err := hvRemoteCheckSwitches(info, hyperV); err != nil {
 			return nil, err
 		}

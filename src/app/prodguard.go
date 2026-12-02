@@ -74,6 +74,14 @@ type pgSettings struct {
 	MaxPerDatastore  int `json:"maxPerDatastore"`
 	MaxPerSourceHost int `json:"maxPerSourceHost"`
 	MaxPerTarget     int `json:"maxPerTarget"`
+	// MaxRunningPerSourceHost and MaxRunningPerDatastore cap the copies of
+	// running VMs (each holding a snapshot or checkpoint while it is read)
+	// per source host and per source datastore, 1 by default, because several
+	// running VMs read at once from one host was where a copy that later
+	// failed began (0 means no cap of its own). A file saved before these
+	// existed keeps the default.
+	MaxRunningPerSourceHost int `json:"maxRunningPerSourceHost"`
+	MaxRunningPerDatastore  int `json:"maxRunningPerDatastore"`
 	// Bandwidth is the global limit for everything this computer copies
 	// agentlessly, and the starting limit of new plans and replication jobs.
 	Bandwidth vmThrottleSchedule `json:"bandwidth"`
@@ -81,7 +89,8 @@ type pgSettings struct {
 
 func defaultPGSettings() pgSettings {
 	return pgSettings{Schema: 1, ReservePercent: 10, ReserveGB: 50, StopPercent: 5, StopGB: 20, GrowthPercent: 10, GrowthMinGB: 4,
-		MaxCopies: 4, MaxPerDatastore: 2, MaxPerSourceHost: 2, MaxPerTarget: 2}
+		MaxCopies: 4, MaxPerDatastore: 2, MaxPerSourceHost: 2, MaxPerTarget: 2,
+		MaxRunningPerSourceHost: 1, MaxRunningPerDatastore: 1}
 }
 
 func validatePGSettings(s *pgSettings) error {
@@ -101,6 +110,8 @@ func validatePGSettings(s *pgSettings) error {
 		return fmt.Errorf("run 1 to %d copies at once", pgMaxCopies)
 	case s.MaxPerDatastore < 0 || s.MaxPerDatastore > pgMaxCopies || s.MaxPerSourceHost < 0 || s.MaxPerSourceHost > pgMaxCopies || s.MaxPerTarget < 0 || s.MaxPerTarget > pgMaxCopies:
 		return fmt.Errorf("copies per datastore, source host and destination host must be 0 (no cap) to %d", pgMaxCopies)
+	case s.MaxRunningPerSourceHost < 0 || s.MaxRunningPerSourceHost > pgMaxCopies || s.MaxRunningPerDatastore < 0 || s.MaxRunningPerDatastore > pgMaxCopies:
+		return fmt.Errorf("copies of running VMs per source host and datastore must be 0 (no cap) to %d", pgMaxCopies)
 	}
 	return s.Bandwidth.Validate()
 }
@@ -231,6 +242,10 @@ type pgSlotKeys struct {
 	Datastores []string `json:"datastores,omitempty"`
 	SourceHost string   `json:"sourceHost,omitempty"`
 	Target     string   `json:"target,omitempty"`
+	// Running is set for a copy of a VM that is running, which holds a
+	// snapshot or checkpoint while it is read; MaxRunningPer* count only
+	// these.
+	Running bool `json:"running,omitempty"`
 }
 
 type pgClaim struct {
@@ -498,12 +513,43 @@ func (g *pgGuard) slotReasonLocked(keys pgSlotKeys, extra []pgSlotKeys) string {
 			return fmt.Sprintf("Waiting: %d copies already read from host %s, the most allowed at once (Help > Settings).", n, keys.SourceHost)
 		}
 	}
+	if keys.Running && s.MaxRunningPerSourceHost > 0 && keys.SourceHost != "" {
+		if n := count(func(k pgSlotKeys) bool { return k.Running && strings.EqualFold(k.SourceHost, keys.SourceHost) }); n >= s.MaxRunningPerSourceHost {
+			return fmt.Sprintf("Waiting: %s from host %s, and this computer reads at most %d running VMs at once per host (Help > Settings).", pgRunningWord(n), keys.SourceHost, s.MaxRunningPerSourceHost)
+		}
+	}
+	if keys.Running && s.MaxRunningPerDatastore > 0 {
+		for _, ds := range keys.Datastores {
+			n := count(func(k pgSlotKeys) bool {
+				if !k.Running {
+					return false
+				}
+				for _, other := range k.Datastores {
+					if strings.EqualFold(other, ds) {
+						return true
+					}
+				}
+				return false
+			})
+			if n >= s.MaxRunningPerDatastore {
+				return fmt.Sprintf("Waiting: %s from datastore %s, and this computer reads at most %d running VMs at once per datastore (Help > Settings).", pgRunningWord(n), pgKeyLabel(ds), s.MaxRunningPerDatastore)
+			}
+		}
+	}
 	if s.MaxPerTarget > 0 && keys.Target != "" {
 		if n := count(func(k pgSlotKeys) bool { return strings.EqualFold(k.Target, keys.Target) }); n >= s.MaxPerTarget {
 			return fmt.Sprintf("Waiting: %d copies already write to %s, the most allowed at once (Help > Settings).", n, keys.Target)
 		}
 	}
 	return ""
+}
+
+// pgRunningWord says how many running VMs are being read already.
+func pgRunningWord(n int) string {
+	if n == 1 {
+		return "another running VM is being read"
+	}
+	return fmt.Sprintf("%d running VMs are being read", n)
 }
 
 // pgKeyLabel shows a datastore key ("datacenter\x00name") by its name.
@@ -625,7 +671,7 @@ func (g *pgGuard) View() pgView {
 // pgSlotKeysFor names where a VM of an inventory is read from; target is the
 // destination host ("" when unknown).
 func pgSlotKeysFor(vm vmMachine, target string) pgSlotKeys {
-	keys := pgSlotKeys{SourceHost: vm.Host, Target: target}
+	keys := pgSlotKeys{SourceHost: vm.Host, Target: target, Running: vm.PowerState == "poweredOn"}
 	seen := map[string]bool{}
 	for _, disk := range vm.Disks {
 		if disk.Datastore == "" {
