@@ -99,13 +99,18 @@ var asMethodText = map[string]string{
 }
 
 type asRow struct {
-	Key       string `json:"key"`
-	Kind      string `json:"kind"`
-	Method    string `json:"method"`
-	Name      string `json:"name"`
-	Detail    string `json:"detail,omitempty"`
-	State     string `json:"state"`
-	StateText string `json:"stateText"`
+	Key    string `json:"key"`
+	Kind   string `json:"kind"`
+	Method string `json:"method"`
+	Name   string `json:"name"`
+	Detail string `json:"detail,omitempty"`
+	// Roles are the server's SQL Server and domain controller roles
+	// (rcRolesFor: set by hand, found by the SQL Server and DC check, else
+	// its name), shown beside its name; RoleWhy says how they were found.
+	Roles     []string `json:"roles,omitempty"`
+	RoleWhy   string   `json:"roleWhy,omitempty"`
+	State     string   `json:"state"`
+	StateText string   `json:"stateText"`
 	// Reason says why the row is in its state and what to do next.
 	Reason string `json:"reason,omitempty"`
 	// Leftover is a VM an earlier cutover left under a plan VM's new name
@@ -386,6 +391,7 @@ type asLastRound struct {
 func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	row := asRow{Key: asKey(asKindPlan, plan.ID, vm.ID), Kind: asKindPlan, Name: vm.Name, Detail: "Plan " + plan.Name, Plan: plan.ID, VM: vm.ID, Tested: !vm.TestedAt.IsZero(),
 		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: mbSettingsFor(plan.Settings, &vm.mbVM).SyncMinutes}
+	row.Roles, row.RoleWhy = vm.Roles, vm.RoleWhy
 	row.UsableAt = vm.UsableAt
 	if len(vm.Points) > 1 {
 		row.EarlierPoints = len(vm.Points) - 1
@@ -707,6 +713,9 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 			row := asRow{Key: asKey(asKindVM, vm.ID), Kind: asKindVM, Name: vm.Name, Detail: in.Inventory.Server, VM: vm.ID, Host: host, OS: vm.GuestOS,
 				State: asNotConfigured, StateText: asStateText[asNotConfigured], Percent: -1, LagSeconds: -1, Wave: in.VMWaves[vm.ID], Actions: []string{}}
 			row.Customer, row.CustomerTag = in.Customers.ForServer(in.Inventory.Server), customerTagKey(customerKindServer, in.Inventory.Server)
+			if !lxIsLinux(vm) {
+				row.Roles, row.RoleWhy = rcRolesFor(vm, "")
+			}
 			row.Reason = "Nothing moves this VM yet. Add it to a Migration plan (nothing installed in it), or install the agent to replicate it."
 			if host != "" && strings.EqualFold(vm.PowerState, "poweredOn") {
 				row.Actions = append(row.Actions, asActInstall)

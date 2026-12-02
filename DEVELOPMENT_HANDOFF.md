@@ -2,6 +2,10 @@
 
 All jobs and servers' Write reports… opens a wizard: pick any of six reports (executive summary, migration status, per-VM detail, cutover outcomes, readiness and risks, before and after), the formats (interactive web page, Word, PDF, CSV) and the customer, preview them, then write them into the output folder's Status-Reports folder. Run `go test -run StatusReport ./src/app` and the workspace check "Customers and sites: rows are labelled". Not field-validated: Word and PDF opened in real Office and Acrobat versions, and large estates (hundreds of VMs in the per-VM report).
 
+## Action windows (unreleased)
+
+Action options (cutover times and confirmations, test failover, waves, schedules, roll back) open in their own windows on every screen instead of inside lists, docks or details panes, and bulk results show as one line in the bottom bar with Details… (AGENTS rule 164). The workspace sweep "Nothing is cut off" fails on any confirmation or time field left inline (`inlineActionForms`). Covered by Chromium runs of the workspace checks only; Edge on Windows runs in CI.
+
 ## Release preparation for 3.5.2
 
 3.5.2 release preparation (2026-12-02). Every step that acts on a Hyper-V VM by its ID asks which node holds it when it starts, instead of the host recorded at the cutover: fix-ups, role checks, roll back, checkpoints, Make highly available and Delete the new VM (#531, rule 160). The VM console of a clustered VM opens on the node that owns it, and Virtual Machine Connection and the enhanced session do too (#530, rule 68). The published upgrade starts from the signed v3.5.1 executable, SHA-256 e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd. Finding the owner node on a real cluster after a VM moved still needs field validation.

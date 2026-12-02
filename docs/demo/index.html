@@ -360,7 +360,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .metric-action{cursor:pointer;transition:border-color .15s,box-shadow .15s}.metric-action:hover{border-color:#9db8e6;box-shadow:0 1px 4px rgba(31,95,191,.12)}.metric-action:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}
 .log-view .log-focus{outline:2px solid #e0a12b;outline-offset:-1px;background:rgba(245,200,75,.18)}
 .shortcuts-link{padding:0;margin-top:calc(3*var(--sp));font-size:max(10.5px,calc(11*var(--fz)))}
-.shortcuts-dialog{border:1px solid #d6dde8;border-radius:14px;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;color:#172033;box-shadow:0 18px 50px rgba(15,23,42,.28)}.shortcuts-dialog::backdrop{background:rgba(15,23,42,.38)}
+.act-dialog{width:min(760px,calc(100vw - 32px))}.act-dialog .about-body{display:flex;flex-direction:column;gap:var(--s2,8px)}.act-dialog:not([open]){display:none}
+    .dock-status{min-height:calc(20*var(--fz));align-items:center}.act-line{display:inline-flex;align-items:center;gap:var(--s2,8px);min-width:0;flex:0 1 auto}.act-line.hidden{display:none}.act-line .as-bar{width:120px;flex:0 0 120px}.act-line-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.act-line-button{flex:0 0 auto}
+    .shortcuts-dialog{border:1px solid #d6dde8;border-radius:14px;padding:0;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;color:#172033;box-shadow:0 18px 50px rgba(15,23,42,.28)}.shortcuts-dialog::backdrop{background:rgba(15,23,42,.38)}
 .shortcuts-head{display:flex;align-items:center;justify-content:space-between;gap:calc(12*var(--sp));padding:calc(14*var(--sp)) calc(18*var(--sp));border-bottom:1px solid #e3e8ef}.shortcuts-head h2{margin:0;font-size:max(10.5px,calc(16*var(--fz)))}
 .shortcuts-list{margin:0;padding:calc(12*var(--sp)) calc(18*var(--sp)) calc(16*var(--sp));display:grid;grid-template-columns:auto 1fr;gap:calc(9*var(--sp)) calc(16*var(--sp));align-items:baseline}.shortcuts-list dt{white-space:nowrap;font-size:max(10.5px,calc(12*var(--fz)))}.shortcuts-list dd{margin:0;color:#45526a;font-size:max(10.5px,calc(13*var(--fz)))}
 kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px solid #c9d2df;border-bottom-width:2px;border-radius:5px;background:#f6f8fb;font:600 11px/16px Consolas,"Segoe UI",monospace;text-align:center;color:#172033}
@@ -749,7 +751,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 @media (max-width:1100px){.mp-wave-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .pg-banner{display:flex;align-items:center;gap:calc(10*var(--sp));flex-wrap:wrap;margin:0 0 calc(8*var(--sp));padding:calc(8*var(--sp)) calc(12*var(--sp));border:1px solid #e3c27a;border-left:4px solid #c98a12;border-radius:6px;background:#fff8e8;color:#5a4108;font-size:max(10.5px,calc(13*var(--fz)))}.pg-banner span{flex:1 1 320px;min-width:0}.pg-banner.hidden{display:none}.pg-holds{display:grid;gap:calc(4*var(--sp));margin-top:calc(6*var(--sp))}.pg-hold{padding:calc(6*var(--sp)) calc(8*var(--sp));border-radius:5px;background:#fff8e8;border:1px solid #ecd49b;font-size:max(10.5px,calc(12.5*var(--fz)))}.pg-hold.pg-stopped{background:#fdeeee;border-color:#e8b4b4}.pg-hold.pg-slot{background:#eef4fc;border-color:#c5d7ef}.mp-held{color:#7a5608}
 .rp-grid{display:block;max-width:900px;margin-top:var(--s2)}.rp-setup-fold>summary{cursor:pointer;font-weight:650;color:#1f5fbf;padding:var(--s1) 0}.rp-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--s3)}.rp-heading{margin:calc(4*var(--sp)) 0 0;font-size:max(10.5px,calc(14*var(--fz)));color:#1b2942}.rp-subhead{margin-top:calc(12*var(--sp));font-weight:700;color:#23334b}.tt-end-name{width:12em;max-width:100%;margin:0 calc(6*var(--sp)) 0 0}
-.fv-end-name{width:12em;max-width:100%;margin:calc(4*var(--sp)) calc(8*var(--sp)) 0 0}#vmFailover{margin-top:calc(12*var(--sp))}
+#vmFailover{margin-top:calc(12*var(--sp))}
 .rp-log{max-height:180px;overflow:auto;margin:calc(8*var(--sp)) 0 0;padding:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc;font:11px/1.45 Consolas,monospace;color:#23334b;white-space:pre-wrap;overflow-wrap:anywhere}
 .rp-setup-command{white-space:pre-wrap;overflow-wrap:anywhere;margin:var(--s2,8px) 0;padding:var(--s3,10px);background:#f4f7fb;border-radius:6px}
 .rp-manual{margin-top:calc(12*var(--sp));border-top:1px solid #e3e8f0;padding-top:calc(8*var(--sp))}.rp-manual summary{cursor:pointer;font-weight:650;color:#23334b}
@@ -874,7 +876,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tb-list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-list .tb-move{min-width:0;width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 
+.status-bar .theme-toggle{display:inline-flex;gap:2px;margin:-2px 0}.status-bar .theme-pick{width:22px;height:18px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.7;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.status-bar .theme-pick:hover{opacity:1}.status-bar .theme-pick[aria-pressed="true"]{opacity:1;background:rgba(127,127,127,.28)}.status-bar .theme-pick .ui-ico{width:13px;height:13px}
 .ui-ico{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+/* Role badges beside a VM's name (roleBadges). */
+.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
 .ctx-ico{display:inline-flex;width:16px;justify-content:center;flex:none;color:#3c5a87}
 .help-list button:disabled .ctx-ico{color:#b8c2cf}
 .ctx-menu{min-width:230px;max-width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
@@ -1411,6 +1416,17 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
           <div class="wz-nav"><button class="secondary-button" id="nwBack" type="button">Back</button><span class="wz-why" id="nwWhy" role="status" aria-live="polite"></span><button class="primary-button" id="nwNext" type="button">Next</button></div>
         </div>
       </div></div>
+      <dialog class="shortcuts-dialog act-dialog hidden" id="nwActForm" aria-labelledby="nwActTitle">
+        <div class="shortcuts-head"><h2 id="nwActTitle">Cut over the selected VMs</h2><button class="secondary-button" id="nwActClose" type="button">Close</button></div><div class="about-body">
+        <p class="vm-note" id="nwActWho"></p>
+        <p class="migrate-help" id="nwActText"></p>
+        <label class="vm-field hidden" id="nwActAtField">At (this computer's time)<input id="nwSrvCutAt" type="datetime-local"></label>
+        <label class="vm-field hidden" id="nwActSrvField">Type the number of servers to confirm<input id="nwSrvActConfirm" type="text" inputmode="numeric" maxlength="4" spellcheck="false" autocomplete="off"></label>
+        <label class="vm-field hidden" id="nwActCutField">Type the migration name to confirm<input id="nwCutConfirm" type="text" spellcheck="false" autocomplete="off"></label>
+        <div class="fv-why" id="nwActWhy"></div>
+        <div class="migrate-inline-status" id="nwActStatus" role="status" aria-live="polite"></div>
+        <div class="about-actions"><button class="primary-button hidden" id="nwSrvRun" type="button">Run</button><button class="primary-button hidden" id="nwCutNow" type="button">Cut over now</button><button class="secondary-button" id="nwActCancel" type="button">Cancel</button></div>
+      </div></dialog>
     </section>
     <section class="tool-pane" id="tabMigrate" aria-label="Move file shares">
       <div class="restore-wrap"><div class="card">
@@ -2049,14 +2065,22 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             </div>
             <div class="mp-filter-bar hidden" id="mpFilterBar"></div>
             <table class="vm-table mp-table dp-table"><thead><tr><th><input type="checkbox" id="mpAllRows" aria-label="Select every VM shown"></th><th>VM</th><th class="mp-plan-col">Plan</th><th>Wave</th><th>State</th><th>Last sync</th><th>Next</th><th>Cutover</th></tr></thead><tbody id="mpRows"></tbody></table>
-            <div class="dock-bar" id="mpBar" aria-labelledby="mpCutTitle">
-              <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpOwnSel" type="button" title="Give the selected VMs settings of their own, or put them back on the plan's">Settings of selected…</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
-              <div class="dock-row mp-cut-row"><strong class="dock-label" id="mpCutTitle">Cut over the selected VMs</strong><label class="vm-field dock-field">At (this computer's time)<input id="mpCutAt" type="datetime-local"></label><label class="vm-field dock-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button>
-                <details class="dock-more" id="mpCutMore"><summary>What happens</summary><p class="migrate-help">Each VM's guest is shut down through VMware Tools (or the Hyper-V shutdown service), its last changes are copied and verified, and the Hyper-V VM is created on the copies. VMs cut over in wave order, each on its own: one failing never stops the others, and a VM whose final copy fails is never created. Test first: a test VM runs on differencing disks with its network disconnected, so production is untouched, and syncs for that VM wait until you end the test.</p></details></div>
-              <div class="fv-why" id="mpCutWhy"></div>
+            <div class="dock-bar" id="mpBar" aria-labelledby="mpSelCount">
+              <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpOwnSel" type="button" title="Give the selected VMs settings of their own, or put them back on the plan's">Settings of selected…</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button><button class="primary-button" id="mpCutOpen" type="button" aria-haspopup="dialog">Cut over…</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button></div>
               <div class="migrate-inline-status" id="mpStatus" role="status" aria-live="polite"></div>
             </div>
           </section>
+          <dialog class="shortcuts-dialog act-dialog hidden" id="mpCutForm" aria-labelledby="mpCutTitle">
+            <div class="shortcuts-head"><h2 id="mpCutTitle">Cut over the selected VMs</h2><button class="secondary-button" id="mpCutClose" type="button">Close</button></div><div class="about-body">
+            <p class="vm-note" id="mpCutWho"></p>
+            <p class="migrate-help">Each VM's guest is shut down through VMware Tools (or the Hyper-V shutdown service), its last changes are copied and verified, and the Hyper-V VM is created on the copies. VMs cut over in wave order, each on its own: one failing never stops the others, and a VM whose final copy fails is never created. Test first: a test VM runs on differencing disks with its network disconnected, so production is untouched, and syncs for that VM wait until you end the test.</p>
+            <label class="vm-field">At (this computer's time), only to schedule<input id="mpCutAt" type="datetime-local"></label>
+            <label class="vm-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label>
+            <div class="fv-why" id="mpCutWhy"></div>
+            <div class="migrate-inline-status" id="mpCutStatus" role="status" aria-live="polite"></div>
+            <div class="about-actions"><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutDismiss" type="button">Cancel</button></div>
+          </div></dialog>
+          
         </div>
       </div></div>
     </section>
@@ -2139,7 +2163,17 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
         <div class="card-body sq-body sq-main dock-list">
           <div class="restore-alert danger hidden" id="sqError" role="alert"></div>
           <div class="sq-plans" id="sqPlans" aria-label="SQL migration plans"></div>
-          <section class="migrate-card" id="sqNew" aria-labelledby="sqNewTitle">
+          <dialog class="shortcuts-dialog act-dialog hidden" id="sqCutForm" aria-labelledby="sqCutTitle">
+            <div class="shortcuts-head"><h2 id="sqCutTitle">Cut over the ticked databases</h2><button class="secondary-button" id="sqCutClose" type="button">Close</button></div><div class="about-body">
+            <p class="vm-note" id="sqCutWho"></p>
+            <p class="migrate-help" id="sqCutText"></p>
+            <label class="vm-field hidden" id="sqCutAtField">At (this computer's time)<input id="sqCutAt" type="datetime-local"></label>
+            <label class="vm-field">Type the number of databases to confirm<input id="sqCutConfirm" type="text" maxlength="6" spellcheck="false" autocomplete="off"></label>
+            <div class="fv-why" id="sqCutWhy"></div>
+            <div class="migrate-inline-status" id="sqCutStatus" role="status" aria-live="polite"></div>
+            <div class="about-actions"><button class="primary-button" id="sqCutRun" type="button">Cut over now</button><button class="secondary-button" id="sqCutCancel" type="button">Cancel</button></div>
+          </div></dialog>
+          <section class="migrate-card" id="sqNew" aria-labelledby="sqNewTitle" data-setup-form>
             <h4 id="sqNewTitle">New SQL migration</h4>
             <h5 class="mp-heading">1. Servers</h5>
             <div class="sq-servers">
@@ -2288,14 +2322,14 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
           </div>
           <div class="as-table-wrap"><table class="vm-table as-table dp-table" id="asTable"><thead><tr><th scope="col"><input type="checkbox" id="asAllRows" aria-label="Select every server shown"></th><th scope="col">Server</th><th scope="col" data-col="wave">Wave</th><th scope="col">State</th><th scope="col" data-col="last">Last copy</th><th scope="col" data-col="next">Next</th><th scope="col" data-col="cutover">Cutover</th><th scope="col" data-col="method">Moved by</th><th scope="col" data-col="customer">Customer or site</th></tr></thead><tbody id="asRows"></tbody></table></div>
           <div class="vm-empty hidden" id="asEmpty"></div>
-          <section class="migrate-card as-form hidden" id="asFormInstall" aria-labelledby="asInstTitle">
-            <h4 id="asInstTitle">Set up agents on the selected servers</h4>
+          <dialog class="shortcuts-dialog act-dialog as-form hidden" id="asFormInstall" aria-labelledby="asInstTitle">
+            <div class="shortcuts-head"><h2 id="asInstTitle">Set up agents on the selected servers</h2><button class="secondary-button" data-as-cancel type="button">Close</button></div><div class="about-body">
             <p class="migrate-help">Install the agent locally on each source server, then pair it with this console. Existing jobs keep running. Edit a server name below if its guest name differs.</p>
             <label class="vm-field">Servers (one per line)<textarea id="asInstHosts" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
             <div class="migrate-row" style="gap:var(--s2,8px)"><button class="primary-button" id="asInstRun" type="button">Open local setup and pairing</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
-          </section>
-          <section class="migrate-card as-form hidden" id="asFormJobs" aria-labelledby="asJobsTitle">
-            <h4 id="asJobsTitle">Create replication jobs for the selected servers</h4>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog as-form hidden" id="asFormJobs" aria-labelledby="asJobsTitle">
+            <div class="shortcuts-head"><h2 id="asJobsTitle">Create replication jobs for the selected servers</h2><button class="secondary-button" data-as-cancel type="button">Close</button></div><div class="about-body">
             <p class="migrate-help" id="asJobsHelp">Each server gets one job named after it that copies every disk, system disk first, as <span class="vm-mono">SERVER-disk0.vhdx</span>, <span class="vm-mono">SERVER-disk1.vhdx</span> and so on, so the new VM boots from its first disk. The copies are written by a <strong>receiver</strong>, a small listener on the Hyper-V host that saves them in one folder. When this console runs on that host, choose This computer and the receiver is started and paired for you. Receiver media for one new HyperCore, Nutanix, Proxmox or physical machine takes one server: set those jobs up in Replicate servers.</p>
             <div class="rp-target" role="radiogroup" aria-label="Where the copies go">
               <label class="vm-check"><input type="radio" name="asJobTarget" id="asJobTargetLocal" value="local"> <span id="asJobLocalText">This computer</span></label>
@@ -2327,15 +2361,15 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label><input type="checkbox" id="asJobLive"> Copy volumes as they are if Volume Shadow Copy is unavailable</label>
             </div>
             <div class="migrate-row"><button class="primary-button" id="asJobRun" type="button">Create jobs and start</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
-          </section>
-          <section class="migrate-card as-form hidden" id="asFormWave" aria-labelledby="asWaveTitle">
-            <h4 id="asWaveTitle">Put the selected servers in a wave</h4>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog as-form hidden" id="asFormWave" aria-labelledby="asWaveTitle">
+            <div class="shortcuts-head"><h2 id="asWaveTitle">Put the selected servers in a wave</h2><button class="secondary-button" data-as-cancel type="button">Close</button></div><div class="about-body">
             <p class="migrate-help">Cut over in waves uses these numbers: wave 1 first, then wave 2 after the gap you choose. VMs in a Migration plan keep the wave in their plan; agent replication jobs keep it on this console. 0 takes them out of any wave.</p>
             <label class="vm-field as-narrow">Wave (0 to 99)<input id="asWaveNumber" type="text" inputmode="numeric" maxlength="2" value="1"></label>
             <div class="migrate-row"><button class="primary-button" id="asWaveRun" type="button">Set wave</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
-          </section>
-          <section class="migrate-card as-form hidden" id="asFormCutover" aria-labelledby="asCutTitle">
-            <h4 id="asCutTitle">Cut over the selected servers</h4>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog as-form hidden" id="asFormCutover" aria-labelledby="asCutTitle">
+            <div class="shortcuts-head"><h2 id="asCutTitle">Cut over the selected servers</h2><button class="secondary-button" data-as-cancel type="button">Close</button></div><div class="about-body">
             <p class="migrate-help"><strong>Agent replication:</strong> the services you listed stop, a final round copies the last changes and the server shuts down if the job says so; a failure restarts the services and replication carries on. <strong>Migration plans:</strong> the guest shuts down through VMware Tools or the Hyper-V shutdown service, a final verified copy runs and the Hyper-V VM is created; a VM whose final copy fails is never created. Test first.</p>
             <div class="as-three">
               <label class="vm-field">When<select id="asCutWhen"><option value="now">Now</option><option value="at">At a time I choose</option></select></label>
@@ -2345,24 +2379,24 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             <ul class="as-preview" id="asCutPreview" aria-label="When each wave cuts over"></ul>
             <label class="vm-field as-narrow"><span id="asCutConfirmLabel">Type the number of servers to confirm</span><input id="asCutConfirm" type="text" inputmode="numeric" maxlength="4" spellcheck="false" autocomplete="off"></label>
             <div class="migrate-row"><button class="primary-button" id="asCutRun" type="button">Cut over</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
-          </section>
-          <section class="migrate-card as-form hidden" id="asFormTest" aria-labelledby="asTestTitle">
-            <h4 id="asTestTitle">Test failover for the selected servers</h4>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog as-form hidden" id="asFormTest" aria-labelledby="asTestTitle">
+            <div class="shortcuts-head"><h2 id="asTestTitle">Test failover for the selected servers</h2><button class="secondary-button" data-as-cancel type="button">Close</button></div><div class="about-body">
             <p class="migrate-help" id="asTestHelp"></p>
             <label class="vm-field" id="asTestSwitchField">Network for the test VMs from replication copies<select id="asTestSwitch"><option value="">Disconnected (recommended)</option></select></label>
             <label class="vm-field as-narrow"><span id="asTestConfirmLabel">Type the number of servers to confirm</span><input id="asTestConfirm" type="text" inputmode="numeric" maxlength="4" spellcheck="false" autocomplete="off"></label>
             <div class="migrate-row"><button class="primary-button" id="asTestRun" type="button">Start test VMs</button><button class="secondary-button" data-as-cancel type="button">Cancel</button></div>
-          </section>
-          <section class="migrate-card as-results hidden" id="asResults" aria-labelledby="asResultsTitle">
-            <div class="as-results-head"><h4 id="asResultsTitle"></h4><button class="secondary-button hidden" id="asBulkStop" type="button">Stop after this server</button><button class="secondary-button" id="asResultsClose" type="button">Close</button></div>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog as-results hidden" id="asResults" aria-labelledby="asResultsTitle">
+            <div class="shortcuts-head"><h2 id="asResultsTitle"></h2><button class="secondary-button" id="asResultsClose" type="button">Close</button></div><div class="about-body">
             <div class="as-bar active" id="asBulkBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="as-bar-fill"></span></div>
             <ul class="as-result-list" id="asBulkList"></ul>
             <pre class="as-log hidden" id="asPushLog"></pre>
-          </section>
+          </div></dialog>
           <div class="dock-bar" id="asBar" aria-label="Actions on the selected servers">
             <div class="dock-row"><span class="dock-count" id="asSelCount">No servers selected.</span><div class="as-actions dock-actions" id="asActions" aria-label="Actions on the selected servers"></div></div>
             <div class="as-why" id="asWhy"></div>
-            <div class="migrate-inline-status" id="asStatus" role="status" aria-live="polite"></div>
+            <div class="dock-row dock-status"><span class="act-line hidden" id="asBulkLine"><span class="as-bar active" id="asBulkMini" aria-hidden="true"><span class="as-bar-fill"></span></span><span class="act-line-text" id="asBulkText" role="status" aria-live="polite"></span><button class="secondary-button act-line-button" id="asBulkDetails" type="button" aria-haspopup="dialog">Details…</button><button class="secondary-button act-line-button hidden" id="asBulkStop" type="button">Stop after this server</button></span><div class="migrate-inline-status" id="asStatus" role="status" aria-live="polite"></div></div>
           </div>
         </div>
       </div></div>
@@ -2472,6 +2506,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
             <p class="migrate-help">Rescan after a test failover started the new machine from its disks, or when the receiver writes onto disks that already hold a copy (a failback to the original server): the next round then sends only what differs.</p>
             <div class="hidden" id="ttSection">
               <div class="rp-subhead">Test failover on the target platform</div>
+              <div class="migrate-row"><button class="secondary-button" id="ttOpen" type="button" aria-haspopup="dialog">Test failover…</button><button class="secondary-button hidden" id="ttCancel" type="button">Stop</button></div>
+              <div id="ttOptions">
               <p class="migrate-help">For copies received by receiver media in a VM on Scale Computing HyperCore, Nutanix AHV or Proxmox VE. Runs from this computer: the job pauses when its current round ends, the platform clones the receiver VM (the clone gets its own disks) and replication resumes at once. The clone's network is disconnected, it is set to start from its disk and started. Ending the test turns the clone off and deletes it; the receiver VM and its disks are never changed.</p>
               <p class="migrate-help" id="ttConnected"></p>
               <div id="ttConnect">
@@ -2482,25 +2518,37 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
               </div>
               <div class="rp-two"><label class="vm-field">VM that runs the receiver<input id="ttSource" type="text" spellcheck="false" autocomplete="off"></label><label class="vm-field">Name for the test VM<input id="ttName" type="text" spellcheck="false" autocomplete="off"></label></div>
               <label class="vm-field">Type the test VM's name to confirm<input id="ttTyped" type="text" spellcheck="false" autocomplete="off"></label>
-              <div class="migrate-row"><button class="primary-button" id="ttStart" type="button">Start test failover</button><button class="secondary-button hidden" id="ttCancel" type="button">Stop</button></div>
+              <div class="migrate-inline-status" id="ttFormStatus" role="status" aria-live="polite"></div>
+              <div class="about-actions"><button class="primary-button" id="ttStart" type="button">Start test failover</button><button class="secondary-button" id="ttFormCancel" type="button">Cancel</button></div>
+              </div>
               <ul class="vm-findings hidden" id="ttTests"></ul>
               <div class="migrate-inline-status" id="ttStatus" role="status" aria-live="polite"></div>
               <pre class="rp-log hidden" id="ttLog"></pre>
             </div>
             <div class="rp-subhead">Cut over</div>
-            <p class="migrate-help">Cutover stops the listed services, takes the last snapshots, sends the last changes and checks every disk against its hashes. If any step fails, the services start again and replication carries on. Start the new machine once the job says Cut over.</p>
-            <div class="rp-two"><label class="vm-field">Cut over at (this computer's time; blank for now)<input id="rpCutoverAt" type="datetime-local"></label><label class="vm-field">Type the job name to confirm<input id="rpCutoverTyped" type="text" spellcheck="false" autocomplete="off"></label></div>
-            <div class="migrate-row"><button class="primary-button" id="rpCutover" type="button">Cut over now</button><button class="secondary-button" id="rpSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="rpUnschedule" type="button">Cancel scheduled cutover</button><button class="secondary-button" id="rpDelete" type="button">Delete job</button><button class="secondary-button" id="rpFinishByHand" type="button" title="Use this when you shut the source down and started the new VM yourself: the job stops replicating and shows cut over. Nothing on the server changes.">Finish cutover by hand</button></div>
+            <div class="migrate-row"><button class="primary-button" id="rpCutOpen" type="button" aria-haspopup="dialog">Cut over…</button><button class="secondary-button" id="rpUnschedule" type="button">Cancel scheduled cutover</button><button class="secondary-button" id="rpDelete" type="button">Delete job</button></div>
             <div class="migrate-inline-status" id="rpDetailsStatus" role="status" aria-live="polite"></div>
             <pre class="rp-log hidden" id="rpLog"></pre>
           </section>
+          <dialog class="shortcuts-dialog act-dialog hidden" id="rpCutForm" aria-labelledby="rpCutTitle">
+            <div class="shortcuts-head"><h2 id="rpCutTitle">Cut over</h2><button class="secondary-button" id="rpCutClose" type="button">Close</button></div><div class="about-body">
+            <p class="migrate-help">Cutover stops the listed services, takes the last snapshots, sends the last changes and checks every disk against its hashes. If any step fails, the services start again and replication carries on. Start the new machine once the job says Cut over.</p>
+            <label class="vm-field">At (this computer's time), only to schedule<input id="rpCutoverAt" type="datetime-local"></label>
+            <label class="vm-field">Type the job name to confirm<input id="rpCutoverTyped" type="text" spellcheck="false" autocomplete="off"></label>
+            <div class="fv-why" id="rpCutWhy"></div>
+            <div class="migrate-inline-status" id="rpCutStatus" role="status" aria-live="polite"></div>
+            <div class="about-actions"><button class="primary-button" id="rpCutover" type="button">Cut over now</button><button class="secondary-button" id="rpSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="rpFinishByHand" type="button" title="Use this when you shut the source down and started the new VM yourself: the job stops replicating and shows cut over. Nothing on the server changes.">Finish cutover by hand</button><button class="secondary-button" id="rpCutCancel" type="button">Cancel</button></div>
+          </div></dialog>
+          <dialog class="shortcuts-dialog act-dialog hidden" id="ttForm" aria-labelledby="ttFormTitle">
+            <div class="shortcuts-head"><h2 id="ttFormTitle">Test failover on the target platform</h2><button class="secondary-button" id="ttFormClose" type="button">Close</button></div><div class="about-body" id="ttFormBody"></div>
+          </dialog>
         </div>
       </div></div>
     </section>
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.2</strong> · Collector <strong>v3.5.2</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.2</strong> · Collector <strong>v3.5.2</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2872,7 +2920,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function themeSetting(){var v=latestState&&latestState.ui&&latestState.ui.theme;if(typeof v!=='string'){try{v=localStorage.getItem('simm.theme')||'';}catch(e){v='';}}return v==='light'||v==='dark'?v:'';}
   function themeResolve(v){if(v==='light'||v==='dark'){return v;}try{return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}catch(e){return 'light';}}
   function themeApply(v){var t=themeResolve(v);try{localStorage.setItem('simm.theme',v||'');}catch(e){}
-    if(t==='dark'){themeBuild();}if(t!==themeNow){themeNow=t;document.documentElement.setAttribute('data-theme',t);}}
+    if(t==='dark'){themeBuild();}if(t!==themeNow){themeNow=t;document.documentElement.setAttribute('data-theme',t);}themeToggleSync();}
+  // The status bar's Light and Dark buttons (owner 2026-12-02): the pressed
+  // one is the look shown now, whether chosen or following Windows.
+  function themeToggleSync(){['light','dark'].forEach(function(k){var b=document.getElementById(k==='light'?'statusLight':'statusDark');if(b){b.setAttribute('aria-pressed',themeNow===k?'true':'false');b.title=(k==='light'?'Light mode':'Dark mode')+(themeNow===k?(themeSetting()?' (on)':' (on, as Windows is set)'):'');}});}
   try{themeMedia=window.matchMedia('(prefers-color-scheme: dark)');var tl=function(){if(!themeSetting()){themeApply('');}};if(themeMedia.addEventListener){themeMedia.addEventListener('change',tl);}else if(themeMedia.addListener){themeMedia.addListener(tl);}}catch(e){}
   themeApply(themeSetting());
   var viewerMatches = [];
@@ -3240,6 +3291,51 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rcStatusOf(name){var n=String(name||'').toLowerCase();return vmArr((vmwareState()||{}).roleChecks).filter(function(x){return String(x.vm).toLowerCase()===n;})[0]||null;}
   var rcRoleWords={sql:'SQL Server',dc:'Domain controller'};
   function rcRolesText(roles){var r=vmArr(roles);return r.length?r.map(function(x){return rcRoleWords[x]||x;}).join(' and '):'None';}
+  // Role badges (owner 2026-12-02: "VMs with detected roles should have a
+  // visual indicator of the role next to it in the list and also displayed
+  // in the details"). rolesOf reads what the server sent (a plan VM's or a
+  // row's roles and roleWhy, from rcRolesFor) or works it out for a
+  // Discovery VM the same way (the SQL Server and DC check, else its name),
+  // else looks the name up in the open inventory and the migration plans.
+  // A role guessed from the name only is drawn with a dashed edge.
+  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'}};
+  function roleHow(why){why=String(why||'');return /^Named like/.test(why)?'name':(/^Set by you/.test(why)?'set':(why?'check':''));}
+  function rolesOfVm(vm){
+    var p=vm&&vm.preflight,f=p&&p.facts,r=[];
+    if(f){if(f.sql&&vmArr(f.sql.instances).length){r.push('sql');}if(f.dc&&f.dc.isDC){r.push('dc');}if(r.length){return {roles:r,why:'Found by the SQL Server and DC check.'};}}
+    if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}
+      if(r.length){return {roles:r,why:'Named like '+r.map(function(x){return x==='sql'?'a SQL Server':'a domain controller';}).join(' and ')+'; run SQL and DC checks in Discovery to be sure.'};}}
+    return {roles:[],why:''};
+  }
+  function rolesByName(name){
+    var n=String(name||'').toLowerCase();if(!n){return null;}
+    var plans=vmArr(typeof mpState!=='undefined'&&mpState?mpState.plans:null);
+    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&Array.isArray(vs[j].roles)){return {roles:vs[j].roles,why:vs[j].roleWhy||''};}}}
+    var inv=typeof vmInventory!=='undefined'&&vmInventory?vmArr(vmInventory.vms):[];
+    for(var k=0;k<inv.length;k++){if(String(inv[k].name).toLowerCase()===n){return rolesOfVm(inv[k]);}}
+    return null;
+  }
+  function rolesOf(x){
+    if(!x){return {roles:[],why:''};}
+    if(typeof x==='string'){return rolesByName(x)||{roles:[],why:''};}
+    var out=Array.isArray(x.roles)?{roles:x.roles,why:x.roleWhy||''}:(x.preflight!==undefined||x.guestOs!==undefined||x.guestId!==undefined?rolesOfVm(x):(rolesByName(x.name)||{roles:[],why:''}));
+    return {roles:vmArr(out.roles).filter(function(k){return roleKinds[k];}),why:out.why||''};
+  }
+  // The badges of x, or null when it holds no role. full writes the role's
+  // whole name (details panes); lists show its short word with the whole
+  // name and how it was found on hover.
+  function roleBadges(x,full){
+    var r=rolesOf(x);if(!r.roles.length){return null;}
+    var how=roleHow(r.why),box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
+    r.roles.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-'+k+(how==='name'?' guess':''));b.setAttribute('data-role',k);
+      var tip=kind.name+(how==='name'?' (guessed from its name)':'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+      b.appendChild(uiIcon(kind.icon,'role-ico'));b.appendChild(el('span','role-word',full?kind.name:kind.word));box.appendChild(b);});
+    return box;
+  }
+  // The role badges after a list row's name element (nm), once.
+  function roleAfter(nm,x,full){if(!nm||!nm.parentNode){return;}var b=roleBadges(x,full);if(b){nm.parentNode.insertBefore(b,nm.nextSibling);}}
+  // A details pane's state chip with the role badges beside it.
+  function dpChips(chip,x){var b=roleBadges(x,true);if(!b){return chip;}var f=document.createDocumentFragment();if(chip){f.appendChild(chip);}f.appendChild(b);return f;}
   // A note the cutover left while its fix-up had only started: the fix-up's
   // own status replaces it once it ends.
   var fixStartedNote=/^Fixing up .+ once Windows has started/;
@@ -5634,7 +5730,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // with the one thing it needs and its button; the rest is in the pane.
     records.forEach(function(r){
       var tr=el('tr','rb-item '+r.state);tr.setAttribute('data-rb-item',r.id);tr.setAttribute('data-dp-id',r.id);tr.tabIndex=-1;
-      var nm=el('td');nm.appendChild(el('strong','',r.name));tr.appendChild(nm);
+      var nm=el('td'),nms=el('strong','',r.name);nm.appendChild(nms);roleAfter(nms,rbRoles(r));tr.appendChild(nm);
       var st=el('td'),cell=el('div','dp-cell');cell.appendChild(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state));if(r.dc){cell.appendChild(el('span','mp-chip danger','Domain controller'));}
       var h=rbRowHint(r);if(r.state==='running'){var rs=vmArr(r.steps),dn=rs.filter(function(x){return x.state==='done'||x.state==='skipped';}).length;dpWork(cell,dpWorkOf('Rolling back',h.text,rs.length?Math.round(dn*100/rs.length):0),r.name+' roll back');}else if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;cell.appendChild(hs);}
       var fix=rbActionButton(r);if(fix){fix.classList.add('dp-fix');cell.appendChild(fix);}
@@ -5645,6 +5741,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     });
     rbPaneRender(records);
   }
+  // A cutover record's roles: the plan or inventory VM of its source's
+  // name, and a domain controller the record itself names (r.dc).
+  function rbRoles(r){var x=rolesOf((r.source&&r.source.name)||r.name),k=x.roles.slice();if(r.dc&&k.indexOf('dc')<0){k.push('dc');}return {roles:k,roleWhy:x.why||(r.dc?'Found when it was cut over.':'')};}
   function rbChipClass(state){return {done:' good',ready:'',running:' warning',partial:' warning',failed:' danger'}[state]||'';}
   function rbRowHint(r){
     if(r.state==='running'){var cur=vmArr(r.steps).filter(function(x){return x.state==='running';})[0];return {text:cur?cur.title:'Rolling back now',tone:'warn'};}
@@ -5666,7 +5765,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     rbPaneId=want;dpMark(byId('rbList'),want);byId('rbBar').classList.toggle('hidden',!records.length);
     var r=records.filter(function(x){return x.id===want;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a cutover in the list to see its details here.'));});return;}
-    dpShow(d,r.name,el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000)+'|'+vaSig(),function(f,lead){
+    dpShow(d,r.name,dpChips(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),rbRoles(r)),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000)+'|'+vaSig(),function(f,lead){
       var b=rbActionButton(r);if(b){if(b.hasAttribute('data-rb-open')){b.setAttribute('data-dp-default','');}lead.appendChild(b);}
       if(r.logPath){var lg=el('button','secondary-button','Open the log');lg.type='button';lg.setAttribute('data-rb-log',r.id);lead.appendChild(lg);}
       var split=el('div','dp-split'),main=el('div','dp-main');
@@ -5952,7 +6051,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(r){tr.setAttribute('data-bk-item',x.key);tr.setAttribute('data-bk-status',r.check.status);}
       if(idr){tr.setAttribute('data-bk-id',x.key);}
       if(only&&!(r&&r.check.status===only)){tr.classList.add('hidden');}
-      var c=el('td'),cell=el('div','dp-cell');cell.appendChild(el('strong','',name));if(vm.newName&&vm.newName!==vm.name){cell.appendChild(el('span','vm-note',' was '+vm.name));}c.appendChild(cell);c.title=name+(vm.cutoverAt?'. Cut over '+mpTime(vm.cutoverAt)+'.':'');tr.appendChild(c);
+      var c=el('td'),cell=el('div','dp-cell'),bks=el('strong','',name);cell.appendChild(bks);roleAfter(bks,rolesOf(vm.name).roles.length?vm.name:name);if(vm.newName&&vm.newName!==vm.name){cell.appendChild(el('span','vm-note',' was '+vm.name));}c.appendChild(cell);c.title=name+(vm.cutoverAt?'. Cut over '+mpTime(vm.cutoverAt)+'.':'');tr.appendChild(c);
       var bc=el('td');if(r){bc.appendChild(bkChip(r.check.status));bc.appendChild(el('span','bk-hint',' '+bkHint(r)));bc.title=(r.check.actual||'')+(vmArr(r.problems).length?' '+r.problems.join(' '):'');}else{bc.textContent='Not read';}tr.appendChild(bc);
       var last=r?vmArr(r.newCover).map(function(cv){return cv.lastSuccess;}).filter(function(t){return mpTime(t);}).sort().pop():'';tr.appendChild(el('td','',last?mpTime(last):(r?'Never':'')));
       var ic=el('td');if(idr){ic.appendChild(bkChip(idr.check.status));ic.appendChild(el('span','bk-hint',' '+vmArr(idr.entries).length+' record'+(vmArr(idr.entries).length===1?'':'s')));ic.title=vmArr(idr.notes).join(' ');}tr.appendChild(ic);
@@ -5974,7 +6073,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var x=bkRows.filter(function(y){return y.key===want;})[0];
     if(!x){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a VM in the list to see its backups and records here.'));});return;}
     var r=x.cov,idr=x.id,vm=(r||idr).vm,runs={};vmArr(s.firstRuns).forEach(function(f){runs[f.key]=f;});
-    dpShow(d,vm.newName||vm.name,r?bkChip(r.check.status):null,JSON.stringify([x,runs[x.key]||null,!!s.fixing]),function(f,lead){
+    dpShow(d,vm.newName||vm.name,dpChips(r?bkChip(r.check.status):null,rolesOf(vm.name).roles.length?vm.name:(vm.newName||vm.name)),JSON.stringify([x,runs[x.key]||null,!!s.fixing]),function(f,lead){
       if(r){vmArr(r.fixes).forEach(function(fx){lead.appendChild(bkFixButton(r,fx,s));});}
       var split=el('div','dp-split'),main=el('div','dp-main');
       if(r){
@@ -6658,6 +6757,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // cfmAsk runs fn at once, or after a dialog in the prompt style. o.title,
   // o.text (a string or paragraphs) and o.button say what will happen.
   var cfmPending=null;
+  // Action windows (rule 164): the options of an action (cutover, test, wave, schedule...) open in
+  // their own modal window, never inside a list. actShow opens or closes one and keeps its hidden
+  // class in step; onClose runs when the person closes it (Escape, Close, Cancel).
+  function actShow(d,on,onClose){
+    if(!d){return;}
+    if(!d._actInit){d._actInit=true;d.addEventListener('close',function(){d.classList.add('hidden');if(!d._actQuiet&&d._actClose){var f=d._actClose;f();}});}
+    if(on){if(onClose){d._actClose=onClose;}d.classList.remove('hidden');if(!d.open){try{d.showModal();}catch(e){d.setAttribute('open','');}}}
+    else{d.classList.add('hidden');if(d.open){d._actQuiet=true;try{d.close();}catch(e){d.removeAttribute('open');}d._actQuiet=false;}}
+  }
   function cfmAsk(o,fn){
     if(cfmStyle()!=='prompt'&&!o.force){fn();return;}
     cfmPending=fn;byId('cfmDialogTitle').textContent=o.title||'Are you sure?';
@@ -8448,17 +8556,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   // Small line icons for each kind of object (original drawings).
   var vmIconPaths={
-    root:['M2.5 2.5h11v4.5h-11z','M2.5 9h11v4.5h-11z','M4.5 4.75h1.5','M4.5 11.25h1.5'],
+    root:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M1.5 8h13','M8 1.5c-2 2-2 11 0 13','M8 1.5c2 2 2 11 0 13'],
     datacenter:['M1.5 14h13','M3 14V2.5h6.5V14','M9.5 6.5h3.5V14','M5 5h2.5','M5 7.75h2.5','M5 10.5h2.5'],
     cluster:['M1.5 2h5.5v5.5H1.5z','M9 2h5.5v5.5H9z','M5.25 9h5.5v5.5h-5.5z'],
-    host:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1','M4 11.25h1','M8 4.75h4','M8 11.25h4'],
+    host:['M4.5 1.5h7v13h-7z','M6.5 4h3','M6.5 6h3','M8 11.5h.01'],
     vm:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M4.5 5l2.5 1.75L4.5 8.5','M8 8.5h3'],
     template:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M4.5 6.75h7'],
-    datastore:['M2.5 4c0-1.1 2.46-2 5.5-2s5.5.9 5.5 2-2.46 2-5.5 2-5.5-.9-5.5-2z','M2.5 4v8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2V4','M2.5 8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2'],
+    datastore:['M1.5 3h13v4h-13z','M1.5 9h13v4h-13z','M11.5 5h.01','M11.5 11h.01'],
     network:['M6 1.5h4v3.5H6z','M8 5v3','M3.5 8h9','M3.5 8v2.5','M12.5 8v2.5','M1.5 10.5h4V14h-4z','M10.5 10.5h4V14h-4z'],
     switch:['M1.5 5h13v6h-13z','M4 8h1','M6.5 8h1','M9 8h1','M11.5 8h1'],
     folder:['M1.5 3h4.5l1.5 1.75h7v8.75h-13z'],
-    license:['M13.5 5.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M8.2 7.6L2 13.8V14.5h2.3v-1.4h1.4v-1.4h1.4l1.3-1.3']
+    license:['M2 2.5h12v8.5H2z','M4.5 5h7','M4.5 7.5h4','M10.5 11v3.5l1.25-1 1.25 1V11']
   };
   function vmIcon(kind){
     var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','vm-ico k-'+kind);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
@@ -8552,6 +8660,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     vmSelectedVM=ref.kind==='vm'?ref.id:'';vmMarkSelectedRow();
     var scroll=reset?0:body.scrollTop;
     byId('vmDrawerKind').textContent=vmKindLabel(ref,data);byId('vmDrawerTitle').textContent=item.title;
+    var dt=byId('vmDrawerTitle'),oldRb=dt.parentNode.querySelector('.role-badges');if(oldRb){oldRb.remove();}if(ref.kind==='vm'&&data){roleAfter(dt,data,true);}
     var icon=byId('vmObjIcon');icon.textContent='';icon.appendChild(vmIcon(kind));
     var prev=vmDrawerStack.length>1?vmResolve(vmDrawerStack[vmDrawerStack.length-2]):null,back=byId('vmDrawerBack');
     back.classList.toggle('hidden',!prev);back.textContent=prev?'‹ '+prev.title:'';back.title=prev?'Back to '+prev.title:'';
@@ -8614,7 +8723,25 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var v=vmwareState()||{},t=v.target||{},made=t.created&&t.created[vm.id];
     if(made&&made.vm&&made.vm.id){box.appendChild(consoleButton({platform:made.platform,id:made.vm.id,name:made.vm.name||vm.name,host:''},'Console on '+cnPlatformName(made.platform)));}
     if(v.move&&v.move.vm===vm.name&&v.move.hyperVId){box.appendChild(consoleButton({platform:'hyperv',id:v.move.hyperVId,name:vm.name,host:v.move.host||''},'Console of the new VM'));}
+    // A VMware VM a migration plan cut over (renamed MIGRATED) opens the
+    // console of the Hyper-V VM it became, on the node that runs it now
+    // (the console asks the cluster, rule 160), and its plan row.
+    var moved=vmNewVMOf(vm);
+    if(moved){var nb=consoleButton({platform:'hyperv',id:moved.v.hyperVId,name:moved.v.name,host:moved.host},'Open new VM console');nb.id='vmNewConsoleButton';nb.setAttribute('data-va','console-new');box.appendChild(nb);
+      var pr=vmActionButton('Show in Migration plans','Open '+moved.v.name+'\u2019s row in migration plan \u201c'+moved.plan.name+'\u201d',function(){mpOpenRow(moved.plan.id,moved.v.id);});pr.id='vmPlanRowButton';pr.setAttribute('data-va','open-plans');box.appendChild(pr);}
+    else if(!mpState&&!vmNewVMAsked&&/^MIGRATED - DO NOT POWER ON - /.test(vm.name||'')){vmNewVMAsked=true;request('GET','/api/plans',null,function(err,data){if(!err&&data&&!mpState){mpState=data;}if(vmSelectedVM===vm.id){renderVmDrawer(true,false);}});}
   }
+  var vmNewVMAsked=false;
+  // The plan VM a VMware VM was cut over to: by its ID in a plan of this
+  // server, else by the name it had before it was renamed MIGRATED.
+  function vmNewVMOf(vm){
+    var plans=vmArr(mpState&&mpState.plans),server=String((vmInventory&&vmInventory.server)||'').toLowerCase(),base=String(vm.name||'').replace(/^MIGRATED - DO NOT POWER ON - /,'').toLowerCase(),best=null;
+    plans.forEach(function(pl){vmArr(pl.vms).forEach(function(v){if(!v.hyperVId||v.rolledBack){return;}
+      var same=v.id===vm.id&&(!server||!pl.server||String(pl.server).toLowerCase()===server),byName=!same&&base!==String(vm.name||'').toLowerCase()&&String(v.name||'').toLowerCase()===base;
+      if(!same&&!byName){return;}var set=pl.settings||{},cand={plan:pl,v:v,host:v.startedOn||set.node||set.remoteHost||''};if(!best||same){best=cand;}});});
+    return best;
+  }
+  function mpOpenRow(planId,vmId){showTool('plans');mpChoosePlan(planId,true);place.pick.mpvm=vmId;mpPaneVm=vmId;placeSave();if(mpState){renderMp();}else{mpLoad();}}
   // Tabs for each kind of object. Each tab shows data this inventory holds.
   function vmObjTabs(ref,data){
     var w=vmWords(),rel=vmRelations(),tabs=[];
@@ -9450,7 +9577,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // ---- The inventory tree. Each view is built once per inventory and
   // target; only open branches are drawn, so large estates stay fast.
   function vmInvNode(id,ref,label,kind,o){o=o||{};return {id:id,ref:ref,label:label,kind:kind,sub:o.sub||'',dot:o.dot||'',off:!!o.off,title:o.title||'',children:o.children||[],search:String(o.search||label).toLowerCase()};}
-  function vmVmNode(vm){var r=vmReadiness(vm);return vmInvNode('vm:'+vm.id,{kind:'vm',id:vm.id},vm.name,vm.template?'template':'vm',{dot:r.status,off:vm.powerState!=='poweredOn',title:vm.name+' · '+(vm.template?'Template':'Power '+(vmPower(vm)||'unknown').toLowerCase())+' · '+(vmStatusLabels[r.status]||r.status),search:[vm.name,vm.guestHostName,vm.ipAddress,vm.guestOsRunning||vm.guestOs].join(' ')});}
+  function vmVmNode(vm){var r=vmReadiness(vm),n=vmInvNode('vm:'+vm.id,{kind:'vm',id:vm.id},vm.name,vm.template?'template':'vm',{dot:r.status,off:vm.powerState!=='poweredOn',title:vm.name+' · '+(vm.template?'Template':'Power '+(vmPower(vm)||'unknown').toLowerCase())+' · '+(vmStatusLabels[r.status]||r.status),search:[vm.name,vm.guestHostName,vm.ipAddress,vm.guestOsRunning||vm.guestOs].join(' ')});n.vm=vm;return n;}
   function vmInvBuild(view){
     var target=vmTarget();
     if(vmInvTreeCache&&vmInvTreeCache.inventory===vmInventory&&vmInvTreeCache.view===view&&vmInvTreeCache.target===target){return vmInvTreeCache.root;}
@@ -9504,7 +9631,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       li.setAttribute('aria-selected',vmRefEq(n.ref,current)?'true':'false');if(n.children.length){li.setAttribute('aria-expanded',open?'true':'false');}
       row.style.paddingLeft=(4+(level-1)*14)+'px';if(n.title){row.title=n.title;}
       var tw=el('span','vm-inv-twisty'+(n.children.length?'':' leaf'));tw.setAttribute('aria-hidden','true');row.appendChild(tw);
-      row.appendChild(vmIcon(n.kind));row.appendChild(el('span','vm-inv-label',n.label));
+      row.appendChild(vmIcon(n.kind));row.appendChild(el('span','vm-inv-label',n.label));if(n.vm){var rbx=roleBadges(n.vm);if(rbx){row.appendChild(rbx);}}
       if(n.children.length){row.appendChild(el('span','vm-inv-count',formatCount(n.children.length)));}
       if(n.dot){var dot=el('span','vm-inv-dot '+n.dot);dot.setAttribute('aria-hidden','true');row.appendChild(dot);}
       li.appendChild(row);li._node=n;parent.appendChild(li);
@@ -9619,7 +9746,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       total++;vmTableMatches.push(vm.id);if(shown>=limit){return;}shown++;vmTableShown.push(vm.id);var moved=vmMovedReason(vm);if(vmPicked[vm.id]){picked++;}
       var tr=el('tr','vm-row'+(vm.id===vmSelectedVM?' selected':'')+(vmPicked[vm.id]?' picked':''));tr.setAttribute('data-vm-id',vm.id);tr.tabIndex=0;tr.title='Show '+vm.name+': readiness, disks, networks and actions';
       var pick=el('td','vm-pick-col');pick.appendChild(vmPickBox(vm.id,vm.name));tr.appendChild(pick);
-      var name=el('td','');name.appendChild(el('strong','',vm.name));if(moved){name.appendChild(el('span','vm-sub vm-moved',moved));}if(vm.template){name.appendChild(el('span','vm-sub','Template'));}else if(vm.cluster||vm.host){name.appendChild(el('span','vm-sub',vm.cluster||vm.host));}
+      var name=el('td',''),vnm=el('strong','',vm.name);name.appendChild(vnm);roleAfter(vnm,vm);if(moved){name.appendChild(el('span','vm-sub vm-moved',moved));}if(vm.template){name.appendChild(el('span','vm-sub','Template'));}else if(vm.cluster||vm.host){name.appendChild(el('span','vm-sub',vm.cluster||vm.host));}
       tr.appendChild(name);tr.appendChild(el('td','',vmPower(vm)));tr.appendChild(el('td','',vm.guestOsRunning||vm.guestOs||'Unknown'));
       tr.appendChild(el('td','',vm.cpus+' vCPU, '+formatBytesShort((Number(vm.memoryMb)||0)*1048576)));
       tr.appendChild(el('td','',formatBytesShort(vm.provisionedBytes)+(vmArr(vm.disks).length>1?' ('+vmArr(vm.disks).length+')':'')));
@@ -12093,8 +12220,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // the copies); a production start is typed by hand.
   function fvPrefillConfirm(){var test=byId('fvModeTest').checked,name=trimText(byId('fvName').value);if(test&&name){byId('fvConfirm').value=name;}else if(!test&&byId('fvConfirm').getAttribute('data-auto')==='1'){byId('fvConfirm').value='';}byId('fvConfirm').setAttribute('data-auto',test?'1':'0');}
   function renderFv(){
-    var s=fvState||{},box=byId('fvCopies'),chosen=fvChecked(),typed={},focused=document.activeElement&&document.activeElement.getAttribute('data-fv-endname');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-fv-endname]'),function(x){typed[x.getAttribute('data-fv-endname')]=x.value;});
+    var s=fvState||{},box=byId('fvCopies'),chosen=fvChecked();
     byId('fvFolder').textContent=s.folder?'Copies in '+s.folder:'';
     box.textContent='';
     if(s.hyperV===false){box.appendChild(el('p','restore-alert danger','This computer has no Hyper-V role or module. Run this on the Hyper-V host that receives the copies.'));}
@@ -12122,19 +12248,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       li.appendChild(el('strong','',f.name+': '));
       li.appendChild(document.createTextNode((f.mode==='test'?'test failover on differencing disks':'production VM')+' from '+vmArr(f.copies).join(', ')+(rpWhen(f.recoveryPoint)?', recovery point '+rpWhen(f.recoveryPoint):'')+'. Started '+rpWhen(f.started)+'. '));
       if(f.mode!=='test'){li.appendChild(rbSlot(f.name));}
-      var name=document.createElement('input');name.type='text';name.placeholder='Type '+f.name;name.setAttribute('aria-label','Type '+f.name+' to confirm');name.setAttribute('data-fv-endname',f.id);name.className='fv-end-name';if(typed[f.id]){name.value=typed[f.id];}
       var endWhat=f.mode==='test'?'I understand the test VM '+f.name+' and its test disks are removed':'I understand the copies of '+f.name+' are released for replication';
-      var b=el('button','secondary-button',f.mode==='test'?'End test: remove the test VM':'Release the copies');b.type='button';b.setAttribute('data-fv-end',f.id);b.setAttribute('data-fv-vm',f.name);
+      var b=el('button','secondary-button',f.mode==='test'?'End test: remove the test VM':'Release the copies');b.type='button';b.setAttribute('data-fv-end',f.id);b.setAttribute('data-fv-vm',f.name);b.setAttribute('data-fv-what',endWhat);b.setAttribute('aria-haspopup','dialog');b.textContent+='…';
       if(f.mode==='test'){
         var steps=el('ol','fv-checklist');
-        ['Open its Console here (or connect to '+f.name+' in Hyper-V Manager). It has no network unless you chose a switch for it.','Sign in and check that the server started cleanly: its services and applications run and its data is there.','Windows shows "not activated" while it is isolated: that is expected. Do not activate the test VM.','When you have seen enough, '+(cfmStyle()==='typed'?'type '+f.name+' below and choose':(cfmStyle()==='tick'?'tick the box below and choose':'choose'))+' End test. The test VM and its test disks are removed, and replication catches up by itself.'].forEach(function(t){steps.appendChild(el('li','',t));});
+        ['Open its Console here (or connect to '+f.name+' in Hyper-V Manager). It has no network unless you chose a switch for it.','Sign in and check that the server started cleanly: its services and applications run and its data is there.','Windows shows "not activated" while it is isolated: that is expected. Do not activate the test VM.','When you have seen enough, choose End test. The test VM and its test disks are removed, and replication catches up by itself.'].forEach(function(t){steps.appendChild(el('li','',t));});
         li.appendChild(steps);
       }
       if(f.vmId){li.appendChild(consoleButton({platform:'hyperv',id:f.vmId,name:f.name,host:''},'Console'));}
-      li.appendChild(name);li.appendChild(b);list.appendChild(li);cfmBox(name,{what:endWhat});cfmOk(name,f.name);
+      li.appendChild(b);list.appendChild(li);
     });
     byId('fvRunning').classList.toggle('hidden',!vmArr(s.failovers).length);
-    if(focused){var back=document.querySelector('[data-fv-endname="'+CSS.escape(focused)+'"]');if(back){back.focus();}}
     renderFvNext(vmArr(s.failovers));
     syncFv();
   }
@@ -12166,7 +12290,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var prodJob=boot&&fvJobOf(boot);byId('fvModeProd').disabled=fvJobBlocks(boot);
     var needOff=byId('fvModeProd').checked&&fvNeedsSourceOff(boot);byId('fvSourceOffRow').classList.toggle('hidden',!needOff);if(!needOff){byId('fvSourceOff').checked=false;}else{byId('fvSourceOffText').textContent=' The source server '+prodJob.spec.name+' is shut down and stays off. Its agent does not answer, so this console cannot check; the job is not cut over and the copy is from its recovery point'+(rpWhen(boot.recoveryPoint)?' of '+rpWhen(boot.recoveryPoint):'')+'. Finish the cutover by hand in Replicate servers once the server answers again, so it stops replicating.';}if(byId('fvModeProd').disabled&&byId('fvModeProd').checked){byId('fvModeTest').checked=true;}
     byId('fvModeProd').parentNode.title=byId('fvModeProd').disabled?'Available once '+prodJob.spec.name+' is cut over, finished by hand, or its server no longer answers':'';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-fv-end]'),function(b){var input=document.querySelector('[data-fv-endname="'+b.getAttribute('data-fv-end')+'"]');b.disabled=fvBusy||!input||trimText(input.value).toLowerCase()!==String(b.getAttribute('data-fv-vm')).toLowerCase();});
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fv-end]'),function(b){b.disabled=fvBusy;});
   }
   function fvPost(body,done){
     fvBusy=true;syncFv();vmSetStatus('fvStatus',body.action==='start'?'Creating the VM. This can take a minute.':'Working.',false);
@@ -12245,7 +12369,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Set up an agent locally on each source server, then add it above.'));return;}
     agents.forEach(function(a){
       var live=a.live||{},card=el('section','migrate-card rp-agent'),head=el('div','rp-agent-head');
-      var title=el('div','rp-agent-title');title.appendChild(el('strong','',a.name||a.address));title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
+      var title=el('div','rp-agent-title'),rpn=el('strong','',a.name||a.address);title.appendChild(rpn);roleAfter(rpn,a.name||'');title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
       head.appendChild(title);
       head.appendChild(el('span','rp-chip '+(live.reachable?'good':'warning'),live.reachable?'Answering':'Not answering'));
       var actions=el('div','rp-agent-actions');
@@ -12477,33 +12601,33 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function ttLoad(){ttLoaded=Date.now();request('GET','/api/repl/targettest',null,function(err,data){if(err){return;}ttState=data||{};renderTt();});}
   function ttPost(body,message){
     if(ttBusy){return;}
-    ttBusy=true;syncTt();vmSetStatus('ttStatus',message||'',false);
-    request('POST','/api/repl/targettest',body,function(err){ttBusy=false;if(err){vmSetStatus('ttStatus',err,true);}else if(body.action!=='cancel'){cfmClear(byId('ttTyped'));}ttLoad();});
+    ttBusy=true;syncTt();ttSay(message||'',false);
+    request('POST','/api/repl/targettest',body,function(err){ttBusy=false;if(err){ttSay(err,true);}else if(body.action!=='cancel'){cfmClear(byId('ttTyped'));if(body.action==='start'){actShow(byId('ttForm'),false);}}ttLoad();});
   }
   function renderTt(){
     var j=ttJob(),section=byId('ttSection');section.classList.toggle('hidden',!j);
     if(!j){return;}
     var key=rpDetail.agent+'|'+rpDetail.id;
-    if(key!==ttJobKey){ttJobKey=key;byId('ttSource').value=j.spec.name;byId('ttName').value=j.spec.name+'-TEST';cfmClear(byId('ttTyped'));vmSetStatus('ttStatus','',false);}
+    if(key!==ttJobKey){ttJobKey=key;byId('ttSource').value=j.spec.name;byId('ttName').value=j.spec.name+'-TEST';cfmClear(byId('ttTyped'));ttSay('',false);}
     if(!ttState||Date.now()-ttLoaded>(ttState.running?2500:10000)){if(Date.now()-ttLoaded>2000){ttLoad();}}
     var t=ttState||{},supported=t.connected&&/^(scale|nutanix|proxmox)$/.test(t.platform||''),names={scale:'Scale Computing HyperCore',nutanix:'Nutanix AHV',proxmox:'Proxmox VE'};
     byId('ttConnected').textContent=t.connected?(supported?'Connected to '+names[t.platform]+' at '+t.server+' as '+t.user+'.':'Connected to '+t.server+', which is not HyperCore, Nutanix or Proxmox. Connect to one of those below.'):'Connect to the platform that runs the receiver VM. The password or token secret stays in memory only.';
     byId('ttConnect').classList.toggle('hidden',!!supported);
     var cert=t.certificate&&!t.connected;byId('ttTrust').classList.toggle('hidden',!cert);
-    if(cert){byId('ttTrust').title='SHA-256 '+t.certificate.thumbprint;vmSetStatus('ttStatus',t.certificate.message||('The certificate is not trusted. Its SHA-256 thumbprint is '+t.certificate.thumbprint+'. Check it, then trust it.'),true);}
+    if(cert){byId('ttTrust').title='SHA-256 '+t.certificate.thumbprint;ttSay(t.certificate.message||('The certificate is not trusted. Its SHA-256 thumbprint is '+t.certificate.thumbprint+'. Check it, then trust it.'),true);}
     byId('ttCancel').classList.toggle('hidden',!t.running);
     var log=byId('ttLog'),lines=vmArr(t.log);log.textContent=lines.join('\n');log.classList.toggle('hidden',!lines.length);
-    if(!t.running&&t.error&&!ttBusy){vmSetStatus('ttStatus',t.error,true);}
+    if(!t.running&&t.error&&!ttBusy){ttSay(t.error,true);}
     var list=byId('ttTests');list.textContent='';
     vmArr(t.tests).filter(function(x){return x.job===j.spec.id;}).forEach(function(x){
       var item=el('li','warning',x.name+' runs on '+x.server+' from the recovery point of '+rpWhen(x.recoveryPoint)+'. ');
-      var typed=el('input','tt-end-name');typed.type='text';typed.placeholder='Type '+x.name;typed.setAttribute('aria-label','Type '+x.name+' to end the test');typed.setAttribute('data-tt-typed',x.id);
-      var end=el('button','secondary-button','End test');end.type='button';end.setAttribute('data-tt-end',x.id);end.setAttribute('data-tt-name',x.name);
-      item.appendChild(typed);item.appendChild(end);list.appendChild(item);cfmBox(typed,{what:'I understand '+x.name+' is turned off and deleted on '+x.server});
+      var end=el('button','secondary-button','End test…');end.type='button';end.setAttribute('data-tt-end',x.id);end.setAttribute('data-tt-name',x.name);end.setAttribute('data-tt-server',x.server||'');end.setAttribute('aria-haspopup','dialog');
+      item.appendChild(end);list.appendChild(item);
     });
     list.classList.toggle('hidden',!list.childNodes.length);
     syncTt();
   }
+  function ttSay(text,err){vmSetStatus('ttStatus',text,err);vmSetStatus('ttFormStatus',text,err);}
   function syncTt(){
     var t=ttState||{},supported=t.connected&&/^(scale|nutanix|proxmox)$/.test(t.platform||''),busy=ttBusy||!!t.running,name=trimText(byId('ttName').value);
     byId('ttNodeField').classList.toggle('hidden',byId('ttPlatform').value!=='proxmox');
@@ -12512,19 +12636,24 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('ttConnectButton').disabled=busy||!trimText(byId('ttServer').value)||!trimText(byId('ttUser').value);byId('ttTrust').disabled=byId('ttConnectButton').disabled;
     byId('ttStart').disabled=busy||!supported||!name||!trimText(byId('ttSource').value)||!cfmOk(byId('ttTyped'),name);
     byId('ttCancel').disabled=ttBusy;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-tt-end]'),function(b){var typed=document.querySelector('[data-tt-typed="'+b.getAttribute('data-tt-end')+'"]');b.disabled=busy||!supported||!typed||!cfmOk(typed,b.getAttribute('data-tt-name'));});
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tt-end]'),function(b){b.disabled=busy||!supported;});
   }
   function ttConnect(thumbprint){
     var body={platform:byId('ttPlatform').value,server:trimText(byId('ttServer').value),user:trimText(byId('ttUser').value),password:byId('ttPassword').value,node:trimText(byId('ttNode').value)};
     if(thumbprint){body.thumbprint=thumbprint;}
-    ttBusy=true;syncTt();vmSetStatus('ttStatus','Connecting.',false);
-    request('POST','/api/vmware/target/connect',body,function(err){ttBusy=false;if(err){vmSetStatus('ttStatus',err,true);}else{byId('ttPassword').value='';vmSetStatus('ttStatus','Connected.',false);}ttLoad();});
+    ttBusy=true;syncTt();ttSay('Connecting.',false);
+    request('POST','/api/vmware/target/connect',body,function(err){ttBusy=false;if(err){ttSay(err,true);}else{byId('ttPassword').value='';ttSay('Connected.',false);}ttLoad();});
   }
   byId('ttConnectButton').addEventListener('click',function(){ttConnect('');});
   byId('ttTrust').addEventListener('click',function(){if(ttState&&ttState.certificate){ttConnect(ttState.certificate.thumbprint);}});
+  byId('ttFormBody').appendChild(byId('ttOptions'));
+  byId('ttOpen').addEventListener('click',function(){actShow(byId('ttForm'),true);syncTt();});
+  byId('ttFormClose').addEventListener('click',function(){actShow(byId('ttForm'),false);});byId('ttFormCancel').addEventListener('click',function(){actShow(byId('ttForm'),false);});
   byId('ttStart').addEventListener('click',function(){if(!rpDetail){return;}var nm=trimText(byId('ttName').value);cfmAsk({title:'Start the test VM '+nm,text:['The job pauses when its current round ends, then the receiver VM is cloned as '+nm+' with its network disconnected. The receiver VM is not changed.'],button:'Start test'},function(){ttPost({action:'start',agent:rpDetail.agent,job:rpDetail.id,sourceVM:trimText(byId('ttSource').value),name:nm,confirm:cfmVal(byId('ttTyped'),nm)},'Starting. The job pauses when its current round ends, then the clone is made.');});});
   byId('ttCancel').addEventListener('click',function(){ttPost({action:'cancel'},'Stopping.');});
-  byId('ttTests').addEventListener('click',function(e){var b=e.target.closest('[data-tt-end]');if(!b||b.disabled){return;}var typed=document.querySelector('[data-tt-typed="'+b.getAttribute('data-tt-end')+'"]'),nm=b.getAttribute('data-tt-name');cfmAsk({title:'End the test of '+nm,text:['The test VM '+nm+' is turned off and deleted. The receiver VM is not changed.'],button:'End test'},function(){ttPost({action:'end',id:b.getAttribute('data-tt-end'),confirm:cfmVal(typed,nm)},'Turning the test VM off and deleting it.');});});
+  byId('ttTests').addEventListener('click',function(e){var b=e.target.closest('[data-tt-end]');if(!b||b.disabled){return;}var nm=b.getAttribute('data-tt-name'),srv=b.getAttribute('data-tt-server');if(ttBusy){return;}
+    // Rule 153: the confirmation opens in its own window, never beside the row.
+    openMigrateDialog({title:'End the test of '+nm,paragraphs:['The test VM '+nm+' is turned off and deleted'+(srv?' on '+srv:'')+'. The receiver VM is not changed.'],understand:'I understand '+nm+' is turned off and deleted'+(srv?' on '+srv:''),path:'/api/repl/targettest',field:'confirm',body:{action:'end',id:b.getAttribute('data-tt-end')},expected:nm,label:'Type the test VM\'s name',button:'End test',after:function(){ttSay('Turning the test VM off and deleting it.',false);ttLoad();}});});
   cfmBox(byId('ttTyped'),{what:function(n){return 'I understand the receiver VM is cloned as '+(n||'the test VM');}});
   ['ttPlatform','ttServer','ttUser','ttPassword','ttNode','ttSource','ttName','ttTyped'].forEach(function(id){byId(id).addEventListener(id==='ttPlatform'?'change':'input',syncTt);});
   byId('ttTests').addEventListener('input',syncTt);
@@ -12544,11 +12673,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(j&&busy){reasons.push('Change, Sync now, Rescan, Pause and Delete are off while the job cuts over. Cancel cutover stops the final round and starts the stopped services again; this server keeps running. They also come back if the cutover fails and is rolled back.');}
     else if(j&&paused){reasons.push('Sync now is off because the job is paused: choose Resume to replicate again. Change still works while paused.');}
     if(j&&!done&&!busy&&!st.rounds){reasons.push('Cutover is off until the first round has finished.');}
-    else if(j&&!done&&!busy&&!typed){reasons.push(cfmStyle()==='tick'?'Tick "I understand" in the cutover box to turn on Cut over and Finish cutover by hand.':'Type the job name in the cutover box to turn on Cut over and Finish cutover by hand.');}
-    else if(j&&st.state==='syncing'){reasons.push('Finish cutover by hand is off while a round runs: pause the job first.');}
+
     byId('rpButtonsReason').textContent=reasons.join(' ');byId('rpButtonsReason').classList.toggle('hidden',!reasons.length);
     byId('rpPause').disabled=rpBusy||!j||done||busy;byId('rpClear').disabled=rpBusy||!j;byId('rpLogButton').disabled=rpBusy||!j;
     byId('rpCutover').disabled=rpBusy||!j||done||busy||!st.rounds||!typed;byId('rpSchedule').disabled=byId('rpCutover').disabled||!byId('rpCutoverAt').value;
+    byId('rpCutOpen').disabled=rpBusy||!j||done||busy||!st.rounds;byId('rpCutOpen').title=!j?'':(done?'This job is cut over.':(busy?'This job is cutting over now.':(!st.rounds?'Cutover is off until the first round has finished.':'')));
+    if(byId('rpCutForm').open){if(byId('rpCutOpen').disabled){actShow(byId('rpCutForm'),false);}else{byId('rpCutTitle').textContent='Cut over '+j.spec.name;byId('rpCutWhy').textContent=!typed?(cfmStyle()==='tick'?'Tick "I understand" to turn on Cut over and Finish cutover by hand.':'Type the job name to turn on Cut over and Finish cutover by hand.'):(st.state==='syncing'?'Finish cutover by hand is off while a round runs: pause the job first.':'');}}
     byId('rpUnschedule').disabled=rpBusy||!j||(!j.spec.cutoverAt&&!busy);byId('rpUnschedule').textContent=busy?'Cancel cutover':'Cancel scheduled cutover';
     byId('rpDelete').disabled=rpBusy||!j||busy;byId('rpReceiverLog').disabled=rpBusy;
     byId('rpFinishByHand').disabled=rpBusy||!j||done||busy||!st.rounds||!typed||st.state==='syncing';
@@ -12557,12 +12687,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rpJobAction(action,extra){
     if(!rpDetail){return;}
     var body={agent:rpDetail.agent,id:rpDetail.id,action:action};Object.keys(extra||{}).forEach(function(k){body[k]=extra[k];});
+    var inCut=action==='cutover'||action==='schedule'||action==='finish-by-hand';
     rpPost('/api/repl/job',body,'rpDetailsStatus',function(err,data){
+      if(inCut){vmSetStatus('rpCutStatus',err?byId('rpDetailsStatus').textContent:'',!!err);}
       if(err){return;}
       if(action==='log'){var log=byId('rpLog');log.textContent=vmArr(data.lines).join('\n');log.classList.remove('hidden');rpLogShown=true;log.scrollTop=log.scrollHeight;return;}
       if(action==='delete'){rpDetail=null;byId('rpDetails').classList.add('hidden');notice('The job was deleted. The copies on the receiver were left as they are.',false);return;}
       vmSetStatus('rpDetailsStatus',{sync:'A round starts within a few seconds.',pause:'Paused.',resume:'Resumed.',rescan:'The next round rescans the receiver first.',clear:'Alerts cleared.',cutover:'Cutting over. Watch the state: start the new machine once it says Cut over.',schedule:'Cutover scheduled.','cancel-cutover':rpCancelRunning?'Cancelling: the final round stops and the stopped services start again. Replication carries on.':'The scheduled cutover was cancelled.'}[action]||'Done.',false);
-      if(action==='cutover'||action==='schedule'||action==='finish-by-hand'){cfmClear(byId('rpCutoverTyped'));}
+      if(inCut){cfmClear(byId('rpCutoverTyped'));actShow(byId('rpCutForm'),false);}
     });
   }
   function rpOpenJob(id){var parts=id.split('|');rpDetail={agent:parts[0],id:parts[1]};byId('rpDetails').classList.remove('hidden');byId('rpLog').classList.add('hidden');cfmClear(byId('rpCutoverTyped'));vmSetStatus('rpDetailsStatus','',false);renderRpDetails();syncRpButtons();}
@@ -12572,7 +12704,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(b.tagName!=='BUTTON'||b.disabled){return;}
     var id;
     if((id=b.getAttribute('data-rp-filter'))){setRpFilter(id);return;}
-    if((id=b.getAttribute('data-rp-test')||b.getAttribute('data-rp-goto-cutover'))){rpOpenJob(id);var cut=b.hasAttribute('data-rp-goto-cutover'),target=cut?byId({typed:'rpCutoverTyped',tick:'rpCutoverTypedTick'}[cfmStyle()]||'rpCutoverAt'):byId('ttSection');
+    if((id=b.getAttribute('data-rp-test')||b.getAttribute('data-rp-goto-cutover'))){rpOpenJob(id);var cut=b.hasAttribute('data-rp-goto-cutover'),target=cut?byId('rpCutOpen'):byId('ttSection');
+      if(cut){byId('rpDetails').scrollIntoView({block:'nearest'});rpCutOpenForm();return;}
       if(!cut&&target.classList.contains('hidden')){showTool('failover');return;}
       if(target.scrollIntoView){target.scrollIntoView({block:'center'});}if(cut){target.focus();}return;}
     if((id=b.getAttribute('data-rp-new'))){openRpEditor(id,null);return;}
@@ -12649,11 +12782,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   byId('fvList').addEventListener('click',function(e){
     var b=e.target.closest('[data-fv-end]');if(!b||b.disabled){return;}
-    var id=b.getAttribute('data-fv-end'),input=document.querySelector('[data-fv-endname="'+id+'"]'),vmName=b.getAttribute('data-fv-vm'),ending=b.textContent.indexOf('End test')===0;
-    if(!cfmOk(input,vmName)){vmSetStatus('fvStatus',cfmStyle()==='tick'?'Tick "I understand" beside '+vmName+' first.':'Type '+vmName+' beside the button first.',true);return;}
-    cfmAsk({title:ending?'End the test of '+vmName:'Release the copies of '+vmName,text:[ending?'The test VM '+vmName+' and its test disks are removed. Replication catches up on its next round.':'The copies are released and replication can write into them again. The production VM is not changed.'],button:ending?'End test':'Release the copies'},function(){
-    fvPost({action:'end',id:id,confirm:cfmVal(input,vmName)},function(){fvLastEnded=b.textContent.indexOf('End test')===0?b.getAttribute('data-fv-vm'):null;vmSetStatus('fvStatus',b.getAttribute('data-fv-vm')+(b.textContent.indexOf('End test')===0?': the test VM and its test disks were removed. Replication catches up on its next round.':': the copies are released.'),false);});
-    });
+    var id=b.getAttribute('data-fv-end'),vmName=b.getAttribute('data-fv-vm'),ending=b.textContent.indexOf('End test')===0;
+    // Rule 153: the confirmation opens in its own window, never beside the row.
+    openMigrateDialog({title:ending?'End the test of '+vmName:'Release the copies of '+vmName,paragraphs:[ending?'The test VM '+vmName+' and its test disks are removed. Replication catches up on its next round.':'The copies are released and replication can write into them again. The production VM is not changed.'],understand:b.getAttribute('data-fv-what'),path:'/api/repl/failover',field:'confirm',body:{action:'end',id:id},expected:vmName,label:'Type the VM\'s name',button:ending?'End test':'Release the copies',after:function(){fvLastEnded=ending?vmName:null;vmSetStatus('fvStatus',vmName+(ending?': the test VM and its test disks were removed. Replication catches up on its next round.':': the copies are released.'),false);fvLoad(false);}});
   });
   byId('rpRunbook').addEventListener('click',function(){rpPost('/api/repl/runbook',{},'rpRunbookStatus',function(err){if(!err){vmSetStatus('rpRunbookStatus','Wrote the runbook.',false);byId('rpRunbookOpen').classList.remove('hidden');byId('rpRunbookDocx').classList.remove('hidden');openKind('replrunbook');}});});
   byId('rpRunbookOpen').addEventListener('click',function(){openKind('replrunbook');});
@@ -12666,8 +12797,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('rpDetailsClose').addEventListener('click',function(){rpDetail=null;byId('rpDetails').classList.add('hidden');});
   function rpJobName(){var j=rpDetail&&rpJob(rpDetail.agent,rpDetail.id);return j?j.spec.name:'';}
   function rpTyped(){return cfmVal(byId('rpCutoverTyped'),rpJobName());}
+  function rpCutOpenForm(){syncRpButtons();if(byId('rpCutOpen').disabled){return;}cfmClear(byId('rpCutoverTyped'));vmSetStatus('rpCutStatus','',false);actShow(byId('rpCutForm'),true);syncRpButtons();var c=byId({typed:'rpCutoverTyped',tick:'rpCutoverTypedTick'}[cfmStyle()]||'rpCutover');if(c&&c.offsetParent){c.focus();}else{byId('rpCutover').focus();}}
+  byId('rpCutOpen').addEventListener('click',rpCutOpenForm);
+  byId('rpCutClose').addEventListener('click',function(){actShow(byId('rpCutForm'),false);});byId('rpCutCancel').addEventListener('click',function(){actShow(byId('rpCutForm'),false);});
   byId('rpCutover').addEventListener('click',function(){var n=rpJobName();cfmAsk({title:'Cut over '+n,text:['The listed services on the server are stopped, a last verified round is sent and, if the job is set to, the server shuts down. If anything fails the services start again and replication carries on.'],button:'Cut over now'},function(){rpJobAction('cutover',{typed:rpTyped()});});});
-  byId('rpSchedule').addEventListener('click',function(){var d=new Date(byId('rpCutoverAt').value);if(isNaN(d.getTime())){vmSetStatus('rpDetailsStatus','Choose the date and time to cut over.',true);return;}var n=rpJobName();cfmAsk({title:'Schedule the cutover of '+n,text:['At '+fmtWhen(d)+' the listed services are stopped, a last verified round is sent and, if the job is set to, the server shuts down.'],button:'Schedule cutover'},function(){rpJobAction('schedule',{at:d.toISOString(),typed:rpTyped()});});});
+  byId('rpSchedule').addEventListener('click',function(){var d=new Date(byId('rpCutoverAt').value);if(isNaN(d.getTime())){vmSetStatus('rpCutStatus','Choose the date and time to cut over.',true);return;}var n=rpJobName();cfmAsk({title:'Schedule the cutover of '+n,text:['At '+fmtWhen(d)+' the listed services are stopped, a last verified round is sent and, if the job is set to, the server shuts down.'],button:'Schedule cutover'},function(){rpJobAction('schedule',{at:d.toISOString(),typed:rpTyped()});});});
   byId('rpUnschedule').addEventListener('click',function(){var j=rpDetail&&rpJob(rpDetail.agent,rpDetail.id),running=!!(j&&j.status&&j.status.state==='cutting-over');rpCancelRunning=running;rpJobAction('cancel-cutover');});
   byId('rpReceiverLog').addEventListener('click',function(){request('POST','/api/open',{kind:'receiverlog'},function(err){vmSetStatus('rpDetailsStatus',err?('The receiver log could not be opened: '+err+' It is written only on the computer that receives the copies, once its receiver has started.'):'The receiver log opened.',!!err);});});
   byId('rpDelete').addEventListener('click',function(){if(!rpDetail){return;}var d=rpDetail,n=rpJobName();
@@ -12756,7 +12890,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   });
   // All servers (allservers.go): every server and VM this console moves or
   // replicates, with one state each, and the same action on many at once.
-  var asState=null,asLastPoll=0,asFilter='',asText='',asMethodFilter='',asChosen={},asForm='',asBusy=false,asMeters={},asPushWatch=false;
+  var asState=null,asLastPoll=0,asFilter='',asText='',asMethodFilter='',asChosen={},asForm='',asBusy=false,asMeters={},asPushWatch=false,asBulkShown=false;
   var asTiles=[['all','Everything','','Show every server and VM'],['notconfigured','Not configured','','Show VMs of the inventory that nothing moves yet'],['agent','Agent, no job','','Show servers with the agent installed and no replication job'],['unreachable','Not answering','warning','Show servers whose agent does not answer'],['seeding','Initial copy','active','Show servers whose first full copy is running'],['atcutover','Copies at cutover','','Show VMs copied only at their cutover, while shut down (vSphere cannot read them while they run)'],['insync','In sync','good','Show servers with a whole, current copy: ready to test and cut over'],['syncing','Syncing','active','Show servers with a whole copy whose next sync is running now'],['behind','Behind','warning','Show servers whose newest copy is older than its limit'],['paused','Paused','','Show paused servers'],['testing','Testing','warning','Show servers with a test VM running'],['scheduled','Cutover scheduled','warning','Show servers with a cutover scheduled'],['cuttingover','Cutting over','active','Show servers being cut over'],['cutover','Cut over','good','Show servers that are cut over'],['rolledback','Rolled back','warning','Show servers whose cutover was rolled back: the old machine runs again'],['failed','Failed','danger','Show servers and jobs whose last copy or run failed, with the error'],['running','Running','active','Show conversions, restores and file share moves running on this computer'],['finished','Finished','good','Show conversions, restores and file share moves that finished in the last 12 hours']];
   var asActs=[['install','Set up agents','Show local setup and pairing for the selected servers'],['createjob','Create replication jobs','Create one job per selected server with the agent and no job, all to one receiver'],['sync','Sync now','Start a round for each selected server now'],['pause','Pause','Pause the selected jobs and plan VMs (only those VMs; the rest of their plans carry on)'],['resume','Resume','Resume the selected jobs and plan VMs (only those VMs)'],['test','Test failover','Start an isolated test VM from each selected server\'s copy'],['endtest','End test','Remove the test VMs of the selected servers'],['wave','Set wave','Put the selected servers in a cutover wave'],['cutover','Cut over','Cut the selected servers over now or at a time, wave by wave'],['cancelcutover','Cancel scheduled cutover','Cancel the scheduled cutover of the selected servers']];
   var asActName={};asActs.forEach(function(a){asActName[a[0]]=a[1];});
@@ -12786,7 +12920,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asOpen(){asLoad();custLoad();if(!rpState){rpRefresh();}if(!mpState){mpLoad();}}
   function asPost(body,done){
     if(asBusy){return;}asBusy=true;syncAs();vmSetStatus('asStatus','',false);
-    request('POST','/api/servers',body,function(err,data){asBusy=false;if(err){vmSetStatus('asStatus',err,true);}else{byId('asResults').classList.remove('hidden');dockReveal(byId('asResults'));}if(done){done(err,data||{});}asLoad();});
+    request('POST','/api/servers',body,function(err,data){asBusy=false;if(err){vmSetStatus('asStatus',err,true);}else{asBulkShown=true;renderAsResults();}if(done){done(err,data||{});}asLoad();});
   }
   // asMeasure turns successive polls of bytes read into a speed when the
   // method does not report one.
@@ -12848,7 +12982,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     // The same columns as Migration plans (VM, Wave, State, Last sync, Next,
     // Cutover), then how it is moved and the customer (Columns… hides them).
-    var name=el('td'),nl=el('div','dp-namecell'),nm=el('span','as-name dp-name',r.name);nm.title=r.name+(r.method?'\n'+r.method:'')+(r.detail?'\n'+r.detail:'');nl.appendChild(nm);nl.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';nl.appendChild(ct);}name.appendChild(nl);tr.appendChild(name);
+    var name=el('td'),nl=el('div','dp-namecell'),nm=el('span','as-name dp-name',r.name);nm.title=r.name+(r.method?'\n'+r.method:'')+(r.detail?'\n'+r.detail:'');nl.appendChild(nm);roleAfter(nm,r);nl.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';nl.appendChild(ct);}name.appendChild(nl);tr.appendChild(name);
     var wv=el('td','',r.wave?String(r.wave):'');wv.setAttribute('data-col','wave');tr.appendChild(wv);
     tr.appendChild(asRowState(r));
     var last=el('td');last.setAttribute('data-col','last');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}else if(r.kind==='plan'||r.kind==='job'){last.appendChild(el('span','','Never'));}
@@ -12939,7 +13073,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a server in the list to see its messages, actions and details here.'));});return;}
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(r.name).toLowerCase();})[0]||null;
     var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,vmArr((vmwareState()||{}).targetCheckpoints).length,vaSig()]);
-    dpShow(d,r.name,el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),sig,function(f,lead){
+    dpShow(d,r.name,dpChips(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),r),sig,function(f,lead){
       var b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);b.setAttribute('data-dp-default','');lead.appendChild(b);
       if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});lead.appendChild(rt);}
       if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){lead.appendChild(vmLogButton(r.name));}
@@ -13223,9 +13357,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     asFormSync();
   }
   function asShowForm(action){
-    asForm=action;Object.keys(asForms).forEach(function(k){byId(asForms[k]).classList.add('hidden');});
+    asForm=action;var id=action?asForms[action]:'';Object.keys(asForms).forEach(function(k){if(asForms[k]!==id){actShow(byId(asForms[k]),false);}});
     if(!action){syncAs();return;}
-    var id=asForms[action],list=asApplies(action);byId(id).classList.remove('hidden');
+    var list=asApplies(action);actShow(byId(id),true,function(){if(asForm===action){asForm='';syncAs();}});
     if(action==='install'){byId('asInstHosts').value=list.map(function(r){return r.host;}).filter(function(h){return !!h;}).join('\n');}
     if(action==='cutover'){cfmClear(byId('asCutConfirm'));}
     if(action==='createjob'){var l=asState&&asState.local;asJobSetTarget(l&&l.hyperV?'local':'remote');}
@@ -13237,7 +13371,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       byId('asTestSwitchField').classList.toggle('hidden',!test||!list.some(function(r){return r.kind==='job';}));
       var sw=byId('asTestSwitch'),keep=sw.value;while(sw.options.length>1){sw.remove(1);}vmArr(mpState&&mpState.switches).forEach(function(s){sw.appendChild(new Option(s.name+' ('+s.type+')',s.name));});sw.value=keep;if(sw.value!==keep){sw.value='';}
     }
-    dockReveal(byId(id));
     syncAs();
   }
   // The cutover form's preview: when each wave of the selection cuts over.
@@ -13265,19 +13398,22 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asRun(action,extra){var body={action:action,keys:asKeys(action)};Object.keys(extra||{}).forEach(function(k){body[k]=extra[k];});asPost(body,function(err){if(!err){asShowForm('');}});}
   function asNumber(id,min,max,message){var v=trimText(byId(id).value);if(!/^[0-9]+$/.test(v)||Number(v)<min||Number(v)>max){throw new Error(message);}return Number(v);}
   function renderAsResults(){
-    var b=(asState&&asState.bulk)||{},box=byId('asResults'),results=vmArr(b.results),total=Number(b.total)||0;
-    if(!b.action){if(!asPushWatch){box.classList.add('hidden');}return;}
+    var b=(asState&&asState.bulk)||{},results=vmArr(b.results),total=Number(b.total)||0,line=byId('asBulkLine');
+    if(!b.action){if(!asPushWatch){line.classList.add('hidden');actShow(byId('asResults'),false);}return;}
+    line.classList.toggle('hidden',!(b.running||asBulkShown));
     var name=asActName[b.action]||b.action,done=results.length,bad=results.filter(function(r){return !r.ok;}).length;
     byId('asResultsTitle').textContent=b.running?name+': '+done+' of '+total+' done':name+': '+(total-bad)+' of '+total+' done'+(bad?', '+bad+' not':'');
     var bar=byId('asBulkBar'),pct=total?Math.round(done*100/total):0;bar.className='as-bar '+(b.running?'active':(bad?'danger':'good'));bar.setAttribute('aria-valuenow',String(pct));bar.firstChild.style.width=pct+'%';
     byId('asBulkStop').classList.toggle('hidden',!b.running);
+    var mini=byId('asBulkMini');mini.className='as-bar '+(b.running?'active':(bad?'danger':'good'));mini.firstChild.style.width=pct+'%';
+    byId('asBulkText').textContent=byId('asResultsTitle').textContent;byId('asBulkText').title=byId('asResultsTitle').textContent;
     var list=byId('asBulkList');list.textContent='';
     results.forEach(function(r){var li=el('li',r.ok?'good':'danger');li.appendChild(el('strong','',r.name+': '));li.appendChild(document.createTextNode(r.text||''));list.appendChild(li);});
   }
   function renderAsPush(){
     var s=rpState||{},log=byId('asPushLog'),lines=vmArr(s.pushLog);
     if(!asPushWatch){return;}
-    byId('asResults').classList.remove('hidden');
+    byId('asBulkLine').classList.remove('hidden');if(!byId('asBulkText').textContent){byId('asBulkText').textContent='Setting up agents';byId('asResultsTitle').textContent='Setting up agents';}
     log.textContent=lines.join('\n');log.classList.toggle('hidden',!lines.length);
     if(!s.pushing&&lines.length){asPushWatch=false;var res=vmArr(s.pushResults),ok=res.filter(function(r){return r.ok;}).length;vmSetStatus('asStatus','Agents installed on '+ok+' of '+res.length+' servers.'+(res.some(function(r){return r.hostKey;})?' Some Linux servers need their SSH key trusted in Replicate servers.':''),ok<res.length);asLoad();}
   }
@@ -13402,7 +13538,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   });
   byId('asTestRun').addEventListener('click',function(){var act=asForm,n=asApplies(act).length;cfmAsk({names:asApplies(act).map(function(r){return r.name;}),title:(act==='test'?'Start test VMs for ':'End the tests of ')+vmPlural(n,'server'),text:[act==='test'?'Each server gets a test VM named SERVER-TEST, one after another. Production is not changed.':'Each test VM and its test disks are removed, and syncs carry on.'],button:act==='test'?'Start test VMs':'End tests'},function(){asRun(act,{testSwitch:act==='test'?byId('asTestSwitch').value:'',confirm:cfmVal(byId('asTestConfirm'),String(n))});});});
   byId('asBulkStop').addEventListener('click',function(){request('POST','/api/servers',{action:'stop'},function(err){if(err){vmSetStatus('asStatus',err,true);}else{vmSetStatus('asStatus','Stopping after the server in progress.',false);}});});
-  byId('asResultsClose').addEventListener('click',function(){byId('asResults').classList.add('hidden');});
+  byId('asResultsClose').addEventListener('click',function(){actShow(byId('asResults'),false);});
+  byId('asBulkDetails').addEventListener('click',function(){actShow(byId('asResults'),true);});
+  byId('asBulkLine').addEventListener('dblclick',function(){actShow(byId('asResults'),true);});
   custLoad();
   setInterval(function(){if(activeTab==='servers'?Date.now()-asLastPoll>=4000:Date.now()-asLastPoll>=30000){asLoad();}},1500);
   // Migration plans (movebatch.go): many VMs seeded, kept in sync, tested
@@ -14044,7 +14182,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var thead=el('thead');thead.appendChild(head);table.appendChild(thead);var body=el('tbody');
     rows.forEach(function(r){var vm=r.vm,tr=el('tr','nw-vm'+(r.why?' disabled':'')+(nw.picks[vm.id]?' chosen':''));
       var c=el('td'),cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('data-nw-pick',vm.id);cb.checked=!!nw.picks[vm.id];cb.disabled=!!r.why;cb.setAttribute('aria-label','Move '+vm.name);c.appendChild(cb);tr.appendChild(c);
-      var nm=el('td','nw-vm-name');nm.appendChild(el('strong','',vm.name));tr.appendChild(nm);
+      var nm=el('td','nw-vm-name'),nws=el('strong','',vm.name);nm.appendChild(nws);roleAfter(nws,vm);tr.appendChild(nm);
       tr.appendChild(el('td','',vm.host||''));tr.appendChild(el('td','',vmPower(vm)));tr.appendChild(el('td','nw-num',vm.usedBytes?formatBytesShort(vm.usedBytes):''));
       var rd=el('td');rd.appendChild(vmChip(nwHyperVReadiness(vm).status));tr.appendChild(rd);
       var note=el('td','nw-vm-note');if(r.why){note.appendChild(el('span','vm-note',r.why));}else if(nwPhysicalRdms(vm).length){note.appendChild(el('span','nw-enc'+(nwRdmOnly(vm)?' need':''),'Physical-mode RDM: choose in Review how its LUN moves'));}else{var enc=nwEncryptionNote(vm);if(enc){note.appendChild(el('span','nw-enc'+(nwDecryptable(vm)?' need':''),enc));}else{var rr=nwHyperVReadiness(vm),warn=rr.status==='review'?vmArr(rr.findings).filter(function(x){return x.severity==='warning';})[0]:null;if(warn){note.appendChild(el('span','vm-note',warn.message));}}}tr.appendChild(note);
@@ -14895,30 +15033,49 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var body=el('div','nw-status-body');body.id='nwStatusBody';box.appendChild(body);
     var act=el('div','nw-status-actions');
     var sel=document.createElement('select');sel.id='nwSrvAction';sel.setAttribute('aria-label','Action');[['sync','Sync now'],['test','Test failover'],['endtest','End test'],['cutover','Cut over now'],['cutoverat','Cut over at a time'],['cancelcutover','Cancel scheduled cutover'],['pause','Pause'],['resume','Resume']].forEach(function(x){sel.appendChild(new Option(x[1],x[0]));});sel.value=nw.srv.action||'sync';act.appendChild(sel);
-    var at=document.createElement('input');at.type='datetime-local';at.id='nwSrvCutAt';at.setAttribute('aria-label','Cutover time');at.value=nw.srv.cutAt||'';act.appendChild(at);
-    var conf=nwInput('nwSrvActConfirm','','Type the number');conf.setAttribute('aria-label','Type the number of servers to confirm');conf.inputMode='numeric';conf.maxLength=4;act.appendChild(conf);cfmBox(conf,{what:function(n){return 'I understand this applies to '+vmPlural(Number(n),'server');}});
-    var go=el('button','primary-button','Run');go.type='button';go.id='nwSrvRun';act.appendChild(go);
+    var go=el('button','primary-button','Run');go.type='button';go.id='nwSrvGo';act.appendChild(go);
     var msg=el('div','migrate-inline-status');msg.id='nwStatusMsg';msg.setAttribute('role','status');act.appendChild(msg);
     nwAnotherButton(act);box.appendChild(act);
     nwSrvStatusSig='';renderNwSrvStatusBody();
   }
   var nwSrvTiles=[['total','Servers',''],['seeding','First copy','active'],['insync','In sync','good'],['syncing','Syncing','active'],['behind','Behind','warning'],['paused','Paused',''],['testing','Testing','warning'],['cuttingover','Cutting over','active'],['cutover','Cut over','good'],['failed','Failed','danger'],['unreachable','Not answering','danger']];
   function nwSrvActionRows(action){var a=action==='cutoverat'?'cutover':action;return nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key]&&vmArr(r.actions).indexOf(a)>=0;});}
-  function nwSrvRunWhy(){
+  // Actions whose options (a time, a confirmation) open in their own window (rule 164).
+  function nwSrvNeedsWindow(a){return a==='test'||a==='endtest'||a==='cutover'||a==='cutoverat';}
+  function nwSrvRunWhy(pre){
     var action=(byId('nwSrvAction')||{}).value||'sync',rows=nwSrvActionRows(action),picked=nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key];});
     if(!picked.length){return 'Select the servers to act on.';}
     if(!rows.length){var first=picked[0];return 'None of the selected servers can take this now. '+first.name+': '+(first.reason||first.stateText||'')+'';}
-    if(action==='cutoverat'){var at=byId('nwSrvCutAt'),t=new Date(at?at.value:'');if(!at||!at.value||isNaN(t.getTime())){return 'Choose the cutover time.';}if(t.getTime()<Date.now()+60000){return 'Choose a cutover time in the future.';}}
-    if(action==='test'||action==='endtest'||action==='cutover'||action==='cutoverat'){var c=byId('nwSrvActConfirm');if(!c||!cfmOk(c,String(rows.length),action+':'+rows.map(function(r){return r.key;}).join(','))){return cfmStyle()==='tick'?'Tick "I understand" to confirm.':'Type '+rows.length+', the number of servers this applies to, to confirm.';}}
+    if(!pre&&action==='cutoverat'){var at=byId('nwSrvCutAt'),t=new Date(at?at.value:'');if(!at||!at.value||isNaN(t.getTime())){return 'Choose the cutover time.';}if(t.getTime()<Date.now()+60000){return 'Choose a cutover time in the future.';}}
+    if(!pre&&nwSrvNeedsWindow(action)){var c=byId('nwSrvActConfirm');if(!c||!cfmOk(c,String(rows.length),action+':'+rows.map(function(r){return r.key;}).join(','))){return cfmStyle()==='tick'?'Tick "I understand" to confirm.':'Type '+rows.length+', the number of servers this applies to, to confirm.';}}
     if(nwAs&&nwAs.bulk&&nwAs.bulk.running){return 'Another action on many servers is running; wait for it to finish.';}
     return '';
   }
   function nwSrvSyncRun(){
-    var b=byId('nwSrvRun'),action=(byId('nwSrvAction')||{}).value||'sync';if(!b){return;}
-    var why=nwSrvRunWhy();b.disabled=nwSrvBusy||!!why;b.title=why;
-    var at=byId('nwSrvCutAt');if(at){at.classList.toggle('hidden',action!=='cutoverat');}
-    var c=byId('nwSrvActConfirm');if(c){if(action==='test'||action==='endtest'||action==='cutover'||action==='cutoverat'){c.classList.remove('hidden');cfmOk(c,String(nwSrvActionRows(action).length),action+':'+nwSrvActionRows(action).map(function(r){return r.key;}).join(','));}else{cfmHide(c);}}
-    var m=byId('nwStatusMsg');if(m&&!m.getAttribute('data-sticky')){m.textContent=why;m.className='migrate-inline-status';}
+    var g=byId('nwSrvGo'),action=(byId('nwSrvAction')||{}).value||'sync';if(!g){return;}
+    var pre=nwSrvRunWhy(true);g.disabled=nwSrvBusy||!!pre;g.title=pre;g.textContent=nwSrvNeedsWindow(action)?'Run…':'Run';g.setAttribute('aria-haspopup',nwSrvNeedsWindow(action)?'dialog':'false');
+    var m=byId('nwStatusMsg');if(m&&!m.getAttribute('data-sticky')){m.textContent=pre;m.className='migrate-inline-status';}
+    var d=byId('nwActForm');if(!d.open||nwAct.mode!=='srv'){return;}
+    if(!nwSrvNeedsWindow(action)||pre){actShow(d,false);return;}
+    var rows=nwSrvActionRows(action),label=byId('nwSrvAction').options[byId('nwSrvAction').selectedIndex].text;
+    byId('nwActTitle').textContent=label+': '+vmPlural(rows.length,'server');byId('nwActWho').textContent=rows.map(function(r){return r.name;}).join(', ');
+    byId('nwActText').textContent={test:'Each server gets a test VM named SERVER-TEST. Production is not changed.',endtest:'Each test VM and its test disks are removed.',cutover:'Each server stops its listed services, sends a last verified round and, if set to, shuts down.',cutoverat:'At the chosen time each server stops its listed services, sends a last verified round and, if set to, shuts down.'}[action];
+    byId('nwActAtField').classList.toggle('hidden',action!=='cutoverat');
+    var c=byId('nwSrvActConfirm');cfmOk(c,String(rows.length),action+':'+rows.map(function(r){return r.key;}).join(','));
+    var why=nwSrvRunWhy(),b=byId('nwSrvRun');b.textContent=label;b.disabled=nwSrvBusy||!!why;byId('nwActWhy').textContent=why;
+  }
+  var nwAct={mode:''};
+  cfmBox(byId('nwSrvActConfirm'),{what:function(n){return 'I understand this applies to '+vmPlural(Number(n),'server');}});
+  cfmBox(byId('nwCutConfirm'),{what:'I understand the selected VMs are shut down and cut over now'});
+  function nwActOpen(mode){
+    nwAct.mode=mode;var d=byId('nwActForm');vmSetStatus('nwActStatus','',false);
+    byId('nwSrvRun').classList.toggle('hidden',mode!=='srv');byId('nwCutNow').classList.toggle('hidden',mode!=='vm');
+    var sc=byId('nwSrvActConfirm'),vc=byId('nwCutConfirm');cfmClear(sc);cfmClear(vc);
+    if(mode==='srv'){cfmHide(vc);byId('nwActSrvField').classList.remove('hidden');sc.classList.remove('hidden');byId('nwSrvCutAt').value=nw.srv.cutAt||'';}
+    else{cfmHide(sc);byId('nwActAtField').classList.add('hidden');byId('nwActCutField').classList.remove('hidden');vc.classList.remove('hidden');}
+    actShow(d,true,function(){nwAct.mode='';});
+    if(mode==='srv'){nwSrvSyncRun();}else{nwSyncCut();}
+    var c=mode==='srv'?(byId('nwSrvActConfirmTick')||sc):(byId('nwCutConfirmTick')||vc);if(c&&c.offsetParent){c.focus();}
   }
   function nwSrvRun(){
     if(nwSrvRunWhy()){nwSrvSyncRun();return;}
@@ -14931,7 +15088,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function nwSrvRunNow(body,rows){
     delete body._asked;nwSrvBusy=true;nwSrvSyncRun();var m=byId('nwStatusMsg');
     request('POST','/api/servers',body,function(err){nwSrvBusy=false;if(m){m.setAttribute('data-sticky','1');m.textContent=err||'Started on '+vmPlural(rows.length,'server')+'. Each row shows its result.';m.className='migrate-inline-status'+(err?' error':'');setTimeout(function(){if(m){m.removeAttribute('data-sticky');}},6000);}
-      if(!err){cfmClear(byId('nwSrvActConfirm'));}nwSrvStatusSig='';nwSrvLoad();});
+      if(!err){cfmClear(byId('nwSrvActConfirm'));actShow(byId('nwActForm'),false);}else{vmSetStatus('nwActStatus',err,true);}nwSrvStatusSig='';nwSrvLoad();});
   }
   function renderNwSrvStatusBody(){
     var body=byId('nwStatusBody'),head=byId('nwStatusHead');if(!body){return;}
@@ -15006,8 +15163,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var head=el('div','nw-status-head');head.id='nwStatusHead';box.appendChild(head);
     var body=el('div','nw-status-body');body.id='nwStatusBody';box.appendChild(body);
     var act=el('div','nw-status-actions');
-    var conf=nwInput('nwCutConfirm','','Type the name to cut over');conf.setAttribute('aria-label','Type the migration name to cut over');act.appendChild(conf);cfmBox(conf,{what:'I understand the selected VMs are shut down and cut over now'});
-    var cut=el('button','primary-button','Cut over selected VMs now');cut.type='button';cut.id='nwCutNow';act.appendChild(cut);
+    var cut=el('button','primary-button','Cut over selected VMs…');cut.type='button';cut.id='nwCutOpen';cut.setAttribute('aria-haspopup','dialog');act.appendChild(cut);
     var msg=el('div','migrate-inline-status');msg.id='nwStatusMsg';msg.setAttribute('role','status');act.appendChild(msg);
     nwAnotherButton(act);box.appendChild(act);
     nwStatusSig='';renderNwStatusBody();
@@ -15048,13 +15204,20 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mpCanCutOverView(v){if(v.state==='done'){return 'already cut over';}if(v.state==='testing'){return 'a test VM is running';}if(v.state==='cutting'){return 'being cut over';}if(!v.seeded&&v.method!=='offline'){return 'its first copy has not finished';}return '';}
   function nwChosen(){var p=nwPlan();return p?vmArr(p.vms).filter(function(v){return nwRowsChosen[v.id];}):[];}
-  function nwCutWhy(){
+  function nwCutWhy(pre){
     var p=nwPlan(),list=nwChosen();if(!p){return 'No migration open.';}if(!list.length){return 'Select the VMs to cut over.';}
     for(var i=0;i<list.length;i++){var why=mpCanCutOverView(list[i]);if(why){return list[i].name+': '+why+'.';}}
-    var c=byId('nwCutConfirm');if(!c||!cfmOk(c,p.name,list.map(function(v){return v.id;}).join(','))){return cfmStyle()==='tick'?'Tick "I understand" to cut over the selected VMs.':'Type the name, '+p.name+', to confirm.';}
+    if(pre){return '';}var c=byId('nwCutConfirm');if(!c||!cfmOk(c,p.name,list.map(function(v){return v.id;}).join(','))){return cfmStyle()==='tick'?'Tick "I understand" to cut over the selected VMs.':'Type the name, '+p.name+', to confirm.';}
     return '';
   }
-  function nwSyncCut(){var b=byId('nwCutNow');if(!b){return;}var why=nwCutWhy();b.disabled=nw.busy||!!why;b.title=why;var m=byId('nwStatusMsg');if(m&&!m.getAttribute('data-sticky')){m.textContent=why;m.className='migrate-inline-status';}}
+  function nwSyncCut(){
+    var o=byId('nwCutOpen');if(o){var pre=nwCutWhy(true);o.disabled=nw.busy||!!pre;o.title=pre;var m=byId('nwStatusMsg');if(m&&!m.getAttribute('data-sticky')){m.textContent=pre;m.className='migrate-inline-status';}}
+    var d=byId('nwActForm');if(!d.open||nwAct.mode!=='vm'){return;}
+    if(!o||nwCutWhy(true)){actShow(d,false);return;}
+    var list=nwChosen();byId('nwActTitle').textContent='Cut over '+vmPlural(list.length,'VM');byId('nwActWho').textContent=list.map(function(v){return v.name;}).join(', ');
+    byId('nwActText').textContent='Each chosen VM\'s guest is shut down now, its last changes are copied and the Hyper-V VM is created. The VMware VM is left off so you can roll back by starting it.';
+    var why=nwCutWhy(),b=byId('nwCutNow');b.disabled=nw.busy||!!why;byId('nwActWhy').textContent=why;
+  }
   function nwPlanAction(body,done){
     nw.busy=true;nwSyncCut();var m=byId('nwStatusMsg');
     request('POST','/api/plans',body,function(err){nw.busy=false;if(m){m.setAttribute('data-sticky','1');m.textContent=err||'';m.className='migrate-inline-status'+(err?' error':'');setTimeout(function(){if(m){m.removeAttribute('data-sticky');}},6000);}if(done){done(err);}nwStatusSig='';nwLoadPlans(false);});
@@ -15071,7 +15234,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('nwBack').addEventListener('click',function(){if(nw.step>0){nwGo(nw.step-1);}});
   byId('nwStepper').addEventListener('click',function(e){var b=e.target.closest('[data-nw-step]');if(b&&!b.disabled){nwGo(Number(b.getAttribute('data-nw-step')));}});
   byId('tabWizard').addEventListener('click',function(e){
-    var t=e.target.closest('button');if(!t||!byId('nwStep').contains(t)){return;}
+    var t=e.target.closest('button');if(!t||!(byId('nwStep').contains(t)||byId('nwActForm').contains(t))){return;}
     if(t.hasAttribute('data-nw-sort')){var k=t.getAttribute('data-nw-sort');nwSort=nwSort.key===k?{key:k,dir:-nwSort.dir}:{key:k,dir:1};tsSet('own:nw-vms',k,nwSort.dir);renderNwVmList();return;}
     if(t.hasAttribute('data-nw-drophidden')){var f=nw.filter.toLowerCase();nwPickedVMs().forEach(function(vm){if(f&&[vm.name,vm.host,vm.cluster,vm.folder].join(' ').toLowerCase().indexOf(f)<0){delete nw.picks[vm.id];}});renderNwVmList();return;}
     if(t.hasAttribute('data-nw-source')){var s=t.getAttribute('data-nw-source');if(s!==nw.source){nw.source=s;nw.target='';nw.method='';nw.filled='';nw.reached=0;}if(s==='servers'){nwSrvLoad();}renderNw();return;}
@@ -15123,7 +15286,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(t.hasAttribute('data-mp-test')){nwPlanAction({action:'test',id:nw.planId,vmIds:[t.getAttribute('data-mp-test')]});return;}
     if(t.hasAttribute('data-mp-eject')){var ep=nwPlan();if(ep){mpEjectRetry(ep,t.getAttribute('data-mp-eject'),function(body,done){nwPlanAction(body,done);});}return;}
     if(t.hasAttribute('data-mp-endtest')){nwPlanAction({action:'endTest',id:nw.planId,vmIds:[t.getAttribute('data-mp-endtest')]});return;}
-    if(t.id==='nwCutNow'){var ids=nwChosen().map(function(v){return v.id;}),c=byId('nwCutConfirm'),pl=nwPlan();if(nwCutWhy()||!pl){return;}cfmAsk({names:nwChosen().map(function(v){return v.name;}),title:'Cut over '+vmPlural(ids.length,'VM'),text:['Each chosen VM\'s guest is shut down now, its last changes are copied and the Hyper-V VM is created. The VMware VM is left off so you can roll back by starting it.'],button:'Cut over now'},function(){nwPlanAction({action:'cutover',id:nw.planId,vmIds:ids,at:'now',confirm:cfmVal(c,pl.name)},function(err){if(!err){nwRowsChosen={};cfmClear(c);}});});return;}
+    if(t.id==='nwCutNow'){var ids=nwChosen().map(function(v){return v.id;}),c=byId('nwCutConfirm'),pl=nwPlan();if(nwCutWhy()||!pl){return;}cfmAsk({names:nwChosen().map(function(v){return v.name;}),title:'Cut over '+vmPlural(ids.length,'VM'),text:['Each chosen VM\'s guest is shut down now, its last changes are copied and the Hyper-V VM is created. The VMware VM is left off so you can roll back by starting it.'],button:'Cut over now'},function(){nwPlanAction({action:'cutover',id:nw.planId,vmIds:ids,at:'now',confirm:cfmVal(c,pl.name)},function(err){if(!err){nwRowsChosen={};cfmClear(c);actShow(byId('nwActForm'),false);}else{vmSetStatus('nwActStatus',err,true);}});});return;}
+    if(t.id==='nwCutOpen'){if(!nwCutWhy(true)){nwActOpen('vm');}return;}
+    if(t.id==='nwSrvGo'){var a0=(byId('nwSrvAction')||{}).value||'sync';if(nwSrvRunWhy(true)){return;}if(nwSrvNeedsWindow(a0)){nwActOpen('srv');}else{nwSrvRun();}return;}
+    if(t.id==='nwActClose'||t.id==='nwActCancel'){actShow(byId('nwActForm'),false);return;}
   });
   byId('tabWizard').addEventListener('change',function(e){
     var t=e.target;
@@ -16508,7 +16674,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     mpSortVms(p).forEach(function(v){
       if(!mpMatches(v,mpFilter)){return;}shownVms.push(v);var k=mpKey(v),vp=all?(mpPlanOfVM(v)||p):p;
       var tr=el('tr',mpRowsChosen[k]?'chosen':''),c=el('td'),cb=document.createElement('input');tr.setAttribute('data-dp-id',k);cb.type='checkbox';cb.setAttribute('data-mp-row',k);cb.checked=!!mpRowsChosen[k];cb.setAttribute('aria-label','Select '+v.name);c.appendChild(cb);tr.appendChild(c);
-      var name=el('td'),nm=el('span','dp-name',v.name);nm.title=v.name+(v.copyFolder?'\n'+v.copyFolder:'');name.appendChild(nm);tr.appendChild(name);
+      var name=el('td'),nmc=el('div','dp-namecell'),nm=el('span','dp-name',v.name);nm.title=v.name+(v.copyFolder?'\n'+v.copyFolder:'');nmc.appendChild(nm);name.appendChild(nmc);roleAfter(nm,v);tr.appendChild(name);
       var pc=el('td','mp-plan-col');if(all){var pb=el('button','link-button',vp.name);pb.type='button';pb.setAttribute('data-mp-goplan',vp.id);pb.title='Open the plan '+vp.name;pc.appendChild(pb);}tr.appendChild(pc);
       tr.appendChild(el('td','',String(v.wave||0)));
       tr.appendChild(mpRowState(v));
@@ -16571,7 +16737,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(v.name).toLowerCase();})[0]||null;
     var sig=JSON.stringify([v,p.id,p.paused,p.settings,fx,rcStatusOf(v.name),typeof rbFor==='function'?rbFor(v.name):null,(mpState||{}).cutovers&&(mpState.cutovers[v.name]||null),vmArr((vmwareState()||{}).targetCheckpoints).length]);
     var chip=el('span','mp-chip '+(mpRolledBack(v)?'warning':({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||'')),mpRolledBack(v)?'Rolled back':(mpStateNames[v.state]||v.state));
-    dpShow(d,v.name,chip,sig,function(f,lead){
+    dpShow(d,v.name,dpChips(chip,v),sig,function(f,lead){
       var split=el('div','dp-split'),main=el('div','dp-main'),cell=mpStateCell(v);while(cell.firstChild){main.appendChild(cell.firstChild);}split.appendChild(main);
       var last=el('div');last.appendChild(el('span','',mpTime(v.lastSync)||'Never'));if(v.lastMode){mpReadInfo(last,v);}
       split.appendChild(dpFacts([['Role',mpRoleFact(p,v)],['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Settings',ovFact(p,v)],['Copy folder',v.copyFolder||''],['Encryption',mpVolumesText(v)]]));
@@ -16680,11 +16846,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!cfmOk(byId('mpConfirm'),mpCutExpected(),ids.join(','))){return cfmStyle()==='tick'?'Tick "I understand" to cut over the selected VMs.':(mpIsAll()?'Type the number of selected VMs, '+mpCutExpected()+', to confirm.':'Type the plan name, '+p.name+', to confirm.');}
     return '';
   }
+  function mpCutWhoText(){var names=[];mpGroups().forEach(function(g){vmArr(g.p.vms).forEach(function(v){if(g.ids.indexOf(v.id)>=0){names.push(v.name);}});});return names.length?vmPlural(names.length,'VM')+': '+names.slice(0,12).join(', ')+(names.length>12?' and '+(names.length-12)+' more':''):'';}
+  function mpCutOpenForm(){if(!mpChosenIds().length){return;}cfmClear(byId('mpConfirm'));vmSetStatus('mpCutStatus','',false);byId('mpCutWho').textContent=mpCutWhoText();actShow(byId('mpCutForm'),true);syncMpButtons();var c=byId('mpConfirmTick')||byId('mpConfirm');if(c&&!c.disabled&&c.offsetParent){c.focus();}else{byId('mpCutNow').focus();}}
   function syncMpButtons(){
     var p=mpViewPlan(),ids=mpChosenIds();
     byId('mpSelCount').textContent=ids.length?ids.length+' VM(s) selected.':'No VMs selected.';
     var why=mpCutWhy();byId('mpCutWhy').textContent=why;
     byId('mpCutNow').disabled=mpBusy||!!why;byId('mpCutSchedule').disabled=mpBusy||!!why||!byId('mpCutAt').value;
+    byId('mpCutOpen').disabled=mpBusy||!ids.length;if(!ids.length&&byId('mpCutForm').open){actShow(byId('mpCutForm'),false);}if(byId('mpCutForm').open){byId('mpCutWho').textContent=mpCutWhoText();}
     byId('mpCutCancel').disabled=mpBusy||!ids.length;byId('mpSyncSel').disabled=mpBusy||!ids.length;byId('mpOwnSel').disabled=mpBusy||!mpGroups().some(function(g){return vmArr(g.p.vms).some(function(v){return g.ids.indexOf(v.id)>=0&&v.state!=='done'&&v.state!=='cutting';});});byId('mpRemoveSel').disabled=mpBusy||!ids.length;
     byId('mpCreate').disabled=mpBusy;byId('mpSyncAll').disabled=mpBusy||!p||p.paused;byId('mpRemoveSel').classList.toggle('hidden',mpIsAll());var cl=byId('mpConfirm').closest('label');if(cl&&cl.firstChild&&cl.firstChild.nodeType===3){cl.firstChild.nodeValue=mpIsAll()?'Type the number of selected VMs to confirm':'Type the plan name to confirm';}
   }
@@ -16747,7 +16916,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('mpCutoverClose').addEventListener('click',function(){byId('mpCutover').close();});
   byId('mpGoRows').addEventListener('click',function(e){var mk=e.target.closest('[data-mp-marktested]');if(mk){var mp=mpPlan();if(mp){mpPost({action:'markTested',id:mp.id,vmIds:mk.getAttribute('data-mp-marktested').split(',')},'mpStatus');}return;}var b=e.target.closest('[data-mp-gowave]');if(!b||b.disabled){return;}var p=mpPlan();if(!p){return;}var w=Number(b.getAttribute('data-mp-gowave'));if(byId('mpGoDialog').open){byId('mpGoDialog').close();}
     mpRowsChosen={};vmArr(p.vms).forEach(function(v){if(v.state!=='done'&&(v.wave||0)===w){mpRowsChosen[v.id]=true;}});mpFilter='';renderMp();
-    var c=byId('mpConfirmTick')||byId('mpConfirm');if(c&&!c.disabled){c.focus();}else{var n=byId('mpCutNow');if(n){n.focus();}}});
+    mpCutOpenForm();});
   byId('mpPickAll').addEventListener('click',function(){Array.prototype.forEach.call(document.querySelectorAll('#mpPicker input[data-mp-pick]'),function(cb){if(!cb.disabled&&cb.parentNode.querySelector('.run-ready')){mpPicks[cb.getAttribute('data-mp-pick')]=true;}});renderMpPicker();});
   byId('mpMarkSource').addEventListener('change',function(){byId('mpRenameAfter').disabled=!byId('mpMarkSource').checked;});
   byId('mpCancelNew').addEventListener('click',function(){mpEditing=null;mpPickText='';byId('mpPickFilter').value='';renderMp();});
@@ -16834,9 +17003,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     openMigrateDialog({title:'Delete the plan '+p.name,understand:'I understand the plan '+p.name+' is deleted and its schedules stop',path:'/api/plans',field:'confirm',body:{action:'delete',id:p.id},expected:p.name,label:'Type the plan name to confirm',button:'Delete plan',
       paragraphs:['The plan stops syncing and its scheduled cutovers are cancelled. Copied disks and created VMs are left in place.'],after:function(){mpSelected='';mpLoad();}});});
   function mpCutAsk(at,fn){var n=mpChosenIds().length,nm=[];mpGroups().forEach(function(g){nm=nm.concat(g.names);});cfmAsk({names:nm,title:'Cut over '+vmPlural(n,'VM'),text:['Each chosen VM\'s guest is shut down'+(at?' at '+at:' now')+', its last changes are copied and the Hyper-V VM is created. The VMware VM is left off so you can roll back by starting it.'],button:at?'Schedule cutover':'Cut over now'},fn);}
-  function mpCutAll(at){var gs=mpGroups();if(!gs.length){return;}mpPostEach(gs.map(function(g){return {action:'cutover',id:g.p.id,vmIds:g.ids,at:at,confirm:mpConfirmFor(g.p)};}),'mpStatus',function(err){if(!err){cfmClear(byId('mpConfirm'));mpRowsChosen={};}});}
+  function mpCutAll(at){var gs=mpGroups();if(!gs.length){return;}mpPostEach(gs.map(function(g){return {action:'cutover',id:g.p.id,vmIds:g.ids,at:at,confirm:mpConfirmFor(g.p)};}),'mpStatus',function(err){vmSetStatus('mpCutStatus',err?byId('mpStatus').textContent:'',!!err);if(!err){cfmClear(byId('mpConfirm'));actShow(byId('mpCutForm'),false);mpRowsChosen={};}});}
   byId('mpCutNow').addEventListener('click',function(){if(mpViewPlan()){mpCutAsk('',function(){mpCutAll('now');});}});
   byId('mpCutSchedule').addEventListener('click',function(){if(mpViewPlan()&&byId('mpCutAt').value){mpCutAsk(fmtWhen(new Date(byId('mpCutAt').value)),function(){mpCutAll(new Date(byId('mpCutAt').value).toISOString());});}});
+  byId('mpCutOpen').addEventListener('click',mpCutOpenForm);
+  byId('mpCutClose').addEventListener('click',function(){actShow(byId('mpCutForm'),false);});byId('mpCutDismiss').addEventListener('click',function(){actShow(byId('mpCutForm'),false);});
   byId('mpCutCancel').addEventListener('click',function(){var gs=mpGroups();if(gs.length){mpPostEach(gs.map(function(g){return {action:'cancelCutover',id:g.p.id,vmIds:g.ids};}),'mpStatus');}});
   cfmBox(byId('mpConfirm'),{what:'I understand the selected VMs are shut down and cut over (now, or at the time chosen)'});
   ['mpConfirm','mpCutAt'].forEach(function(id){byId(id).addEventListener('input',syncMpButtons);});
@@ -17052,16 +17223,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       btn(p.paused?'Resume':'Pause',p.paused?'resume':'pause');
       card.appendChild(acts);
       var cut=el('div','vm-move-actions sq-cut');
-      var conf=document.createElement('input');conf.type='text';conf.id='sqCut_'+p.id;conf.setAttribute('data-sq-keep','sqCut_'+p.id);conf.maxLength=6;conf.value=keep['sqCut_'+p.id]||'';conf.setAttribute('aria-label','Type the number of databases to cut over or roll back');cut.appendChild(conf);
-      var at=document.createElement('input');at.type='datetime-local';at.id='sqAt_'+p.id;at.setAttribute('data-sq-keep','sqAt_'+p.id);at.value=keep['sqAt_'+p.id]||'';at.setAttribute('aria-label','Cutover time');
-      var c1=el('button','primary-button','Cut over now');c1.type='button';c1.setAttribute('data-sq-act','cutover');c1.setAttribute('data-sq-for',p.id);
-      var c2=el('button','secondary-button','Schedule cutover');c2.type='button';c2.setAttribute('data-sq-act','schedule');c2.setAttribute('data-sq-for',p.id);
-      var c3=el('button','secondary-button danger-button','Roll back');c3.type='button';c3.setAttribute('data-sq-act','rollback');c3.setAttribute('data-sq-for',p.id);
-      cut.appendChild(c1);cut.appendChild(at);cut.appendChild(c2);cut.appendChild(c3);
+      // Cutover, schedule and roll back open their options in their own window (rule 164).
+      var c1=el('button','primary-button','Cut over…');c1.type='button';c1.setAttribute('data-sq-act','cutover');c1.setAttribute('data-sq-for',p.id);c1.setAttribute('aria-haspopup','dialog');
+      var c2=el('button','secondary-button','Schedule cutover…');c2.type='button';c2.setAttribute('data-sq-act','schedule');c2.setAttribute('data-sq-for',p.id);c2.setAttribute('aria-haspopup','dialog');
+      var c3=el('button','secondary-button danger-button','Roll back…');c3.type='button';c3.setAttribute('data-sq-act','rollback');c3.setAttribute('data-sq-for',p.id);c3.setAttribute('aria-haspopup','dialog');
+      cut.appendChild(c1);cut.appendChild(c2);cut.appendChild(c3);
       var status=el('span','migrate-inline-status sq-why');status.id='sqPlanStatus_'+p.id;status.setAttribute('role','status');cut.appendChild(status);
       card.appendChild(cut);
-      cfmBox(conf,{what:function(x){return 'I understand the '+(x==='1'?'database':x+' databases')+' ticked stop on one server and run on the other';}});
-      var ok=cfmOk(conf,n?String(n):'',chosen.join('|'));c1.disabled=c2.disabled=c3.disabled=!n||!ok;
+      c1.disabled=c2.disabled=c3.disabled=!n;
       if(!n){c1.title=c2.title=c3.title='Tick databases first.';}
       // Alias and distributed AGs.
       if(p.alias&&p.alias.name){
@@ -17111,20 +17280,41 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if((k=t.getAttribute('data-sq-row'))){var dn=t.getAttribute('data-sq-dbname');sqPlanPick[k]=sqPlanPick[k]||{};sqPlanPick[k][dn]=t.checked;sqPlansSig='';renderSqPlans(vmArr(sqState.plans));}
     else if((k=t.getAttribute('data-sq-all'))){var p=sqPlanById(k);sqPlanPick[k]={};if(t.checked&&p){vmArr(p.databases).forEach(function(d){sqPlanPick[k][d.name]=true;});}sqPlansSig='';renderSqPlans(vmArr(sqState.plans));}
   });
-  byId('sqPlans').addEventListener('input',function(e){var t=e.target;if(t.getAttribute('data-sq-keep')&&/^sqCut_/.test(t.id)){sqPlansSig='';renderSqPlans(vmArr(sqState.plans));var f=byId(t.id);if(f){f.focus();}}});
+  // The cutover window of Move SQL databases: one window for cutover, schedule and roll back of the ticked databases.
+  var sqCut={plan:'',act:''};
+  var sqCutTexts={cutover:'The ticked databases stop taking changes on the old server (users are disconnected), the last changes are copied and they come online on the new server. Roll back brings the old ones back.',schedule:'The ticked databases are cut over at the time chosen, while this application is open.',rollback:'The new copies are taken offline (not deleted) and the old databases come back online as they were at cutover. Changes made on the new server since then are not on the old one.'};
+  function sqCutNames(){var p=sqPlanById(sqCut.plan);return p?sqPlanChosen(p):[];}
+  function sqCutSync(){
+    var d=byId('sqCutForm');if(!d.open){return;}var names=sqCutNames(),n=names.length,act=sqCut.act;
+    byId('sqCutTitle').textContent={cutover:'Cut over the ticked databases',schedule:'Schedule the cutover of the ticked databases',rollback:'Roll back the ticked databases'}[act];
+    byId('sqCutWho').textContent=n?vmPlural(n,'database')+': '+names.join(', '):'';byId('sqCutText').textContent=sqCutTexts[act];
+    byId('sqCutAtField').classList.toggle('hidden',act!=='schedule');
+    var lab=byId('sqCutConfirm').closest('label');if(lab&&lab.firstChild&&lab.firstChild.nodeType===3){lab.firstChild.nodeValue='Type '+n+' (the number of databases) to confirm';}
+    var ok=n&&cfmOk(byId('sqCutConfirm'),String(n),act+':'+names.join('|')),why=!n?'Tick databases first.':(!ok?(cfmStyle()==='tick'?'Tick "I understand" first.':'Type '+n+' to confirm.'):(act==='schedule'&&!byId('sqCutAt').value?'Choose the cutover time.':''));
+    byId('sqCutWhy').textContent=why;var run=byId('sqCutRun');run.textContent={cutover:'Cut over now',schedule:'Schedule cutover',rollback:'Roll back'}[act];run.className=act==='rollback'?'secondary-button danger-button':'primary-button';run.disabled=!!why;
+  }
+  function sqCutOpen(plan,act){sqCut={plan:plan,act:act};cfmClear(byId('sqCutConfirm'));vmSetStatus('sqCutStatus','',false);actShow(byId('sqCutForm'),true);sqCutSync();var c=byId('sqCutConfirmTick')||byId('sqCutConfirm');if(c&&c.offsetParent){c.focus();}}
+  cfmBox(byId('sqCutConfirm'),{what:function(x){return 'I understand the '+(x==='1'?'database':x+' databases')+' ticked stop on one server and run on the other';}});
+  ['sqCutConfirm','sqCutAt'].forEach(function(id){byId(id).addEventListener('input',sqCutSync);byId(id).addEventListener('change',sqCutSync);});
+  byId('sqCutForm').addEventListener('change',sqCutSync);
+  byId('sqCutClose').addEventListener('click',function(){actShow(byId('sqCutForm'),false);});byId('sqCutCancel').addEventListener('click',function(){actShow(byId('sqCutForm'),false);});
+  byId('sqCutRun').addEventListener('click',function(){
+    var id=sqCut.plan,act=sqCut.act,p=sqPlanById(id),names=sqCutNames();if(!p||!names.length){return;}
+    var conf=byId('sqCutConfirm');if(!cfmOk(conf,String(names.length),act+':'+names.join('|'))){return;}
+    var body2={plan:id,action:act,names:names,confirm:cfmVal(conf,String(names.length))};
+    if(act==='schedule'){var at=byId('sqCutAt').value;if(!at){return;}body2.at=new Date(at).toISOString();}
+    cfmAsk({title:{cutover:'Cut over now?',schedule:'Schedule the cutover?',rollback:'Roll back?'}[act],text:sqCutTexts[act],button:{cutover:'Cut over',schedule:'Schedule',rollback:'Roll back'}[act],names:names},function(){
+      sqPost('action',body2,'sqCutStatus',function(err){if(!err){cfmClear(conf);actShow(byId('sqCutForm'),false);vmSetStatus('sqPlanStatus_'+id,{cutover:'Cutover started.',schedule:'Cutover scheduled.',rollback:'Roll back started.'}[act],false);}});
+    });
+  });
   byId('sqPlans').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b){return;}
     var sid=b.getAttribute('data-sq-signin');
     if(sid){var card=b.closest('[data-sq-plan]'),body={plan:sid};Array.prototype.forEach.call(card.querySelectorAll('[data-sq-pass]'),function(i){body[i.getAttribute('data-sq-pass')]=i.value;i.value='';});sqPost('signin',body,'sqPlanStatus_'+sid);return;}
     var act=b.getAttribute('data-sq-act'),id=b.getAttribute('data-sq-for'),p=sqPlanById(id);if(!act||!p){return;}
     var names=sqPlanChosen(p),body2={plan:id,action:act,names:names},st='sqPlanStatus_'+id;
-    var go=function(){sqPost('action',body2,st,function(err){if(!err&&(act==='cutover'||act==='schedule'||act==='rollback')){cfmClear(byId('sqCut_'+id));}});};
-    if(act==='cutover'||act==='schedule'||act==='rollback'){
-      var conf=byId('sqCut_'+id);if(!cfmOk(conf,String(names.length),names.join('|'))){return;}body2.confirm=cfmVal(conf,String(names.length));
-      if(act==='schedule'){var at=byId('sqAt_'+id).value;if(!at){vmSetStatus(st,'Choose the cutover time.',true);return;}body2.at=new Date(at).toISOString();}
-      var text={cutover:'The ticked databases stop taking changes on the old server (users are disconnected), the last changes are copied and they come online on the new server. Roll back brings the old ones back.',schedule:'The ticked databases are cut over at the time chosen, while this application is open.',rollback:'The new copies are taken offline (not deleted) and the old databases come back online as they were at cutover. Changes made on the new server since then are not on the old one.'}[act];
-      cfmAsk({title:{cutover:'Cut over now?',schedule:'Schedule the cutover?',rollback:'Roll back?'}[act],text:text,button:{cutover:'Cut over',schedule:'Schedule',rollback:'Roll back'}[act],names:names},go);return;
-    }
+    var go=function(){sqPost('action',body2,st);};
+    if(act==='cutover'||act==='schedule'||act==='rollback'){sqCutOpen(id,act);return;}
     if(act==='delete'||act==='alias'||act==='unalias'||act==='finishdag'){
       body2.confirm=p.name;if(act==='finishdag'){body2.ag=b.getAttribute('data-sq-ag');}
       var txt={delete:'The plan record is removed from this computer. Nothing changes on either SQL Server.',alias:'The alias '+(p.alias&&p.alias.name)+' is pointed at '+p.target.server+'.',unalias:'The alias '+(p.alias&&p.alias.name)+' is put back as it was.',finishdag:'The distributed availability group is removed. The new availability group keeps running; Roll back can no longer fail back.'}[act];
@@ -17815,12 +18005,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // ---- Icons for the menu bar, toolbars, list actions and right-click menus.
   // Plain line drawings on a 16-unit grid, drawn in the text colour.
   var uiIconPaths={
+    newconsole:['M1.5 2.5h9v7h-9z','M3.5 4.75l1.5 1.25-1.5 1.25','M4 12.5h4','M6 9.5v3','M10 13.5h4.5','M12.25 11.25v4.5'],
+    locate:['M7 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10z','M7 5.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z','M10.75 10.75L14.5 14.5'],
     new:['M8 3v10','M3 8h10'],
     plans:['M5.5 3.5h8.5','M5.5 8h8.5','M5.5 12.5h8.5','M2 3.5h1','M2 8h1','M2 12.5h1'],
-    servers:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1','M4 11.25h1','M8 4.75h4','M8 11.25h4'],
+    servers:['M2 2h12v3.5H2z','M2 6.25h12v3.5H2z','M2 10.5h12v3.5H2z','M4 3.75h.01','M4 8h.01','M4 12.25h.01'],
     sync:['M2.75 6.5a5.25 5.25 0 0 1 9.4-2.2','M12.5 1.5v3h-3','M13.25 9.5a5.25 5.25 0 0 1-9.4 2.2','M3.5 14.5v-3h3'],
     discover:['M10.5 6.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0z','M9.5 9.5l4.5 4.5'],
-    rollback:['M5.5 3.5L2.5 6.5l3 3','M2.5 6.5h7a3.75 3.75 0 0 1 0 7.5H6'],
+    rollback:['M9.5 2.5h4v11h-4','M10.5 8H2','M5 5L2 8l3 3'],
     refresh:['M13.5 8a5.5 5.5 0 1 1-1.6-3.9','M13.5 1.75v3h-3'],
     console:['M1.5 2.5h13v9h-13z','M4 5.25l2 1.5-2 1.5','M7.5 8.25h3','M5.5 14h5','M8 11.5V14'],
     settings:['M12.68 6.24L14.44 6.56L14.44 9.44L12.68 9.76L12.55 10.06L13.57 11.54L11.54 13.57L10.06 12.55L9.76 12.68L9.44 14.44L6.56 14.44L6.24 12.68L5.94 12.55L4.46 13.57L2.43 11.54L3.45 10.06L3.32 9.76L1.56 9.44L1.56 6.56L3.32 6.24L3.45 5.94L2.43 4.46L4.46 2.43L5.94 3.45L6.24 3.32L6.56 1.56L9.44 1.56L9.76 3.32L10.06 3.45L11.54 2.43L13.57 4.46L12.55 5.94z','M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
@@ -17828,10 +18020,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     bell:['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1.5h-11z','M6.5 13a1.5 1.5 0 0 0 3 0'],
     archive:['M1.5 2.5h13v3h-13z','M2.5 5.5v8h11v-8','M6 8h4'],
     compare:['M2 2.5h5v11H2z','M9 2.5h5v11H9z','M3.5 5.5h2','M10.5 5.5h2','M3.5 8h2','M10.5 8h2'],
-    folder:['M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z'],
     database:['M2.5 3.5c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2z','M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9','M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2'],
     disk:['M1.5 4.5h13v7h-13z','M11.5 8h.01','M4 8h4'],
     domain:['M8 1.5l6 3v4c0 3.2-2.6 5.4-6 6-3.4-.6-6-2.8-6-6v-4z','M5.5 8l2 2 3-3.5'],
+    roleSql:['M1.5 2.5h13v11h-13z','M1.5 6h13','M1.5 9.75h13','M6 6v7.5','M10.5 6v7.5'],
+    roleDc:['M6 1.5h4v3H6z','M1.5 11.5h4v3h-4z','M10.5 11.5h4v3h-4z','M8 4.5V8','M3.5 8h9','M3.5 8v3.5','M12.5 8v3.5'],
     build:['M2 14h12','M3.5 14V7.5L8 4l4.5 3.5V14','M6.5 14v-3.5h3V14'],
     save:['M2.5 2.5h9l2 2v9h-11z','M5 2.5v3.5h6V2.5','M5 13.5v-4h6v4'],
     test:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6h9.1a1 1 0 0 0 .85-1.6L9.25 5.75V1.5','M4.5 10h7'],
@@ -17845,7 +18038,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     open:['M9 2.5h4.5V7','M13.5 2.5L7 9','M11.5 9.5v4h-9v-9h4'],
     copy:['M5.5 5.5h8v8h-8z','M10.5 5.5v-3h-8v8h3'],
     size:['M3.5 3.5h9v9h-9z','M6 1.5v2','M10 1.5v2','M6 12.5v2','M10 12.5v2','M1.5 6h2','M1.5 10h2','M12.5 6h2','M12.5 10h2'],
-    ha:['M1.5 2h5.5v5.5H1.5z','M9 2h5.5v5.5H9z','M5.25 9h5.5v5.5h-5.5z'],
+    ha:['M1.5 8.5h3l1.5-4 2.5 8 1.5-4h4.5'],
     details:['M1.5 2.5h13v11h-13z','M1.5 9h13','M4 11.25h5'],
     clock:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 4.5V8l2.5 1.5'],
     edit:['M10.5 2.5l3 3L6 13H3v-3z','M9 4l3 3'],
@@ -17854,14 +18047,53 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     key:['M13.5 5.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M8.2 7.6L2 13.8V14.5h2.3v-1.4h1.4v-1.4h1.4l1.3-1.3'],
     select:['M2.5 2.5h11v11h-11z','M5 8l2 2 4-4'],
     go:['M2 8h11','M9.5 4.5L13 8l-3.5 3.5'],
-    help:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M6.25 6.25a1.75 1.75 0 1 1 2.6 1.5c-.55.3-.85.7-.85 1.25','M8 11.5h.01']
+    undo:['M5.5 3.5L2.5 6.5l3 3','M2.5 6.5h7a3.75 3.75 0 0 1 0 7.5H6'],
+    redo:['M10.5 3.5l3 3-3 3','M13.5 6.5h-7a3.75 3.75 0 0 0 0 7.5H10'],
+    history:['M2.5 8a5.5 5.5 0 1 0 1.6-3.9','M2.5 2v3h3','M8 5v3l2 1.5'],
+    wizard:['M2.5 13.5l7.5-7.5','M8.5 4.5l3 3','M12.5 1.5v2','M11.5 2.5h2','M3.5 2v2','M2.5 3h2'],
+    replicate:['M1.5 3.5h5v9h-5z','M9.5 3.5h5v9h-5z','M6.5 8h3','M8 6.5l1.5 1.5L8 9.5'],
+    movevm:['M1.5 4.5h7v7h-7z','M8.5 8h6','M12 5.5l2.5 2.5-2.5 2.5'],
+    document:['M4 2.5h8v12H4z','M6 1.5h4v2H6z','M6 7h4','M6 9.5h4','M6 12h2'],
+    guest:['M1.5 2.5h13v8h-13z','M5.5 14h5','M8 10.5V14','M5 6.5l2 2 3.5-3.5'],
+    backup:['M4.5 12.5H4a3 3 0 0 1-.3-6 4.5 4.5 0 0 1 8.6-1 3 3 0 0 1 .2 7h-.5','M8 14.5v-6','M5.75 10.5L8 8.25l2.25 2.25'],
+    runbook:['M2.5 3c2-1 4-1 5.5.5 1.5-1.5 3.5-1.5 5.5-.5v10c-2-1-4-1-5.5.5-1.5-1.5-3.5-1.5-5.5-.5z','M8 3.5v10'],
+    failover:['M8 1.5v6','M4.5 3.9a5.5 5.5 0 1 0 7 0'],
+    diskcopy:['M1.5 8.5h13v5h-13z','M11.5 11h.01','M8 1.5v5','M5.75 4.25L8 6.5l2.25-2.25'],
+    convert:['M2 2h5v5H2z','M9 9h5v5H9z','M9 4.5h3.5V7','M7 11.5H3.5V9'],
+    shares:['M7.5 13.5h-6V3h4.5l1.5 1.5h7v3.5','M12.5 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z','M8.5 14.5a2.5 2.5 0 0 1 5 0'],
+    endtest:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6H8','M9.25 1.5v4.25l1 1.75','M10.5 10.5l3.5 3.5','M14 10.5l-3.5 3.5'],
+    cancel:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M3.75 3.75l8.5 8.5'],
+    resume:['M3 3v10','M6 2.75l7.5 5.25L6 13.25z'],
+    toggle:['M5 4.5h6a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7z','M12.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z'],
+    points:['M8 1.5l6.5 3.5L8 8.5 1.5 5z','M1.5 8l6.5 3.5L14.5 8','M1.5 11l6.5 3.5 6.5-3.5'],
+    remove:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M5 8h6'],
+    forget:['M9.5 2l4.5 4.5-6.5 6.5H4.5L2 10.5z','M6.5 5l4.5 4.5','M7.5 14h6'],
+    recheck:['M13.5 8a5.5 5.5 0 1 1-1.6-3.9','M13.5 1.75v3h-3','M5.5 8l2 2 3-3'],
+    cleanup:['M13.5 2l-5.5 5.5','M8 7.5c-2-.5-4 .5-5 2.5l3.5 3.5c2-1 3-3 2.5-5z','M4.5 11.5l-1.5 1.5'],
+    connect:['M5.5 1.5v3','M10.5 1.5v3','M3.5 4.5h9v3a4.5 4.5 0 0 1-9 0z','M8 12v2.5'],
+    props:['M2.5 2.5h11v11h-11z','M5 6h6','M5 10h6','M7 4.5v3','M9 8.5v3'],
+    actions:['M9 1.5L3.5 9h4L7 14.5 12.5 7h-4z'],
+    report:['M3.5 1.5h9v13h-9z','M6 11.5v-2','M8 11.5V6.5','M10 11.5V8'],
+    columns:['M1.5 2.5h13v11h-13z','M6 2.5v11','M10.5 2.5v11'],
+    scan:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 8l4-3','M8 4.5A3.5 3.5 0 0 1 11.5 8'],
+    inspect:['M3 1.5h6l3 3v3','M3 1.5v13h4','M12.5 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z','M12 13.5l2 1.5'],
+    update:['M8 1.5v8','M4.5 6.5L8 10l3.5-3.5','M2.5 13.5h11'],
+    support:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z','M3.8 3.8l2.4 2.4','M9.8 9.8l2.4 2.4','M12.2 3.8L9.8 6.2','M6.2 9.8l-2.4 2.4'],
+    keyboard:['M1.5 4h13v8h-13z','M4 6.5h.01','M6.5 6.5h.01','M9 6.5h.01','M11.5 6.5h.01','M5 9.5h6'],
+    tour:['M3 14.5V2','M3 2.5h9l-2 3 2 3H3'],
+    about:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 7v4.5','M8 4.75h.01'],
+    sun:['M10.75 8a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0z','M8 1.5V3','M8 13v1.5','M1.5 8H3','M13 8h1.5','M3.4 3.4l1.06 1.06','M11.54 11.54l1.06 1.06','M3.4 12.6l1.06-1.06','M11.54 4.46l1.06-1.06'],
+    moon:['M13.5 10A6 6 0 0 1 6 2.5a6 6 0 1 0 7.5 7.5z']
   };
   function uiIcon(name,cls){
     var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','ui-ico'+(cls?' '+cls:''));svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
     (uiIconPaths[name]||[]).forEach(function(d){var p=document.createElementNS(ns,'path');p.setAttribute('d',d);svg.appendChild(p);});return svg;
   }
   // The icon an action's words call for; '' when none fits.
-  var uiIconRules=[[/roll ?back|go back|put back|undo/i,'rollback'],[/end test|^stop|^cancel/i,'stop'],[/\btest/i,'test'],[/cut ?over|finish the cutover/i,'cutover'],[/\bsync|migrate again|replicat|copy again/i,'sync'],[/^pause/i,'pause'],[/^resume|^start|turn on/i,'play'],[/verify|usable copy|recovery point/i,'verify'],[/\blogs?\b/i,'log'],[/console/i,'console'],[/delete|remove|take out|forget/i,'delete'],[/size on|memory/i,'size'],[/highly available|cluster/i,'ha'],[/check|refresh|read .*again|again/i,'refresh'],[/^copy/i,'copy'],[/schedule/i,'clock'],[/customer|label/i,'tag'],[/settings|^change|^edit|properties/i,'edit'],[/fix|repair|clean up/i,'fix'],[/sign in|connect/i,'key'],[/details/i,'details'],[/^(new|add|create)\b/i,'new'],[/^open|^show|^view/i,'open'],[/select|tick/i,'select']];
+  // One icon per meaning (owner 2026-12-02: "no two app icons for different
+  // features should be the same"). Each icon name is the target of one rule
+  // only, and no tool's icon (tbIcons) is used for an action.
+  var uiIconRules=[[/roll ?back/i,'rollback'],[/go back|put back|undo/i,'undo'],[/end test/i,'endtest'],[/^stop/i,'stop'],[/^cancel/i,'cancel'],[/\btest/i,'test'],[/cutover actions/i,'actions'],[/cut ?over|finish the cutover/i,'cutover'],[/migrate again|copy again/i,'redo'],[/\bsync/i,'sync'],[/^pause/i,'pause'],[/^resume/i,'resume'],[/^start/i,'play'],[/turn on|turn off/i,'toggle'],[/verify/i,'verify'],[/usable copy|recovery point/i,'points'],[/\blogs?\b/i,'log'],[/console/i,'console'],[/delete/i,'delete'],[/remove|take out/i,'remove'],[/forget/i,'forget'],[/size on|memory/i,'size'],[/highly available|cluster/i,'ha'],[/\bcheck/i,'recheck'],[/look through|scan/i,'scan'],[/refresh|read .*again|again/i,'refresh'],[/^copy/i,'copy'],[/schedule/i,'clock'],[/customer|label/i,'tag'],[/settings|properties/i,'props'],[/^change|^edit/i,'edit'],[/fix|repair/i,'fix'],[/clean up/i,'cleanup'],[/sign in/i,'key'],[/connect/i,'connect'],[/details/i,'details'],[/^(new|add|create)\b/i,'new'],[/^open|^show|^view/i,'open'],[/select|tick/i,'select'],[/report/i,'report'],[/columns/i,'columns'],[/^save/i,'save'],[/inspect/i,'inspect']];
   function uiIconFor(label){var t=String(label||'');for(var i=0;i<uiIconRules.length;i++){if(uiIconRules[i][0].test(t)){return uiIconRules[i][1];}}return '';}
   // List actions get their icon beside their words (owner: "small icon based
   // buttons where able"). Buttons are redrawn often, so a watcher adds the
@@ -17875,6 +18107,55 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function uiIconQueue(){if(!uiIconQueued){uiIconQueued=true;window.requestAnimationFrame(uiIconizeAll);}}
   if(window.MutationObserver){new MutationObserver(uiIconQueue).observe(document.body,{childList:true,subtree:true});}
   uiIconQueue();
+
+  // ---- Why is this off? (owner 2026-12-02: every disabled button or menu
+  // item says why, and what to do, on hover or focus). A screen may name
+  // the reason itself with offWhy(button, text) (data-why); otherwise the
+  // watcher reads the reason line beside the button, the operation that
+  // holds things up, a selection or tick box still needed, or a required
+  // field still empty. The reason goes into the button's title and its
+  // aria-description; disabled buttons stay in the tab order through
+  // aria-disabled only where a screen opts in, so focus shows the reason
+  // through the reason line the screens already draw.
+  function offWhy(b,text){if(b){if(text){b.setAttribute('data-why',text);}else{b.removeAttribute('data-why');}}return b;}
+  function offText(n){return n?(n.textContent||'').replace(/\s+/g,' ').trim():'';}
+  function offLabelOf(c){var l=c.id&&document.querySelector('label[for="'+CSS.escape(c.id)+'"]');var t=offText(l)||offText(c.closest('label'))||(c.getAttribute('aria-label')||c.placeholder||'');return t.replace(/[:*]\s*$/,'');}
+  function offDerive(b){
+    var w=b.getAttribute('data-why');if(w){return w;}
+    var ids=(b.getAttribute('aria-describedby')||'').split(/\s+/);for(var i=0;i<ids.length;i++){var t=ids[i]&&offText(byId(ids[i]));if(t){return t;}}
+    for(var p=b.parentElement,d=0;p&&d<3;p=p.parentElement,d++){
+      var r=p.querySelector(':scope>.wz-why,:scope>.as-why,:scope>.fv-why,:scope>[id$="Why"],:scope>.why,:scope>.vm-why,:scope>.sign-in-why');
+      if(r&&r!==b&&r.getClientRects().length){var rt=offText(r);if(rt){return rt;}}
+      if(p.classList&&(p.classList.contains('card-body')||p.tagName==='DIALOG')){break;}}
+    var tick=null;for(var q=b.parentElement,e=0;q&&e<3&&!tick;q=q.parentElement,e++){tick=q.querySelector('.cfm-tick input[type=checkbox]:not(:checked)');}
+    if(tick&&!tick.disabled){var tl=offText(tick.closest('label'));return 'Tick “'+(tl||'I understand')+'” first.';}
+    var form=b.closest('.vm-field,.migrate-row,.hb-actions,.field-row,.dock-row,.wz-nav')&&b.closest('.card-body,dialog,form');
+    var bar=b.closest('.dock-bar');
+    if(bar){var list=bar.closest('.dock-list');var ticked=list&&list.querySelectorAll('tr[data-dp-id] td input[type=checkbox]:checked').length;if(list&&!ticked){return 'Tick one or more rows in the list first.';}
+      return 'This does not apply to the ticked rows. Tick rows it applies to, or pick a row to see why in its details.';}
+    var busy=typeof busyWhy==='function'?busyWhy():null;if(busy){return busy.text+' Wait for it to finish ('+busy.label+').';}
+    if(form){var req=Array.prototype.filter.call(form.querySelectorAll('input[required],select[required],textarea[required]'),function(c){return c.getClientRects().length&&!c.disabled&&!String(c.value||'').trim();})[0];
+      if(req){var rl=offLabelOf(req);return 'Fill in '+(rl?'“'+rl+'”':'the required field')+' first.';}}
+    return '';
+  }
+  function offGeneric(b){
+    if(b.closest('.ctx-menu,.mb-list,.help-list')){return 'Not available for what is shown now. Open the item it acts on first.';}
+    if(b.closest('.dp-pane,.dp-tasks')){return 'Not available for this item in its current state. Its details say what it is waiting for.';}
+    return 'Not available yet. Finish the step above it, or pick what it acts on first.';
+  }
+  var offQueued=false;
+  function offApplyAll(){offQueued=false;Array.prototype.forEach.call(document.querySelectorAll('button,[role=menuitem],[role=tab]'),function(b){
+    var off=b.disabled||b.getAttribute('aria-disabled')==='true',mine=b.hasAttribute('data-off-title');
+    if(off){if(!mine){b.setAttribute('data-off-title',b.getAttribute('title')||'');}else if(b._offW!==undefined&&b.getAttribute('title')!==b._offW){b.setAttribute('data-off-title',b.getAttribute('title')||'');}
+      var own=b.getAttribute('data-off-title'),w=b.getAttribute('data-why')||'';
+      if(!w&&own&&own.length>24){w=own;}
+      if(!w){var d=offDerive(b);w=d||((own?own.replace(/[.\s]+$/,'')+'. ':'')+offGeneric(b));}
+      b._offW=w;if(b.title!==w){b.title=w;}if(b.getAttribute('aria-description')!==w){b.setAttribute('aria-description',w);}}
+    else if(mine){var o=b.getAttribute('data-off-title');b.removeAttribute('data-off-title');b.removeAttribute('aria-description');b._offW=undefined;if(o){b.title=o;}else{b.removeAttribute('title');}}
+  });}
+  function offQueue(){if(!offQueued){offQueued=true;window.requestAnimationFrame(offApplyAll);}}
+  if(window.MutationObserver){new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='attributes'&&m.attributeName==='title'&&(!m.target.hasAttribute('data-off-title')||m.target.title===m.target._offW)){continue;}offQueue();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','aria-disabled','data-why','title']});}
+  offQueue();
 
   // ---- Right-click menus (owner 2026-12-02: "there should be a right click
   // menu for migration items and other items in other tools to perform
@@ -17892,7 +18173,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function ctxRun(b,label,scope){return function(){var t=document.contains(b)?b:null;
     if(!t){var c=scope&&scope();if(c){Array.prototype.some.call(c.querySelectorAll('button'),function(x){if(ctxLabel(x)===label){t=x;return true;}return false;});}}
     if(t&&!t.disabled){t.click();}else{notice('That action is not available any more: the list changed. Right-click the row again.',true);}};}
-  function ctxItem(f,scope){var b=f.btn;return {label:f.label.replace(/\s*\(\d+\)$/,''),disabled:b.disabled,why:b.disabled?(b.title||'Not available for this row now.'):(b.title||''),strong:b.classList.contains('dp-fix')||b.classList.contains('primary-button'),run:ctxRun(b,f.label,scope),btn:b};}
+  function ctxItem(f,scope){var b=f.btn;return {label:f.label.replace(/\s*\(\d+\)$/,''),disabled:b.disabled,why:b.disabled?(b.title||offDerive(b)||offGeneric(b)):(b.title||''),strong:b.classList.contains('dp-fix')||b.classList.contains('primary-button'),run:ctxRun(b,f.label,scope),btn:b};}
   // Console choices for every console button found (rule 146): the console
   // here, then the platform's own windows, which open without it.
   var ctxNativeNames={hyperv:[['vmconnect','Virtual Machine Connection'],['enhanced','Enhanced session']],vmware:[['vmrc','VMware Remote Console']]};
@@ -17963,7 +18244,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var fix=found.filter(function(f){return f.btn.classList.contains('dp-fix');})[0];if(fix){items.push(ctxItem(fix,paneScope));used[fix.label]=1;}
     var std=ctxStd[tbId]||[];
     std.forEach(function(s){var f=found.filter(function(g){return !used[g.label]&&s[1].test(g.label);})[0];
-      if(f){used[f.label]=1;items.push(ctxItem(f,paneScope));}else{items.push({label:s[0],disabled:true,why:'Not available for '+name+' now.',run:function(){}});}});
+      if(f){used[f.label]=1;items.push(ctxItem(f,paneScope));}else{items.push({label:s[0],disabled:true,why:s[0].replace(/…$/,'')+' does not apply to '+name+' in its current state. Its details say what it is waiting for.',run:function(){}});}});
     var rest=found.filter(function(f){return !used[f.label];});if(rest.length&&items.length){items.push({sep:true});}
     rest.forEach(function(f){items.push(ctxItem(f,paneScope));});
     var bar=scope.querySelector('.dock-bar'),barItems=[];
@@ -18026,11 +18307,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // place.order.toolbar). A second group mirrors the main actions of the
   // tool shown: each clicks the screen's own button, so every check and
   // confirmation stays that button's own.
-  var tbIcons={wizard:'new',servers:'servers',plans:'plans',replicate:'sync',movevms:'cutover',environment:'discover',server:'details',hosts:'archive',guest:'fix',rollback:'rollback',alerts:'bell',backups:'archive',compare:'compare',plan:'log',hvbuild:'build',failover:'test',diskcopy:'disk',shares:'folder',sqlmove:'database',dcmove:'domain',convert:'disk'};
+  var tbIcons={wizard:'wizard',servers:'servers',plans:'plans',replicate:'replicate',movevms:'movevm',environment:'discover',server:'document',hosts:'archive',guest:'guest',rollback:'history',alerts:'bell',backups:'backup',compare:'compare',plan:'runbook',hvbuild:'build',failover:'failover',diskcopy:'diskcopy',shares:'shares',sqlmove:'database',dcmove:'domain',convert:'convert'};
   var tbDefault=['servers','plans','wizard','replicate','environment','rollback'];
-  var tbContextFor={plans:[['mpNewButton','new'],['mpSyncAll','sync'],['mpPause','pause'],['mpCutoverButton','cutover'],['mpEdit','edit']],
-    servers:[['asReport','log'],['asColumns','details'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','discover']],
-    alerts:[['alAddRule','new'],['alSave','save']],sqlmove:[['sqCheck','verify']],hvbuild:[['hbSave','save'],['hbCheckAll','verify'],['hbVerifyAll','test']],convert:[['cvInspect','discover']]};
+  var tbContextFor={plans:[['mpNewButton','new'],['mpSyncAll','sync'],['mpPause','pause'],['mpCutoverButton','actions'],['mpEdit','edit']],
+    servers:[['asReport','report'],['asColumns','columns'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','scan']],environment:[['vmNewConsoleButton','newconsole',1],['vmPlanRowButton','locate',1]],
+    alerts:[['alAddRule','new'],['alSave','save']],sqlmove:[['sqCheck','recheck']],hvbuild:[['hbSave','save'],['hbCheckAll','recheck'],['hbVerifyAll','verify']],convert:[['cvInspect','inspect']]};
   function tbCatalog(){var out=[];['discovery','migration'].forEach(function(tab){var nav=byId(tab+'Nav');if(!nav){return;}
     Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');if(!tools[id]||out.some(function(x){return x.id===id;})){return;}
       out.push({id:id,name:(nm&&nm.firstChild?nm.firstChild.textContent:id).trim(),tab:tab});});});return out;}
@@ -18063,11 +18344,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // This screen's actions: shown only while the screen shows that button.
   function tbContextSync(){
     var box=byId('tbContext');if(!box){return;}var list=tbContextOn()?(tbContextFor[mbCurrentTool()]||[]):[],want=[];
-    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1]});}});
+    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1],fixed:!!x[2]});}});
     var sig=want.map(function(w){return w.r.id;}).join(',');if(box.getAttribute('data-sig')!==sig){box.setAttribute('data-sig',sig);box.textContent='';
       want.forEach(function(w){var b=el('button','mb-tool');b.type='button';b.setAttribute('data-tb-for',w.r.id);b.addEventListener('click',function(){var r=byId(w.r.id);if(r&&!r.disabled){r.click();}});box.appendChild(b);});}
     want.forEach(function(w){var b=box.querySelector('[data-tb-for="'+w.r.id+'"]');if(!b){return;}var words=w.r.textContent.replace(/\s+/g,' ').replace(/…$/,'').trim()||w.r.getAttribute('aria-label')||'',t=words+(w.r.disabled&&w.r.title?' ('+w.r.title+')':'');
-      var icon=uiIconFor(words)||w.icon;if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'play':'pause';}
+      var icon=w.fixed?w.icon:(uiIconFor(words)||w.icon);if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'resume':'pause';}
       if(b.getAttribute('data-icon')!==icon){b.setAttribute('data-icon',icon);b.textContent='';b.appendChild(uiIcon(icon));}
       if(b.title!==t){b.title=t;b.setAttribute('aria-label',words);}b.disabled=!!w.r.disabled;});
   }
@@ -18080,12 +18361,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mbFill(key){
     if(key==='view'){topTabs.forEach(function(t){var b=byId('mbView'+t.charAt(0).toUpperCase()+t.slice(1));if(b){b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',activeTop===t?'true':'false');}});
-      var d=mbPane(),db=byId('mbDetails');db.disabled=!d;var tn=Array.prototype.filter.call(db.childNodes,function(x){return x.nodeType===3;})[0];if(tn){tn.textContent=d&&dpSaved(d.key).hide?'Show details pane':(d?'Hide details pane':'Details pane');}byId('mbRefresh').disabled=!mbLoader();}
-    if(key==='tools'){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;byId('mbConsoles').disabled=!n;}
+      var d=mbPane(),db=byId('mbDetails');db.disabled=!d;var tn=Array.prototype.filter.call(db.childNodes,function(x){return x.nodeType===3;})[0];if(tn){tn.textContent=d&&dpSaved(d.key).hide?'Show details pane':(d?'Hide details pane':'Details pane');}byId('mbRefresh').disabled=!mbLoader();offWhy(db,'This screen has no details pane. Open a list such as Migration plans or All jobs and servers first.');offWhy(byId('mbRefresh'),'This screen has no list to refresh. F5 reads the source again where a screen picks one.');}
+    if(key==='tools'){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;byId('mbConsoles').disabled=!n;offWhy(byId('mbConsoles'),'No console is open. Open one with a VM\u2019s Console button or its right-click menu.');}
     if(key==='go'){var list=byId('mbGoList'),cur=mbCurrentTool();list.textContent='';
       [['discovery','Discovery'],['migration','Migration and replication']].forEach(function(p){var nav=byId(p[0]+'Nav');if(!nav){return;}list.appendChild(el('div','mb-head',p[1]));
-        Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){if(!it.getClientRects().length&&it.closest('.hidden')){return;}var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');var b=el('button','',(nm&&nm.firstChild?nm.firstChild.textContent:id).trim());b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',cur===id?'true':'false');b.setAttribute('data-go',id);b.addEventListener('click',function(){showTool(id);});list.appendChild(b);});});}
+        Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){if(!it.getClientRects().length&&it.closest('.hidden')){return;}var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');var b=el('button','',(nm&&nm.firstChild?nm.firstChild.textContent:id).trim());b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',cur===id?'true':'false');b.setAttribute('data-go',id);var gi=el('span','ctx-ico');gi.appendChild(uiIcon(tbIcons[id]||'go'));b.insertBefore(gi,b.firstChild);b.addEventListener('click',function(){showTool(id);});list.appendChild(b);});});}
   }
+  // Menu items name their own icon: one that opens a tool uses that tool's.
+  var mbIcons={mbNewMigration:'wizard',mbReadHypervisor:'discover',mbCollect:'document',mbOpenReport:'report',mbSupport:'support',mbDetails:'details',mbRefresh:'refresh',mbCustomize:'customize',
+    mbConsoles:'console',mbAlerts:'bell',mbRollback:'history',mbSettings:'settings',mbUpdates:'update',helpCheckUpdates:'update',helpShortcuts:'keyboard',helpSettings:'settings',helpSupport:'support',helpTour:'tour',helpAbout:'about'};
   function mbInit(){
     var menus=Array.prototype.map.call(document.querySelectorAll('#menuBar .mb-menu'),function(m){return {box:m,btn:m.querySelector('.mb-button'),list:m.querySelector('.mb-list'),key:m.getAttribute('data-mb')};});
     var items=function(mn){return Array.prototype.filter.call(mn.list.querySelectorAll('button'),function(b){return !b.disabled;});};
@@ -18112,8 +18396,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     on('mbConsoles',function(){byId('cnReopen').click();});on('mbAlerts',function(){showTool('alerts');});on('mbRollback',function(){showTool('rollback');});on('mbSettings',openSettings);on('mbUpdates',function(){openAbout(true);});
     on('helpCheckUpdates',function(){openAbout(true);});on('helpShortcuts',openShortcuts);on('helpSettings',openSettings);on('helpAbout',function(){openAbout(false);});on('helpSupport',spOpen);on('helpTour',function(){openTourChapter('this-server');});
     // The menus' items carry the same icons as the right-click menus.
-    Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-list > button'),function(b){var n=uiIconFor(b.textContent);var ic=el('span','ctx-ico');if(n){ic.appendChild(uiIcon(n));}b.insertBefore(ic,b.firstChild);});
+    Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-list > button'),function(b){var n=mbIcons.hasOwnProperty(b.id)?mbIcons[b.id]:uiIconFor(b.textContent);var ic=el('span','ctx-ico');if(n){ic.appendChild(uiIcon(n));}b.insertBefore(ic,b.firstChild);});
     Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-tool'),function(b){b.appendChild(uiIcon(b.getAttribute('data-icon')));});
+    ['statusLight','statusDark'].forEach(function(id){var b=byId(id);if(!b){return;}b.appendChild(uiIcon(id==='statusLight'?'sun':'moon'));
+      b.addEventListener('click',function(){var v=b.getAttribute('data-theme-pick'),before=themeSetting();if(v===before){return;}themeApply(v);
+        request('POST','/api/ui-settings',{theme:v},function(err,data){if(err){themeApply(before);notice(err,'error');return;}if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},{theme:v});}themeToggleSync();if(byId('settingsDialog').open){setGeneralFill();}});});});
+    themeToggleSync();
     on('tbRefresh',mbRefresh);on('tbConsoles',function(){byId('cnReopen').click();});on('tbSettings',openSettings);on('tbCustomize',tbOpen);on('mbCustomize',tbOpen);
     on('tbClose',function(){var d=byId('tbDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
     on('tbReset',function(){delete place.toolbar;delete place.tbContext;if(place.order){delete place.order.toolbar;}placeSave();tbBuild();tbDraw();});

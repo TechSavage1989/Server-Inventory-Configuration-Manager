@@ -92,6 +92,7 @@ func (a *application) asRows() ([]asRow, asSummary, *replConsole, *mbRunner) {
 	}
 	if runner != nil {
 		in.Plans, _, _ = runner.View()
+		a.decoratePlanRoles(in.Plans)
 	}
 	if board != nil {
 		in.Transfers = board.List()
