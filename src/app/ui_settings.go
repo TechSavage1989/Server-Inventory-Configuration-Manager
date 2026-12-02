@@ -30,7 +30,7 @@ var confirmStyles = []string{confirmNone, confirmTick, confirmPrompt, confirmTyp
 type uiSettings struct {
 	Schema       int    `json:"schema"`
 	ConfirmStyle string `json:"confirmStyle"`
-	// TimeFormat is "12" (11:45 PM, the default) or "24" (23:45); rule 144.
+	// TimeFormat is "12" (11:45 PM, the default) or "24" (23:45); rule 145.
 	TimeFormat string `json:"timeFormat,omitempty"`
 }
 

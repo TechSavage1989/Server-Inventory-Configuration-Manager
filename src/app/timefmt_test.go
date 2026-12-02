@@ -80,7 +80,7 @@ func TestUISettingsKeepTheTimeFormat(t *testing.T) {
 }
 
 // TestTimesUseTheSharedFormatter fails on a time-of-day layout written outside
-// timefmt.go (rule 144), so 24-hour or UTC times do not creep back into what
+// timefmt.go (rule 145), so 24-hour or UTC times do not creep back into what
 // people read. Machine formats (file names, RFC 3339, parsing) are allowed.
 func TestTimesUseTheSharedFormatter(t *testing.T) {
 	layout := regexp.MustCompile(`"[^"\n]*(15:04|3:04|03:04)[^"\n]*"`)

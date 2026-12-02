@@ -542,6 +542,10 @@ func (a *application) recordPlatformCutover(vm vmMachine, created vmTargetRecord
 // result is a step on the VM's fix-up status.
 func (a *application) markSourceAfterFixup(name string) {
 	name = strings.TrimSpace(name)
+	if why := a.roleChecksHoldSource(name); why != "" {
+		a.fixups.NoteStep(name, guestAutoFixStep{Step: fxRenameStep, Status: "skipped", Message: why})
+		return
+	}
 	a.mu.Lock()
 	store := a.rbStoreLocked()
 	a.mu.Unlock()

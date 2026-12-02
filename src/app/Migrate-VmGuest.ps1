@@ -31,6 +31,13 @@ Modes
                    activate. Each step reports done, skipped, warning or
                    failed; only a network failure fails the fix-up. Refuses to
                    run on VMware.
+  RoleCheck        After a cutover, on the new VM (read-only): whether SQL
+                   Server and the domain controller roles came up: services,
+                   SQL Server's error log since it started, database states, a
+                   test query per database, DBCC CHECKDB PHYSICAL_ONLY of the
+                   system databases when the plan asks, dcdiag, repadmin,
+                   SYSVOL, DNS, the time source and USN rollback events.
+                   Changes nothing.
   SaveBitLocker    Before removing a virtual TPM: writes every BitLocker
                    volume's recovery password to a file in ExportPath (never
                    to the log) and suspends BitLocker until it is resumed.
@@ -46,7 +53,7 @@ machine being moved.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup')]
+    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup', 'RoleCheck')]
     [string]$Mode,
     [Parameter(Mandatory = $true)][string]$WorkPath,
     [Parameter(Mandatory = $true)][string]$ResultPath,
@@ -1378,6 +1385,197 @@ function Invoke-AutoFixup {
     return [pscustomobject]@{ Computer = $env:COMPUTERNAME; Platform = $platform.Name; NetworkOk = $networkOk; Restarting = $restarting; Steps = @($steps) }
 }
 
+function Get-RoleService {
+    param([string]$Name)
+    try {
+        $s = Get-WmiObject -Class Win32_Service -Filter ("Name='" + ($Name -replace "'", "''") + "'") -ErrorAction Stop
+        if (-not $s) { return $null }
+        return [pscustomobject]@{ name = [string]$s.Name; state = [string]$s.State; start = [string]$s.StartMode }
+    } catch { return $null }
+}
+
+function Invoke-RoleSql {
+    param([string]$Database, [string]$Server, [string]$Query, [int]$Timeout = 30)
+    $connection = New-Object System.Data.SqlClient.SqlConnection
+    $connection.ConnectionString = 'Server=' + $Server + ';Database=' + $Database + ';Integrated Security=SSPI;Connect Timeout=15;Application Name=Server Inventory and Migration Manager role check'
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        $command.CommandText = $Query
+        $command.CommandTimeout = $Timeout
+        $table = New-Object System.Data.DataTable
+        $reader = $command.ExecuteReader()
+        $table.Load($reader)
+        return ,$table
+    } finally { $connection.Dispose() }
+}
+
+function Get-RoleSqlFacts {
+    param([bool]$CheckDb)
+    $facts = [pscustomobject]@{ instances = @(); errors = @() }
+    $names = @()
+    try {
+        $key = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL' -ErrorAction Stop
+        foreach ($p in $key.PSObject.Properties) { if ($p.Name -notlike 'PS*') { $names += [pscustomobject]@{ name = $p.Name; id = [string]$p.Value } } }
+    } catch { }
+    foreach ($svc in @(Get-WmiObject -Class Win32_Service -Filter "Name='MSSQLSERVER' OR Name LIKE 'MSSQL$%'" -ErrorAction SilentlyContinue)) {
+        $n = 'MSSQLSERVER'
+        if ($svc.Name -like 'MSSQL$*') { $n = $svc.Name.Substring(6) }
+        if (-not (@($names | Where-Object { $_.name -eq $n }).Count)) { $names += [pscustomobject]@{ name = $n; id = '' } }
+    }
+    $browser = Get-RoleService 'SQLBrowser'
+    $instances = @()
+    foreach ($entry in $names) {
+        $isDefault = $entry.name -eq 'MSSQLSERVER'
+        $serviceName = 'MSSQLSERVER'; $agentName = 'SQLSERVERAGENT'; $server = '.'
+        if (-not $isDefault) { $serviceName = 'MSSQL$' + $entry.name; $agentName = 'SQLAgent$' + $entry.name; $server = '.\' + $entry.name }
+        $instance = [pscustomobject]@{ name = $entry.name; service = (Get-RoleService $serviceName); agent = (Get-RoleService $agentName); browser = $browser; errorLog = @(); errorLogPath = ''; errorLogError = ''; tcpPort = ''; listening = $null; connectError = ''; databases = @(); queries = @(); checkdb = @(); clustered = $false }
+        $root = ''
+        if ($entry.id) { $root = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\' + $entry.id }
+        if ($root) {
+            try {
+                if (Test-Path -LiteralPath ($root + '\Cluster')) { $instance.clustered = $true }
+                $params = Get-ItemProperty -LiteralPath ($root + '\MSSQLServer\Parameters') -ErrorAction Stop
+                foreach ($p in $params.PSObject.Properties) { if ([string]$p.Value -like '-e*') { $instance.errorLogPath = ([string]$p.Value).Substring(2) } }
+            } catch { }
+            try {
+                $tcp = Get-ItemProperty -LiteralPath ($root + '\MSSQLServer\SuperSocketNetLib\Tcp\IPAll') -ErrorAction Stop
+                $port = [string]$tcp.TcpPort
+                if (-not $port) { $port = [string]$tcp.TcpDynamicPorts }
+                $instance.tcpPort = ($port -split ',')[0].Trim()
+            } catch { }
+        }
+        if ($instance.errorLogPath) {
+            try {
+                $lines = @(Get-Content -LiteralPath $instance.errorLogPath -ErrorAction Stop | Select-Object -Last 3000)
+                # Only what SQL Server logged since it last started.
+                $start = 0
+                for ($i = $lines.Count - 1; $i -ge 0; $i--) { if ($lines[$i] -match 'Microsoft SQL Server \d{4}') { $start = $i; break } }
+                if ($lines.Count -gt 0) { $instance.errorLog = @($lines[$start..($lines.Count - 1)]) }
+            } catch { $instance.errorLogError = $_.Exception.Message }
+        } else { $instance.errorLogError = 'The error log path was not found in the registry.' }
+        if ($instance.tcpPort -match '^\d+$') {
+            try {
+                $listen = @(Get-NetTCPConnection -State Listen -LocalPort ([int]$instance.tcpPort) -ErrorAction Stop)
+                $instance.listening = ($listen.Count -gt 0)
+            } catch { $instance.listening = $false }
+        }
+        if ($instance.service -and $instance.service.state -eq 'Running' -and -not $instance.clustered) {
+            try {
+                $dbs = Invoke-RoleSql 'master' $server 'SELECT name, state_desc FROM sys.databases ORDER BY database_id'
+                $list = @()
+                foreach ($row in $dbs.Rows) { $list += [pscustomobject]@{ name = [string]$row[0]; state = [string]$row[1] } }
+                $instance.databases = $list
+                $queries = @()
+                foreach ($db in $list) {
+                    if ($db.state -ne 'ONLINE') { continue }
+                    $started = Get-Date
+                    try {
+                        $null = Invoke-RoleSql $db.name $server 'SELECT TOP 1 name FROM sys.objects'
+                        $queries += [pscustomobject]@{ db = $db.name; ok = $true; error = ''; seconds = [int]((Get-Date) - $started).TotalSeconds }
+                    } catch { $queries += [pscustomobject]@{ db = $db.name; ok = $false; error = $_.Exception.Message; seconds = 0 } }
+                }
+                $instance.queries = $queries
+                if ($CheckDb) {
+                    $results = @()
+                    foreach ($name in @('master', 'msdb', 'model')) {
+                        $started = Get-Date
+                        try {
+                            $null = Invoke-RoleSql $name $server 'DBCC CHECKDB WITH PHYSICAL_ONLY, NO_INFOMSGS' 1800
+                            $results += [pscustomobject]@{ db = $name; ok = $true; error = ''; seconds = [int]((Get-Date) - $started).TotalSeconds }
+                        } catch { $results += [pscustomobject]@{ db = $name; ok = $false; error = $_.Exception.Message; seconds = [int]((Get-Date) - $started).TotalSeconds } }
+                    }
+                    $instance.checkdb = $results
+                }
+            } catch { $instance.connectError = $_.Exception.Message }
+        }
+        $instances += $instance
+    }
+    $facts.instances = $instances
+    return $facts
+}
+
+function Invoke-RoleTool {
+    param([string]$Name, [string[]]$Arguments)
+    $path = Join-Path $env:SystemRoot ('System32\' + $Name)
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return @(& $path @Arguments 2>&1 | ForEach-Object { [string]$_ }) } finally { $ErrorActionPreference = $previous }
+}
+
+function Get-RoleDcFacts {
+    $facts = [pscustomobject]@{ isDC = $false; domainName = ''; services = @(); shares = @(); sysvolReplication = ''; dfsrState = $null; dcdiagPassed = @(); dcdiagFailed = @(); dcdiagText = @(); replLinks = 0; replFailing = @(); timeSource = ''; nltestOk = $false; nltestText = ''; dnsOk = $false; dnsText = ''; rollbackEvents = @(); highestUSN = ''; errors = @() }
+    $cs = Get-WmiObject -Class Win32_ComputerSystem
+    if ([int]$cs.DomainRole -lt 4) { return $facts }
+    $facts.isDC = $true
+    $facts.domainName = [string]$cs.Domain
+    $services = @()
+    foreach ($n in @('NTDS', 'DNS', 'Netlogon', 'Kdc', 'DFSR', 'NtFrs')) { $s = Get-RoleService $n; if ($s) { $services += $s } }
+    $facts.services = $services
+    try { $facts.shares = @(Get-WmiObject -Class Win32_Share -ErrorAction Stop | ForEach-Object { [string]$_.Name }) } catch { $facts.errors += $_.Exception.Message }
+    try {
+        $folder = @(Get-WmiObject -Namespace 'root\MicrosoftDFS' -Class DfsrReplicatedFolderInfo -Filter "ReplicatedFolderName='SYSVOL Share'" -ErrorAction Stop)
+        if ($folder.Count -gt 0) { $facts.sysvolReplication = 'DFSR'; $facts.dfsrState = [int]$folder[0].State }
+    } catch { }
+    if (-not $facts.sysvolReplication) {
+        $frs = Get-RoleService 'NtFrs'
+        if ($frs -and $frs.state -eq 'Running') { $facts.sysvolReplication = 'FRS' } else { $facts.sysvolReplication = 'unknown' }
+    }
+    $diag = Invoke-RoleTool 'dcdiag.exe' @('/q')
+    $all = Invoke-RoleTool 'dcdiag.exe' @()
+    foreach ($line in $all) {
+        if ($line -match 'passed test (\S+)') { $facts.dcdiagPassed += $Matches[1] }
+        elseif ($line -match 'failed test (\S+)') { $facts.dcdiagFailed += $Matches[1] }
+    }
+    if (-not $facts.dcdiagPassed.Count -and -not $facts.dcdiagFailed.Count) { $facts.dcdiagText = @($diag | Select-Object -First 20) }
+    $csv = Invoke-RoleTool 'repadmin.exe' @('/showrepl', 'localhost', '/csv')
+    # Columns by position because the headers are localized: 3 naming
+    # context, 5 source DC, 7 number of failures.
+    $rows = @($csv | Where-Object { $_ -match '^showrepl_' -and $_ -notmatch '^showrepl_COLUMNS' } | ConvertFrom-Csv -Header (0..10 | ForEach-Object { 'c' + $_ }))
+    foreach ($row in $rows) {
+        $facts.replLinks++
+        $failures = 0
+        [void][int]::TryParse([string]$row.c7, [ref]$failures)
+        if ($failures -gt 0) { $facts.replFailing += ([string]$row.c3 + ' from ' + [string]$row.c5 + ': ' + $failures + ' failure(s)') }
+    }
+    $time = Invoke-RoleTool 'w32tm.exe' @('/query', '/source')
+    $facts.timeSource = (($time | Where-Object { $_.Trim() }) -join ' ').Trim()
+    $nl = Invoke-RoleTool 'nltest.exe' @('/dsgetdc:' + $facts.domainName)
+    $facts.nltestOk = [bool]($nl | Where-Object { $_ -match 'completed successfully' })
+    if (-not $facts.nltestOk) { $facts.nltestText = (($nl | Select-Object -First 3) -join ' ') }
+    try {
+        $answer = @([System.Net.Dns]::GetHostAddresses($facts.domainName))
+        $facts.dnsOk = ($answer.Count -gt 0)
+    } catch { $facts.dnsText = $_.Exception.Message }
+    try {
+        $boot = (Get-WmiObject -Class Win32_OperatingSystem).ConvertToDateTime((Get-WmiObject -Class Win32_OperatingSystem).LastBootUpTime)
+        $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Directory Service'; Id = 2095, 1988; StartTime = $boot } -ErrorAction Stop)
+        $facts.rollbackEvents = @($events | Select-Object -First 10 | ForEach-Object { [pscustomobject]@{ id = [int]$_.Id; time = $_.TimeCreated.ToUniversalTime().ToString('o'); message = ([string]$_.Message).Split("`n")[0] } })
+    } catch { }
+    try {
+        $rootDse = [ADSI]'LDAP://localhost/RootDSE'
+        $facts.highestUSN = [string]$rootDse.highestCommittedUSN
+    } catch { $facts.errors += ('RootDSE: ' + $_.Exception.Message) }
+    return $facts
+}
+
+function Invoke-RoleCheck {
+    $plan = $null
+    if ($PlanPath -and (Test-Path -LiteralPath $PlanPath)) { $plan = Read-JsonFile $PlanPath }
+    $roles = @()
+    if ($plan) { $roles = @($plan.roles) }
+    $os = Get-WmiObject -Class Win32_OperatingSystem
+    $cs = Get-WmiObject -Class Win32_ComputerSystem
+    $profiles = @()
+    try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; category = [string]$_.NetworkCategory } }) } catch { }
+    $result = [pscustomobject]@{ computer = $env:COMPUTERNAME; bootTime = $os.ConvertToDateTime($os.LastBootUpTime).ToUniversalTime().ToString('o'); domain = [string]$cs.Domain; domainRole = [int]$cs.DomainRole; profiles = $profiles; sql = $null; dc = $null }
+    if ($roles -contains 'sql') { $result.sql = Get-RoleSqlFacts ([bool]$plan.checkdb) }
+    if ($roles -contains 'dc') { $result.dc = Get-RoleDcFacts }
+    Write-GuestLog ('Role checks read on ' + $env:COMPUTERNAME + '.')
+    return $result
+}
+
 $exitCode = 0
 $result = $null
 try {
@@ -1395,6 +1593,7 @@ try {
         'SaveBitLocker' { $result = Invoke-SaveBitLocker }
         'Activate' { $result = Invoke-Activate }
         'AutoFixup' { $result = Invoke-AutoFixup }
+        'RoleCheck' { $result = Invoke-RoleCheck }
     }
     Write-JsonFile $ResultPath ([pscustomobject]@{ ok = $true; mode = $Mode; result = $result })
 }

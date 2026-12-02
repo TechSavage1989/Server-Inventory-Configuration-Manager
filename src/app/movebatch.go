@@ -259,6 +259,14 @@ type mbVM struct {
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
+	// Role is the operator's choice of this VM's role ("" detects it,
+	// rolecut.go): "sql", "dc", "sql,dc" or "none". A SQL Server or domain
+	// controller is read in full at cutover and checked inside the new VM.
+	Role string `json:"role,omitempty"`
+	// CBTUntrusted says why the next round reads every block instead of
+	// trusting change tracking (a round failed part way); cleared by the
+	// next successful round.
+	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -1745,8 +1753,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	vmCopy := *vm
 	r.mu.Unlock()
 	log := func(text string) { r.logFor(vmCopy.Name, text) }
+	// copying is set once the round reached the disks: only a round that
+	// failed after that leaves change tracking untrusted (rolecut.go).
+	copying := false
 	progress := func(disk string, p vmCopyProgress) {
 		r.mu.Lock()
+		copying = true
 		if live := r.live[key]; live != nil {
 			live.Disks[disk] = p
 		}
@@ -1760,6 +1772,18 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		r.mu.Unlock()
 	}
 	ctx = vmWithStage(ctx, stage)
+	// Every block is read instead of trusting change tracking after a
+	// failed round, and at the cutover of a SQL Server or domain controller.
+	fullWhy := vmCopy.CBTUntrusted
+	if item.Cutover {
+		if why := rcFullReadWhy(r.rolesOf(&snapshot, &vmCopy)); why != "" {
+			fullWhy = why
+		}
+	}
+	if fullWhy != "" {
+		log("Reading every block this round: " + fullWhy + ".")
+	}
+	ctx = vmWithFullRead(ctx, fullWhy)
 	started := r.now()
 	var result *vmMoveResult
 	var err error
@@ -1831,7 +1855,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithStage(context.Background(), stage), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1898,6 +1922,11 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if placement.Chosen != "" {
 			vm.StartedOn = vmCopy.StartedOn
 		}
+	}
+	if err == nil {
+		vm.CBTUntrusted = ""
+	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
+		vm.CBTUntrusted = rcUntrustedAfterFailure
 	}
 	switch {
 	case err == nil && item.Cutover:
@@ -2409,6 +2438,10 @@ type mbVMView struct {
 	// CutoverBlocked says why a cutover whose time has passed has not
 	// started ("" when none is overdue or it is about to start).
 	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
+	// Roles and RoleWhy are the VM's SQL Server and domain controller roles
+	// and how they were found (rolecut.go), filled in by the handler.
+	Roles   []string `json:"roles,omitempty"`
+	RoleWhy string   `json:"roleWhy,omitempty"`
 }
 
 type mbPlanView struct {
