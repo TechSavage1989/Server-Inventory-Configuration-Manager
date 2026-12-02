@@ -131,6 +131,9 @@ func TestVMStepsAskWhereTheVMRunsNow(t *testing.T) {
 		{"tcheckpoint_windows.go", "func (a *application) tcRun(", "runHyperV("},
 		{"movebatch_ha_windows.go", "func (t *mbHostTarget) ClusterRole(", "planVMNodeNow("},
 		{"movebatch_rollback_windows.go", "func (t *mbHostTarget) DeleteNewVM(", "planVMNodeNow("},
+		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagRead(", "diagNodeNow("},
+		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagTurnOff(", "diagNodeNow("},
+		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagNewIdentity(", "diagNodeNow("},
 	}
 	for _, c := range checks {
 		data, err := os.ReadFile(c.file)
