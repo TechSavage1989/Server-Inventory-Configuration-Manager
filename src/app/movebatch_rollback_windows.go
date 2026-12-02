@@ -121,9 +121,9 @@ func (t *mbHostTarget) DeleteNewVM(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	}
 	// The VM is removed on the node it was created on (placement may have
 	// started it on another node than the plan's).
-	node := host
-	if node == "" {
-		node = mbVMNode(plan, vm)
+	node, err := t.planVMNodeNow(ctx, plan, vm, id, host, log)
+	if err != nil {
+		return err
 	}
 	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, node, func(report string) string { return mbRBDeleteScript(id, name, copies, report) })
 	if err != nil {

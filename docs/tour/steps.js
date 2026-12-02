@@ -595,7 +595,7 @@ window.TOUR_STEPS = [
   "title": "Migration plans and waves",
   "where": "Migration and replication → Migration plans",
   "runs": "the Hyper-V host (or an admin computer for a remote host or cluster)",
-  "lede": "Seed many VMs from a start time, keep them in sync every 5 to 1440 minutes, test any VM, then cut over now or on a schedule, wave by wave. SQL Server and domain controller VMs are copied in full at cutover and checked inside Windows before they count as fixed up; All plans lists every VM of every plan at once.",
+  "lede": "Seed many VMs from a start time, keep them in sync every 5 to 1440 minutes, test any VM, then cut over now or on a schedule, wave by wave. SQL Server and domain controller VMs are copied in full at cutover and checked inside Windows before they count as fixed up; All plans lists every VM of every plan at once, plans are picked from one dropdown, and each row shows what runs now as a short step, a thin bar and its time left.",
   "shots": [
    {
     "name": "migration-plans",
@@ -1326,7 +1326,7 @@ window.TOUR_STEPS = [
     "screen": "Help → Settings",
     "pins": [
      [
-      "#cfmStyleTick",
+      "#cfmStyleSelect",
       "Confirmations",
       "How every changing action asks first: a tick box (default), a dialog, a typed name, or not at all."
      ],

@@ -115,13 +115,18 @@ type asRow struct {
 	// when a cutover stopped because no Hyper-V host had room
 	// (movebatch_place.go); the row offers Start on <node> instead.
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is a Make room run on that VM (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Plan name, for the Start on confirmation.
 	PlanName string `json:"planName,omitempty"`
 	// Live is a plan VM's running round with its phase (shutdown,
 	// snapshot, copy, verify, create), and Seeded whether a whole copy
 	// exists, so the row says the same step as the plan's own row.
-	Live   *mbLiveView `json:"live,omitempty"`
-	Seeded bool        `json:"seeded,omitempty"`
+	Live *mbLiveView `json:"live,omitempty"`
+	// DiagStep is Diagnose start problem's running step (movebatch_diagnose.go),
+	// shown in the row like any other running step.
+	DiagStep string `json:"diagStep,omitempty"`
+	Seeded   bool   `json:"seeded,omitempty"`
 	// RolledBack is a plan VM's rollback while it is held (rule 128): what
 	// was rolled back and the step running now (deleting the new VM,
 	// checking the copies) with its progress.
@@ -399,6 +404,9 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.LagSeconds = int64(now.Sub(vm.LastSync).Seconds())
 	}
 	row.Live, row.Seeded = vm.Live, vm.Seeded
+	if mbDiagBusy(&vm.mbVM) {
+		row.DiagStep = vm.Diag.Step
+	}
 	if vm.Live != nil {
 		row.Percent, row.BytesRead, row.BytesPerSecond, row.SecondsLeft = vm.Live.Percent, vm.Live.BytesRead, vm.Live.BytesPerSecond, vm.Live.SecondsLeft
 		if vm.Live.Phase == "verify" {
@@ -435,6 +443,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
 	case vm.State == mbFailed && vm.Placement != nil && vm.Placement.Chosen == "" && vm.Placement.Why != "":
 		row.State, row.Reason, row.Placement, row.PlanName = asFailed, vm.Placement.Why, vm.Placement, plan.Name
+		row.Rebalance = vm.Rebalance
 	case plan.Paused:
 		row.State, row.Reason = asPaused, "Paused with the whole plan "+plan.Name+" (every VM in it). Resume carries on with this VM only."
 	case vm.Paused:

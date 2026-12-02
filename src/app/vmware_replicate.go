@@ -155,6 +155,8 @@ type vmReplicaResult struct {
 	VM         string `json:"vm"`
 	PowerState string `json:"powerState"`
 	EnabledCBT bool   `json:"enabledCbt"`
+	// ResetCBT says this round turned change tracking off and on again.
+	ResetCBT bool `json:"resetCbt,omitempty"`
 	// EjectedMedia names the drives set to a client device by this round.
 	EjectedMedia []string              `json:"ejectedMedia,omitempty"`
 	Disks        []vmReplicaDiskResult `json:"disks"`
@@ -514,6 +516,9 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	if fullWhy == "" {
 		fullWhy = vmFullReadFrom(ctx)
 	}
+	if fullWhy == "" && vmResetCBTFrom(ctx) {
+		fullWhy = rcUntrustedReset
+	}
 	if fullWhy == "" && machine.Runtime.ConsolidationNeeded != nil && *machine.Runtime.ConsolidationNeeded {
 		fullWhy = "vSphere says this VM's disks need consolidation, which can leave changed block tracking incomplete, so every block is read"
 	}
@@ -608,6 +613,12 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 			return nil, fmt.Errorf("could not turn on changed block tracking: %w", err)
 		}
 		cbt, result.EnabledCBT = true, true
+	}
+	if cbt && vmResetCBTFrom(ctx) {
+		if err := vmResetChangeTracking(ctx, vmObject, machine, options.RecordFolder, log); err != nil {
+			return nil, err
+		}
+		result.ResetCBT = true
 	}
 
 	// The disks as they are just before the snapshot (with the change IDs

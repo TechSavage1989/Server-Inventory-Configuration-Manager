@@ -80,6 +80,10 @@ type mbSettings struct {
 	// otherwise a successful cutover renames it "MIGRATED - DO NOT POWER ON
 	// - <name>" and adds a note (movebatch_mark.go), which Roll back undoes.
 	KeepSourceName bool `json:"keepSourceName,omitempty"`
+	// RenameAfterHours keeps the old VM's own name this many hours after
+	// its cutover (the rollback window, movebatch_window.go); 0 renames it
+	// as soon as its role checks passed.
+	RenameAfterHours int `json:"renameAfterHours,omitempty"`
 	// NewIdentity lets Hyper-V give each new VM its own BIOS UUID and
 	// serial number; otherwise the cutover gives it the old VM's
 	// (vmidentity.go), so RMM, monitoring and remote access agents see the
@@ -95,6 +99,10 @@ type mbSettings struct {
 	// chunks that differ. Stored as the inverse so plans saved earlier keep
 	// the full read.
 	TrustRoleCBT bool `json:"trustRoleCBT,omitempty"`
+	// SkipRoleGate turns off the check of a SQL Server's or domain
+	// controller's old server before its cutover (rolecut_gate.go). Stored
+	// as the inverse so plans saved earlier check.
+	SkipRoleGate bool `json:"skipRoleGate,omitempty"`
 	// FixUp fixes each new VM up once it has started (guest_autofix.go):
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
@@ -253,6 +261,9 @@ type mbVM struct {
 	// Volumes is what each partition of the copies holds (NTFS, BitLocker
 	// and so on), read from the copies after each round (vmvolumes.go).
 	Volumes []vmVolumeInfo `json:"volumes,omitempty"`
+	// Diag is the latest Diagnose start problem result and boot test
+	// (movebatch_diagnose.go).
+	Diag *mbDiag `json:"diag,omitempty"`
 	// CutoverPoint makes the cutover start the new VM from an earlier
 	// recovery point: the source is shut down and its last changes copied
 	// as usual (kept as a point too), then the copies go back to this point
@@ -265,6 +276,8 @@ type mbVM struct {
 	Node      string       `json:"node,omitempty"`
 	StartedOn string       `json:"startedOn,omitempty"`
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is the last Make room run (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
@@ -279,14 +292,29 @@ type mbVM struct {
 	// trusting change tracking (a round failed part way); cleared by the
 	// next successful round.
 	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
+	// ResetCBT asks the next round to turn the VMware VM's change tracking
+	// off and on again before it reads every block (movebatch_resetcbt.go);
+	// cleared by the next successful round.
+	ResetCBT bool `json:"resetCbt,omitempty"`
 	// Attention is what the last round's clean-up left on the source VM (its
 	// replication snapshot still there, disks that need consolidating or run
 	// on a delta), read again after the snapshot was removed
 	// (vmware_cleanupcheck.go); "" when the VM was clean. The next round
 	// reads every block while it is set.
 	Attention string `json:"attention,omitempty"`
+	// Gate is the last check of the old server before a cutover (a SQL
+	// Server or domain controller, rolecut_gate.go); GateOverride is set when
+	// the operator chose to cut over once without it.
+	Gate *rcGate `json:"gate,omitempty"`
+	// TestCheck is the SQL Server checks on the latest test VM
+	// (rolecut_testvm.go); a SQL Server's cutover waits until they pass.
+	TestCheck    *rcTestCheck `json:"testCheck,omitempty"`
+	GateOverride time.Time    `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
+	// bootTest makes StartTest build Diagnose start problem's plain boot
+	// test VM instead of the plan's test VM (not saved).
+	bootTest bool
 }
 
 // mbPointsTarget is a target whose copies keep recovery points.
@@ -354,6 +382,9 @@ func mbValidateSettings(s *mbSettings) error {
 	}
 	if cxEmpty(s.CutoverActions) && s.CutoverActions != nil && len(s.CutoverActions.DNS.Approved) == 0 {
 		s.CutoverActions = nil
+	}
+	if err := mbCheckRenameWindow(s.RenameAfterHours); err != nil {
+		return err
 	}
 	if s.SyncMinutes == 0 {
 		s.SyncMinutes = 60
@@ -588,6 +619,12 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				// Its copies are being read back; it syncs once that ends.
 				continue
 			}
+			if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+				// A boot test VM may run on children of the copies, or the
+				// new VM's disk is being read; nothing writes to the
+				// copies meanwhile.
+				continue
+			}
 			if mbLeftoverBusy(vm) {
 				// A VM an earlier cutover left is being removed and the
 				// copies may be checked; nothing writes to them meanwhile.
@@ -765,6 +802,9 @@ type mbLiveView struct {
 	VerifyTotalBytes     int64 `json:"verifyTotalBytes,omitempty"`
 	VerifyBytesPerSecond int64 `json:"verifyBytesPerSecond,omitempty"`
 	VerifySecondsLeft    int64 `json:"verifySecondsLeft,omitempty"`
+	// Stopping says the round was asked to stop and is cleaning up (its
+	// snapshot or checkpoint is being removed): "pause" or "install".
+	Stopping string `json:"stopping,omitempty"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
@@ -860,6 +900,9 @@ type mbRunner struct {
 	path   string
 	plans  []*mbPlan
 	target mbTarget
+	// windowTried holds the rollback windows whose rename was started
+	// (movebatch_window.go), once per run.
+	windowTried map[string]bool
 	// claim marks a sweep as copying, so steps that would change the same
 	// VMs or the session wait; it returns a reason when it cannot start.
 	claim func(mbClaim) (release func(), reason string)
@@ -871,11 +914,22 @@ type mbRunner struct {
 	logVM func(vm, text string)
 	// act, when set, records the outcome of a cutover among the VM's
 	// recent actions (vmactions.go).
-	act       func(vm, plan, result, text string)
-	now       func() time.Time
+	act func(vm, plan, result, text string)
+	now func() time.Time
+	// diagPoll, when set, is how often a boot test asks the host (tests).
+	diagPoll  time.Duration
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
+	// rounds holds each running copy round's own cancel by plan|VM, so
+	// pausing one VM or installing an update stops that round alone
+	// (cutovers have none: they are never stopped). stopping says why a
+	// round was asked to stop ("pause" or "install") until it has.
+	rounds   map[string]context.CancelFunc
+	stopping map[string]string
+	// holding, while set, keeps sweeps from starting anything and is the
+	// reason they give (an update install waiting for rounds to stop).
+	holding string
 	// running counts the rounds and cutovers running now, in all and per
 	// plan. Sweeps overlap: a long first copy never keeps another VM's
 	// scheduled sync from starting (2026-11-30, MCHCAI waited behind a
@@ -918,7 +972,7 @@ type mbHooks interface {
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
-	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, planRunning: map[string]int{}, active: map[string]mbWork{},
+	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, rounds: map[string]context.CancelFunc{}, stopping: map[string]string{}, planRunning: map[string]int{}, active: map[string]mbWork{},
 		claim: func(mbClaim) (func(), string) { return func() {}, "" }, ready: func(*mbPlan) string { return "" }}
 }
 
@@ -961,7 +1015,9 @@ func (r *mbRunner) Load() error {
 		}
 	}
 	mbRollbackInterrupted(plans)
+	mbRebalanceInterrupted(plans)
 	mbLeftoverInterrupted(plans)
+	mbDiagInterrupted(plans)
 	mbMarkAdoptableAll(plans)
 	r.plans = plans
 	return nil
@@ -1128,6 +1184,11 @@ func (r *mbRunner) SetPaused(id string, paused bool) error {
 		return err
 	}
 	plan.Paused = paused
+	if paused {
+		for _, vm := range plan.VMs {
+			r.stopRoundLocked(plan.ID, vm.ID, "pause")
+		}
+	}
 	if cancel := r.cancels[plan.ID]; paused && cancel != nil {
 		cancel()
 		// Work started after a resume gets a new context.
@@ -1220,6 +1281,9 @@ func mbSyncSkipReason(vm *mbVM) string {
 	if vm.Paused && vm.State != mbDone {
 		return vm.Name + " is paused; resume it to sync"
 	}
+	if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+		return vm.Name + " is being checked (Diagnose start problem); it syncs when that ends"
+	}
 	if vm.Leftover != nil {
 		return vm.Name + " does not sync while a VM named " + vm.Name + " is on the Hyper-V host, because it may run on the copies"
 	}
@@ -1297,6 +1361,8 @@ func mbCanCutOver(vm *mbVM) string {
 		return vm.Name + " is being cut over"
 	case mbLeftoverBusy(vm):
 		return vm.Name + " is being cleaned up; it cuts over when that ends"
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		return vm.Name + " is being checked (Diagnose start problem); cut it over when that ends"
 	case !vm.Seeded && !mbOffline(vm):
 		return vm.Name + " has not finished its first copy yet"
 	}
@@ -1611,6 +1677,12 @@ func (r *mbRunner) Sweep() {
 		r.mu.Unlock()
 		return
 	}
+	if r.holding != "" {
+		// An update install stopped the copies and waits to restart.
+		r.blocked = r.holding
+		r.mu.Unlock()
+		return
+	}
 	now := r.now()
 	if mbMissedCutovers(r.plans, now) {
 		r.saveLocked()
@@ -1699,14 +1771,50 @@ func (r *mbRunner) Sweep() {
 
 	var wait sync.WaitGroup
 	for _, item := range work {
+		ctx := contexts[item.Plan.ID]
+		if !item.Cutover {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			r.mu.Lock()
+			r.roundsMap()[item.Plan.ID+"|"+item.VM.ID] = cancel
+			r.mu.Unlock()
+		}
 		wait.Add(1)
-		go func(item mbWork) {
+		go func(item mbWork, ctx context.Context) {
 			defer wait.Done()
-			r.run(contexts[item.Plan.ID], item)
+			r.run(ctx, item)
 			r.finish(item)
-		}(item)
+		}(item, ctx)
 	}
 	wait.Wait()
+}
+
+// roundsMap returns r.rounds, made when a test built the runner by hand.
+// Caller holds r.mu.
+func (r *mbRunner) roundsMap() map[string]context.CancelFunc {
+	if r.rounds == nil {
+		r.rounds = map[string]context.CancelFunc{}
+	}
+	if r.stopping == nil {
+		r.stopping = map[string]string{}
+	}
+	return r.rounds
+}
+
+// stopRoundLocked stops the running copy round of one VM, if any, and
+// says why; a cutover has no round cancel and is never stopped. It
+// reports whether a round was asked to stop. Caller holds r.mu.
+func (r *mbRunner) stopRoundLocked(planID, vmID, why string) bool {
+	key := planID + "|" + vmID
+	cancel := r.roundsMap()[key]
+	if cancel == nil {
+		return false
+	}
+	cancel()
+	if r.stopping[key] == "" {
+		r.stopping[key] = why
+	}
+	return true
 }
 
 // contexts holds each plan's running context beside its cancel. Caller
@@ -1724,6 +1832,11 @@ func (r *mbRunner) finish(item mbWork) {
 	r.mu.Lock()
 	id := item.Plan.ID
 	delete(r.active, id+"|"+item.VM.ID)
+	if cancel := r.roundsMap()[id+"|"+item.VM.ID]; cancel != nil {
+		cancel()
+	}
+	delete(r.rounds, id+"|"+item.VM.ID)
+	delete(r.stopping, id+"|"+item.VM.ID)
 	r.running--
 	if r.planRunning[id]--; r.planRunning[id] <= 0 {
 		delete(r.planRunning, id)
@@ -1806,7 +1919,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	if fullWhy != "" {
 		log("Reading every block this round: " + fullWhy + ".")
 	}
-	ctx = vmWithFullRead(ctx, fullWhy)
+	ctx = vmWithResetCBT(vmWithFullRead(ctx, fullWhy), vmCopy.ResetCBT)
 	// The VMware round reads the VM again after removing its snapshot.
 	cleanupChecked, cleanupProblem := false, ""
 	reportCleanup := func(problem string) {
@@ -1825,6 +1938,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	createTried := false
 	var memoryShort string
 	var placement *mbPlacement
+	var gate *rcGate
 	findLeftover := func() (*mbLeftover, bool) {
 		finder, ok := r.target.(mbLeftoverTarget)
 		if !ok {
@@ -1880,13 +1994,21 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				err = errors.New(memoryShort)
 				return
 			}
+			// A SQL Server or domain controller is checked on its old
+			// server first, read only; a failing check stops the cutover
+			// before anything changes (rolecut_gate.go).
+			var gateOK bool
+			if gate, gateOK = r.checkGate(&snapshot, &vmCopy, log); !gateOK {
+				err = errMBRoleGate
+				return
+			}
 			if r.hooks != nil {
 				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
 					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithCleanupReport(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithCleanupReport(vmWithResetCBT(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), vmCopy.ResetCBT), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1959,9 +2081,16 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 	}
 	if err == nil {
-		vm.CBTUntrusted = ""
+		vm.CBTUntrusted, vm.ResetCBT = "", false
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
+	}
+	if item.Cutover {
+		if gate != nil {
+			vm.Gate = gate
+		}
+		// Cutting over without the checks counts for this cutover only.
+		vm.GateOverride = time.Time{}
 	}
 	if cleanupChecked {
 		if cleanupProblem != "" && vm.Attention != cleanupProblem {
@@ -2018,6 +2147,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: "+leftover.Why)
 		}
+	case errors.Is(err, errMBRoleGate):
+		// Nothing was changed: not a failure, and never retried by itself.
+		vm.State, vm.Error, vm.CutoverAt, vm.CutoverPoint = mbReadyOrWaiting(vm), "", time.Time{}, time.Time{}
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: the old server did not pass its checks.")
+		}
 	case !item.Cutover && pgHeld(err):
 		// Waiting for space: not a failure. It asks again in a while.
 		vm.State = mbWaiting
@@ -2036,7 +2171,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if !vm.LastSync.IsZero() {
 			vm.LastAttempt = vm.LastSync
 		}
-		vm.SyncNow = !plan.Paused
+		vm.SyncNow = !plan.Paused && !vm.Paused
 		r.logFor(vm.Name, "stopped; the next round resumes where this one stopped.")
 	default:
 		vm.State, vm.Error = mbFailed, err.Error()
@@ -2179,6 +2314,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	case mbVerifyRunning(vm):
 		r.mu.Unlock()
 		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		r.mu.Unlock()
+		return errors.New(vm.Name + " has a boot test VM on its copies; remove it first")
 	case vm.State != mbReady && !(vm.State == mbFailed && vm.Seeded && !point.IsZero()):
 		r.mu.Unlock()
 		return errors.New(vm.Name + " must be in sync (its last round finished) to test it, or choose one of its recovery points")
@@ -2228,6 +2366,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		return err
 	}
 	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + mbSettingsFor(plan.Settings, vm).TestSwitch, false: "disconnected"}[mbSettingsFor(plan.Settings, vm).TestSwitch != ""]))
+	if hook, ok := r.hooks.(mbTestHook); ok {
+		go hook.AfterTestStarted(snapshot, *vm, *test)
+	}
 	return r.saveLocked()
 }
 
@@ -2563,6 +2704,7 @@ func (r *mbRunner) View() ([]mbPlanView, bool, string) {
 			}
 			if live := r.live[plan.ID+"|"+vm.ID]; live != nil {
 				v := live.view(now)
+				v.Stopping = r.stopping[plan.ID+"|"+vm.ID]
 				item.Live = &v
 			}
 			view.VMs = append(view.VMs, item)

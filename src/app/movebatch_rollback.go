@@ -49,6 +49,9 @@ type mbRollback struct {
 	Error   string `json:"error,omitempty"`
 	// Again is when Migrate again finished preparing; the VM syncs again.
 	Again time.Time `json:"again,omitempty"`
+	// SourceCheck is the SQL Server and DC check of the old server after
+	// the rollback (movebatch_sourcecheck.go), for a VM with such a role.
+	SourceCheck *rcGate `json:"sourceCheck,omitempty"`
 }
 
 const (
@@ -181,6 +184,8 @@ func (r *mbRunner) BeginRollbackAction(id, vmID string, again bool) error {
 		err = fmt.Errorf("%s is not rolled back", vm.Name)
 	case vm.RolledBack.Step != "":
 		err = fmt.Errorf("%s is busy: %s", vm.Name, mbRollbackText(vm.RolledBack))
+	case mbDiagBusy(vm) || mbBootTestHolds(vm):
+		err = fmt.Errorf("%s is being checked (Diagnose start problem); try again when that ends, or remove its boot test VM", vm.Name)
 	case !again && !vm.RolledBack.Deleted.IsZero():
 		err = fmt.Errorf("the new VM of %s was already deleted", vm.Name)
 	case again && (!vm.Seeded || len(vm.Disks) == 0) && !mbOffline(vm):

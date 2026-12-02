@@ -177,6 +177,10 @@ type mbHostTarget struct{ a *application }
 // machine finds the plan VM in the live inventory, by ID and name.
 func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine, error) {
 	a := t.a
+	if vm.bootTest {
+		m, err := a.diagMachine(plan, vm)
+		return nil, m, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	inventory := a.vmware.inventoryFor(plan.Server)
@@ -365,7 +369,12 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	return id, notes, nil
 }
 
-func mbTestName(vm *mbVM) string { return vm.Name + "-TEST" }
+func mbTestName(vm *mbVM) string {
+	if vm.bootTest {
+		return mbBootTestName(vm)
+	}
+	return vm.Name + "-TEST"
+}
 
 func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, log func(string)) (*mbTest, error) {
 	_, m, err := t.machine(plan, vm)
@@ -397,7 +406,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	switches := map[string]string{}
 	for _, nic := range m.NICs {
-		switches[nic.Network] = mbSettingsFor(plan.Settings, vm).TestSwitch
+		switches[nic.Network] = mbTestSwitch(plan, vm)
 	}
 	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
@@ -408,6 +417,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	for index := range hyperV.Adapters {
 		hyperV.Adapters[index].VLAN, hyperV.Adapters[index].MAC = 0, ""
 	}
+	mbPlainBootTest(hyperV, plan, vm)
 	test := &mbTest{Name: name, Folder: vm.CopyFolder, Copies: copies, Children: children, Started: time.Now().UTC()}
 	log("Making the test VM " + name + " on differencing disks.")
 	out, err := vmRunPowerShell(replFailoverScriptWith(hyperV, vm.CopyFolder, copies, children, built != nil))
@@ -508,6 +518,13 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Node is the node the "setNode" and "startOn" actions choose ("" is
 		// automatic, movebatch_place.go).
 		Node string `json:"node"`
+		// RebalanceHash is the Make room plan the operator confirmed
+		// (movebatch_rebalance.go).
+		RebalanceHash string `json:"rebalanceHash"`
+		// DynamicHash and Dynamic are the Make room with Dynamic Memory
+		// list the operator confirmed and the VMs and values chosen in it.
+		DynamicHash string      `json:"dynamicHash"`
+		Dynamic     []mbDynPick `json:"dynamic"`
 		// Waves gives a VM's wave on create, from an imported list; a VM
 		// without one keeps its wave from Plan and runbook.
 		Waves map[string]int `json:"waves"`
@@ -859,6 +876,80 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
 			return
 		}
+	case "rebalance":
+		// Make room: live migrate other clustered VMs so one node has room,
+		// then cut over there. Without the plan's hash it only reads.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.RebalanceHash == "" || !confirmed() {
+			ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+			p, perr := runner.Placement(ctx, input.ID, input.VMIDs[0])
+			cancel()
+			if perr != nil {
+				err = perr
+				break
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
+			return
+		}
+		ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+		plan, berr := runner.BeginRebalance(ctx, input.ID, input.VMIDs[0], input.RebalanceHash)
+		cancel()
+		if errors.Is(berr, errMBRebalanceChanged) {
+			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": berr.Error(), "rebalance": plan})
+			return
+		}
+		if berr != nil {
+			err = berr
+			break
+		}
+		if plan == nil {
+			// It fits now without moving anything: cut over where it fits.
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
+			break
+		}
+		go runner.RunRebalance(input.ID, input.VMIDs[0], *plan)
+	case "dynamicMemory":
+		// Make room by switching other running Windows VMs of one node to
+		// Dynamic Memory, then cut over there. Without the list's hash and
+		// the plan's name it only reads.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.DynamicHash == "" || !confirmed() {
+			ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+			p, perr := runner.Placement(ctx, input.ID, input.VMIDs[0])
+			cancel()
+			if perr != nil {
+				err = perr
+				break
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
+			return
+		}
+		ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+		plan, changes, berr := runner.BeginDynamic(ctx, input.ID, input.VMIDs[0], input.DynamicHash, input.Dynamic)
+		cancel()
+		if errors.Is(berr, errMBDynamicChanged) {
+			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": berr.Error(), "dynamic": plan})
+			return
+		}
+		if berr != nil {
+			err = berr
+			break
+		}
+		if plan == nil {
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
+			break
+		}
+		go runner.RunDynamic(input.ID, input.VMIDs[0], *plan, changes)
 	case "startOn":
 		// Start on <node> instead: choose the node, then cut over now. The
 		// plan's name is confirmed as for any cutover (rule 55).
@@ -879,6 +970,44 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "checkGate":
+		// Check the old server of a SQL Server or domain controller again,
+		// read only (rolecut_gate.go).
+		err = runner.CheckGateNow(input.ID, input.VMIDs)
+	case "testChecks":
+		// Run the SQL Server checks on the VM's test VM again (read only,
+		// rolecut_testvm.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = a.runTestRoleChecksAgain(input.ID, input.VMIDs[0])
+	case "cutoverNoChecks":
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now and it is cut over without checking its old server first.")
+			return
+		}
+		if err = runner.CutOverWithoutChecks(input.ID, input.VMIDs, input.Confirm); err == nil {
+			go runner.Sweep()
+		}
+	case "checkSource":
+		// Reads the rolled-back VM's old server again (SQL Server and DC
+		// checks, read only).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.CheckSourceNow(input.ID, input.VMIDs[0])
+	case "resetCBT":
+		// Turns the VMware VM's change tracking off and on again in its next
+		// round, which reads every block (movebatch_resetcbt.go).
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: change tracking is turned off and on again on the VMware VM and every block is read in its next round.")
+			return
+		}
+		if err = runner.ResetCBT(input.ID, input.VMIDs); err == nil {
+			go runner.Sweep()
+		}
 	case "cutoverActions":
 		if input.CutoverActions == nil {
 			input.CutoverActions = &cxSettings{}
@@ -960,6 +1089,44 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 		err = runner.BeginRollbackAction(input.ID, input.VMIDs[0], input.Action == "migrateAgain")
+	case "diagnose", "diagBootTest", "diagEndBootTest", "diagTurnOff", "diagNewIdentity":
+		// Diagnose start problem (movebatch_diagnose.go). Checking and the
+		// boot test change nothing on the new VM or the copies; turning a
+		// VM whose Windows is not running off and giving it its own
+		// hardware ID are confirmed with the VM's name (rule 55).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.Action == "diagTurnOff" || input.Action == "diagNewIdentity" {
+			name := ""
+			plans, _, _ := runner.View()
+			for _, p := range plans {
+				if p.ID == input.ID {
+					for _, v := range p.VMs {
+						if v.ID == input.VMIDs[0] {
+							name = v.Name
+						}
+					}
+				}
+			}
+			if name == "" || !strings.EqualFold(strings.TrimSpace(input.Confirm), name) {
+				fail(http.StatusBadRequest, "Confirm with the VM's name.")
+				return
+			}
+		}
+		switch input.Action {
+		case "diagnose":
+			err = runner.BeginDiagnose(input.ID, input.VMIDs[0])
+		case "diagBootTest":
+			err = runner.BeginBootTest(input.ID, input.VMIDs[0])
+		case "diagEndBootTest":
+			err = runner.BeginEndBootTest(input.ID, input.VMIDs[0])
+		case "diagTurnOff":
+			err = runner.BeginDiagTurnOff(input.ID, input.VMIDs[0])
+		case "diagNewIdentity":
+			err = runner.BeginDiagIdentity(input.ID, input.VMIDs[0])
+		}
 	case "checkLeftover":
 		// Look for a VM under the new VM's name now (read only,
 		// movebatch_leftover.go).

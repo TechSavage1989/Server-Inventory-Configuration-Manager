@@ -288,44 +288,34 @@ try {
 `
 }
 
-// guestFixHostFor works out which Hyper-V computer runs the new VM and
-// makes sure this computer can reach it. A VM of this computer's cluster
-// that runs on another node is reached through that node; when that node is
-// not connected yet it is connected by itself with the remembered account
-// or this Windows sign-in, and the fix-up carries on. Only when that cannot
-// work is the message returned, with a button that connects.
+// guestFixHostFor works out which Hyper-V computer runs the new VM now and
+// makes sure this computer can reach it (AGENTS rule 160). The host recorded
+// at the cutover is only a hint: a cluster moves VMs between nodes
+// (failover, Make room, live migration), and PowerShell Direct reaches a VM
+// only on the node it runs on now, so the owner is asked of this computer,
+// its cluster and the connected host or cluster each time. A node that is
+// not connected yet is connected by itself with the remembered account or
+// this Windows sign-in; only when that cannot work is the message returned,
+// with a button that connects.
 func (a *application) guestFixHostFor(name, hyperVID, host string) (string, error) {
 	host = strings.TrimSpace(host)
-	if host != "" && !strings.EqualFold(host, a.computerName) {
-		return host, a.guestFixReach(name, host)
+	if mbSameNode(host, a.computerName) {
+		host = ""
 	}
-	if !vmHyperVHere() {
+	if host == "" && !vmHyperVHere() && hyperVID == "" {
 		return host, &userMsg{Say: "This computer is not a Hyper-V host, and " + name + "'s Hyper-V host is not known", Do: "Open this application on the Hyper-V host that runs " + name + ", or connect to that host in Move VMs"}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	lines, err := a.runHostScript(ctx, "", guestFixLocateScript(hyperVID))
-	cancel()
-	where := ""
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "HERE" || line == "NOTFOUND" || strings.HasPrefix(line, "NODE ") {
-			where = line
-		}
+	node, err := a.vmOwnerNode(context.Background(), hyperVID, name, host, func(text string) { a.vmwareLogFor(name, "%s", text) })
+	if err != nil {
+		return host, &userMsg{Say: "This computer could not find which Hyper-V host runs " + name + " now", Do: "Check that the Hyper-V hosts of its cluster are on and reachable, then try again", Fix: &userFix{Label: "Open Move VMs", Action: "tool", Tool: "movevms"}, Details: err.Error()}
 	}
-	switch {
-	case where == "HERE":
+	if node == "" {
+		if !vmHyperVHere() {
+			return "", &userMsg{Say: name + " is not on this computer, and no Hyper-V host answered that it runs " + name, Do: "Open this application on the Hyper-V host that runs " + name + ", or connect to that host in Move VMs", Fix: &userFix{Label: "Open Move VMs", Action: "tool", Tool: "movevms"}}
+		}
 		return "", nil
-	case strings.HasPrefix(where, "NODE "):
-		node := strings.TrimSpace(strings.TrimPrefix(where, "NODE "))
-		if node == "" || strings.EqualFold(node, a.computerName) || strings.EqualFold(vmShortHost(node), vmShortHost(a.computerName)) {
-			return "", nil
-		}
-		a.vmwareLogFor(name, "%s runs on %s, so its fix-up runs there.", name, node)
-		return node, a.guestFixReach(name, node)
-	case err != nil && where == "":
-		return "", &userMsg{Say: "This computer could not look up where " + name + " runs", Do: "Try again; if it keeps failing, open this application on the Hyper-V host that runs " + name, Details: err.Error()}
 	}
-	return "", &userMsg{Say: name + " is not on this Hyper-V host or its cluster", Do: "Open this application on the Hyper-V host that runs " + name + ", or connect to that host in Move VMs", Fix: &userFix{Label: "Open Move VMs", Action: "tool", Tool: "movevms"}}
+	return node, a.guestFixReach(name, node)
 }
 
 // vmShortHost is a computer's name without its domain (an address stays
