@@ -244,7 +244,6 @@ tickers.push(function(){
   if(cv.t<=lines.length){c.log.push(lines[cv.t-1]);return;}
   c.repair={mode:cv.mode,ok:true,changes:cv.mode==='check'?0:6};end('success',cv.mode==='check'?'Check finished. Nothing was changed.':'Fixed up for '+(c.repairTarget||'the new platform')+'. Undo puts every value back.');}
 });
-})();
 /* ---------- Discovery > Other servers (read other Windows servers) ---------- */
 var RD={view:{servers:[
  {name:'fs01.contoso.example.com',source:'ad',addedAt:'2026-12-01T09:00:00Z',state:'done',percent:100,warnings:2,errors:0,sections:49,readAt:'2026-12-01T09:12:00Z',checkedAt:'2026-12-01T09:01:00Z',package:'D:\\Reports\\FS01_ServerInventory_20261201_0900',
@@ -282,3 +281,4 @@ on('/api/remotediscovery',function(q){
  else{return bad('That action is not known.');}
  RD.view.serial++;return ok(reply);
 });
+})();
