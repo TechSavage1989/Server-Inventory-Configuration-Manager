@@ -2795,6 +2795,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await next.click();await next.click();await p.locator('#hbStorageKind').selectOption('iscsi');assert(await p.locator('#hbPortals').isVisible());
   await p.locator('#hbPortals').fill('192.0.2.10:3260');await next.click();
   await p.locator('#hbClusterName').fill('HVCLU01');await p.locator('#hbClusterAddress').fill('192.0.2.90');await next.click();
+  await p.waitForFunction(()=>(document.querySelector('#hbReview')?.textContent||'').includes('Create HVCLU01'),null,{timeout:10000});
   assert((await p.locator('#hbReview').textContent()).includes('Create HVCLU01'));assert((await p.locator('#hbReview').textContent()).includes('iSCSI SAN'));
   await p.locator('#hbGuideBack').click();assert.equal(await p.locator('#hbClusterName').inputValue(),'HVCLU01');
   await next.click();await p.locator('#hbSave').click();await p.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
