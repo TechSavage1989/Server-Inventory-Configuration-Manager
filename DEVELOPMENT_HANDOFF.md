@@ -1,4 +1,8 @@
-## Unreleased: one output folder (AGENTS rule 161)
+## Unreleased: Diagnose start problem
+
+2026-12-02. Migration plans offer Diagnose start problem for a new Hyper-V VM that does not start (AGENTS rule 161): a read-only check of the VM and, while it is off, its boot disk (Startup Repair cause, storage drivers and filters, hibernation, dumps), a plain boot test VM on differencing children of the copies, and one fix button per finding (turn off a VM stuck before Windows, give the new VM its own hardware ID, roll back). Tests: `go test ./src/app -run Diagnose`, workspace check "Migration plans: Diagnose start problem". Not field-validated on a real Hyper-V host or cluster node.
+
+## Unreleased: one output folder (AGENTS rule 162)
 
 The output folder defaults to Documents\Server Inventory and Migration Manager instead of the Desktop; an installation still using the Desktop itself moves at start. Help > Settings has Save everything in, and Move earlier output here moves this application's earlier folders and packages off the Desktop (merging, never replacing or deleting). Covered by `output_tidy_test.go` and the workspace check "Everything goes to one output folder". Not field-validated: a OneDrive-redirected Desktop or Documents, and moving a large discovery folder across volumes.
 
@@ -13,6 +17,7 @@ Help > Settings is compact (one dropdown per setting) and adds Light, Dark or Fo
 ## Published 3.5.0
 
 v3.5.0 was published 2026-12-02 08:41 UTC (3:41 AM Eastern) from main 299492c (fixes #497, #498, #500, #501, #502, #504, #506 and #507, folded in #508, batch #509). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46841886060: signed build, the whole Windows suite on the signed bytes and publish passed; the published upgrade from v3.4.17 passed. The executable's SHA-256 is 1a2b608e8d1115155edd568ebff863d58457b7dd3a50ff86160b7aa29a86d61d (36056880 bytes), the baseline for the next published-upgrade check. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation.
+
 ## Release preparation for 3.5.0
 
 3.5.0 release preparation (2026-12-02). SQL Server and domain controller VMs of a migration plan are read in full at cutover, any VM is read in full after a failed round, a consolidation or an ESXi host restart, read-only role checks inside Windows gate Fixed up with Roll back offered on failure, and the old VM keeps its name until they pass (#497, rule 145). The published upgrade starts from the signed v3.4.17 executable, SHA-256 76ea82e8da6fb316e85067162ee89de0c70d390e7834e30720f379c70e2945d9. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation. It also ships the copy check that re-reads differing chunks (#501), All jobs and servers matching Migration plans with All plans (#500), right-click menus, a menu bar, icon toolbar and Tasks column (#504), local 12-hour times (#498), Mark as fixed up on a failed step (#502) and starting a plan's VM on any node of this computer's cluster (#507).
