@@ -9,6 +9,10 @@ Diagnose start problem (#515):
 
 v3.5.1 was published 2026-12-02 11:39 UTC (6:39 AM Eastern) from main ff4ab37 (batch #529 merge commit 9e2e332 with #510, #512, #513, #514, #516, #517, #518, #519, #525, #526 and #527). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46871514339 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.0. Stable EXE SHA-256 e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd, 36340520 bytes. Not field-validated: the stacked row progress and Stop copies and install on a real Hyper-V host, and the Hyper-V memory balancer check (#525) during a real cutover.
 
+## Unreleased: one output folder (AGENTS rule 163)
+
+The output folder defaults to Documents\Server Inventory and Migration Manager instead of the Desktop; an installation still using the Desktop itself moves at start. Help > Settings has Save everything in, and Move earlier output here moves this application's earlier folders and packages off the Desktop (merging, never replacing or deleting). Covered by `output_tidy_test.go` and the workspace check "Everything goes to one output folder". Not field-validated: a OneDrive-redirected Desktop or Documents, and moving a large discovery folder across volumes.
+
 ## Published 3.5.1
 
 v3.5.1 was published 2026-12-02 11:39 UTC (6:39 AM Eastern) from main ff4ab37 (fixes #510, #512, #513, #514, #516, #517, #518, #519, #525 and #527, batch #529 merge commit 9e2e332). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46871514339: signed build, the whole Windows suite on the signed bytes and publish passed. The executable's SHA-256 is e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd (36340520 bytes), the baseline for the next published-upgrade check. The rows during a real Migrate again on a Hyper-V host still need field validation.

@@ -134,6 +134,7 @@ func TestVMStepsAskWhereTheVMRunsNow(t *testing.T) {
 		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagRead(", "diagNodeNow("},
 		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagTurnOff(", "diagNodeNow("},
 		{"movebatch_diagnose_windows.go", "func (t *mbHostTarget) DiagNewIdentity(", "diagNodeNow("},
+		{"guest_offline_windows.go", "func (a *application) guestFixHostFor(", "a.vmOwnerNode("},
 	}
 	for _, c := range checks {
 		data, err := os.ReadFile(c.file)
