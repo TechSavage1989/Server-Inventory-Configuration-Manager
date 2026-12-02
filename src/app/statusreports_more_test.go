@@ -57,8 +57,8 @@ func TestStatusReportsDescribeTheEnvironmentAsItRunsNow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range doc.Sections {
-		if strings.Contains(s.Title, in.Inventories[1].Server) {
-			t.Fatalf("a chosen environment must leave the others out: %s", s.Title)
+		if strings.Contains(s.Title, in.Inventories[1].Server) || strings.Contains(s.Group, in.Inventories[1].Server) || (s.Group != "" && !strings.Contains(s.Group, "vcenter.example.com")) {
+			t.Fatalf("a chosen environment must leave the others out: %s / %s", s.Group, s.Title)
 		}
 	}
 	empty := srSampleInput()
