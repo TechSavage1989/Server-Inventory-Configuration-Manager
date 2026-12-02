@@ -773,7 +773,9 @@ func vmReadFull(ctx context.Context, source io.ReaderAt, p []byte, offset int64,
 }
 
 // vmVerifyCopy reads the copy (a VHDX or a raw disk) back and checks every
-// chunk against the hash recorded when it was copied.
+// chunk against the hash recorded when it was copied. A chunk that differs
+// loses its hash and the record is marked unfinished, so the next pass reads
+// it from the source again even when change tracking reports no change.
 func vmVerifyCopy(ctx context.Context, disk io.ReaderAt, state *vmCopyState) error {
 	buffer := make([]byte, state.ChunkSize)
 	report, _ := ctx.Value(vmVerifyProgressKey{}).(func(done, total int))
@@ -781,6 +783,7 @@ func vmVerifyCopy(ctx context.Context, disk io.ReaderAt, state *vmCopyState) err
 	if report != nil {
 		report(0, total)
 	}
+	bad, first := 0, int64(0)
 	for index, want := range state.Hashes {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -803,8 +806,20 @@ func vmVerifyCopy(ctx context.Context, disk io.ReaderAt, state *vmCopyState) err
 			got = hex.EncodeToString(sum[:])
 		}
 		if got != want {
-			return fmt.Errorf("verification failed at %s: the copy does not match the source", vmFormatBytes(offset))
+			// Forget what the record says this chunk holds, so the next pass
+			// reads it from the source again whatever changed-block tracking
+			// reports (something wrote to the copy outside this application,
+			// and the source has not changed there).
+			state.Hashes[index] = ""
+			if bad == 0 {
+				first = offset
+			}
+			bad++
 		}
+	}
+	if bad > 0 {
+		state.Complete, state.Verified = false, false
+		return fmt.Errorf("verification failed at %s: the copy does not match the source (%d of %d chunks differ; the next copy reads them again)", vmFormatBytes(first), bad, total)
 	}
 	if report != nil {
 		report(total, total)
