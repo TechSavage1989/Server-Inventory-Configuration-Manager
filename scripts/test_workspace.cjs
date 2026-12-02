@@ -1933,6 +1933,23 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#statusLight').click();await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='light');
   assert.deepEqual(f.uiCalls,[{theme:'dark'},{theme:'light'}]);assert.equal(await f.page.locator('#statusDark').getAttribute('aria-pressed'),'false');
  }finally{await f.close();}});
+ await check('A VMware VM a plan cut over opens its new VM\'s console and its plan row from Discovery',async()=>{const f=await fixture(browser);try{
+  const id='0f0e0d0c-1111-2222-3333-444455556666';
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{node:'hv-host01'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},
+   vms:[{id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:id,startedOn:'hv-host02',lastSync:new Date().toISOString()}]}];
+  await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'environment');await openVm(f,'vm-app01');
+  const nb=f.page.locator('#vmObjActions #vmNewConsoleButton');await nb.waitFor({timeout:15000});
+  assert.equal(await nb.textContent(),'Open new VM console');
+  await f.page.locator('#tbContext [data-tb-for="vmNewConsoleButton"]').waitFor({timeout:5000});
+  await f.page.locator('#vmInvTree li[data-inv-id="vm:vm-app01"] > .vm-inv-row').click({button:'right'});
+  const menu=f.page.locator('.ctx-menu');await menu.waitFor();
+  const labels=await menu.locator('button').evaluateAll(l=>l.map(b=>b.getAttribute('data-ctx')));
+  assert(labels.some(x=>/Open new VM console/.test(x||'')),'the right-click menu offers it: '+JSON.stringify(labels));
+  assert(labels.includes('Show in Migration plans'),'and the plan row');
+  await menu.locator('button[data-ctx="Show in Migration plans"]').click();
+  await f.page.waitForFunction(()=>document.querySelector('#mpPane .dp-title')&&document.querySelector('#mpPane .dp-title').textContent==='APP01',null,{timeout:15000});
+ }finally{await f.close();}});
  await check('Every disabled button and menu item says why on hover',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
   const offs=()=>f.page.evaluate(()=>Array.prototype.filter.call(document.querySelectorAll('button,[role=menuitem]'),b=>(b.disabled||b.getAttribute('aria-disabled')==='true')&&b.getClientRects().length&&!b.closest('.hidden,[hidden]'))

@@ -8501,7 +8501,25 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var v=vmwareState()||{},t=v.target||{},made=t.created&&t.created[vm.id];
     if(made&&made.vm&&made.vm.id){box.appendChild(consoleButton({platform:made.platform,id:made.vm.id,name:made.vm.name||vm.name,host:''},'Console on '+cnPlatformName(made.platform)));}
     if(v.move&&v.move.vm===vm.name&&v.move.hyperVId){box.appendChild(consoleButton({platform:'hyperv',id:v.move.hyperVId,name:vm.name,host:v.move.host||''},'Console of the new VM'));}
+    // A VMware VM a migration plan cut over (renamed MIGRATED) opens the
+    // console of the Hyper-V VM it became, on the node that runs it now
+    // (the console asks the cluster, rule 160), and its plan row.
+    var moved=vmNewVMOf(vm);
+    if(moved){var nb=consoleButton({platform:'hyperv',id:moved.v.hyperVId,name:moved.v.name,host:moved.host},'Open new VM console');nb.id='vmNewConsoleButton';box.appendChild(nb);
+      var pr=vmActionButton('Show in Migration plans','Open '+moved.v.name+'\u2019s row in migration plan \u201c'+moved.plan.name+'\u201d',function(){mpOpenRow(moved.plan.id,moved.v.id);});pr.id='vmPlanRowButton';box.appendChild(pr);}
+    else if(!mpState&&!vmNewVMAsked&&/^MIGRATED - DO NOT POWER ON - /.test(vm.name||'')){vmNewVMAsked=true;request('GET','/api/plans',null,function(err,data){if(!err&&data&&!mpState){mpState=data;}if(vmSelectedVM===vm.id){renderVmDrawer(true,false);}});}
   }
+  var vmNewVMAsked=false;
+  // The plan VM a VMware VM was cut over to: by its ID in a plan of this
+  // server, else by the name it had before it was renamed MIGRATED.
+  function vmNewVMOf(vm){
+    var plans=vmArr(mpState&&mpState.plans),server=String((vmInventory&&vmInventory.server)||'').toLowerCase(),base=String(vm.name||'').replace(/^MIGRATED - DO NOT POWER ON - /,'').toLowerCase(),best=null;
+    plans.forEach(function(pl){vmArr(pl.vms).forEach(function(v){if(!v.hyperVId||v.rolledBack){return;}
+      var same=v.id===vm.id&&(!server||!pl.server||String(pl.server).toLowerCase()===server),byName=!same&&base!==String(vm.name||'').toLowerCase()&&String(v.name||'').toLowerCase()===base;
+      if(!same&&!byName){return;}var set=pl.settings||{},cand={plan:pl,v:v,host:v.startedOn||set.node||set.remoteHost||''};if(!best||same){best=cand;}});});
+    return best;
+  }
+  function mpOpenRow(planId,vmId){showTool('plans');mpChoosePlan(planId,true);place.pick.mpvm=vmId;mpPaneVm=vmId;placeSave();if(mpState){renderMp();}else{mpLoad();}}
   // Tabs for each kind of object. Each tab shows data this inventory holds.
   function vmObjTabs(ref,data){
     var w=vmWords(),rel=vmRelations(),tabs=[];
@@ -17362,6 +17380,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // ---- Icons for the menu bar, toolbars, list actions and right-click menus.
   // Plain line drawings on a 16-unit grid, drawn in the text colour.
   var uiIconPaths={
+    newconsole:['M1.5 2.5h9v7h-9z','M3.5 4.75l1.5 1.25-1.5 1.25','M4 12.5h4','M6 9.5v3','M10 13.5h4.5','M12.25 11.25v4.5'],
+    locate:['M7 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10z','M7 5.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z','M10.75 10.75L14.5 14.5'],
     new:['M8 3v10','M3 8h10'],
     plans:['M5.5 3.5h8.5','M5.5 8h8.5','M5.5 12.5h8.5','M2 3.5h1','M2 8h1','M2 12.5h1'],
     servers:['M2 2h12v3.5H2z','M2 6.25h12v3.5H2z','M2 10.5h12v3.5H2z','M4 3.75h.01','M4 8h.01','M4 12.25h.01'],
@@ -17662,7 +17682,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var tbIcons={wizard:'wizard',servers:'servers',plans:'plans',replicate:'replicate',movevms:'movevm',environment:'discover',server:'document',hosts:'archive',guest:'guest',rollback:'history',alerts:'bell',backups:'backup',compare:'compare',plan:'runbook',hvbuild:'build',failover:'failover',diskcopy:'diskcopy',shares:'shares',sqlmove:'database',dcmove:'domain',convert:'convert'};
   var tbDefault=['servers','plans','wizard','replicate','environment','rollback'];
   var tbContextFor={plans:[['mpNewButton','new'],['mpSyncAll','sync'],['mpPause','pause'],['mpCutoverButton','actions'],['mpEdit','edit']],
-    servers:[['asReport','report'],['asColumns','columns'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','scan']],
+    servers:[['asReport','report'],['asColumns','columns'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','scan']],environment:[['vmNewConsoleButton','newconsole',1],['vmPlanRowButton','locate',1]],
     alerts:[['alAddRule','new'],['alSave','save']],sqlmove:[['sqCheck','recheck']],hvbuild:[['hbSave','save'],['hbCheckAll','recheck'],['hbVerifyAll','verify']],convert:[['cvInspect','inspect']]};
   function tbCatalog(){var out=[];['discovery','migration'].forEach(function(tab){var nav=byId(tab+'Nav');if(!nav){return;}
     Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');if(!tools[id]||out.some(function(x){return x.id===id;})){return;}
@@ -17696,11 +17716,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // This screen's actions: shown only while the screen shows that button.
   function tbContextSync(){
     var box=byId('tbContext');if(!box){return;}var list=tbContextOn()?(tbContextFor[mbCurrentTool()]||[]):[],want=[];
-    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1]});}});
+    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1],fixed:!!x[2]});}});
     var sig=want.map(function(w){return w.r.id;}).join(',');if(box.getAttribute('data-sig')!==sig){box.setAttribute('data-sig',sig);box.textContent='';
       want.forEach(function(w){var b=el('button','mb-tool');b.type='button';b.setAttribute('data-tb-for',w.r.id);b.addEventListener('click',function(){var r=byId(w.r.id);if(r&&!r.disabled){r.click();}});box.appendChild(b);});}
     want.forEach(function(w){var b=box.querySelector('[data-tb-for="'+w.r.id+'"]');if(!b){return;}var words=w.r.textContent.replace(/\s+/g,' ').replace(/…$/,'').trim()||w.r.getAttribute('aria-label')||'',t=words+(w.r.disabled&&w.r.title?' ('+w.r.title+')':'');
-      var icon=uiIconFor(words)||w.icon;if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'resume':'pause';}
+      var icon=w.fixed?w.icon:(uiIconFor(words)||w.icon);if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'resume':'pause';}
       if(b.getAttribute('data-icon')!==icon){b.setAttribute('data-icon',icon);b.textContent='';b.appendChild(uiIcon(icon));}
       if(b.title!==t){b.title=t;b.setAttribute('aria-label',words);}b.disabled=!!w.r.disabled;});
   }
