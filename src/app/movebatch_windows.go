@@ -974,12 +974,38 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Check the old server of a SQL Server or domain controller again,
 		// read only (rolecut_gate.go).
 		err = runner.CheckGateNow(input.ID, input.VMIDs)
+	case "testChecks":
+		// Run the SQL Server checks on the VM's test VM again (read only,
+		// rolecut_testvm.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = a.runTestRoleChecksAgain(input.ID, input.VMIDs[0])
 	case "cutoverNoChecks":
 		if !confirmed() {
 			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now and it is cut over without checking its old server first.")
 			return
 		}
 		if err = runner.CutOverWithoutChecks(input.ID, input.VMIDs, input.Confirm); err == nil {
+			go runner.Sweep()
+		}
+	case "checkSource":
+		// Reads the rolled-back VM's old server again (SQL Server and DC
+		// checks, read only).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = runner.CheckSourceNow(input.ID, input.VMIDs[0])
+	case "resetCBT":
+		// Turns the VMware VM's change tracking off and on again in its next
+		// round, which reads every block (movebatch_resetcbt.go).
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: change tracking is turned off and on again on the VMware VM and every block is read in its next round.")
+			return
+		}
+		if err = runner.ResetCBT(input.ID, input.VMIDs); err == nil {
 			go runner.Sweep()
 		}
 	case "cutoverActions":

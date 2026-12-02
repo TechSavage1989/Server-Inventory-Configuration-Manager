@@ -162,7 +162,49 @@ const (
 	// needs one).
 	rcAccount = "account"
 	rcSkipped = "skipped"
+	// rcUnreached is a check that could not run: Windows in the VM never
+	// answered (the VM is off, still starting, on a host this computer
+	// cannot reach). It says nothing is wrong with the roles, so it is
+	// never shown as a failure or with Roll back first; it still holds the
+	// old VM's rename until the checks pass or are marked by hand.
+	rcUnreached = "unreached"
 )
+
+// rcReachCheck is the name of the one check a run that never reached
+// Windows records.
+const rcReachCheck = "Reach Windows"
+
+// rcOnlyUnreached is true when the checks did not get past reaching
+// Windows: every check that did not pass is Reach Windows.
+func rcOnlyUnreached(checks []rcCheck) bool {
+	seen := false
+	for _, c := range checks {
+		if c.State == "pass" {
+			continue
+		}
+		if c.Name != rcReachCheck {
+			return false
+		}
+		seen = true
+	}
+	return seen
+}
+
+// rcUnreachedMessage says the checks could not run, why, and what to do.
+func rcUnreachedMessage(name string, roles []string, why string) string {
+	why = strings.TrimSpace(why)
+	if i := strings.IndexAny(why, "\r\n"); i >= 0 {
+		why = why[:i]
+	}
+	if len(why) > 240 {
+		why = strings.TrimSpace(why[:240]) + "…"
+	}
+	why = strings.TrimSuffix(why, ".")
+	if why != "" {
+		why = " (" + why + ")"
+	}
+	return "Couldn't run the role checks on " + name + ": Windows in the VM did not answer" + why + ". This is not a failed check; nothing is known to be wrong. Use Check again once the VM is running, or Mark as checked by hand."
+}
 
 // rcSettleFor is how long after Windows first answers the checks keep
 // trying while SQL Server or the directory is still starting.
@@ -170,6 +212,56 @@ const rcSettleFor = 20 * time.Minute
 
 // rcRetryEvery is the wait between tries while something is still starting.
 const rcRetryEvery = time.Minute
+
+// rcMaxTries is the most tries the checks make while something is still
+// starting (one at once, then one a minute until rcSettleFor ends), not
+// counting the CHECKDB pass.
+const rcMaxTries = int(rcSettleFor/rcRetryEvery) + 1
+
+// What a running role check is doing now (rcStatus.Step), so the page can
+// show it with how long it has run and the try count.
+const (
+	rcStepReach   = "reach"   // reaching Windows and reading the roles
+	rcStepCheckDB = "checkdb" // DBCC CHECKDB of the system databases
+	rcStepWait    = "wait"    // something still starting; next try at NextAt
+)
+
+// rcStillStarting names, in a few words each, what the last try found not
+// up yet (at most three), for the progress line.
+func rcStillStarting(checks []rcCheck) []string {
+	out := []string{}
+	for _, c := range checks {
+		if c.State == "pass" {
+			continue
+		}
+		text := c.Name
+		if c.Found != "" {
+			text += ": " + c.Found
+		}
+		if len(text) > 120 {
+			text = text[:117] + "..."
+		}
+		out = append(out, text)
+		if len(out) == 3 {
+			break
+		}
+	}
+	return out
+}
+
+// rcWaitMessage is the message while the checks wait for the next try.
+func rcWaitMessage(name string, tries int, waiting []string, next, deadline time.Time) string {
+	what := "something is still starting"
+	if len(waiting) > 0 {
+		what = waiting[0]
+	}
+	return fmt.Sprintf("Still starting on %s (%s). Try %d of up to %d; the next try is at %s. If it is still not up at %s, the checks stop and report it as failed, with Roll back ready.", name, what, tries, rcMaxTries, uiClock(next), uiClock(deadline))
+}
+
+// rcTimedOut adds to a failed outcome that the checks gave up waiting.
+func rcTimedOut(message string, tries int) string {
+	return message + fmt.Sprintf(" It was still not up after %d tries over %d minutes.", tries, int(rcSettleFor/time.Minute))
+}
 
 // rcCheck is one line of evidence.
 type rcCheck struct {
@@ -179,6 +271,9 @@ type rcCheck struct {
 	Expected string `json:"expected,omitempty"`
 	Found    string `json:"found,omitempty"`
 	Why      string `json:"why,omitempty"`
+	// Fix is a change the page offers for this check (only SQL Server's
+	// maximum memory so far); the server accepts only a fix it offered.
+	Fix *rcFix `json:"fix,omitempty"`
 }
 
 // rcStatus is one VM's latest role checks.
@@ -192,21 +287,58 @@ type rcStatus struct {
 	Message  string    `json:"message"`
 	Checks   []rcCheck `json:"checks,omitempty"`
 	Tries    int       `json:"tries,omitempty"`
+	// MaxTries, Step, StepAt, NextAt, Deadline and Waiting say what a
+	// running check does now, so the row and the details show progress.
+	MaxTries int       `json:"maxTries,omitempty"`
+	Step     string    `json:"step,omitempty"`
+	StepAt   time.Time `json:"stepAt,omitempty"`
+	NextAt   time.Time `json:"nextAt,omitempty"`
+	Deadline time.Time `json:"deadline,omitempty"`
+	Waiting  []string  `json:"waiting,omitempty"`
+	// TimedOut is set when the checks stopped because something was still
+	// not up when rcSettleFor ended.
+	TimedOut bool `json:"timedOut,omitempty"`
+	// RefusedUser is the guest account Windows refused, so the page can name
+	// it beside the box for another one.
+	RefusedUser string `json:"refusedUser,omitempty"`
+	// TestOf names the plan VM whose test VM these checks ran on ("" for a
+	// cut-over VM); PlanID and VMID find it again.
+	TestOf string `json:"testOf,omitempty"`
+	PlanID string `json:"planId,omitempty"`
+	VMID   string `json:"vmId,omitempty"`
+	// ByHand is set when the operator marked the checks done after checking
+	// the roles themselves; it changes nothing in the VM.
+	ByHand   bool      `json:"byHand,omitempty"`
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitempty"`
 	// Raw is the last facts the guest returned, for the evidence.
 	Raw json.RawMessage `json:"raw,omitempty"`
+	// SQLMemory records each maximum memory this application changed, with
+	// the value it had before, so it can be put back once the VM has the
+	// memory again.
+	SQLMemory []rcSQLMemory `json:"sqlMemory,omitempty"`
 }
 
 // rcFacts is what Migrate-VmGuest.ps1 -Mode RoleCheck returns.
 type rcFacts struct {
 	Computer   string      `json:"computer"`
+	MemoryMB   int64       `json:"memoryMB"`
 	BootTime   string      `json:"bootTime"`
 	Domain     string      `json:"domain"`
 	DomainRole int         `json:"domainRole"`
 	Profiles   []rcProfile `json:"profiles"`
 	SQL        *rcSQLFacts `json:"sql"`
 	DC         *rcDCFacts  `json:"dc"`
+	// Others are running services that share the VM's memory with SQL
+	// Server: Analysis, Reporting and Integration Services.
+	Others []rcMemUser `json:"otherServices"`
+}
+
+// rcMemUser is a running service and the memory its process uses now.
+type rcMemUser struct {
+	Name         string `json:"name"`
+	Display      string `json:"display"`
+	WorkingSetMB int64  `json:"workingSetMB"`
 }
 
 type rcProfile struct {
@@ -240,6 +372,9 @@ type rcSQLInstance struct {
 	Queries      []rcDBResult `json:"queries"`
 	CheckDB      []rcDBResult `json:"checkdb"`
 	Clustered    bool         `json:"clustered"`
+	MaxMemoryMB  *int64       `json:"maxMemoryMB"`
+	Sysadmin     *bool        `json:"sysadmin"`
+	MemoryError  string       `json:"memoryError"`
 }
 
 type rcDatabase struct {
@@ -678,9 +813,20 @@ func (b *rcBoard) Open(path string) error {
 	for i := range list {
 		item := list[i]
 		if item.State == rcWaiting || item.State == rcRunning {
-			item.State = rcFailed
-			item.Message = "The role checks of " + item.VM + " stopped when this application closed. Use Run the role checks again."
+			item.State = rcUnreached
+			item.Message = "Couldn't finish the role checks of " + item.VM + ": they stopped when this application closed. This is not a failed check. Use Check again."
 			item.Finished = time.Now().UTC()
+		}
+		// 3.5.0 saved a run that never reached Windows as failed.
+		if item.State == rcFailed && !item.ByHand && (rcOnlyUnreached(item.Checks) || len(item.Checks) == 0) {
+			why := ""
+			for _, c := range item.Checks {
+				if c.Name == rcReachCheck {
+					why = c.Found
+				}
+			}
+			item.State = rcUnreached
+			item.Message = rcUnreachedMessage(item.VM, item.Roles, why)
 		}
 		b.items[b.key(item.VM)] = &item
 	}
@@ -863,4 +1009,44 @@ func rcSQLReadyForCheckDB(checks []rcCheck) bool {
 		}
 	}
 	return answered
+}
+
+// rcMarkedByHand is a VM's checks marked done by the operator after they
+// checked the roles themselves. The checks the application ran are kept.
+func rcMarkedByHand(before *rcStatus, name, by string, now time.Time) rcStatus {
+	out := rcStatus{VM: name, Started: now}
+	if before != nil {
+		out = *before
+	}
+	out.State, out.ByHand, out.Finished = rcPassed, true, now
+	out.Step, out.NextAt, out.Waiting = "", time.Time{}, nil
+	who := ""
+	if by != "" {
+		who = " by " + by
+	}
+	out.Message = "Marked as checked by hand" + who + " on " + uiWhen(now) + ". The application did not read the roles; the checks it ran are kept below."
+	return out
+}
+
+// rcWindowsSaid is Windows' own words from a guest connection error, so a
+// refusal shows what PowerShell Direct reported ("" when there are none).
+func rcWindowsSaid(text string) string {
+	if i := strings.LastIndex(text, "Windows said: "); i >= 0 {
+		said := strings.TrimSpace(text[i+len("Windows said: "):])
+		if said != "" {
+			return " Windows said: " + said
+		}
+	}
+	return ""
+}
+
+// rcReachedThrough says how the checks reached Windows in the VM.
+func rcReachedThrough(t guestTarget) string {
+	switch t.Mode {
+	case "direct":
+		return " (through PowerShell Direct on this Hyper-V host)"
+	case "hostdirect":
+		return " (through PowerShell Direct on " + t.Host + ")"
+	}
+	return ""
 }

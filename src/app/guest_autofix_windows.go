@@ -382,11 +382,13 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 		}
 	}
 	holdName := ""
-	if r, ok := a.roleVMFor(vm.Name); ok && len(r.roles) > 0 && !keepName && vm.Source != vmSourceHyperV {
+	if !keepName && vm.Source != vmSourceHyperV {
 		// A SQL Server or domain controller keeps its name until its role
-		// checks pass (rolecut_windows.go renames it then).
-		holdName = "The old VM keeps its name until the role checks of " + vm.Name + " pass, so it stays the way back."
-		notes = append(notes, holdName)
+		// checks pass, and any VM until the plan's rollback window ends
+		// (rolecut_windows.go and movebatch_window.go rename it then).
+		if holdName = a.roleChecksHoldSource(vm.Name); holdName != "" {
+			notes = append(notes, holdName)
+		}
 	}
 	if !keepName && vm.Source != vmSourceHyperV && holdName == "" {
 		target := host
