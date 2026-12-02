@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -1710,6 +1711,14 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		}
 		_ = os.MkdirAll(logs.Folder(), 0700)
 		return logs.Folder(), true, true
+	}
+	if strings.HasPrefix(kind, "statusreport:") {
+		// One file of the last Write status report, by its place in that
+		// list only (never a path from the page).
+		if n, err := strconv.Atoi(strings.TrimPrefix(kind, "statusreport:")); err == nil && n >= 0 && n < len(a.servers.reports) {
+			return a.servers.reports[n], false, true
+		}
+		return "", false, true
 	}
 	if strings.HasPrefix(kind, "rollbacklog:") {
 		// A rollback's own log, by its record's ID only (never a path from

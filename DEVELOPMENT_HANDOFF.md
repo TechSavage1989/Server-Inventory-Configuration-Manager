@@ -1,3 +1,7 @@
+## Unreleased: reports for review and export (AGENTS rule 170)
+
+All jobs and servers' Write reports… opens a wizard: pick any of six reports (executive summary, migration status, per-VM detail, cutover outcomes, readiness and risks, before and after), the formats (interactive web page, Word, PDF, CSV) and the customer, preview them, then write them into the output folder's Status-Reports folder. Run `go test -run StatusReport ./src/app` and the workspace check "Customers and sites: rows are labelled". Not field-validated: Word and PDF opened in real Office and Acrobat versions, and large estates (hundreds of VMs in the per-VM report).
+
 ## Release preparation for 3.5.3
 
 3.5.3 release preparation (2026-12-02). Every feature has its own icon and the status bar buttons follow light and dark mode; every greyed-out button and menu item says why on hover; a VMware VM a plan cut over opens its new VM's console and its plan row from Discovery (#536, rules 166 to 168). A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (#540, rule 165). The published upgrade starts from the signed v3.5.2 executable, SHA-256 bc3982d3e1c36156010976298ff2ac98d6d02ae2c3c4ae93cf43a6e0d601193e. The new icons on a real high-DPI screen still need field validation.

@@ -77,7 +77,13 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 		return
 	}
 	var input struct {
-		Customer string `json:"customer"`
+		Customer string   `json:"customer"`
+		Kinds    []string `json:"kinds"`
+		Formats  []string `json:"formats"`
+		// Preview builds one report for the page to show and writes nothing.
+		Preview string `json:"preview"`
+		// List answers the reports and formats the picker offers.
+		List bool `json:"list"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -85,6 +91,14 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 	customer := input.Customer
 	if customer != asCustomerNone {
 		customer = cleanCustomerName(customer)
+	}
+	if input.List {
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "kinds": srKinds, "formats": srFormatList()})
+		return
+	}
+	if input.Preview != "" || len(input.Kinds) > 0 {
+		a.writeStatusReportsFor(response, customer, input.Kinds, input.Formats, input.Preview)
+		return
 	}
 	rows, _, _, _ := a.asRows()
 	now := time.Now()
@@ -113,4 +127,61 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 	a.servers.report = base + ".html"
 	a.mu.Unlock()
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "path": base + ".html", "rows": len(model.Rows)})
+}
+
+// statusReportInput gathers what the status reports read.
+func (a *application) statusReportInput(customer string) srInput {
+	rows, _, _, runner := a.asRows()
+	in := srInput{Rows: rows, Customer: customer, Now: time.Now(), Version: appVersion}
+	if runner != nil {
+		in.Plans, _, _ = runner.View()
+		a.decoratePlanRoles(in.Plans)
+	}
+	in.Fixups = a.fixups.List()
+	in.RoleChecks = a.roleChecks.List()
+	a.mu.Lock()
+	if store := a.rbStoreLocked(); store != nil {
+		if list, err := store.List(); err == nil {
+			in.Rollbacks = list
+		}
+	}
+	a.mu.Unlock()
+	return in
+}
+
+// writeStatusReportsFor answers Write status report's picker: the kinds
+// it offers, a preview of one kind, or the files of the chosen kinds and
+// formats in the output folder's Status-Reports folder.
+func (a *application) writeStatusReportsFor(response http.ResponseWriter, customer string, kinds, formats []string, preview string) {
+	in := a.statusReportInput(customer)
+	if preview != "" {
+		doc, err := srBuild(preview, in)
+		if err != nil {
+			writeUserError(response, http.StatusBadRequest, &userMsg{Say: "That report is not one this version writes.", Do: "Pick a report from the list.", Details: err.Error()})
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "doc": doc})
+		return
+	}
+	folder := filepath.Join(a.vmwareOutputRoot(), "Status-Reports")
+	files, err := writeStatusReports(folder, kinds, formats, in)
+	if err != nil && len(files) == 0 {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: "The reports were not written.", Do: "Check the output folder in Help > Settings can be written to, then try again.", Details: err.Error()})
+		return
+	}
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = f.Path
+	}
+	a.mu.Lock()
+	a.servers.reports = paths
+	if len(paths) > 0 {
+		a.servers.report = paths[0]
+	}
+	a.mu.Unlock()
+	answer := map[string]any{"ok": err == nil, "files": files, "folder": folder, "rows": len(asReportRows(in.Rows, customer))}
+	if err != nil {
+		answer["error"] = err.Error()
+	}
+	writeJSON(response, http.StatusOK, answer)
 }

@@ -24,6 +24,9 @@ type asRuntime struct {
 	started time.Time
 	ended   time.Time
 	cancel  context.CancelFunc
+	// reports are the files the last Write status report made
+	// (statusreports.go), opened by index through /api/open statusreport:N.
+	reports []string
 	// report is the last status report written (allservers_report.go).
 	report string
 }
