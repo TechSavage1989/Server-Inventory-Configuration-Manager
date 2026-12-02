@@ -161,6 +161,8 @@ func vmPlanActionName(action, at string) string {
 		return "Mark as tested"
 	case "checkGate":
 		return "Check the old server"
+	case "testChecks":
+		return "Check SQL Server on the test VM"
 	case "cutoverNoChecks":
 		return "Cut over without the checks"
 	case "method":

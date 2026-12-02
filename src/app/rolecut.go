@@ -259,6 +259,11 @@ type rcStatus struct {
 	// RefusedUser is the guest account Windows refused, so the page can name
 	// it beside the box for another one.
 	RefusedUser string `json:"refusedUser,omitempty"`
+	// TestOf names the plan VM whose test VM these checks ran on ("" for a
+	// cut-over VM); PlanID and VMID find it again.
+	TestOf string `json:"testOf,omitempty"`
+	PlanID string `json:"planId,omitempty"`
+	VMID   string `json:"vmId,omitempty"`
 	// ByHand is set when the operator marked the checks done after checking
 	// the roles themselves; it changes nothing in the VM.
 	ByHand   bool      `json:"byHand,omitempty"`

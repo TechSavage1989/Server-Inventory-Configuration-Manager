@@ -149,6 +149,15 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 	status.Deadline, status.MaxTries = deadline.UTC(), rcMaxTries
 	checkdb := false
 	for {
+		if status.TestOf != "" {
+			if runner, _ := a.mbRunner(); runner == nil || !runner.TestStillRuns(status.PlanID, status.VMID, name) {
+				status.State, status.Step, status.Finished = rcSkipped, "", time.Now().UTC()
+				status.Message = "The test VM " + name + " was ended before its checks finished, so " + status.TestOf + " was not checked; test it again before the cutover."
+				a.roleChecks.Set(status)
+				a.noteTestCheck(status)
+				return
+			}
+		}
 		status.Tries++
 		status.State, status.NextAt = rcRunning, time.Time{}
 		status.Step, status.StepAt = rcStepReach, time.Now().UTC()
@@ -181,6 +190,7 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 				status.Message = "Windows in " + name + " refused the guest administrator account " + target.User + ", so its roles were not checked. Enter an account that is an administrator in " + name + " here, then use Run the role checks."
 				a.roleChecks.Set(status)
 				a.vmwareLogFor(name, "%s", status.Message)
+				a.noteTestCheck(status)
 				return
 			}
 			checks = []rcCheck{{Name: "Reach Windows", State: "fail", Expected: "Windows answers", Found: err.Error()}}
@@ -208,6 +218,10 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 					a.vmwareLogFor(name, "Role check %s: %s (expected %s, found %s). %s", c.Name, strings.ToUpper(c.State), c.Expected, c.Found, c.Why)
 				}
 			}
+			if status.TestOf != "" {
+				a.noteTestCheck(status)
+				return
+			}
 			a.vmLogFiles().Act(vmAction{VM: name, Action: "Role checks", By: "Application", Result: map[bool]string{true: vmActionDone, false: vmActionFailed}[rcGatesDone(&status)], Text: status.Message, Where: r.plan.Name})
 			if rcGatesDone(&status) {
 				a.markSourceAfterFixup(name)
@@ -224,6 +238,7 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 		status.Message = rcWaitMessage(name, status.Tries, status.Waiting, status.NextAt, deadline)
 		a.roleChecks.Set(status)
 		a.vmwareLogFor(name, "%s", status.Message)
+		a.noteTestCheck(status)
 		a.kicks.Wait(waitKickKey("rolecheck", name), rcRetryEvery)
 	}
 }

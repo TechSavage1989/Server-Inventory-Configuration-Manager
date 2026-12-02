@@ -923,6 +923,14 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Check the old server of a SQL Server or domain controller again,
 		// read only (rolecut_gate.go).
 		err = runner.CheckGateNow(input.ID, input.VMIDs)
+	case "testChecks":
+		// Run the SQL Server checks on the VM's test VM again (read only,
+		// rolecut_testvm.go).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		err = a.runTestRoleChecksAgain(input.ID, input.VMIDs[0])
 	case "cutoverNoChecks":
 		if !confirmed() {
 			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now and it is cut over without checking its old server first.")

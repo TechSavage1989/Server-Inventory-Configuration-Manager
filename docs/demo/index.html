@@ -9833,7 +9833,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // dpFixButton takes the one button that fixes what a row needs (the
   // checklist's primary step, an error's fix, a clean-up or resume) out of
   // its details, built off-screen, so the row keeps it with its handler.
-  function dpFixButton(box){var b=box.querySelector('.ac-steps .primary-button,[data-err-fix],[data-msg-fix],[data-mp-lo-clean],[data-as-lo-clean],[data-mp-again],[data-as-again],[data-mp-resumecut],[data-as-resumecut],[data-mp-gatecheck],[data-as-retry],[data-mp-retry],[data-place-rebalance],[data-place-smaller],[data-place-start]');if(!b||b.disabled){return null;}b.classList.add('dp-fix');return b;}
+  function dpFixButton(box){var b=box.querySelector('.ac-steps .primary-button,[data-err-fix],[data-msg-fix],[data-mp-lo-clean],[data-as-lo-clean],[data-mp-again],[data-as-again],[data-mp-resumecut],[data-as-resumecut],[data-mp-gatecheck],[data-mp-testchecks],[data-as-retry],[data-mp-retry],[data-place-rebalance],[data-place-smaller],[data-place-start]');if(!b||b.disabled){return null;}b.classList.add('dp-fix');return b;}
   function dpMark(tbody,id){var rows=tbody.querySelectorAll('tr[data-dp-id]'),any=false;Array.prototype.forEach.call(rows,function(tr){var on=tr.getAttribute('data-dp-id')===id;if(on){any=true;}tr.classList.toggle('dp-selected',on);tr.setAttribute('aria-selected',on?'true':'false');tr.tabIndex=on?0:-1;});if(!any&&rows.length){rows[0].tabIndex=0;}}
   function tmMovable(strip,o){
     if(!strip){return;}
@@ -15672,7 +15672,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover){var pp1=mpPlanOfVM(v)||{};td.appendChild(placeBox(v.placement,v.name,{key:'mp:'+v.id,run:v.rebalance||null,rebalance:function(rb){plRebalanceAsk(pp1.id,pp1.name,v.id,v.name,rb,function(){if(typeof mpLoad==='function'){mpLoad();}});},startOn:function(n){plStartAsk(pp1.id,pp1.name,v.id,v.name,n,function(){if(typeof mpLoad==='function'){mpLoad();}});},startSmaller:function(mb,node,warn,dyn){szStartAsk(pp1.id,pp1.name,v.id,v.name,mb,node,warn,function(){if(typeof mpLoad==='function'){mpLoad();}},dyn);},choose:function(){plOpen(pp1.id,v.id);}}));}
     else{var pln=plLine(v,mpPlanOfVM(v));if(pln){td.appendChild(pln);}}
     if(v.leftover){var lp=mpPlanOfVM(v)||{};td.appendChild(loBox(v.leftover,v.name,{key:'mp:'+v.id,adopt:function(){mpLoAdopt(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},clean:function(){mpLoAsk(lp.id,v.id,v.name,v.leftover,function(){if(typeof mpLoad==='function'){mpLoad();}});},check:function(){mpLoCheck(lp.id,v.id,'mpStatus',function(){if(typeof mpLoad==='function'){mpLoad();}});}}));}
-    if(v.gate&&v.state!=='done'){var gb=el('div','mp-held mp-gate'+(v.gate.blocks&&v.gate.blocks.length?' mp-cutblocked':''));gb.setAttribute('data-mp-gate',v.id);
+    if(v.gate&&v.gate.test&&v.state!=='done'){var tgb=el('div','mp-held mp-gate mp-cutblocked');tgb.setAttribute('data-mp-gate',v.id);tgb.setAttribute('data-mp-gate-test',v.id);tgb.appendChild(el('strong','','Cutover waiting for a tested copy: '));tgb.appendChild(document.createTextNode('nothing was changed.'));vmArr(v.gate.blocks).forEach(function(b,i){tgb.appendChild(errLine(b,'mp-err','mpgate:'+v.id+':'+i));});var tga=el('div','mp-row-actions'),tgn=el('button','secondary-button','Cut over without the checks');tgn.type='button';tgn.setAttribute('data-mp-nochecks',v.id);tgn.title='Cuts '+v.name+' over now without a tested copy';tga.appendChild(tgn);tgb.appendChild(tga);td.appendChild(tgb);}
+    else if(v.gate&&v.state!=='done'){var gb=el('div','mp-held mp-gate'+(v.gate.blocks&&v.gate.blocks.length?' mp-cutblocked':''));gb.setAttribute('data-mp-gate',v.id);
       if(v.gate.running){gb.appendChild(el('span','','Checking the old server (read only)...'));}
       else if(vmArr(v.gate.blocks).length){gb.appendChild(el('strong','','Cutover stopped by the old server\'s checks: '));gb.appendChild(document.createTextNode('nothing was changed. Fix what is listed on the old server, then check again.'));vmArr(v.gate.blocks).forEach(function(b,i){gb.appendChild(errLine(b,'mp-err','mpgate:'+v.id+':'+i));});}
       else if(v.gate.skipped){gb.appendChild(el('span','',v.gate.skipped));}
@@ -15684,6 +15685,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.attention&&v.state!=='done'){var atOwner=mpPlanOfVM(v),atHelp=errorHelp(v.attention,{fixes:vmErrorFixes(v.id,atOwner&&!v.test&&v.method!=='offline'&&v.state!=='cutting'?function(){mpRetryVM(atOwner,v.id);}:null)}),atBox=el('div','mp-held mp-attention');atBox.setAttribute('data-mp-attention',v.id);atBox.appendChild(el('strong','','Needs attention: '));atBox.appendChild(document.createTextNode('the last copy round left the VM on vSphere with something to clean up. The next round reads every block until it is clean.'));td.appendChild(atBox);if(atHelp){td.appendChild(atHelp);}td.appendChild(errLine(v.attention,'mp-err'+(atHelp?' explained':''),'mpatt:'+v.id));}
     if(v.seeded&&v.state!=='done'&&v.state!=='cutting'){var rs=el('div','mp-row-actions');rs.setAttribute('data-mp-resetbox',v.id);if(v.resetCbt){rs.appendChild(el('span','vm-note','Change tracking is reset in the next round, which reads every block.'));}else{var rsb=el('button','secondary-button','Reset change tracking and copy every block…');rsb.type='button';rsb.setAttribute('data-mp-resetcbt',v.id);rsb.disabled=v.state==='copying'||v.state==='testing';rsb.title=rsb.disabled?'Wait for the round or the test to end':'Use when you think changed block tracking missed changes, for example after a host crash or a snapshot removed outside this application';rs.appendChild(rsb);}td.appendChild(rs);}
     if(v.test){td.appendChild(el('span','vm-note','Test VM '+v.test.name+(v.test.vmId?'':' (its ID was not recorded: Test VM console looks for it; End test cleans up)')+'. Syncs wait until the test ends.'));if(v.test.error){td.appendChild(errLine(v.test.error,'mptesterr:'+v.id));}}
+    if((v.testCheck||(v.test&&vmArr(v.roles).indexOf('sql')>=0))&&v.state!=='done'){td.appendChild(mpTestCheckBox(v));}
     if(v.error&&!(v.placement&&!v.placement.chosen&&v.state==='failed'&&!v.leftover)&&!(v.leftover&&v.leftover.fromCutover&&v.leftover.createError)){var owner=mpPlanOfVM(v),canEject=owner&&!(owner.settings||{}).ejectMedia&&v.state!=='done'&&/Tick Eject CD\/DVD and floppy images/.test(v.error);
       var fx=vmErrorFixes(v.id,v.state==='failed'&&!v.test&&v.method!=='offline'?function(){mpRetryVM(owner,v.id);}:null);delete fx.eject;
       if(owner&&!v.leftover){fx.leftover=function(){mpLoAsk(owner.id,v.id,v.name,null,function(){if(typeof mpLoad==='function'){mpLoad();}});};}
@@ -15842,13 +15844,27 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else{it.action=run('Run the role checks again');}
     return it;
   }
+  // The SQL Server checks on a plan VM's test VM (they gate its cutover).
+  function mpTestCheckBox(v){
+    var tc=v.testCheck||{},name=(v.test&&v.test.name)||tc.testVM||'',rc=name?rcStatusOf(name):null,st=(rc&&rc.state)||tc.state||'';
+    var bad=st==='failed'||st==='account'||st==='skipped',box=el('div','mp-held mp-testcheck'+(bad?' mp-cutblocked':''));box.setAttribute('data-mp-testcheck',v.id);
+    box.appendChild(el('strong','','SQL Server on the test VM: '));
+    var pg=rcProgress(rc);
+    if(pg){box.appendChild(document.createTextNode(pg.text));if(pg.bits.length){box.appendChild(el('div','vm-note',pg.bits.join(' · ')));}}
+    else if(st){box.appendChild(document.createTextNode((rc&&rc.message)||tc.message||''));}
+    else{box.appendChild(document.createTextNode('not checked yet. The checks run inside '+(name||'the test VM')+' once it starts, and only read; the cutover waits until they pass.'));}
+    if(st==='account'&&v.test){var ga=el('div','rc-account');ga.setAttribute('data-mp-testcheck-account',v.id);vmGuestAutoPanel(ga,'tcGa');box.appendChild(ga);}
+    if(rc&&vmArr(rc.checks).length&&!pg){rcDetails(box,{name:name,noFix:true,quiet:true});}
+    if(v.test&&!pg){var a=el('div','mp-row-actions'),b=el('button',bad?'primary-button':'secondary-button','Run the checks on the test VM');b.type='button';b.setAttribute('data-mp-testchecks',v.id);b.title='Reads, inside Windows on '+name+', whether SQL Server came up. Changes nothing.';a.appendChild(b);box.appendChild(a);}
+    return box;
+  }
   function rcDetails(sec,c){
     var rc=rcStatusOf(c.name);
     if(!rc){sec.appendChild(el('div','vm-note','The role checks run inside Windows on the new VM once it is fixed up, and only read. Until they pass the VM does not show as done and the old VM keeps its name.'));}
     else{
-      sec.appendChild(el('div','vm-note',rc.message+(mpTime(rc.finished)?' Checked '+mpTime(rc.finished)+'.':'')));
+      if(!c.quiet){sec.appendChild(el('div','vm-note',rc.message+(mpTime(rc.finished)?' Checked '+mpTime(rc.finished)+'.':'')));}
       if(vmArr(rc.checks).length){var t=el('table','rc-table');t.setAttribute('data-rc-table',c.name);var hr=el('tr');['Check','Result','Expected','Found'].forEach(function(h){hr.appendChild(el('th','',h));});var th=el('thead');th.appendChild(hr);t.appendChild(th);var tb=el('tbody');
-        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',{pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}if(k.fix&&rc.state!=='waiting'&&rc.state!=='running'){var fb=el('button','secondary-button',k.fix.label);fb.type='button';fb.setAttribute('data-rc-fixrow',c.name);fb.addEventListener('click',function(e){e.stopPropagation();rcFixAsk(c,k);});f.appendChild(fb);}tr.appendChild(f);tb.appendChild(tr);});
+        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',{pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}if(k.fix&&!c.noFix&&rc.state!=='waiting'&&rc.state!=='running'){var fb=el('button','secondary-button',k.fix.label);fb.type='button';fb.setAttribute('data-rc-fixrow',c.name);fb.addEventListener('click',function(e){e.stopPropagation();rcFixAsk(c,k);});f.appendChild(fb);}tr.appendChild(f);tb.appendChild(tr);});
         t.appendChild(tb);sec.appendChild(t);}}
     var row=el('div','mp-row-actions');
     if(!rc||(rc.state!=='waiting'&&rc.state!=='running')){var a=acAct(rc?'Run the role checks again':'Run the role checks','data-rc-run',c.name,function(){rcRun(c);},'Reads the roles again inside Windows on the new VM. Changes nothing.');a.busy='Starting the checks…';row.appendChild(acButton(a,false));if(!rc||rc.state!=='passed'){row.appendChild(rcMarkButton(c));}}
@@ -16026,6 +16042,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.live){var ph=mpLivePhase(v.live,v.seeded);line.appendChild(planTrack(v,mpPlanOfVM(v)));line.appendChild(dpBar(ph.pct,ph.busy,ph.verify?'verify':'',v.name+(ph.verify?' verification':' progress')));var fx=dpPctParts(ph.bits,ph.busy?-1:ph.pct);line.appendChild(dpPct(fx.keep));var ht=el('span','dp-hint',ph.short);ht.title=ph.text+(ph.bits.length?' · '+ph.bits.join(' · '):'');line.appendChild(ht);return td;}
     line.appendChild(planTrack(v,mpPlanOfVM(v)));
     if(v.state==='done'&&rcRowProgress(line,v.name)){return td;}
+    if(v.test&&v.state!=='done'&&rcRowProgress(line,v.test.name)){return td;}
     var h=mpRowHint(v);if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.title||h.text;line.appendChild(hs);}
     if(h.tone==='bad'||h.tone==='warn'){var fb=dpFixButton(mpStateCell(v));if(fb){line.appendChild(fb);}}
     return td;
@@ -16039,9 +16056,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.leftover){return {text:'A VM is in the way',tone:'bad'};}
     if(v.state==='failed'&&v.error){return {text:/cutover|cut over/i.test(v.error)?'Cutover failed':'Failed',tone:'bad'};}
     if(v.cutoverBlocked){return {text:'Cutover overdue',tone:'warn'};}
-    if(v.gate&&vmArr(v.gate.blocks).length&&!v.gate.running&&v.state!=='done'){return {text:'Checks failed',tone:'bad'};}
+    if(v.gate&&!v.gate.test&&vmArr(v.gate.blocks).length&&!v.gate.running&&v.state!=='done'){return {text:'Checks failed',tone:'bad'};}
     if(v.attention&&v.state!=='done'){return {text:'Needs attention',tone:'warn'};}
     if(v.test&&v.test.error){return {text:'Test failed',tone:'bad'};}
+    if(v.gate&&v.gate.test&&v.state!=='done'){return {text:'Cutover waiting for a tested copy',tone:'warn'};}
+    if(v.testCheck&&v.state!=='done'){var tcs=v.testCheck.state;if(tcs==='failed'||tcs==='skipped'){return {text:'Test checks failed',tone:'bad'};}if(tcs==='account'){return {text:'Test checks need an account',tone:'warn'};}}
     if(v.state!=='done'&&(pp.paused||v.paused)){return {text:pp.paused?'Paused with the plan':'Paused',tone:'warn'};}
     if(v.held){return {text:'Held',tone:'warn'};}
     if(v.waiting){return {text:'Waiting',tone:'warn'};}
@@ -16246,6 +16265,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(e.target.closest('[data-mp-vddklog]')){mpOpenVddkLog();return;}
     var rt=e.target.closest('[data-mp-retry]');if(rt){if(mpIsAll()){mpRetryVM(p,rt.getAttribute('data-mp-retry'));}else{mpSync([rt.getAttribute('data-mp-retry')]);}return;}
     var pzv=e.target.closest('[data-mp-pausevm],[data-mp-resumevm]');if(pzv){var pon=pzv.hasAttribute('data-mp-pausevm');mpPost({action:pon?'pauseVMs':'resumeVMs',id:p.id,vmIds:[pzv.getAttribute(pon?'data-mp-pausevm':'data-mp-resumevm')]},'mpStatus');return;}
+    var tcb=e.target.closest('[data-mp-testchecks]');if(tcb){tcb.disabled=true;vmSetStatus('mpStatus','Checking SQL Server on the test VM (read only)...',false);mpPost({action:'testChecks',id:p.id,vmIds:[tcb.getAttribute('data-mp-testchecks')]},'mpStatus');return;}
     var gc=e.target.closest('[data-mp-gatecheck]');if(gc){gc.disabled=true;vmSetStatus('mpStatus','Checking the old server (read only)...',false);mpPost({action:'checkGate',id:p.id,vmIds:[gc.getAttribute('data-mp-gatecheck')]},'mpStatus');return;}
     var gn=e.target.closest('[data-mp-nochecks]');if(gn){var gid=gn.getAttribute('data-mp-nochecks'),gvm=vmArr(p.vms).filter(function(x){return x.id===gid;})[0],gname=gvm?gvm.name:'this VM';
       openMigrateDialog({title:'Cut over '+gname+' without checking the old server',path:'/api/plans',field:'confirm',expected:p.name,label:"Type the plan's name to confirm",button:'Cut over without the checks',understand:'I understand '+gname+' is shut down and moved now although its old server did not pass its checks',

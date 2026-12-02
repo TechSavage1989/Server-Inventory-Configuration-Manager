@@ -3785,6 +3785,36 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const m=f.roleCalls.find(c=>c.body.action==='markByHand');assert(m&&m.body.vm==='SQL01'&&m.body.confirm==='SQL01',JSON.stringify(m&&m.body));
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('A SQL Server VM is checked on its test VM before its cutover: the row and details show the check, and an untested cutover waits with nothing changed',async()=>{const f=await fixture(browser);try{
+  const started=new Date(Date.now()-90000).toISOString(),next=new Date(Date.now()+30000).toISOString(),dead=new Date(Date.now()+1100000).toISOString();
+  f.plans.plans=[{id:'p8',name:'Wave 2',server:'vc01.example.com',settings:{fixUp:true},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:1,testing:1,scheduled:0,done:0,failed:0},vms:[
+   {id:'vm-sql02',name:'SQL02',wave:1,state:'testing',seeded:true,failures:0,roles:['sql'],test:{name:'SQL02-TEST',vmId:'7a1c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a'},testCheck:{testVM:'SQL02-TEST',state:'waiting',started:started}},
+   {id:'vm-sql03',name:'SQL03',wave:1,state:'ready',seeded:true,failures:0,roles:['sql'],gate:{checkedAt:'2026-12-02T09:00:00Z',test:true,blocks:['SQL03 is a SQL Server and has not been checked on a test VM. Use Test, let its SQL Server checks pass, then End test, or cut over without the checks.']}}]}];
+  await vmwareConnected(f);
+  f.state.vmware.roleChecks=[{vm:'SQL02-TEST',roles:['sql'],state:'waiting',step:'wait',tries:2,maxTries:21,started:started,stepAt:started,nextAt:next,deadline:dead,waiting:['MSSQLSERVER: service: Starting'],message:'Still starting on SQL02-TEST (MSSQLSERVER: service: Starting).'}];
+  await goTool(f,'plans');
+  await f.page.waitForSelector('#mpRows [data-rc-row="SQL02-TEST"]');
+  assert.equal(await f.page.locator('#mpRows [data-rc-row-tries="SQL02-TEST"]').textContent(),'Try 2 of 21');
+  await f.page.locator('#mpRows tr[data-dp-id] td:nth-child(2)',{hasText:'SQL02'}).first().click();
+  const box=f.page.locator('#mpPane [data-mp-testcheck="vm-sql02"]');await box.waitFor();
+  assert(/SQL Server on the test VM/.test(await box.innerText()),await box.innerText());
+  // The checks finish with SQL Server not up: the row says so and offers to run them again.
+  f.state.vmware.roleChecks=[{vm:'SQL02-TEST',roles:['sql'],state:'failed',started:started,finished:new Date().toISOString(),message:'Needs attention: role checks failed on SQL02-TEST (MSSQLSERVER: databases).',checks:[{name:'MSSQLSERVER: databases',state:'fail',expected:'Every database online',found:'Dental: RECOVERY_PENDING'}]}];
+  f.plans.plans[0].vms[0].testCheck={testVM:'SQL02-TEST',state:'failed',message:'Needs attention: role checks failed on SQL02-TEST (MSSQLSERVER: databases).'};
+  await f.page.waitForFunction(()=>{const r=[...document.querySelectorAll('#mpRows .dp-hint')].map(x=>x.textContent);return r.includes('Test checks failed');});
+  await f.page.locator('#mpPane [data-mp-testchecks="vm-sql02"]').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='testChecks');i++){await f.page.waitForTimeout(100);}
+  const tc=f.planCalls.find(c=>c.body.action==='testChecks');assert(tc&&tc.body.id==='p8'&&tc.body.vmIds[0]==='vm-sql02',JSON.stringify(tc&&tc.body));
+  // A cutover without a tested copy waited: it says so, with Cut over without the checks and no old-server check.
+  await f.page.locator('#mpRows tr[data-dp-id] td:nth-child(2)',{hasText:'SQL03'}).first().click();
+  const g=f.page.locator('#mpPane [data-mp-gate-test="vm-sql03"]');await g.waitFor();
+  assert(/waiting for a tested copy/.test(await g.innerText()));
+  assert(await g.locator('[data-mp-nochecks="vm-sql03"]').isVisible());
+  assert.equal(await f.page.locator('#mpPane [data-mp-gatecheck="vm-sql03"]').count(),0);
+  assert(await f.page.locator('#mpRows .dp-hint',{hasText:'Cutover waiting for a tested copy'}).count()===1);
+  await layoutAt(f,'test VM checks');
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
  await check('A cut-over VM is one headline, one checklist with one named action per step, and one Details fold, in Migration plans and All jobs and servers',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,cluster:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:'2026-11-28T08:45:00Z',

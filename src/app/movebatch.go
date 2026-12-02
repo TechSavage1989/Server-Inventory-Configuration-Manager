@@ -302,8 +302,11 @@ type mbVM struct {
 	// Gate is the last check of the old server before a cutover (a SQL
 	// Server or domain controller, rolecut_gate.go); GateOverride is set when
 	// the operator chose to cut over once without it.
-	Gate         *rcGate   `json:"gate,omitempty"`
-	GateOverride time.Time `json:"gateOverride,omitempty"`
+	Gate *rcGate `json:"gate,omitempty"`
+	// TestCheck is the SQL Server checks on the latest test VM
+	// (rolecut_testvm.go); a SQL Server's cutover waits until they pass.
+	TestCheck    *rcTestCheck `json:"testCheck,omitempty"`
+	GateOverride time.Time    `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -2276,6 +2279,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		return err
 	}
 	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + mbSettingsFor(plan.Settings, vm).TestSwitch, false: "disconnected"}[mbSettingsFor(plan.Settings, vm).TestSwitch != ""]))
+	if hook, ok := r.hooks.(mbTestHook); ok {
+		go hook.AfterTestStarted(snapshot, *vm, *test)
+	}
 	return r.saveLocked()
 }
 

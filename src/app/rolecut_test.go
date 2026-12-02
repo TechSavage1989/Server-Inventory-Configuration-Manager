@@ -59,6 +59,7 @@ func TestSQLServerCutoverReadsEveryBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.Sweep()
+	runner.SetTestCheck(plan.ID, "vm-dental", &rcTestCheck{TestVM: "dental-TEST", State: rcPassed, Finished: now})
 	if target.last("dental") != "" || target.last("app01") != "" {
 		t.Fatalf("ordinary rounds must use change tracking: %q %q", target.last("dental"), target.last("app01"))
 	}
