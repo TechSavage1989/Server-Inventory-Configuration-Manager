@@ -37,6 +37,9 @@ func (a *application) startPlans() {
 	if a.plans.runner != nil {
 		return
 	}
+	// The cluster this computer belongs to, so steps that reach a plan's
+	// VM on another node accept it after a restart (local_cluster_windows.go).
+	go a.localCluster()
 	if a.update.appDataRoot != "" {
 		if err := a.fixups.Open(filepath.Join(a.vmwareRoot(), "fixups.json")); err != nil {
 			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved fix-up results could not be read: " + err.Error())
@@ -319,8 +322,30 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, warning := range hyperV.Warnings {
 		log(warning)
 	}
-	log("Creating the Hyper-V VM " + m.Name + ".")
-	id, err := vmCreateHyperVVM(hyperV)
+	// A VM whose copies are on a Cluster Shared Volume may start on another
+	// node of this computer's cluster (placement chose it): it is created
+	// there with this computer's own Windows account (one hop).
+	node := ""
+	if vm.StartedOn != "" && !mbSameNode(vm.StartedOn, a.computerName) {
+		if !localClusterHas(a.localCluster(), vm.StartedOn) {
+			return "", nil, errors.New(vm.StartedOn + " is not a node of this computer's failover cluster; choose where it starts again")
+		}
+		node = vm.StartedOn
+	}
+	var id string
+	if node == "" {
+		log("Creating the Hyper-V VM " + m.Name + ".")
+		id, err = vmCreateHyperVVM(hyperV)
+	} else {
+		log("Creating the Hyper-V VM " + m.Name + " on " + node + ".")
+		hyperV.Remote = true
+		var created struct {
+			Lines []string `json:"lines"`
+		}
+		if err = a.runHVRemote(ctx, node, "", "", "Create", hyperV.Script(), &created); err == nil {
+			id, err = hvRemoteCreatedID(created.Lines, hyperV)
+		}
+	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -328,10 +353,13 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	if hyperV.ClusterResult != "" {
 		notes = append(notes, hyperV.ClusterResult)
 	}
+	if node != "" {
+		notes = append(notes, "Created on "+node+".")
+	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
-	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
-	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
-	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
+	a.cxBeginAfterCutover(plan, m, id, node, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
+	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, node)...)
+	notes = append(notes, a.afterCutover(ctx, m, id, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
 	return id, notes, nil

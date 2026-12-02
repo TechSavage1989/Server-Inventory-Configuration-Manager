@@ -75,21 +75,7 @@ func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM
 	m, _ = mbSized(m, vm.Size)
 	in.NeedMB, in.NeedCPUs = int64(m.MemoryMB), m.CPUs
 	if !mbRemote(plan) {
-		in.Planned = t.a.computerName
-		in.CanMoveWhy = "This plan creates its VMs on this computer, " + t.a.computerName + "."
-		out, runErr := vmRunPowerShell(mbRoomScript("[Console]::Out.WriteLine(%s)"))
-		room, perr := mbRoomParse(strings.Split(out, "\n"))
-		if perr != nil {
-			if runErr != nil {
-				return in, runErr
-			}
-			return in, perr
-		}
-		if room.Name == "" {
-			room.Name = t.a.computerName
-		}
-		in.Nodes = []mbNodeRoom{room}
-		return in, nil
+		return t.readLocalPlacement(ctx, plan, vm, in)
 	}
 	hv, err := t.remoteHV(plan)
 	if err != nil {
@@ -146,6 +132,74 @@ func (t *mbHostTarget) ReadPlacement(ctx context.Context, plan *mbPlan, vm *mbVM
 			room.Name, room.State = name, rooms[index].State
 			rooms[index] = room
 		}(index, tg.name)
+	}
+	wg.Wait()
+	in.Nodes = rooms
+	return in, nil
+}
+
+// readLocalPlacement reads this computer and, when it is a node of a
+// failover cluster, every other Up node (with this computer's own Windows
+// account, one hop), so a VM whose copies are on a Cluster Shared Volume can
+// start on whichever node has room.
+func (t *mbHostTarget) readLocalPlacement(ctx context.Context, plan *mbPlan, vm *mbVM, in mbPlaceInput) (mbPlaceInput, error) {
+	here := t.a.computerName
+	in.Planned = here
+	out, runErr := vmRunPowerShell(mbRoomScript("[Console]::Out.WriteLine(%s)"))
+	room, perr := mbRoomParse(strings.Split(out, "\n"))
+	if perr != nil {
+		if runErr != nil {
+			return in, runErr
+		}
+		return in, perr
+	}
+	if room.Name == "" {
+		room.Name = here
+	}
+	folder := t.copyFolder(plan, vm)
+	if free, _, ok := vmFreeSpace(folder); ok {
+		in.Storage, in.StorageFree = folder, free
+	}
+	cluster := t.a.localCluster()
+	if cluster.Cluster == "" || len(cluster.Nodes) < 2 {
+		in.CanMoveWhy = "This plan creates its VMs on this computer, " + here + ", which is not in a failover cluster with other nodes."
+		in.Nodes = []mbNodeRoom{room}
+		return in, nil
+	}
+	in.CanMove = localClusterOnCSV(cluster, folder) && (plan.Settings.VMFolder == "" || localClusterOnCSV(cluster, plan.Settings.VMFolder))
+	if !in.CanMove {
+		in.CanMoveWhy = "Its copies are in " + folder + ", on " + here + "'s own drive, so only " + here + " can start it; copies on a Cluster Shared Volume can start on any node."
+	}
+	rooms := make([]mbNodeRoom, len(cluster.Nodes))
+	var wg sync.WaitGroup
+	for index, node := range cluster.Nodes {
+		rooms[index] = mbNodeRoom{Name: node.Name, State: node.State}
+		if mbSameNode(node.Name, here) {
+			room.Name, room.State = node.Name, node.State
+			rooms[index] = room
+			continue
+		}
+		if node.State != "" && !strings.EqualFold(node.State, "Up") {
+			continue
+		}
+		wg.Add(1)
+		go func(index int, name string) {
+			defer wg.Done()
+			var created struct {
+				Lines []string `json:"lines"`
+			}
+			if err := t.a.runHVRemote(ctx, name, "", "", "Create", mbRoomScript("Write-Output (%s)"), &created); err != nil {
+				rooms[index].Error = err.Error()
+				return
+			}
+			r, err := mbRoomParse(created.Lines)
+			if err != nil {
+				rooms[index].Error = err.Error()
+				return
+			}
+			r.Name, r.State = name, rooms[index].State
+			rooms[index] = r
+		}(index, node.Name)
 	}
 	wg.Wait()
 	in.Nodes = rooms

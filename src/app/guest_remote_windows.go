@@ -318,6 +318,11 @@ func (a *application) handleGuestTarget(response http.ResponseWriter, request *h
 // Caller holds a.mu. The host must be the connected remote Hyper-V host, or
 // a node of its cluster, so its account is the one Move VMs already holds.
 func (a *application) guestCheckHostLocked(host string) error {
+	// A node of this computer's own cluster is reached with this
+	// computer's Windows account (local_cluster_windows.go).
+	if localClusterHas(localClusterKnown(), host) {
+		return nil
+	}
 	info := a.hvRemote.info
 	if info == nil {
 		return errors.New("Connect to the Hyper-V host or cluster first: Move VMs, select the VM, Another Hyper-V host or cluster.")
@@ -395,7 +400,7 @@ func (a *application) runGuestRemoteOptions(target guestTarget, mode string, pla
 	hostUser, hostPassword := "", ""
 	if target.Mode == "hostdirect" {
 		a.mu.Lock()
-		hostUser, hostPassword = a.hvRemote.user, a.hvRemote.password
+		hostUser, hostPassword = a.hostAccountLocked(target.Host)
 		a.mu.Unlock()
 	}
 	if extra.WaitSeconds > 0 {
