@@ -862,6 +862,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tb-list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-list .tb-move{min-width:0;width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 
+.status-bar .theme-toggle{display:inline-flex;gap:2px;margin:-2px 0}.status-bar .theme-pick{width:22px;height:18px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.7;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.status-bar .theme-pick:hover{opacity:1}.status-bar .theme-pick[aria-pressed="true"]{opacity:1;background:rgba(127,127,127,.28)}.status-bar .theme-pick .ui-ico{width:13px;height:13px}
 .ui-ico{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
 .ctx-ico{display:inline-flex;width:16px;justify-content:center;flex:none;color:#3c5a87}
 .help-list button:disabled .ctx-ico{color:#b8c2cf}
@@ -2488,7 +2489,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="/app-icon.svg?v=327" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v__APP_VERSION__</strong> · Collector <strong>v__COLLECTOR_VERSION__</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="/app-icon.svg?v=327" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v__APP_VERSION__</strong> · Collector <strong>v__COLLECTOR_VERSION__</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2840,7 +2841,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function themeSetting(){var v=latestState&&latestState.ui&&latestState.ui.theme;if(typeof v!=='string'){try{v=localStorage.getItem('simm.theme')||'';}catch(e){v='';}}return v==='light'||v==='dark'?v:'';}
   function themeResolve(v){if(v==='light'||v==='dark'){return v;}try{return window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}catch(e){return 'light';}}
   function themeApply(v){var t=themeResolve(v);try{localStorage.setItem('simm.theme',v||'');}catch(e){}
-    if(t==='dark'){themeBuild();}if(t!==themeNow){themeNow=t;document.documentElement.setAttribute('data-theme',t);}}
+    if(t==='dark'){themeBuild();}if(t!==themeNow){themeNow=t;document.documentElement.setAttribute('data-theme',t);}themeToggleSync();}
+  // The status bar's Light and Dark buttons (owner 2026-12-02): the pressed
+  // one is the look shown now, whether chosen or following Windows.
+  function themeToggleSync(){['light','dark'].forEach(function(k){var b=document.getElementById(k==='light'?'statusLight':'statusDark');if(b){b.setAttribute('aria-pressed',themeNow===k?'true':'false');b.title=(k==='light'?'Light mode':'Dark mode')+(themeNow===k?(themeSetting()?' (on)':' (on, as Windows is set)'):'');}});}
   try{themeMedia=window.matchMedia('(prefers-color-scheme: dark)');var tl=function(){if(!themeSetting()){themeApply('');}};if(themeMedia.addEventListener){themeMedia.addEventListener('change',tl);}else if(themeMedia.addListener){themeMedia.addListener(tl);}}catch(e){}
   themeApply(themeSetting());
   var viewerMatches = [];
@@ -8416,17 +8420,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   // Small line icons for each kind of object (original drawings).
   var vmIconPaths={
-    root:['M2.5 2.5h11v4.5h-11z','M2.5 9h11v4.5h-11z','M4.5 4.75h1.5','M4.5 11.25h1.5'],
+    root:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M1.5 8h13','M8 1.5c-2 2-2 11 0 13','M8 1.5c2 2 2 11 0 13'],
     datacenter:['M1.5 14h13','M3 14V2.5h6.5V14','M9.5 6.5h3.5V14','M5 5h2.5','M5 7.75h2.5','M5 10.5h2.5'],
     cluster:['M1.5 2h5.5v5.5H1.5z','M9 2h5.5v5.5H9z','M5.25 9h5.5v5.5h-5.5z'],
-    host:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1','M4 11.25h1','M8 4.75h4','M8 11.25h4'],
+    host:['M4.5 1.5h7v13h-7z','M6.5 4h3','M6.5 6h3','M8 11.5h.01'],
     vm:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M4.5 5l2.5 1.75L4.5 8.5','M8 8.5h3'],
     template:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M4.5 6.75h7'],
-    datastore:['M2.5 4c0-1.1 2.46-2 5.5-2s5.5.9 5.5 2-2.46 2-5.5 2-5.5-.9-5.5-2z','M2.5 4v8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2V4','M2.5 8c0 1.1 2.46 2 5.5 2s5.5-.9 5.5-2'],
+    datastore:['M1.5 3h13v4h-13z','M1.5 9h13v4h-13z','M11.5 5h.01','M11.5 11h.01'],
     network:['M6 1.5h4v3.5H6z','M8 5v3','M3.5 8h9','M3.5 8v2.5','M12.5 8v2.5','M1.5 10.5h4V14h-4z','M10.5 10.5h4V14h-4z'],
     switch:['M1.5 5h13v6h-13z','M4 8h1','M6.5 8h1','M9 8h1','M11.5 8h1'],
     folder:['M1.5 3h4.5l1.5 1.75h7v8.75h-13z'],
-    license:['M13.5 5.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M8.2 7.6L2 13.8V14.5h2.3v-1.4h1.4v-1.4h1.4l1.3-1.3']
+    license:['M2 2.5h12v8.5H2z','M4.5 5h7','M4.5 7.5h4','M10.5 11v3.5l1.25-1 1.25 1V11']
   };
   function vmIcon(kind){
     var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','vm-ico k-'+kind);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
@@ -8582,7 +8586,25 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var v=vmwareState()||{},t=v.target||{},made=t.created&&t.created[vm.id];
     if(made&&made.vm&&made.vm.id){box.appendChild(consoleButton({platform:made.platform,id:made.vm.id,name:made.vm.name||vm.name,host:''},'Console on '+cnPlatformName(made.platform)));}
     if(v.move&&v.move.vm===vm.name&&v.move.hyperVId){box.appendChild(consoleButton({platform:'hyperv',id:v.move.hyperVId,name:vm.name,host:v.move.host||''},'Console of the new VM'));}
+    // A VMware VM a migration plan cut over (renamed MIGRATED) opens the
+    // console of the Hyper-V VM it became, on the node that runs it now
+    // (the console asks the cluster, rule 160), and its plan row.
+    var moved=vmNewVMOf(vm);
+    if(moved){var nb=consoleButton({platform:'hyperv',id:moved.v.hyperVId,name:moved.v.name,host:moved.host},'Open new VM console');nb.id='vmNewConsoleButton';nb.setAttribute('data-va','console-new');box.appendChild(nb);
+      var pr=vmActionButton('Show in Migration plans','Open '+moved.v.name+'\u2019s row in migration plan \u201c'+moved.plan.name+'\u201d',function(){mpOpenRow(moved.plan.id,moved.v.id);});pr.id='vmPlanRowButton';pr.setAttribute('data-va','open-plans');box.appendChild(pr);}
+    else if(!mpState&&!vmNewVMAsked&&/^MIGRATED - DO NOT POWER ON - /.test(vm.name||'')){vmNewVMAsked=true;request('GET','/api/plans',null,function(err,data){if(!err&&data&&!mpState){mpState=data;}if(vmSelectedVM===vm.id){renderVmDrawer(true,false);}});}
   }
+  var vmNewVMAsked=false;
+  // The plan VM a VMware VM was cut over to: by its ID in a plan of this
+  // server, else by the name it had before it was renamed MIGRATED.
+  function vmNewVMOf(vm){
+    var plans=vmArr(mpState&&mpState.plans),server=String((vmInventory&&vmInventory.server)||'').toLowerCase(),base=String(vm.name||'').replace(/^MIGRATED - DO NOT POWER ON - /,'').toLowerCase(),best=null;
+    plans.forEach(function(pl){vmArr(pl.vms).forEach(function(v){if(!v.hyperVId||v.rolledBack){return;}
+      var same=v.id===vm.id&&(!server||!pl.server||String(pl.server).toLowerCase()===server),byName=!same&&base!==String(vm.name||'').toLowerCase()&&String(v.name||'').toLowerCase()===base;
+      if(!same&&!byName){return;}var set=pl.settings||{},cand={plan:pl,v:v,host:v.startedOn||set.node||set.remoteHost||''};if(!best||same){best=cand;}});});
+    return best;
+  }
+  function mpOpenRow(planId,vmId){showTool('plans');mpChoosePlan(planId,true);place.pick.mpvm=vmId;mpPaneVm=vmId;placeSave();if(mpState){renderMp();}else{mpLoad();}}
   // Tabs for each kind of object. Each tab shows data this inventory holds.
   function vmObjTabs(ref,data){
     var w=vmWords(),rel=vmRelations(),tabs=[];
@@ -17670,12 +17692,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // ---- Icons for the menu bar, toolbars, list actions and right-click menus.
   // Plain line drawings on a 16-unit grid, drawn in the text colour.
   var uiIconPaths={
+    newconsole:['M1.5 2.5h9v7h-9z','M3.5 4.75l1.5 1.25-1.5 1.25','M4 12.5h4','M6 9.5v3','M10 13.5h4.5','M12.25 11.25v4.5'],
+    locate:['M7 2a5 5 0 1 0 0 10a5 5 0 1 0 0-10z','M7 5.25a1.75 1.75 0 1 0 0 3.5a1.75 1.75 0 1 0 0-3.5z','M10.75 10.75L14.5 14.5'],
     new:['M8 3v10','M3 8h10'],
     plans:['M5.5 3.5h8.5','M5.5 8h8.5','M5.5 12.5h8.5','M2 3.5h1','M2 8h1','M2 12.5h1'],
-    servers:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1','M4 11.25h1','M8 4.75h4','M8 11.25h4'],
+    servers:['M2 2h12v3.5H2z','M2 6.25h12v3.5H2z','M2 10.5h12v3.5H2z','M4 3.75h.01','M4 8h.01','M4 12.25h.01'],
     sync:['M2.75 6.5a5.25 5.25 0 0 1 9.4-2.2','M12.5 1.5v3h-3','M13.25 9.5a5.25 5.25 0 0 1-9.4 2.2','M3.5 14.5v-3h3'],
     discover:['M10.5 6.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0z','M9.5 9.5l4.5 4.5'],
-    rollback:['M5.5 3.5L2.5 6.5l3 3','M2.5 6.5h7a3.75 3.75 0 0 1 0 7.5H6'],
+    rollback:['M9.5 2.5h4v11h-4','M10.5 8H2','M5 5L2 8l3 3'],
     refresh:['M13.5 8a5.5 5.5 0 1 1-1.6-3.9','M13.5 1.75v3h-3'],
     console:['M1.5 2.5h13v9h-13z','M4 5.25l2 1.5-2 1.5','M7.5 8.25h3','M5.5 14h5','M8 11.5V14'],
     settings:['M12.68 6.24L14.44 6.56L14.44 9.44L12.68 9.76L12.55 10.06L13.57 11.54L11.54 13.57L10.06 12.55L9.76 12.68L9.44 14.44L6.56 14.44L6.24 12.68L5.94 12.55L4.46 13.57L2.43 11.54L3.45 10.06L3.32 9.76L1.56 9.44L1.56 6.56L3.32 6.24L3.45 5.94L2.43 4.46L4.46 2.43L5.94 3.45L6.24 3.32L6.56 1.56L9.44 1.56L9.76 3.32L10.06 3.45L11.54 2.43L13.57 4.46L12.55 5.94z','M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z'],
@@ -17683,7 +17707,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     bell:['M4 11.5V7a4 4 0 0 1 8 0v4.5l1.5 1.5h-11z','M6.5 13a1.5 1.5 0 0 0 3 0'],
     archive:['M1.5 2.5h13v3h-13z','M2.5 5.5v8h11v-8','M6 8h4'],
     compare:['M2 2.5h5v11H2z','M9 2.5h5v11H9z','M3.5 5.5h2','M10.5 5.5h2','M3.5 8h2','M10.5 8h2'],
-    folder:['M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z'],
     database:['M2.5 3.5c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2z','M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9','M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2'],
     disk:['M1.5 4.5h13v7h-13z','M11.5 8h.01','M4 8h4'],
     domain:['M8 1.5l6 3v4c0 3.2-2.6 5.4-6 6-3.4-.6-6-2.8-6-6v-4z','M5.5 8l2 2 3-3.5'],
@@ -17700,7 +17723,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     open:['M9 2.5h4.5V7','M13.5 2.5L7 9','M11.5 9.5v4h-9v-9h4'],
     copy:['M5.5 5.5h8v8h-8z','M10.5 5.5v-3h-8v8h3'],
     size:['M3.5 3.5h9v9h-9z','M6 1.5v2','M10 1.5v2','M6 12.5v2','M10 12.5v2','M1.5 6h2','M1.5 10h2','M12.5 6h2','M12.5 10h2'],
-    ha:['M1.5 2h5.5v5.5H1.5z','M9 2h5.5v5.5H9z','M5.25 9h5.5v5.5h-5.5z'],
+    ha:['M1.5 8.5h3l1.5-4 2.5 8 1.5-4h4.5'],
     details:['M1.5 2.5h13v11h-13z','M1.5 9h13','M4 11.25h5'],
     clock:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 4.5V8l2.5 1.5'],
     edit:['M10.5 2.5l3 3L6 13H3v-3z','M9 4l3 3'],
@@ -17709,14 +17732,53 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     key:['M13.5 5.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M8.2 7.6L2 13.8V14.5h2.3v-1.4h1.4v-1.4h1.4l1.3-1.3'],
     select:['M2.5 2.5h11v11h-11z','M5 8l2 2 4-4'],
     go:['M2 8h11','M9.5 4.5L13 8l-3.5 3.5'],
-    help:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M6.25 6.25a1.75 1.75 0 1 1 2.6 1.5c-.55.3-.85.7-.85 1.25','M8 11.5h.01']
+    undo:['M5.5 3.5L2.5 6.5l3 3','M2.5 6.5h7a3.75 3.75 0 0 1 0 7.5H6'],
+    redo:['M10.5 3.5l3 3-3 3','M13.5 6.5h-7a3.75 3.75 0 0 0 0 7.5H10'],
+    history:['M2.5 8a5.5 5.5 0 1 0 1.6-3.9','M2.5 2v3h3','M8 5v3l2 1.5'],
+    wizard:['M2.5 13.5l7.5-7.5','M8.5 4.5l3 3','M12.5 1.5v2','M11.5 2.5h2','M3.5 2v2','M2.5 3h2'],
+    replicate:['M1.5 3.5h5v9h-5z','M9.5 3.5h5v9h-5z','M6.5 8h3','M8 6.5l1.5 1.5L8 9.5'],
+    movevm:['M1.5 4.5h7v7h-7z','M8.5 8h6','M12 5.5l2.5 2.5-2.5 2.5'],
+    document:['M4 2.5h8v12H4z','M6 1.5h4v2H6z','M6 7h4','M6 9.5h4','M6 12h2'],
+    guest:['M1.5 2.5h13v8h-13z','M5.5 14h5','M8 10.5V14','M5 6.5l2 2 3.5-3.5'],
+    backup:['M4.5 12.5H4a3 3 0 0 1-.3-6 4.5 4.5 0 0 1 8.6-1 3 3 0 0 1 .2 7h-.5','M8 14.5v-6','M5.75 10.5L8 8.25l2.25 2.25'],
+    runbook:['M2.5 3c2-1 4-1 5.5.5 1.5-1.5 3.5-1.5 5.5-.5v10c-2-1-4-1-5.5.5-1.5-1.5-3.5-1.5-5.5-.5z','M8 3.5v10'],
+    failover:['M8 1.5v6','M4.5 3.9a5.5 5.5 0 1 0 7 0'],
+    diskcopy:['M1.5 8.5h13v5h-13z','M11.5 11h.01','M8 1.5v5','M5.75 4.25L8 6.5l2.25-2.25'],
+    convert:['M2 2h5v5H2z','M9 9h5v5H9z','M9 4.5h3.5V7','M7 11.5H3.5V9'],
+    shares:['M7.5 13.5h-6V3h4.5l1.5 1.5h7v3.5','M12.5 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z','M8.5 14.5a2.5 2.5 0 0 1 5 0'],
+    endtest:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6H8','M9.25 1.5v4.25l1 1.75','M10.5 10.5l3.5 3.5','M14 10.5l-3.5 3.5'],
+    cancel:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M3.75 3.75l8.5 8.5'],
+    resume:['M3 3v10','M6 2.75l7.5 5.25L6 13.25z'],
+    toggle:['M5 4.5h6a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7z','M12.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z'],
+    points:['M8 1.5l6.5 3.5L8 8.5 1.5 5z','M1.5 8l6.5 3.5L14.5 8','M1.5 11l6.5 3.5 6.5-3.5'],
+    remove:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M5 8h6'],
+    forget:['M9.5 2l4.5 4.5-6.5 6.5H4.5L2 10.5z','M6.5 5l4.5 4.5','M7.5 14h6'],
+    recheck:['M13.5 8a5.5 5.5 0 1 1-1.6-3.9','M13.5 1.75v3h-3','M5.5 8l2 2 3-3'],
+    cleanup:['M13.5 2l-5.5 5.5','M8 7.5c-2-.5-4 .5-5 2.5l3.5 3.5c2-1 3-3 2.5-5z','M4.5 11.5l-1.5 1.5'],
+    connect:['M5.5 1.5v3','M10.5 1.5v3','M3.5 4.5h9v3a4.5 4.5 0 0 1-9 0z','M8 12v2.5'],
+    props:['M2.5 2.5h11v11h-11z','M5 6h6','M5 10h6','M7 4.5v3','M9 8.5v3'],
+    actions:['M9 1.5L3.5 9h4L7 14.5 12.5 7h-4z'],
+    report:['M3.5 1.5h9v13h-9z','M6 11.5v-2','M8 11.5V6.5','M10 11.5V8'],
+    columns:['M1.5 2.5h13v11h-13z','M6 2.5v11','M10.5 2.5v11'],
+    scan:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 8l4-3','M8 4.5A3.5 3.5 0 0 1 11.5 8'],
+    inspect:['M3 1.5h6l3 3v3','M3 1.5v13h4','M12.5 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z','M12 13.5l2 1.5'],
+    update:['M8 1.5v8','M4.5 6.5L8 10l3.5-3.5','M2.5 13.5h11'],
+    support:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z','M3.8 3.8l2.4 2.4','M9.8 9.8l2.4 2.4','M12.2 3.8L9.8 6.2','M6.2 9.8l-2.4 2.4'],
+    keyboard:['M1.5 4h13v8h-13z','M4 6.5h.01','M6.5 6.5h.01','M9 6.5h.01','M11.5 6.5h.01','M5 9.5h6'],
+    tour:['M3 14.5V2','M3 2.5h9l-2 3 2 3H3'],
+    about:['M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0z','M8 7v4.5','M8 4.75h.01'],
+    sun:['M10.75 8a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0z','M8 1.5V3','M8 13v1.5','M1.5 8H3','M13 8h1.5','M3.4 3.4l1.06 1.06','M11.54 11.54l1.06 1.06','M3.4 12.6l1.06-1.06','M11.54 4.46l1.06-1.06'],
+    moon:['M13.5 10A6 6 0 0 1 6 2.5a6 6 0 1 0 7.5 7.5z']
   };
   function uiIcon(name,cls){
     var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','ui-ico'+(cls?' '+cls:''));svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
     (uiIconPaths[name]||[]).forEach(function(d){var p=document.createElementNS(ns,'path');p.setAttribute('d',d);svg.appendChild(p);});return svg;
   }
   // The icon an action's words call for; '' when none fits.
-  var uiIconRules=[[/roll ?back|go back|put back|undo/i,'rollback'],[/end test|^stop|^cancel/i,'stop'],[/\btest/i,'test'],[/cut ?over|finish the cutover/i,'cutover'],[/\bsync|migrate again|replicat|copy again/i,'sync'],[/^pause/i,'pause'],[/^resume|^start|turn on/i,'play'],[/verify|usable copy|recovery point/i,'verify'],[/\blogs?\b/i,'log'],[/console/i,'console'],[/delete|remove|take out|forget/i,'delete'],[/size on|memory/i,'size'],[/highly available|cluster/i,'ha'],[/check|refresh|read .*again|again/i,'refresh'],[/^copy/i,'copy'],[/schedule/i,'clock'],[/customer|label/i,'tag'],[/settings|^change|^edit|properties/i,'edit'],[/fix|repair|clean up/i,'fix'],[/sign in|connect/i,'key'],[/details/i,'details'],[/^(new|add|create)\b/i,'new'],[/^open|^show|^view/i,'open'],[/select|tick/i,'select']];
+  // One icon per meaning (owner 2026-12-02: "no two app icons for different
+  // features should be the same"). Each icon name is the target of one rule
+  // only, and no tool's icon (tbIcons) is used for an action.
+  var uiIconRules=[[/roll ?back/i,'rollback'],[/go back|put back|undo/i,'undo'],[/end test/i,'endtest'],[/^stop/i,'stop'],[/^cancel/i,'cancel'],[/\btest/i,'test'],[/cutover actions/i,'actions'],[/cut ?over|finish the cutover/i,'cutover'],[/migrate again|copy again/i,'redo'],[/\bsync/i,'sync'],[/^pause/i,'pause'],[/^resume/i,'resume'],[/^start/i,'play'],[/turn on|turn off/i,'toggle'],[/verify/i,'verify'],[/usable copy|recovery point/i,'points'],[/\blogs?\b/i,'log'],[/console/i,'console'],[/delete/i,'delete'],[/remove|take out/i,'remove'],[/forget/i,'forget'],[/size on|memory/i,'size'],[/highly available|cluster/i,'ha'],[/\bcheck/i,'recheck'],[/look through|scan/i,'scan'],[/refresh|read .*again|again/i,'refresh'],[/^copy/i,'copy'],[/schedule/i,'clock'],[/customer|label/i,'tag'],[/settings|properties/i,'props'],[/^change|^edit/i,'edit'],[/fix|repair/i,'fix'],[/clean up/i,'cleanup'],[/sign in/i,'key'],[/connect/i,'connect'],[/details/i,'details'],[/^(new|add|create)\b/i,'new'],[/^open|^show|^view/i,'open'],[/select|tick/i,'select'],[/report/i,'report'],[/columns/i,'columns'],[/^save/i,'save'],[/inspect/i,'inspect']];
   function uiIconFor(label){var t=String(label||'');for(var i=0;i<uiIconRules.length;i++){if(uiIconRules[i][0].test(t)){return uiIconRules[i][1];}}return '';}
   // List actions get their icon beside their words (owner: "small icon based
   // buttons where able"). Buttons are redrawn often, so a watcher adds the
@@ -17730,6 +17792,55 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function uiIconQueue(){if(!uiIconQueued){uiIconQueued=true;window.requestAnimationFrame(uiIconizeAll);}}
   if(window.MutationObserver){new MutationObserver(uiIconQueue).observe(document.body,{childList:true,subtree:true});}
   uiIconQueue();
+
+  // ---- Why is this off? (owner 2026-12-02: every disabled button or menu
+  // item says why, and what to do, on hover or focus). A screen may name
+  // the reason itself with offWhy(button, text) (data-why); otherwise the
+  // watcher reads the reason line beside the button, the operation that
+  // holds things up, a selection or tick box still needed, or a required
+  // field still empty. The reason goes into the button's title and its
+  // aria-description; disabled buttons stay in the tab order through
+  // aria-disabled only where a screen opts in, so focus shows the reason
+  // through the reason line the screens already draw.
+  function offWhy(b,text){if(b){if(text){b.setAttribute('data-why',text);}else{b.removeAttribute('data-why');}}return b;}
+  function offText(n){return n?(n.textContent||'').replace(/\s+/g,' ').trim():'';}
+  function offLabelOf(c){var l=c.id&&document.querySelector('label[for="'+CSS.escape(c.id)+'"]');var t=offText(l)||offText(c.closest('label'))||(c.getAttribute('aria-label')||c.placeholder||'');return t.replace(/[:*]\s*$/,'');}
+  function offDerive(b){
+    var w=b.getAttribute('data-why');if(w){return w;}
+    var ids=(b.getAttribute('aria-describedby')||'').split(/\s+/);for(var i=0;i<ids.length;i++){var t=ids[i]&&offText(byId(ids[i]));if(t){return t;}}
+    for(var p=b.parentElement,d=0;p&&d<3;p=p.parentElement,d++){
+      var r=p.querySelector(':scope>.wz-why,:scope>.as-why,:scope>.fv-why,:scope>[id$="Why"],:scope>.why,:scope>.vm-why,:scope>.sign-in-why');
+      if(r&&r!==b&&r.getClientRects().length){var rt=offText(r);if(rt){return rt;}}
+      if(p.classList&&(p.classList.contains('card-body')||p.tagName==='DIALOG')){break;}}
+    var tick=null;for(var q=b.parentElement,e=0;q&&e<3&&!tick;q=q.parentElement,e++){tick=q.querySelector('.cfm-tick input[type=checkbox]:not(:checked)');}
+    if(tick&&!tick.disabled){var tl=offText(tick.closest('label'));return 'Tick “'+(tl||'I understand')+'” first.';}
+    var form=b.closest('.vm-field,.migrate-row,.hb-actions,.field-row,.dock-row,.wz-nav')&&b.closest('.card-body,dialog,form');
+    var bar=b.closest('.dock-bar');
+    if(bar){var list=bar.closest('.dock-list');var ticked=list&&list.querySelectorAll('tr[data-dp-id] td input[type=checkbox]:checked').length;if(list&&!ticked){return 'Tick one or more rows in the list first.';}
+      return 'This does not apply to the ticked rows. Tick rows it applies to, or pick a row to see why in its details.';}
+    var busy=typeof busyWhy==='function'?busyWhy():null;if(busy){return busy.text+' Wait for it to finish ('+busy.label+').';}
+    if(form){var req=Array.prototype.filter.call(form.querySelectorAll('input[required],select[required],textarea[required]'),function(c){return c.getClientRects().length&&!c.disabled&&!String(c.value||'').trim();})[0];
+      if(req){var rl=offLabelOf(req);return 'Fill in '+(rl?'“'+rl+'”':'the required field')+' first.';}}
+    return '';
+  }
+  function offGeneric(b){
+    if(b.closest('.ctx-menu,.mb-list,.help-list')){return 'Not available for what is shown now. Open the item it acts on first.';}
+    if(b.closest('.dp-pane,.dp-tasks')){return 'Not available for this item in its current state. Its details say what it is waiting for.';}
+    return 'Not available yet. Finish the step above it, or pick what it acts on first.';
+  }
+  var offQueued=false;
+  function offApplyAll(){offQueued=false;Array.prototype.forEach.call(document.querySelectorAll('button,[role=menuitem],[role=tab]'),function(b){
+    var off=b.disabled||b.getAttribute('aria-disabled')==='true',mine=b.hasAttribute('data-off-title');
+    if(off){if(!mine){b.setAttribute('data-off-title',b.getAttribute('title')||'');}else if(b._offW!==undefined&&b.getAttribute('title')!==b._offW){b.setAttribute('data-off-title',b.getAttribute('title')||'');}
+      var own=b.getAttribute('data-off-title'),w=b.getAttribute('data-why')||'';
+      if(!w&&own&&own.length>24){w=own;}
+      if(!w){var d=offDerive(b);w=d||((own?own.replace(/[.\s]+$/,'')+'. ':'')+offGeneric(b));}
+      b._offW=w;if(b.title!==w){b.title=w;}if(b.getAttribute('aria-description')!==w){b.setAttribute('aria-description',w);}}
+    else if(mine){var o=b.getAttribute('data-off-title');b.removeAttribute('data-off-title');b.removeAttribute('aria-description');b._offW=undefined;if(o){b.title=o;}else{b.removeAttribute('title');}}
+  });}
+  function offQueue(){if(!offQueued){offQueued=true;window.requestAnimationFrame(offApplyAll);}}
+  if(window.MutationObserver){new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.type==='attributes'&&m.attributeName==='title'&&(!m.target.hasAttribute('data-off-title')||m.target.title===m.target._offW)){continue;}offQueue();return;}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','aria-disabled','data-why','title']});}
+  offQueue();
 
   // ---- Right-click menus (owner 2026-12-02: "there should be a right click
   // menu for migration items and other items in other tools to perform
@@ -17747,7 +17858,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function ctxRun(b,label,scope){return function(){var t=document.contains(b)?b:null;
     if(!t){var c=scope&&scope();if(c){Array.prototype.some.call(c.querySelectorAll('button'),function(x){if(ctxLabel(x)===label){t=x;return true;}return false;});}}
     if(t&&!t.disabled){t.click();}else{notice('That action is not available any more: the list changed. Right-click the row again.',true);}};}
-  function ctxItem(f,scope){var b=f.btn;return {label:f.label.replace(/\s*\(\d+\)$/,''),disabled:b.disabled,why:b.disabled?(b.title||'Not available for this row now.'):(b.title||''),strong:b.classList.contains('dp-fix')||b.classList.contains('primary-button'),run:ctxRun(b,f.label,scope),btn:b};}
+  function ctxItem(f,scope){var b=f.btn;return {label:f.label.replace(/\s*\(\d+\)$/,''),disabled:b.disabled,why:b.disabled?(b.title||offDerive(b)||offGeneric(b)):(b.title||''),strong:b.classList.contains('dp-fix')||b.classList.contains('primary-button'),run:ctxRun(b,f.label,scope),btn:b};}
   // Console choices for every console button found (rule 146): the console
   // here, then the platform's own windows, which open without it.
   var ctxNativeNames={hyperv:[['vmconnect','Virtual Machine Connection'],['enhanced','Enhanced session']],vmware:[['vmrc','VMware Remote Console']]};
@@ -17818,7 +17929,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var fix=found.filter(function(f){return f.btn.classList.contains('dp-fix');})[0];if(fix){items.push(ctxItem(fix,paneScope));used[fix.label]=1;}
     var std=ctxStd[tbId]||[];
     std.forEach(function(s){var f=found.filter(function(g){return !used[g.label]&&s[1].test(g.label);})[0];
-      if(f){used[f.label]=1;items.push(ctxItem(f,paneScope));}else{items.push({label:s[0],disabled:true,why:'Not available for '+name+' now.',run:function(){}});}});
+      if(f){used[f.label]=1;items.push(ctxItem(f,paneScope));}else{items.push({label:s[0],disabled:true,why:s[0].replace(/…$/,'')+' does not apply to '+name+' in its current state. Its details say what it is waiting for.',run:function(){}});}});
     var rest=found.filter(function(f){return !used[f.label];});if(rest.length&&items.length){items.push({sep:true});}
     rest.forEach(function(f){items.push(ctxItem(f,paneScope));});
     var bar=scope.querySelector('.dock-bar'),barItems=[];
@@ -17881,11 +17992,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // place.order.toolbar). A second group mirrors the main actions of the
   // tool shown: each clicks the screen's own button, so every check and
   // confirmation stays that button's own.
-  var tbIcons={wizard:'new',servers:'servers',plans:'plans',replicate:'sync',movevms:'cutover',environment:'discover',server:'details',hosts:'archive',guest:'fix',rollback:'rollback',alerts:'bell',backups:'archive',compare:'compare',plan:'log',hvbuild:'build',failover:'test',diskcopy:'disk',shares:'folder',sqlmove:'database',dcmove:'domain',convert:'disk'};
+  var tbIcons={wizard:'wizard',servers:'servers',plans:'plans',replicate:'replicate',movevms:'movevm',environment:'discover',server:'document',hosts:'archive',guest:'guest',rollback:'history',alerts:'bell',backups:'backup',compare:'compare',plan:'runbook',hvbuild:'build',failover:'failover',diskcopy:'diskcopy',shares:'shares',sqlmove:'database',dcmove:'domain',convert:'convert'};
   var tbDefault=['servers','plans','wizard','replicate','environment','rollback'];
-  var tbContextFor={plans:[['mpNewButton','new'],['mpSyncAll','sync'],['mpPause','pause'],['mpCutoverButton','cutover'],['mpEdit','edit']],
-    servers:[['asReport','log'],['asColumns','details'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','discover']],
-    alerts:[['alAddRule','new'],['alSave','save']],sqlmove:[['sqCheck','verify']],hvbuild:[['hbSave','save'],['hbCheckAll','verify'],['hbVerifyAll','test']],convert:[['cvInspect','discover']]};
+  var tbContextFor={plans:[['mpNewButton','new'],['mpSyncAll','sync'],['mpPause','pause'],['mpCutoverButton','actions'],['mpEdit','edit']],
+    servers:[['asReport','report'],['asColumns','columns'],['asLabel','tag']],replicate:[['rpAdd','new']],hosts:[['haScan','scan']],environment:[['vmNewConsoleButton','newconsole',1],['vmPlanRowButton','locate',1]],
+    alerts:[['alAddRule','new'],['alSave','save']],sqlmove:[['sqCheck','recheck']],hvbuild:[['hbSave','save'],['hbCheckAll','recheck'],['hbVerifyAll','verify']],convert:[['cvInspect','inspect']]};
   function tbCatalog(){var out=[];['discovery','migration'].forEach(function(tab){var nav=byId(tab+'Nav');if(!nav){return;}
     Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');if(!tools[id]||out.some(function(x){return x.id===id;})){return;}
       out.push({id:id,name:(nm&&nm.firstChild?nm.firstChild.textContent:id).trim(),tab:tab});});});return out;}
@@ -17918,11 +18029,11 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // This screen's actions: shown only while the screen shows that button.
   function tbContextSync(){
     var box=byId('tbContext');if(!box){return;}var list=tbContextOn()?(tbContextFor[mbCurrentTool()]||[]):[],want=[];
-    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1]});}});
+    list.forEach(function(x){var r=byId(x[0]);if(r&&r.getClientRects().length&&!r.closest('.hidden')){want.push({r:r,icon:x[1],fixed:!!x[2]});}});
     var sig=want.map(function(w){return w.r.id;}).join(',');if(box.getAttribute('data-sig')!==sig){box.setAttribute('data-sig',sig);box.textContent='';
       want.forEach(function(w){var b=el('button','mb-tool');b.type='button';b.setAttribute('data-tb-for',w.r.id);b.addEventListener('click',function(){var r=byId(w.r.id);if(r&&!r.disabled){r.click();}});box.appendChild(b);});}
     want.forEach(function(w){var b=box.querySelector('[data-tb-for="'+w.r.id+'"]');if(!b){return;}var words=w.r.textContent.replace(/\s+/g,' ').replace(/…$/,'').trim()||w.r.getAttribute('aria-label')||'',t=words+(w.r.disabled&&w.r.title?' ('+w.r.title+')':'');
-      var icon=uiIconFor(words)||w.icon;if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'play':'pause';}
+      var icon=w.fixed?w.icon:(uiIconFor(words)||w.icon);if(w.r.id==='mpPause'){icon=/resume/i.test(words)?'resume':'pause';}
       if(b.getAttribute('data-icon')!==icon){b.setAttribute('data-icon',icon);b.textContent='';b.appendChild(uiIcon(icon));}
       if(b.title!==t){b.title=t;b.setAttribute('aria-label',words);}b.disabled=!!w.r.disabled;});
   }
@@ -17935,12 +18046,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mbFill(key){
     if(key==='view'){topTabs.forEach(function(t){var b=byId('mbView'+t.charAt(0).toUpperCase()+t.slice(1));if(b){b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',activeTop===t?'true':'false');}});
-      var d=mbPane(),db=byId('mbDetails');db.disabled=!d;var tn=Array.prototype.filter.call(db.childNodes,function(x){return x.nodeType===3;})[0];if(tn){tn.textContent=d&&dpSaved(d.key).hide?'Show details pane':(d?'Hide details pane':'Details pane');}byId('mbRefresh').disabled=!mbLoader();}
-    if(key==='tools'){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;byId('mbConsoles').disabled=!n;}
+      var d=mbPane(),db=byId('mbDetails');db.disabled=!d;var tn=Array.prototype.filter.call(db.childNodes,function(x){return x.nodeType===3;})[0];if(tn){tn.textContent=d&&dpSaved(d.key).hide?'Show details pane':(d?'Hide details pane':'Details pane');}byId('mbRefresh').disabled=!mbLoader();offWhy(db,'This screen has no details pane. Open a list such as Migration plans or All jobs and servers first.');offWhy(byId('mbRefresh'),'This screen has no list to refresh. F5 reads the source again where a screen picks one.');}
+    if(key==='tools'){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;byId('mbConsoles').disabled=!n;offWhy(byId('mbConsoles'),'No console is open. Open one with a VM\u2019s Console button or its right-click menu.');}
     if(key==='go'){var list=byId('mbGoList'),cur=mbCurrentTool();list.textContent='';
       [['discovery','Discovery'],['migration','Migration and replication']].forEach(function(p){var nav=byId(p[0]+'Nav');if(!nav){return;}list.appendChild(el('div','mb-head',p[1]));
-        Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){if(!it.getClientRects().length&&it.closest('.hidden')){return;}var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');var b=el('button','',(nm&&nm.firstChild?nm.firstChild.textContent:id).trim());b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',cur===id?'true':'false');b.setAttribute('data-go',id);b.addEventListener('click',function(){showTool(id);});list.appendChild(b);});});}
+        Array.prototype.forEach.call(nav.querySelectorAll('.tool-item[data-tool]'),function(it){if(!it.getClientRects().length&&it.closest('.hidden')){return;}var id=it.getAttribute('data-tool'),nm=it.querySelector('.tool-name');var b=el('button','',(nm&&nm.firstChild?nm.firstChild.textContent:id).trim());b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',cur===id?'true':'false');b.setAttribute('data-go',id);var gi=el('span','ctx-ico');gi.appendChild(uiIcon(tbIcons[id]||'go'));b.insertBefore(gi,b.firstChild);b.addEventListener('click',function(){showTool(id);});list.appendChild(b);});});}
   }
+  // Menu items name their own icon: one that opens a tool uses that tool's.
+  var mbIcons={mbNewMigration:'wizard',mbReadHypervisor:'discover',mbCollect:'document',mbOpenReport:'report',mbSupport:'support',mbDetails:'details',mbRefresh:'refresh',mbCustomize:'customize',
+    mbConsoles:'console',mbAlerts:'bell',mbRollback:'history',mbSettings:'settings',mbUpdates:'update',helpCheckUpdates:'update',helpShortcuts:'keyboard',helpSettings:'settings',helpSupport:'support',helpTour:'tour',helpAbout:'about'};
   function mbInit(){
     var menus=Array.prototype.map.call(document.querySelectorAll('#menuBar .mb-menu'),function(m){return {box:m,btn:m.querySelector('.mb-button'),list:m.querySelector('.mb-list'),key:m.getAttribute('data-mb')};});
     var items=function(mn){return Array.prototype.filter.call(mn.list.querySelectorAll('button'),function(b){return !b.disabled;});};
@@ -17967,8 +18081,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     on('mbConsoles',function(){byId('cnReopen').click();});on('mbAlerts',function(){showTool('alerts');});on('mbRollback',function(){showTool('rollback');});on('mbSettings',openSettings);on('mbUpdates',function(){openAbout(true);});
     on('helpCheckUpdates',function(){openAbout(true);});on('helpShortcuts',openShortcuts);on('helpSettings',openSettings);on('helpAbout',function(){openAbout(false);});on('helpSupport',spOpen);on('helpTour',function(){openTourChapter('this-server');});
     // The menus' items carry the same icons as the right-click menus.
-    Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-list > button'),function(b){var n=uiIconFor(b.textContent);var ic=el('span','ctx-ico');if(n){ic.appendChild(uiIcon(n));}b.insertBefore(ic,b.firstChild);});
+    Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-list > button'),function(b){var n=mbIcons.hasOwnProperty(b.id)?mbIcons[b.id]:uiIconFor(b.textContent);var ic=el('span','ctx-ico');if(n){ic.appendChild(uiIcon(n));}b.insertBefore(ic,b.firstChild);});
     Array.prototype.forEach.call(document.querySelectorAll('#menuBar .mb-tool'),function(b){b.appendChild(uiIcon(b.getAttribute('data-icon')));});
+    ['statusLight','statusDark'].forEach(function(id){var b=byId(id);if(!b){return;}b.appendChild(uiIcon(id==='statusLight'?'sun':'moon'));
+      b.addEventListener('click',function(){var v=b.getAttribute('data-theme-pick'),before=themeSetting();if(v===before){return;}themeApply(v);
+        request('POST','/api/ui-settings',{theme:v},function(err,data){if(err){themeApply(before);notice(err,'error');return;}if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},{theme:v});}themeToggleSync();if(byId('settingsDialog').open){setGeneralFill();}});});});
+    themeToggleSync();
     on('tbRefresh',mbRefresh);on('tbConsoles',function(){byId('cnReopen').click();});on('tbSettings',openSettings);on('tbCustomize',tbOpen);on('mbCustomize',tbOpen);
     on('tbClose',function(){var d=byId('tbDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
     on('tbReset',function(){delete place.toolbar;delete place.tbContext;if(place.order){delete place.order.toolbar;}placeSave();tbBuild();tbDraw();});
