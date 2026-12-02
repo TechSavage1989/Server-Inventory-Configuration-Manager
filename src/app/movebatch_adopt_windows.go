@@ -34,5 +34,6 @@ func (t *mbHostTarget) AfterAdopt(ctx context.Context, plan *mbPlan, vm *mbVM, i
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
 	a.cxBeginAfterCutover(plan, m, id, host, folder)
-	return a.afterCutover(ctx, m, id, host, running, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp, connect, folder, plan.Name, log)
+	own := mbSettingsFor(plan.Settings, vm)
+	return a.afterCutover(ctx, m, id, host, running, own.DisconnectSource, own.KeepSourceName, own.FixUp, connect, folder, plan.Name, log)
 }

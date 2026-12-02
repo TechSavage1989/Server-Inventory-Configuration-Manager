@@ -167,6 +167,8 @@ func vmPlanActionName(action, at string) string {
 		return "Start on another node and cut over"
 	case "setSize":
 		return "Change size on Hyper-V"
+	case "overrides":
+		return "Change this VM's own settings"
 	case "startSmaller":
 		return "Start with less memory and cut over"
 	case "oldvm":

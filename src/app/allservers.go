@@ -377,7 +377,7 @@ type asLastRound struct {
 // asPlanRow is one VM of a Migration plan.
 func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	row := asRow{Key: asKey(asKindPlan, plan.ID, vm.ID), Kind: asKindPlan, Name: vm.Name, Detail: "Plan " + plan.Name, Plan: plan.ID, VM: vm.ID, Tested: !vm.TestedAt.IsZero(),
-		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: plan.Settings.SyncMinutes}
+		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: mbSettingsFor(plan.Settings, &vm.mbVM).SyncMinutes}
 	row.UsableAt = vm.UsableAt
 	if len(vm.Points) > 1 {
 		row.EarlierPoints = len(vm.Points) - 1
@@ -406,7 +406,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", f.Percent, f.Bytes, f.TotalBytes
 		row.BytesPerSecond, row.SecondsLeft = f.BytesPerSecond, f.SecondsLeft
 	}
-	behind := plan.Settings.SyncMinutes > 0 && row.LagSeconds > int64(plan.Settings.SyncMinutes)*60*2+600
+	behind := row.LimitMins > 0 && row.LagSeconds > int64(row.LimitMins)*60*2+600
 	switch {
 	case mbRolledBackHeld(&vm.mbVM):
 		row.State, row.Reason, row.UsableAt, row.EarlierPoints = asRolledBack, mbRollbackText(vm.RolledBack), time.Time{}, 0

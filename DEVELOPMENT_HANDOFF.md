@@ -1,6 +1,6 @@
 ## Unreleased: appearance, toolbar and VM menus
 
-Help > Settings is compact (one dropdown per setting) and adds Light, Dark or Follow Windows; the dark look is generated from the one stylesheet (AGENTS rule 150). The toolbar shows chosen tools (customizable, reorderable, a gear for Settings) and the current screen's own actions. Tool lists put New migration, All jobs and servers, Migration plans first. VM right-click menus list their consoles. Covered by the workspace checks "Light and dark mode" and "Right-click menus on list rows"; dark mode on a real Windows high-contrast or Edge 109 install is not field-validated.
+Help > Settings is compact (one dropdown per setting) and adds Light, Dark or Follow Windows; the dark look is generated from the one stylesheet (AGENTS rule 151). The toolbar shows chosen tools (customizable, reorderable, a gear for Settings) and the current screen's own actions. Tool lists put New migration, All jobs and servers, Migration plans first. VM right-click menus list their consoles. Covered by the workspace checks "Light and dark mode" and "Right-click menus on list rows"; dark mode on a real Windows high-contrast or Edge 109 install is not field-validated.
 
 ## Release preparation for 3.5.0
 

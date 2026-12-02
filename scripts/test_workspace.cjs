@@ -5297,6 +5297,24 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#szMemory').fill('8');await f.page.locator('#szSave').click();await f.page.locator('#szDialog').waitFor({state:'hidden'});
   const set=f.planCalls.find(c=>c.body.action==='setSize');assert.deepEqual(set&&set.body.size,{memoryMB:8192,cpus:2,dynamic:true,minMB:4096,maxMB:12288},JSON.stringify(set&&set.body));
  }finally{await f.close();}});
+ await check('Migration plans: a VM can have its own plan settings, shown in its details with a way back to the plan',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Dental',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,keepMac:true,startVms:true,fixUp:true,newIdentity:false},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
+   {id:'vm-a',name:'DESK01',wave:1,state:'ready',seeded:true,failures:0,overrides:{newIdentity:true,syncMinutes:15}},
+   {id:'vm-b',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0}]}];
+  await goTool(f,'plans');await mpPick(f,'DESK01');
+  await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('Its own: Sync: every 15 min; Keep the old VM\'s BIOS UUID and serial number: off'),null,{timeout:15000});
+  await f.page.locator('[data-mp-own="vm-a"]').click();await f.page.locator('#ovDialog').waitFor({state:'visible'});
+  assert.equal(await f.page.locator('#ov_newIdentity').inputValue(),'off','the own value is shown');
+  assert.equal(await f.page.locator('[data-ov-row="newIdentity"] .ov-tag').textContent(),'This VM');
+  assert.equal(await f.page.locator('[data-ov-row="keepMac"] .ov-tag').textContent(),'Plan');
+  assert((await f.page.locator('#ov_keepMac option[value=""]').textContent()).includes('As the plan (on)'),'the plan value is named');
+  await f.page.locator('#ov_syncMinutes').selectOption('');await f.page.locator('#ov_keepMac').selectOption('off');await f.page.locator('#ovSave').click();
+  await f.page.locator('#ovDialog').waitFor({state:'hidden'});
+  const set=f.planCalls.find(c=>c.body.action==='overrides');assert(set,'saved');assert.deepEqual(set.body.vmIds,['vm-a']);assert.deepEqual(set.body.overrides,{keepMac:false,newIdentity:true},JSON.stringify(set.body));
+  await mpPick(f,'SQL01');await f.page.waitForFunction(()=>(document.querySelector('#mpPane')||{textContent:''}).textContent.includes('As the plan'),null,{timeout:15000});
+  await f.page.locator('[data-mp-own="vm-b"]').click();await f.page.locator('#ovDialog').waitFor({state:'visible'});await f.page.locator('#ovReset').click();await f.page.locator('#ovDialog').waitFor({state:'hidden'});
+  const reset=f.planCalls.filter(c=>c.body.action==='overrides')[1];assert(reset&&reset.body.overrides===null&&reset.body.vmIds[0]==='vm-b',JSON.stringify(reset&&reset.body));
+ }finally{await f.close();}});
  await check('Migration plans: a VM the cutover made but could not start says why and is used with one confirmation once it runs',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:1},vms:[
    {id:'vm-a',name:'DESK01',wave:1,state:'failed',seeded:true,failures:1,error:'the disks are copied and the source VM is shut down, but the new VM was not created: Not enough memory in the system to start the virtual machine DESK01.',leftover:{found:new Date().toISOString(),id:'aaaaaaaa-1111-2222-3333-444444444444',name:'DESK01',host:'HV01',state:'Off',ours:true,canClean:true,fromCutover:true,adoptable:true,createError:"Hyper-V\\Start-VM : 'DESK01' failed to start. Not enough memory in the system to start the virtual machine DESK01 with ram size 16384 megabytes.",why:'The cutover made the new VM DESK01 on HV01, but HV01 did not have enough free memory to start it.',detail:'Everything else is done.'}}]}];
