@@ -395,9 +395,9 @@ func (a *application) guestFixReach(name, node string) error {
 
 // planFixUpOffline says whether the migration plan named plan fixes new VMs
 // up from the host when no guest account is held.
-func (a *application) planFixUpOffline(plan string) bool {
+func (a *application) planFixUpOffline(plan, vmName string) bool {
 	a.mu.Lock()
 	runner := a.plans.runner
 	a.mu.Unlock()
-	return runner.FixUpOffline(plan)
+	return runner.FixUpOffline(plan, vmName)
 }

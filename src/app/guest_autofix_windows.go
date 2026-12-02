@@ -420,7 +420,7 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 	a.mu.Lock()
 	user := a.guestAuto.user
 	a.mu.Unlock()
-	if ok, _ := guestAutoFixWanted(vm, started, user); !ok && started && a.planFixUpOffline(plan) {
+	if ok, _ := guestAutoFixWanted(vm, started, user); !ok && started && a.planFixUpOffline(plan, vm.Name) {
 		if err := a.startOfflineFixup(vm, hyperVID, host); err == nil {
 			log("No guest account is held, so " + vm.Name + " is fixed up from the Hyper-V host: it is shut down through Windows once and the fix-up runs at its next start.")
 			return notes

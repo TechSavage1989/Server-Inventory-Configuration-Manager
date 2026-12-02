@@ -264,7 +264,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	if !filepath.IsAbs(folder) || (migrateProtectedFolder(folder) != "" && !vmHostDefaultAllowed(folder)) {
 		return nil, errors.New("choose a full path for the copied disks outside Windows, Program Files and profile folders")
 	}
-	if plan.Settings.Cluster && (!vmOnClusterStorage(folder) || (plan.Settings.VMFolder != "" && !vmOnClusterStorage(plan.Settings.VMFolder))) {
+	if mbSettingsFor(plan.Settings, vm).Cluster && (!vmOnClusterStorage(folder) || (plan.Settings.VMFolder != "" && !vmOnClusterStorage(plan.Settings.VMFolder))) {
 		return nil, errors.New("a highly available VM must keep its disks and configuration on a Cluster Shared Volume (" + vmClusterStorageRoot() + "\\...)")
 	}
 	if !vm.Seeded && m.UsedBytes > 0 {
@@ -282,7 +282,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	a.mu.Unlock()
 	board, prefix := a.moveProgress(ctx, m, folder)
 	result, err := a.runMoveRound(ctx, inventory, m, connect,
-		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: plan.Settings.Quiesce, Cutover: cutover, EjectMedia: plan.Settings.EjectMedia,
+		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: mbSettingsFor(plan.Settings, vm).Quiesce, Cutover: cutover, EjectMedia: mbSettingsFor(plan.Settings, vm).EjectMedia,
 			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle, Stage: vmStageFrom(ctx),
 			Progress: func(disk string, p vmCopyProgress) { board(disk, p); progress(disk, p) }}, log)
 	a.copyTransfers().EndRunning(prefix, err, errors.Is(err, context.Canceled), err == nil && cutover)
@@ -313,7 +313,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, note := range switchNotes {
 		log(note)
 	}
-	hyperV, err := mbHyperVPlanFor(m, vm, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: plan.Settings.KeepMAC, Start: plan.Settings.StartVMs, ClusterRole: plan.Settings.Cluster, KeepIdentity: !plan.Settings.NewIdentity, KeepTimeSync: plan.Settings.KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points),
+	hyperV, err := mbHyperVPlanFor(m, vm, networks, vmHyperVOptions{Folder: plan.Settings.VMFolder, Disks: result.Disks, Switches: switches, KeepMAC: mbSettingsFor(plan.Settings, vm).KeepMAC, Start: mbSettingsFor(plan.Settings, vm).StartVMs, ClusterRole: mbSettingsFor(plan.Settings, vm).Cluster, KeepIdentity: !mbSettingsFor(plan.Settings, vm).NewIdentity, KeepTimeSync: mbSettingsFor(plan.Settings, vm).KeepTimeSync, Checkpoint: a.checkpointNewVMsFor(plan.Settings.Points),
 		LeavePhysicalRDM: mbLeavesRDM(vm), PassThrough: vm.PassThrough})
 	if err != nil {
 		return "", nil, err
@@ -359,7 +359,7 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
 	a.cxBeginAfterCutover(plan, m, id, node, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
 	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, node)...)
-	notes = append(notes, a.afterCutover(ctx, m, id, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
+	notes = append(notes, a.afterCutover(ctx, m, id, node, mbSettingsFor(plan.Settings, vm).StartVMs, mbSettingsFor(plan.Settings, vm).DisconnectSource, mbSettingsFor(plan.Settings, vm).KeepSourceName, mbSettingsFor(plan.Settings, vm).FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
 	return id, notes, nil
@@ -397,7 +397,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	switches := map[string]string{}
 	for _, nic := range m.NICs {
-		switches[nic.Network] = plan.Settings.TestSwitch
+		switches[nic.Network] = mbSettingsFor(plan.Settings, vm).TestSwitch
 	}
 	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
@@ -520,6 +520,9 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		Sizes  map[string]mbSize `json:"sizes"`
 		Size   *mbSize           `json:"size"`
 		Server string            `json:"server"`
+		// Overrides are the plan settings the "overrides" action gives the
+		// chosen VMs; nil follows the plan again (movebatch_overrides.go).
+		Overrides *mbOverrides `json:"overrides"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -719,6 +722,17 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		}
 	case "role":
 		err = runner.SetRole(input.ID, input.VMIDs, input.Role)
+	case "overrides":
+		// A VM's own settings; nothing changes on any host or VM now.
+		o := mbOverrides{}
+		if input.Overrides != nil {
+			o = *input.Overrides
+		}
+		var names []string
+		if names, err = runner.SetOverrides(input.ID, input.VMIDs, o); err == nil {
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
+			return
+		}
 	case "method":
 		err = runner.SetMethod(input.ID, input.VMIDs, input.Method)
 		if err == nil {

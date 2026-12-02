@@ -339,7 +339,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* Workspace polish: grouped categories, quick actions, shortcuts */
 .vm-ack{display:inline-block;margin-top:calc(3*var(--sp))}
 .vl-dialog{width:min(1100px,94vw);max-width:94vw}
-.pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.sz-warn{margin:0;padding-left:18px;min-height:1.4em;color:#b54708}.sz-warn li{margin:2px 0}.sz-warn.ok{list-style:none;padding-left:0;color:inherit}.nw-sizes td{vertical-align:middle}
+.pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.ov-rows{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}.ov-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px) 92px;align-items:center;gap:var(--s2)}.ov-row select{width:100%}.ov-row .ov-tag{justify-self:start}.ov-row.ov-own .ov-name{font-weight:600}.ov-own-fact{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.sz-warn{margin:0;padding-left:18px;min-height:1.4em;color:#b54708}.sz-warn li{margin:2px 0}.sz-warn.ok{list-style:none;padding-left:0;color:inherit}.nw-sizes td{vertical-align:middle}
 .pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}
 .cut-slots{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot:empty{display:none}
 .usable-badge{display:inline-flex;align-items:center;gap:calc(6*var(--sp));margin-top:calc(4*var(--sp));padding:1px calc(8*var(--sp));border:1px solid #a7d8b8;border-radius:10px;background:#f2fbf5;color:#1f6a3a;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:nowrap;cursor:pointer;min-height:0;width:auto}.usable-badge.none{border-color:#d6e0ee;background:#f5f8fd;color:#52647c;cursor:default}.usable-badge:hover:not(.none){border-color:#1d8a52}.usable-badge:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.usable-badge small{color:#3c5a48;font-size:inherit;opacity:.85}
@@ -2025,7 +2025,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             <div class="mp-filter-bar hidden" id="mpFilterBar"></div>
             <table class="vm-table mp-table dp-table"><thead><tr><th><input type="checkbox" id="mpAllRows" aria-label="Select every VM shown"></th><th>VM</th><th class="mp-plan-col">Plan</th><th>Wave</th><th>State</th><th>Last sync</th><th>Next</th><th>Cutover</th></tr></thead><tbody id="mpRows"></tbody></table>
             <div class="dock-bar" id="mpBar" aria-labelledby="mpCutTitle">
-              <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
+              <div class="dock-row"><span class="dock-count" id="mpSelCount">No VMs selected.</span><button class="secondary-button" id="mpSyncSel" type="button">Sync selected now</button><button class="secondary-button" id="mpOwnSel" type="button" title="Give the selected VMs settings of their own, or put them back on the plan's">Settings of selected…</button><button class="secondary-button" id="mpRemoveSel" type="button">Take out of the plan</button></div>
               <div class="dock-row mp-cut-row"><strong class="dock-label" id="mpCutTitle">Cut over the selected VMs</strong><label class="vm-field dock-field">At (this computer's time)<input id="mpCutAt" type="datetime-local"></label><label class="vm-field dock-field">Type the plan name to confirm<input id="mpConfirm" type="text" spellcheck="false" autocomplete="off"></label><button class="primary-button" id="mpCutNow" type="button">Cut over now</button><button class="secondary-button" id="mpCutSchedule" type="button">Schedule cutover</button><button class="secondary-button" id="mpCutCancel" type="button">Cancel scheduled cutover</button>
                 <details class="dock-more" id="mpCutMore"><summary>What happens</summary><p class="migrate-help">Each VM's guest is shut down through VMware Tools (or the Hyper-V shutdown service), its last changes are copied and verified, and the Hyper-V VM is created on the copies. VMs cut over in wave order, each on its own: one failing never stops the others, and a VM whose final copy fails is never created. Test first: a test VM runs on differencing disks with its network disconnected, so production is untouched, and syncs for that VM wait until you end the test.</p></details></div>
               <div class="fv-why" id="mpCutWhy"></div>
@@ -2621,6 +2621,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <ul class="sz-warn" id="szWarn" role="status" aria-live="polite"></ul>
     <div class="about-actions"><button class="secondary-button" id="szSame" type="button">Same as on VMware</button><button class="primary-button" id="szSave" type="button">Use this size</button></div>
     <div class="helper pt-why" id="szWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog class="shortcuts-dialog pt-dialog" id="ovDialog" aria-labelledby="ovTitle">
+  <div class="shortcuts-head"><h2 id="ovTitle">Settings of this VM</h2><button class="secondary-button" id="ovClose" type="button">Close</button></div>
+  <div class="about-body">
+    <div class="helper" id="ovIntro">Each setting follows the plan unless you choose a value for this VM. The other VMs of the plan keep the plan's settings.</div>
+    <div class="ov-rows" id="ovRows"></div>
+    <div class="about-actions"><button class="secondary-button" id="ovReset" type="button">Follow the plan for everything</button><button class="primary-button" id="ovSave" type="button">Save</button></div>
+    <div class="helper pt-why" id="ovWhy" role="status" aria-live="polite"></div>
   </div>
 </dialog>
 <dialog class="shortcuts-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
@@ -15421,6 +15430,84 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       byId('szSave').disabled=false;if(err){byId('szWhy').textContent=err;return;}
       szClose();if(typeof mpLoad==='function'){mpLoad();}if(typeof asLoad==='function'){asLoad();}});
   }
+
+  // A VM's own settings (movebatch_overrides.go): each follows the plan
+  // unless the VM has its own value. inv marks settings whose plan field
+  // means the opposite of what the page shows (newIdentity is "keep the
+  // old identity" turned off).
+  var ovKeys=[
+    {k:'syncMinutes',t:'Sync',kind:'sync'},
+    {k:'quiesce',t:'Application-consistent copies (VMware Tools quiesces the guest)'},
+    {k:'ejectMedia',t:'Eject CD/DVD and floppy images before copying'},
+    {k:'keepMac',t:'Keep each adapter\'s MAC address'},
+    {k:'newIdentity',t:'Keep the old VM\'s BIOS UUID and serial number',inv:true},
+    {k:'keepTimeSync',t:'Domain controller: turn off Hyper-V\'s time sync',inv:true},
+    {k:'startVms',t:'Start the new VM after its cutover'},
+    {k:'cluster',t:'Make the new VM highly available'},
+    {k:'fixUp',t:'Fix the new VM up once Windows starts'},
+    {k:'fixUpOffline',t:'Fix up without an account when none is held'},
+    {k:'disconnectSource',t:'After cutover, disconnect the old VM\'s adapters'},
+    {k:'keepSourceName',t:'After cutover, rename the old VM MIGRATED',inv:true},
+    {k:'testSwitch',t:'Network for its test VM',kind:'switch'}];
+  var ov={groups:[],busy:false};
+  function ovOwnKeys(v){var o=v&&v.overrides||{};return ovKeys.filter(function(d){return o[d.k]!==undefined&&o[d.k]!==null;});}
+  function ovShown(d,val){return d.inv?!val:!!val;}
+  function ovValueText(d,val){if(d.kind==='sync'){return 'every '+mpDuration((Number(val)||60)*60);}if(d.kind==='switch'){return val?val:'disconnected';}return ovShown(d,val)?'on':'off';}
+  // The pane's Settings fact: "As the plan" or which settings are its own.
+  function ovFact(p,v){
+    var box=el('span','ov-own-fact'),own=ovOwnKeys(v),o=v.overrides||{};
+    box.appendChild(el('span','',own.length?'Its own: '+own.map(function(d){return d.t.replace(/ \(.*\)$/,'')+': '+ovValueText(d,o[d.k]);}).join('; ')+'. The rest as the plan.':'As the plan'));
+    if(v.state!=='done'&&v.state!=='cutting'){var b=el('button','link-button',own.length?'Change this VM\'s settings…':'Give this VM its own settings…');b.type='button';b.setAttribute('data-mp-own',v.id);b.title='Choose settings for '+v.name+' only, for example when it needs a different setting than the other VMs of the plan';
+      b.addEventListener('click',function(e){e.stopPropagation();var pp=mpPlanOfVM(v)||p;ovOpen([{p:pp,vms:[v]}]);});box.appendChild(b);}
+    else if(own.length&&v.state==='done'){box.appendChild(el('span','vm-note','Used by its cutover.'));}
+    return box;
+  }
+  function ovOpen(groups){
+    ov={groups:groups,busy:false};var vms=[];groups.forEach(function(g){g.vms.forEach(function(v){vms.push(v);});});
+    byId('ovTitle').textContent=vms.length===1?'Settings of '+vms[0].name:'Settings of '+vmPlural(vms.length,'VM');
+    byId('ovIntro').textContent=(vms.length===1?'Each setting follows the plan unless you choose a value for this VM.':'Each setting follows the plan unless you choose a value for these VMs.')+' The other VMs of the plan keep the plan\'s settings. Nothing changes on any VM until its next copy, test or cutover.';
+    var rows=byId('ovRows');rows.textContent='';byId('ovWhy').textContent='';
+    ovKeys.forEach(function(d){
+      var plans=groups.map(function(g){return (g.p.settings||{})[d.k];}),same=plans.every(function(x){return JSON.stringify(x)===JSON.stringify(plans[0]);});
+      var cur=vms.map(function(v){var o=v.overrides||{};if(o[d.k]===undefined||o[d.k]===null){return '';}if(d.kind==='switch'){return o[d.k]===''?'__off__':String(o[d.k]);}return d.kind?String(o[d.k]):(ovShown(d,o[d.k])?'on':'off');}),mixed=cur.some(function(x){return x!==cur[0];});
+      var row=el('div','ov-row');row.setAttribute('data-ov-row',d.k);
+      var id='ov_'+d.k,lab=el('label','ov-name',d.t);lab.setAttribute('for',id);row.appendChild(lab);
+      var sel=document.createElement('select');sel.id=id;sel.setAttribute('data-ov',d.k);
+      var add=function(v,t){var x=document.createElement('option');x.value=v;x.textContent=t;sel.appendChild(x);};
+      if(mixed){add('*','Leave each VM as it is');}
+      add('','As the plan'+(same?' ('+ovValueText(d,plans[0])+')':''));
+      if(d.kind==='sync'){[5,10,15,30,60,120,240,720,1440].forEach(function(m){add(String(m),'Every '+mpDuration(m*60));});}
+      else if(d.kind==='switch'){add('__off__','Disconnected');vmArr((mpState||{}).switches).forEach(function(sw){if(sw&&sw.name){add(sw.name,sw.name);}});
+        if(cur[0]&&cur[0]!=='__off__'&&!vmArr(sel.options).some(function(o){return o.value===cur[0];})){add(cur[0],cur[0]);}}
+      else{add('on','On');add('off','Off');}
+      sel.value=mixed?'*':cur[0];row.appendChild(sel);
+      var tag=el('span','ov-tag mp-chip','');row.appendChild(tag);
+      var mark=function(){var own=sel.value!==''&&sel.value!=='*';row.classList.toggle('ov-own',own);tag.textContent=own?'This VM':(sel.value==='*'?'Mixed':'Plan');tag.className='ov-tag mp-chip'+(own?' warning':'');};
+      sel.addEventListener('change',mark);mark();rows.appendChild(row);});
+    var dlg=byId('ovDialog');if(!dlg.open){if(dlg.showModal){dlg.showModal();}else{dlg.setAttribute('open','');}}byId('ovSave').focus();
+  }
+  function ovClose(){var d=byId('ovDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  function ovFor(v,reset){
+    if(reset){return null;}var o={},prev=v.overrides||{};
+    ovKeys.forEach(function(d){var val=byId('ov_'+d.k).value;
+      if(val==='*'){if(prev[d.k]!==undefined&&prev[d.k]!==null){o[d.k]=prev[d.k];}return;}
+      if(val===''){return;}
+      if(d.kind==='sync'){o[d.k]=Number(val);}else if(d.kind==='switch'){o[d.k]=val==='__off__'?'':val;}else{var on=val==='on';o[d.k]=d.inv?!on:on;}});
+    return Object.keys(o).length?o:null;
+  }
+  function ovSave(reset){
+    if(ov.busy){return;}var bodies=[];
+    ov.groups.forEach(function(g){var by={};g.vms.forEach(function(v){var o=ovFor(v,reset),k=JSON.stringify(o);(by[k]=by[k]||{o:o,ids:[]}).ids.push(v.id);});
+      Object.keys(by).forEach(function(k){bodies.push({action:'overrides',id:g.p.id,vmIds:by[k].ids,overrides:by[k].o});});});
+    ov.busy=true;byId('ovSave').disabled=byId('ovReset').disabled=true;byId('ovWhy').textContent='Saving…';var i=0,errs=[];
+    var next=function(){if(i>=bodies.length){ov.busy=false;byId('ovSave').disabled=byId('ovReset').disabled=false;
+        if(errs.length){byId('ovWhy').textContent=errs.join(' ');return;}ovClose();mpLoad();return;}
+      request('POST','/api/plans',bodies[i++],function(err){if(err){errs.push(err);}next();});};
+    next();
+  }
+  byId('ovClose').addEventListener('click',ovClose);
+  byId('ovSave').addEventListener('click',function(){ovSave(false);});
+  byId('ovReset').addEventListener('click',function(){ovSave(true);});
   function plOpen(planId,vmId){
     var plan=null,v=null;vmArr((mpState||{}).plans).forEach(function(p){if(p.id===planId){plan=p;vmArr(p.vms).forEach(function(x){if(x.id===vmId){v=x;}});}});
     pl={plan:planId,vm:vmId,name:v?v.name:'',data:v&&v.placement||null,chosen:v&&v.node||'',busy:false};
@@ -15740,7 +15827,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     ['mpPause','mpEdit','mpCustomer','mpDelete','mpCutoverButton'].forEach(function(id){byId(id).classList.toggle('hidden',all);});
     byId('mpDetailTitle').textContent=p.name+(p.paused?' (paused)':'');
     if(all){var np=vmArr(p.plans).length;byId('mpDetailSettings').textContent=vmPlural(np,'plan')+' · '+vmPlural(vmArr(p.vms).length,'VM')+'. Settings, pausing and deleting are per plan: choose a plan above.';}
-    else byId('mpDetailSettings').textContent=p.server+(s.remoteHost?' to Hyper-V host '+(s.node||s.remoteHost)+(s.node&&s.node.toLowerCase()!==s.remoteHost.toLowerCase()?' in '+s.remoteHost:'')+', run from this computer':' to this Hyper-V host')+' · sync every '+mpDuration(s.syncMinutes*60)+' · '+s.concurrency+' at once · bandwidth '+p.throttle+(mpTime(s.startAt)?' · starts '+mpTime(s.startAt):'')+(s.cluster?' · highly available':'')+(s.disconnectSource?' · old VM disconnected after cutover':'')+(s.keepSourceName?'':' · old VM renamed MIGRATED after cutover')+(s.ejectMedia?' · CD/DVD images ejected before copying':'')+(s.fixUp?' · new VMs fixed up automatically':'');
+    else byId('mpDetailSettings').textContent=p.server+(s.remoteHost?' to Hyper-V host '+(s.node||s.remoteHost)+(s.node&&s.node.toLowerCase()!==s.remoteHost.toLowerCase()?' in '+s.remoteHost:'')+', run from this computer':' to this Hyper-V host')+' · sync every '+mpDuration(s.syncMinutes*60)+' · '+s.concurrency+' at once · bandwidth '+p.throttle+(mpTime(s.startAt)?' · starts '+mpTime(s.startAt):'')+(s.cluster?' · highly available':'')+(s.disconnectSource?' · old VM disconnected after cutover':'')+(s.keepSourceName?'':' · old VM renamed MIGRATED after cutover')+(s.ejectMedia?' · CD/DVD images ejected before copying':'')+(s.fixUp?' · new VMs fixed up automatically':'')+(function(){var n=vmArr(p.vms).filter(function(v){return ovOwnKeys(v).length;}).length;return n?' · '+vmPlural(n,'VM')+' with settings of '+(n===1?'its':'their')+' own':'';})();
     var sum=byId('mpSummary');sum.textContent='';
     mpTiles.forEach(function(t){var n=p.summary[t[0]]||0;var b=el('button','mp-stat'+(n&&t[2]?' '+t[2]:''));b.type='button';b.setAttribute('data-mp-filter',t[0]);b.setAttribute('aria-pressed',mpFilter===t[0]&&t[0]!=='total'?'true':'false');b.appendChild(el('strong','',formatCount(n)));b.appendChild(el('span','',t[1]));b.title='Show '+(t[0]==='total'?'every VM':t[1].toLowerCase()+' VMs');sum.appendChild(b);});
     var adv=all?'':mpAdvice(p);shortInto('mpAdvice',adv);byId('mpAdvice').classList.toggle('hidden',!adv);
@@ -15811,7 +15898,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     dpShow(d,v.name,chip,sig,function(f,lead){
       var split=el('div','dp-split'),main=el('div','dp-main'),cell=mpStateCell(v);while(cell.firstChild){main.appendChild(cell.firstChild);}split.appendChild(main);
       var last=el('div');last.appendChild(el('span','',mpTime(v.lastSync)||'Never'));if(v.lastMode){mpReadInfo(last,v);}
-      split.appendChild(dpFacts([['Role',mpRoleFact(p,v)],['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Copy folder',v.copyFolder||''],['Encryption',mpVolumesText(v)]]));
+      split.appendChild(dpFacts([['Role',mpRoleFact(p,v)],['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Settings',ovFact(p,v)],['Copy folder',v.copyFolder||''],['Encryption',mpVolumesText(v)]]));
       f.appendChild(split);});
   }
   // A plan VM's role: what the inventory says (the SQL Server and DC check,
@@ -15922,7 +16009,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('mpSelCount').textContent=ids.length?ids.length+' VM(s) selected.':'No VMs selected.';
     var why=mpCutWhy();byId('mpCutWhy').textContent=why;
     byId('mpCutNow').disabled=mpBusy||!!why;byId('mpCutSchedule').disabled=mpBusy||!!why||!byId('mpCutAt').value;
-    byId('mpCutCancel').disabled=mpBusy||!ids.length;byId('mpSyncSel').disabled=mpBusy||!ids.length;byId('mpRemoveSel').disabled=mpBusy||!ids.length;
+    byId('mpCutCancel').disabled=mpBusy||!ids.length;byId('mpSyncSel').disabled=mpBusy||!ids.length;byId('mpOwnSel').disabled=mpBusy||!mpGroups().some(function(g){return vmArr(g.p.vms).some(function(v){return g.ids.indexOf(v.id)>=0&&v.state!=='done'&&v.state!=='cutting';});});byId('mpRemoveSel').disabled=mpBusy||!ids.length;
     byId('mpCreate').disabled=mpBusy;byId('mpSyncAll').disabled=mpBusy||!p||p.paused;byId('mpRemoveSel').classList.toggle('hidden',mpIsAll());var cl=byId('mpConfirm').closest('label');if(cl&&cl.firstChild&&cl.firstChild.nodeType===3){cl.firstChild.nodeValue=mpIsAll()?'Type the number of selected VMs to confirm':'Type the plan name to confirm';}
   }
   var mpShownPlanTab=null,mpPickedByHand=false;
@@ -16007,6 +16094,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('mpRows').addEventListener('click',mpListClick);
   byId('mpSyncAll').addEventListener('click',function(){mpSync(mpIsAll()?'all':[]);});
   byId('mpSyncSel').addEventListener('click',function(){mpSync(mpChosenIds());});
+  byId('mpOwnSel').addEventListener('click',function(){var groups=mpGroups().map(function(g){return {p:g.p,vms:vmArr(g.p.vms).filter(function(v){return g.ids.indexOf(v.id)>=0&&v.state!=='done'&&v.state!=='cutting';})};}).filter(function(g){return g.vms.length;});if(groups.length){ovOpen(groups);}});
   byId('mpRemoveSel').addEventListener('click',function(){var p=mpPlan();if(p&&!mpIsAll()){mpPost({action:'remove',id:p.id,vmIds:mpChosenIds()},'mpStatus',function(err){if(!err){mpRowsChosen={};}});}});
   byId('mpPause').addEventListener('click',function(){var p=mpPlan();if(!p){return;}
     if(p.paused||!p.cutovers){mpPost({action:p.paused?'resume':'pause',id:p.id},'mpStatus');return;}

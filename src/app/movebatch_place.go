@@ -463,7 +463,7 @@ func (r *mbRunner) Placement(ctx context.Context, id, vmID string) (mbPlacement,
 		r.mu.Unlock()
 		return mbPlacement{}, errors.New("the VM is no longer in the plan")
 	}
-	snapshot, vmCopy := *plan, *vm
+	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
 	r.mu.Unlock()
 	in, err := reader.ReadPlacement(ctx, &snapshot, &vmCopy)
 	if err != nil {
