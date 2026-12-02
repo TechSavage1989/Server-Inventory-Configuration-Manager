@@ -230,7 +230,7 @@ func mbHAMerge(first, second mbHA) mbHA {
 
 // mbHAWanted is true for a cut-over VM of a highly available plan.
 func mbHAWanted(plan *mbPlan, vm *mbVM) bool {
-	return plan.Settings.Cluster && vm.State == mbDone && vm.HyperVID != ""
+	return mbSettingsFor(plan.Settings, vm).Cluster && vm.State == mbDone && vm.HyperVID != ""
 }
 
 // mbHANote is true for the creation script's old note about the cluster
