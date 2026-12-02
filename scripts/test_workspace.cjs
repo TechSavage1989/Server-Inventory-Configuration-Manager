@@ -5468,20 +5468,20 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#settingsClose').click();assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Help > Settings protects production: free space kept, the stop level, copy caps and this computer\'s bandwidth; a copy that waits says why in a banner and in its plan row',async()=>{const f=await fixture(browser);try{
-  const defaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
+  const defaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,maxRunningPerSourceHost:1,maxRunningPerDatastore:1,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
   f.state.production={settings:defaults,defaults:defaults,holds:[],active:[],running:0,limit:'no limit'};
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
   await f.page.waitForFunction(()=>document.querySelector('#pgReserveGB').value==='50');
-  assert.equal(await f.page.locator('#pgMaxCopies').inputValue(),'4');assert.equal(await f.page.locator('#pgPerDs').inputValue(),'2');
+  assert.equal(await f.page.locator('#pgMaxCopies').inputValue(),'4');assert.equal(await f.page.locator('#pgPerDs').inputValue(),'2');assert.equal(await f.page.locator('#pgRunHost').inputValue(),'1');assert.equal(await f.page.locator('#pgRunDs').inputValue(),'1');
   assert(/Nothing is waiting/.test(await f.page.locator('#pgHolds').textContent()));
   // A stop level above the reserve is refused inline and nothing changes.
   await f.page.locator('#pgStopPct').fill('20');await f.page.locator('#pgSave').click();
   await f.page.waitForFunction(()=>/must not be above/.test(document.querySelector('#pgStatus').textContent));assert(await f.page.locator('#pgStatus.error').isVisible());
   await f.page.locator('#pgDefaultsButton').click();assert.equal(await f.page.locator('#pgStopPct').inputValue(),'5');
-  await f.page.locator('#pgReserveGB').fill('100');await f.page.locator('#pgPerHost').selectOption('1');await f.page.locator('#pgBizMbps').fill('200');await f.page.locator('#pgOffMbps').fill('800');await f.page.locator('#pgBizStart').selectOption('8');await f.page.locator('#pgBizEnd').selectOption('18');
+  await f.page.locator('#pgReserveGB').fill('100');await f.page.locator('#pgPerHost').selectOption('1');await f.page.locator('#pgRunDs').selectOption('0');await f.page.locator('#pgBizMbps').fill('200');await f.page.locator('#pgOffMbps').fill('800');await f.page.locator('#pgBizStart').selectOption('8');await f.page.locator('#pgBizEnd').selectOption('18');
   await f.page.locator('#pgSave').click();await f.page.waitForFunction(()=>/^Saved\./.test(document.querySelector('#pgStatus').textContent));
   const saved=f.productionCalls[f.productionCalls.length-1];
-  assert.equal(saved.reserveGB,100);assert.equal(saved.maxPerSourceHost,1);assert.deepEqual(saved.bandwidth,{businessMbps:200,limitMbps:800,businessStart:8,businessEnd:18});
+  assert.equal(saved.reserveGB,100);assert.equal(saved.maxPerSourceHost,1);assert.equal(saved.maxRunningPerSourceHost,1);assert.equal(saved.maxRunningPerDatastore,0);assert.deepEqual(saved.bandwidth,{businessMbps:200,limitMbps:800,businessStart:8,businessEnd:18});
   await f.page.locator('#pgOffMbps').fill('fast');await f.page.locator('#pgSave').click();assert(/whole numbers/.test(await f.page.locator('#pgStatus').textContent()));
   await f.page.locator('#settingsClose').click();
   // A copy waits for space: the banner over the tools says why and opens the settings.
