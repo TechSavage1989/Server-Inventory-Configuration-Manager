@@ -9699,7 +9699,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     t.appendChild(el('div','dp-tasks-head','Tasks'));
     var groups=[],by={};list.forEach(function(x){if(!by[x.group]){by[x.group]=[];groups.push(x.group);}by[x.group].push(x);});
     groups.forEach(function(g){var box=el('div','dp-task-group');if(groups.length>1){box.appendChild(el('div','dp-task-gname',g));}
-      by[g].forEach(function(x,i){var b=el('button','dp-task'+(x.primary?' strong':''));b.type='button';b.setAttribute('data-label',x.label);b.setAttribute('aria-label',x.label+(g!=='More'&&g!=='Next step'?' ('+g+')':''));
+      by[g].forEach(function(x,i){var b=el('button','dp-task'+(x.primary?' strong':''));b.type='button';b.setAttribute('role','link');b.setAttribute('data-label',x.label);b.setAttribute('aria-label',x.label+(g!=='More'&&g!=='Next step'?' ('+g+')':''));
         b.appendChild(uiIcon(uiIconFor(x.label)||'go','ctx-ico'));
         if(x.btn.disabled){b.disabled=true;b.title=x.btn.title||'Not available now';}else if(x.btn.title){b.title=x.btn.title;}
         b.addEventListener('click',function(){var cur=(t._map||[]).filter(function(y){return y.label===x.label;})[0];ctxRun(cur?cur.btn:x.btn,x.label,d.pane)();});box.appendChild(b);});
