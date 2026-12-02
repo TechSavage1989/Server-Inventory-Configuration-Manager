@@ -3540,8 +3540,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // A failed fix-up lights the step as failed in the plan, the same as All jobs and servers.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fixed up.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
-  // Mark as fixed up records work done by hand; the row then shows Fixed up.
-  await row.locator('[data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
+  // Mark as fixed up sits on the failed step itself, not only under Details, and records work done by hand.
+  await row.locator('[data-ac-step="fixup"][data-ac-state="fail"] [data-vm-fixup-mark="APP01"]').waitFor();assert.equal(await row.locator('[data-vm-fixup-mark="APP01"]').count(),1,'one Mark as fixed up');
+  await row.locator('[data-ac-step="fixup"] [data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
   const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});

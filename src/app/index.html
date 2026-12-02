@@ -15443,6 +15443,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var label=el('span','ac-label',i.label);label.title=acStateText[i.state]||'';li.appendChild(label);
       li.appendChild(el('span','ac-text',i.text||''));
       if(i.action){var p=!primaryGiven&&i.state!=='run';if(p){primaryGiven=true;}li.appendChild(acButton(i.action,p));}
+      // A failed fix-up the operator finished by hand is cleared right here, not only under Details.
+      if(i.key==='fixup'&&i.state==='fail'){var mk=fxMarkButton(c.name,c.hyperVId,c.host||'');mk.addEventListener('click',function(e){e.stopPropagation();});li.appendChild(mk);}
       ul.appendChild(li);});
     box.appendChild(ul);
     var row=el('div','mp-row-actions ac-actions');if(c.extra){c.extra(row);}if(row.childNodes.length){box.appendChild(row);}
@@ -15455,7 +15457,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(shown!=='data-vm-fixup-run'){more.appendChild(acButton(acAct('Fix up now','data-vm-fixup-run',c.name,function(){vmPost('/api/vmware/guest-auto/run',{vm:c.name,hyperVId:c.hyperVId,host:c.host||''},null);},'Uses the guest account held here (Prepare and fix up asks for one)'),false));}
       if(shown!=='data-vm-fixup-offline'){more.appendChild(fxOfflineButton(c.name,c.hyperVId,c.host||''));}}
     var manual=el('button','secondary-button','Open Prepare and fix up');manual.type='button';manual.addEventListener('click',function(){vmGuestTargetNewVm(c.name,c.host||'');showTool('guest');});more.appendChild(manual);
-    if(!c.fx||(c.fx.state!=='done'&&c.fx.state!=='running'&&c.fx.state!=='waiting'&&c.fx.state!=='warning')){more.appendChild(fxMarkButton(c.name,c.hyperVId,c.host||''));}
+    if(!ul.querySelector('[data-vm-fixup-mark]')&&(!c.fx||(c.fx.state!=='done'&&c.fx.state!=='running'&&c.fx.state!=='waiting'&&c.fx.state!=='warning'))){more.appendChild(fxMarkButton(c.name,c.hyperVId,c.host||''));}
     fixSec.appendChild(more);
     var o=c.pv&&c.pv.oldVM;if(o||(c.planId&&c.vmware)){var os=sec('Old VM');if(o){vmArr(o.lines).forEach(function(l){os.appendChild(el('div',l.warn?'mp-why':'mp-notes',l.text));});}
       var oca=acAct('Check the old VM again','data-mp-oldcheck',c.vmId,function(){acPlanPost(c,{action:'checkOldVM'});},'Reads the old VM from vCenter again; changes nothing'+(o?' (checked '+(mpTime(o.checked)||'never')+')':''));oca.busy='Reading vCenter…';var oc=acButton(oca,false);var or=el('div','mp-row-actions');or.appendChild(oc);os.appendChild(or);}
