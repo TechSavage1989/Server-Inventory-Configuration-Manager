@@ -265,3 +265,56 @@ func TestPlanCatchesUpRollbacksMadeBeforeItKeptThem(t *testing.T) {
 		t.Fatalf("marked twice: %v", again)
 	}
 }
+
+// A cut-over plan VM whose new VM ID was not recorded (MATCHC-DC01 on
+// 3.5.1 offered no console in All jobs and servers) gets the ID its
+// cutover's record kept, and then offers the New VM console.
+func TestCutOverPlanVMWithoutAnIDGetsItsNewVMConsole(t *testing.T) {
+	fake := &mbFakeTarget{}
+	runner, now := mbTestRunner(t, fake)
+	plan, _ := runner.Create("Wave 1", "vc.example.com", mbSettings{StartAt: *now, SyncMinutes: 30, Concurrency: 2}, mbVMs("dc01", "app02"))
+	runner.Sweep()
+	_ = runner.ScheduleCutover(plan.ID, []string{"vm-dc01", "vm-app02"}, *now)
+	runner.Sweep()
+	runner.mu.Lock()
+	p, _ := runner.planLocked(plan.ID)
+	for _, vm := range p.VMs {
+		vm.HyperVID = ""
+	}
+	runner.mu.Unlock()
+	consoles := func() map[string][]asConsole {
+		plans, _, _ := runner.View()
+		out := map[string][]asConsole{}
+		for _, vm := range plans[0].VMs {
+			row := asPlanRow(plans[0], vm, *now)
+			out[vm.Name] = asConsolesFor(row, asInput{Plans: plans})
+		}
+		return out
+	}
+	if c := consoles(); len(c["dc01"]) != 0 {
+		t.Fatalf("a VM with no ID offered %+v", c["dc01"])
+	}
+	const id = "0f6f5b3c-1d2e-4a5b-9c8d-7e6f5a4b3c2d"
+	filled := runner.FillNewVMIDs(func(planName, vmName string) (mbNewVMRef, bool) {
+		if planName == "Wave 1" && vmName == "dc01" {
+			return mbNewVMRef{ID: "{" + id + "}", From: "a test"}, true
+		}
+		if vmName == "app02" {
+			return mbNewVMRef{ID: "not-a-guid", From: "a test"}, true
+		}
+		return mbNewVMRef{}, false
+	})
+	if len(filled) != 1 || filled[0] != "dc01" {
+		t.Fatalf("filled %v", filled)
+	}
+	c := consoles()
+	if len(c["dc01"]) != 1 || c["dc01"][0].Label != "New VM" || c["dc01"][0].Target.ID != id || c["dc01"][0].Target.Platform != "hyperv" {
+		t.Fatalf("dc01 consoles %+v", c["dc01"])
+	}
+	if len(c["app02"]) != 0 {
+		t.Fatalf("an ID that is not a GUID was used: %+v", c["app02"])
+	}
+	if again := runner.FillNewVMIDs(func(string, string) (mbNewVMRef, bool) { return mbNewVMRef{ID: id}, true }); len(again) != 1 || again[0] != "app02" {
+		t.Fatalf("second fill %v", again)
+	}
+}
