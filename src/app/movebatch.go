@@ -80,6 +80,10 @@ type mbSettings struct {
 	// otherwise a successful cutover renames it "MIGRATED - DO NOT POWER ON
 	// - <name>" and adds a note (movebatch_mark.go), which Roll back undoes.
 	KeepSourceName bool `json:"keepSourceName,omitempty"`
+	// RenameAfterHours keeps the old VM's own name this many hours after
+	// its cutover (the rollback window, movebatch_window.go); 0 renames it
+	// as soon as its role checks passed.
+	RenameAfterHours int `json:"renameAfterHours,omitempty"`
 	// NewIdentity lets Hyper-V give each new VM its own BIOS UUID and
 	// serial number; otherwise the cutover gives it the old VM's
 	// (vmidentity.go), so RMM, monitoring and remote access agents see the
@@ -369,6 +373,9 @@ func mbValidateSettings(s *mbSettings) error {
 	}
 	if cxEmpty(s.CutoverActions) && s.CutoverActions != nil && len(s.CutoverActions.DNS.Approved) == 0 {
 		s.CutoverActions = nil
+	}
+	if err := mbCheckRenameWindow(s.RenameAfterHours); err != nil {
+		return err
 	}
 	if s.SyncMinutes == 0 {
 		s.SyncMinutes = 60
@@ -875,6 +882,9 @@ type mbRunner struct {
 	path   string
 	plans  []*mbPlan
 	target mbTarget
+	// windowTried holds the rollback windows whose rename was started
+	// (movebatch_window.go), once per run.
+	windowTried map[string]bool
 	// claim marks a sweep as copying, so steps that would change the same
 	// VMs or the session wait; it returns a reason when it cannot start.
 	claim func(mbClaim) (release func(), reason string)

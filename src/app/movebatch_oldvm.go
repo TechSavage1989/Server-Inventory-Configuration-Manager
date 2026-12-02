@@ -64,7 +64,9 @@ func vmOldVMRenamed(name string) bool {
 }
 
 // mbOldVMReport turns a reading into the row's lines and the fix it offers.
-func mbOldVMReport(original string, settings mbSettings, read vmOldVMRead, now time.Time) mbOldVM {
+// Until holdName (the end of the plan's rollback window) the old VM's name
+// is not offered for renaming.
+func mbOldVMReport(original string, settings mbSettings, read vmOldVMRead, now time.Time, holdName ...time.Time) mbOldVM {
 	out := mbOldVM{Checked: now.UTC(), Name: read.Name, PowerState: read.PowerState, Missing: read.Missing}
 	if read.Missing {
 		out.Lines = []mbOldVMLine{{Text: "The old VM " + original + " is no longer in vCenter (deleted or removed from the inventory)."}}
@@ -76,6 +78,10 @@ func mbOldVMReport(original string, settings mbSettings, read vmOldVMRead, now t
 		called = " and called " + read.Name
 	}
 	wantRename := !settings.KeepSourceName && !renamed && read.Name == original
+	held := wantRename && len(holdName) > 0 && holdName[0].After(now)
+	if held {
+		wantRename = false
+	}
 	wantDisconnect := settings.DisconnectSource && read.Connecting > 0
 	if read.PowerState != "poweredOff" {
 		out.Pending = true
@@ -101,6 +107,9 @@ func mbOldVMReport(original string, settings mbSettings, read vmOldVMRead, now t
 	}
 	if wantRename {
 		out.Lines = append(out.Lines, mbOldVMLine{Text: "It is not renamed MIGRATED - DO NOT POWER ON yet.", Warn: true})
+	}
+	if held {
+		out.Lines = append(out.Lines, mbOldVMLine{Text: "It keeps its own name until " + uiWhen(holdName[0]) + ", the end of this plan's rollback window, so it stays the way back. It is renamed MIGRATED - DO NOT POWER ON then."})
 	}
 	if wantRename || wantDisconnect {
 		out.Pending = true
@@ -209,7 +218,8 @@ func (r *mbRunner) SetOldVM(id, vmID string, read vmOldVMRead) error {
 	if vm == nil || vm.State != mbDone {
 		return nil
 	}
-	report := mbOldVMReport(vm.Name, mbSettingsFor(plan.Settings, vm), read, r.now())
+	settings := mbSettingsFor(plan.Settings, vm)
+	report := mbOldVMReport(vm.Name, settings, read, r.now(), mbRenameWindowEnds(settings, vm, r.now()))
 	before := ""
 	if vm.OldVM != nil {
 		before = mbOldVMLinesText(vm.OldVM.Lines)

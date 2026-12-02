@@ -77,7 +77,14 @@ func (a *application) roleVMFor(name string) (roleVM, bool) {
 // for now ("" when it may be renamed): a SQL Server or domain controller is
 // renamed only once its role checks passed, so it stays the obvious way back
 // until the new VM is known to work.
+//
+// A plan's rollback window holds it too (movebatch_window.go), for any VM.
 func (a *application) roleChecksHoldSource(name string) string {
+	if runner, _ := a.mbRunner(); runner != nil {
+		if why := runner.RenameWindowHold(name); why != "" {
+			return why
+		}
+	}
 	r, ok := a.roleVMFor(name)
 	if !ok || len(r.roles) == 0 {
 		return ""
