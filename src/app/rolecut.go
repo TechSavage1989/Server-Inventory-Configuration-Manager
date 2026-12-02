@@ -110,6 +110,10 @@ func rcFullReadWhy(roles []string) string {
 // rcUntrustedAfterFailure is why a round after a failed one reads in full.
 const rcUntrustedAfterFailure = "the last copy round failed, so changed block tracking is not trusted until a round has read every block again"
 
+// rcUntrustedAfterCleanup is why a round after one that left the VM on a
+// snapshot chain (or its snapshot in place) reads in full.
+const rcUntrustedAfterCleanup = "the last copy round left the VM with a snapshot chain, so changed block tracking is not trusted until a round has read every block again"
+
 type vmFullReadKey struct{}
 
 // vmWithFullRead makes every disk of the round read in full (every chunk
