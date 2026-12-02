@@ -6601,7 +6601,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   {const t=await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [data-dp-pct]').textContent();assert(t.startsWith('63%')&&t.includes('200 MB/s')&&t.includes('about 3 min left'),t);}
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');
-  assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert.equal(await f.page.locator('#asActions > #asWhy').count(),1,'the reason line sits in the action row, so an empty one takes no height (rule 171)');
+  assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert.equal(await f.page.locator('#asActions > #asWhy').count(),1,'the reason line sits in the action row, so an empty one takes no height (rule 172)');
   await f.page.locator('#asSelectBy').selectOption('insync');await f.page.waitForFunction(()=>document.querySelector('#asSelCount').textContent==='2 servers selected');
   assert.equal(await f.page.locator('[data-as-act="cutover"]').textContent(),'Cut over (2)');
   await f.page.evaluate(()=>document.activeElement.blur());if(!f.errors.length){await f.page.screenshot({path:out+'/all-jobs-and-servers.png'});}assert.equal(await f.page.locator('[data-as-act="createjob"]').textContent(),'Create replication jobs (0)');
