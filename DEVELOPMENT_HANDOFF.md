@@ -1,3 +1,7 @@
+## Action windows (unreleased)
+
+Action options (cutover times and confirmations, test failover, waves, schedules, roll back) open in their own windows on every screen instead of inside lists, docks or details panes, and bulk results show as one line in the bottom bar with Details… (AGENTS rule 152). The workspace sweep "Nothing is cut off" fails on any confirmation or time field left inline (`inlineActionForms`). Covered by Chromium runs of the workspace checks only; Edge on Windows runs in CI.
+
 ## Release preparation for 3.5.0
 
 3.5.0 release preparation (2026-12-02). SQL Server and domain controller VMs of a migration plan are read in full at cutover, any VM is read in full after a failed round, a consolidation or an ESXi host restart, read-only role checks inside Windows gate Fixed up with Roll back offered on failure, and the old VM keeps its name until they pass (#497, rule 145). The published upgrade starts from the signed v3.4.17 executable, SHA-256 76ea82e8da6fb316e85067162ee89de0c70d390e7834e30720f379c70e2945d9. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation. It also ships the copy check that re-reads differing chunks (#501), All jobs and servers matching Migration plans with All plans (#500), right-click menus, a menu bar, icon toolbar and Tasks column (#504), local 12-hour times (#498), Mark as fixed up on a failed step (#502) and starting a plan's VM on any node of this computer's cluster (#507).
