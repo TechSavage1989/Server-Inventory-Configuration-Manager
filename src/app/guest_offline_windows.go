@@ -59,7 +59,7 @@ func (a *application) runHostScript(ctx context.Context, host, script string) ([
 		return lines, nil
 	}
 	a.mu.Lock()
-	user, password := a.hvRemote.user, a.hvRemote.password
+	user, password := a.hostAccountLocked(host)
 	a.mu.Unlock()
 	var result struct {
 		Lines []string `json:"lines"`
@@ -90,6 +90,7 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 		return errors.New("this computer is not a Hyper-V host")
 	}
 	if host != "" && !strings.EqualFold(host, a.computerName) {
+		a.localCluster()
 		a.mu.Lock()
 		err := a.guestCheckHostLocked(host)
 		a.mu.Unlock()
@@ -329,6 +330,7 @@ func vmShortHost(name string) string {
 // guestFixReach makes sure node is the connected Hyper-V host or one of its
 // cluster nodes, connecting it by itself when nothing else is connected.
 func (a *application) guestFixReach(name, node string) error {
+	a.localCluster()
 	a.mu.Lock()
 	err := a.guestCheckHostLocked(node)
 	held := a.hvRemote.info != nil
