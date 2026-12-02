@@ -726,6 +726,13 @@ function crampedControls(page){return page.evaluate(()=>{
  for(const e of document.querySelectorAll('body *')){if(e.children.length||!vis(e)){continue;}const t=e.textContent;if(!/\d\s?%/.test(t)){continue;}
   if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX!=='visible'){if(/^\s*\d[\d.]*\s?%/.test(t)||e.hasAttribute('data-dp-pct')){bad.push('percentage cut off in '+name(e)+' ('+t.trim().slice(0,30)+')');}continue;}
   const r=e.getBoundingClientRect();for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX==='visible'||cs.overflowX==='auto'||cs.overflowX==='scroll'){continue;}const pr=p.getBoundingClientRect();if(r.right>pr.right+1&&r.left<pr.right){bad.push('percentage cut off by '+name(p)+' ('+t.trim().slice(0,30)+')');}break;}}
+ // Status text in a one-line list row is never cut off (owner,
+ // 2026-12-01: "the progress text is cut off ... there must be a way to
+ // visually show this status without allowing text to be cut off"): rows
+ // carry a short label, and the whole text is in its tooltip and the pane.
+ for(const e of document.querySelectorAll('.dp-table tbody .dp-cell *')){if(!vis(e)||e.closest('.vm-track,button')){continue;}const t=(e.textContent||'').trim();if(!t||[...e.children].some(c=>(c.textContent||'').trim())){continue;}
+  const cs=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+1&&cs.overflowX!=='visible'&&cs.display!=='inline'){bad.push('status text cut off in '+name(e)+' ('+t.slice(0,40)+')');continue;}
+  const r=e.getBoundingClientRect(),td=e.closest('td');if(td){const q=td.getBoundingClientRect();if(r.right>q.right+1){bad.push('status text runs past its column in '+name(e)+' ('+t.slice(0,40)+')');}}}
  return [...new Set(bad)];
 });}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
@@ -1971,6 +1978,52 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asRows [data-ac-step]').count(),0,'the checklist is not in the row');
   await f.page.screenshot({path:out+'/details-pane-servers-1440x1000.png'});
   await layoutAt(f,'All jobs and servers with the details pane');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Migration plans: All plans lists every VM of every plan with its plan, and actions go to each VM\'s own plan',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
+  const sum=vs=>({total:vs.length,waiting:0,copying:0,ready:vs.filter(v=>v.state==='ready').length,testing:0,scheduled:0,done:vs.filter(v=>v.state==='done').length,failed:vs.filter(v=>v.state==='failed').length});
+  // vm-1 is in both plans (cut over in the first, moved again in the second): rows are keyed by plan and VM.
+  const a=[vm(1,{name:'APP01',state:'done',cutOver:now}),vm(2,{name:'WEB02',state:'failed',failures:1,error:'Datastore DS-NL-02 could not be reached.'})],b=[vm(1,{name:'APP01'}),vm(3,{name:'SQL03',state:'copying',seeded:false,live:{percent:30,bytesRead:1073741824}})];
+  f.plans.plans=[{id:'p1',name:'Wave A',server:'vc01.example.com',paused:false,settings:{fixUp:true},throttle:'no limit',summary:sum(a),vms:a},{id:'p2',name:'Wave B',server:'vc01.example.com',paused:false,settings:{fixUp:true},throttle:'no limit',summary:sum(b),vms:b}];
+  await vmwareConnected(f);f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===2,null,{timeout:15000});
+  assert(await f.page.locator('#mpAllPlans').isVisible(),'All plans shows when there is more than one plan');
+  assert(await f.page.locator('#mpRows .mp-plan-col').first().isHidden(),'one plan has no Plan column');
+  await f.page.locator('#mpAllPlans').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===4,null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpAllPlans').getAttribute('aria-pressed'),'true');
+  assert.equal(await f.page.locator('#mpDetailTitle').textContent(),'All plans');
+  assert.equal(await f.page.locator('#mpAllBadge').textContent(),'1/4');
+  assert.deepEqual(await f.page.locator('#mpRows tr[data-dp-id]').evaluateAll(l=>l.map(t=>t.getAttribute('data-dp-id'))),['p1|vm-1','p1|vm-2','p2|vm-1','p2|vm-3'],'rows keep each plan, keyed plan|VM');
+  assert.deepEqual(await f.page.locator('#mpRows .mp-plan-col button').evaluateAll(l=>l.map(x=>x.textContent)),['Wave A','Wave A','Wave B','Wave B']);
+  for(const id of ['mpPause','mpEdit','mpDelete','mpCutoverButton','mpRemoveSel']){assert(await f.page.locator('#'+id).isHidden(),id+' is per plan');}
+  // The tiles add up every plan.
+  assert.equal(await f.page.locator('#mpSummary [data-mp-filter="failed"] strong').textContent(),'1');
+  // A pane action goes to the VM's own plan.
+  await f.page.locator('#mpRows tr[data-dp-id="p1|vm-2"] td').nth(1).click();await f.page.waitForFunction(()=>document.querySelector('#mpPane .dp-title').textContent==='WEB02');
+  f.planCalls.length=0;await f.page.locator('#mpPane [data-err-fix="retry"],#mpPane [data-mp-retry]').first().click();
+  await f.page.waitForFunction(()=>true);await new Promise(r=>setTimeout(r,500));
+  const sync=f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='sync');assert.deepEqual(sync.map(c=>[c.body.id,c.body.vmIds]),[['p1',['vm-2']]],'Retry syncs in WEB02\'s plan');
+  // Ticking rows of two plans and syncing sends one request to each plan.
+  f.planCalls.length=0;await f.page.locator('#mpRows [data-mp-row="p2|vm-1"]').check();await f.page.locator('#mpRows [data-mp-row="p1|vm-2"]').check();
+  assert.equal(await f.page.locator('#mpSelCount').textContent(),'2 VM(s) selected.');
+  await f.page.locator('#mpSyncSel').click();await f.page.waitForFunction(()=>!document.querySelector('#mpSyncSel').disabled||true);await new Promise(r=>setTimeout(r,800));
+  assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>[c.body.id,c.body.vmIds]),[['p1',['vm-2']],['p2',['vm-1']]]);
+  // Cutting over asks for the number of VMs and sends each plan its own name.
+  await f.page.locator('#mpRows [data-mp-row="p1|vm-2"]').uncheck();await f.page.locator('#mpRows [data-mp-row="p2|vm-3"]').uncheck().catch(()=>{});
+  assert((await f.page.locator('#mpConfirm').evaluate(e=>e.closest('label').textContent)).includes('number of selected VMs'));
+  await f.page.locator('#mpConfirm').fill('1');await f.page.waitForFunction(()=>!document.querySelector('#mpCutNow').disabled);
+  f.planCalls.length=0;await f.page.locator('#mpCutNow').click();await new Promise(r=>setTimeout(r,800));
+  assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='cutover').map(c=>[c.body.id,c.body.vmIds,c.body.confirm]),[['p2',['vm-1'],'Wave B']]);
+  // The Plan link opens that plan; All plans is remembered.
+  await f.page.waitForTimeout(1600);assert.equal(f.uiPlace.saved.pick.plan,'*');
+  await f.page.locator('#mpRows tr[data-dp-id="p2|vm-3"] [data-mp-goplan]').click();await f.page.waitForFunction(()=>document.querySelector('#mpDetailTitle').textContent==='Wave B');
+  assert.equal(await f.page.locator('#mpRows tr[data-dp-id]').count(),2);
+  await layoutAt(f,'Migration plans, one plan');
+  await f.page.locator('#mpAllPlans').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===4);
+  await layoutAt(f,'Migration plans, All plans');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Columns of every list resize by dragging, keep their width after a restart, and cut-off text shows in full on hover',async()=>{const f=await fixture(browser);try{
@@ -5024,22 +5077,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#custDialog[open]'));
   const post=f.customerCalls.find(c=>c.method==='POST');assert.deepEqual(post.body.tags,['server:vc01.example.com']);assert.equal(f.customers.tags.servers['vc01.example.com'],'Fabrikam','an existing spelling is kept');
   assert(f.serverCalls.filter(c=>c.method==='POST').length===0,'labelling runs no bulk action');
-  // Columns: Customer shown, Progress hidden, kept across a restart.
+  // Columns: Customer shown, Moved by hidden, kept across a restart.
   f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});
-  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="progress"]').isVisible(),'the usual columns show at first');
+  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="method"]').isVisible(),'the usual columns show at first');
   await f.page.locator('#asColumns').click();await f.page.waitForSelector('#colsDialog[open]');
-  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="progress"]').uncheck();await f.page.locator('#colsClose').click();
-  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()));
+  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="method"]').uncheck();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="method"]').isVisible()));
   assert(await f.page.locator('#asRows tr').filter({hasText:'FS01'}).locator('td[data-col="customer"]').isVisible());
   assert(!(await f.page.locator('#asRows .as-cust-tag').first().isVisible()),'the customer is not shown twice');
   for(let i=0;i<60&&!(f.uiPlace.saved&&f.uiPlace.saved.cols&&f.uiPlace.saved.cols.as);i++){await f.page.waitForTimeout(100);}
-  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,progress:false},'the choice is remembered');
+  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,method:false},'the choice is remembered');
   await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));await goTool(f,'servers');
   await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});await f.page.waitForTimeout(300);
-  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()),'kept across a restart');
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="method"]').isVisible()),'kept across a restart');
   await f.page.locator('#asColumns').click();await f.page.locator('#colsReset').click();await f.page.locator('#colsClose').click();
-  assert(await f.page.locator('#asTable th[data-col="progress"]').isVisible());
+  assert(await f.page.locator('#asTable th[data-col="method"]').isVisible());
  }finally{await f.close();}});
  await check('Customers and sites: a Discovery connection and a migration plan are labelled from their own screens, and a plan takes its server\'s customer until it has its own',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
@@ -5867,13 +5920,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.summary={total:3,states:{rolledback:1,syncing:1,insync:1},scheduled:0,methods:{}};
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===3,null,{timeout:15000});
   const r7='#asRows tr[data-as-key="plan:p1|vm-7"]',r8='#asRows tr[data-as-key="plan:p1|vm-8"]';
-  assert((await f.page.locator(r7+' .as-phase').textContent()).startsWith('Checking the copies'),'the rollback step shows in Progress');
+  assert.equal(await f.page.locator(r7+' .as-phase').textContent(),'Rolling back','a short label in the row');assert((await f.page.locator(r7+' .as-phase').getAttribute('title')).startsWith('Checking the copies'),'the whole step is in its tooltip');
   assert.equal(await f.page.locator(r7+' .as-bar.busy').count(),1,'a moving bar until the step reports how far');
   assert.equal(await f.page.locator(r7+' .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
   await asPick(f,'plan:p1|vm-7');assert(await f.page.locator('#asPane [data-as-again]').isDisabled(),'Migrate again waits for the running step');
   assert((await f.page.locator('#asPane .mp-rb-title').textContent()).startsWith('Rolled back'));
   assert.equal(await f.page.locator('#asPane .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
-  assert((await f.page.locator(r8+' .as-phase').textContent()).includes('taking the replication snapshot'));
+  assert.equal(await f.page.locator(r8+' .as-phase').textContent(),'Snapshot');assert((await f.page.locator(r8+' .as-phase').getAttribute('title')).includes('taking the replication snapshot'));
   assert.equal(await f.page.locator(r8+' .as-bar.busy').count(),1);
   // The Rolled back tile: the snapshot round runs outside the filter, so the bar says so.
   await f.page.locator('#asSummary [data-as-filter="rolledback"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
@@ -5907,12 +5960,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asSummary [data-as-filter="failed"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
   assert.equal(await f.page.locator('#asPane .as-reason').textContent(),'The last round failed: the receiver went away & stopped answering.','reasons are text');
   await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===7);
-  assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent()).includes('100 MB/s'));
+  assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar').getAttribute('title')).includes('100 MB/s'),'speed is in the bar tooltip, not the row');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]').getAttribute('aria-valuenow'),'40');
   // A cutover reading its new disks back fills Progress with the read-back, like the copy before it.
   f.servers.rows[1]=Object.assign({},f.servers.rows[1],{state:'cuttingover',stateText:'Cutting over',reason:'The final copy is done; the new disks are being read back and checked (63%).',phase:'verify',percent:63,bytesRead:63*1073741824,bytesTotal:100*1073741824,bytesPerSecond:200*1048576,secondsLeft:190});
   await f.page.waitForFunction(()=>{const b=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]');return b&&b.getAttribute('aria-valuenow')==='63';},null,{timeout:15000});
-  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'63.0 GB of 100 GB checked · 200 MB/s');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar').getAttribute('title'),'63.0 GB of 100 GB checked · 200 MB/s');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [data-dp-pct]').textContent(),'63% · about 3 min left');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');

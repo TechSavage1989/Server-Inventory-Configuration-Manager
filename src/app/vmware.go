@@ -2031,12 +2031,24 @@ func (a *application) copyTransfers() *vmTransferBoard {
 	return a.transfers
 }
 
+// forgetMoveTransfers drops the finished copies of VMs taken out of a
+// plan or of a deleted plan, so All jobs and servers lists them again only
+// as what they are now (Not configured, or in a new plan).
+func (a *application) forgetMoveTransfers(vmIDs []string) {
+	board := a.copyTransfers()
+	for _, id := range vmIDs {
+		if id != "" {
+			board.Forget("move-" + id + "|")
+		}
+	}
+}
+
 // moveProgress reports a move round's disks to the live list. Every disk
 // of the round shares the returned prefix, so the round ends them together.
-func (a *application) moveProgress(vm vmMachine, target string) (func(string, vmCopyProgress), string) {
-	board, prefix := a.copyTransfers(), "move-"+vm.ID+"|"
+func (a *application) moveProgress(ctx context.Context, vm vmMachine, target string) (func(string, vmCopyProgress), string) {
+	board, prefix, plan := a.copyTransfers(), "move-"+vm.ID+"|", vmPlanFrom(ctx)
 	return func(disk string, p vmCopyProgress) {
-		board.Report(vmTransfer{ID: prefix + disk, Kind: "move", Label: vm.Name + ": " + disk, Source: vm.Name + " (" + disk + ")", Target: target}, p)
+		board.Report(vmTransfer{ID: prefix + disk, Kind: "move", Label: vm.Name + ": " + disk, Source: vm.Name + " (" + disk + ")", Target: target, Plan: plan}, p)
 	}, prefix
 }
 

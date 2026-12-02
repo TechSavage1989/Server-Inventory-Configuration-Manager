@@ -248,7 +248,7 @@ func (t *mbHostTarget) copyFolder(plan *mbPlan, vm *mbVM) string {
 
 func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutover bool, throttle *vmThrottle, progress func(string, vmCopyProgress), log func(string)) (*vmMoveResult, error) {
 	a := t.a
-	ctx = vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log))
+	ctx = vmWithPlan(vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log)), plan.ID)
 	inventory, m, err := t.machine(plan, vm)
 	if err != nil {
 		return nil, err
@@ -277,7 +277,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	a.mu.Lock()
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
-	board, prefix := a.moveProgress(m, folder)
+	board, prefix := a.moveProgress(ctx, m, folder)
 	result, err := a.runMoveRound(ctx, inventory, m, connect,
 		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: plan.Settings.Quiesce, Cutover: cutover, EjectMedia: plan.Settings.EjectMedia,
 			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle, Stage: vmStageFrom(ctx),
@@ -1053,13 +1053,26 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			fail(http.StatusBadRequest, "Choose the VMs to take out of the plan.")
 			return
 		}
-		err = runner.Remove(input.ID, input.VMIDs)
+		if err = runner.Remove(input.ID, input.VMIDs); err == nil {
+			a.forgetMoveTransfers(input.VMIDs)
+		}
 	case "delete":
 		if !confirmed() {
 			fail(http.StatusBadRequest, "Type the plan's name to delete it. Copied disks and created VMs are left in place.")
 			return
 		}
-		err = runner.Remove(input.ID, nil)
+		ids := []string{}
+		views, _, _ := runner.View()
+		for _, plan := range views {
+			if plan.ID == input.ID {
+				for _, vm := range plan.VMs {
+					ids = append(ids, vm.ID)
+				}
+			}
+		}
+		if err = runner.Remove(input.ID, nil); err == nil {
+			a.forgetMoveTransfers(ids)
+		}
 	default:
 		fail(http.StatusBadRequest, "Unknown action.")
 		return

@@ -492,3 +492,27 @@ func TestAPlanVMVerifyingShowsTheReadBackInProgress(t *testing.T) {
 		t.Fatalf("verify copy row = %+v", r)
 	}
 }
+
+// A deleted plan's rounds stay on the transfer board for an hour; they
+// must not bring its VM back as a Move VMs copy (owner, 2026-12-02: "i
+// deleted the plan containing this vm so i can start over, but it still
+// shows in all jobs").
+func TestAllServersForgetsADeletedPlansCopies(t *testing.T) {
+	now := time.Date(2026, 12, 2, 5, 0, 0, 0, time.UTC)
+	inv := &vmInventory{Server: "vc.example.com", VMs: []vmMachine{{ID: "vm-7", Name: "APP07", PowerState: "poweredOn"}}}
+	planRound := vmTransfer{ID: "move-vm-7|disk1", Kind: "move", Source: "APP07 (disk1)", Target: "D:\\Copies", State: "done", Finished: now.Add(-time.Minute), Plan: "plan-1"}
+	rows, _ := asBuild(asInput{Now: now, Inventory: inv, Transfers: []vmTransfer{planRound}})
+	if len(rows) != 1 || rows[0].Kind != asKindVM || rows[0].State != asNotConfigured {
+		t.Fatalf("a deleted plan's VM should be listed once as not configured, got %+v", rows)
+	}
+	board := newVMTransferBoard()
+	board.Begin(vmTransfer{ID: "move-vm-7|disk1", Kind: "move"})
+	board.End("move-vm-7|disk1", nil, false, true)
+	board.Begin(vmTransfer{ID: "move-vm-8|disk1", Kind: "move"})
+	board.Forget("move-vm-7|")
+	board.Forget("move-vm-8|")
+	list := board.List()
+	if len(list) != 1 || list[0].ID != "move-vm-8|disk1" {
+		t.Fatalf("Forget should drop finished copies of the VM only, got %+v", list)
+	}
+}
