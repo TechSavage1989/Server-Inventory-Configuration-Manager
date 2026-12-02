@@ -32,7 +32,16 @@ type uiSettings struct {
 	ConfirmStyle string `json:"confirmStyle"`
 	// TimeFormat is "12" (11:45 PM, the default) or "24" (23:45); rule 148.
 	TimeFormat string `json:"timeFormat,omitempty"`
+	// Theme is "" (follow Windows, the default), "light" or "dark"; rule 150.
+	Theme string `json:"theme"`
 }
+
+// Appearance (2026-12-02, owner: "also add light and dark mode").
+const (
+	themeSystem = ""
+	themeLight  = "light"
+	themeDark   = "dark"
+)
 
 func defaultUISettings() uiSettings {
 	return uiSettings{Schema: 1, ConfirmStyle: confirmTick, TimeFormat: timeFormat12}
@@ -61,6 +70,10 @@ func validateUISettings(settings *uiSettings) error {
 	}
 	if settings.TimeFormat != timeFormat12 && settings.TimeFormat != timeFormat24 {
 		return errors.New("Choose how times are shown: 12-hour or 24-hour.")
+	}
+	settings.Theme = strings.ToLower(strings.TrimSpace(settings.Theme))
+	if settings.Theme != themeSystem && settings.Theme != themeLight && settings.Theme != themeDark {
+		return errors.New("Choose the appearance: Follow Windows, Light or Dark.")
 	}
 	settings.Schema = 1
 	return nil
