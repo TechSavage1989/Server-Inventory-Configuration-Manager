@@ -217,7 +217,7 @@ func (t *mbHostTarget) remoteCreate(ctx context.Context, plan *mbPlan, vm *mbVM,
 func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info *hvRemoteInfo, children []string, testRoot string) (*vmHyperVPlan, error) {
 	switches := map[string]string{}
 	for _, nic := range m.NICs {
-		switches[nic.Network] = mbSettingsFor(plan.Settings, vm).TestSwitch
+		switches[nic.Network] = mbTestSwitch(plan, vm)
 	}
 	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
@@ -229,7 +229,8 @@ func (t *mbHostTarget) remoteTestPlan(plan *mbPlan, vm *mbVM, m vmMachine, info 
 	for index := range hyperV.Adapters {
 		hyperV.Adapters[index].VLAN, hyperV.Adapters[index].MAC = 0, ""
 	}
-	if mbSettingsFor(plan.Settings, vm).TestSwitch != "" {
+	mbPlainBootTest(hyperV, plan, vm)
+	if mbTestSwitch(plan, vm) != "" {
 		if err := hvRemoteCheckSwitches(info, hyperV); err != nil {
 			return nil, err
 		}
