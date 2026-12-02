@@ -776,6 +776,9 @@ type mbLiveView struct {
 	VerifyTotalBytes     int64 `json:"verifyTotalBytes,omitempty"`
 	VerifyBytesPerSecond int64 `json:"verifyBytesPerSecond,omitempty"`
 	VerifySecondsLeft    int64 `json:"verifySecondsLeft,omitempty"`
+	// Stopping says the round was asked to stop and is cleaning up (its
+	// snapshot or checkpoint is being removed): "pause" or "install".
+	Stopping string `json:"stopping,omitempty"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
@@ -887,6 +890,15 @@ type mbRunner struct {
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
+	// rounds holds each running copy round's own cancel by plan|VM, so
+	// pausing one VM or installing an update stops that round alone
+	// (cutovers have none: they are never stopped). stopping says why a
+	// round was asked to stop ("pause" or "install") until it has.
+	rounds   map[string]context.CancelFunc
+	stopping map[string]string
+	// holding, while set, keeps sweeps from starting anything and is the
+	// reason they give (an update install waiting for rounds to stop).
+	holding string
 	// running counts the rounds and cutovers running now, in all and per
 	// plan. Sweeps overlap: a long first copy never keeps another VM's
 	// scheduled sync from starting (2026-11-30, MCHCAI waited behind a
@@ -929,7 +941,7 @@ type mbHooks interface {
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
-	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, planRunning: map[string]int{}, active: map[string]mbWork{},
+	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, rounds: map[string]context.CancelFunc{}, stopping: map[string]string{}, planRunning: map[string]int{}, active: map[string]mbWork{},
 		claim: func(mbClaim) (func(), string) { return func() {}, "" }, ready: func(*mbPlan) string { return "" }}
 }
 
@@ -1140,6 +1152,11 @@ func (r *mbRunner) SetPaused(id string, paused bool) error {
 		return err
 	}
 	plan.Paused = paused
+	if paused {
+		for _, vm := range plan.VMs {
+			r.stopRoundLocked(plan.ID, vm.ID, "pause")
+		}
+	}
 	if cancel := r.cancels[plan.ID]; paused && cancel != nil {
 		cancel()
 		// Work started after a resume gets a new context.
@@ -1623,6 +1640,12 @@ func (r *mbRunner) Sweep() {
 		r.mu.Unlock()
 		return
 	}
+	if r.holding != "" {
+		// An update install stopped the copies and waits to restart.
+		r.blocked = r.holding
+		r.mu.Unlock()
+		return
+	}
 	now := r.now()
 	if mbMissedCutovers(r.plans, now) {
 		r.saveLocked()
@@ -1711,14 +1734,50 @@ func (r *mbRunner) Sweep() {
 
 	var wait sync.WaitGroup
 	for _, item := range work {
+		ctx := contexts[item.Plan.ID]
+		if !item.Cutover {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			r.mu.Lock()
+			r.roundsMap()[item.Plan.ID+"|"+item.VM.ID] = cancel
+			r.mu.Unlock()
+		}
 		wait.Add(1)
-		go func(item mbWork) {
+		go func(item mbWork, ctx context.Context) {
 			defer wait.Done()
-			r.run(contexts[item.Plan.ID], item)
+			r.run(ctx, item)
 			r.finish(item)
-		}(item)
+		}(item, ctx)
 	}
 	wait.Wait()
+}
+
+// roundsMap returns r.rounds, made when a test built the runner by hand.
+// Caller holds r.mu.
+func (r *mbRunner) roundsMap() map[string]context.CancelFunc {
+	if r.rounds == nil {
+		r.rounds = map[string]context.CancelFunc{}
+	}
+	if r.stopping == nil {
+		r.stopping = map[string]string{}
+	}
+	return r.rounds
+}
+
+// stopRoundLocked stops the running copy round of one VM, if any, and
+// says why; a cutover has no round cancel and is never stopped. It
+// reports whether a round was asked to stop. Caller holds r.mu.
+func (r *mbRunner) stopRoundLocked(planID, vmID, why string) bool {
+	key := planID + "|" + vmID
+	cancel := r.roundsMap()[key]
+	if cancel == nil {
+		return false
+	}
+	cancel()
+	if r.stopping[key] == "" {
+		r.stopping[key] = why
+	}
+	return true
 }
 
 // contexts holds each plan's running context beside its cancel. Caller
@@ -1736,6 +1795,11 @@ func (r *mbRunner) finish(item mbWork) {
 	r.mu.Lock()
 	id := item.Plan.ID
 	delete(r.active, id+"|"+item.VM.ID)
+	if cancel := r.roundsMap()[id+"|"+item.VM.ID]; cancel != nil {
+		cancel()
+	}
+	delete(r.rounds, id+"|"+item.VM.ID)
+	delete(r.stopping, id+"|"+item.VM.ID)
 	r.running--
 	if r.planRunning[id]--; r.planRunning[id] <= 0 {
 		delete(r.planRunning, id)
@@ -2070,7 +2134,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if !vm.LastSync.IsZero() {
 			vm.LastAttempt = vm.LastSync
 		}
-		vm.SyncNow = !plan.Paused
+		vm.SyncNow = !plan.Paused && !vm.Paused
 		r.logFor(vm.Name, "stopped; the next round resumes where this one stopped.")
 	default:
 		vm.State, vm.Error = mbFailed, err.Error()
@@ -2597,6 +2661,7 @@ func (r *mbRunner) View() ([]mbPlanView, bool, string) {
 			}
 			if live := r.live[plan.ID+"|"+vm.ID]; live != nil {
 				v := live.view(now)
+				v.Stopping = r.stopping[plan.ID+"|"+vm.ID]
 				item.Live = &v
 			}
 			view.VMs = append(view.VMs, item)
