@@ -177,6 +177,8 @@ func vmPlanActionName(action, at string) string {
 		return "Start with less memory and cut over"
 	case "rebalance":
 		return "Make room by moving other VMs and cut over"
+	case "dynamicMemory":
+		return "Make room by switching other VMs to Dynamic Memory and cut over"
 	case "oldvm":
 		return "Disconnect and rename the old VM"
 	case "startTestVM":

@@ -511,6 +511,10 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// RebalanceHash is the Make room plan the operator confirmed
 		// (movebatch_rebalance.go).
 		RebalanceHash string `json:"rebalanceHash"`
+		// DynamicHash and Dynamic are the Make room with Dynamic Memory
+		// list the operator confirmed and the VMs and values chosen in it.
+		DynamicHash string      `json:"dynamicHash"`
+		Dynamic     []mbDynPick `json:"dynamic"`
 		// Waves gives a VM's wave on create, from an imported list; a VM
 		// without one keeps its wave from Plan and runbook.
 		Waves map[string]int `json:"waves"`
@@ -899,6 +903,43 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			break
 		}
 		go runner.RunRebalance(input.ID, input.VMIDs[0], *plan)
+	case "dynamicMemory":
+		// Make room by switching other running Windows VMs of one node to
+		// Dynamic Memory, then cut over there. Without the list's hash and
+		// the plan's name it only reads.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.DynamicHash == "" || !confirmed() {
+			ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+			p, perr := runner.Placement(ctx, input.ID, input.VMIDs[0])
+			cancel()
+			if perr != nil {
+				err = perr
+				break
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
+			return
+		}
+		ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+		plan, changes, berr := runner.BeginDynamic(ctx, input.ID, input.VMIDs[0], input.DynamicHash, input.Dynamic)
+		cancel()
+		if errors.Is(berr, errMBDynamicChanged) {
+			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": berr.Error(), "dynamic": plan})
+			return
+		}
+		if berr != nil {
+			err = berr
+			break
+		}
+		if plan == nil {
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
+			break
+		}
+		go runner.RunDynamic(input.ID, input.VMIDs[0], *plan, changes)
 	case "startOn":
 		// Start on <node> instead: choose the node, then cut over now. The
 		// plan's name is confirmed as for any cutover (rule 55).
