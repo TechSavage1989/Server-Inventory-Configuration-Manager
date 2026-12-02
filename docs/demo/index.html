@@ -2594,10 +2594,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <label class="cfm-style"><input type="radio" name="cfmStyle" value="typed" id="cfmStyleTyped"><span><strong>Type the name</strong><small>Type the VM, server, plan or job name, or the number of servers, as before.</small></span></label>
       <label class="cfm-style"><input type="radio" name="cfmStyle" value="none" id="cfmStyleNone"><span><strong>Don't ask</strong><small>Actions run as soon as you press their button. Only for a test lab.</small></span></label>
     </fieldset>
-    <fieldset class="cfm-styles" id="timeSettings"><legend>Show times as</legend>
-      <label class="cfm-style"><input type="radio" name="timeFormat" value="12" id="timeFormat12"><span><strong>12-hour (11:45 PM)</strong><small>Every time in lists, details, logs and reports, in this computer's time zone.</small></span></label>
-      <label class="cfm-style"><input type="radio" name="timeFormat" value="24" id="timeFormat24"><span><strong>24-hour (23:45)</strong><small>The same times on a 24-hour clock.</small></span></label>
-    </fieldset>
     <div class="helper" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
     <fieldset class="cfm-styles" id="pgSettings"><legend>Protect production while copying</legend>
       <div class="helper">While a running VM is copied, everything it writes lands in a snapshot (VMware) or checkpoint (Hyper-V) on its own datastore or volume, next to your production VMs, and copies at once add up. Before each snapshot this computer checks the space it would leave; a copy waits instead of starting when it would leave less than you keep here, and a running copy is stopped (its snapshot removed) at the stop level. Waiting is never a failure: it tries again by itself.</div>
@@ -2641,6 +2637,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <label class="cfm-style"><input type="checkbox" id="ptCheckpoint"><span><strong>Checkpoint each new Hyper-V VM before its first start, and before Fix up now</strong><small>A cutover takes a checkpoint of the new VM just before it starts, so Go back returns it to the moment before Windows first ran on Hyper-V and before the fix-up changed anything. Going back shuts the guest down (never turns it off), applies the checkpoint and starts the VM again. The checkpoint is removed by itself after the hours above, once the VM's fix-up has finished; one whose fix-up failed stays until you remove it.</small></span></label>
       <div class="about-actions"><button class="primary-button" id="ptSave" type="button">Save</button><button class="secondary-button" id="ptDefaultsButton" type="button">Use the recommended values</button></div>
       <div class="helper" id="ptStatus" role="status" aria-live="polite"></div>
+    </fieldset>
+    <fieldset class="cfm-styles" id="timeSettings"><legend>Show times as</legend>
+      <label class="cfm-style"><input type="radio" name="timeFormat" value="12" id="timeFormat12"><span><strong>12-hour (11:45 PM)</strong><small>Every time in lists, details, logs and reports, in this computer's time zone.</small></span></label>
+      <label class="cfm-style"><input type="radio" name="timeFormat" value="24" id="timeFormat24"><span><strong>24-hour (23:45)</strong><small>The same times on a 24-hour clock.</small></span></label>
     </fieldset>
     <fieldset class="cfm-styles hidden" id="updateChannelSettings"><legend>Updates</legend>
       <label class="cfm-style"><input type="checkbox" id="updateTestChannel"><span><strong>Also offer test builds (Test channel)</strong><small>Test builds hold new features before they reach a stable release. They are signed like stable releases but are tried by fewer people. With this ticked, the update bar offers whichever is newer: the newest test build or the newest stable release. Untick it to go back to stable releases only; if a test build is installed, the newest stable release is offered in its place. Nothing downloads or installs until you choose to.</small></span></label>
