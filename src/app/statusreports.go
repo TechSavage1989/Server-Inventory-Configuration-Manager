@@ -44,11 +44,13 @@ const (
 	srKindChangeLog = "changelog"
 )
 
-// Report groups, in the order the picker shows them.
+// Report groups, in the order the picker shows them. These are IDs: the
+// page's SR_GROUPS gives each its heading and must list every one
+// (TestReportPickerListsEveryReportKind).
 const (
-	srGroupMigration   = "Migration"
-	srGroupEnvironment = "Environment"
-	srGroupOperations  = "Operations and audit"
+	srGroupMigration   = "migration"
+	srGroupEnvironment = "environment"
+	srGroupOperations  = "operations"
 )
 
 // srKindInfo describes a report kind for the picker.

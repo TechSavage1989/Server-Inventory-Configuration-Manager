@@ -34,6 +34,9 @@ type uiSettings struct {
 	TimeFormat string `json:"timeFormat,omitempty"`
 	// Theme is "" (follow Windows, the default), "light" or "dark"; rule 150.
 	Theme string `json:"theme"`
+	// NoRoleDetect turns off the automatic detection of server roles
+	// inside running Windows VMs (vmroles.go); it is on by default.
+	NoRoleDetect bool `json:"noRoleDetect,omitempty"`
 }
 
 // Appearance (2026-12-02, owner: "also add light and dark mode").
