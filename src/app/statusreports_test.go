@@ -204,7 +204,7 @@ func TestWriteSampleStatusReports(t *testing.T) {
 	for _, k := range srKinds {
 		kinds = append(kinds, k.ID)
 	}
-	if _, err := writeStatusReports(dir, kinds, []string{srFormatHTML, srFormatDocx, srFormatPDF}, srSampleInput()); err != nil {
+	if _, err := writeStatusReports(dir, kinds, []string{srFormatHTML, srFormatDocx, srFormatPDF}, srRichInput(t)); err != nil {
 		t.Fatal(err)
 	}
 }

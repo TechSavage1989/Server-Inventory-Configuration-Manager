@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.5.5"
-	collectorVersion   = "3.5.5"
+	appVersion         = "3.5.6"
+	collectorVersion   = "3.5.6"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -67,7 +67,7 @@ const (
 	lrLoadFromFile = 0x0010
 )
 
-//go:embed Export-ServerInventory.ps1 Run-Inventory.ps1 Restore-ServerConfiguration.ps1 Export-MigrationBundle.ps1 Invoke-ServerMoveRemote.ps1 Migrate-FileShares.ps1 Invoke-ShareMigrationRemote.ps1 Migrate-VmGuest.ps1 Build-ReceiverMedia.ps1 index.html favicon.ico app-icon.png assets/icons/server-inventory.svg
+//go:embed Export-ServerInventory.ps1 Run-Inventory.ps1 Restore-ServerConfiguration.ps1 Export-MigrationBundle.ps1 Invoke-ServerMoveRemote.ps1 Invoke-RemoteDiscovery.ps1 Migrate-FileShares.ps1 Invoke-ShareMigrationRemote.ps1 Migrate-VmGuest.ps1 Build-ReceiverMedia.ps1 index.html favicon.ico app-icon.png assets/icons/server-inventory.svg
 var embeddedPayloads embed.FS
 
 var (
@@ -271,15 +271,18 @@ type application struct {
 	vcRemember    *vcRemember
 	discoveryLast *discoveryLast
 	// hostArchive keeps every host and cluster ever read (host_archive.go).
-	hostArchive        *hostArchive
-	mu                 sync.Mutex
-	update             updateRuntime
-	windowGeometry     windowGeometryRuntime
-	installing         bool
-	criticalOperations int
-	uiReady            bool
-	closing            bool
-	token              string
+	hostArchive *hostArchive
+	// remoteDiscovery reads other Windows servers (remotediscovery.go).
+	remoteDiscovery      *rdRunner
+	remoteDiscoveryScope collectionOptions
+	mu                   sync.Mutex
+	update               updateRuntime
+	windowGeometry       windowGeometryRuntime
+	installing           bool
+	criticalOperations   int
+	uiReady              bool
+	closing              bool
+	token                string
 	// cliToken lets the command line (cli.go) reach only cliPaths.
 	cliToken                string
 	computerName            string
@@ -2608,6 +2611,7 @@ func (a *application) serve(listener net.Listener) error {
 	go a.startPlans()
 	go a.startBackups()
 	go a.startAlerts()
+	go a.remoteDiscoveryRunner()
 	go a.startSQL()
 	mux.HandleFunc("/api/sql/", a.handleSQL)
 	go a.startDCMig()
@@ -2619,6 +2623,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/console/", a.handleConsole)
 	mux.HandleFunc("/api/hvbuild/", a.handleHVBuild)
 	mux.HandleFunc("/api/hostarchive", a.handleHostArchive)
+	mux.HandleFunc("/api/remotediscovery", a.handleRemoteDiscovery)
 	mux.HandleFunc("/api/netconn/", a.handleNetconn)
 	mux.HandleFunc("/api/san/", a.handleNetconn)
 	mux.HandleFunc("/api/vmware/target/", a.handleVMwareTarget)

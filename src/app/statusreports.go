@@ -144,6 +144,8 @@ type srCell struct {
 	Bold bool   `json:"bold,omitempty"`
 	// Link names the section the cell opens ("" for none).
 	Link string `json:"link,omitempty"`
+	// Badges are drawn as small labels (a VM's roles).
+	Badges []string `json:"badges,omitempty"`
 }
 
 type srRow struct {
@@ -185,6 +187,9 @@ type srSection struct {
 	Blocks []srBlock `json:"blocks"`
 	// Wide sections are landscape in Word and PDF.
 	Wide bool `json:"wide,omitempty"`
+	// Group is the environment or other heading the section sits under
+	// ("" for none); the report's contents and side list group by it.
+	Group string `json:"group,omitempty"`
 }
 
 type srTile struct {
@@ -210,6 +215,13 @@ type srDoc struct {
 	Sections  []srSection `json:"sections"`
 	// Look is how the report is drawn (theme, colour, logo, names).
 	Look srLook `json:"look"`
+	// GroupNotes says, per group, what it is (an environment's type, the
+	// address it was read through and when).
+	GroupNotes map[string]string `json:"groupNotes,omitempty"`
+	// GroupTiles are each group's own key numbers.
+	GroupTiles map[string][]srTile `json:"groupTiles,omitempty"`
+	// Omitted lists sections left out because they had nothing to show.
+	Omitted []string `json:"omitted,omitempty"`
 }
 
 // srInput is everything a report reads.
@@ -251,8 +263,12 @@ type srScope struct {
 	who      string // the customer as spelled, "" for every server
 	// since and until are the date range chosen ("" zero: no limit).
 	since, until time.Time
-	// envs are the open environments in scope.
-	envs []*vmInventory
+	// envs are the open environments in scope, each once (srEnvDedupe);
+	// envLeft are those left out because another covers them, and
+	// envLabel names each one's group.
+	envs     []*vmInventory
+	envLeft  []*vmInventory
+	envLabel map[*vmInventory]string
 }
 
 // inRange says whether t falls in the chosen dates; a zero time is in range
@@ -341,7 +357,8 @@ func srScopeOf(in srInput) *srScope {
 	}
 	sort.SliceStable(s.rollback, func(i, j int) bool { return s.rollback[i].CutoverAt.After(s.rollback[j].CutoverAt) })
 	s.since, s.until = srRange(in.Options, in.Now)
-	s.envs = srEnvsFor(in)
+	s.envs, s.envLeft = srEnvDedupe(srEnvsFor(in))
+	s.envLabel = srEnvLabels(s.envs)
 	return s
 }
 
@@ -396,6 +413,7 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 		srBuildExecutive(&doc, s)
 	}
 	srApplyOptions(&doc, s, info)
+	srTidy(&doc)
 	return doc, nil
 }
 
