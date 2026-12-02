@@ -108,6 +108,7 @@ async function fixture(browser,old=false){
  const hvperf={view:null,calls:[],account:''};
  const backups={view:null,calls:[],reject:{}};
  const hostArchive={records:[],full:{},calls:[]};
+ const rd={view:{servers:[],atOnce:2,account:'',serial:1},calls:[],directory:{domain:'example.com',computers:[{name:'FS01',dns:'fs01.example.com',os:'Windows Server 2022 Standard',lastLogon:'2026-11-30T10:00:00Z'},{name:'APP02',dns:'app02.example.com',os:'Windows Server 2019 Standard',lastLogon:'2026-11-29T10:00:00Z'}]}};
  const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
  const roleCalls=[];
@@ -294,6 +295,19 @@ async function fixture(browser,old=false){
    if(url.pathname==='/api/alerts/oauth/cancel'){if(alerts.oauth){alerts.oauth.state='failed';alerts.oauth.message='The sign-in was stopped.';}send(200,{ok:true});return;}
    if(url.pathname==='/api/alerts/history/clear'){alerts.history=[];reply();return;}
    send(404,{});return;
+  }
+  if(url.pathname==='/api/remotediscovery'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   if(req.method==='GET'){send(200,{ok:true,view:rd.view});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};rd.calls.push(data);const key=n=>String(n).toLowerCase();const find=n=>rd.view.servers.find(r=>key(r.name)===key(n));const reply={ok:true};
+   if(data.action==='add'){reply.added=[];reply.refused=[];for(const x of data.servers||[]){if(find(x.name)){reply.refused.push(x.name+' is already in the list.');continue;}rd.view.servers.push({name:x.name,source:x.source,addedAt:'2026-12-02T10:00:00Z',state:'idle',percent:0,warnings:0,errors:0,sections:0});reply.added.push(x.name);}}
+   else if(data.action==='remove'){rd.view.servers=rd.view.servers.filter(r=>!(data.names||[]).some(n=>key(n)===key(r.name)));}
+   else if(data.action==='account'){rd.view.account=data.user||'';}
+   else if(data.action==='atonce'){rd.view.atOnce=data.atOnce;}
+   else if(data.action==='check'||data.action==='read'){reply.queued=[];for(const n of data.names||[]){const r=find(n);if(!r)continue;if(data.action==='check'){r.state='checking';r.step='check';}else{r.state='reading';r.step='collect';r.percent=37;r.current='Collecting Installed software';r.sections=14;}reply.queued.push(r.name);}reply.skipped=[];}
+   else if(data.action==='stop'){for(const n of data.names||[]){const r=find(n);if(r){r.state='stopped';r.percent=0;}}}
+   else if(data.action==='directory'){reply.domain=rd.directory.domain;reply.computers=rd.directory.computers;}
+   else if(data.action==='open'||data.action==='folder'){const r=find((data.names||[])[0]);if(!r||!r.package){send(404,{ok:false,error:'That server has not been read yet. Read it first.'});return;}}
+   rd.view.serial++;reply.view=rd.view;send(200,reply);return;
   }
   if(url.pathname==='/api/hostarchive'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(req.method==='GET'){const key=url.searchParams.get('key');if(key){const r=hostArchive.full[key];if(!r){send(404,{ok:false,error:'a recorded host was not found; it may have been deleted'});return;}send(200,{ok:true,record:r});return;}send(200,{ok:true,records:hostArchive.records,serial:1});return;}
@@ -545,7 +559,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {tidy,roleCalls,hostArchive,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {tidy,roleCalls,hostArchive,rd,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -570,7 +584,7 @@ function dcPlanFixture(id,name,source,target){const st=s=>({state:s,started:'000
 function dcReadFixture(){return {readOld:dcOldFixture(),readNew:dcNewFixture(),readFor:['DC01','DC03'],suggest:dcSettingsFixture(),preview:[{severity:'info',code:'dc-new-older',message:'Nothing blocks this plan.',action:''}]};}
 function dcFixture(){return Object.assign({plans:[dcPlanFixture('d1','HQ DC refresh')],running:{},ready:{},checks:{d1:[]},rollback:{d1:''},guide:{d1:[]},readOld:null,readNew:null,readFor:['',''],reading:false,message:'',failed:false,user:'CORP\\admin',joinUser:'',hasDsrm:true,hasLocal:false,hasNewLocal:false,signedInAccount:'CORP\\admin',logs:['09:00:00  HQ DC refresh: DC03 is a domain controller and replicates.'],suggest:null,preview:[]},dcNames);}
 // Tools live in two tabs: Discovery (Alt+1) and Migration and replication (Alt+5).
-const discoveryTools=['server','environment','hosts'];
+const discoveryTools=['server','environment','hosts','others'];
 // apartControls finds controls pulled apart on wide windows: a tick box or
 // radio stretched wider than itself, or one standing far from its own text.
 // A fixed element (one that floats over the page, such as a button pinned
@@ -4067,7 +4081,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asPane [data-console^="hyperv|'+nid+'"]').count(),1,'the New VM console is drawn once');
   await goTool(f,'rollback');await f.page.waitForSelector('#rbPane [data-va="open-rollback"],#rbPane[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#rbPane [data-va="rollback"]',{state:'attached'});views.rollback=await ids('#rbPane');
   await goTool(f,'environment');await openVm(f,'vm-app01');await f.page.waitForSelector('#vmObjActions [data-va="open-rollback"],#vmObjActions[id=rbPane] [data-va="open-plans"]',{state:'attached'});await f.page.waitForSelector('#vmObjActions [data-va="rollback"]',{state:'attached'});views.discovery=await ids('#vmObjActions');
-  const shared=['console-new','console-source','log','rollback'];
+  const shared=['console-new','console-source','log','read-server','rollback'];
   for(const [view,got] of Object.entries(views)){
    assert.deepEqual(got.filter(x=>!x.startsWith('open-')),shared,view+' lists the shared actions: '+got.join(', '));
    assert.deepEqual(got.filter(x=>x.startsWith('open-')),['open-discovery','open-plans','open-rollback','open-servers'].filter(x=>x!=='open-'+view),view+' opens the VM in every other view');
@@ -6404,6 +6418,70 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await f.page.locator('#bkRmmPath').fill('C:\\Exports\\devices.csv');await f.page.locator('#bkRmmImport').click();
   for(let i=0;i<50&&!f.backups.calls.find(c=>c.path==='/api/backups/rmm');i++){await f.page.waitForTimeout(50);}assert.equal(f.backups.calls.find(c=>c.path==='/api/backups/rmm').body.path,'C:\\Exports\\devices.csv');
   await layoutAt(f,'Backups and identity');
+ }finally{await f.close();}});
+ await check('Other servers: reads Windows servers through remoting, picked by name, from Discovery or Active Directory, with checks, live progress and Report Viewer',async()=>{const f=await fixture(browser);try{
+  const p=f.page;
+  const inv=vmwareInventoryFixture();inv.vms=[vmFixtureVM('APP01',{vm:{guestHostName:'app01.example.com',ipAddress:'192.0.2.11'}}),vmFixtureVM('WEB01',{vm:{guestHostName:'web01.example.com',powerState:'poweredOff',ipAddress:'192.0.2.12'}}),vmFixtureVM('LNX01',{vm:{guestHostName:'lnx01.example.com',guestOs:'Ubuntu Linux (64-bit)',guestOsRunning:'Ubuntu 22.04',ipAddress:'192.0.2.13'}})];
+  f.vm.inventory=inv;f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1});
+  // Discovery shows the vCenter read first, as it would after a read.
+  await goTool(f,'environment');await p.waitForFunction(()=>/APP01/.test((document.getElementById('vmInvTree')||{}).textContent||''));
+  await goTool(f,'others');
+  await p.waitForSelector('#rdBody');
+  assert(/No servers yet/.test(await p.locator('#rdBody').textContent()),'an empty list says how to add servers');
+  // A typed name joins the list as one line.
+  await p.locator('#rdAddName').fill('sql01.example.com');await p.locator('#rdAddButton').click();
+  await p.waitForSelector('[data-rd-row="sql01.example.com"]');
+  assert.equal(f.rd.calls.at(-1).action,'add');assert.equal(f.rd.calls.at(-1).servers[0].source,'typed');
+  assert((await p.locator('[data-rd-row="sql01.example.com"]').boundingBox()).height<=44,'each server is one line');
+  // The picker adds servers of the domain; nothing is ticked for the operator.
+  await p.locator('#rdPickButton').click();await p.waitForSelector('#rdPickDialog[open]');
+  await p.locator('[data-rd-from="ad"]').click();await p.waitForSelector('[data-rd-pick="fs01.example.com"]');
+  assert.equal(await p.locator('#rdPickBody input:checked').count(),0,'nothing is ticked at first');
+  assert(await p.locator('#rdPickAdd').isDisabled(),'Add waits for a tick');
+  await p.locator('#rdPickAll').click();assert.equal(await p.locator('#rdPickAdd').textContent(),'Add 2 servers');
+  await p.locator('#rdPickAdd').click();await p.waitForSelector('#rdPickDialog',{state:'hidden'});
+  await p.waitForSelector('[data-rd-row="fs01.example.com"]');
+  assert.deepEqual(f.rd.calls.at(-1).servers.map(x=>x.source),['ad','ad']);
+  // Discovery's VMs: only Windows VMs that are on can be picked, each with why not.
+  await p.locator('#rdPickButton').click();await p.locator('[data-rd-from="vm"]').click();
+  await p.waitForSelector('[data-rd-pick="app01.example.com"]',{state:'attached'});
+  assert(!await p.locator('[data-rd-pick="app01.example.com"]').isDisabled());
+  assert(await p.locator('[data-rd-pick="web01.example.com"]').isDisabled(),'a VM that is off cannot be read');
+  assert(await p.locator('[data-rd-pick="lnx01.example.com"]').isDisabled(),'a Linux VM cannot be read');
+  assert(/Turned off/.test(await p.locator('#rdPickBody').textContent())&&/Not Windows/.test(await p.locator('#rdPickBody').textContent()));
+  await p.locator('[data-rd-pick-close]').first().click();await p.waitForSelector('#rdPickDialog',{state:'hidden'});
+  // A failed check says what to do, with the command and another account.
+  const sql=f.rd.view.servers.find(r=>r.name==='sql01.example.com');
+  Object.assign(sql,{state:'problem',checkedAt:'2026-12-02T10:01:00Z',message:'sql01.example.com cannot be read yet: fix the checks below.',checks:[{id:'winrm',state:'fail',title:'PowerShell remoting',say:'sql01.example.com did not answer on WinRM.',do:'Turn on PowerShell remoting on the server, then check again.',command:'Enable-PSRemoting -Force',details:'WinRM cannot complete the operation.'},{id:'admin',state:'fail',title:'Administrator rights',say:'The account is not an administrator there.',fix:'account'}]});
+  f.rd.view.serial++;
+  await p.locator('[data-rd-filter="problem"]').click();
+  await p.waitForFunction(()=>document.querySelectorAll('[data-rd-row]').length===1);
+  assert(/PowerShell remoting/.test(await p.locator('[data-rd-row="sql01.example.com"]').textContent()),'the row names the first failed check');
+  await p.locator('[data-rd-row="sql01.example.com"] .link-button').click();
+  await p.waitForSelector('#rdPane [data-rd-check="winrm"]');
+  assert(/Enable-PSRemoting -Force/.test(await p.locator('#rdPane').textContent()));
+  assert.equal(await p.locator('#rdPane [data-rd-copy="winrm"]').count(),1,'the command can be copied');
+  await p.locator('#rdPane [data-rd-account]').click();
+  assert(await p.locator('#rdUser').isVisible(),'Use another account opens the account fields');
+  await p.locator('[data-rd-filter="all"]').click();
+  // Reading shows its progress in the row (rule 152).
+  await p.locator('[data-rd-row="fs01.example.com"] .link-button').click();
+  await viaTask(f,'#rdPane [data-rd-read]');
+  await p.waitForFunction(()=>/Reading/.test(document.querySelector('[data-rd-row="fs01.example.com"]').textContent));
+  const read=f.rd.calls.find(c=>c.action==='read');assert.deepEqual(read.names,['fs01.example.com']);assert(read.scope&&read.scope.inventoryCategories.length,'the read takes This server\'s categories');
+  assert(!(read.scope.exportCategories||[]).includes('NPS'),'sensitive exports are never sent');
+  assert(/37%/.test(await p.locator('[data-rd-row="fs01.example.com"]').textContent()),'the row shows the percentage');
+  // A finished read opens in Report Viewer.
+  const fs=f.rd.view.servers.find(r=>r.name==='fs01.example.com');Object.assign(fs,{state:'done',percent:100,package:'C:\\Output\\FS01_ServerInventory_20261202_1000',readAt:'2026-12-02T10:10:00Z',warnings:2,errors:0,facts:{computer:'FS01',domain:'example.com',os:'Windows Server 2022 Standard',psVersion:'5.1',is64:true,admin:true,connected:true}});f.rd.view.serial++;
+  await p.locator('#rdRefresh, [data-rd-row="fs01.example.com"] .link-button').first().click();
+  await p.waitForSelector('#rdPane [data-rd-open]',{state:'attached',timeout:15000});
+  await viaTask(f,'#rdPane [data-rd-open]');
+  await p.waitForFunction(()=>document.querySelector('#tabReport.active, [data-tab="report"][aria-selected="true"]'));
+  assert.equal(f.rd.calls.at(-1).action,'open');
+  await goTool(f,'others');await p.waitForSelector('[data-rd-row]');
+  await layoutAt(f,'Other servers');
+  // The account never reaches the view.
+  assert(!JSON.stringify(f.rd.view).includes('password'));
  }finally{await f.close();}});
  await check('Recorded hosts: a host removed from vCenter keeps its record, filters, details and delete, and Build Hyper-V hosts drafts from it',async()=>{const f=await fixture(browser);try{
   const nics=[0,1,2,3].map(i=>({device:'vmnic'+i,mac:'00:50:56:a1:04:0'+i,speedMb:10000,switch:i<2?'vSwitch0':'vSwitch1',driver:'ixgben'}));
