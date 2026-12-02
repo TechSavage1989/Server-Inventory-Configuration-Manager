@@ -1,3 +1,7 @@
+## Release preparation for 3.5.2
+
+3.5.2 release preparation (2026-12-02). Every step that acts on a Hyper-V VM by its ID asks which node holds it when it starts, instead of the host recorded at the cutover: fix-ups, role checks, roll back, checkpoints, Make highly available and Delete the new VM (#531, rule 160). The VM console of a clustered VM opens on the node that owns it, and Virtual Machine Connection and the enhanced session do too (#530, rule 68). The published upgrade starts from the signed v3.5.1 executable, SHA-256 e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd. Finding the owner node on a real cluster after a VM moved still needs field validation.
+
 ## Published 3.5.1
 
 v3.5.1 was published 2026-12-02 11:39 UTC (6:39 AM Eastern) from main ff4ab37 (batch #529 merge commit 9e2e332 with #510, #512, #513, #514, #516, #517, #518, #519, #525, #526 and #527). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46871514339 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.0. Stable EXE SHA-256 e4b6b893e8c58a96916538de695c567948d249ad166aba00be9b0a2fe6a850fd, 36340520 bytes. Not field-validated: the stacked row progress and Stop copies and install on a real Hyper-V host, and the Hyper-V memory balancer check (#525) during a real cutover.

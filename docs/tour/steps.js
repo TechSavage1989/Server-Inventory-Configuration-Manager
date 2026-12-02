@@ -1326,11 +1326,6 @@ window.TOUR_STEPS = [
     "screen": "Help → Settings",
     "pins": [
      [
-      "#cfmStyleSelect",
-      "Confirmations",
-      "How every changing action asks first: a tick box (default), a dialog, a typed name, or not at all."
-     ],
-     [
       "#pgReservePct",
       "Keep free",
       "Before a snapshot or checkpoint, the datastore or volume must keep this much free. Otherwise the round waits and retries; nothing changes on the VM."
