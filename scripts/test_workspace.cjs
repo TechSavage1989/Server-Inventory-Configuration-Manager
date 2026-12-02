@@ -3792,7 +3792,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asPane [data-console^="hyperv|4f6c1d6e"]').count(),1,'the New VM console button is in the pane once');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
- await check('A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (rule 162)',async()=>{const f=await fixture(browser);try{
+ await check('A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (rule 165)',async()=>{const f=await fixture(browser);try{
   const nid='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a';
   f.plans.plans=[{id:'p7',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{fixUp:true,node:'HV02'},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
    {id:'vm-app01',name:'APP01',wave:1,state:'done',seeded:true,failures:0,hyperVId:nid,cutOver:'2026-11-28T08:45:00Z',notes:[]}]}];
