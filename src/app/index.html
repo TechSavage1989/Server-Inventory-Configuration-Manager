@@ -63,7 +63,7 @@ img, svg { -webkit-user-drag: none; }
 .info-toggle:hover{background:#eef4fd}.info-toggle:focus-visible{outline:2px solid #2f6fd6;outline-offset:1px}
 .tool-info{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2);padding-top:var(--s2);border-top:1px dashed #e0e6ef;font-size:max(10.5px,calc(12*var(--fz)));color:#52647c}.tool-info.hidden{display:none}
 /* One line until clicked, for long setting summaries; open or closed is remembered (place.info). */
-.clip-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:4px}.clip-line.open{white-space:normal;overflow:visible}.clip-line:hover{background:#f3f6fb}.clip-line:focus-visible{outline:2px solid #2f6fd6;outline-offset:1px}.tool-info .card-subtitle{margin-top:0}.tool-info .tool-pane-works{margin-top:0}.tool-info>.vm-note,.tool-info>.migrate-help,.tool-info>.vm-runs-on{margin:0}
+.clip-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:4px}.clip-line.open{white-space:normal;overflow:visible}.clip-line:hover{background:#f3f6fb}.clip-line:focus-visible{outline:2px solid #2f6fd6;outline-offset:1px}.tool-info .card-subtitle{margin-top:0}.tool-info .tool-pane-works{margin-top:0}.tool-info>.vm-note,.tool-info>.migrate-help,.tool-info>.vm-runs-on{margin:0}.tool-info>*{flex:0 0 auto}.card-title-row .vm-target{flex:0 0 auto;flex-wrap:nowrap;gap:var(--s1);margin-left:var(--s2)}.card-title-row .vm-target select{width:auto;min-width:0;max-width:260px;padding:calc(2*var(--sp)) calc(6*var(--sp))}
 
 .card-body { padding: calc(19*var(--sp)); }
 .setup-layout { display: flex; align-items: flex-start; width: 100%; }
@@ -930,7 +930,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
 .vm-ctx-move .vm-read-section{display:none}.vm-ctx-move #vmReadPanels{display:none}.vm-read-bar{display:flex;flex-wrap:wrap;align-items:center;gap:calc(4*var(--sp)) calc(12*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));margin-bottom:calc(8*var(--sp));border:1px solid #dbe3ed;border-radius:8px;background:#f7f9fc}.vm-read-bar-text{flex:1 1 300px;min-width:0;overflow-wrap:anywhere;color:#3d5170;font-size:max(10.5px,calc(12.5*var(--fz)))}.vm-save-to .vm-field{margin-top:2px}.vm-save-to .path-pick{max-width:720px;margin-top:calc(4*var(--sp))}.vm-save-to .vm-field input{max-width:none;height:calc(34*var(--fz));box-sizing:border-box;border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(10*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)))}.vm-save-to .path-pick-button{min-height:calc(34*var(--fz))}.vm-save-to .vm-field input[aria-invalid=true]{border-color:#c0392b}
 /* Wide windows: the two ways to read an inventory sit side by side, so the inventory starts higher. */
 @media(min-width:1600px){.vm-read-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px;align-items:start}}.vm-ctx-plain #vmRoles,.vm-ctx-notarget .vm-target{display:none}
-.vm-tool-runs{margin:0;flex:1 1 320px}
+.vm-tool-runs{margin:0}
 .rp-where{margin-top:2px}
 @media(max-width:1100px){
  .tool-layout{flex-direction:column;gap:6px}
@@ -3049,6 +3049,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function clipApply(n){var open=!!(place.info&&place.info['clip:'+n.getAttribute('data-clip-key')]);n.classList.toggle('open',open);n.setAttribute('aria-expanded',open?'true':'false');n.title=open?'Show on one line':'Show every setting';}
   document.addEventListener('click',function(e){var n=e.target.closest&&e.target.closest('.clip-line[data-clip-key]');if(!n||String(window.getSelection&&window.getSelection()||'')){return;}var k='clip:'+n.getAttribute('data-clip-key');if(place.info[k]){delete place.info[k];}else{place.info[k]=1;}clipApply(n);placeSave();});
   document.addEventListener('keydown',function(e){var n=e.target.closest&&e.target.closest('.clip-line[data-clip-key]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.click();}});
+  // The VMware pane's Moving to sits beside its title and About on the one
+  // header line (owner 2026-12-02: it floated at the far right of a tall
+  // header), never in a column of its own.
+  function vmTargetIntoTitle(){var t=document.querySelector('#tabVmware .vm-target'),row=byId('vmCardTitle')&&byId('vmCardTitle').parentNode;if(t&&row&&row.classList.contains('card-title-row')&&t.parentNode!==row){row.appendChild(t);}}
   function infoApplyAll(){var clips=document.querySelectorAll('.clip-line[data-clip-key]');for(var c=0;c<clips.length;c++){clipApply(clips[c]);}var heads=document.querySelectorAll('.card-header');for(var i=0;i<heads.length;i++){if(heads[i].closest('dialog')){continue;}infoApply(heads[i]);}}
   function renderToolWorks(id){
     var t=tools[id],pane=t&&byId(t.pane),head=pane&&pane.querySelector('.card-header');if(!head){return;}
@@ -17048,7 +17052,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   setInterval(function(){if(activeTab==='plans'?Date.now()-mpLastPoll>=3000:Date.now()-mpLastPoll>=30000){mpLoad();}},1500);
   setInterval(function(){if(activeTab==='replication'?Date.now()-rpLastPoll>=4500:Date.now()-rpLastPoll>=30000){rpRefresh();}},1500);
   rpRefresh();
-  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); dockInit(); infoApplyAll(); placeLoad();
+  setReportHeaderCollapsed(window.innerHeight<600); syncCategoryState(); poll(); tsScan(document.body); dockInit(); infoApplyAll(); vmTargetIntoTitle(); placeLoad();
   byId('vmInvTree').addEventListener('scroll',function(){placeInvSnapshot(false);});
   byId('vmDrawerBody').addEventListener('scroll',function(){placeInvSnapshot(false);});
   // ---- VM consoles (rule 68) ----
