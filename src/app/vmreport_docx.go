@@ -53,6 +53,8 @@ type vmDocx struct {
 	width     int
 	footer    string
 	header    string
+	// lead is the line under Contents ("" for the discovery report's).
+	lead string
 }
 
 type vmDocxTOC struct {
@@ -357,7 +359,11 @@ const vmDocxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 func (d *vmDocx) save(path, title, cover string) error {
 	var toc strings.Builder
 	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr>` + dxText("Contents") + `</w:p>`)
-	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="Lead"/></w:pPr>` + dxText("Select any entry, name or figure to go to it. In Word, View > Navigation Pane lists every host, VM, datastore and network. Right-click the contents and choose Update Field to add page numbers.") + `</w:p>`)
+	lead := d.lead
+	if lead == "" {
+		lead = "Select any entry, name or figure to go to it. In Word, View > Navigation Pane lists every host, VM, datastore and network. Right-click the contents and choose Update Field to add page numbers."
+	}
+	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="Lead"/></w:pPr>` + dxText(lead) + `</w:p>`)
 	first := true
 	for _, entry := range d.toc {
 		if entry.Level > 2 {

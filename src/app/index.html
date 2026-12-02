@@ -457,6 +457,18 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-wrap .scope-note span{display:block}
 .restore-confirm-label{display:block;margin-top:calc(10*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));font-weight:650;color:#334156}
 .restore-confirm-input{display:block;box-sizing:border-box;width:100%;height:calc(34*var(--fz));margin-top:calc(6*var(--sp));border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(10*var(--sp));font:inherit}
+.sr-dialog{width:960px}.sr-body{max-height:calc(100vh - 110px);overflow:hidden}.sr-body .wz-step{min-height:260px;max-height:calc(100vh - 290px)}
+.sr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.sr-tools label{display:flex;align-items:center;gap:var(--s1)}
+.sr-choice-for{color:#52647c!important;font-size:max(10.5px,calc(11.5*var(--fz)))}
+.sr-tabs{display:flex;flex-wrap:wrap;gap:var(--s1)}.sr-tabs button{min-width:0;width:auto}.sr-prev{border:1px solid #dbe3ed;border-radius:9px;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.sr-prev h4{margin:0;font-size:max(10.5px,calc(15*var(--fz)))}.sr-prev h5{margin:var(--s1) 0 0;font-size:max(10.5px,calc(13*var(--fz)));border-bottom:2px solid #2563eb;padding-bottom:2px}.sr-prev h6{margin:var(--s1) 0 0;font-size:max(10.5px,calc(12.5*var(--fz)))}
+.sr-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px var(--s3);font-size:max(10.5px,calc(12*var(--fz)))}.sr-facts b{color:#52647c;margin-right:var(--s1)}
+.sr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s2)}.sr-tile{border:1px solid #dbe3ed;border-left:4px solid #c7d3e3;border-radius:7px;padding:var(--s1) var(--s2);background:#f7f9fc}.sr-tile strong{display:block;font-size:max(10.5px,calc(18*var(--fz)))}
+.sr-tile.t-good{border-left-color:#2f9e63}.sr-tile.t-warn{border-left-color:#e0a526}.sr-tile.t-bad{border-left-color:#d64545}.sr-tile.t-live{border-left-color:#2563eb}
+.sr-prev table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12*var(--fz)))}.sr-prev th,.sr-prev td{border-bottom:1px solid #e3e8ef;padding:3px 6px;text-align:left;vertical-align:top}.sr-prev th{background:#f4f6fa}.sr-prev td small{display:block;color:#52647c}
+.sr-chip{display:inline-block;border-radius:10px;padding:0 7px;font-weight:600;background:#f4f6fa}.sr-chip.c-good{background:#e6f6ee;color:#1d6b43}.sr-chip.c-warn{background:#fff4dc;color:#7a5410}.sr-chip.c-bad{background:#fde8e8;color:#8c2626}.sr-chip.c-live{background:#e8f0fe;color:#245eae}
+.sr-more,.sr-mute{color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.sr-note{border-left:4px solid #e0a526;background:#fffaf0;padding:var(--s1) var(--s2);border-radius:4px}
+.sr-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1)}.sr-files li{display:flex;align-items:center;gap:var(--s2);border:1px solid #e3e8ef;border-radius:7px;padding:var(--s1) var(--s2)}.sr-files .sr-fname{flex:1;min-width:0;overflow-wrap:anywhere}
 .restore-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:calc(8*var(--sp));padding:calc(10*var(--sp)) calc(18*var(--sp)) calc(14*var(--sp));border-top:1px solid #e3e8ef}
 .restore-dialog-error{margin-top:calc(8*var(--sp));color:#a33b3b;font-size:max(10.5px,calc(12*var(--fz)));font-weight:600}
 .cfm-tick{display:flex;align-items:flex-start;gap:calc(8*var(--sp));margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:600;color:#23334b;line-height:1.35;cursor:pointer}.cfm-tick input[type=checkbox]{margin:2px 0 0!important;flex:0 0 auto!important;width:15px!important;min-width:0!important;max-width:none!important;height:15px!important;display:inline-block!important;padding:0!important}
@@ -2270,7 +2282,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
               <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
               <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
-              <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
+              <button class="secondary-button" id="asReport" type="button" title="Write status, cutover, risk and summary reports as an interactive web page, Word, PDF or CSV">Write reports&hellip;</button>
             </div>
             <div class="as-filter-bar hidden" id="asFilterBar"></div>
           </div>
@@ -2584,6 +2596,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="progress-track" id="spBar" role="progressbar" aria-label="Support bundle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="spFill"></div></div>
   <div class="migrate-inline-status sp-step" id="spStatus" role="status" aria-live="polite">&nbsp;</div><div class="vl-path selectable" id="spPath">&nbsp;</div></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="spClose" type="button">Close</button><button class="secondary-button" id="spFolder" type="button" disabled>Open folder</button><button class="primary-button" id="spStart" type="button">Write bundle</button></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog sr-dialog" id="srDialog" aria-labelledby="srDialogTitle">
+  <div class="shortcuts-head"><h2 id="srDialogTitle">Write reports</h2><button class="secondary-button" id="srClose" type="button">Close</button></div>
+  <div class="restore-dialog-body wz-body sr-body">
+    <ol class="wz-stepper" id="srStepper" aria-label="Report steps"></ol>
+    <div class="wz-step" id="srStep"></div>
+    <div class="wz-nav" id="srNav"><button class="secondary-button" id="srBack" type="button">Back</button><span class="wz-why" id="srWhy" role="status" aria-live="polite"></span><button class="primary-button" id="srNext" type="button">Next</button></div>
+  </div>
 </dialog>
 <dialog class="shortcuts-dialog vl-dialog" id="vmLogDialog" aria-labelledby="vmLogTitle">
   <div class="shortcuts-head"><h2 id="vmLogTitle">Log</h2><button class="secondary-button" id="vmLogClose" type="button">Close</button></div>
@@ -13042,13 +13062,126 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   byId('asCustomers').addEventListener('click',function(e){var b=e.target.closest('[data-as-cust]');if(!b){return;}var v=b.getAttribute('data-as-cust');custSetFilter(custFilterValue.toLowerCase()===v.toLowerCase()?'':v);});
   byId('asCustomer').addEventListener('change',function(){custSetFilter(byId('asCustomer').value);});
-  byId('asReport').addEventListener('click',function(){
-    var b=byId('asReport');b.disabled=true;vmSetStatus('asStatus','Writing the status report\u2026',false);
-    request('POST','/api/servers/report',{customer:custFilterValue},function(err,data){
-      b.disabled=false;if(err){vmSetStatus('asStatus','The status report was not written: '+err,true);return;}
-      vmSetStatus('asStatus','Wrote the status report of '+(custFilterText()||'every server')+' ('+vmPlural(data.rows,'server')+') to '+data.path+', with a CSV beside it.',false);openKind('asreport');
+  // Write reports (2026-12-02, owner: "status report should be exportable as
+  // Doc, PDF, and interactive HTML. develop multiple types of reports for
+  // review and export"). A wizard in New migration's design: pick the
+  // reports (nothing ticked), the formats and customer, look at a preview,
+  // then write them into the output folder's Status-Reports folder. Writing
+  // reads only what this application holds and changes nothing.
+  var sr={step:0,kinds:[],formats:[],list:null,fmts:null,picked:{},fpicked:{},customer:'',preview:'',docs:{},written:null,busy:false,err:''};
+  var SR_STEPS=['Reports','Formats','Preview','Written'];
+  function srOpen(){
+    sr.step=0;sr.picked={};sr.fpicked={};sr.preview='';sr.docs={};sr.written=null;sr.err='';sr.customer=custFilterValue||'';
+    var d=byId('srDialog');if(d.showModal){if(!d.open){d.showModal();}}else{d.setAttribute('open','');}
+    if(!sr.list){srWhyText('Reading the reports this version writes…');request('POST','/api/servers/report',{list:true},function(err,data){if(err){sr.err=err;srRender();return;}sr.err='';sr.list=vmArr(data.kinds);sr.fmts=vmArr(data.formats);srRender();});}
+    srRender();
+  }
+  function srClose(){var d=byId('srDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  function srWhyText(t,e){wzWhy(byId('srWhy'),t,e);}
+  function srChosen(){return vmArr(sr.list).filter(function(k){return sr.picked[k.id];});}
+  function srChosenFormats(){return vmArr(sr.fmts).filter(function(f){return sr.fpicked[f.id];});}
+  function srCustomerText(){return !sr.customer?'every server':(sr.customer===CUST_NONE?'servers with no customer':sr.customer);}
+  function srCanGo(i){if(i<=0){return true;}if(i>=1&&!srChosen().length){return false;}if(i>=2&&!srChosenFormats().length){return false;}if(i>=3&&!sr.written){return false;}return true;}
+  function srRender(){
+    wzStepper(byId('srStepper'),{names:SR_STEPS,current:sr.step,done:function(i){return i<sr.step||(i===3&&!!sr.written);},
+      summary:function(i){if(i===0&&srChosen().length&&sr.step>0){return vmPlural(srChosen().length,'report');}if(i===1&&srChosenFormats().length&&sr.step>1){return srChosenFormats().map(function(f){return f.name;}).join(', ');}return '';},
+      disabled:function(i){return sr.busy||!srCanGo(i)||(sr.written&&i<3);},pick:function(i){sr.step=i;srRender();}});
+    var box=byId('srStep');box.textContent='';var back=byId('srBack'),next=byId('srNext');
+    back.disabled=sr.step===0||sr.busy||(sr.step===3);back.style.visibility=sr.step===3?'hidden':'';
+    if(sr.err&&!sr.list){box.appendChild(el('p','',''));srWhyText(sr.err,true);next.disabled=true;return;}
+    if(!sr.list){next.disabled=true;return;}
+    if(sr.step===0){srStepReports(box);}else if(sr.step===1){srStepFormats(box);}else if(sr.step===2){srStepPreview(box);}else{srStepWritten(box);}
+  }
+  function srStepReports(box){
+    box.appendChild(el('h3','nw-heading','Which reports?'));
+    var tools=el('div','sr-tools'),all=el('button','secondary-button','Select all'),none=el('button','secondary-button','Select none');all.type=none.type='button';
+    all.addEventListener('click',function(){sr.list.forEach(function(k){sr.picked[k.id]=true;});srRender();});none.addEventListener('click',function(){sr.picked={};srRender();});
+    tools.appendChild(all);tools.appendChild(none);box.appendChild(tools);
+    var grid=el('div','gd-choices');
+    sr.list.forEach(function(k){var b=wzChoice('data-sr-kind',k.id,k.title,k.what,!!sr.picked[k.id]);b.appendChild(el('span','sr-choice-for','For: '+k['for']));b.addEventListener('click',function(){sr.picked[k.id]=!sr.picked[k.id];srRender();});grid.appendChild(b);});
+    box.appendChild(grid);
+    var n=srChosen().length,next=byId('srNext');next.textContent='Next';next.disabled=!n;
+    srWhyText(n?vmPlural(n,'report')+' chosen.':'Pick one or more reports.',false);
+  }
+  function srStepFormats(box){
+    box.appendChild(el('h3','nw-heading','Save them as'));
+    var grid=el('div','gd-choices');
+    sr.fmts.forEach(function(f){var b=wzChoice('data-sr-format',f.id,f.name,f.what,!!sr.fpicked[f.id]);b.addEventListener('click',function(){sr.fpicked[f.id]=!sr.fpicked[f.id];srRender();});grid.appendChild(b);});
+    box.appendChild(grid);
+    box.appendChild(el('h3','nw-heading','Servers to include'));
+    var lab=el('label','vm-field');lab.appendChild(el('span','','Customer or site'));var sel=el('select','');sel.id='srCustomer';
+    sel.appendChild(new Option('All customers',''));vmArr(custState.names).forEach(function(n){sel.appendChild(new Option(n,n));});sel.appendChild(new Option('No customer',CUST_NONE));
+    sel.value=sr.customer;if(sel.value!==sr.customer){sel.appendChild(new Option(sr.customer,sr.customer));sel.value=sr.customer;}
+    sel.addEventListener('change',function(){sr.customer=sel.value;sr.docs={};srRender();});lab.appendChild(sel);box.appendChild(lab);
+    var n=srChosenFormats().length,next=byId('srNext');next.textContent='Preview';next.disabled=!n;
+    srWhyText(n?'Reports of '+srCustomerText()+', as '+srChosenFormats().map(function(f){return f.name;}).join(', ')+'.':'Pick one or more formats.',false);
+  }
+  function srStepPreview(box){
+    var chosen=srChosen();if(!chosen.some(function(k){return k.id===sr.preview;})){sr.preview=chosen[0].id;}
+    var tabs=el('div','sr-tabs');tabs.setAttribute('role','tablist');
+    chosen.forEach(function(k){var b=el('button',k.id===sr.preview?'primary-button':'secondary-button',k.title);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',k.id===sr.preview?'true':'false');b.setAttribute('data-sr-tab',k.id);b.addEventListener('click',function(){sr.preview=k.id;srRender();});tabs.appendChild(b);});
+    box.appendChild(tabs);
+    var prev=el('div','sr-prev');prev.id='srPreview';box.appendChild(prev);
+    var key=sr.preview+'\u0000'+sr.customer,doc=sr.docs[key];
+    if(!doc){prev.appendChild(el('p','sr-mute','Building the preview…'));
+      request('POST','/api/servers/report',{preview:sr.preview,customer:sr.customer},function(err,data){if(err){prev.textContent='';prev.appendChild(msgLine(data&&data.say?data:err));return;}sr.docs[key]=data.doc;if(sr.step===2&&sr.preview+'\u0000'+sr.customer===key){srRender();}});}
+    else{srDrawDoc(prev,doc);}
+    var files=srChosen().length*srChosenFormats().length,next=byId('srNext');next.textContent='Write '+vmPlural(files,'file');next.disabled=sr.busy;
+    srWhyText(sr.busy?'Writing the reports…':'They go to the Status-Reports folder of the output folder. Nothing on any server is changed.',false);
+  }
+  function srCellEl(c){
+    var td=el('td','');var inner;
+    if(c.tone){inner=el('span','sr-chip c-'+c.tone,c.text);}else if(c.bold){inner=el('b','',c.text);}else{inner=document.createTextNode(c.text||'');}
+    td.appendChild(inner);if(c.sub){td.appendChild(el('small','',c.sub));}return td;
+  }
+  function srDrawDoc(box,doc){
+    box.appendChild(el('h4','',doc.title));box.appendChild(el('div','sr-mute',doc.subtitle));
+    var facts=el('div','sr-facts');vmArr(doc.facts).forEach(function(f){var d=el('div','');d.appendChild(el('b','',f[0]));d.appendChild(document.createTextNode(f[1]));facts.appendChild(d);});box.appendChild(facts);
+    if(vmArr(doc.tiles).length){var tiles=el('div','sr-tiles');doc.tiles.forEach(function(t){var d=el('div','sr-tile'+(t.tone?' t-'+t.tone:''));d.appendChild(el('strong','',t.value));d.appendChild(el('span','',t.label));if(t.detail){d.appendChild(el('div','sr-mute',t.detail));}tiles.appendChild(d);});box.appendChild(tiles);}
+    var shown=0;
+    vmArr(doc.sections).forEach(function(s){
+      if(shown>=12){return;}shown++;
+      box.appendChild(el(s.level===2?'h6':'h5','',s.title));if(s.lead){box.appendChild(el('div','sr-mute',s.lead));}
+      vmArr(s.blocks).forEach(function(b){
+        if(b.kind==='para'){box.appendChild(el('p','',b.text));}
+        else if(b.kind==='note'){box.appendChild(el('div','sr-note',b.text));}
+        else if(b.kind==='kv'){var f=el('div','sr-facts');vmArr(b.pairs).forEach(function(p){var d=el('div','');d.appendChild(el('b','',p[0]));d.appendChild(document.createTextNode(p[1]));f.appendChild(d);});box.appendChild(f);}
+        else if(b.kind==='table'&&b.table){var t=b.table,rows=vmArr(t.rows);if(!rows.length){box.appendChild(el('p','sr-mute',t.empty));return;}
+          var table=el('table','');table.setAttribute('data-nosort','');table.setAttribute('data-noresize','');var hr=el('tr','');vmArr(t.columns).forEach(function(c){hr.appendChild(el('th','',c));});var th=el('thead','');th.appendChild(hr);table.appendChild(th);
+          var tb=el('tbody','');rows.slice(0,25).forEach(function(r){var tr=el('tr','');vmArr(r.cells).forEach(function(c){tr.appendChild(srCellEl(c));});tb.appendChild(tr);});table.appendChild(tb);box.appendChild(table);
+          if(rows.length>25){box.appendChild(el('div','sr-more','and '+(rows.length-25)+' more rows in the report'));}}
+      });
     });
+    if(vmArr(doc.sections).length>shown){box.appendChild(el('div','sr-more','and '+vmPlural(doc.sections.length-shown,'more section')+' in the report'));}
+  }
+  function srWrite(){
+    if(sr.busy){return;}sr.busy=true;srRender();
+    request('POST','/api/servers/report',{customer:sr.customer,kinds:srChosen().map(function(k){return k.id;}),formats:srChosenFormats().map(function(f){return f.id;})},function(err,data){
+      sr.busy=false;if(err){srRender();srWhyText('',false);byId('srWhy').textContent='';byId('srWhy').appendChild(msgLine(data&&data.say?data:err));byId('srWhy').className='wz-why error';return;}
+      sr.written=data;sr.step=3;srRender();
+    });
+  }
+  function srStepWritten(box){
+    var w=sr.written,files=vmArr(w.files);
+    box.appendChild(el('h3','nw-heading','Wrote '+vmPlural(files.length,'file')+' about '+srCustomerText()));
+    if(w.error){box.appendChild(msgLine(w.error));}
+    var ul=el('ul','sr-files');
+    files.forEach(function(f,i){var li=el('li','');li.setAttribute('data-sr-file',String(i));li.appendChild(el('span','sr-fname selectable',f.title+' · '+(srFormatName(f.format))));li.appendChild(el('span','sr-mute selectable',f.name));
+      var o=el('button','secondary-button','Open');o.type='button';o.setAttribute('data-sr-open',String(i));o.addEventListener('click',function(){openKind('statusreport:'+i);});li.appendChild(o);ul.appendChild(li);});
+    box.appendChild(ul);
+    var folder=el('div','sr-tools');var fb=el('button','secondary-button','Open folder');fb.type='button';fb.id='srFolder';fb.addEventListener('click',function(){openKind('asreportfolder');});folder.appendChild(fb);folder.appendChild(el('span','sr-mute selectable',w.folder||''));box.appendChild(folder);
+    var next=byId('srNext');next.textContent='Done';next.disabled=false;
+    srWhyText('Write more by closing and choosing Write reports again.',false);
+  }
+  function srFormatName(id){var f=vmArr(sr.fmts).filter(function(x){return x.id===id;})[0];return f?f.name:id;}
+  byId('srBack').addEventListener('click',function(){if(sr.step>0&&!sr.busy){sr.step--;srRender();}});
+  byId('srNext').addEventListener('click',function(){
+    if(sr.step<2){if(srCanGo(sr.step+1)){sr.step++;srRender();}return;}
+    if(sr.step===2){srWrite();return;}
+    srClose();
   });
+  byId('srClose').addEventListener('click',srClose);
+  byId('asReport').addEventListener('click',srOpen);
   function renderAsSelectBy(rows){
     var sel=byId('asSelectBy'),opts=[['','Choose…'],['shown','Everything shown'],['insync','In sync: ready to test or cut over'],['notconfigured','Not configured'],['agent','Agent installed, no job'],['failed','Failed']],waves={};
     rows.forEach(function(r){if(r.wave){waves[r.wave]=true;}});Object.keys(waves).map(Number).sort(function(a,b){return a-b;}).forEach(function(w){opts.push(['wave'+w,'Wave '+w]);});
