@@ -269,6 +269,9 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 
 // rbReady says what must be connected first, or "".
 func (a *application) rbReady(rec rbRecord, options rbOptions) string {
+	if rec.New.Kind == "hyperv" && rec.New.Host != "" {
+		a.localCluster()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if rec.New.Kind == "hyperv" && rec.New.Host != "" {
@@ -309,7 +312,7 @@ func (o *rbWindowsOps) runHyperV(ctx context.Context, rec *rbRecord, script stri
 		return lines, err
 	}
 	a.mu.Lock()
-	user, password := a.hvRemote.user, a.hvRemote.password
+	user, password := a.hostAccountLocked(rec.New.Host)
 	a.mu.Unlock()
 	var result struct {
 		Lines []string `json:"lines"`
