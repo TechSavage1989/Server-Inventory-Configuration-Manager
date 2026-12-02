@@ -89,6 +89,12 @@ type mbSettings struct {
 	// new VMs that are domain controllers; otherwise the cutover turns it
 	// off for them (vmtimesync.go). Other VMs always keep it.
 	KeepTimeSync bool `json:"keepTimeSync,omitempty"`
+	// TrustRoleCBT lets the cutover of a SQL Server or domain controller
+	// trust changed block tracking like any other VM; otherwise its final
+	// round reads every block (rcFullReadWhy) and still writes only the
+	// chunks that differ. Stored as the inverse so plans saved earlier keep
+	// the full read.
+	TrustRoleCBT bool `json:"trustRoleCBT,omitempty"`
 	// FixUp fixes each new VM up once it has started (guest_autofix.go):
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
@@ -1803,7 +1809,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	// Every block is read instead of trusting change tracking after a
 	// failed round, and at the cutover of a SQL Server or domain controller.
 	fullWhy := vmCopy.CBTUntrusted
-	if item.Cutover {
+	if item.Cutover && !snapshot.Settings.TrustRoleCBT {
 		if why := rcFullReadWhy(r.rolesOf(&snapshot, &vmCopy)); why != "" {
 			fullWhy = why
 		}
