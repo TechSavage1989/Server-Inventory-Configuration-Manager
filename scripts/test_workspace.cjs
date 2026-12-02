@@ -1868,6 +1868,58 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
   assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
  }finally{await f.close();}});
+ await check('Right-click menus on list rows run the row\'s own actions, grey out what does not apply, and the menu bar and icon toolbar reach every tool',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
+  const vms=[vm(0,{name:'WEB01',state:'failed',failures:2,error:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),vm(1,{name:'APP01'}),vm(2,{name:'APP02'})];
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:3,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:1},vms}];
+  await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===3,null,{timeout:15000});
+  const row=f.page.locator('#mpRows tr[data-dp-id="vm-1"]');
+  await row.locator('td').nth(1).click({button:'right'});
+  const menu=f.page.locator('.ctx-menu');await menu.waitFor();
+  const items=await menu.locator('button').evaluateAll(l=>l.map(b=>[b.getAttribute('data-ctx'),b.disabled]));
+  const item=n=>items.find(x=>x[0]===n);
+  assert(item('Log')&&!item('Log')[1],'the row\'s Log is offered: '+JSON.stringify(items));
+  assert(item('End test')&&item('End test')[1],'an action that does not apply now is listed greyed: '+JSON.stringify(items));
+  assert(item('Sync selected now')&&!item('Sync selected now')[1],'the actions for the ticked rows act on the row right-clicked');
+  assert(item('Copy name')&&item('Show details'),'copy and details are always offered');
+  assert(await row.locator('td input[type=checkbox]').isChecked(),'with nothing ticked, the row is ticked while its menu is open');
+  assert.equal(await f.page.locator('#mpPane .dp-title').textContent(),'APP01','right-clicking a row picks it, so its details show');
+  await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
+  assert(!await row.locator('td input[type=checkbox]').isChecked(),'closing the menu without an action for ticked rows unticks it again');
+  // Keyboard: Shift+F10 on a focused row opens the same menu; Escape puts focus back.
+  await row.focus();await f.page.keyboard.press('Shift+F10');await menu.waitFor();
+  assert.equal(await f.page.evaluate(()=>document.activeElement.closest('.ctx-menu')!==null),true,'the menu takes the focus');
+  await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-dp-id')),'vm-1','focus goes back to the row');
+  // Choosing an item clicks the row's own button.
+  await row.locator('td').nth(1).click({button:'right'});await menu.locator('button[data-ctx="Log"]').click();
+  await f.page.waitForSelector('#vmLogDialog[open]');await f.page.keyboard.press('Escape');
+  // Tasks column: every action of the picked VM is listed beside its details, in view without scrolling, and runs that VM's own button.
+  const tasks=f.page.locator('#mpPane .dp-tasks');await tasks.waitFor();
+  const labels=await tasks.locator('.dp-task').evaluateAll(l=>l.map(b=>b.getAttribute('data-label')));
+  assert(labels.includes('Log'),'the Tasks column lists Log: '+JSON.stringify(labels));
+  assert.equal(await tasks.locator('.dp-task').first().evaluate(b=>b.textContent),'','task words are drawn by CSS, so the page text holds each action once');
+  const tb=await tasks.boundingBox(),pb=await f.page.locator('#mpPane .dp-body').boundingBox();assert(tb.x>=pb.x+pb.width-2&&Math.abs(tb.height-pb.height)<=2,'Tasks sit beside the details at the same height');
+  await tasks.locator('.dp-task[data-label="Log"]').click();await f.page.waitForSelector('#vmLogDialog[open]');await f.page.keyboard.press('Escape');
+  // Menu bar: Go lists every tool with the one shown marked, arrows move between menus, and items open what they say.
+  await f.page.locator('#mbGoButton').click();assert(await f.page.locator('#mbGoList').isVisible());
+  assert.equal(await f.page.locator('#mbGoList [data-go="plans"]').getAttribute('aria-checked'),'true','Go marks the tool shown');
+  await f.page.locator('#mbGoButton').focus();await f.page.keyboard.press('ArrowRight');
+  assert.equal(await f.page.evaluate(()=>!!document.activeElement.closest('#mbToolsList')),true,'Right moves to the next menu, open, with its first item in focus');
+  assert(await f.page.locator('#mbToolsList').isVisible()&&!await f.page.locator('#mbGoList').isVisible());
+  await f.page.locator('#mbToolsList button',{hasText:'Alerts'}).click();
+  assert.equal(await f.page.locator('.tool-item[data-tool="alerts"]').getAttribute('aria-pressed'),'true','Tools > Alerts opens Alerts');
+  await f.page.locator('#mbViewButton').click();await f.page.locator('#mbViewDiscovery').click();
+  assert.equal(await f.page.locator('#tabButtonDiscovery').getAttribute('aria-selected'),'true','View > Discovery opens the tab');
+  // The icon toolbar: each button names itself in its tooltip and shows which tool is open.
+  for(const id of ['tbNewMigration','tbPlans','tbServers','tbReplicate','tbDiscover','tbRollback','tbRefresh','tbConsoles','tbSettings']){const b=f.page.locator('#'+id);assert((await b.getAttribute('title'))&&(await b.getAttribute('aria-label')),id+' has a tooltip and a name');assert.equal(await b.locator('svg').count(),1,id+' shows its icon');}
+  await f.page.locator('#tbServers').click();assert.equal(await f.page.locator('#tbServers').getAttribute('aria-pressed'),'true');
+  assert.equal(await f.page.locator('.tool-item[data-tool="servers"]').getAttribute('aria-pressed'),'true','the toolbar opens All jobs and servers');
+  assert.equal(await f.page.locator('#tbRefresh').isDisabled(),false,'Refresh works on a list that can load again');
+  await layoutAt(f,'menu bar and toolbar');
+ }finally{await f.close();}});
  await check('Lists keep one line per VM or server, with the step strip, live bar and what it needs, and the picked row shows its details in a pane pinned under the list that is resized, hidden and remembered',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString();
   const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
@@ -3977,11 +4029,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateDialog').waitFor({state:'hidden'}).catch(()=>{});
   assert.equal(await f.page.locator('#vmGuestUser').inputValue(),'EXAMPLE\\admin','the fix-up account is filled in');
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
+  // The server then reports the machine it holds, as the real one does.
+  f.state.vmware.guestTarget={mode:'direct',vm:'DC02',computer:'',host:'',user:'EXAMPLE\\admin',label:'DC02',modeName:'PowerShell Direct'};
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   // Signing in opens Record settings, never skips it; a VM already cut over
   // says which recording its fix-up uses instead of offering Record settings.
-  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));await f.page.locator('#vmGuestCapture').waitFor({state:'hidden',timeout:5000});
+  await f.page.waitForFunction(()=>{const r=document.getElementById('pfRecordNote'),c=document.getElementById('vmGuestCapture');return !!r.offsetParent&&!c.offsetParent;},null,{timeout:5000});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
@@ -4818,9 +4872,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>{const p=document.querySelector('#nwSrcPassword');return !p||!p.value;},null,{timeout:5000});
   assert.equal(await f.page.evaluate(()=>{const p=document.querySelector('#nwSrcPassword');return p?p.value:'';}),'','the password is cleared from the page');
  }finally{await f.close();}});
+ await check('New migration: Read again and F5 read the source shown again with the sign-in held',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,account:'administrator@vsphere.local',vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
+  await goTool(f,'wizard');const p=f.page;await p.locator('[data-nw-source="vms"]').click();await p.waitForSelector('#nwVmList [data-nw-pick="vm-app01"]');
+  // Read again (and F5) reads the source shown again with the sign-in held, so a list read hours ago shows the VMs as they are now.
+  await p.waitForFunction(()=>{const b=document.querySelector('#nwSourceReread');return b&&!b.disabled;},null,{timeout:15000});
+  assert((await p.locator('#nwSourceReread').getAttribute('title')).includes('last read'),'Read again says when the source was last read');
+  await p.keyboard.press('F5');
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='connect');i++){await new Promise(r=>setTimeout(r,50));}
+  const rr=f.vmwareCalls.find(c=>c.action==='connect');assert(rr&&rr.body.server==='vc01.example.com'&&rr.body.user==='administrator@vsphere.local'&&rr.body.password==='','F5 reads the shown vCenter again with its held sign-in: '+JSON.stringify(rr&&rr.body));
+  await layoutAt(f,'the source picker with Read again');
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
  await check('New migration picks where the VMs are in place: an open tab, a saved read or a recorded host, keeping each source\'s ticks, without leaving the wizard',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
-  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,account:'administrator@vsphere.local',vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
   const saved=vmwareInventoryFixture();saved.server='esx9.example.com';saved.serverType='ESXi host';saved.vms=[Object.assign({},saved.vms.find(v=>v.id==='vm-app01'),{id:'vm-app99',name:'APP99'})];
   const folder='C:\\Reports\\VMware_esx9.example.com';f.vm.saved={[folder]:saved};
   f.vm.sources=[{key:'vsphere:vc01.example.com',server:'vc01.example.com',kind:'vsphere',open:true,active:true,signedIn:true,saved:true,folder:'C:\\Reports\\VMware_vc01.example.com',recorded:3},{key:'vsphere:esx9.example.com',server:'esx9.example.com',kind:'vsphere',serverType:'ESXi host',saved:true,folder,savedAt:'2026-11-29T10:00:00Z',vms:1,hosts:1},{key:'hyperv:hv-old.example.com',server:'hv-old.example.com',kind:'hyperv',recorded:2,removed:1,readAt:'2026-11-25T10:00:00Z'}];
