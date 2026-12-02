@@ -13375,6 +13375,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     back.disabled=sr.step===0||sr.busy||(sr.step===4);back.style.visibility=sr.step===4?'hidden':'';
     if(sr.err&&!sr.list){box.appendChild(el('p','',''));srWhyText(sr.err,true);next.disabled=true;return;}
     if(!sr.list){next.disabled=true;return;}
+    if(!sr.list.length){box.appendChild(el('p','','No reports could be listed.'));srWhyText('This version listed no reports. Close this window and open Write reports again; if it stays empty, export a support bundle from Help and send it in.',true);next.disabled=true;return;}
     [srStepReports,srStepOptions,srStepFormats,srStepPreview,srStepWritten][sr.step](box);
   }
   function srOptSummary(){var bits=[];if(sr.opt.detail==='summary'){bits.push('Summary');}if(sr.opt.group){bits.push('Grouped');}if(sr.opt.since||sr.opt.until){bits.push('Dates');}if(sr.opt.theme==='dark'){bits.push('Dark');}return bits.join(', ')||srCustomerText();}
@@ -13386,8 +13387,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var last=srRemembered().kinds.filter(function(id){return sr.list.some(function(k){return k.id===id;});});
     if(last.length){var lb=el('button','secondary-button','Pick last time\u2019s ('+last.length+')');lb.type='button';lb.id='srLast';lb.addEventListener('click',function(){sr.picked={};last.forEach(function(id){sr.picked[id]=true;});srRender();});tools.appendChild(lb);}
     box.appendChild(tools);
-    SR_GROUPS.forEach(function(g){
-      var kinds=sr.list.filter(function(k){return (k.group||'migration')===g[0];});if(!kinds.length){return;}
+    var known={};SR_GROUPS.forEach(function(g){known[g[0]]=true;});
+    SR_GROUPS.concat([['','Other reports']]).forEach(function(g){
+      var kinds=sr.list.filter(function(k){var id=String(k.group||'migration').toLowerCase();return g[0]?id===g[0]:!known[id];});if(!kinds.length){return;}
       box.appendChild(el('h4','sr-group',g[1]));
       var grid=el('div','gd-choices');grid.setAttribute('data-sr-group',g[0]);
       kinds.forEach(function(k){var b=wzChoice('data-sr-kind',k.id,k.title,k.what,!!sr.picked[k.id]);b.appendChild(el('span','sr-choice-for','For: '+k['for']));
