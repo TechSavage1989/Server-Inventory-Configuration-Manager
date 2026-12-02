@@ -12,7 +12,6 @@ import (
 // result is also kept as the VM's readiness check, as a check from Discovery
 // is. skipped says why nothing was checked.
 func (t *mbHostTarget) CheckBeforeCutover(ctx context.Context, plan *mbPlan, vm *mbVM, roles []string, log func(string)) (*vmPreflight, string, error) {
-	a := t.a
 	_, m, err := t.machine(plan, vm)
 	if err != nil {
 		return nil, "", err
@@ -20,9 +19,29 @@ func (t *mbHostTarget) CheckBeforeCutover(ctx context.Context, plan *mbPlan, vm 
 	if m.PowerState != "" && m.PowerState != "poweredOn" {
 		return nil, "The old server was off when its server was last read, so it was not checked before the cutover.", nil
 	}
+	check, err := t.checkOldServer(plan, m, roles, log)
+	return check, "", err
+}
+
+// CheckSourceAfterRollback runs the same check on the old server after a
+// rollback started it again.
+func (t *mbHostTarget) CheckSourceAfterRollback(ctx context.Context, plan *mbPlan, vm *mbVM, roles []string, log func(string)) (*vmPreflight, error) {
+	_, m, err := t.machine(plan, vm)
+	if err != nil {
+		return nil, err
+	}
+	check, err := t.checkOldServer(plan, m, roles, log)
+	if err == nil && check != nil && check.Error != "" {
+		return check, nil
+	}
+	return check, err
+}
+
+func (t *mbHostTarget) checkOldServer(plan *mbPlan, m vmMachine, roles []string, log func(string)) (*vmPreflight, error) {
+	a := t.a
 	computer := preflightComputerFor(m)
 	if computer == "" {
-		return nil, "", errors.New("its computer name and address are not known; read its server again in Discovery while it runs")
+		return nil, errors.New("its computer name and address are not known; read its server again in Discovery while it runs")
 	}
 	checks := []string{}
 	for _, role := range roles {
@@ -60,5 +79,5 @@ func (t *mbHostTarget) CheckBeforeCutover(ctx context.Context, plan *mbPlan, vm 
 		}
 	}
 	a.mu.Unlock()
-	return check, "", nil
+	return check, nil
 }

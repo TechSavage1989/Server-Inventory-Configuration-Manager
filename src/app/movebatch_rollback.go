@@ -49,6 +49,9 @@ type mbRollback struct {
 	Error   string `json:"error,omitempty"`
 	// Again is when Migrate again finished preparing; the VM syncs again.
 	Again time.Time `json:"again,omitempty"`
+	// SourceCheck is the SQL Server and DC check of the old server after
+	// the rollback (movebatch_sourcecheck.go), for a VM with such a role.
+	SourceCheck *rcGate `json:"sourceCheck,omitempty"`
 }
 
 const (
@@ -181,6 +184,8 @@ func (r *mbRunner) BeginRollbackAction(id, vmID string, again bool) error {
 		err = fmt.Errorf("%s is not rolled back", vm.Name)
 	case vm.RolledBack.Step != "":
 		err = fmt.Errorf("%s is busy: %s", vm.Name, mbRollbackText(vm.RolledBack))
+	case mbDiagBusy(vm) || mbBootTestHolds(vm):
+		err = fmt.Errorf("%s is being checked (Diagnose start problem); try again when that ends, or remove its boot test VM", vm.Name)
 	case !again && !vm.RolledBack.Deleted.IsZero():
 		err = fmt.Errorf("the new VM of %s was already deleted", vm.Name)
 	case again && (!vm.Seeded || len(vm.Disks) == 0) && !mbOffline(vm):
@@ -387,4 +392,39 @@ func (r *mbRunner) FixUpOffline(planName string, vmName ...string) bool {
 		}
 	}
 	return false
+}
+
+// mbNewVMRef is where a cut-over plan VM's new Hyper-V VM was recorded
+// outside the plan (a cutover's rollback record or its fix-up).
+type mbNewVMRef struct {
+	ID, From string
+}
+
+// FillNewVMIDs gives a cut-over plan VM that has no new VM ID recorded
+// the ID its rollback record or fix-up kept, so every list offers its new
+// VM's console (2026-12-02: MATCHC-DC01 showed only Open plan and Log in
+// All jobs and servers). find answers by plan name and VM name. It
+// returns the names of the VMs it filled.
+func (r *mbRunner) FillNewVMIDs(find func(planName, vmName string) (mbNewVMRef, bool)) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var filled []string
+	for _, plan := range r.plans {
+		for _, vm := range plan.VMs {
+			if vm.State != mbDone || vm.HyperVID != "" || vm.RolledBack != nil {
+				continue
+			}
+			ref, ok := find(plan.Name, vm.Name)
+			if !ok || !vmHyperVIDPattern.MatchString(strings.Trim(ref.ID, "{}")) {
+				continue
+			}
+			vm.HyperVID = strings.Trim(ref.ID, "{}")
+			r.logFor(vm.Name, "The new Hyper-V VM's ID was taken from "+ref.From+", so its console opens from every list.")
+			filled = append(filled, vm.Name)
+		}
+	}
+	if len(filled) > 0 {
+		_ = r.saveLocked()
+	}
+	return filled
 }

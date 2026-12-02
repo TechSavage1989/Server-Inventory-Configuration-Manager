@@ -71,7 +71,7 @@ R['vmware-report']={doc:'demo/files/VMware-Readiness-Report.html',screen:'Readin
 R['new-migration']={go:async p=>{await tool(p,'wizard');await p.locator('[data-nw-source="vms"]').click();await sleep(1000);
  for(const n of ['APP02','BR-APP01']){await p.locator('#nwVmList tr').filter({hasText:n}).locator('input[type=checkbox]').first().check();await sleep(300);}}};
 R['new-migration-where']={go:async p=>{await R['new-migration'].go(p);await click(p,'#nwNext');await sleep(1000);await click(p,'[data-nw-target="here"]');await sleep(1200);}};
-R['new-migration-how']={go:async p=>{await R['new-migration-where'].go(p);await click(p,'#nwNext');await sleep(1500);}};
+R['new-migration-how']={go:async p=>{await R['new-migration-where'].go(p);await click(p,'#nwNext');await sleep(1500);await scrollTo(p,'#nwMarkSource');}};
 R['new-migration-review']={go:async p=>{await R['new-migration-how'].go(p);await click(p,'#nwNext');await sleep(1500);await click(p,'#nwNext');await sleep(2000);}};
 R['new-migration-status']={go:async p=>{await R['new-migration-review'].go(p);await p.locator('#nwConfirmTick').check();await sleep(400);await click(p,'#nwNext');await sleep(6000);}};
 R['migration-plans']={go:async p=>{await tool(p,'plans');}};
@@ -88,7 +88,7 @@ R['rollback']={go:async p=>{await tool(p,'rollback');}};
 R['rollback-dialog']={go:async p=>{await tool(p,'rollback');await p.locator('#rbList button').filter({hasText:'Roll back'}).first().click();await sleep(1500);}};
 R['convert']={go:async p=>{await quiet(p);await tool(p,'convert');await p.fill('#cvSource','D:\\Images\\APP-OLD.vmdk');await click(p,'#cvInspect');await sleep(2500);}};
 R['shares']={go:async p=>{await quiet(p);await tool(p,'shares');await p.fill('#migrateSource','FS-OLD-07');await click(p,'#migrateConnect');await sleep(3500);await click(p,'#migrateCheck');await sleep(4500);await scrollTo(p,'#migrateStepChoose',true);}};
-R['settings-production']={go:async p=>{await click(p,'#helpMenuButton');await click(p,'#helpSettings');await sleep(800);}};
+R['settings-production']={go:async p=>{await click(p,'#helpMenuButton');await click(p,'#helpSettings');await sleep(800);await scrollTo(p,'#pgSettings',true);}};
 R['console']={go:async p=>{await tool(p,'plans');const rows=p.locator('#mpRows tr[data-dp-id]');for(let i=0,n=await rows.count();i<n;i++){const b=p.locator('#mpPane button').filter({hasText:'New VM console'});if(await b.count()){await b.first().click();break;}await rows.nth(i).locator('td').nth(1).click();await sleep(300);}await sleep(3000);},settle:400};
 R['about']={go:async p=>{await click(p,'#helpMenuButton');await click(p,'#helpAbout');await sleep(800);}};
 

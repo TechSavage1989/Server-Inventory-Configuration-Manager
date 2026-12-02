@@ -161,10 +161,16 @@ func vmPlanActionName(action, at string) string {
 		return "Mark as tested"
 	case "checkGate":
 		return "Check the old server"
+	case "testChecks":
+		return "Check SQL Server on the test VM"
 	case "cutoverNoChecks":
 		return "Cut over without the checks"
 	case "method":
 		return "Change copy method"
+	case "checkSource":
+		return "Check the old server after the rollback"
+	case "resetCBT":
+		return "Reset change tracking and copy every block"
 	case "setNode":
 		return "Choose where it starts"
 	case "startOn":
@@ -189,6 +195,16 @@ func vmPlanActionName(action, at string) string {
 		return "Migrate again"
 	case "cleanupCutover":
 		return "Clean up and cut over again"
+	case "diagnose":
+		return "Diagnose start problem"
+	case "diagBootTest":
+		return "Run a boot test"
+	case "diagEndBootTest":
+		return "Remove the boot test VM"
+	case "diagTurnOff":
+		return "Turn off a VM whose Windows did not start"
+	case "diagNewIdentity":
+		return "Give the new VM its own hardware ID"
 	case "adoptLeftover":
 		return "Use this VM and finish the cutover"
 	case "ha":
