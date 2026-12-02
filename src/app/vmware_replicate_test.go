@@ -115,9 +115,14 @@ func TestReplicationRoundsSeedThenCopyOnlyChangedBlocks(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "replica")
 	records := filepath.Join(t.TempDir(), "records")
 	options := vmReplicaOptions{Datacenter: "ha-datacenter", Folder: folder, EnableCBT: true, Verify: true, RecordFolder: records}
-	first, err := vmReplicateRound(ctx, client, ref, options)
+	cleanupReports := []string{}
+	first, err := vmReplicateRound(vmWithCleanupReport(ctx, func(problem string) { cleanupReports = append(cleanupReports, problem) }), client, ref, options)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The VM is read again after its snapshot was removed, and is clean.
+	if len(cleanupReports) != 1 || cleanupReports[0] != "" {
+		t.Fatalf("the round must report a clean VM once after removing its snapshot, got %q", cleanupReports)
 	}
 	if !first.EnabledCBT || len(first.Disks) != 1 || first.Disks[0].Mode != "seed" || !first.Disks[0].Verified {
 		t.Fatalf("first round %+v", first)

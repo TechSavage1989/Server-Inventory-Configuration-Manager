@@ -95,7 +95,7 @@ func mbRBParse(lines []string) (mbRBReply, error) {
 }
 
 func (t *mbHostTarget) DeleteNewVM(ctx context.Context, plan *mbPlan, vm *mbVM, id, name, host string, copies []string, log func(string)) error {
-	if plan.Settings.Cluster {
+	if mbSettingsFor(plan.Settings, vm).Cluster {
 		reply, err := t.runRBScript(ctx, plan, func(report string) string { return mbRBRoleScript(id, "", report) })
 		if (err != nil || reply.Error != "") && mbRemote(plan) {
 			why := reply.Error
@@ -121,9 +121,9 @@ func (t *mbHostTarget) DeleteNewVM(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	}
 	// The VM is removed on the node it was created on (placement may have
 	// started it on another node than the plan's).
-	node := host
-	if node == "" {
-		node = mbVMNode(plan, vm)
+	node, err := t.planVMNodeNow(ctx, plan, vm, id, host, log)
+	if err != nil {
+		return err
 	}
 	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, node, func(report string) string { return mbRBDeleteScript(id, name, copies, report) })
 	if err != nil {

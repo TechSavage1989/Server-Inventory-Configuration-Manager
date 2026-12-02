@@ -115,6 +115,8 @@ type asRow struct {
 	// when a cutover stopped because no Hyper-V host had room
 	// (movebatch_place.go); the row offers Start on <node> instead.
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is a Make room run on that VM (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Plan name, for the Start on confirmation.
 	PlanName string `json:"planName,omitempty"`
 	// Live is a plan VM's running round with its phase (shutdown,
@@ -157,6 +159,9 @@ type asRow struct {
 	// CutoverBlocked says why a cutover whose time has passed has not
 	// started (a paused plan or VM, a lost connection).
 	CutoverBlocked string `json:"cutoverBlocked,omitempty"`
+	// Attention is what a plan VM's last copy round left on its source VM
+	// to clean up (mbVM.Attention).
+	Attention string `json:"attention,omitempty"`
 	// Host is the name or address an agent would be installed on.
 	Host    string   `json:"host,omitempty"`
 	OS      string   `json:"os,omitempty"`
@@ -380,7 +385,7 @@ type asLastRound struct {
 // asPlanRow is one VM of a Migration plan.
 func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 	row := asRow{Key: asKey(asKindPlan, plan.ID, vm.ID), Kind: asKindPlan, Name: vm.Name, Detail: "Plan " + plan.Name, Plan: plan.ID, VM: vm.ID, Tested: !vm.TestedAt.IsZero(),
-		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: plan.Settings.SyncMinutes}
+		Percent: -1, LagSeconds: -1, Wave: vm.Wave, CutoverAt: vm.CutoverAt, CutOver: vm.CutOver, NextSync: vm.NextSync, LastSync: vm.LastSync, LimitMins: mbSettingsFor(plan.Settings, &vm.mbVM).SyncMinutes}
 	row.UsableAt = vm.UsableAt
 	if len(vm.Points) > 1 {
 		row.EarlierPoints = len(vm.Points) - 1
@@ -412,7 +417,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.Phase, row.Percent, row.BytesRead, row.BytesTotal = "verify", f.Percent, f.Bytes, f.TotalBytes
 		row.BytesPerSecond, row.SecondsLeft = f.BytesPerSecond, f.SecondsLeft
 	}
-	behind := plan.Settings.SyncMinutes > 0 && row.LagSeconds > int64(plan.Settings.SyncMinutes)*60*2+600
+	behind := row.LimitMins > 0 && row.LagSeconds > int64(row.LimitMins)*60*2+600
 	switch {
 	case mbRolledBackHeld(&vm.mbVM):
 		row.State, row.Reason, row.UsableAt, row.EarlierPoints = asRolledBack, mbRollbackText(vm.RolledBack), time.Time{}, 0
@@ -438,6 +443,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
 	case vm.State == mbFailed && vm.Placement != nil && vm.Placement.Chosen == "" && vm.Placement.Why != "":
 		row.State, row.Reason, row.Placement, row.PlanName = asFailed, vm.Placement.Why, vm.Placement, plan.Name
+		row.Rebalance = vm.Rebalance
 	case plan.Paused:
 		row.State, row.Reason = asPaused, "Paused with the whole plan "+plan.Name+" (every VM in it). Resume carries on with this VM only."
 	case vm.Paused:
@@ -509,6 +515,12 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		}
 		if plan.Paused || vm.Paused {
 			acts = append(acts, asActResumeCut)
+		}
+	}
+	if vm.Attention != "" && vm.State != mbDone {
+		row.Attention = vm.Attention
+		if row.State != asFailed {
+			row.Reason = strings.TrimSpace("Needs attention: " + vm.Attention + " " + row.Reason)
 		}
 	}
 	row.Actions = acts

@@ -369,8 +369,9 @@ func (r *mbRunner) record(vm, plan, result, text string) {
 }
 
 // FixUpOffline says whether the plan with this name fixes new VMs up from
-// the Hyper-V host when no guest account is held.
-func (r *mbRunner) FixUpOffline(planName string) bool {
+// the Hyper-V host when no guest account is held. With vmName, that VM's
+// own setting counts (movebatch_overrides.go).
+func (r *mbRunner) FixUpOffline(planName string, vmName ...string) bool {
 	if r == nil || strings.TrimSpace(planName) == "" {
 		return false
 	}
@@ -378,7 +379,13 @@ func (r *mbRunner) FixUpOffline(planName string) bool {
 	defer r.mu.Unlock()
 	for _, plan := range r.plans {
 		if strings.EqualFold(plan.Name, planName) {
-			return plan.Settings.FixUp && plan.Settings.FixUpOffline
+			s := plan.Settings
+			for _, vm := range plan.VMs {
+				if len(vmName) > 0 && strings.EqualFold(vm.Name, vmName[0]) {
+					s = mbSettingsFor(plan.Settings, vm)
+				}
+			}
+			return s.FixUp && s.FixUpOffline
 		}
 	}
 	return false

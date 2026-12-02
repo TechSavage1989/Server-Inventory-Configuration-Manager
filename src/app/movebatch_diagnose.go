@@ -1185,7 +1185,7 @@ func mbTestSwitch(plan *mbPlan, vm *mbVM) string {
 	if vm.bootTest {
 		return ""
 	}
-	return plan.Settings.TestSwitch
+	return mbSettingsFor(plan.Settings, vm).TestSwitch
 }
 
 // mbPlainBootTest makes a test VM's plan the plain VM of a boot test: no

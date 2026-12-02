@@ -1038,15 +1038,113 @@ func randomToken(bytesCount int) (string, error) {
 	return hex.EncodeToString(data), nil
 }
 
-func (a *application) installReadyUpdate() error {
+// installCopiesError says only migration plan copy rounds keep an update
+// from installing: the page offers Stop copies and install.
+type installCopiesError struct{ names []string }
+
+func (e installCopiesError) Error() string {
+	return mbStopCopiesText(e.names)
+}
+
+// installStopCopiesWait is how long Stop copies and install waits for the
+// rounds to stop (each removes its own snapshot or checkpoint first).
+const installStopCopiesWait = 10 * time.Minute
+
+// installBlockReason says what keeps an update from installing now, or "".
+// Caller holds a.mu.
+func (a *application) installBlockReasonLocked() string {
+	switch {
+	case a.installing:
+		return "An update is already being installed."
+	case a.state.Running:
+		return "A collection is running; finish or cancel it before installing an update."
+	case a.criticalOperations > 0:
+		if a.plans.copying != nil {
+			return vmPlanCopyText(a.plans.copying) + "; install when it ends."
+		}
+		return "A migration, restore or other step is running; install when it ends."
+	}
+	return ""
+}
+
+// stopPlanCopiesForInstall stops the running copy rounds of migration plans
+// and waits until they have stopped. It refuses while a cutover runs or
+// anything other than plan copies keeps the update from installing; with
+// stop false it only says so (installCopiesError). The runner is held so no
+// new round starts until the install begins or this fails.
+func (a *application) stopPlanCopiesForInstall(stop bool) (func(), error) {
+	none := func() {}
+	runner := a.plans.runner
 	a.mu.Lock()
-	running := a.state.Running || a.installing || a.criticalOperations > 0
-	if !running {
+	copying := a.plans.copying != nil
+	only := copying && !a.state.Running && !a.installing && a.criticalOperations == 1
+	reason := a.installBlockReasonLocked()
+	a.mu.Unlock()
+	if reason == "" {
+		return none, nil
+	}
+	if !only || runner == nil {
+		return none, errors.New(reason)
+	}
+	rounds, cutovers := runner.CopyActivity()
+	if cutovers > 0 {
+		return none, errors.New("A cutover is running; install the update when it has finished.")
+	}
+	if rounds == 0 {
+		return none, errors.New(reason)
+	}
+	if !stop {
+		names := []string{}
+		for _, v := range runner.ActiveNames() {
+			names = append(names, v)
+		}
+		return none, installCopiesError{names: names}
+	}
+	runner.Hold("Copies are stopped while an update is installed.")
+	release := func() { runner.Unhold() }
+	stopped, cutting := runner.StopCopyRounds()
+	if len(cutting) > 0 {
+		release()
+		return none, errors.New("A cutover is running; install the update when it has finished.")
+	}
+	a.vmwareLog("Stopping copy rounds of %s to install the update; they carry on after the restart.", strings.Join(stopped, ", "))
+	deadline := time.Now().Add(installStopCopiesWait)
+	for {
+		a.mu.Lock()
+		busy := a.plans.copying != nil || a.criticalOperations > 0 || a.state.Running
+		a.mu.Unlock()
+		if !busy {
+			return release, nil
+		}
+		if time.Now().After(deadline) {
+			release()
+			return none, errors.New("The copy rounds did not stop in time; try again in a few minutes.")
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+func (a *application) installReadyUpdate() error {
+	return a.installReadyUpdateWith(false)
+}
+
+// installReadyUpdateWith installs the ready update; with stopCopies it
+// first stops running migration plan copy rounds (they resume after the
+// restart, rule 132).
+func (a *application) installReadyUpdateWith(stopCopies bool) error {
+	release, err := a.stopPlanCopiesForInstall(stopCopies)
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	reason := a.installBlockReasonLocked()
+	if reason == "" {
 		a.installing = true
 	}
 	a.mu.Unlock()
-	if running {
-		return errors.New("a collection is running; finish or cancel it before installing an update")
+	if reason != "" {
+		release()
+		return errors.New(reason)
 	}
 	started := false
 	defer func() {
@@ -1054,6 +1152,7 @@ func (a *application) installReadyUpdate() error {
 			a.mu.Lock()
 			a.installing = false
 			a.mu.Unlock()
+			release()
 		}
 	}()
 	a.update.mu.Lock()

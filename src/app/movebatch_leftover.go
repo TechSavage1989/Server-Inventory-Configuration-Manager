@@ -129,7 +129,7 @@ type mbMemoryTarget interface {
 // VM is given, so it could not start after the source is shut down. "" when
 // it fits or either figure is unknown.
 func mbMemoryShort(plan *mbPlan, vm *mbVM, needMB int64, info mbLeftoverInfo) string {
-	if !plan.Settings.StartVMs || needMB <= 0 || info.AvailableMB <= 0 || info.AvailableMB >= needMB+mbMemoryHeadroomMB(needMB) {
+	if !mbSettingsFor(plan.Settings, vm).StartVMs || needMB <= 0 || info.AvailableMB <= 0 || info.AvailableMB >= needMB+mbMemoryHeadroomMB(needMB) {
 		return ""
 	}
 	host := info.Host
@@ -231,7 +231,7 @@ func mbJudgeLeftover(plan *mbPlan, vm *mbVM, info mbLeftoverInfo, now time.Time)
 	lo.CanClean = true
 	lo.Why = fmt.Sprintf("An earlier cutover left the Hyper-V VM %s (off%s) on %s, so this cutover did not start and nothing was changed.", name, made, info.Host)
 	detail := "It is this application's own VM: " + how + ", and its disks are this plan's copies. " + ran + ". Clean up and cut over again removes that VM"
-	if info.Clustered || plan.Settings.Cluster {
+	if info.Clustered || mbSettingsFor(plan.Settings, vm).Cluster {
 		detail += " and its failover cluster role"
 	}
 	if lo.Direct {
@@ -520,9 +520,8 @@ func mbLeftoverFindScript(name string, copies []string, report string) string {
 		quoted = append(quoted, vmPSQuote(strings.ToLower(c)))
 	}
 	fmt.Fprintf(b, "$ErrorActionPreference = 'Stop'\n$loName = %s\n$loCopies = @(%s)\n", vmPSQuote(name), strings.Join(quoted, ", "))
-	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; elsewhereId = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0 }
-try { $lo.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { }
-try {
+	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; elsewhereId = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0; windowsMB = 0; hypervMB = 0 }
+` + mbAvailableMemoryPS("$lo", "") + `try {
     Import-Module Hyper-V -ErrorAction Stop
     $vms = @(Hyper-V\Get-VM -Name $loName -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $loName })
     $lo.count = $vms.Count

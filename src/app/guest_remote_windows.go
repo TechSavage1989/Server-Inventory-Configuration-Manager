@@ -364,6 +364,11 @@ func (a *application) runGuestRemoteOptions(target guestTarget, mode string, pla
 	if _, err := writeEmbeddedFile(guestEngineName, engine); err != nil {
 		return nil, err
 	}
+	// PowerShell Direct runs on the node that holds the VM now, never only
+	// the one recorded for it (AGENTS rule 151).
+	if target, err = a.guestTargetOnOwner(target, extra.VMID, extra.LogVM); err != nil {
+		return nil, err
+	}
 	resultPath := filepath.Join(directory, "Result.json")
 	label := guestTargetLabel(target, a.computerName)
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-Transport", target.Mode, "-Mode", mode, "-EnginePath", engine, "-ResultPath", resultPath}

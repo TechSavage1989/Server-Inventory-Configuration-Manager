@@ -95,6 +95,10 @@ type mbSettings struct {
 	// chunks that differ. Stored as the inverse so plans saved earlier keep
 	// the full read.
 	TrustRoleCBT bool `json:"trustRoleCBT,omitempty"`
+	// SkipRoleGate turns off the check of a SQL Server's or domain
+	// controller's old server before its cutover (rolecut_gate.go). Stored
+	// as the inverse so plans saved earlier check.
+	SkipRoleGate bool `json:"skipRoleGate,omitempty"`
 	// FixUp fixes each new VM up once it has started (guest_autofix.go):
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
@@ -268,9 +272,14 @@ type mbVM struct {
 	Node      string       `json:"node,omitempty"`
 	StartedOn string       `json:"startedOn,omitempty"`
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is the last Make room run (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
+	// Overrides are the plan settings this VM has its own value for
+	// (movebatch_overrides.go); nil follows the plan.
+	Overrides *mbOverrides `json:"overrides,omitempty"`
 	// Role is the operator's choice of this VM's role ("" detects it,
 	// rolecut.go): "sql", "dc", "sql,dc" or "none". A SQL Server or domain
 	// controller is read in full at cutover and checked inside the new VM.
@@ -279,6 +288,17 @@ type mbVM struct {
 	// trusting change tracking (a round failed part way); cleared by the
 	// next successful round.
 	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
+	// Attention is what the last round's clean-up left on the source VM (its
+	// replication snapshot still there, disks that need consolidating or run
+	// on a delta), read again after the snapshot was removed
+	// (vmware_cleanupcheck.go); "" when the VM was clean. The next round
+	// reads every block while it is set.
+	Attention string `json:"attention,omitempty"`
+	// Gate is the last check of the old server before a cutover (a SQL
+	// Server or domain controller, rolecut_gate.go); GateOverride is set when
+	// the operator chose to cut over once without it.
+	Gate         *rcGate   `json:"gate,omitempty"`
+	GateOverride time.Time `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 	// bootTest makes StartTest build Diagnose start problem's plain boot
@@ -455,7 +475,7 @@ func mbNextSync(plan *mbPlan, vm *mbVM) time.Time {
 	if vm.LastAttempt.IsZero() {
 		return plan.Settings.StartAt
 	}
-	interval := time.Duration(plan.Settings.SyncMinutes) * time.Minute
+	interval := time.Duration(mbSettingsFor(plan.Settings, vm).SyncMinutes) * time.Minute
 	if vm.Failures > 0 {
 		// Retry a failed round sooner: 5, 10, 20 minutes..., never later
 		// than the plan's interval.
@@ -768,6 +788,9 @@ type mbLiveView struct {
 	VerifyTotalBytes     int64 `json:"verifyTotalBytes,omitempty"`
 	VerifyBytesPerSecond int64 `json:"verifyBytesPerSecond,omitempty"`
 	VerifySecondsLeft    int64 `json:"verifySecondsLeft,omitempty"`
+	// Stopping says the round was asked to stop and is cleaning up (its
+	// snapshot or checkpoint is being removed): "pause" or "install".
+	Stopping string `json:"stopping,omitempty"`
 }
 
 func (l *mbLive) view(now time.Time) mbLiveView {
@@ -881,6 +904,15 @@ type mbRunner struct {
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
+	// rounds holds each running copy round's own cancel by plan|VM, so
+	// pausing one VM or installing an update stops that round alone
+	// (cutovers have none: they are never stopped). stopping says why a
+	// round was asked to stop ("pause" or "install") until it has.
+	rounds   map[string]context.CancelFunc
+	stopping map[string]string
+	// holding, while set, keeps sweeps from starting anything and is the
+	// reason they give (an update install waiting for rounds to stop).
+	holding string
 	// running counts the rounds and cutovers running now, in all and per
 	// plan. Sweeps overlap: a long first copy never keeps another VM's
 	// scheduled sync from starting (2026-11-30, MCHCAI waited behind a
@@ -923,7 +955,7 @@ type mbHooks interface {
 }
 
 func newMBRunner(path string, target mbTarget) *mbRunner {
-	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, planRunning: map[string]int{}, active: map[string]mbWork{},
+	return &mbRunner{path: path, target: target, now: time.Now, log: func(string) {}, live: map[string]*mbLive{}, throttles: map[string]*vmThrottle{}, cancels: map[string]context.CancelFunc{}, rounds: map[string]context.CancelFunc{}, stopping: map[string]string{}, planRunning: map[string]int{}, active: map[string]mbWork{},
 		claim: func(mbClaim) (func(), string) { return func() {}, "" }, ready: func(*mbPlan) string { return "" }}
 }
 
@@ -966,6 +998,7 @@ func (r *mbRunner) Load() error {
 		}
 	}
 	mbRollbackInterrupted(plans)
+	mbRebalanceInterrupted(plans)
 	mbLeftoverInterrupted(plans)
 	mbDiagInterrupted(plans)
 	mbMarkAdoptableAll(plans)
@@ -1134,6 +1167,11 @@ func (r *mbRunner) SetPaused(id string, paused bool) error {
 		return err
 	}
 	plan.Paused = paused
+	if paused {
+		for _, vm := range plan.VMs {
+			r.stopRoundLocked(plan.ID, vm.ID, "pause")
+		}
+	}
 	if cancel := r.cancels[plan.ID]; paused && cancel != nil {
 		cancel()
 		// Work started after a resume gets a new context.
@@ -1622,6 +1660,12 @@ func (r *mbRunner) Sweep() {
 		r.mu.Unlock()
 		return
 	}
+	if r.holding != "" {
+		// An update install stopped the copies and waits to restart.
+		r.blocked = r.holding
+		r.mu.Unlock()
+		return
+	}
 	now := r.now()
 	if mbMissedCutovers(r.plans, now) {
 		r.saveLocked()
@@ -1710,14 +1754,50 @@ func (r *mbRunner) Sweep() {
 
 	var wait sync.WaitGroup
 	for _, item := range work {
+		ctx := contexts[item.Plan.ID]
+		if !item.Cutover {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			r.mu.Lock()
+			r.roundsMap()[item.Plan.ID+"|"+item.VM.ID] = cancel
+			r.mu.Unlock()
+		}
 		wait.Add(1)
-		go func(item mbWork) {
+		go func(item mbWork, ctx context.Context) {
 			defer wait.Done()
-			r.run(contexts[item.Plan.ID], item)
+			r.run(ctx, item)
 			r.finish(item)
-		}(item)
+		}(item, ctx)
 	}
 	wait.Wait()
+}
+
+// roundsMap returns r.rounds, made when a test built the runner by hand.
+// Caller holds r.mu.
+func (r *mbRunner) roundsMap() map[string]context.CancelFunc {
+	if r.rounds == nil {
+		r.rounds = map[string]context.CancelFunc{}
+	}
+	if r.stopping == nil {
+		r.stopping = map[string]string{}
+	}
+	return r.rounds
+}
+
+// stopRoundLocked stops the running copy round of one VM, if any, and
+// says why; a cutover has no round cancel and is never stopped. It
+// reports whether a round was asked to stop. Caller holds r.mu.
+func (r *mbRunner) stopRoundLocked(planID, vmID, why string) bool {
+	key := planID + "|" + vmID
+	cancel := r.roundsMap()[key]
+	if cancel == nil {
+		return false
+	}
+	cancel()
+	if r.stopping[key] == "" {
+		r.stopping[key] = why
+	}
+	return true
 }
 
 // contexts holds each plan's running context beside its cancel. Caller
@@ -1735,6 +1815,11 @@ func (r *mbRunner) finish(item mbWork) {
 	r.mu.Lock()
 	id := item.Plan.ID
 	delete(r.active, id+"|"+item.VM.ID)
+	if cancel := r.roundsMap()[id+"|"+item.VM.ID]; cancel != nil {
+		cancel()
+	}
+	delete(r.rounds, id+"|"+item.VM.ID)
+	delete(r.stopping, id+"|"+item.VM.ID)
 	r.running--
 	if r.planRunning[id]--; r.planRunning[id] <= 0 {
 		delete(r.planRunning, id)
@@ -1783,7 +1868,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	key := plan.ID + "|" + vm.ID
 	r.mu.Lock()
 	throttle := r.waveThrottleLocked(plan, vm.Wave)
-	snapshot := *plan
+	snapshot := mbPlanFor(plan, vm)
 	vmCopy := *vm
 	r.mu.Unlock()
 	log := func(text string) { r.logFor(vmCopy.Name, text) }
@@ -1818,6 +1903,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		log("Reading every block this round: " + fullWhy + ".")
 	}
 	ctx = vmWithFullRead(ctx, fullWhy)
+	// The VMware round reads the VM again after removing its snapshot.
+	cleanupChecked, cleanupProblem := false, ""
+	reportCleanup := func(problem string) {
+		r.mu.Lock()
+		cleanupChecked, cleanupProblem = true, problem
+		r.mu.Unlock()
+	}
+	ctx = vmWithCleanupReport(ctx, reportCleanup)
 	started := r.now()
 	var result *vmMoveResult
 	var err error
@@ -1828,6 +1921,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	createTried := false
 	var memoryShort string
 	var placement *mbPlacement
+	var gate *rcGate
 	findLeftover := func() (*mbLeftover, bool) {
 		finder, ok := r.target.(mbLeftoverTarget)
 		if !ok {
@@ -1883,13 +1977,21 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				err = errors.New(memoryShort)
 				return
 			}
+			// A SQL Server or domain controller is checked on its old
+			// server first, read only; a failing check stops the cutover
+			// before anything changes (rolecut_gate.go).
+			var gateOK bool
+			if gate, gateOK = r.checkGate(&snapshot, &vmCopy, log); !gateOK {
+				err = errMBRoleGate
+				return
+			}
 			if r.hooks != nil {
 				if hookErr := r.hooks.BeforeCutover(context.Background(), &snapshot, &vmCopy, log); hookErr != nil {
 					err = errors.New("the cutover did not start and nothing was changed on the source: " + hookErr.Error())
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithCleanupReport(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -1966,6 +2068,24 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
 	}
+	if item.Cutover {
+		if gate != nil {
+			vm.Gate = gate
+		}
+		// Cutting over without the checks counts for this cutover only.
+		vm.GateOverride = time.Time{}
+	}
+	if cleanupChecked {
+		if cleanupProblem != "" && vm.Attention != cleanupProblem {
+			r.logFor(vm.Name, "Needs attention: "+cleanupProblem)
+		}
+		vm.Attention = cleanupProblem
+		if cleanupProblem != "" {
+			// Writes made while the VM ran on a delta vSphere could not
+			// merge may be missing from change tracking.
+			vm.CBTUntrusted = rcUntrustedAfterCleanup
+		}
+	}
 	switch {
 	case err == nil && item.Cutover:
 		if !vm.CutoverPoint.IsZero() {
@@ -2010,6 +2130,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: "+leftover.Why)
 		}
+	case errors.Is(err, errMBRoleGate):
+		// Nothing was changed: not a failure, and never retried by itself.
+		vm.State, vm.Error, vm.CutoverAt, vm.CutoverPoint = mbReadyOrWaiting(vm), "", time.Time{}, time.Time{}
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: the old server did not pass its checks.")
+		}
 	case !item.Cutover && pgHeld(err):
 		// Waiting for space: not a failure. It asks again in a while.
 		vm.State = mbWaiting
@@ -2028,7 +2154,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		if !vm.LastSync.IsZero() {
 			vm.LastAttempt = vm.LastSync
 		}
-		vm.SyncNow = !plan.Paused
+		vm.SyncNow = !plan.Paused && !vm.Paused
 		r.logFor(vm.Name, "stopped; the next round resumes where this one stopped.")
 	default:
 		vm.State, vm.Error = mbFailed, err.Error()
@@ -2193,7 +2319,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	}
 	previous := vm.State
 	vm.State = mbTesting
-	snapshot, vmCopy := *plan, *vm
+	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
 	vmCopy.testPoint = point
 	r.saveLocked()
 	r.mu.Unlock()
@@ -2222,7 +2348,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		r.mu.Lock()
 		return err
 	}
-	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + plan.Settings.TestSwitch, false: "disconnected"}[plan.Settings.TestSwitch != ""]))
+	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + mbSettingsFor(plan.Settings, vm).TestSwitch, false: "disconnected"}[mbSettingsFor(plan.Settings, vm).TestSwitch != ""]))
 	return r.saveLocked()
 }
 
@@ -2254,7 +2380,7 @@ func (r *mbRunner) EndTest(ctx context.Context, id, vmID string) error {
 		r.mu.Unlock()
 		return errors.New("that VM has no test VM")
 	}
-	snapshot, vmCopy := *plan, *vm
+	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
 	r.mu.Unlock()
 	if err := r.target.EndTest(ctx, &snapshot, &vmCopy, func(text string) { r.logFor(vmCopy.Name, text) }); err != nil {
 		// Logged and kept on the row: the request's answer alone is gone
@@ -2297,7 +2423,7 @@ func (r *mbRunner) FindTest(ctx context.Context, id, vmID string) (string, strin
 		r.mu.Unlock()
 		return "", "", errors.New("that VM has no test VM")
 	}
-	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	snapshot, vmCopy, test := mbPlanFor(plan, vm), *vm, *vm.Test
 	vmCopy.Test = &test
 	r.mu.Unlock()
 	found, state, err := finder.FindTest(ctx, &snapshot, &vmCopy)
@@ -2352,7 +2478,7 @@ func (r *mbRunner) StartTestVM(ctx context.Context, id, vmID string) (string, er
 		r.mu.Unlock()
 		return "", errors.New("the test VM " + vm.Test.Name + " was not found; End test, then Test again")
 	}
-	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	snapshot, vmCopy, test := mbPlanFor(plan, vm), *vm, *vm.Test
 	vmCopy.Test = &test
 	r.mu.Unlock()
 	r.logFor(vmCopy.Name, "starting the test VM "+test.Name+".")
@@ -2558,6 +2684,7 @@ func (r *mbRunner) View() ([]mbPlanView, bool, string) {
 			}
 			if live := r.live[plan.ID+"|"+vm.ID]; live != nil {
 				v := live.view(now)
+				v.Stopping = r.stopping[plan.ID+"|"+vm.ID]
 				item.Live = &v
 			}
 			view.VMs = append(view.VMs, item)

@@ -30,6 +30,12 @@ func diagNode(plan *mbPlan, vm *mbVM) string {
 	return mbVMNode(plan, vm)
 }
 
+// diagNodeNow asks where the new VM runs now (AGENTS rule 160), starting
+// from the node it was found on last.
+func (t *mbHostTarget) diagNodeNow(ctx context.Context, plan *mbPlan, vm *mbVM, id string) (string, error) {
+	return t.planVMNodeNow(ctx, plan, vm, id, diagNode(plan, vm), nil)
+}
+
 func (t *mbHostTarget) diagRun(ctx context.Context, plan *mbPlan, node string, script func(report string) string) ([]string, error) {
 	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, node, script)
 	if err != nil {
@@ -47,7 +53,10 @@ func (t *mbHostTarget) DiagRead(ctx context.Context, plan *mbPlan, vm *mbVM, id 
 		}
 		return facts, err
 	}
-	node := diagNode(plan, vm)
+	node, err := t.diagNodeNow(ctx, plan, vm, id)
+	if err != nil {
+		return mbDiagFacts{}, err
+	}
 	facts, err := read(node)
 	if err == nil && !facts.Found && facts.Elsewhere != "" && !mbSameNode(facts.Elsewhere, node) {
 		// The cluster gives the VM's role to another node: read it there.
@@ -59,12 +68,20 @@ func (t *mbHostTarget) DiagRead(ctx context.Context, plan *mbPlan, vm *mbVM, id 
 }
 
 func (t *mbHostTarget) DiagTurnOff(ctx context.Context, plan *mbPlan, vm *mbVM, id string) error {
-	_, err := t.diagRun(ctx, plan, diagNode(plan, vm), func(string) string { return mbDiagTurnOffScript(id, mbDiagVMName(vm)) })
+	node, err := t.diagNodeNow(ctx, plan, vm, id)
+	if err != nil {
+		return err
+	}
+	_, err = t.diagRun(ctx, plan, node, func(string) string { return mbDiagTurnOffScript(id, mbDiagVMName(vm)) })
 	return err
 }
 
 func (t *mbHostTarget) DiagNewIdentity(ctx context.Context, plan *mbPlan, vm *mbVM, id, guid, serial string) ([]string, error) {
-	return t.diagRun(ctx, plan, diagNode(plan, vm), func(report string) string {
+	node, err := t.diagNodeNow(ctx, plan, vm, id)
+	if err != nil {
+		return nil, err
+	}
+	return t.diagRun(ctx, plan, node, func(report string) string {
 		return mbDiagIdentityScript(id, mbDiagVMName(vm), guid, serial, report)
 	})
 }
