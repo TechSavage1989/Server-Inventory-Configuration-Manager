@@ -72,6 +72,42 @@ type guestOfflineStage struct {
 	Error    string `json:"error"`
 	Step     string `json:"step"`
 	Replaced bool   `json:"replaced"`
+	// NoWindows is true when Windows in the VM was not running (no
+	// heartbeat), so nothing was changed.
+	NoWindows bool `json:"noWindows"`
+	// RepairLog is the end of Windows Startup Repair's SrtTrail.txt read
+	// from the VM's disk, and RepairAt when it was last written.
+	RepairLog string `json:"repairLog"`
+	RepairAt  string `json:"repairAt"`
+}
+
+// guestOfflineRepairCause picks Startup Repair's own words for why Windows
+// did not start out of SrtTrail.txt: the lines after its last "Root cause
+// found" heading. It returns "" when the log names none.
+func guestOfflineRepairCause(log string) string {
+	log = strings.ReplaceAll(log, "\r", "")
+	i := strings.LastIndex(strings.ToLower(log), "root cause found:")
+	if i < 0 {
+		return ""
+	}
+	var parts []string
+	for _, line := range strings.Split(log[i:], "\n")[1:] {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.Trim(line, "-") == "" {
+			if len(parts) > 0 {
+				break
+			}
+			continue
+		}
+		if strings.HasSuffix(line, ":") && len(parts) > 0 {
+			break
+		}
+		parts = append(parts, line)
+		if len(parts) == 3 {
+			break
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // guestOfflinePoll is what the host reads from the VM's data exchange.
@@ -230,7 +266,7 @@ func guestOfflineStageScript(in guestOfflineInput) string {
 	if len(in.Capture) > 0 {
 		fmt.Fprintf(b, "$ofFiles['Guest-Capture.json'] = %s\n", guestOfflineB64(in.Capture))
 	}
-	b.WriteString(`$of = @{ found = $false; state = ''; disk = ''; volume = ''; windows = ''; started = $false; error = ''; step = 'find'; replaced = $false }
+	b.WriteString(`$of = @{ found = $false; state = ''; disk = ''; volume = ''; windows = ''; started = $false; error = ''; step = 'find'; replaced = $false; noWindows = $false; repairLog = ''; repairAt = '' }
 $mounted = @(); $paths = @()
 function Merge-ExtensionNames([string]$value, [string]$pair) {
     $items = @([regex]::Matches($value, '\[[^\]]*\]') | ForEach-Object { $_.Value })
@@ -254,7 +290,18 @@ try {
     $of.step = 'shutdown'
     if ([string]$vm.State -ne 'Off') {
         if ([string]$vm.State -ne 'Running') { throw ($ofName + ' is ' + [string]$vm.State + '. Start it or turn it off first; nothing was changed.') }
-        Hyper-V\Stop-VM -VM $vm -Confirm:$false -ErrorAction Stop
+        # Without a heartbeat, Windows is not running (often a startup repair
+        # screen) and Stop-VM would ask whether to turn the VM off, which a
+        # script cannot answer. The fix-up never turns a VM off.
+        if ([string]$vm.Heartbeat -notmatch '^Ok') {
+            $of.noWindows = $true
+            throw ('Windows is not running in ' + $ofName + ': Hyper-V gets no heartbeat from it (' + [string]$vm.Heartbeat + '), so it is most likely stuck on a startup repair screen. A fix-up cannot help until Windows starts, and nothing was changed. Roll it back, or turn it off and run Fix up without an account again to read why Windows did not start.')
+        }
+        try { Hyper-V\Stop-VM -VM $vm -Confirm:$false -ErrorAction Stop }
+        catch {
+            if ($_.Exception.Message -match 'NonInteractive') { $of.noWindows = $true; throw ('Hyper-V could not shut ' + $ofName + ' down through Windows, so Windows is most likely not running (a startup repair screen). Nothing was changed. Roll it back, or turn it off and run Fix up without an account again.') }
+            throw
+        }
         $deadline = (Get-Date).AddMinutes($ofMinutes)
         while ((Get-Date) -lt $deadline -and [string](Hyper-V\Get-VM -Id $ofId).State -ne 'Off') { Start-Sleep -Seconds 5 }
         if ([string](Hyper-V\Get-VM -Id $ofId).State -ne 'Off') { throw ('Windows in ' + $ofName + ' did not shut down within ' + $ofMinutes + ' minutes; it was left running and nothing was changed.') }
@@ -280,7 +327,20 @@ try {
             New-Item -ItemType Directory -Path $folder -Force | Out-Null
             try { Add-PartitionAccessPath -DiskNumber $disk.Number -PartitionNumber $part.PartitionNumber -AccessPath ($folder + '\') -ErrorAction Stop } catch { Remove-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue; continue }
             $paths += ,@($disk.Number, $part.PartitionNumber, $folder)
-            if (Test-Path -LiteralPath (Join-Path $folder 'Windows\System32\config\SYSTEM')) { $windowsRoot = $folder; $of.disk = $path; $of.volume = [string]$part.PartitionNumber; break }
+            if (Test-Path -LiteralPath (Join-Path $folder 'Windows\System32\config\SYSTEM')) {
+                $windowsRoot = $folder; $of.disk = $path; $of.volume = [string]$part.PartitionNumber
+                # Windows Startup Repair writes why Windows did not start here; it is only read.
+                $srt = Join-Path $folder 'Windows\System32\LogFiles\Srt\SrtTrail.txt'
+                if (Test-Path -LiteralPath $srt) {
+                    try {
+                        $item = Get-Item -LiteralPath $srt
+                        $text = [IO.File]::ReadAllText($srt)
+                        if ($text.Length -gt 6000) { $text = $text.Substring($text.Length - 6000) }
+                        $of.repairLog = $text; $of.repairAt = $item.LastWriteTimeUtc.ToString('o')
+                    } catch { }
+                }
+                break
+            }
         }
         if ($windowsRoot) { break }
     }

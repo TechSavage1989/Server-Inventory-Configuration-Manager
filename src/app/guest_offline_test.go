@@ -87,3 +87,31 @@ func TestOfflineFixupResultFollowsTheGuestsReport(t *testing.T) {
 		t.Fatal("account refusal not recognised")
 	}
 }
+
+func TestOfflineFixupRefusesAVMWhoseWindowsIsNotRunning(t *testing.T) {
+	script := guestOfflineStageScript(guestOfflineInput{VMID: "11111111-2222-3333-4444-555555555555", VMName: "DESK01", Run: "r1", Engine: []byte("x"), Plan: []byte(`{"adapters":[]}`), ShutdownMinutes: 10, Report: "Write-Output (%s)"})
+	for _, want := range []string{"$vm.Heartbeat -notmatch '^Ok'", "$of.noWindows = $true", "NonInteractive", "SrtTrail.txt", "$of.repairLog"} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("the stage script lacks %q", want)
+		}
+	}
+	if strings.Index(script, "Heartbeat -notmatch") > strings.Index(script, "Hyper-V\\Stop-VM") {
+		t.Fatal("the heartbeat must be checked before Stop-VM")
+	}
+	if strings.Contains(script, "-TurnOff") || strings.Contains(script, "Stop-VM -VM $vm -Force") {
+		t.Fatal("the fix-up must never turn a VM off")
+	}
+}
+
+func TestOfflineRepairCauseReadsStartupRepairsOwnWords(t *testing.T) {
+	log := "Startup Repair diagnosis and repair log\r\n---------------------------\r\nNumber of repair attempts: 1\r\n\r\nSession details\r\n---------------------------\r\nSystem Disk = \\Device\\Harddisk0\r\n\r\nRoot cause found:\r\n---------------------------\r\nBoot critical file c:\\windows\\system32\\drivers\\vsepflt.sys is corrupt.\r\n\r\nRepair action: File repair\r\nResult: Failed. Error code =  0x2\r\n"
+	if got := guestOfflineRepairCause(log); got != `Boot critical file c:\windows\system32\drivers\vsepflt.sys is corrupt.` {
+		t.Fatalf("cause = %q", got)
+	}
+	if got := guestOfflineRepairCause("Root cause found:\n---------------------------\nNo root cause found.\n"); got != "No root cause found." {
+		t.Fatalf("cause = %q", got)
+	}
+	if guestOfflineRepairCause("nothing here") != "" {
+		t.Fatal("a log without a root cause gives none")
+	}
+}
