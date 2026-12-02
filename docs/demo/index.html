@@ -8517,8 +8517,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // console of the Hyper-V VM it became, on the node that runs it now
     // (the console asks the cluster, rule 160), and its plan row.
     var moved=vmNewVMOf(vm);
-    if(moved){var nb=consoleButton({platform:'hyperv',id:moved.v.hyperVId,name:moved.v.name,host:moved.host},'Open new VM console');nb.id='vmNewConsoleButton';box.appendChild(nb);
-      var pr=vmActionButton('Show in Migration plans','Open '+moved.v.name+'\u2019s row in migration plan \u201c'+moved.plan.name+'\u201d',function(){mpOpenRow(moved.plan.id,moved.v.id);});pr.id='vmPlanRowButton';box.appendChild(pr);}
+    if(moved){var nb=consoleButton({platform:'hyperv',id:moved.v.hyperVId,name:moved.v.name,host:moved.host},'Open new VM console');nb.id='vmNewConsoleButton';nb.setAttribute('data-va','console-new');box.appendChild(nb);
+      var pr=vmActionButton('Show in Migration plans','Open '+moved.v.name+'\u2019s row in migration plan \u201c'+moved.plan.name+'\u201d',function(){mpOpenRow(moved.plan.id,moved.v.id);});pr.id='vmPlanRowButton';pr.setAttribute('data-va','open-plans');box.appendChild(pr);}
     else if(!mpState&&!vmNewVMAsked&&/^MIGRATED - DO NOT POWER ON - /.test(vm.name||'')){vmNewVMAsked=true;request('GET','/api/plans',null,function(err,data){if(!err&&data&&!mpState){mpState=data;}if(vmSelectedVM===vm.id){renderVmDrawer(true,false);}});}
   }
   var vmNewVMAsked=false;
