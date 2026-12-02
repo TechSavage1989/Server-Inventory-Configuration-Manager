@@ -185,6 +185,8 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 				return
 			}
 			switch {
+			case poll.State == "Running" && guestOfflineStarted(poll.Value, run):
+				last = fmt.Sprintf("Windows has been running for %d s; the fix-up has started inside it and has not finished yet", poll.Uptime)
 			case poll.State != "Running":
 				last = vm.Name + " is " + poll.State
 			case !poll.KVP:
@@ -194,7 +196,7 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 			}
 			a.fixups.Tried(vm.Name, last)
 		}
-		finish(guestFixFailed, vm.Name+" did not report its offline fix-up within "+fmt.Sprint(int(guestOfflineWait/time.Minute))+" minutes ("+last+"). Open its console: the fix-up keeps its log in C:\\ProgramData\\Server Inventory and Migration Manager\\Guest-Migration\\Guest-Migration.log. A domain policy that turns off local Group Policy, or turned-off Data exchange, stops it.", nil)
+		finish(guestFixFailed, vm.Name+" did not report its offline fix-up within "+fmt.Sprint(int(guestOfflineWait/time.Minute))+" minutes ("+last+"). Open its console: the fix-up keeps its log in C:\\ProgramData\\Server Inventory and Migration Manager\\Guest-Migration\\Guest-Migration.log. A domain policy that turns off local Group Policy, or turned-off Data exchange, stops it. If the log shows it finished, use Mark as fixed up.", nil)
 	}()
 	return nil
 }

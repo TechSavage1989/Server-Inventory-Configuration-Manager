@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.4.17"
-	collectorVersion   = "3.4.17"
+	appVersion         = "3.5.0"
+	collectorVersion   = "3.5.0"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -341,8 +341,9 @@ type application struct {
 	// guestAuto is the guest administrator account for the automatic
 	// fix-up after a cutover (guest_autofix_windows.go), typed once and kept
 	// in memory only, until Forget or exit; fixups is each VM's result.
-	guestAuto guestAutoAccount
-	fixups    guestFixBoard
+	guestAuto  guestAutoAccount
+	fixups     guestFixBoard
+	roleChecks rcBoard
 	// kicks lets Check now end a waiting loop's sleep (waitkick.go).
 	kicks waitKicks
 	// linuxFix is the Linux guest fix-up over SSH (linux_fixup_windows.go);
@@ -2569,6 +2570,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/prepare", a.handleVMwarePrepare)
 	mux.HandleFunc("/api/vmware/move", a.handleVMwareMove)
 	mux.HandleFunc("/api/plans", a.handlePlans)
+	mux.HandleFunc("/api/rolecheck", a.handleRoleChecks)
 	mux.HandleFunc("/api/cutover", a.handleCutoverActions)
 	mux.HandleFunc("/api/plans/dryrun", a.handleDryRun)
 	mux.HandleFunc("/api/servers", a.handleServers)

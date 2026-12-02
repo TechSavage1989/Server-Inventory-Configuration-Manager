@@ -82,6 +82,9 @@ type vmReplicaOptions struct {
 	// every disk.
 	Points  *vmPointOptions
 	pointAt time.Time
+	// FullReadWhy, when set, reads every disk in full instead of trusting
+	// changed block tracking, with this reason (also vmWithFullRead).
+	FullReadWhy string
 }
 
 // vmThrottledSource paces reads through a throttle.
@@ -142,6 +145,10 @@ type vmReplicaDiskResult struct {
 	// Why says why the disk was read in full, or why a changed-block round
 	// still read more than the changes; empty when nothing was lost.
 	Why string `json:"why,omitempty"`
+	// FullRead is true when the disk was read in full because changed
+	// block tracking was not trusted this round (rolecut.go), so the copy
+	// does not depend on it.
+	FullRead bool `json:"fullRead,omitempty"`
 }
 
 type vmReplicaResult struct {
@@ -493,11 +500,32 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 	}
 	collector := property.DefaultCollector(client)
 	var machine mo.VirtualMachine
-	if err := collector.RetrieveOne(ctx, ref, []string{"name", "config", "runtime.powerState", "snapshot"}, &machine); err != nil {
+	if err := collector.RetrieveOne(ctx, ref, []string{"name", "config", "runtime.powerState", "runtime.host", "runtime.consolidationNeeded", "snapshot"}, &machine); err != nil {
 		return nil, err
 	}
 	if machine.Config == nil {
 		return nil, errors.New("vSphere did not return this VM's configuration")
+	}
+	// When change tracking cannot be trusted this round, every disk is read
+	// in full (rolecut.go): the cutover of a SQL Server or domain controller,
+	// a round after a failed one, a VM vSphere says needs consolidation, and
+	// a disk whose last copy is older than its host's last start.
+	fullWhy := options.FullReadWhy
+	if fullWhy == "" {
+		fullWhy = vmFullReadFrom(ctx)
+	}
+	if fullWhy == "" && machine.Runtime.ConsolidationNeeded != nil && *machine.Runtime.ConsolidationNeeded {
+		fullWhy = "vSphere says this VM's disks need consolidation, which can leave changed block tracking incomplete, so every block is read"
+	}
+	hostName, hostBoot := "", time.Time{}
+	if machine.Runtime.Host != nil {
+		var host mo.HostSystem
+		if err := collector.RetrieveOne(ctx, *machine.Runtime.Host, []string{"name", "runtime.bootTime"}, &host); err == nil {
+			hostName = host.Name
+			if host.Runtime.BootTime != nil {
+				hostBoot = *host.Runtime.BootTime
+			}
+		}
 	}
 	result := &vmReplicaResult{VM: machine.Name, PowerState: string(machine.Runtime.PowerState), Started: time.Now().UTC()}
 	if machine.Config.Template {
@@ -767,9 +795,19 @@ func vmReplicateRoundGuarded(ctx context.Context, client *vim25.Client, ref type
 		} else {
 			previous, stateErr = loadVMCopyState(target)
 		}
-		item.Mode, copyOptions.Ranges, copyOptions.ZeroOutside, item.Why = vmReplicaPlanDisk(disk, cbt, previous, stateErr, func(changeID string) ([]vmCopyRange, error) {
-			return vmChangedRanges(ctx, client, ref, snapshot, disk.key, disk.capacity, changeID)
-		}, log)
+		forced := fullWhy
+		if forced == "" && stateErr == nil && previous != nil {
+			forced = vmHostRestartWhy(hostName, hostBoot, previous.Updated)
+		}
+		if forced != "" && stateErr == nil && previous != nil {
+			item.Mode, copyOptions.Ranges, copyOptions.ZeroOutside, item.Why = "full", nil, false, forced
+			item.FullRead = true
+			log(disk.label + ": reading the whole disk because " + forced + ".")
+		} else {
+			item.Mode, copyOptions.Ranges, copyOptions.ZeroOutside, item.Why = vmReplicaPlanDisk(disk, cbt, previous, stateErr, func(changeID string) ([]vmCopyRange, error) {
+				return vmChangedRanges(ctx, client, ref, snapshot, disk.key, disk.capacity, changeID)
+			}, log)
+		}
 		if copyOptions.Ranges != nil {
 			for _, r := range copyOptions.Ranges {
 				item.Tracked += r.Length

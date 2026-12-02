@@ -2236,6 +2236,15 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.setViewportSize({width:1008,height:690});assert(await f.page.locator('#pfVmRun').isVisible());assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'no horizontal scroll at 1024x768');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('A different account starts with the account used last, else the current sign-in, and stays editable',async()=>{const f=await fixture(browser);try{
+  await goTool(f,'environment');
+  const me=f.state.signedInAccount;assert(me,'the fixture has a signed-in account');
+  await f.page.locator('#vmHvSignInOther').check();assert.equal(await f.page.locator('#vmHvUser').inputValue(),me,'the current sign-in is the default');
+  await f.page.locator('#vmHvUser').fill('EXAMPLE\\other');await f.page.locator('#vmHvUser').blur();
+  await f.page.locator('#vmHvSignInCurrent').check();assert.equal(await f.page.locator('#vmHvUser').inputValue(),'');
+  await f.page.locator('#vmHvSignInOther').check();assert.equal(await f.page.locator('#vmHvUser').inputValue(),'EXAMPLE\\other','the account typed last comes back');
+  assert.equal(await f.page.evaluate(()=>Object.keys(localStorage).filter(k=>/password/i.test(k)||/Pass/.test(localStorage.getItem(k)||'')).length),0,'no password is kept');
+ }finally{await f.close();}});
  await check('VMware tab: Read Hyper-V host reads this computer or a remote host, sends the optional account once, opens a VM disk in the Disk converter, and copies a running Hyper-V VM through checkpoints without a vSphere session',async()=>{const f=await fixture(browser);try{
   await goTool(f,'environment');
   assert(await f.page.locator('#vmHvSignInCurrent').isChecked());assert(!await f.page.locator('#vmHvUser').isVisible());await f.page.locator('#vmHvSignInOther').check();
@@ -3964,6 +3973,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
+  // Signing in opens Record settings, never skips it; a VM already cut over
+  // says which recording its fix-up uses instead of offering Record settings.
+  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));assert(await f.page.locator('#vmGuestCapture').isHidden());
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
