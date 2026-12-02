@@ -12744,8 +12744,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function asRowState(r){
     var td=el('td'),sl=el('div','dp-cell'),rtk=rowTrack(r);td.appendChild(sl);
     if(rtk){sl.appendChild(rtk);}else{sl.appendChild(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText));}
+    if(!r.live&&r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&rcRowProgress(sl,r.name)){return td;}
     if(asHasProgress(r)&&r.state!=='failed'){asProgressInto(sl,r,true);return td;}
-    if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')&&rcRowProgress(sl,r.name)){return td;}
     var h=asRowHint(r);if(!rtk&&h.text===r.stateText){h.text='';}// the chip already says it
     if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.title||h.text;sl.appendChild(hs);}if(h.tone==='bad'||h.tone==='warn'){var fb=dpFixButton(asDetailMain(r));if(fb){sl.appendChild(fb);}}
     return td;
