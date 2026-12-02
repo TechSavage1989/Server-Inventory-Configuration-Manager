@@ -2009,8 +2009,20 @@ func (a *application) handleUpdateInstall(response http.ResponseWriter, request 
 		writeJSON(response, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST is required."})
 		return
 	}
-	if err := a.installReadyUpdate(); err != nil {
-		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+	var payload struct {
+		StopCopies bool `json:"stopCopies"`
+	}
+	if request.Body != nil {
+		_ = json.NewDecoder(io.LimitReader(request.Body, 4096)).Decode(&payload)
+	}
+	if err := a.installReadyUpdateWith(payload.StopCopies); err != nil {
+		body := map[string]any{"ok": false, "error": err.Error()}
+		var copies installCopiesError
+		if errors.As(err, &copies) {
+			body["stopCopies"] = true
+			body["copying"] = copies.names
+		}
+		writeJSON(response, http.StatusConflict, body)
 		return
 	}
 	writeJSON(response, http.StatusAccepted, map[string]any{"ok": true, "restarting": true})
