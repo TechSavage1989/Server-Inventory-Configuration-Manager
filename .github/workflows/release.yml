@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: Build, sign and test the release from any branch without publishing it (to check this workflow)
+        description: Build and test the release from any branch without signing or publishing it (to check this workflow)
         required: false
         type: boolean
         default: false
@@ -130,6 +130,8 @@ jobs:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
+          # A dry run tests unsigned bytes, as CI does, so it uses no signatures.
+          if('${{ steps.version.outputs.dryrun }}' -eq 'true'){Write-Output 'Dry run: nothing is signed.';"enabled=false"|Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8;exit 0}
           $set=@($env:AZURE_CLIENT_ID,$env:AZURE_TENANT_ID,$env:AZURE_SUBSCRIPTION_ID|Where-Object{$_})
           if($set.Count -eq 3){"enabled=true"|Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8;exit 0}
           throw 'Code signing is required: set AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID (docs/CODE_SIGNING.md). Releases are never published unsigned.'
@@ -146,6 +148,13 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Restore the scripts signed by earlier releases
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: build/signed-scripts
+          key: signed-scripts-${{ github.run_id }}
+          restore-keys: signed-scripts-
       - name: Sign the embedded PowerShell scripts before they are compiled in
         if: steps.signing.outputs.enabled == 'true'
         shell: powershell
@@ -153,15 +162,58 @@ jobs:
           # Every script the application writes to disk and runs, except the
           # baseline-protected collector and its wrapper, whose exact bytes are
           # pinned (docs/verification). Signing appends a signature block.
+          # A script whose source is unchanged since an earlier release reuses
+          # that release's signed copy (kept by its source SHA-256), so each
+          # release signs only the scripts that changed: every signature costs
+          # one of the account's monthly signatures.
           $names='Restore-ServerConfiguration.ps1','Migrate-FileShares.ps1','Invoke-ShareMigrationRemote.ps1','Migrate-VmGuest.ps1','Build-ReceiverMedia.ps1','Move-HyperVVM.ps1','Read-HyperVHost.ps1','Repair-ConvertedDisk.ps1','Connect-HyperVTarget.ps1','Invoke-GuestRemote.ps1','Build-HyperVHost.ps1','Test-RolePreflight.ps1','Invoke-DcMigration.ps1','Update-CutoverDns.ps1','Connect-HyperVConsole.ps1','Read-ScreenText.ps1','Export-MigrationBundle.ps1','Invoke-ServerMoveRemote.ps1','Invoke-SqlMigration.ps1','Watch-HyperVPerformance.ps1','Invoke-RemoteDiscovery.ps1'
-          $files=@($names|ForEach-Object{(Resolve-Path (Join-Path .\src\app $_)).Path})
-          sign code artifact-signing --artifact-signing-endpoint $env:SIGN_ENDPOINT --artifact-signing-account $env:SIGN_ACCOUNT --artifact-signing-certificate-profile $env:SIGN_PROFILE --azure-credential-type azure-cli --timestamp-url $env:SIGN_TIMESTAMP_URL --timestamp-digest SHA256 --file-digest SHA256 --description 'Server Inventory and Migration Manager' --description-url 'https://github.com/${{ github.repository }}' @files
-          if($LASTEXITCODE -ne 0){throw 'Script signing failed'}
-          foreach($file in $files){
-            $signature=Get-AuthenticodeSignature -FilePath $file
-            if($signature.Status -ne 'Valid'){throw "$file is not validly signed: $($signature.Status) $($signature.StatusMessage)"}
-            if(-not $signature.TimeStamperCertificate){throw "$file has no timestamp"}
+          $keep=Join-Path (Get-Location) 'build\signed-scripts'
+          New-Item -ItemType Directory $keep -Force|Out-Null
+          $tail='^(\r\n)?(# SIG # [^\r\n]*\r\n)+$'
+          $files=@();$reused=0;$wanted=@{};$hashes=@{}
+          foreach($name in $names){
+            $path=(Resolve-Path (Join-Path .\src\app $name)).Path
+            $source=[IO.File]::ReadAllBytes($path)
+            $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+            $copy=Join-Path $keep "$name.$hash"
+            $wanted["$name.$hash"]=$true;$hashes[$path]="$name.$hash"
+            $ok=$false
+            if(Test-Path -LiteralPath $copy){
+              $signed=[IO.File]::ReadAllBytes($copy)
+              $same=$signed.Length -gt $source.Length
+              for($i=0;$same -and $i -lt $source.Length;$i++){if($signed[$i] -ne $source[$i]){$same=$false}}
+              if($same){
+                $rest=[Text.Encoding]::ASCII.GetString($signed,$source.Length,$signed.Length-$source.Length)
+                if($rest -match $tail){
+                  [IO.File]::WriteAllBytes($path,$signed)
+                  $signature=Get-AuthenticodeSignature -FilePath $path
+                  if($signature.Status -eq 'Valid' -and $signature.TimeStamperCertificate){$ok=$true}else{[IO.File]::WriteAllBytes($path,$source)}
+                }
+              }
+            }
+            if($ok){$reused++}else{$files+=$path}
           }
+          Write-Output "Scripts unchanged since an earlier signed release: $reused. To sign now: $($files.Count)."
+          if($files.Count){
+            sign code artifact-signing --artifact-signing-endpoint $env:SIGN_ENDPOINT --artifact-signing-account $env:SIGN_ACCOUNT --artifact-signing-certificate-profile $env:SIGN_PROFILE --azure-credential-type azure-cli --timestamp-url $env:SIGN_TIMESTAMP_URL --timestamp-digest SHA256 --file-digest SHA256 --description 'Server Inventory and Migration Manager' --description-url 'https://github.com/${{ github.repository }}' @files
+            if($LASTEXITCODE -ne 0){throw 'Script signing failed'}
+          }
+          foreach($name in $names){
+            $path=(Resolve-Path (Join-Path .\src\app $name)).Path
+            $signature=Get-AuthenticodeSignature -FilePath $path
+            if($signature.Status -ne 'Valid'){throw "$path is not validly signed: $($signature.Status) $($signature.StatusMessage)"}
+            if(-not $signature.TimeStamperCertificate){throw "$path has no timestamp"}
+          }
+          # Keep each newly signed script under its source hash for the next
+          # release, and drop copies of sources that no longer exist.
+          foreach($path in $files){Copy-Item -LiteralPath $path -Destination (Join-Path $keep $hashes[$path]) -Force}
+          Get-ChildItem -LiteralPath $keep -File|Where-Object{-not $wanted.ContainsKey($_.Name)}|Remove-Item -Force
+      - name: Keep the signed scripts for the next release
+        if: steps.signing.outputs.enabled == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/signed-scripts
+          key: signed-scripts-${{ github.run_id }}
       - name: Build stable executable
         shell: powershell
         run: |

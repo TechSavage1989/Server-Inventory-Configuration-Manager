@@ -12,6 +12,15 @@ signed scripts are what the EXE embeds. The inventory collector and its
 wrapper are not signed because their exact bytes are the protected baseline.
 See `EDR-EXCLUSIONS.md` for what endpoint protection sees.
 
+Each file signed uses one of the account's monthly signatures, so only
+release runs sign (CI, pull requests and dry runs never do). A script whose
+source has not changed since an earlier release reuses the signed copy that
+release kept (the `signed-scripts-` Actions cache, one copy per source
+SHA-256); it is used only when its signature is Valid with a timestamp and its
+bytes are exactly the source followed by a signature block, otherwise the
+script is signed again. A release therefore signs the executable plus the
+scripts that changed, usually 1 to 3 files instead of 22.
+
 Configuration in `.github/workflows/release.yml` (not secret):
 
 - Endpoint: `https://eus.codesigning.azure.net` (East US)
