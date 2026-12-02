@@ -159,6 +159,10 @@ func vmPlanActionName(action, at string) string {
 		return "End test"
 	case "markTested":
 		return "Mark as tested"
+	case "checkGate":
+		return "Check the old server"
+	case "cutoverNoChecks":
+		return "Cut over without the checks"
 	case "method":
 		return "Change copy method"
 	case "setNode":

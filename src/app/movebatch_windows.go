@@ -919,6 +919,18 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		err = runner.ScheduleCutover(input.ID, input.VMIDs, time.Time{})
 	case "markTested":
 		err = runner.MarkTested(input.ID, input.VMIDs)
+	case "checkGate":
+		// Check the old server of a SQL Server or domain controller again,
+		// read only (rolecut_gate.go).
+		err = runner.CheckGateNow(input.ID, input.VMIDs)
+	case "cutoverNoChecks":
+		if !confirmed() {
+			fail(http.StatusBadRequest, "Confirm with the plan's name: the VM's guest is shut down now and it is cut over without checking its old server first.")
+			return
+		}
+		if err = runner.CutOverWithoutChecks(input.ID, input.VMIDs, input.Confirm); err == nil {
+			go runner.Sweep()
+		}
 	case "cutoverActions":
 		if input.CutoverActions == nil {
 			input.CutoverActions = &cxSettings{}

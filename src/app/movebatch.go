@@ -95,6 +95,10 @@ type mbSettings struct {
 	// chunks that differ. Stored as the inverse so plans saved earlier keep
 	// the full read.
 	TrustRoleCBT bool `json:"trustRoleCBT,omitempty"`
+	// SkipRoleGate turns off the check of a SQL Server's or domain
+	// controller's old server before its cutover (rolecut_gate.go). Stored
+	// as the inverse so plans saved earlier check.
+	SkipRoleGate bool `json:"skipRoleGate,omitempty"`
 	// FixUp fixes each new VM up once it has started (guest_autofix.go):
 	// IP settings, hidden adapters, disks, VMware Tools and activation,
 	// with the guest account typed once in Move VMs or the plan.
@@ -287,6 +291,11 @@ type mbVM struct {
 	// (vmware_cleanupcheck.go); "" when the VM was clean. The next round
 	// reads every block while it is set.
 	Attention string `json:"attention,omitempty"`
+	// Gate is the last check of the old server before a cutover (a SQL
+	// Server or domain controller, rolecut_gate.go); GateOverride is set when
+	// the operator chose to cut over once without it.
+	Gate         *rcGate   `json:"gate,omitempty"`
+	GateOverride time.Time `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
 }
@@ -1828,6 +1837,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	createTried := false
 	var memoryShort string
 	var placement *mbPlacement
+	var gate *rcGate
 	findLeftover := func() (*mbLeftover, bool) {
 		finder, ok := r.target.(mbLeftoverTarget)
 		if !ok {
@@ -1881,6 +1891,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				// A host without the memory to start the new VM stops the
 				// cutover too, while the source still runs.
 				err = errors.New(memoryShort)
+				return
+			}
+			// A SQL Server or domain controller is checked on its old
+			// server first, read only; a failing check stops the cutover
+			// before anything changes (rolecut_gate.go).
+			var gateOK bool
+			if gate, gateOK = r.checkGate(&snapshot, &vmCopy, log); !gateOK {
+				err = errMBRoleGate
 				return
 			}
 			if r.hooks != nil {
@@ -1966,6 +1984,13 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
 	}
+	if item.Cutover {
+		if gate != nil {
+			vm.Gate = gate
+		}
+		// Cutting over without the checks counts for this cutover only.
+		vm.GateOverride = time.Time{}
+	}
 	if cleanupChecked {
 		if cleanupProblem != "" && vm.Attention != cleanupProblem {
 			r.logFor(vm.Name, "Needs attention: "+cleanupProblem)
@@ -2020,6 +2045,12 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		r.logFor(vm.Name, "The cutover did not start: "+leftover.Why+" "+leftover.Detail)
 		if r.act != nil {
 			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: "+leftover.Why)
+		}
+	case errors.Is(err, errMBRoleGate):
+		// Nothing was changed: not a failure, and never retried by itself.
+		vm.State, vm.Error, vm.CutoverAt, vm.CutoverPoint = mbReadyOrWaiting(vm), "", time.Time{}, time.Time{}
+		if r.act != nil {
+			r.act(vm.Name, plan.Name, vmActionFailed, "Cutover did not start: the old server did not pass its checks.")
 		}
 	case !item.Cutover && pgHeld(err):
 		// Waiting for space: not a failure. It asks again in a while.
