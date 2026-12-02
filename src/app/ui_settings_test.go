@@ -42,3 +42,31 @@ func TestUISettingsDefaultToATickBoxAndRoundTrip(t *testing.T) {
 		t.Fatalf("temporary files left: %v", leftovers)
 	}
 }
+
+func TestUISettingsKeepTheAppearance(t *testing.T) {
+	dir := t.TempDir()
+	if got := loadUISettings(dir); got.Theme != themeSystem {
+		t.Fatalf("missing file: theme %q, want follow Windows", got.Theme)
+	}
+	for _, theme := range []string{themeSystem, themeLight, themeDark} {
+		if err := saveUISettings(dir, uiSettings{ConfirmStyle: confirmTick, Theme: theme}); err != nil {
+			t.Fatalf("save %q: %v", theme, err)
+		}
+		if got := loadUISettings(dir); got.Theme != theme {
+			t.Fatalf("round trip %q: got %q", theme, got.Theme)
+		}
+	}
+	s := uiSettings{Theme: " Dark "}
+	if err := validateUISettings(&s); err != nil || s.Theme != themeDark {
+		t.Fatalf("normalise: %v %q", err, s.Theme)
+	}
+	if err := validateUISettings(&uiSettings{Theme: "blue"}); err == nil {
+		t.Fatal("an unknown appearance was accepted")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "interface.json"), []byte(`{"schema":1,"confirmStyle":"prompt","timeFormat":"24"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadUISettings(dir); got.ConfirmStyle != confirmPrompt || got.Theme != themeSystem {
+		t.Fatalf("a file written before the setting: %+v", got)
+	}
+}
