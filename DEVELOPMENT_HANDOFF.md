@@ -5,6 +5,9 @@
 ## Published 3.5.2
 
 v3.5.2 was published 2026-12-02 13:59 UTC (8:59 AM Eastern) from main d45ca486 (batch #541 merge commit 8b1cf0c with #515, #528, #530, #531, #532, #533, #534, #535, #537, #538 and #539). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46894544616 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.1. Stable EXE SHA-256 bc3982d3e1c36156010976298ff2ac98d6d02ae2c3c4ae93cf43a6e0d601193e, 36718384 bytes, the baseline for the next published-upgrade check. Not field-validated: finding the owner node on a real cluster after a VM moved, and the SQL checks inside a real test VM.
+## Action windows (unreleased)
+
+Action options (cutover times and confirmations, test failover, waves, schedules, roll back) open in their own windows on every screen instead of inside lists, docks or details panes, and bulk results show as one line in the bottom bar with Details… (AGENTS rule 164). The workspace sweep "Nothing is cut off" fails on any confirmation or time field left inline (`inlineActionForms`). Covered by Chromium runs of the workspace checks only; Edge on Windows runs in CI.
 
 ## Release preparation for 3.5.2
 
