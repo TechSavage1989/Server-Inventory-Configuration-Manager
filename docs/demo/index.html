@@ -863,6 +863,8 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .tb-list .tb-move{min-width:0;width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 
 .ui-ico{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+/* Role badges beside a VM's name (roleBadges). */
+.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
 .ctx-ico{display:inline-flex;width:16px;justify-content:center;flex:none;color:#3c5a87}
 .help-list button:disabled .ctx-ico{color:#b8c2cf}
 .ctx-menu{min-width:230px;max-width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
@@ -3220,6 +3222,51 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rcStatusOf(name){var n=String(name||'').toLowerCase();return vmArr((vmwareState()||{}).roleChecks).filter(function(x){return String(x.vm).toLowerCase()===n;})[0]||null;}
   var rcRoleWords={sql:'SQL Server',dc:'Domain controller'};
   function rcRolesText(roles){var r=vmArr(roles);return r.length?r.map(function(x){return rcRoleWords[x]||x;}).join(' and '):'None';}
+  // Role badges (owner 2026-12-02: "VMs with detected roles should have a
+  // visual indicator of the role next to it in the list and also displayed
+  // in the details"). rolesOf reads what the server sent (a plan VM's or a
+  // row's roles and roleWhy, from rcRolesFor) or works it out for a
+  // Discovery VM the same way (the SQL Server and DC check, else its name),
+  // else looks the name up in the open inventory and the migration plans.
+  // A role guessed from the name only is drawn with a dashed edge.
+  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'}};
+  function roleHow(why){why=String(why||'');return /^Named like/.test(why)?'name':(/^Set by you/.test(why)?'set':(why?'check':''));}
+  function rolesOfVm(vm){
+    var p=vm&&vm.preflight,f=p&&p.facts,r=[];
+    if(f){if(f.sql&&vmArr(f.sql.instances).length){r.push('sql');}if(f.dc&&f.dc.isDC){r.push('dc');}if(r.length){return {roles:r,why:'Found by the SQL Server and DC check.'};}}
+    if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}
+      if(r.length){return {roles:r,why:'Named like '+r.map(function(x){return x==='sql'?'a SQL Server':'a domain controller';}).join(' and ')+'; run SQL and DC checks in Discovery to be sure.'};}}
+    return {roles:[],why:''};
+  }
+  function rolesByName(name){
+    var n=String(name||'').toLowerCase();if(!n){return null;}
+    var plans=vmArr(typeof mpState!=='undefined'&&mpState?mpState.plans:null);
+    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&Array.isArray(vs[j].roles)){return {roles:vs[j].roles,why:vs[j].roleWhy||''};}}}
+    var inv=typeof vmInventory!=='undefined'&&vmInventory?vmArr(vmInventory.vms):[];
+    for(var k=0;k<inv.length;k++){if(String(inv[k].name).toLowerCase()===n){return rolesOfVm(inv[k]);}}
+    return null;
+  }
+  function rolesOf(x){
+    if(!x){return {roles:[],why:''};}
+    if(typeof x==='string'){return rolesByName(x)||{roles:[],why:''};}
+    var out=Array.isArray(x.roles)?{roles:x.roles,why:x.roleWhy||''}:(x.preflight!==undefined||x.guestOs!==undefined||x.guestId!==undefined?rolesOfVm(x):(rolesByName(x.name)||{roles:[],why:''}));
+    return {roles:vmArr(out.roles).filter(function(k){return roleKinds[k];}),why:out.why||''};
+  }
+  // The badges of x, or null when it holds no role. full writes the role's
+  // whole name (details panes); lists show its short word with the whole
+  // name and how it was found on hover.
+  function roleBadges(x,full){
+    var r=rolesOf(x);if(!r.roles.length){return null;}
+    var how=roleHow(r.why),box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
+    r.roles.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-'+k+(how==='name'?' guess':''));b.setAttribute('data-role',k);
+      var tip=kind.name+(how==='name'?' (guessed from its name)':'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+      b.appendChild(uiIcon(kind.icon,'role-ico'));b.appendChild(el('span','role-word',full?kind.name:kind.word));box.appendChild(b);});
+    return box;
+  }
+  // The role badges after a list row's name element (nm), once.
+  function roleAfter(nm,x,full){if(!nm||!nm.parentNode){return;}var b=roleBadges(x,full);if(b){nm.parentNode.insertBefore(b,nm.nextSibling);}}
+  // A details pane's state chip with the role badges beside it.
+  function dpChips(chip,x){var b=roleBadges(x,true);if(!b){return chip;}var f=document.createDocumentFragment();if(chip){f.appendChild(chip);}f.appendChild(b);return f;}
   // A note the cutover left while its fix-up had only started: the fix-up's
   // own status replaces it once it ends.
   var fixStartedNote=/^Fixing up .+ once Windows has started/;
@@ -5614,7 +5661,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // with the one thing it needs and its button; the rest is in the pane.
     records.forEach(function(r){
       var tr=el('tr','rb-item '+r.state);tr.setAttribute('data-rb-item',r.id);tr.setAttribute('data-dp-id',r.id);tr.tabIndex=-1;
-      var nm=el('td');nm.appendChild(el('strong','',r.name));tr.appendChild(nm);
+      var nm=el('td'),nms=el('strong','',r.name);nm.appendChild(nms);roleAfter(nms,rbRoles(r));tr.appendChild(nm);
       var st=el('td'),cell=el('div','dp-cell');cell.appendChild(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state));if(r.dc){cell.appendChild(el('span','mp-chip danger','Domain controller'));}
       var h=rbRowHint(r);if(r.state==='running'){var rs=vmArr(r.steps),dn=rs.filter(function(x){return x.state==='done'||x.state==='skipped';}).length;dpWork(cell,dpWorkOf('Rolling back',h.text,rs.length?Math.round(dn*100/rs.length):0),r.name+' roll back');}else if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;cell.appendChild(hs);}
       var fix=rbActionButton(r);if(fix){fix.classList.add('dp-fix');cell.appendChild(fix);}
@@ -5625,6 +5672,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     });
     rbPaneRender(records);
   }
+  // A cutover record's roles: the plan or inventory VM of its source's
+  // name, and a domain controller the record itself names (r.dc).
+  function rbRoles(r){var x=rolesOf((r.source&&r.source.name)||r.name),k=x.roles.slice();if(r.dc&&k.indexOf('dc')<0){k.push('dc');}return {roles:k,roleWhy:x.why||(r.dc?'Found when it was cut over.':'')};}
   function rbChipClass(state){return {done:' good',ready:'',running:' warning',partial:' warning',failed:' danger'}[state]||'';}
   function rbRowHint(r){
     if(r.state==='running'){var cur=vmArr(r.steps).filter(function(x){return x.state==='running';})[0];return {text:cur?cur.title:'Rolling back now',tone:'warn'};}
@@ -5646,7 +5696,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     rbPaneId=want;dpMark(byId('rbList'),want);byId('rbBar').classList.toggle('hidden',!records.length);
     var r=records.filter(function(x){return x.id===want;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a cutover in the list to see its details here.'));});return;}
-    dpShow(d,r.name,el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000)+'|'+vaSig(),function(f,lead){
+    dpShow(d,r.name,dpChips(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),rbRoles(r)),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000)+'|'+vaSig(),function(f,lead){
       var b=rbActionButton(r);if(b){if(b.hasAttribute('data-rb-open')){b.setAttribute('data-dp-default','');}lead.appendChild(b);}
       if(r.logPath){var lg=el('button','secondary-button','Open the log');lg.type='button';lg.setAttribute('data-rb-log',r.id);lead.appendChild(lg);}
       var split=el('div','dp-split'),main=el('div','dp-main');
@@ -5932,7 +5982,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(r){tr.setAttribute('data-bk-item',x.key);tr.setAttribute('data-bk-status',r.check.status);}
       if(idr){tr.setAttribute('data-bk-id',x.key);}
       if(only&&!(r&&r.check.status===only)){tr.classList.add('hidden');}
-      var c=el('td'),cell=el('div','dp-cell');cell.appendChild(el('strong','',name));if(vm.newName&&vm.newName!==vm.name){cell.appendChild(el('span','vm-note',' was '+vm.name));}c.appendChild(cell);c.title=name+(vm.cutoverAt?'. Cut over '+mpTime(vm.cutoverAt)+'.':'');tr.appendChild(c);
+      var c=el('td'),cell=el('div','dp-cell'),bks=el('strong','',name);cell.appendChild(bks);roleAfter(bks,rolesOf(vm.name).roles.length?vm.name:name);if(vm.newName&&vm.newName!==vm.name){cell.appendChild(el('span','vm-note',' was '+vm.name));}c.appendChild(cell);c.title=name+(vm.cutoverAt?'. Cut over '+mpTime(vm.cutoverAt)+'.':'');tr.appendChild(c);
       var bc=el('td');if(r){bc.appendChild(bkChip(r.check.status));bc.appendChild(el('span','bk-hint',' '+bkHint(r)));bc.title=(r.check.actual||'')+(vmArr(r.problems).length?' '+r.problems.join(' '):'');}else{bc.textContent='Not read';}tr.appendChild(bc);
       var last=r?vmArr(r.newCover).map(function(cv){return cv.lastSuccess;}).filter(function(t){return mpTime(t);}).sort().pop():'';tr.appendChild(el('td','',last?mpTime(last):(r?'Never':'')));
       var ic=el('td');if(idr){ic.appendChild(bkChip(idr.check.status));ic.appendChild(el('span','bk-hint',' '+vmArr(idr.entries).length+' record'+(vmArr(idr.entries).length===1?'':'s')));ic.title=vmArr(idr.notes).join(' ');}tr.appendChild(ic);
@@ -5954,7 +6004,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var x=bkRows.filter(function(y){return y.key===want;})[0];
     if(!x){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a VM in the list to see its backups and records here.'));});return;}
     var r=x.cov,idr=x.id,vm=(r||idr).vm,runs={};vmArr(s.firstRuns).forEach(function(f){runs[f.key]=f;});
-    dpShow(d,vm.newName||vm.name,r?bkChip(r.check.status):null,JSON.stringify([x,runs[x.key]||null,!!s.fixing]),function(f,lead){
+    dpShow(d,vm.newName||vm.name,dpChips(r?bkChip(r.check.status):null,rolesOf(vm.name).roles.length?vm.name:(vm.newName||vm.name)),JSON.stringify([x,runs[x.key]||null,!!s.fixing]),function(f,lead){
       if(r){vmArr(r.fixes).forEach(function(fx){lead.appendChild(bkFixButton(r,fx,s));});}
       var split=el('div','dp-split'),main=el('div','dp-main');
       if(r){
@@ -8532,6 +8582,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     vmSelectedVM=ref.kind==='vm'?ref.id:'';vmMarkSelectedRow();
     var scroll=reset?0:body.scrollTop;
     byId('vmDrawerKind').textContent=vmKindLabel(ref,data);byId('vmDrawerTitle').textContent=item.title;
+    var dt=byId('vmDrawerTitle'),oldRb=dt.parentNode.querySelector('.role-badges');if(oldRb){oldRb.remove();}if(ref.kind==='vm'&&data){roleAfter(dt,data,true);}
     var icon=byId('vmObjIcon');icon.textContent='';icon.appendChild(vmIcon(kind));
     var prev=vmDrawerStack.length>1?vmResolve(vmDrawerStack[vmDrawerStack.length-2]):null,back=byId('vmDrawerBack');
     back.classList.toggle('hidden',!prev);back.textContent=prev?'‹ '+prev.title:'';back.title=prev?'Back to '+prev.title:'';
@@ -9430,7 +9481,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // ---- The inventory tree. Each view is built once per inventory and
   // target; only open branches are drawn, so large estates stay fast.
   function vmInvNode(id,ref,label,kind,o){o=o||{};return {id:id,ref:ref,label:label,kind:kind,sub:o.sub||'',dot:o.dot||'',off:!!o.off,title:o.title||'',children:o.children||[],search:String(o.search||label).toLowerCase()};}
-  function vmVmNode(vm){var r=vmReadiness(vm);return vmInvNode('vm:'+vm.id,{kind:'vm',id:vm.id},vm.name,vm.template?'template':'vm',{dot:r.status,off:vm.powerState!=='poweredOn',title:vm.name+' · '+(vm.template?'Template':'Power '+(vmPower(vm)||'unknown').toLowerCase())+' · '+(vmStatusLabels[r.status]||r.status),search:[vm.name,vm.guestHostName,vm.ipAddress,vm.guestOsRunning||vm.guestOs].join(' ')});}
+  function vmVmNode(vm){var r=vmReadiness(vm),n=vmInvNode('vm:'+vm.id,{kind:'vm',id:vm.id},vm.name,vm.template?'template':'vm',{dot:r.status,off:vm.powerState!=='poweredOn',title:vm.name+' · '+(vm.template?'Template':'Power '+(vmPower(vm)||'unknown').toLowerCase())+' · '+(vmStatusLabels[r.status]||r.status),search:[vm.name,vm.guestHostName,vm.ipAddress,vm.guestOsRunning||vm.guestOs].join(' ')});n.vm=vm;return n;}
   function vmInvBuild(view){
     var target=vmTarget();
     if(vmInvTreeCache&&vmInvTreeCache.inventory===vmInventory&&vmInvTreeCache.view===view&&vmInvTreeCache.target===target){return vmInvTreeCache.root;}
@@ -9484,7 +9535,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       li.setAttribute('aria-selected',vmRefEq(n.ref,current)?'true':'false');if(n.children.length){li.setAttribute('aria-expanded',open?'true':'false');}
       row.style.paddingLeft=(4+(level-1)*14)+'px';if(n.title){row.title=n.title;}
       var tw=el('span','vm-inv-twisty'+(n.children.length?'':' leaf'));tw.setAttribute('aria-hidden','true');row.appendChild(tw);
-      row.appendChild(vmIcon(n.kind));row.appendChild(el('span','vm-inv-label',n.label));
+      row.appendChild(vmIcon(n.kind));row.appendChild(el('span','vm-inv-label',n.label));if(n.vm){var rbx=roleBadges(n.vm);if(rbx){row.appendChild(rbx);}}
       if(n.children.length){row.appendChild(el('span','vm-inv-count',formatCount(n.children.length)));}
       if(n.dot){var dot=el('span','vm-inv-dot '+n.dot);dot.setAttribute('aria-hidden','true');row.appendChild(dot);}
       li.appendChild(row);li._node=n;parent.appendChild(li);
@@ -9599,7 +9650,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       total++;vmTableMatches.push(vm.id);if(shown>=limit){return;}shown++;vmTableShown.push(vm.id);var moved=vmMovedReason(vm);if(vmPicked[vm.id]){picked++;}
       var tr=el('tr','vm-row'+(vm.id===vmSelectedVM?' selected':'')+(vmPicked[vm.id]?' picked':''));tr.setAttribute('data-vm-id',vm.id);tr.tabIndex=0;tr.title='Show '+vm.name+': readiness, disks, networks and actions';
       var pick=el('td','vm-pick-col');pick.appendChild(vmPickBox(vm.id,vm.name));tr.appendChild(pick);
-      var name=el('td','');name.appendChild(el('strong','',vm.name));if(moved){name.appendChild(el('span','vm-sub vm-moved',moved));}if(vm.template){name.appendChild(el('span','vm-sub','Template'));}else if(vm.cluster||vm.host){name.appendChild(el('span','vm-sub',vm.cluster||vm.host));}
+      var name=el('td',''),vnm=el('strong','',vm.name);name.appendChild(vnm);roleAfter(vnm,vm);if(moved){name.appendChild(el('span','vm-sub vm-moved',moved));}if(vm.template){name.appendChild(el('span','vm-sub','Template'));}else if(vm.cluster||vm.host){name.appendChild(el('span','vm-sub',vm.cluster||vm.host));}
       tr.appendChild(name);tr.appendChild(el('td','',vmPower(vm)));tr.appendChild(el('td','',vm.guestOsRunning||vm.guestOs||'Unknown'));
       tr.appendChild(el('td','',vm.cpus+' vCPU, '+formatBytesShort((Number(vm.memoryMb)||0)*1048576)));
       tr.appendChild(el('td','',formatBytesShort(vm.provisionedBytes)+(vmArr(vm.disks).length>1?' ('+vmArr(vm.disks).length+')':'')));
@@ -12225,7 +12276,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!agents.length){box.appendChild(el('div','vm-empty','No servers yet. Set up an agent locally on each source server, then add it above.'));return;}
     agents.forEach(function(a){
       var live=a.live||{},card=el('section','migrate-card rp-agent'),head=el('div','rp-agent-head');
-      var title=el('div','rp-agent-title');title.appendChild(el('strong','',a.name||a.address));title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
+      var title=el('div','rp-agent-title'),rpn=el('strong','',a.name||a.address);title.appendChild(rpn);roleAfter(rpn,a.name||'');title.appendChild(el('span','vm-note',' '+a.address+(live.platform?', '+live.platform:'')+(live.version?', agent '+live.version:'')));
       head.appendChild(title);
       head.appendChild(el('span','rp-chip '+(live.reachable?'good':'warning'),live.reachable?'Answering':'Not answering'));
       var actions=el('div','rp-agent-actions');
@@ -12828,7 +12879,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var c=el('td'),box=document.createElement('input');box.type='checkbox';box.setAttribute('data-as-row',r.key);box.checked=!!asChosen[r.key];box.setAttribute('aria-label','Select '+r.name);c.appendChild(box);tr.appendChild(c);
     // The same columns as Migration plans (VM, Wave, State, Last sync, Next,
     // Cutover), then how it is moved and the customer (Columns… hides them).
-    var name=el('td'),nl=el('div','dp-namecell'),nm=el('span','as-name dp-name',r.name);nm.title=r.name+(r.method?'\n'+r.method:'')+(r.detail?'\n'+r.detail:'');nl.appendChild(nm);nl.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';nl.appendChild(ct);}name.appendChild(nl);tr.appendChild(name);
+    var name=el('td'),nl=el('div','dp-namecell'),nm=el('span','as-name dp-name',r.name);nm.title=r.name+(r.method?'\n'+r.method:'')+(r.detail?'\n'+r.detail:'');nl.appendChild(nm);roleAfter(nm,r);nl.appendChild(el('span','as-method',r.method));if(r.customer){var ct=el('span','as-cust-tag',r.customer);ct.title='Customer or site';nl.appendChild(ct);}name.appendChild(nl);tr.appendChild(name);
     var wv=el('td','',r.wave?String(r.wave):'');wv.setAttribute('data-col','wave');tr.appendChild(wv);
     tr.appendChild(asRowState(r));
     var last=el('td');last.setAttribute('data-col','last');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}else if(r.kind==='plan'||r.kind==='job'){last.appendChild(el('span','','Never'));}
@@ -12919,7 +12970,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a server in the list to see its messages, actions and details here.'));});return;}
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(r.name).toLowerCase();})[0]||null;
     var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,vmArr((vmwareState()||{}).targetCheckpoints).length,vaSig()]);
-    dpShow(d,r.name,el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),sig,function(f,lead){
+    dpShow(d,r.name,dpChips(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),r),sig,function(f,lead){
       var b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);b.setAttribute('data-dp-default','');lead.appendChild(b);
       if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});lead.appendChild(rt);}
       if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){lead.appendChild(vmLogButton(r.name));}
@@ -13911,7 +13962,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var thead=el('thead');thead.appendChild(head);table.appendChild(thead);var body=el('tbody');
     rows.forEach(function(r){var vm=r.vm,tr=el('tr','nw-vm'+(r.why?' disabled':'')+(nw.picks[vm.id]?' chosen':''));
       var c=el('td'),cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('data-nw-pick',vm.id);cb.checked=!!nw.picks[vm.id];cb.disabled=!!r.why;cb.setAttribute('aria-label','Move '+vm.name);c.appendChild(cb);tr.appendChild(c);
-      var nm=el('td','nw-vm-name');nm.appendChild(el('strong','',vm.name));tr.appendChild(nm);
+      var nm=el('td','nw-vm-name'),nws=el('strong','',vm.name);nm.appendChild(nws);roleAfter(nws,vm);tr.appendChild(nm);
       tr.appendChild(el('td','',vm.host||''));tr.appendChild(el('td','',vmPower(vm)));tr.appendChild(el('td','nw-num',vm.usedBytes?formatBytesShort(vm.usedBytes):''));
       var rd=el('td');rd.appendChild(vmChip(nwHyperVReadiness(vm).status));tr.appendChild(rd);
       var note=el('td','nw-vm-note');if(r.why){note.appendChild(el('span','vm-note',r.why));}else if(nwPhysicalRdms(vm).length){note.appendChild(el('span','nw-enc'+(nwRdmOnly(vm)?' need':''),'Physical-mode RDM: choose in Review how its LUN moves'));}else{var enc=nwEncryptionNote(vm);if(enc){note.appendChild(el('span','nw-enc'+(nwDecryptable(vm)?' need':''),enc));}else{var rr=nwHyperVReadiness(vm),warn=rr.status==='review'?vmArr(rr.findings).filter(function(x){return x.severity==='warning';})[0]:null;if(warn){note.appendChild(el('span','vm-note',warn.message));}}}tr.appendChild(note);
@@ -16375,7 +16426,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     mpSortVms(p).forEach(function(v){
       if(!mpMatches(v,mpFilter)){return;}shownVms.push(v);var k=mpKey(v),vp=all?(mpPlanOfVM(v)||p):p;
       var tr=el('tr',mpRowsChosen[k]?'chosen':''),c=el('td'),cb=document.createElement('input');tr.setAttribute('data-dp-id',k);cb.type='checkbox';cb.setAttribute('data-mp-row',k);cb.checked=!!mpRowsChosen[k];cb.setAttribute('aria-label','Select '+v.name);c.appendChild(cb);tr.appendChild(c);
-      var name=el('td'),nm=el('span','dp-name',v.name);nm.title=v.name+(v.copyFolder?'\n'+v.copyFolder:'');name.appendChild(nm);tr.appendChild(name);
+      var name=el('td'),nmc=el('div','dp-namecell'),nm=el('span','dp-name',v.name);nm.title=v.name+(v.copyFolder?'\n'+v.copyFolder:'');nmc.appendChild(nm);name.appendChild(nmc);roleAfter(nm,v);tr.appendChild(name);
       var pc=el('td','mp-plan-col');if(all){var pb=el('button','link-button',vp.name);pb.type='button';pb.setAttribute('data-mp-goplan',vp.id);pb.title='Open the plan '+vp.name;pc.appendChild(pb);}tr.appendChild(pc);
       tr.appendChild(el('td','',String(v.wave||0)));
       tr.appendChild(mpRowState(v));
@@ -16438,7 +16489,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(v.name).toLowerCase();})[0]||null;
     var sig=JSON.stringify([v,p.id,p.paused,p.settings,fx,rcStatusOf(v.name),typeof rbFor==='function'?rbFor(v.name):null,(mpState||{}).cutovers&&(mpState.cutovers[v.name]||null),vmArr((vmwareState()||{}).targetCheckpoints).length]);
     var chip=el('span','mp-chip '+(mpRolledBack(v)?'warning':({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||'')),mpRolledBack(v)?'Rolled back':(mpStateNames[v.state]||v.state));
-    dpShow(d,v.name,chip,sig,function(f,lead){
+    dpShow(d,v.name,dpChips(chip,v),sig,function(f,lead){
       var split=el('div','dp-split'),main=el('div','dp-main'),cell=mpStateCell(v);while(cell.firstChild){main.appendChild(cell.firstChild);}split.appendChild(main);
       var last=el('div');last.appendChild(el('span','',mpTime(v.lastSync)||'Never'));if(v.lastMode){mpReadInfo(last,v);}
       split.appendChild(dpFacts([['Role',mpRoleFact(p,v)],['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Settings',ovFact(p,v)],['Copy folder',v.copyFolder||''],['Encryption',mpVolumesText(v)]]));
@@ -17699,6 +17750,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     database:['M2.5 3.5c0-1.1 2.5-2 5.5-2s5.5.9 5.5 2-2.5 2-5.5 2-5.5-.9-5.5-2z','M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9','M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2'],
     disk:['M1.5 4.5h13v7h-13z','M11.5 8h.01','M4 8h4'],
     domain:['M8 1.5l6 3v4c0 3.2-2.6 5.4-6 6-3.4-.6-6-2.8-6-6v-4z','M5.5 8l2 2 3-3.5'],
+    roleSql:['M1.5 2.5h13v11h-13z','M1.5 6h13','M1.5 9.75h13','M6 6v7.5','M10.5 6v7.5'],
+    roleDc:['M6 1.5h4v3H6z','M1.5 11.5h4v3h-4z','M10.5 11.5h4v3h-4z','M8 4.5V8','M3.5 8h9','M3.5 8v3.5','M12.5 8v3.5'],
     build:['M2 14h12','M3.5 14V7.5L8 4l4.5 3.5V14','M6.5 14v-3.5h3V14'],
     save:['M2.5 2.5h9l2 2v9h-11z','M5 2.5v3.5h6V2.5','M5 13.5v-4h6v4'],
     test:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6h9.1a1 1 0 0 0 .85-1.6L9.25 5.75V1.5','M4.5 10h7'],
