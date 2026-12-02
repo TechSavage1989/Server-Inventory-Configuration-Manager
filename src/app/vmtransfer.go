@@ -2,6 +2,7 @@ package main
 
 import (
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -11,12 +12,15 @@ import (
 // throughput, time left and the result. It never holds a pairing code,
 // password or key.
 type vmTransfer struct {
-	ID           string    `json:"id"`
-	Kind         string    `json:"kind"` // send, move, receive
-	Label        string    `json:"label"`
-	Source       string    `json:"source"`
-	Target       string    `json:"target"`
-	Peer         string    `json:"peer,omitempty"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"` // send, move, receive
+	Label  string `json:"label"`
+	Source string `json:"source"`
+	Target string `json:"target"`
+	Peer   string `json:"peer,omitempty"`
+	// Plan is the migration plan whose round this is; All jobs and servers
+	// lists such a VM under its plan, and deleting the plan forgets it.
+	Plan         string    `json:"plan,omitempty"`
 	Size         int64     `json:"size"`
 	Pass         int       `json:"pass"`
 	Chunks       int       `json:"chunks"`
@@ -253,6 +257,18 @@ func (b *vmTransferBoard) Report(base vmTransfer, p vmCopyProgress) {
 		b.Begin(base)
 	}
 	b.Progress(base.ID, p)
+}
+
+// Forget removes every transfer whose ID starts with prefix that is not
+// running: a deleted plan's finished rounds no longer list its VM.
+func (b *vmTransferBoard) Forget(prefix string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for id, e := range b.entries {
+		if e.State != "running" && strings.HasPrefix(id, prefix) {
+			delete(b.entries, id)
+		}
+	}
 }
 
 // EndRunning ends every running transfer whose ID starts with prefix: a

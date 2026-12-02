@@ -102,7 +102,7 @@ hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT'
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
  const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
- const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
+ const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed',timeFormat:'24'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
@@ -184,8 +184,10 @@ async function fixture(browser,old=false){
    let body='';for await(const chunk of req)body+=chunk;
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    const data=JSON.parse(body);uiCalls.push(data);
-   if(!['none','tick','prompt','typed'].includes(data.confirmStyle)){send(400,{ok:false,error:'Choose how changes are confirmed: none, tick, prompt or typed.'});return;}
-   state.ui={schema:1,confirmStyle:data.confirmStyle};send(200,{ok:true,ui:state.ui});return;
+   const next=Object.assign({},state.ui,data);
+   if(!['none','tick','prompt','typed'].includes(next.confirmStyle)){send(400,{ok:false,error:'Choose how changes are confirmed: none, tick, prompt or typed.'});return;}
+   if(!['12','24'].includes(next.timeFormat||'12')){send(400,{ok:false,error:'Choose how times are shown: 12-hour or 24-hour.'});return;}
+   state.ui={schema:1,confirmStyle:next.confirmStyle,timeFormat:next.timeFormat||'12'};send(200,{ok:true,ui:state.ui});return;
   }
   if(url.pathname==='/api/preferences'||url.pathname==='/api/start'){
    let body='';for await(const chunk of req)body+=chunk;
@@ -724,6 +726,13 @@ function crampedControls(page){return page.evaluate(()=>{
  for(const e of document.querySelectorAll('body *')){if(e.children.length||!vis(e)){continue;}const t=e.textContent;if(!/\d\s?%/.test(t)){continue;}
   if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflowX!=='visible'){if(/^\s*\d[\d.]*\s?%/.test(t)||e.hasAttribute('data-dp-pct')){bad.push('percentage cut off in '+name(e)+' ('+t.trim().slice(0,30)+')');}continue;}
   const r=e.getBoundingClientRect();for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const cs=getComputedStyle(p);if(cs.overflowX==='visible'||cs.overflowX==='auto'||cs.overflowX==='scroll'){continue;}const pr=p.getBoundingClientRect();if(r.right>pr.right+1&&r.left<pr.right){bad.push('percentage cut off by '+name(p)+' ('+t.trim().slice(0,30)+')');}break;}}
+ // Status text in a one-line list row is never cut off (owner,
+ // 2026-12-01: "the progress text is cut off ... there must be a way to
+ // visually show this status without allowing text to be cut off"): rows
+ // carry a short label, and the whole text is in its tooltip and the pane.
+ for(const e of document.querySelectorAll('.dp-table tbody .dp-cell *')){if(!vis(e)||e.closest('.vm-track,button')){continue;}const t=(e.textContent||'').trim();if(!t||[...e.children].some(c=>(c.textContent||'').trim())){continue;}
+  const cs=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+1&&cs.overflowX!=='visible'&&cs.display!=='inline'){bad.push('status text cut off in '+name(e)+' ('+t.slice(0,40)+')');continue;}
+  const r=e.getBoundingClientRect(),td=e.closest('td');if(td){const q=td.getBoundingClientRect();if(r.right>q.right+1){bad.push('status text runs past its column in '+name(e)+' ('+t.slice(0,40)+')');}}}
  return [...new Set(bad)];
 });}
 // layoutAt runs apartControls at the window sizes the owner uses (1024x768,
@@ -1859,6 +1868,58 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
   assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
  }finally{await f.close();}});
+ await check('Right-click menus on list rows run the row\'s own actions, grey out what does not apply, and the menu bar and icon toolbar reach every tool',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
+  const vms=[vm(0,{name:'WEB01',state:'failed',failures:2,error:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),vm(1,{name:'APP01'}),vm(2,{name:'APP02'})];
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:3,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:1},vms}];
+  await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===3,null,{timeout:15000});
+  const row=f.page.locator('#mpRows tr[data-dp-id="vm-1"]');
+  await row.locator('td').nth(1).click({button:'right'});
+  const menu=f.page.locator('.ctx-menu');await menu.waitFor();
+  const items=await menu.locator('button').evaluateAll(l=>l.map(b=>[b.getAttribute('data-ctx'),b.disabled]));
+  const item=n=>items.find(x=>x[0]===n);
+  assert(item('Log')&&!item('Log')[1],'the row\'s Log is offered: '+JSON.stringify(items));
+  assert(item('End test')&&item('End test')[1],'an action that does not apply now is listed greyed: '+JSON.stringify(items));
+  assert(item('Sync selected now')&&!item('Sync selected now')[1],'the actions for the ticked rows act on the row right-clicked');
+  assert(item('Copy name')&&item('Show details'),'copy and details are always offered');
+  assert(await row.locator('td input[type=checkbox]').isChecked(),'with nothing ticked, the row is ticked while its menu is open');
+  assert.equal(await f.page.locator('#mpPane .dp-title').textContent(),'APP01','right-clicking a row picks it, so its details show');
+  await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
+  assert(!await row.locator('td input[type=checkbox]').isChecked(),'closing the menu without an action for ticked rows unticks it again');
+  // Keyboard: Shift+F10 on a focused row opens the same menu; Escape puts focus back.
+  await row.focus();await f.page.keyboard.press('Shift+F10');await menu.waitFor();
+  assert.equal(await f.page.evaluate(()=>document.activeElement.closest('.ctx-menu')!==null),true,'the menu takes the focus');
+  await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-dp-id')),'vm-1','focus goes back to the row');
+  // Choosing an item clicks the row's own button.
+  await row.locator('td').nth(1).click({button:'right'});await menu.locator('button[data-ctx="Log"]').click();
+  await f.page.waitForSelector('#vmLogDialog[open]');await f.page.keyboard.press('Escape');
+  // Tasks column: every action of the picked VM is listed beside its details, in view without scrolling, and runs that VM's own button.
+  const tasks=f.page.locator('#mpPane .dp-tasks');await tasks.waitFor();
+  const labels=await tasks.locator('.dp-task').evaluateAll(l=>l.map(b=>b.getAttribute('data-label')));
+  assert(labels.includes('Log'),'the Tasks column lists Log: '+JSON.stringify(labels));
+  assert.equal(await tasks.locator('.dp-task').first().evaluate(b=>b.textContent),'','task words are drawn by CSS, so the page text holds each action once');
+  const tb=await tasks.boundingBox(),pb=await f.page.locator('#mpPane .dp-body').boundingBox();assert(tb.x>=pb.x+pb.width-2&&Math.abs(tb.height-pb.height)<=2,'Tasks sit beside the details at the same height');
+  await tasks.locator('.dp-task[data-label="Log"]').click();await f.page.waitForSelector('#vmLogDialog[open]');await f.page.keyboard.press('Escape');
+  // Menu bar: Go lists every tool with the one shown marked, arrows move between menus, and items open what they say.
+  await f.page.locator('#mbGoButton').click();assert(await f.page.locator('#mbGoList').isVisible());
+  assert.equal(await f.page.locator('#mbGoList [data-go="plans"]').getAttribute('aria-checked'),'true','Go marks the tool shown');
+  await f.page.locator('#mbGoButton').focus();await f.page.keyboard.press('ArrowRight');
+  assert.equal(await f.page.evaluate(()=>!!document.activeElement.closest('#mbToolsList')),true,'Right moves to the next menu, open, with its first item in focus');
+  assert(await f.page.locator('#mbToolsList').isVisible()&&!await f.page.locator('#mbGoList').isVisible());
+  await f.page.locator('#mbToolsList button',{hasText:'Alerts'}).click();
+  assert.equal(await f.page.locator('.tool-item[data-tool="alerts"]').getAttribute('aria-pressed'),'true','Tools > Alerts opens Alerts');
+  await f.page.locator('#mbViewButton').click();await f.page.locator('#mbViewDiscovery').click();
+  assert.equal(await f.page.locator('#tabButtonDiscovery').getAttribute('aria-selected'),'true','View > Discovery opens the tab');
+  // The icon toolbar: each button names itself in its tooltip and shows which tool is open.
+  for(const id of ['tbNewMigration','tbPlans','tbServers','tbReplicate','tbDiscover','tbRollback','tbRefresh','tbConsoles','tbSettings']){const b=f.page.locator('#'+id);assert((await b.getAttribute('title'))&&(await b.getAttribute('aria-label')),id+' has a tooltip and a name');assert.equal(await b.locator('svg').count(),1,id+' shows its icon');}
+  await f.page.locator('#tbServers').click();assert.equal(await f.page.locator('#tbServers').getAttribute('aria-pressed'),'true');
+  assert.equal(await f.page.locator('.tool-item[data-tool="servers"]').getAttribute('aria-pressed'),'true','the toolbar opens All jobs and servers');
+  assert.equal(await f.page.locator('#tbRefresh').isDisabled(),false,'Refresh works on a list that can load again');
+  await layoutAt(f,'menu bar and toolbar');
+ }finally{await f.close();}});
  await check('Lists keep one line per VM or server, with the step strip, live bar and what it needs, and the picked row shows its details in a pane pinned under the list that is resized, hidden and remembered',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString();
   const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
@@ -1917,6 +1978,52 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#asRows [data-ac-step]').count(),0,'the checklist is not in the row');
   await f.page.screenshot({path:out+'/details-pane-servers-1440x1000.png'});
   await layoutAt(f,'All jobs and servers with the details pane');
+  assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Migration plans: All plans lists every VM of every plan with its plan, and actions go to each VM\'s own plan',async()=>{const f=await fixture(browser);try{
+  const now=new Date().toISOString();
+  const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
+  const sum=vs=>({total:vs.length,waiting:0,copying:0,ready:vs.filter(v=>v.state==='ready').length,testing:0,scheduled:0,done:vs.filter(v=>v.state==='done').length,failed:vs.filter(v=>v.state==='failed').length});
+  // vm-1 is in both plans (cut over in the first, moved again in the second): rows are keyed by plan and VM.
+  const a=[vm(1,{name:'APP01',state:'done',cutOver:now}),vm(2,{name:'WEB02',state:'failed',failures:1,error:'Datastore DS-NL-02 could not be reached.'})],b=[vm(1,{name:'APP01'}),vm(3,{name:'SQL03',state:'copying',seeded:false,live:{percent:30,bytesRead:1073741824}})];
+  f.plans.plans=[{id:'p1',name:'Wave A',server:'vc01.example.com',paused:false,settings:{fixUp:true},throttle:'no limit',summary:sum(a),vms:a},{id:'p2',name:'Wave B',server:'vc01.example.com',paused:false,settings:{fixUp:true},throttle:'no limit',summary:sum(b),vms:b}];
+  await vmwareConnected(f);f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
+  await f.page.setViewportSize({width:1440,height:1000});
+  await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===2,null,{timeout:15000});
+  assert(await f.page.locator('#mpAllPlans').isVisible(),'All plans shows when there is more than one plan');
+  assert(await f.page.locator('#mpRows .mp-plan-col').first().isHidden(),'one plan has no Plan column');
+  await f.page.locator('#mpAllPlans').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===4,null,{timeout:15000});
+  assert.equal(await f.page.locator('#mpAllPlans').getAttribute('aria-pressed'),'true');
+  assert.equal(await f.page.locator('#mpDetailTitle').textContent(),'All plans');
+  assert.equal(await f.page.locator('#mpAllBadge').textContent(),'1/4');
+  assert.deepEqual(await f.page.locator('#mpRows tr[data-dp-id]').evaluateAll(l=>l.map(t=>t.getAttribute('data-dp-id'))),['p1|vm-1','p1|vm-2','p2|vm-1','p2|vm-3'],'rows keep each plan, keyed plan|VM');
+  assert.deepEqual(await f.page.locator('#mpRows .mp-plan-col button').evaluateAll(l=>l.map(x=>x.textContent)),['Wave A','Wave A','Wave B','Wave B']);
+  for(const id of ['mpPause','mpEdit','mpDelete','mpCutoverButton','mpRemoveSel']){assert(await f.page.locator('#'+id).isHidden(),id+' is per plan');}
+  // The tiles add up every plan.
+  assert.equal(await f.page.locator('#mpSummary [data-mp-filter="failed"] strong').textContent(),'1');
+  // A pane action goes to the VM's own plan.
+  await f.page.locator('#mpRows tr[data-dp-id="p1|vm-2"] td').nth(1).click();await f.page.waitForFunction(()=>document.querySelector('#mpPane .dp-title').textContent==='WEB02');
+  f.planCalls.length=0;await f.page.locator('#mpPane [data-err-fix="retry"],#mpPane [data-mp-retry]').first().click();
+  await f.page.waitForFunction(()=>true);await new Promise(r=>setTimeout(r,500));
+  const sync=f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='sync');assert.deepEqual(sync.map(c=>[c.body.id,c.body.vmIds]),[['p1',['vm-2']]],'Retry syncs in WEB02\'s plan');
+  // Ticking rows of two plans and syncing sends one request to each plan.
+  f.planCalls.length=0;await f.page.locator('#mpRows [data-mp-row="p2|vm-1"]').check();await f.page.locator('#mpRows [data-mp-row="p1|vm-2"]').check();
+  assert.equal(await f.page.locator('#mpSelCount').textContent(),'2 VM(s) selected.');
+  await f.page.locator('#mpSyncSel').click();await f.page.waitForFunction(()=>!document.querySelector('#mpSyncSel').disabled||true);await new Promise(r=>setTimeout(r,800));
+  assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='sync').map(c=>[c.body.id,c.body.vmIds]),[['p1',['vm-2']],['p2',['vm-1']]]);
+  // Cutting over asks for the number of VMs and sends each plan its own name.
+  await f.page.locator('#mpRows [data-mp-row="p1|vm-2"]').uncheck();await f.page.locator('#mpRows [data-mp-row="p2|vm-3"]').uncheck().catch(()=>{});
+  assert((await f.page.locator('#mpConfirm').evaluate(e=>e.closest('label').textContent)).includes('number of selected VMs'));
+  await f.page.locator('#mpConfirm').fill('1');await f.page.waitForFunction(()=>!document.querySelector('#mpCutNow').disabled);
+  f.planCalls.length=0;await f.page.locator('#mpCutNow').click();await new Promise(r=>setTimeout(r,800));
+  assert.deepEqual(f.planCalls.filter(c=>c.method==='POST'&&c.body.action==='cutover').map(c=>[c.body.id,c.body.vmIds,c.body.confirm]),[['p2',['vm-1'],'Wave B']]);
+  // The Plan link opens that plan; All plans is remembered.
+  await f.page.waitForTimeout(1600);assert.equal(f.uiPlace.saved.pick.plan,'*');
+  await f.page.locator('#mpRows tr[data-dp-id="p2|vm-3"] [data-mp-goplan]').click();await f.page.waitForFunction(()=>document.querySelector('#mpDetailTitle').textContent==='Wave B');
+  assert.equal(await f.page.locator('#mpRows tr[data-dp-id]').count(),2);
+  await layoutAt(f,'Migration plans, one plan');
+  await f.page.locator('#mpAllPlans').click();await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===4);
+  await layoutAt(f,'Migration plans, All plans');
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Columns of every list resize by dragging, keep their width after a restart, and cut-off text shows in full on hover',async()=>{const f=await fixture(browser);try{
@@ -2174,7 +2281,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   sql.readiness.forEach(r=>r.findings.push({severity:'warning',code:'sql-backup',message:'SQL Server instance MSSQLSERVER: no full backup in the last 7 days for Sales.',action:'Take a full backup of each database before the cutover.'}));
   f.state.vmware.preflight=Object.assign(f.state.vmware.preflight,{running:false,items:[{id:'vm-sql01',name:'SQL01',state:'done',summary:'1 SQL Server instance: 1 item to review.'}],message:'Checked 1 server. The results are in each VM\'s readiness and the reports.'});f.state.vmware.inventorySerial++;
   await f.page.waitForFunction(()=>/^Checked 2026-11-26 10:00/.test(document.querySelector('[data-pf-last="vm-sql01"]').textContent));
-  assert.equal(await f.page.locator('[data-pf-last="vm-sql01"]').textContent(),'Checked 2026-11-26 10:00:00 UTC: 1 SQL Server instance; 1 item in readiness.');
+  assert.equal(await f.page.locator('[data-pf-last="vm-sql01"]').textContent(),'Checked 2026-11-26 10:00: 1 SQL Server instance; 1 item in readiness.');
   sql.readiness.forEach(r=>r.findings.push({severity:'warning',code:'preflight-failed',message:'SQL and DC checks: couldn\'t reach sql01.example.com over WinRM (TCP 5985). (2026-11-25 10:00)',action:'Check the computer name.',detail:'Connecting to remote server sql01.example.com failed with the following error message : The client cannot connect to the destination specified in the request.'}));f.state.vmware.inventorySerial++;
   await f.page.waitForFunction(()=>/2 items in readiness/.test(document.querySelector('[data-pf-last="vm-sql01"]').textContent));
   await openVm(f,'vm-sql01');await f.page.locator('#vmObjTab-readiness').click();
@@ -3542,8 +3649,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // A failed fix-up lights the step as failed in the plan, the same as All jobs and servers.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fixed up.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
-  // Mark as fixed up records work done by hand; the row then shows Fixed up.
-  await row.locator('[data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
+  // Mark as fixed up sits on the failed step itself, not only under Details, and records work done by hand.
+  await row.locator('[data-ac-step="fixup"][data-ac-state="fail"] [data-vm-fixup-mark="APP01"]').waitFor();assert.equal(await row.locator('[data-vm-fixup-mark="APP01"]').count(),1,'one Mark as fixed up');
+  await row.locator('[data-ac-step="fixup"] [data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
   const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
@@ -3921,11 +4029,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateDialog').waitFor({state:'hidden'}).catch(()=>{});
   assert.equal(await f.page.locator('#vmGuestUser').inputValue(),'EXAMPLE\\admin','the fix-up account is filled in');
   assert(!await f.page.locator('#vmGuestUse').isDisabled(),'a plan copy does not hold back PowerShell Direct');
+  // The server then reports the machine it holds, as the real one does.
+  f.state.vmware.guestTarget={mode:'direct',vm:'DC02',computer:'',host:'',user:'EXAMPLE\\admin',label:'DC02',modeName:'PowerShell Direct'};
   await f.page.locator('#vmGuestUse').click();await f.page.waitForTimeout(300);
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   // Signing in opens Record settings, never skips it; a VM already cut over
   // says which recording its fix-up uses instead of offering Record settings.
-  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));await f.page.locator('#vmGuestCapture').waitFor({state:'hidden',timeout:5000});
+  await f.page.waitForFunction(()=>{const r=document.getElementById('pfRecordNote'),c=document.getElementById('vmGuestCapture');return !!r.offsetParent&&!c.offsetParent;},null,{timeout:5000});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
@@ -4559,7 +4669,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#nwDecrypt'),null,{timeout:15000});
   assert((await f.page.locator('#nwBatch').textContent()).includes('Decrypted the VM and its disks.'));assert.equal(await f.page.locator('#nwWhy').textContent(),'','Start is ready once the VM is decrypted');
   await f.page.setViewportSize({width:1008,height:690});assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: a running VM with a virtual TPM is copied through VDDK or at its cutover while shut down, in the same migration as the others',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -4623,7 +4733,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwStatusBody [data-mp-live="vm-desk23"]').click();
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='method').length<2;i++){await new Promise(r=>setTimeout(r,50));}
   assert.equal(f.planCalls.filter(c=>c.body.action==='method').pop().body.method,'','switching back to live');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: without VDDK, running vTPM VMs can be set to copy at cutover and the plan carries the method',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -4637,7 +4747,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
   await f.page.waitForFunction(()=>document.querySelector('#nwStepper .wz-stepper-item.current')&&document.querySelector('#nwStepper .wz-stepper-item.current').textContent==='6Status',null,{timeout:15000});
   const created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.methods,{'vm-desk23':'offline'});assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-desk23'],'both VMs are in one migration');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: a Proxmox target connects inside Where, lists each VM with where it stands, and hands off to Move VMs with the VMs selected',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:false});
@@ -4762,9 +4872,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>{const p=document.querySelector('#nwSrcPassword');return !p||!p.value;},null,{timeout:5000});
   assert.equal(await f.page.evaluate(()=>{const p=document.querySelector('#nwSrcPassword');return p?p.value:'';}),'','the password is cleared from the page');
  }finally{await f.close();}});
+ await check('New migration: Read again and F5 read the source shown again with the sign-in held',async()=>{const f=await fixture(browser);try{
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,account:'administrator@vsphere.local',vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
+  await goTool(f,'wizard');const p=f.page;await p.locator('[data-nw-source="vms"]').click();await p.waitForSelector('#nwVmList [data-nw-pick="vm-app01"]');
+  // Read again (and F5) reads the source shown again with the sign-in held, so a list read hours ago shows the VMs as they are now.
+  await p.waitForFunction(()=>{const b=document.querySelector('#nwSourceReread');return b&&!b.disabled;},null,{timeout:15000});
+  assert((await p.locator('#nwSourceReread').getAttribute('title')).includes('last read'),'Read again says when the source was last read');
+  await p.keyboard.press('F5');
+  for(let i=0;i<100&&!f.vmwareCalls.some(c=>c.action==='connect');i++){await new Promise(r=>setTimeout(r,50));}
+  const rr=f.vmwareCalls.find(c=>c.action==='connect');assert(rr&&rr.body.server==='vc01.example.com'&&rr.body.user==='administrator@vsphere.local'&&rr.body.password==='','F5 reads the shown vCenter again with its held sign-in: '+JSON.stringify(rr&&rr.body));
+  await layoutAt(f,'the source picker with Read again');
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
  await check('New migration picks where the VMs are in place: an open tab, a saved read or a recorded host, keeping each source\'s ticks, without leaving the wizard',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
-  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
+  f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,connections:[{server:'vc01.example.com',kind:'vsphere',serverType:'vCenter Server',active:true,signedIn:true,account:'administrator@vsphere.local',vms:f.vm.inventory.vms.length,hosts:3,collectedAt:'2026-11-20T09:30:00Z'}]});
   const saved=vmwareInventoryFixture();saved.server='esx9.example.com';saved.serverType='ESXi host';saved.vms=[Object.assign({},saved.vms.find(v=>v.id==='vm-app01'),{id:'vm-app99',name:'APP99'})];
   const folder='C:\\Reports\\VMware_esx9.example.com';f.vm.saved={[folder]:saved};
   f.vm.sources=[{key:'vsphere:vc01.example.com',server:'vc01.example.com',kind:'vsphere',open:true,active:true,signedIn:true,saved:true,folder:'C:\\Reports\\VMware_vc01.example.com',recorded:3},{key:'vsphere:esx9.example.com',server:'esx9.example.com',kind:'vsphere',serverType:'ESXi host',saved:true,folder,savedAt:'2026-11-29T10:00:00Z',vms:1,hosts:1},{key:'hyperv:hv-old.example.com',server:'hv-old.example.com',kind:'hyperv',recorded:2,removed:1,readAt:'2026-11-25T10:00:00Z'}];
@@ -4954,22 +5077,22 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#custDialog[open]'));
   const post=f.customerCalls.find(c=>c.method==='POST');assert.deepEqual(post.body.tags,['server:vc01.example.com']);assert.equal(f.customers.tags.servers['vc01.example.com'],'Fabrikam','an existing spelling is kept');
   assert(f.serverCalls.filter(c=>c.method==='POST').length===0,'labelling runs no bulk action');
-  // Columns: Customer shown, Progress hidden, kept across a restart.
+  // Columns: Customer shown, Moved by hidden, kept across a restart.
   f.uiPlace.saved={};await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});
-  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="progress"]').isVisible(),'the usual columns show at first');
+  assert(!(await f.page.locator('#asTable th[data-col="customer"]').isVisible())&&await f.page.locator('#asTable th[data-col="method"]').isVisible(),'the usual columns show at first');
   await f.page.locator('#asColumns').click();await f.page.waitForSelector('#colsDialog[open]');
-  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="progress"]').uncheck();await f.page.locator('#colsClose').click();
-  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()));
+  await f.page.locator('[data-col-choice="customer"]').check();await f.page.locator('[data-col-choice="method"]').uncheck();await f.page.locator('#colsClose').click();
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="method"]').isVisible()));
   assert(await f.page.locator('#asRows tr').filter({hasText:'FS01'}).locator('td[data-col="customer"]').isVisible());
   assert(!(await f.page.locator('#asRows .as-cust-tag').first().isVisible()),'the customer is not shown twice');
   for(let i=0;i<60&&!(f.uiPlace.saved&&f.uiPlace.saved.cols&&f.uiPlace.saved.cols.as);i++){await f.page.waitForTimeout(100);}
-  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,progress:false},'the choice is remembered');
+  assert.deepEqual(f.uiPlace.saved.cols.as,{customer:true,method:false},'the choice is remembered');
   await f.page.reload();await f.page.waitForFunction(()=>document.querySelector('#statusConnection'));await goTool(f,'servers');
   await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===4,null,{timeout:15000});await f.page.waitForTimeout(300);
-  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="progress"]').isVisible()),'kept across a restart');
+  assert(await f.page.locator('#asTable th[data-col="customer"]').isVisible()&&!(await f.page.locator('#asTable th[data-col="method"]').isVisible()),'kept across a restart');
   await f.page.locator('#asColumns').click();await f.page.locator('#colsReset').click();await f.page.locator('#colsClose').click();
-  assert(await f.page.locator('#asTable th[data-col="progress"]').isVisible());
+  assert(await f.page.locator('#asTable th[data-col="method"]').isVisible());
  }finally{await f.close();}});
  await check('Customers and sites: a Discovery connection and a migration plan are labelled from their own screens, and a plan takes its server\'s customer until it has its own',async()=>{const f=await fixture(browser);try{
   await vmwareConnected(f);
@@ -5377,6 +5500,40 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/Update channel: Stable/.test(await f.page.locator('#aboutChannel').textContent()));
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Times use one format: local 12-hour by default on every tool, 24-hour after Help > Settings, and an agent\'s UTC times are shown in local time',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'typed'};
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  const iso=(h,m)=>{const d=new Date();d.setHours(h,m,0,0);return d.toISOString();};
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1'},o);
+  const utc=new Date(iso(23,5)),hh=String(utc.getUTCHours()).padStart(2,'0'),mm=String(utc.getUTCMinutes()).padStart(2,'0');
+  f.servers.rows=[row({key:'plan:p1|vm-0',vm:'vm-0',name:'DC01',state:'cutover',stateText:'Cut over',lastSync:iso(23,3)}),row({key:'plan:p1|vm-1',vm:'vm-1',name:'WEB01',state:'failed',stateText:'Failed',lastSync:iso(9,7),nextSync:iso(9,22),reason:'The round failed; it tries again at '+hh+':'+mm+' UTC.'})];
+  f.servers.summary={total:2,states:{cutover:1,failed:1},scheduled:0,methods:{}};
+  // What a time of day looks like when it is not the chosen format.
+  const raw=()=>f.page.evaluate(()=>{const bad=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+   while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('pre,textarea,.log-view,script,style,[hidden]')||!p.getClientRects().length){continue;}const t=n.textContent;
+    let m=/\b\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?(?!\s*[AP]M)(?![\d:])/.exec(t)||/\b\d{1,2}:\d\d(?::\d\d)? UTC\b/.exec(t)||/\b\d{1,2}\/\d{1,2}\/\d{4},/.exec(t);
+    if(m){bad.push(t.trim().slice(0,120));}}return bad;});
+  // The fixture opened in 24-hour; wait for the state without a choice (12-hour) to arrive before looking.
+  await goTool(f,'servers');await f.page.waitForFunction(()=>{const r=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]');return r&&/11:03 PM/.test(r.textContent);},null,{timeout:15000});
+  const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  for(const id of [...discovery,...migration]){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await raw();assert.deepEqual(bad,[],id+' shows a time outside the chosen format: '+bad.join(' | '));}
+  await goTool(f,'servers');await f.page.waitForSelector('#asRows tr[data-as-key="plan:p1|vm-0"]');
+  const lastCopy=async()=>(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent());
+  assert(/11:03 PM/.test(await lastCopy()),'12-hour by default: '+await lastCopy());
+  await asPick(f,'plan:p1|vm-1');
+  assert(/9:07 AM/.test(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-1"]').textContent()));
+  assert(/11:05 PM/.test(await f.page.locator('#asPane').textContent()),'the agent\'s UTC time is shown in local time: '+await f.page.locator('#asPane').textContent());
+  // Help > Settings: 24-hour.
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
+  assert(await f.page.locator('#timeFormat12').isChecked(),'12-hour is the default');
+  await f.page.locator('#timeFormat24').check();await f.page.waitForFunction(()=>/Saved\. Times now show as \d\d:\d\d\./.test(document.querySelector('#settingsStatus').textContent));
+  assert.deepEqual(f.uiCalls,[{timeFormat:'24'}]);assert.equal(f.state.ui.timeFormat,'24');assert.equal(f.state.ui.confirmStyle,'typed','the confirmation style is kept');
+  await f.page.locator('#settingsClose').click();
+  await f.page.waitForFunction(()=>/23:03/.test(document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent),null,{timeout:15000});
+  assert(!/PM/.test(await lastCopy()));
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
  await check('Confirmations follow Help > Settings: a tick box by default, a dialog, the typed name, or none, and every request still carries the name it confirms',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
   // Settings: saved through /api/ui-settings, the radio buttons follow the state.
@@ -5419,7 +5576,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(f.planCalls.filter(c=>c.body.action==='cutover').pop().body.confirm,'Wave 1');
   await f.page.locator('#mpDelete').click();assert(!await f.page.locator('#migrateConfirmTickRow').isVisible());assert(!await f.page.locator('#migrateConfirmButton').isDisabled(),'the dialog itself is the confirmation');await f.page.locator('#migrateDialogCancel').click();
   // Typed: the old behaviour.
-  f.state.ui={schema:1,confirmStyle:'typed'};await f.page.waitForFunction(()=>!!document.querySelector('#mpConfirm').offsetParent,null,{timeout:15000});
+  f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};await f.page.waitForFunction(()=>!!document.querySelector('#mpConfirm').offsetParent,null,{timeout:15000});
   await f.page.locator('[data-mp-row="vm-app01"]').check();assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
   // Don't ask: Delete runs at once with the plan name.
   f.state.ui={schema:1,confirmStyle:'none'};await f.page.waitForFunction(()=>!document.querySelector('#mpConfirm').offsetParent&&!document.querySelector('#mpConfirmTick').offsetParent,null,{timeout:15000});
@@ -5763,13 +5920,13 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.summary={total:3,states:{rolledback:1,syncing:1,insync:1},scheduled:0,methods:{}};
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===3,null,{timeout:15000});
   const r7='#asRows tr[data-as-key="plan:p1|vm-7"]',r8='#asRows tr[data-as-key="plan:p1|vm-8"]';
-  assert((await f.page.locator(r7+' .as-phase').textContent()).startsWith('Checking the copies'),'the rollback step shows in Progress');
+  assert.equal(await f.page.locator(r7+' .as-phase').textContent(),'Rolling back','a short label in the row');assert((await f.page.locator(r7+' .as-phase').getAttribute('title')).startsWith('Checking the copies'),'the whole step is in its tooltip');
   assert.equal(await f.page.locator(r7+' .as-bar.busy').count(),1,'a moving bar until the step reports how far');
   assert.equal(await f.page.locator(r7+' .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
   await asPick(f,'plan:p1|vm-7');assert(await f.page.locator('#asPane [data-as-again]').isDisabled(),'Migrate again waits for the running step');
   assert((await f.page.locator('#asPane .mp-rb-title').textContent()).startsWith('Rolled back'));
   assert.equal(await f.page.locator('#asPane .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
-  assert((await f.page.locator(r8+' .as-phase').textContent()).includes('taking the replication snapshot'));
+  assert.equal(await f.page.locator(r8+' .as-phase').textContent(),'Snapshot');assert((await f.page.locator(r8+' .as-phase').getAttribute('title')).includes('taking the replication snapshot'));
   assert.equal(await f.page.locator(r8+' .as-bar.busy').count(),1);
   // The Rolled back tile: the snapshot round runs outside the filter, so the bar says so.
   await f.page.locator('#asSummary [data-as-filter="rolledback"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
@@ -5803,12 +5960,12 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#asSummary [data-as-filter="failed"]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===1);
   assert.equal(await f.page.locator('#asPane .as-reason').textContent(),'The last round failed: the receiver went away & stopped answering.','reasons are text');
   await f.page.locator('#asFilterBar [data-as-showall]').click();await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===7);
-  assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent()).includes('100 MB/s'));
+  assert((await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar').getAttribute('title')).includes('100 MB/s'),'speed is in the bar tooltip, not the row');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]').getAttribute('aria-valuenow'),'40');
   // A cutover reading its new disks back fills Progress with the read-back, like the copy before it.
   f.servers.rows[1]=Object.assign({},f.servers.rows[1],{state:'cuttingover',stateText:'Cutting over',reason:'The final copy is done; the new disks are being read back and checked (63%).',phase:'verify',percent:63,bytesRead:63*1073741824,bytesTotal:100*1073741824,bytesPerSecond:200*1048576,secondsLeft:190});
   await f.page.waitForFunction(()=>{const b=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-11"] [role="progressbar"]');return b&&b.getAttribute('aria-valuenow')==='63';},null,{timeout:15000});
-  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-progress-text').textContent(),'63.0 GB of 100 GB checked · 200 MB/s');
+  assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar').getAttribute('title'),'63.0 GB of 100 GB checked · 200 MB/s');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [data-dp-pct]').textContent(),'63% · about 3 min left');
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');

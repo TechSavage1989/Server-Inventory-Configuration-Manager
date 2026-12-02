@@ -202,7 +202,7 @@ func (a *application) handleVMwareMove(response http.ResponseWriter, request *ht
 			}
 		}
 		records := filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(server)), "Move")
-		progress, prefix := a.moveProgress(vm, copyFolder)
+		progress, prefix := a.moveProgress(ctx, vm, copyFolder)
 		connect := vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion}
 		result, err := a.runMoveRound(ctx, inventory, vm, connect,
 			vmMoveRequest{VMID: vm.ID, Name: vm.Name, Datacenter: vm.Datacenter, CopyFolder: copyFolder, Quiesce: input.Quiesce, Cutover: input.Action == "cutover", EjectMedia: input.EjectMedia, RecordFolder: records, Progress: progress, Stage: a.moveStage}, log)

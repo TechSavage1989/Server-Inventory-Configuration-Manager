@@ -525,7 +525,7 @@ func (a *application) handleVMTargetMove(response http.ResponseWriter, request *
 		a.mu.Lock()
 		inventory := a.vmware.inventory
 		a.mu.Unlock()
-		progress, prefix := a.moveProgress(*vm, "the receiver at "+receiver.Link.Address)
+		progress, prefix := a.moveProgress(ctx, *vm, "the receiver at "+receiver.Link.Address)
 		result, err := a.runMoveRound(ctx, inventory, *vm, vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 			vmMoveRequest{VMID: vm.ID, Name: vm.Name, Datacenter: vm.Datacenter, Quiesce: input.Quiesce, Cutover: input.Action == "cutover", EjectMedia: input.EjectMedia, RecordFolder: records, NewSink: receiver.Link.sinkFactory(ctx, receiver.Mapping), Progress: progress, Stage: a.moveStage}, log)
 		a.copyTransfers().EndRunning(prefix, err, errors.Is(err, context.Canceled), err == nil && input.Action == "cutover")

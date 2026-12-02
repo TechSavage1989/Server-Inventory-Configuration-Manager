@@ -37,9 +37,12 @@ func (a *application) startPlans() {
 	if a.plans.runner != nil {
 		return
 	}
+	// The cluster this computer belongs to, so steps that reach a plan's
+	// VM on another node accept it after a restart (local_cluster_windows.go).
+	go a.localCluster()
 	if a.update.appDataRoot != "" {
 		if err := a.fixups.Open(filepath.Join(a.vmwareRoot(), "fixups.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved fix-up results could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved fix-up results could not be read: " + err.Error())
 		}
 	}
 	a.fixups.OnEnded(func(f guestFixStatus) {
@@ -53,7 +56,7 @@ func (a *application) startPlans() {
 	})
 	if a.update.appDataRoot != "" {
 		if err := a.roleChecks.Open(filepath.Join(a.vmwareRoot(), "role-checks.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved role checks could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved role checks could not be read: " + err.Error())
 		}
 	}
 	runner := newMBRunner(filepath.Join(a.vmwareRoot(), "migration-plans.json"), &mbHostTarget{a: a})
@@ -74,7 +77,7 @@ func (a *application) startPlans() {
 	runner.onAgain = func(vm string) { a.fixups.Forget(vm) }
 	if a.update.appDataRoot != "" {
 		if err := a.cutovers.Open(filepath.Join(a.vmwareRoot(), "cutover-actions.json")); err != nil {
-			a.appendVMwareLogLocked(time.Now().Format("2006-01-02 15:04:05") + " The saved cutover actions could not be read: " + err.Error())
+			a.appendVMwareLogLocked(uiLogStamp(time.Now()) + " The saved cutover actions could not be read: " + err.Error())
 		}
 	}
 	runner.locate = func(plan *mbPlan, vm *mbVM) pgSlotKeys {
@@ -248,7 +251,7 @@ func (t *mbHostTarget) copyFolder(plan *mbPlan, vm *mbVM) string {
 
 func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutover bool, throttle *vmThrottle, progress func(string, vmCopyProgress), log func(string)) (*vmMoveResult, error) {
 	a := t.a
-	ctx = vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log))
+	ctx = vmWithPlan(vmWithPoints(ctx, a.pointOptionsFor(plan.Settings.Points, log)), plan.ID)
 	inventory, m, err := t.machine(plan, vm)
 	if err != nil {
 		return nil, err
@@ -277,7 +280,7 @@ func (t *mbHostTarget) Round(ctx context.Context, plan *mbPlan, vm *mbVM, cutove
 	a.mu.Lock()
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
-	board, prefix := a.moveProgress(m, folder)
+	board, prefix := a.moveProgress(ctx, m, folder)
 	result, err := a.runMoveRound(ctx, inventory, m, connect,
 		vmMoveRequest{VMID: m.ID, Name: m.Name, Datacenter: m.Datacenter, CopyFolder: folder, Quiesce: plan.Settings.Quiesce, Cutover: cutover, EjectMedia: plan.Settings.EjectMedia,
 			RecordFolder: filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), Throttle: throttle, Stage: vmStageFrom(ctx),
@@ -319,8 +322,30 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	for _, warning := range hyperV.Warnings {
 		log(warning)
 	}
-	log("Creating the Hyper-V VM " + m.Name + ".")
-	id, err := vmCreateHyperVVM(hyperV)
+	// A VM whose copies are on a Cluster Shared Volume may start on another
+	// node of this computer's cluster (placement chose it): it is created
+	// there with this computer's own Windows account (one hop).
+	node := ""
+	if vm.StartedOn != "" && !mbSameNode(vm.StartedOn, a.computerName) {
+		if !localClusterHas(a.localCluster(), vm.StartedOn) {
+			return "", nil, errors.New(vm.StartedOn + " is not a node of this computer's failover cluster; choose where it starts again")
+		}
+		node = vm.StartedOn
+	}
+	var id string
+	if node == "" {
+		log("Creating the Hyper-V VM " + m.Name + ".")
+		id, err = vmCreateHyperVVM(hyperV)
+	} else {
+		log("Creating the Hyper-V VM " + m.Name + " on " + node + ".")
+		hyperV.Remote = true
+		var created struct {
+			Lines []string `json:"lines"`
+		}
+		if err = a.runHVRemote(ctx, node, "", "", "Create", hyperV.Script(), &created); err == nil {
+			id, err = hvRemoteCreatedID(created.Lines, hyperV)
+		}
+	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -328,10 +353,13 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	if hyperV.ClusterResult != "" {
 		notes = append(notes, hyperV.ClusterResult)
 	}
+	if node != "" {
+		notes = append(notes, "Created on "+node+".")
+	}
 	notes = append(notes, hyperV.CreationNotes(id, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))...)
-	a.cxBeginAfterCutover(plan, m, id, "", filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
-	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, "")...)
-	notes = append(notes, a.afterCutover(ctx, m, id, "", plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
+	a.cxBeginAfterCutover(plan, m, id, node, filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"))
+	notes = append(notes, a.recordFirstStartCheckpoint(hyperV, id, node)...)
+	notes = append(notes, a.afterCutover(ctx, m, id, node, plan.Settings.StartVMs, plan.Settings.DisconnectSource, plan.Settings.KeepSourceName, plan.Settings.FixUp,
 		vmConnectOptions{Server: server, User: user, Password: password, Thumbprint: thumbprint, UserAgent: displayName + " " + appVersion, AppVersion: appVersion},
 		filepath.Join(a.vmwareRoot(), safeName(strings.ToLower(plan.Server)), "Move"), plan.Name, log)...)
 	return id, notes, nil
@@ -1053,13 +1081,26 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			fail(http.StatusBadRequest, "Choose the VMs to take out of the plan.")
 			return
 		}
-		err = runner.Remove(input.ID, input.VMIDs)
+		if err = runner.Remove(input.ID, input.VMIDs); err == nil {
+			a.forgetMoveTransfers(input.VMIDs)
+		}
 	case "delete":
 		if !confirmed() {
 			fail(http.StatusBadRequest, "Type the plan's name to delete it. Copied disks and created VMs are left in place.")
 			return
 		}
-		err = runner.Remove(input.ID, nil)
+		ids := []string{}
+		views, _, _ := runner.View()
+		for _, plan := range views {
+			if plan.ID == input.ID {
+				for _, vm := range plan.VMs {
+					ids = append(ids, vm.ID)
+				}
+			}
+		}
+		if err = runner.Remove(input.ID, nil); err == nil {
+			a.forgetMoveTransfers(ids)
+		}
 	default:
 		fail(http.StatusBadRequest, "Unknown action.")
 		return
@@ -1154,7 +1195,7 @@ func (a *application) recordPlanAction(runner *mbRunner, planID string, vmIDs []
 		switch {
 		case label == "Schedule cutover":
 			if t, err := time.Parse(time.RFC3339, at); err == nil {
-				text = "Cutover at " + t.Local().Format("2006-01-02 15:04")
+				text = "Cutover at " + uiWhen(t)
 			}
 			result = vmActionStarted
 		case label == "Cut over now" || label == "Sync now":

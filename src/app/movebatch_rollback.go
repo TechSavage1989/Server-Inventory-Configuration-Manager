@@ -74,9 +74,9 @@ func mbRolledBackHeld(vm *mbVM) bool {
 
 // mbRollbackText is the plan row's and All jobs and servers' reason.
 func mbRollbackText(rb *mbRollback) string {
-	text := "Rolled back " + rb.At.Local().Format("2006-01-02 15:04") + ": the old VM runs again"
+	text := "Rolled back " + uiWhen(rb.At) + ": the old VM runs again"
 	if rb.Partial {
-		text = "Rolled back in part " + rb.At.Local().Format("2006-01-02 15:04")
+		text = "Rolled back in part " + uiWhen(rb.At)
 	}
 	switch {
 	case rb.Step == mbRBStepDelete:
@@ -216,7 +216,12 @@ func (r *mbRunner) runRollbackAction(target mbRollbackTarget, plan *mbPlan, vm *
 			r.record(vm.Name, plan.Name, vmActionDone, "Deleted the rolled-back new VM "+rb.NewName+".")
 		}
 	}
-	if err == nil && again && len(vm.Disks) > 0 {
+	// Check the copies after Delete the new VM too, not only for Migrate
+	// again: removing a VM that ran on a checkpoint of the copies can leave
+	// its writes in them, and a later changed-block sync would never see
+	// those (DESK2107VM1, 2026-12-02: the cutover's check then failed at the
+	// first 4 MB, again and again).
+	if err == nil && len(vm.Disks) > 0 {
 		log("Checking the copies: the new VM may have written to them, so each copy's record is rebuilt from what it holds. The next sync then sends only what differs.")
 		err = target.RescanCopies(ctx, plan, vm, func(percent int) {
 			r.update(plan.ID, vm.ID, func(v *mbVM) { v.RolledBack.Percent = percent })

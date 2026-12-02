@@ -53,8 +53,19 @@ func (t *mbHostTarget) runPlanHostScript(ctx context.Context, plan *mbPlan, scri
 // runPlanHostScriptOn runs a script on one node of a remote plan's host.
 func (t *mbHostTarget) runPlanHostScriptOn(ctx context.Context, plan *mbPlan, node string, script func(report string) string) (lines []string, runErr, err error) {
 	if !mbRemote(plan) {
-		out, runErr := vmRunPowerShell(script("[Console]::Out.WriteLine(%s)"))
-		return strings.Split(out, "\n"), runErr, nil
+		if node == "" || mbSameNode(node, t.a.computerName) || !localClusterHas(t.a.localCluster(), node) {
+			out, runErr := vmRunPowerShell(script("[Console]::Out.WriteLine(%s)"))
+			return strings.Split(out, "\n"), runErr, nil
+		}
+		// Another node of this computer's cluster, where placement started
+		// the VM: this computer's own Windows account (one hop).
+		var created struct {
+			Lines []string `json:"lines"`
+		}
+		if err := t.a.runHVRemote(ctx, node, "", "", "Create", script("Write-Output (%s)"), &created); err != nil {
+			return nil, nil, err
+		}
+		return created.Lines, nil, nil
 	}
 	hv, err := t.remoteHV(plan)
 	if err != nil {
@@ -108,7 +119,20 @@ func (t *mbHostTarget) DeleteNewVM(ctx context.Context, plan *mbPlan, vm *mbVM, 
 			log("Removed the failover cluster role " + reply.Role + " (the VM itself is removed next).")
 		}
 	}
-	reply, err := t.runRBScript(ctx, plan, func(report string) string { return mbRBDeleteScript(id, name, copies, report) })
+	// The VM is removed on the node it was created on (placement may have
+	// started it on another node than the plan's).
+	node := host
+	if node == "" {
+		node = mbVMNode(plan, vm)
+	}
+	lines, runErr, err := t.runPlanHostScriptOn(ctx, plan, node, func(report string) string { return mbRBDeleteScript(id, name, copies, report) })
+	if err != nil {
+		return err
+	}
+	reply, err := mbRBParse(lines)
+	if err != nil && runErr != nil {
+		err = runErr
+	}
 	if err != nil {
 		return err
 	}

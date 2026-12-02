@@ -249,5 +249,5 @@ func vmAppendLogLine(path, text string) {
 		return
 	}
 	defer file.Close()
-	file.WriteString(time.Now().Format("2006-01-02 15:04:05") + "  " + strings.TrimRight(text, "\r\n") + "\r\n")
+	file.WriteString(uiLogStamp(time.Now()) + "  " + strings.TrimRight(text, "\r\n") + "\r\n")
 }

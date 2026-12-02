@@ -78,11 +78,11 @@ func replRunbookJobFor(server, platform string, view replJobView) replRunbookJob
 	}
 	recovery := "none yet"
 	if !status.RecoveryPoint.IsZero() {
-		recovery = status.RecoveryPoint.UTC().Format("2006-01-02 15:04 UTC")
+		recovery = uiWhen(status.RecoveryPoint)
 	}
 	cutover := "not scheduled"
 	if spec.CutoverAt != nil {
-		cutover = "scheduled for " + spec.CutoverAt.UTC().Format("2006-01-02 15:04 UTC")
+		cutover = "scheduled for " + uiWhen(*spec.CutoverAt)
 	}
 	services := "none"
 	if len(spec.StopServices) > 0 {
@@ -207,7 +207,7 @@ func writeReplRunbook(folder string, rows []replAgentRow, generated time.Time, v
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return "", "", err
 	}
-	stamp := generated.UTC().Format("2006-01-02 15:04 UTC")
+	stamp := uiWhen(generated)
 	var page bytes.Buffer
 	if err := replRunbookTmpl.Execute(&page, map[string]any{"Servers": servers, "Jobs": jobs, "Roles": replRunbookRoles(), "Generated": stamp, "Generator": vmReportGeneratorLine, "Version": version, "Style": template.CSS(vmReportStylesheet + vmRunbookStyle), "Script": template.JS(vmRunbookScript), "ScriptHash": vmRunbookScriptHash()}); err != nil {
 		return "", "", err

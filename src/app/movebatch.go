@@ -244,6 +244,9 @@ type mbVM struct {
 	// the round after it stopped part way).
 	Points   []vmVMPoint `json:"points,omitempty"`
 	UsableAt time.Time   `json:"usableAt,omitempty"`
+	// Volumes is what each partition of the copies holds (NTFS, BitLocker
+	// and so on), read from the copies after each round (vmvolumes.go).
+	Volumes []vmVolumeInfo `json:"volumes,omitempty"`
 	// CutoverPoint makes the cutover start the new VM from an earlier
 	// recovery point: the source is shut down and its last changes copied
 	// as usual (kept as a point too), then the copies go back to this point
@@ -279,6 +282,11 @@ type mbPointsTarget interface {
 	Revert(ctx context.Context, plan *mbPlan, vm *mbVM, at time.Time, log func(string)) error
 	// DropPoints removes the copies' points once a VM runs on them.
 	DropPoints(ctx context.Context, plan *mbPlan, vm *mbVM) error
+}
+
+// mbVolumesTarget reads what the partitions of a VM's copies hold.
+type mbVolumesTarget interface {
+	Volumes(ctx context.Context, plan *mbPlan, vm *mbVM) ([]vmVolumeInfo, error)
 }
 
 // mbPointKnown finds a recorded point of a VM by time.
@@ -648,7 +656,7 @@ func mbMissedCutovers(plans []*mbPlan, now time.Time) bool {
 			if vm.CutoverAt.IsZero() || now.Before(vm.CutoverAt) || vm.Seeded || mbOffline(vm) || vm.State == mbDone || vm.State == mbCutting {
 				continue
 			}
-			vm.Notes = append(vm.Notes, vm.CutoverAt.Local().Format("2006-01-02 15:04")+": the scheduled cutover did not run because the first copy had not finished. Schedule it again.")
+			vm.Notes = append(vm.Notes, uiWhen(vm.CutoverAt)+": the scheduled cutover did not run because the first copy had not finished. Schedule it again.")
 			vm.CutoverAt = time.Time{}
 			changed = true
 		}
@@ -1465,7 +1473,7 @@ func (r *mbRunner) ScheduleCutoverAt(id string, ids []string, at, point time.Tim
 		case mbOffline(vm):
 			return errors.New(vm.Name + " is copied at its cutover only, so it has no earlier recovery points")
 		case !ok:
-			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+			return errors.New("the recovery point of " + uiWhen(point) + " is no longer kept; choose another")
 		case found.Latest:
 			point = time.Time{}
 		}
@@ -1480,7 +1488,7 @@ func (r *mbRunner) ScheduleCutoverAt(id string, ids []string, at, point time.Tim
 		}
 	}
 	if !at.IsZero() {
-		r.log(fmt.Sprintf("%s: %d VM(s) scheduled to cut over at %s.", plan.Name, len(chosen), at.Local().Format("2006-01-02 15:04")))
+		r.log(fmt.Sprintf("%s: %d VM(s) scheduled to cut over at %s.", plan.Name, len(chosen), uiWhen(at)))
 	}
 	return r.saveLocked()
 }
@@ -1882,10 +1890,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		result, err = r.target.Round(ctx, &snapshot, &vmCopy, false, throttle, progress, log)
 	}()
 	points, pointsRead := r.readPoints(&snapshot, &vmCopy, result, item.Cutover && err == nil)
+	volumes, volumesRead := r.readVolumes(&snapshot, &vmCopy, result, item.Cutover || err != nil)
 	finished := r.now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.live, key)
+	if volumesRead {
+		vm.Volumes = volumes
+	}
 	if pointsRead {
 		vm.Points, vm.UsableAt = points, time.Time{}
 		if len(points) > 0 {
@@ -1931,7 +1943,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	switch {
 	case err == nil && item.Cutover:
 		if !vm.CutoverPoint.IsZero() {
-			vm.Notes = append(vm.Notes, "Started from the recovery point of "+vm.CutoverPoint.Local().Format("2006-01-02 15:04")+".")
+			vm.Notes = append(vm.Notes, "Started from the recovery point of "+uiWhen(vm.CutoverPoint)+".")
 		}
 		vm.State, vm.HyperVID, vm.CutOver, vm.CutoverAt, vm.Failures = mbDone, created, finished.UTC(), time.Time{}, 0
 		vm.CutoverPoint = time.Time{}
@@ -2007,7 +2019,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 				vm.Leftover = mbUncheckedLeftover(&snapshot, vm, finished)
 			}
 			if result != nil && result.ShutDown {
-				vm.Notes = append(vm.Notes, finished.Local().Format("2006-01-02 15:04")+": the cutover stopped after the source was shut down.")
+				vm.Notes = append(vm.Notes, uiWhen(finished)+": the cutover stopped after the source was shut down.")
 			}
 			if r.act != nil {
 				r.act(vm.Name, plan.Name, vmActionFailed, "Cutover failed: "+err.Error())
@@ -2021,7 +2033,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 // after the final round, before the VM is created.
 func (r *mbRunner) revertForCutover(plan *mbPlan, vm *mbVM, result *vmMoveResult, log func(string)) error {
 	target, ok := r.target.(mbPointsTarget)
-	when := vm.CutoverPoint.Local().Format("2006-01-02 15:04")
+	when := uiWhen(vm.CutoverPoint)
 	if !ok {
 		return errors.New("the source is shut down and its last changes are copied, but this target keeps no recovery points, so the copies could not go back to " + when + "; nothing was created. Cut over again with the newest copy, or start the source VM again")
 	}
@@ -2064,6 +2076,34 @@ func (r *mbRunner) readPoints(plan *mbPlan, vm *mbVM, result *vmMoveResult, cutO
 		return nil, false
 	}
 	return points, true
+}
+
+// readVolumes reads what the copies' partitions hold after a finished
+// round, so a BitLocker volume is known before the cutover. A cutover or a
+// failed round reads nothing: the new VM may be using the copies.
+func (r *mbRunner) readVolumes(plan *mbPlan, vm *mbVM, result *vmMoveResult, skip bool) ([]vmVolumeInfo, bool) {
+	target, ok := r.target.(mbVolumesTarget)
+	if !ok || skip {
+		return nil, false
+	}
+	probe := *vm
+	if result != nil && len(result.Disks) > 0 {
+		probe.Disks = result.Disks
+	}
+	if len(probe.Disks) == 0 {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	volumes, err := target.Volumes(ctx, plan, &probe)
+	if err != nil {
+		r.logFor(vm.Name, "what the copies' partitions hold could not be read: "+err.Error())
+		return nil, false
+	}
+	if locked := vmVolumesBitLocker(volumes); len(locked) > 0 && len(vmVolumesBitLocker(vm.Volumes)) == 0 {
+		r.logFor(vm.Name, vmVolumesSummary(volumes)+".")
+	}
+	return volumes, true
 }
 
 func mbUnique(list []string) []string {
@@ -2117,7 +2157,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		switch {
 		case !ok:
 			r.mu.Unlock()
-			return errors.New("the recovery point of " + point.Local().Format("2006-01-02 15:04") + " is no longer kept; choose another")
+			return errors.New("the recovery point of " + uiWhen(point) + " is no longer kept; choose another")
 		case found.Latest && vm.State == mbReady:
 			point = time.Time{} // the newest copy: the usual test
 		}
@@ -2560,7 +2600,7 @@ func mbBuildPointChildren(vm *mbVM, testRoot, name string, reach, local func(str
 		}
 		return nil, err
 	}
-	when := vm.testPoint.Local().Format("2006-01-02 15:04")
+	when := uiWhen(vm.testPoint)
 	if log != nil {
 		log("Writing the test disks at the recovery point of " + when + ".")
 	}

@@ -445,7 +445,7 @@ func (a *application) handleHVCheckWatch(response http.ResponseWriter, request *
 	if watch == nil {
 		a.vmwareLog("Stopped the watch after the build of %s.", copyOf.Plan)
 	} else {
-		a.vmwareLog("Watching %s every %d minutes until %s.", copyOf.Plan, watch.Minutes, watch.Until.Local().Format("2006-01-02 15:04"))
+		a.vmwareLog("Watching %s every %d minutes until %s.", copyOf.Plan, watch.Minutes, uiWhen(watch.Until))
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true})
 }

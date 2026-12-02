@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Role checks after a cutover (rolecut.go, AGENTS rule 144): once the new VM
+// Role checks after a cutover (rolecut.go, AGENTS rule 145): once the new VM
 // of a SQL Server or domain controller is fixed up, Migrate-VmGuest.ps1
 // -Mode RoleCheck reads (read-only) whether its roles came up, through the
 // same PowerShell Direct path as the fix-up. The VM is not Done, and its old

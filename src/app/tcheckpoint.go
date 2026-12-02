@@ -321,5 +321,5 @@ func tcNote(r tcRecord, problem string) string {
 	if problem != "" {
 		return "No checkpoint was taken before the new VM's first start (" + problem + "), so there is no checkpoint to go back to."
 	}
-	return "Checkpoint \"" + tcLabel(r.Name) + "\" was taken before the new VM's first start; Go back to it from this VM's row until " + r.RemoveAfter.Local().Format("2006-01-02 15:04") + ", when it is removed by itself."
+	return "Checkpoint \"" + tcLabel(r.Name) + "\" was taken before the new VM's first start; Go back to it from this VM's row until " + uiWhen(r.RemoveAfter) + ", when it is removed by itself."
 }

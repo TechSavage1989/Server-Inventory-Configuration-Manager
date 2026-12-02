@@ -143,7 +143,7 @@ func TestLeftoverVMStopsTheCutoverAndCleanUpCutsOver(t *testing.T) {
 	runner.mu.Lock()
 	got := *mbFindVM(p, "vm-app01")
 	runner.mu.Unlock()
-	if got.State != mbDone || got.Leftover != nil || len(target.deleted) != 1 || len(target.rescanned) != 0 {
+	if got.State != mbDone || got.Leftover != nil || len(target.deleted) != 1 || len(target.rescanned) != 1 {
 		t.Fatalf("vm %+v deleted %v rescanned %v", got, target.deleted, target.rescanned)
 	}
 }

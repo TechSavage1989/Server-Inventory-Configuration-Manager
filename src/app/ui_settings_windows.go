@@ -18,7 +18,9 @@ func (a *application) handleUISettings(response http.ResponseWriter, request *ht
 		writeJSON(response, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "POST is required."})
 		return
 	}
-	var settings uiSettings
+	a.mu.Lock()
+	settings := a.uiSettings // a request that names only one setting keeps the others
+	a.mu.Unlock()
 	decoder := json.NewDecoder(http.MaxBytesReader(response, request.Body, 16*1024))
 	if err := decoder.Decode(&settings); err != nil || decoder.Decode(new(any)) != io.EOF {
 		writeJSON(response, http.StatusBadRequest, map[string]any{"ok": false, "error": "The settings could not be read."})
@@ -35,6 +37,7 @@ func (a *application) handleUISettings(response http.ResponseWriter, request *ht
 		return
 	}
 	a.uiSettings = settings
+	setUITimeFormat(settings.TimeFormat)
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "ui": settings})
 }
 

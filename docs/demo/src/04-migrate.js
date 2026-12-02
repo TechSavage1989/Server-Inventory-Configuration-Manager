@@ -33,7 +33,7 @@ function seedPlans(){
 }
 function fixSteps(name,done){return [{step:'Wait for Windows',status:'done',message:'Windows in '+name+' answered after 1 minute 50 seconds.'},{step:'Hidden VMware adapters',status:'done',message:'Removed 1 hidden vmxnet3 adapter.'},{step:'Network',status:'done',message:'Put 192.0.2.x/24, gateway 192.0.2.1 and DNS 192.0.2.21, 192.0.2.22 on "Ethernet" (matched by MAC). No duplicate address.'},{step:'Data disks',status:'done',message:'All disks online.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools and its leftovers; Windows restarts in 60 seconds.'},(done?{step:'Activation',status:'done',message:'Windows is activated (KMS).'}:{step:'Activation',status:'note',message:'Windows could not reach its KMS host yet. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'})];}
 var live={};
-// Roles of a plan VM (rule 144): set by hand, else named like a domain
+// Roles of a plan VM (rule 145): set by hand, else named like a domain
 // controller or SQL Server.
 function demoRolesOf(v){if(v.role==='none'){return [];}if(v.role){return v.role.split(',');}var n=String(v.name||'').toLowerCase();return /(^|[^a-z])dc\d*([^a-z]|$)/.test(n)?['dc']:(/sql/.test(n)?['sql']:[]);}
 V.roleChecks=V.roleChecks||[];
@@ -323,7 +323,7 @@ function lag(t){return t&&t!==X.ZERO?Math.round((now()-Date.parse(t))/1000):-1;}
 function consolesFor(row,v){var c=[];var src=v&&X.findVM(v.id||row.vm);if(src&&row.state!=='cutover'){c.push({label:'Source VM on VMware',target:{platform:'vmware',id:src.id,name:src.name,host:src.host||''}});}
  if(v&&v.hyperVId){c.push({label:'New VM on Hyper-V',target:{platform:'hyperv',id:v.hyperVId,name:v.name,host:'HV01'}});}
  if(v&&v.test){c.push({label:'Test VM',target:{platform:'hyperv',id:v.test.vmId,name:v.test.name,host:'HV01'}});}return c;}
-function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'Migration plan',name:v.name,detail:'Plan '+p.name,plan:p.id,vm:v.id,tested:!!(v.testedAt&&v.testedAt!==X.ZERO),percent:-1,lagSeconds:-1,wave:v.wave,cutoverAt:v.cutoverAt,nextSync:v.nextSync,lastSync:v.lastSync,limitMinutes:p.settings.syncMinutes,usableAt:v.usableAt,earlierPoints:v.points?v.points.length-1:0};
+function planRow(p,pv,v){var row={key:'plan:'+p.id+'|'+v.id,kind:'plan',method:'Migration plan',name:v.name,detail:'Plan '+p.name,plan:p.id,vm:v.id,tested:!!(v.testedAt&&v.testedAt!==X.ZERO),percent:-1,lagSeconds:-1,wave:v.wave,cutoverAt:v.cutoverAt,cutOver:v.cutOver,nextSync:v.nextSync,lastSync:v.lastSync,limitMinutes:p.settings.syncMinutes,usableAt:v.usableAt,earlierPoints:v.points?v.points.length-1:0};
  if(v.lastMode){row.lastRound={lastMode:v.lastMode,lastVia:v.lastVia,lastTracked:v.lastTracked,lastRead:v.lastRead,lastWritten:v.lastWritten,lastSeconds:v.lastSeconds,lastWhy:v.lastWhy};}
  if(v.seeded&&v.lastSync&&v.state!=='done'){row.lagSeconds=lag(v.lastSync);}
  if(v.live){row.percent=v.live.percent;row.bytesRead=v.live.bytesRead;row.bytesPerSecond=v.live.bytesPerSecond;row.secondsLeft=v.live.secondsLeft;}

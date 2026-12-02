@@ -173,7 +173,7 @@ func replRunTargetTest(ctx context.Context, client replAgentAPI, platform vmTarg
 		case <-time.After(o.Poll):
 		}
 	}
-	log(fmt.Sprintf("Paused at the recovery point of %s UTC.", point.UTC().Format("2006-01-02 15:04:05")))
+	log(fmt.Sprintf("Paused at the recovery point of %s.", uiWhenSec(point)))
 	clone, err := vmTargetTestStart(ctx, platform, source.ID, o.Name, resume, log)
 	if err != nil {
 		return nil, err

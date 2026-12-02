@@ -537,7 +537,7 @@ func (h *hostArchive) Serial() int {
 func hostArchiveStatusOf(record hostArchiveRecord, servers map[string]hostArchiveServer) (string, string, time.Time) {
 	server, ok := servers[hostArchiveServerKey(record.Platform, record.Server)]
 	if ok && record.LastSeen.Before(server.LastRead) {
-		return hostArchiveRemoved, "Not listed by the read of " + record.Server + " on " + server.LastRead.Local().Format("2006-01-02 15:04") + "; last seen " + record.LastSeen.Local().Format("2006-01-02 15:04") + ".", server.LastRead
+		return hostArchiveRemoved, "Not listed by the read of " + record.Server + " on " + uiWhen(server.LastRead) + "; last seen " + uiWhen(record.LastSeen) + ".", server.LastRead
 	}
 	if record.Host != nil {
 		state := strings.ToLower(record.Host.ConnectionState)

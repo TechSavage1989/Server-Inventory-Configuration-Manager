@@ -781,7 +781,7 @@ func (r *dcRunner) Tick() {
 				// A scheduled phase that cannot start is not retried late:
 				// the operator chose that time.
 				p.Schedule = nil
-				p.Note = "The scheduled " + strings.ToLower(dcPhaseNames[s.Phase]) + " at " + s.At.Local().Format("2006-01-02 15:04") + " did not start: " + dcCap(err)
+				p.Note = "The scheduled " + strings.ToLower(dcPhaseNames[s.Phase]) + " at " + uiWhen(s.At) + " did not start: " + dcCap(err)
 				r.saveLocked()
 			}
 			r.mu.Unlock()

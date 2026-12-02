@@ -345,6 +345,7 @@ func (a *application) guestAutoTarget(vm vmMachine, hyperVID, host string) (gues
 	a.mu.Unlock()
 	target := guestTarget{Mode: "direct", VM: vm.Name, User: account.user, password: account.password}
 	if host != "" && !strings.EqualFold(host, a.computerName) {
+		a.localCluster()
 		a.mu.Lock()
 		err := a.guestCheckHostLocked(host)
 		a.mu.Unlock()

@@ -195,7 +195,7 @@ func mbJudgeLeftover(plan *mbPlan, vm *mbVM, info mbLeftoverInfo, now time.Time)
 	}
 	made := ""
 	if t, err := time.Parse(time.RFC3339, info.Created); err == nil {
-		made = ", made " + t.Local().Format("2006-01-02 15:04")
+		made = ", made " + uiWhen(t)
 	}
 	state := strings.ToLower(info.State)
 	if state == "" {
@@ -459,9 +459,9 @@ func (r *mbRunner) runLeftoverCleanup(finder mbLeftoverTarget, deleter mbRollbac
 			return err
 		}
 		r.record(vm.Name, plan.Name, vmActionDone, "Removed the VM "+vm.Name+" an earlier cutover left.")
-		if lo.Direct && len(vm.Disks) > 0 {
+		if len(vm.Disks) > 0 {
 			step(mbLOStepCopies)
-			log("Checking the copies: the removed VM used them directly, so each copy's record is rebuilt from what it holds. The cutover then copies only what differs.")
+			log("Checking the copies: the removed VM ran on them or on a checkpoint of them, so each copy's record is rebuilt from what it holds. The cutover then copies only what differs.")
 			if err := deleter.RescanCopies(ctx, plan, vm, func(percent int) {
 				set(func(v *mbVM) { v.Leftover.Percent = percent })
 			}, log); err != nil {

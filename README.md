@@ -188,6 +188,8 @@ Use the Collection log's search and severity filter to focus on issues; the filt
 
 In the Report Viewer search, `Enter` moves to the next match and `Shift+Enter` to the previous one (`F3` / `Shift+F3` also work); `Esc` clears the search.
 
+The **menu bar** at the top (File, View, Go, Tools, Help) reaches every tool, and the small icon buttons beside it open New migration, Migration plans, All jobs and servers, Replicate servers, Discovery and Roll back in one click (hover for the name). **Right-click any row** of a list (or press the menu key or `Shift+F10`) for that VM, server or job's actions: the ones that do not apply right now are shown greyed, and when rows are ticked the menu also offers the actions for the ticked rows. The details pane under each list has a **Tasks** column that lists every action for the selected item, so nothing is hidden behind Details. **Read again** next to "Moving from" (or `F5`) reads the source vCenter, ESXi or Hyper-V host again so the VM list is current; on list screens `F5` refreshes the list.
+
 **Keyboard shortcuts** (press `?` or choose **Help → Keyboard shortcuts**): `Alt+1` to `Alt+5` switch tabs (Discovery, Collection, Report Viewer, Restore, Migration and replication), `/` or `Ctrl+K` focuses the current tab's search, `Ctrl+S` saves choices and `Ctrl+Enter` starts collection from **Discovery → This server**.
 
 
@@ -633,6 +635,8 @@ Reports stay in the selected output folder. Updates preserve your executable pat
 - **Don't ask:** actions run as soon as you press their button. Only for a test lab.
 
 The choice is saved for your Windows account in `Settings\interface.json`. Whichever you choose, every request still names the VM, plan, job or number of servers it applies to and the application checks it, so a stale page can never act on the wrong one. Wherever this README says an action asks you to confirm, it uses this setting.
+
+**Times.** Every time the application shows, in lists, details, logs, messages and reports, is in this computer's time zone on a 12-hour clock (for example 11:45 PM). Choose **24-hour** under **Help → Settings… → Show times as** to see 23:45 instead; the choice is saved with the confirmation style in `Settings\interface.json`. Times that replication agents report from other servers are shown in this computer's time zone too.
 
 **Update channel.** The application follows the **Stable** channel and is only ever offered stable releases. No test builds are offered at this time, so the Test option is hidden and an installation that had ticked it gets stable releases only. When test builds are offered again: to try new features early, tick **Also offer test builds** under **Help → Settings…**: the update bar then offers whichever is newer, the newest test build (versions such as `3.3.0-test.2`, published as signed GitHub prereleases) or the newest stable release. Untick it to go back to stable releases only; if a test build is installed, the newest stable release is offered in its place. Test builds are signed the same way as stable releases, still download and install only when you choose, and keep your settings. The choice is saved in `Settings\update-channel.json`. On the Test channel the application also asks GitHub's release list (`api.github.com`) for the newest test build.
 
