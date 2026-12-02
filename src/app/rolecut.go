@@ -46,8 +46,10 @@ func rcCheckRole(role string) error {
 }
 
 // rcRolesFor says which roles a VM holds and how that was found. setting is
-// the plan VM's own choice ("" detects it): the SQL Server and DC check when
-// one read the VM, else its name (Windows only).
+// the plan VM's own choice ("" detects it): what Windows said when its roles
+// or the SQL Server and DC check read it, else its name (Windows only). A
+// name alone is only a guess: the page shows no badge for it, but the
+// cutover still treats the VM with care.
 func rcRolesFor(vm vmMachine, setting string) ([]string, string) {
 	switch setting {
 	case rcRoleNone:
@@ -55,8 +57,24 @@ func rcRolesFor(vm vmMachine, setting string) ([]string, string) {
 	case rcRoleSQL, rcRoleDC, rcRoleSQL + "," + rcRoleDC:
 		return strings.Split(setting, ","), "Set by you."
 	}
-	roles := []string{}
+	// What Windows itself says wins over the name (vmroles.go): a read of
+	// the server roles, else the SQL Server and DC check.
+	if vmRolesKnown(vm) {
+		hits := vmFoundRoles(vm)
+		roles := []string{}
+		if vmRoleHas(hits, vmRoleSQL) {
+			roles = append(roles, rcRoleSQL)
+		}
+		if vmRoleHas(hits, vmRoleDC) {
+			roles = append(roles, rcRoleDC)
+		}
+		if len(roles) > 0 {
+			return roles, vmRoleFoundText(vm)
+		}
+		return nil, ""
+	}
 	if vm.Preflight != nil && vm.Preflight.Facts != nil {
+		roles := []string{}
 		if vm.Preflight.sqlServer() {
 			roles = append(roles, rcRoleSQL)
 		}

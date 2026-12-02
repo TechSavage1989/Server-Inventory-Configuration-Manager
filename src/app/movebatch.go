@@ -2657,6 +2657,8 @@ type mbVMView struct {
 	// and how they were found (rolecut.go), filled in by the handler.
 	Roles   []string `json:"roles,omitempty"`
 	RoleWhy string   `json:"roleWhy,omitempty"`
+	// Found are the server roles shown beside the VM (vmRoleBadges).
+	Found []vmRoleHit `json:"found,omitempty"`
 }
 
 type mbPlanView struct {

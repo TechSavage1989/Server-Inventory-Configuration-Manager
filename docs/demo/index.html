@@ -872,8 +872,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .mb-tgroup{display:inline-flex;align-items:center;gap:2px}
 .mb-tgroup:empty,.mb-tgroup:empty+.mb-tsep{display:none}
 .mb-tool.tm-before{box-shadow:inset 2px 0 0 #2563eb}.mb-tool.tm-after{box-shadow:inset -2px 0 0 #2563eb}
-.tb-list{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--s1) var(--s3)}
-.tb-list li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);border:1px solid #e3e8ef;border-radius:6px}
+.tb-list{list-style:none;margin:var(--s2) 0 0;padding:0;column-count:2;column-gap:var(--s3)}@media (max-width:620px){.tb-list{column-count:1}}
+.tb-list li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);border:1px solid #e3e8ef;border-radius:6px;break-inside:avoid;margin-bottom:var(--s1);background:#fff}
+.ro-handle{flex:0 0 auto;min-width:0;width:22px;height:26px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:#7a8aa0;cursor:grab;touch-action:none}.ro-handle:hover,.ro-handle:focus-visible{background:#e8f0fd;color:#1f5fbf}.ro-handle:focus-visible{outline:2px solid #2563eb;outline-offset:0}.ro-handle:active{cursor:grabbing}.ro-handle svg{width:14px;height:14px;fill:currentColor;stroke:none}
+.ro-item.ro-dragging{opacity:.5}.ro-item.ro-before{box-shadow:inset 0 3px 0 #2563eb!important}.ro-item.ro-after{box-shadow:inset 0 -3px 0 #2563eb!important}.ro-item.ro-before.ro-x{box-shadow:inset 3px 0 0 #2563eb!important}.ro-item.ro-after.ro-x{box-shadow:inset -3px 0 0 #2563eb!important}.vm-stage-head .ro-handle{align-self:center}.vm-wave-head .ro-handle,.vm-wave-card .ro-handle{align-self:flex-start}
 .tb-list label{display:flex;align-items:center;gap:var(--s2);flex:1;min-width:0}
 .tb-list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-list .tb-move{min-width:0;width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center}
@@ -881,7 +883,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .status-bar .theme-toggle{display:inline-flex;gap:2px;margin:-2px 0}.status-bar .theme-pick{width:22px;height:18px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.7;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.status-bar .theme-pick:hover{opacity:1}.status-bar .theme-pick[aria-pressed="true"]{opacity:1;background:rgba(127,127,127,.28)}.status-bar .theme-pick .ui-ico{width:13px;height:13px}
 .ui-ico{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
 /* Role badges beside a VM's name (roleBadges). */
-.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
+.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badge.role-exchange{color:#1e4f9c;background:#eaf1fd;border-color:#b5cdf3}.role-badge.role-dns{color:#2f5d1e;background:#eef7e8;border-color:#bfdcae}.role-badge.role-dhcp{color:#7a4a05;background:#fdf3e3;border-color:#ecd09f}.role-badge.role-ca{color:#8a1f3d;background:#fcecf1;border-color:#efb8c8}.role-badge.role-iis{color:#0b5c84;background:#e7f4fb;border-color:#a8d4ea}.role-badge.role-rds{color:#4b3f8f;background:#efedfa;border-color:#c9c3ee}.role-badge.role-hyperv{color:#0d4f73;background:#e6f1f7;border-color:#a6cbe0}.role-badge.role-file{color:#6b5205;background:#fbf5dc;border-color:#e3d18e}.role-badge.role-print{color:#4a4f57;background:#f1f2f4;border-color:#c8ccd3}.role-badge.role-guess{color:#5a606b;background:transparent;border-color:#9aa1ad;font-weight:500}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
 .ctx-ico{display:inline-flex;width:16px;justify-content:center;flex:none;color:#3c5a87}
 .help-list button:disabled .ctx-ico{color:#b8c2cf}
 .ctx-menu{min-width:230px;max-width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
@@ -1168,7 +1170,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.5.4. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.5.5. Update checks begin after startup.</div>
         <details class="update-whatsnew hidden" id="updateWhatsNew"><summary>What&#39;s new</summary><ul class="update-notes hidden" id="updateNotes"></ul></details>
       </div>
       <div class="update-actions">
@@ -2550,7 +2552,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.4</strong> · Collector <strong>v3.5.4</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.5</strong> · Collector <strong>v3.5.5</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2635,7 +2637,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
 </dialog>
 <dialog class="shortcuts-dialog restore-dialog" id="tbDialog" aria-labelledby="tbDialogTitle">
   <div class="shortcuts-head"><h2 id="tbDialogTitle">Customize toolbar</h2></div>
-  <div class="restore-dialog-body"><p>Tick the tools the toolbar shows and put them in the order you want. You can also drag a toolbar button, or right-click it.</p>
+  <div class="restore-dialog-body"><p>Tick the tools the toolbar shows. Drag a tool by its grip to put it in order (or focus the grip and use the arrow keys). You can also drag a toolbar button itself, or right-click it.</p>
   <label class="vm-check tb-ctx-choice"><input type="checkbox" id="tbShowContext"> Show the actions of the screen I am on (they change with each tool)</label>
   <ul class="tb-list" id="tbList" aria-label="Toolbar tools"></ul></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="tbReset" type="button">Put back the usual toolbar</button><button class="primary-button" id="tbClose" type="button">Done</button></div>
@@ -2754,6 +2756,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <div class="set-row"><label class="set-name" for="cfmStyleSelect">Before an action changes a server, VM, plan or job</label><select id="cfmStyleSelect" data-setting="confirmStyle" aria-describedby="cfmStyleHint"><option value="tick">Tick a box (recommended)</option><option value="prompt">Ask in a dialog</option><option value="typed">Type the name</option><option value="none">Don't ask</option></select><small class="set-hint" id="cfmStyleHint"></small></div>
       <div class="set-row"><label class="set-name" for="timeFormatSelect">Show times as</label><select id="timeFormatSelect" data-setting="timeFormat" aria-describedby="timeFormatHint"><option value="12">12-hour (11:45 PM)</option><option value="24">24-hour (23:45)</option></select><small class="set-hint" id="timeFormatHint"></small></div>
       <div class="set-row"><label class="set-name" for="themeSelect">Appearance</label><select id="themeSelect" data-setting="theme" aria-describedby="themeHint"><option value="">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select><small class="set-hint" id="themeHint"></small></div>
+      <div class="set-row"><label class="set-name" for="roleDetectSelect">Find server roles</label><select id="roleDetectSelect" data-setting="roleDetect" aria-describedby="roleDetectHint"><option value="on">Automatically, inside running Windows VMs</option><option value="off">Only when I ask</option></select><small class="set-hint" id="roleDetectHint"></small></div>
       <div class="set-row set-folder"><label class="set-name" for="setOutputRoot">Save everything in</label><small class="set-hint" id="setOutputHint">Discovery reads, migration and verification reports, support bundles and This server's packages, each in a folder of its own inside it.</small><input id="setOutputRoot" type="text" spellcheck="false" autocomplete="off" maxlength="260" aria-describedby="setOutputHint" placeholder="C:\Reports"><div class="migrate-inline-status" id="setOutputStatus" role="status" aria-live="polite"></div><div class="out-tidy" id="setTidy"><span class="out-tidy-text"></span><button class="secondary-button" type="button" data-out-tidy>Move earlier output here&hellip;</button></div></div>
     </fieldset>
     <div class="helper set-status" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
@@ -2819,8 +2822,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.5.4 · Collector v3.5.4</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.4.</div></div>
+    <div class="about-versions">Interface v3.5.5 · Collector v3.5.5</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.5.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -3299,43 +3302,66 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rcRolesText(roles){var r=vmArr(roles);return r.length?r.map(function(x){return rcRoleWords[x]||x;}).join(' and '):'None';}
   // Role badges (owner 2026-12-02: "VMs with detected roles should have a
   // visual indicator of the role next to it in the list and also displayed
-  // in the details"). rolesOf reads what the server sent (a plan VM's or a
-  // row's roles and roleWhy, from rcRolesFor) or works it out for a
-  // Discovery VM the same way (the SQL Server and DC check, else its name),
-  // else looks the name up in the open inventory and the migration plans.
-  // A role guessed from the name only is drawn with a dashed edge.
-  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'}};
+  // in the details"; then "the SQL and Domain Controller or other badges
+  // should be placed by some kind of true discovery, not just by name").
+  // Badges show only roles Windows itself reported (vmroles.go: a VM's
+  // roleScan, a plan VM's or a row's found, else the SQL Server and DC check)
+  // and roles the operator set. A role guessed from the name alone is no
+  // badge: the details show it as a dashed suggestion with how to confirm it.
+  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'},exchange:{word:'Exchange',name:'Exchange Server',icon:'roleExchange'},
+    dns:{word:'DNS',name:'DNS server',icon:'roleDns'},dhcp:{word:'DHCP',name:'DHCP server',icon:'roleDhcp'},ca:{word:'CA',name:'Certificate authority',icon:'roleCa'},
+    iis:{word:'IIS',name:'Web server (IIS)',icon:'roleIis'},rds:{word:'RDS',name:'Remote Desktop server',icon:'roleRds'},hyperv:{word:'Hyper-V',name:'Hyper-V host',icon:'roleHyperv'},
+    file:{word:'Files',name:'File server',icon:'roleFile'},print:{word:'Print',name:'Print server',icon:'rolePrint'}};
+  var roleOrder=['sql','dc','exchange','dns','dhcp','ca','iis','rds','hyperv','file','print'];
   function roleHow(why){why=String(why||'');return /^Named like/.test(why)?'name':(/^Set by you/.test(why)?'set':(why?'check':''));}
+  function roleScanOk(s){return !!(s&&!s.error&&s.checkedAt&&!/^0001-/.test(s.checkedAt));}
+  function roleNameGuess(vm){var r=[];if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}}return r;}
   function rolesOfVm(vm){
-    var p=vm&&vm.preflight,f=p&&p.facts,r=[];
-    if(f){if(f.sql&&vmArr(f.sql.instances).length){r.push('sql');}if(f.dc&&f.dc.isDC){r.push('dc');}if(r.length){return {roles:r,why:'Found by the SQL Server and DC check.'};}}
-    if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}
-      if(r.length){return {roles:r,why:'Named like '+r.map(function(x){return x==='sql'?'a SQL Server':'a domain controller';}).join(' and ')+'; run SQL and DC checks in Discovery to be sure.'};}}
-    return {roles:[],why:''};
+    var p=vm&&vm.preflight,f=p&&p.facts,hits=[];
+    if(roleScanOk(vm&&vm.roleScan)){return {hits:vmArr(vm.roleScan.found),why:'Found inside Windows on '+fmtDay(vm.roleScan.checkedAt)+'.',scanned:true};}
+    if(f){if(f.sql&&vmArr(f.sql.instances).length){hits.push({role:'sql',evidence:vmArr(f.sql.instances).length+' SQL Server instance(s)'});}if(f.dc&&f.dc.isDC){hits.push({role:'dc',evidence:'Windows says it is a domain controller'});}
+      if(hits.length){return {hits:hits,why:'Found by the SQL Server and DC check.'};}}
+    return {hits:[],why:'',suggest:roleNameGuess(vm||{})};
   }
   function rolesByName(name){
     var n=String(name||'').toLowerCase();if(!n){return null;}
     var plans=vmArr(typeof mpState!=='undefined'&&mpState?mpState.plans:null);
-    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&Array.isArray(vs[j].roles)){return {roles:vs[j].roles,why:vs[j].roleWhy||''};}}}
+    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&(Array.isArray(vs[j].found)||Array.isArray(vs[j].roles))){return rolesOfServer(vs[j]);}}}
     var inv=typeof vmInventory!=='undefined'&&vmInventory?vmArr(vmInventory.vms):[];
     for(var k=0;k<inv.length;k++){if(String(inv[k].name).toLowerCase()===n){return rolesOfVm(inv[k]);}}
     return null;
   }
+  // What the server sent for a plan VM or a row: found (with evidence), else
+  // roles with roleWhy (older answers); a name guess is only a suggestion.
+  function rolesOfServer(x){
+    if(Array.isArray(x.found)){return {hits:x.found,why:x.roleWhy||''};}
+    if(roleHow(x.roleWhy)==='name'){return {hits:[],why:x.roleWhy||'',suggest:vmArr(x.roles)};}
+    return {hits:vmArr(x.roles).map(function(k){return {role:k,evidence:''};}),why:x.roleWhy||''};
+  }
   function rolesOf(x){
-    if(!x){return {roles:[],why:''};}
-    if(typeof x==='string'){return rolesByName(x)||{roles:[],why:''};}
-    var out=Array.isArray(x.roles)?{roles:x.roles,why:x.roleWhy||''}:(x.preflight!==undefined||x.guestOs!==undefined||x.guestId!==undefined?rolesOfVm(x):(rolesByName(x.name)||{roles:[],why:''}));
-    return {roles:vmArr(out.roles).filter(function(k){return roleKinds[k];}),why:out.why||''};
+    var out;
+    if(!x){out=null;}else if(typeof x==='string'){out=rolesByName(x);}
+    else if(Array.isArray(x.found)||Array.isArray(x.roles)){out=rolesOfServer(x);}
+    else if(x.preflight!==undefined||x.roleScan!==undefined||x.guestOs!==undefined||x.guestId!==undefined){out=rolesOfVm(x);}
+    else{out=rolesByName(x.name);}
+    out=out||{hits:[],why:''};
+    var seen={},hits=vmArr(out.hits).filter(function(h){if(!h||!roleKinds[h.role]||seen[h.role]){return false;}seen[h.role]=1;return true;});
+    hits.sort(function(a,b){return roleOrder.indexOf(a.role)-roleOrder.indexOf(b.role);});
+    var suggest=vmArr(out.suggest).filter(function(k){return roleKinds[k]&&!seen[k];});
+    return {hits:hits,roles:hits.map(function(h){return h.role;}),why:out.why||'',suggest:suggest,scanned:!!out.scanned};
   }
   // The badges of x, or null when it holds no role. full writes the role's
-  // whole name (details panes); lists show its short word with the whole
-  // name and how it was found on hover.
+  // whole name (details panes) and adds name-only suggestions; lists show
+  // its short word with the whole name and the evidence on hover.
   function roleBadges(x,full){
-    var r=rolesOf(x);if(!r.roles.length){return null;}
-    var how=roleHow(r.why),box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
-    r.roles.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-'+k+(how==='name'?' guess':''));b.setAttribute('data-role',k);
-      var tip=kind.name+(how==='name'?' (guessed from its name)':'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+    var r=rolesOf(x);if(!r.hits.length&&!(full&&r.suggest.length)){return null;}
+    var box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
+    r.hits.forEach(function(h){var k=h.role,kind=roleKinds[k],b=el('span','role-badge role-'+k);b.setAttribute('data-role',k);
+      var tip=kind.name+(h.evidence?': '+h.evidence:'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
       b.appendChild(uiIcon(kind.icon,'role-ico'));b.appendChild(el('span','role-word',full?kind.name:kind.word));box.appendChild(b);});
+    if(full){r.suggest.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-guess guess');b.setAttribute('data-role-suggest',k);
+      var tip='Not confirmed: only its name suggests a '+kind.name+'. Detect roles to read what Windows runs.';b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+      b.appendChild(el('span','role-word',kind.name+'?'));box.appendChild(b);});}
     return box;
   }
   // The role badges after a list row's name element (nm), once.
@@ -6892,19 +6918,20 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var setHints={
     confirmStyle:{tick:'An "I understand" box beside the button says what will happen. Tick it, then press the button.',prompt:'Pressing the button opens a dialog that says what will happen, with Continue and Cancel.',typed:'Type the VM, server, plan or job name, or the number of servers.',none:'Actions run as soon as you press their button. Only for a test lab.'},
     timeFormat:{'12':'Every time in lists, details, logs and reports, in this computer\'s time zone.','24':'The same times on a 24-hour clock.'},
-    theme:{'':'Light or dark, as Windows is set. It changes when Windows does.',light:'Dark text on light backgrounds.',dark:'Light text on dark backgrounds, easier on the eyes in a dark room.'}
+    theme:{'':'Light or dark, as Windows is set. It changes when Windows does.',light:'Dark text on light backgrounds.',dark:'Light text on dark backgrounds, easier on the eyes in a dark room.'},
+    roleDetect:{on:'Reads over PowerShell remoting, once a day per VM, which roles Windows runs (SQL Server, domain controller, DNS, DHCP, IIS, file and print sharing and more), so badges show what is real. Read only.',off:'Roles are read only by Detect roles again and the SQL Server and DC checks.'}
   };
-  function setValues(){return {confirmStyle:cfmStyle(),timeFormat:timeIs24()?'24':'12',theme:themeSetting()};}
+  function setValues(){return {confirmStyle:cfmStyle(),timeFormat:timeIs24()?'24':'12',theme:themeSetting(),roleDetect:latestState&&latestState.ui&&latestState.ui.noRoleDetect?'off':'on'};}
   function setHintFor(sel){var h=byId(sel.getAttribute('aria-describedby'));if(h){h.textContent=(setHints[sel.getAttribute('data-setting')]||{})[sel.value]||'';}}
   function setGeneralFill(){var v=setValues();Array.prototype.forEach.call(document.querySelectorAll('#generalSettings select[data-setting]'),function(sel){sel.value=v[sel.getAttribute('data-setting')];setHintFor(sel);});}
   byId('settingsDialog').addEventListener('change',function(e){
-    var r=e.target;if(!r.matches||!r.matches('#generalSettings select[data-setting]')){return;}var key=r.getAttribute('data-setting'),before=setValues()[key],status=byId('settingsStatus'),body={};body[key]=r.value;setHintFor(r);
+    var r=e.target;if(!r.matches||!r.matches('#generalSettings select[data-setting]')){return;}var key=r.getAttribute('data-setting'),before=setValues()[key],status=byId('settingsStatus'),body={};body[key]=r.value;if(key==='roleDetect'){body={noRoleDetect:r.value==='off'};}setHintFor(r);
     if(key==='theme'){themeApply(r.value);}
     request('POST','/api/ui-settings',body,function(err,data){
       if(err){status.textContent=err;status.className='helper set-status error';r.value=before;setHintFor(r);if(key==='theme'){themeApply(before);}return;}
       if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},body);}
       var name=r.options[r.selectedIndex].textContent;
-      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper set-status';
+      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='roleDetect'?'Saved. Server roles: '+name+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper set-status';
       if(latestState){renderState(latestState);}if(typeof renderNw==='function'&&activeTab==='wizard'){renderNw();}
     });
   });
@@ -9251,7 +9278,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       ready.appendChild(row);
     }
     box.appendChild(el('div','vm-tree-facts','Readiness is checked again whenever the inventory is read or the target platform changes. Nothing on '+(vm.source==='hyperv'?'the Hyper-V host':'vCenter or ESXi')+' is changed by checking.'));
-    if(r.status!=='skip'){renderVmPreflight(box,vm);}
+    if(r.status!=='skip'){renderVmServerRoles(box,vm);renderVmPreflight(box,vm);}
   }
   function renderVmConfigureTab(box,vm){
     var dc=vm.datacenter,w=vmWords(),media=vmArr(vm.connectedMedia),pass=vmArr(vm.passthrough);
@@ -9956,6 +9983,39 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   ['mousedown','wheel'].forEach(function(t){window.addEventListener(t,function(e){if(tmMenuEl&&!(e.target&&e.target.nodeType===1&&tmMenuEl.contains(e.target))){tmMenuClose(false);}},true);});
   ['resize','blur'].forEach(function(t){window.addEventListener(t,function(e){if(e.target===window){tmMenuClose(false);}});});
+  // Reorder by dragging (2026-12-02, owner: "these should be draggable to
+  // reposition. these arrows are very tedious"). reorderList puts a grip on
+  // each item of a list that can be put in order: drag it (a line shows
+  // where it lands) or focus it and press the arrow keys, Home or End.
+  // o.item selects the items, o.key names one, o.name says what it is and
+  // o.move(from,to) moves the item at index from to index to and redraws;
+  // the grip of the moved item is focused again afterwards.
+  var roDrag=null;
+  function roGrip(){var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+    [[6,3.5],[10,3.5],[6,8],[10,8],[6,12.5],[10,12.5]].forEach(function(c){var k=document.createElementNS(ns,'circle');k.setAttribute('cx',c[0]);k.setAttribute('cy',c[1]);k.setAttribute('r','1.4');svg.appendChild(k);});return svg;}
+  function roItems(box,o){return Array.prototype.filter.call(box.querySelectorAll(o.item),function(n){return n.closest('[data-ro-list]')===box;});}
+  function roClear(box){Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after,.ro-dragging'),function(n){n.classList.remove('ro-before','ro-after','ro-dragging','ro-x');});}
+  function roAcross(items,n){var i=items.indexOf(n),m=items[i+1]||items[i-1];if(!m){return false;}var a=n.getBoundingClientRect(),b=m.getBoundingClientRect();return Math.abs(a.top-b.top)<a.height/2;}
+  function roHandle(box,o,n,index,count){var b=document.createElement('button');b.type='button';b.className='ro-handle';b.draggable=true;var nm=o.name(n);
+    b.setAttribute('data-ro-handle',o.key(n));b.title='Drag to move '+nm+', or press the arrow keys';b.setAttribute('aria-label','Move '+nm+': position '+(index+1)+' of '+count+'. Drag, or use the arrow keys, Home and End.');b.appendChild(roGrip());
+    b.addEventListener('keydown',function(e){var items=roItems(box,o),i=items.indexOf(n),to=-1;if(e.key==='ArrowUp'||e.key==='ArrowLeft'){to=i-1;}else if(e.key==='ArrowDown'||e.key==='ArrowRight'){to=i+1;}else if(e.key==='Home'){to=0;}else if(e.key==='End'){to=items.length-1;}else{return;}
+      e.preventDefault();e.stopPropagation();if(to<0||to>=items.length||to===i){return;}roMove(box,o,i,to,o.key(n));});
+    b.addEventListener('dragstart',function(e){e.stopPropagation();roDrag={box:box,node:n};n.classList.add('ro-dragging');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reorder',o.key(n));var r=n.getBoundingClientRect();e.dataTransfer.setDragImage(n,Math.min(24,r.width/2),Math.min(16,r.height/2));}catch(err){}});
+    b.addEventListener('dragend',function(){roClear(box);roDrag=null;});
+    return b;}
+  function roMove(box,o,from,to,key){key=o.move(from,to)||key;var h=box.querySelector('[data-ro-handle="'+String(key).replace(/["\\]/g,'\\$&')+'"]');if(h){h.focus();}}
+  function reorderList(box,o){box.setAttribute('data-ro-list','');box.roOpts=o;var items=roItems(box,o);
+    items.forEach(function(n,i){n.classList.add('ro-item');if(n.querySelector(':scope > .ro-handle, :scope > * > .ro-handle')){return;}var h=roHandle(box,o,n,i,items.length),at=o.place?o.place(n):n;at.insertBefore(h,at.firstChild);});
+    if(box.roWired){return;}box.roWired=true;
+    var target=function(e){var t=e.target.closest&&e.target.closest('.ro-item');return t&&t.closest('[data-ro-list]')===box?t:null;};
+    var side=function(e,t){var items=roItems(box,box.roOpts),x=roAcross(items,t),r=t.getBoundingClientRect();return {after:x?e.clientX>r.left+r.width/2:e.clientY>r.top+r.height/2,x:x};};
+    box.addEventListener('dragover',function(e){if(!roDrag||roDrag.box!==box){return;}e.preventDefault();e.stopImmediatePropagation();try{e.dataTransfer.dropEffect='move';}catch(err){}
+      var t=target(e);Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after'),function(x){if(x!==t){x.classList.remove('ro-before','ro-after','ro-x');}});
+      if(t&&t!==roDrag.node){var sd=side(e,t);t.classList.toggle('ro-after',sd.after);t.classList.toggle('ro-before',!sd.after);t.classList.toggle('ro-x',sd.x);}},true);
+    box.addEventListener('dragleave',function(e){if(roDrag&&roDrag.box===box&&!box.contains(e.relatedTarget)){Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after'),function(x){x.classList.remove('ro-before','ro-after','ro-x');});}},true);
+    box.addEventListener('drop',function(e){if(!roDrag||roDrag.box!==box){return;}e.preventDefault();e.stopImmediatePropagation();var o2=box.roOpts,t=target(e),d=roDrag.node;roClear(box);roDrag=null;if(!t||t===d){return;}
+      var items=roItems(box,o2),from=items.indexOf(d),at=items.indexOf(t);if(from<0||at<0){return;}var to=at+(side(e,t).after?1:0);if(to>from){to--;}if(to===from){return;}roMove(box,o2,from,to,o2.key(d));},true);
+  }
   function tmClearMarks(strip){Array.prototype.forEach.call(strip.querySelectorAll('.tm-before,.tm-after,.tm-dragging'),function(n){n.classList.remove('tm-before','tm-after','tm-dragging');});}
   // Pinned list layout (rule 135): a list page puts its summary and the
   // buttons that act on the whole list in .dock-top, which stays at the top
@@ -10524,6 +10584,27 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
   }
   function vmFindVm(id){var list=vmArr(vmInventory&&vmInventory.vms);for(var i=0;i<list.length;i++){if(list[i].id===id){return list[i];}}return null;}
+  // Server roles Windows reported (vmroles.go), with what showed each and
+  // Detect roles again. Read only: nothing is installed or changed.
+  function renderVmServerRoles(box,vm){
+    if(!pfWindows(vm)){return;}
+    var s=vmDrawerSection(box,'Server roles','Read inside Windows, read only');s.id='vmRolesSection';
+    var r=rolesOf(vm),sc=vm.roleScan,rd=(latestState&&latestState.roleDetect)||{},running=vmArr(rd.running).indexOf(vm.id)>=0;
+    if(r.hits.length){s.appendChild(vmKv(r.hits.map(function(h){return [roleKinds[h.role].name,h.evidence||r.why];})));}
+    var line=el('div','migrate-detail');line.setAttribute('data-vm-roles-status','');
+    if(running){line.textContent='Reading the roles Windows runs now…';}
+    else if(roleScanOk(sc)){line.textContent=(r.hits.length?'Found':'No server roles found')+' inside Windows on '+fmtWhen(sc.checkedAt)+'.'+(sc.tryError?' The last try could not reach it: '+sc.tryError:'');}
+    else if(sc&&sc.error){line.className='migrate-detail warning';line.textContent='Could not read its roles: '+(sc.errorSummary||sc.error);}
+    else if(r.hits.length){line.textContent=r.why;}
+    else if(r.suggest.length){line.className='migrate-detail warning';line.textContent='Not confirmed: only its name suggests a '+r.suggest.map(function(k){return roleKinds[k].name;}).join(' and ')+'. Detect roles to read what Windows runs.';}
+    else{line.textContent=rd.enabled===false?'Not read yet. Automatic detection is off in Help > Settings.':(vm.powerState==='poweredOn'?'Not read yet. Roles are read automatically while the VM runs.':'Roles are read while the VM runs.');}
+    s.appendChild(line);
+    var b=vmActionButton(running?'Detecting roles…':'Detect roles again','Reads which roles Windows runs (SQL Server, domain controller, DNS, DHCP, IIS, file and print sharing, Hyper-V, Exchange, Remote Desktop, certificate authority) over PowerShell remoting. Changes nothing.',function(){
+      b.disabled=true;b.textContent='Detecting roles…';
+      request('POST','/api/vmware/roles',{ids:[vm.id]},function(err){if(err){b.disabled=false;b.textContent='Detect roles again';notice(err,true);return;}notice('Reading the roles Windows runs in '+vm.name+'. Read only.');});});
+    b.setAttribute('data-vm-detect-roles',vm.id);b.disabled=running||!pfComputerOf(vm);if(!pfComputerOf(vm)){offWhy(b,'Its computer name and address are not known: read its server again while it runs with VMware Tools or Hyper-V integration services.');}
+    var row=el('div','vm-move-actions');row.appendChild(b);s.appendChild(row);
+  }
   // The check's facts on the VM's readiness page.
   function renderVmPreflight(box,vm){
     if(!pfWindows(vm)){return;}
@@ -11069,9 +11150,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var wl=el('label','','Wave moved'),wi=document.createElement('input');wi.type='number';wi.min='0';wi.max='99';wi.step='1';wi.value=st.wave?String(st.wave):'';wi.setAttribute('data-stage-wave',String(i));wi.addEventListener('input',function(){var n=parseInt(wi.value,10);st.wave=isNaN(n)?0:Math.max(0,Math.min(99,n));vmMarkPlanDirty();});wl.appendChild(wi);head.appendChild(wl);
       var ml=el('label','vm-check'),mi=document.createElement('input');mi.type='checkbox';mi.checked=!!st.moveFirst||!st.host;mi.disabled=!st.host;mi.setAttribute('data-stage-first',String(i));mi.addEventListener('change',function(){st.moveFirst=mi.checked;vmMarkPlanDirty();});ml.appendChild(mi);ml.appendChild(el('span','','Move the wave before the host is emptied'));ml.title='Needed for the last host: no '+src+' host is left to take its VMs.';head.appendChild(ml);
       var nl=el('label','vm-stage-notes','Notes'),ni=document.createElement('input');ni.type='text';ni.maxLength=500;ni.value=st.notes||'';ni.addEventListener('input',function(){st.notes=ni.value;vmMarkPlanDirty();});nl.appendChild(ni);head.appendChild(nl);
-      var move=function(d){var j=i+d;if(j<0||j>=stages.length){return;}var t=stages[i];stages[i]=stages[j];stages[j]=t;vmMarkPlanDirty();renderVmStages();};
-      var up=el('button','secondary-button','Up');up.type='button';up.disabled=i===0;up.setAttribute('aria-label','Move stage '+(i+1)+' up');up.addEventListener('click',function(){move(-1);});head.appendChild(up);
-      var dn=el('button','secondary-button','Down');dn.type='button';dn.disabled=i===stages.length-1;dn.setAttribute('aria-label','Move stage '+(i+1)+' down');dn.addEventListener('click',function(){move(1);});head.appendChild(dn);
       var rm=el('button','secondary-button','Remove');rm.type='button';rm.setAttribute('aria-label','Remove stage '+(i+1));rm.addEventListener('click',function(){stages.splice(i,1);vmMarkPlanDirty();renderVmStages();});head.appendChild(rm);
       card.appendChild(head);
       if(rep){
@@ -11082,6 +11160,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       }else{card.appendChild(el('div','vm-sub','Save the plan to check this stage on both sides.'));}
       box.appendChild(card);
     });
+    reorderList(box,{item:'.vm-stage[data-stage]',key:function(n){return 'stage'+n.getAttribute('data-stage');},name:function(n){return 'stage '+(Number(n.getAttribute('data-stage'))+1);},place:function(n){return n.querySelector('.vm-stage-head');},
+      move:function(from,to){var st=stages.splice(from,1)[0];stages.splice(to,0,st);vmMarkPlanDirty();renderVmStages();return 'stage'+to;}});
     if(!stages.length){box.appendChild(el('div','vm-note','No stages yet. Suggest stages drafts one per host, or Add stage to build them yourself.'));}
     byId('vmStagesSummary').textContent=vmRolling&&!vmPlanDirty?({ok:'Every stage fits.',tight:'Some stages are tight: read their notes.',over:'Some stages do not fit: change the order, the waves or the stages.'}[vmRolling.status]||''):(vmPlanDirty?'Save the plan to check the stages again.':'');
     var hb=byId('vmRollingHosts');hb.textContent='';vmArr(vmRolling&&vmRolling.hosts).forEach(function(h){var tr=el('tr','');tr.appendChild(el('td','',h.name+(h.managementIp?' ('+h.managementIp+')':'')));tr.appendChild(el('td','',String(h.cores||'?')));tr.appendChild(el('td','',h.memoryBytes?formatBytesShort(h.memoryBytes):'?'));tr.appendChild(el('td','',h.nics?String(h.nics):'?'));tr.appendChild(el('td','',h.vms+' ('+formatBytesShort(h.vmMemoryBytes||0)+')'));hb.appendChild(tr);});
@@ -11185,7 +11265,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     vmWaveList().sort(function(a,b){return a.wave-b.wave;});
   }
   function vmWaveCompact(){var map={};vmWaveNumbers().forEach(function(n,i){map[n]=i+1;});vmArr(vmPlan.vms).forEach(function(p){if(p.wave>0&&!map.hasOwnProperty(p.wave)){map[p.wave]=p.wave;}});vmWaveRenumber(map);}
-  function vmWaveMove(n,step){var nums=vmWaveNumbers(),i=nums.indexOf(n),j=i+step;if(i<0||j<0||j>=nums.length){return;}var map={};map[n]=nums[j];map[nums[j]]=n;vmWaveRenumber(map);vmWaveChanged();}
   function vmWaveMerge(n){var nums=vmWaveNumbers(),i=nums.indexOf(n);if(i<1){return;}var into=nums[i-1],from=vmWaveInfo(n),to=vmWaveEnsure(into);
     vmArr(vmPlan.vms).forEach(function(p){if(p.wave===n){p.wave=into;vmHand(p);}});
     if(from&&from.notes){to.notes=((to.notes?to.notes+' ':'')+from.notes).slice(0,500);}to.edited=true;
@@ -11209,7 +11288,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     order.forEach(function(key,index){
       var list=lanes[key]||[],isWave=/^\d+$/.test(key),n=isWave?Number(key):0;
       if(!isWave&&!list.length){return;}
-      var card=el('section','vm-wave-card'+(isWave?'':' vm-wave-lane-'+key));card.setAttribute('data-wave-lane',key);
+      var card=el('section','vm-wave-card'+(isWave?'':' vm-wave-lane-'+key));card.setAttribute('data-wave-lane',key);if(isWave){card.setAttribute('data-wave-num',key);}
       var head=el('div','vm-wave-head');
       if(isWave){
         var w=vmWaveEnsure(n);
@@ -11234,8 +11313,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         card.appendChild(vmWaveField('text',w.notes,'Notes for wave '+n,function(v){w.notes=v;w.edited=true;},{maxlength:'500',placeholder:'Notes for this wave (change ticket, contacts)','class':'vm-wave-notes'}));
         var acts=el('div','vm-wave-actions'),pos=nums.indexOf(n);
         var mk=function(label,attr,disabled,fn,title){var b=el('button','secondary-button',label);b.type='button';b.setAttribute('data-wave-act',attr);b.setAttribute('data-wave',String(n));b.disabled=!!disabled;if(title){b.title=title;}b.addEventListener('click',fn);acts.appendChild(b);};
-        mk('Move earlier','up',pos<1,function(){vmWaveMove(n,-1);},'Swap with the wave before it');
-        mk('Move later','down',pos>=nums.length-1,function(){vmWaveMove(n,1);},'Swap with the wave after it');
         mk('Merge into wave '+(pos>0?nums[pos-1]:''),'merge',pos<1,function(){vmWaveMerge(n);},'Move every VM of this wave into the wave before it');
         mk('Split ticked VMs out','split',false,function(){vmWaveSplit(n);},'Move the ticked VMs of this wave into a new wave right after it');
         mk('Select all','select',!list.length,function(){vmSetPicked(list.map(function(p){return p.id;}),true);});
@@ -11244,6 +11321,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       }
       box.appendChild(card);
     });
+    reorderList(box,{item:'.vm-wave-card[data-wave-num]',key:function(c){return 'wave'+c.getAttribute('data-wave-num');},name:function(c){return 'wave '+c.getAttribute('data-wave-num');},place:function(c){return c.querySelector('.vm-wave-head');},
+      move:function(from,to){var cur=vmWaveNumbers(),order=cur.slice(),moved=order.splice(from,1)[0];order.splice(to,0,moved);var map={};order.forEach(function(n,i){if(n!==cur[i]){map[n]=cur[i];}});vmWaveRenumber(map);vmWaveChanged('Moved wave '+moved+' to wave '+cur[to]+'.');return 'wave'+cur[to];}});
   }
   function vmDropIds(e){var id=e.dataTransfer.getData('text/plain');if(!id){return [];}if(vmPicked[id]){return vmPickedIds();}return [id];}
   function vmBulkPrepareFor(vm){
@@ -13296,6 +13375,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     back.disabled=sr.step===0||sr.busy||(sr.step===4);back.style.visibility=sr.step===4?'hidden':'';
     if(sr.err&&!sr.list){box.appendChild(el('p','',''));srWhyText(sr.err,true);next.disabled=true;return;}
     if(!sr.list){next.disabled=true;return;}
+    if(!sr.list.length){box.appendChild(el('p','','No reports could be listed.'));srWhyText('This version listed no reports. Close this window and open Write reports again; if it stays empty, export a support bundle from Help and send it in.',true);next.disabled=true;return;}
     [srStepReports,srStepOptions,srStepFormats,srStepPreview,srStepWritten][sr.step](box);
   }
   function srOptSummary(){var bits=[];if(sr.opt.detail==='summary'){bits.push('Summary');}if(sr.opt.group){bits.push('Grouped');}if(sr.opt.since||sr.opt.until){bits.push('Dates');}if(sr.opt.theme==='dark'){bits.push('Dark');}return bits.join(', ')||srCustomerText();}
@@ -13307,8 +13387,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var last=srRemembered().kinds.filter(function(id){return sr.list.some(function(k){return k.id===id;});});
     if(last.length){var lb=el('button','secondary-button','Pick last time\u2019s ('+last.length+')');lb.type='button';lb.id='srLast';lb.addEventListener('click',function(){sr.picked={};last.forEach(function(id){sr.picked[id]=true;});srRender();});tools.appendChild(lb);}
     box.appendChild(tools);
-    SR_GROUPS.forEach(function(g){
-      var kinds=sr.list.filter(function(k){return (k.group||'migration')===g[0];});if(!kinds.length){return;}
+    var known={};SR_GROUPS.forEach(function(g){known[g[0]]=true;});
+    SR_GROUPS.concat([['','Other reports']]).forEach(function(g){
+      var kinds=sr.list.filter(function(k){var id=String(k.group||'migration').toLowerCase();return g[0]?id===g[0]:!known[id];});if(!kinds.length){return;}
       box.appendChild(el('h4','sr-group',g[1]));
       var grid=el('div','gd-choices');grid.setAttribute('data-sr-group',g[0]);
       kinds.forEach(function(k){var b=wzChoice('data-sr-kind',k.id,k.title,k.what,!!sr.picked[k.id]);b.appendChild(el('span','sr-choice-for','For: '+k['for']));
@@ -18156,6 +18237,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     domain:['M8 1.5l6 3v4c0 3.2-2.6 5.4-6 6-3.4-.6-6-2.8-6-6v-4z','M5.5 8l2 2 3-3.5'],
     roleSql:['M1.5 2.5h13v11h-13z','M1.5 6h13','M1.5 9.75h13','M6 6v7.5','M10.5 6v7.5'],
     roleDc:['M6 1.5h4v3H6z','M1.5 11.5h4v3h-4z','M10.5 11.5h4v3h-4z','M8 4.5V8','M3.5 8h9','M3.5 8v3.5','M12.5 8v3.5'],
+    roleExchange:['M1.5 3.5h10v8h-10z','M1.5 3.5l5 4 5-4','M10 13.5h5','M13 11.5l2 2-2 2'],
+    roleDns:['M7 1.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z','M1.5 7h11','M7 1.5c1.8 1.8 1.8 9.2 0 11','M7 1.5c-1.8 1.8-1.8 9.2 0 11','M11 11l3.5 3.5'],
+    roleDhcp:['M1.5 1.5h6l7 7-6 6-7-7z','M5 4.5a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2z','M7.5 9.5l2-2'],
+    roleCa:['M1.5 2.5h13v8h-13z','M4 5h8','M4 7.5h4.5','M11 9.5v5l1.25-1 1.25 1v-5'],
+    roleIis:['M1.5 2.5h13v11h-13z','M1.5 5.5h13','M3.5 4h.01','M5.5 4h.01','M4 8l1.25 3.5L6.5 8l1.25 3.5L9 8l1.25 3.5L11.5 8'],
+    roleRds:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M8 4a1.25 1.25 0 1 0 0 2.5a1.25 1.25 0 1 0 0-2.5z','M5.5 9.5c.6-1.6 4.4-1.6 5 0'],
+    roleHyperv:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1.5','M4 11.25h1.5','M8.5 3.75l1.5 2.25 1.5-2.25'],
+    roleFile:['M1.5 3.5h5L8 5h6.5v8.5h-13z','M1.5 7h13','M5.5 10.25h5'],
+    rolePrint:['M4 6V1.5h8V6','M2 6h12v6.5h-2','M4 12.5H2','M4 9.5h8v5H4z','M6 11.5h4'],
     build:['M2 14h12','M3.5 14V7.5L8 4l4.5 3.5V14','M6.5 14v-3.5h3V14'],
     save:['M2.5 2.5h9l2 2v9h-11z','M5 2.5v3.5h6V2.5','M5 13.5v-4h6v4'],
     test:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6h9.1a1 1 0 0 0 .85-1.6L9.25 5.75V1.5','M4.5 10h7'],
@@ -18461,15 +18551,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     tmMovable(box,tbOpts());mbSync();
   }
   function tbSetShown(id,on){var v=tbShown().slice(),i=v.indexOf(id);if(on&&i<0){v.push(id);}if(!on&&i>=0){v.splice(i,1);}place.toolbar=v;placeSave();tbBuild();if(byId('tbDialog').open){tbDraw();}}
-  function tbMove(id,by){var order=tbOrder(),i=order.indexOf(id),to=i+by;if(i<0||to<0||to>=order.length){return;}order.splice(i,1);order.splice(to,0,id);if(!place.order){place.order={};}place.order.toolbar=order.slice(0,tmMax);placeSave();tbBuild();tbDraw();var f=byId('tbList').querySelector('[data-tb-move="'+id+'"][data-by="'+by+'"]');if(f&&!f.disabled){f.focus();}}
+  function tbMoveTo(from,to){var order=tbOrder();if(from<0||from>=order.length||to<0||to>=order.length){return;}var id=order.splice(from,1)[0];order.splice(to,0,id);if(!place.order){place.order={};}place.order.toolbar=order.slice(0,tmMax);placeSave();tbBuild();tbDraw();}
   function tbDraw(){
     var list=byId('tbList'),cat={},shown=tbShown(),order=tbOrder();tbCatalog().forEach(function(x){cat[x.id]=x;});list.textContent='';byId('tbShowContext').checked=tbContextOn();
     order.forEach(function(id,i){if(!cat[id]){return;}var li=el('li'),l=el('label'),c=document.createElement('input');c.type='checkbox';c.checked=shown.indexOf(id)>=0;c.setAttribute('data-tb-choice',id);
-      c.addEventListener('change',function(){tbSetShown(id,c.checked);});l.appendChild(c);l.appendChild(uiIcon(tbIcons[id]||'go'));l.appendChild(el('span','',cat[id].name));li.appendChild(l);
-      [[-1,'Move up','M8 12.5v-9','M4.5 7L8 3.5 11.5 7'],[1,'Move down','M8 3.5v9','M4.5 9L8 12.5 11.5 9']].forEach(function(m){var b=el('button','secondary-button tb-move');b.type='button';b.setAttribute('data-tb-move',id);b.setAttribute('data-by',String(m[0]));b.title=m[1]+': '+cat[id].name;b.setAttribute('aria-label',b.title);b.disabled=m[0]<0?i===0:i===order.length-1;
-        var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','ui-ico');svg.setAttribute('aria-hidden','true');[m[2],m[3]].forEach(function(d){var p=document.createElementNS(ns,'path');p.setAttribute('d',d);svg.appendChild(p);});b.appendChild(svg);
-        b.addEventListener('click',function(){tbMove(id,m[0]);});li.appendChild(b);});
+      li.setAttribute('data-tb-item',id);c.addEventListener('change',function(){tbSetShown(id,c.checked);});l.appendChild(c);l.appendChild(uiIcon(tbIcons[id]||'go'));l.appendChild(el('span','',cat[id].name));li.appendChild(l);
       list.appendChild(li);});
+    reorderList(list,{item:'li[data-tb-item]',key:function(n){return n.getAttribute('data-tb-item');},name:function(n){var t=n.querySelector('label span');return t?t.textContent:'tool';},move:tbMoveTo});
   }
   function tbOpen(){tbDraw();var d=byId('tbDialog');if(d.showModal){if(!d.open){d.showModal();}}else{d.setAttribute('open','');}}
   // This screen's actions: shown only while the screen shows that button.

@@ -302,6 +302,23 @@ one JSON line on standard input and is kept in memory until **Use my Windows
 account** or exit. If your EDR watches remote PowerShell, allow
 `wsmprovhost.exe` running these read-only tools on the servers you check.
 
+### Server role detection (automatic, read only)
+
+To show which roles a VM really runs (SQL Server, domain controller, DNS,
+DHCP, IIS, file and print sharing, Hyper-V, Exchange, Remote Desktop and
+certificate authority), the application reads each running Windows VM of
+the servers open in Discovery once a day, two at a time, with the same
+signed `Test-RolePreflight.ps1` and `Invoke-Command -ComputerName` over WinRM.
+Inside the server it only reads WMI: `Win32_ComputerSystem` (domain role),
+`Win32_Service` (role service names and start modes), `Win32_Share`,
+`Win32_Printer` and `Win32_TerminalServiceSetting`. Nothing is installed,
+copied, started or changed. It uses the account held for the SQL and DC
+checks, else the Windows account running the application. Your EDR may see
+regular `wsmprovhost.exe` sessions from the computer running the application
+to your Windows servers; allow them, or turn the reads off in **Help >
+Settings > Find server roles** (then they run only for **Detect roles
+again** and the SQL and DC checks).
+
 ### Move SQL databases
 
 Nothing is installed or started on either SQL Server.
