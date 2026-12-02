@@ -413,14 +413,14 @@ window.TOUR_SHOTS = {
   },
   "new-migration-status": {
    "screen": "Migration and replication → New migration",
-   "sha256": "62c6be57b0a45f10dfa18199e84941897f7d9ee2f876e8e4da019fb7195fa7cb",
+   "sha256": "68250e7118c0103a419f875de775d88e6712056b78361c45476f119a48597b84",
    "selectors": [
     "#nwStepper",
     "#nwStep .vm-tile, #nwStep [data-nw-filter]",
     "#nwStep [data-nw-wave], #nwStep [data-nw-pickwave]",
     "#nwStep table, #nwStep .mp-rows",
     "#nwStep button@@Open in All servers",
-    "#nwStep *@@I understand the selected VMs are shut down"
+    "#nwCutOpen"
    ],
    "pins": [
     [
@@ -444,74 +444,69 @@ window.TOUR_SHOTS = {
      23.4
     ],
     [
-     33.5,
+     32,
      68.4
     ]
    ]
   },
   "migration-plans": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "26a3b67b64da7ffd8decd78c7101799425c9339ea0ac1e85c2bcdf7d8643f9e2",
+   "sha256": "26cbd105f7b696a510542af72bab89a3b9e5ec4bee540b0b5150c12dda0a0a82",
    "selectors": [
     "#mpDetailSettings",
     "#mpSummary",
     "#mpRows .vm-track",
     "#mpRows .dp-read",
     "#mpPane",
-    "#mpPane button@@Log"
+    "#mpPane .dp-tasks"
    ],
    "pins": [
     [
      21.7,
-     26.6
+     26.4
     ],
     [
      21.7,
-     34.2
+     33.9
     ],
     [
-     32.6,
-     46.4
+     32.7,
+     46.1
     ],
     [
-     77.7,
-     46.4
+     77.9,
+     46.1
     ],
     [
      21.7,
-     70.2
+     80.5
     ],
     [
-     30.5,
-     98.3
+     85.5,
+     84.8
     ]
    ]
   },
   "migration-plans-waves": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "25db13a8ceb52b120c48b1ac2e5e6e2688020bfd7be32ff373c355539caebf5a",
+   "sha256": "468584ee9c2ef303d13fa754524eeaad3ef45d1f7e4b8d39bdafc8bc66e45f26",
    "selectors": [
     "#mpGoTitle",
     "#mpGoPills [data-mp-gopill]",
-    "#mpCutAt",
-    "#mpConfirmTick"
+    "#mpCutOpen"
    ],
    "pins": [
     [
      74.9,
-     39.3
+     39.1
     ],
     [
      81.7,
-     39.3
+     39.1
     ],
     [
-     40.4,
-     86.7
-    ],
-    [
-     50.6,
-     86.8
+     60.3,
+     93.2
     ]
    ]
   },
