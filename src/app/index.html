@@ -17521,7 +17521,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var off=b.disabled||b.getAttribute('aria-disabled')==='true',mine=b.hasAttribute('data-off-title');
     if(off){if(!mine){b.setAttribute('data-off-title',b.getAttribute('title')||'');}else if(b._offW!==undefined&&b.getAttribute('title')!==b._offW){b.setAttribute('data-off-title',b.getAttribute('title')||'');}
       var own=b.getAttribute('data-off-title'),w=b.getAttribute('data-why')||'';
-      if(!w){var d=offDerive(b);w=d||(own&&/[.!?]$/.test(own)&&own.length>24?own:((own?own.replace(/[.\s]+$/,'')+'. ':'')+offGeneric(b)));}
+      if(!w&&own&&own.length>24){w=own;}
+      if(!w){var d=offDerive(b);w=d||((own?own.replace(/[.\s]+$/,'')+'. ':'')+offGeneric(b));}
       b._offW=w;if(b.title!==w){b.title=w;}if(b.getAttribute('aria-description')!==w){b.setAttribute('aria-description',w);}}
     else if(mine){var o=b.getAttribute('data-off-title');b.removeAttribute('data-off-title');b.removeAttribute('aria-description');b._offW=undefined;if(o){b.title=o;}else{b.removeAttribute('title');}}
   });}
