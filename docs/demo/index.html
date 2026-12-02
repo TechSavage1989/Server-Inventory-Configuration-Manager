@@ -16053,11 +16053,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function acAsCell(st,r){
     var pv=null,p=null;vmArr(mpState&&mpState.plans).forEach(function(x){if(x.id===r.plan){p=x;vmArr(x.vms).forEach(function(y){if(y.id===r.vm){pv=y;}});}});
     if(r.kind==='plan'&&!mpState&&!acPlansAsked){acPlansAsked=true;request('GET','/api/plans',null,function(err,data){if(!err){mpState=data||{};renderAs();}});}
-    var s=(p&&p.settings)||{},keep=[];for(var i=0;i<st.childNodes.length;i++){var n=st.childNodes[i];if(n.classList&&(n.classList.contains('vm-track')||n.classList.contains('as-chip'))){keep.push(n);}}
-    st.textContent='';keep.forEach(function(n){st.appendChild(n);});
+    var s=(p&&p.settings)||{},keep=[];for(var i=0;i<st.childNodes.length;i++){var n=st.childNodes[i];if(n.classList&&(n.classList.contains('vm-track')||n.classList.contains('as-chip')||n.classList.contains('dp-actions')||n.hasAttribute('data-usable'))){keep.push(n);}}
+    // The step strip, the Usable copy pill, the row's quick actions and its
+    // consoles stay (Tasks lists them); the messages give way to the checklist.
+    st.textContent='';var acts=keep.filter(function(n){return n.classList.contains('dp-actions');});keep.forEach(function(n){if(acts.indexOf(n)<0){st.appendChild(n);}});
     st.appendChild(acPanel({name:r.name,key:'as:'+r.key,hyperVId:pv?pv.hyperVId:'',host:pv?(acHostOf(pv.notes)||s.node||''):'',planId:p?p.id:'',vmId:pv?pv.id:'',pv:pv,cluster:!!s.cluster,fixOff:s.fixUp===false,cutovers:(mpState||{}).cutovers,vmware:r.kind==='plan',notes:pv?pv.notes:[],
       refresh:function(){asLoad();if(typeof mpLoad==='function'&&mpState){mpLoad();}},extra:function(row){row.appendChild(rbOnlySlot(r.name));}}));
     if(pv&&p&&mpDiagOffered(pv)){st.appendChild(mpDiagBox(pv,p.id,function(){if(typeof mpLoad==='function'){mpLoad();}asLoad();}));}
+    acts.forEach(function(n){st.appendChild(n);});
   }
   // Move VMs, after its own cutover of this VM.
   function acMoveCut(vm,last){return !!(last&&last.cutover&&last.hyperVId);}
