@@ -573,9 +573,9 @@ window.TOUR_STEPS = [
       "The same migration among every other job and server, for bulk actions."
      ],
      [
-      "#nwStep *@@I understand the selected VMs are shut down",
+      "#nwCutOpen",
       "Cut over",
-      "Tick VMs (or a wave) and confirm: each guest is shut down cleanly, its last changes are copied and verified, and the Hyper-V VM is created."
+      "Tick VMs (or a wave), then Cut over selected VMs opens its own window to choose now or a time and confirm: each guest is shut down cleanly, its last changes are copied and verified, and the Hyper-V VM is created."
      ]
     ]
    }
@@ -628,9 +628,9 @@ window.TOUR_STEPS = [
       "Click a row to see its messages, the checklist after its cutover, its actions and settings here. Drag the top edge to resize it, or hide it."
      ],
      [
-      "#mpPane button@@Log",
-      "Per-VM log",
-      "Rounds, cutover, test and fix-up for this VM, live, with Copy all, Save as and Open log folder."
+      "#mpPane .dp-tasks",
+      "Tasks and the per-VM log",
+      "Every action for the selected VM, including its Log: rounds, cutover, test and fix-up, live, with Copy all, Save as and Open log folder."
      ]
     ]
    },
@@ -650,14 +650,9 @@ window.TOUR_STEPS = [
       "Cut over wave in its checks selects that wave's VMs for the cutover below; it is the same cutover, not a second path."
      ],
      [
-      "#mpCutAt",
-      "Now or at a time",
-      "Scheduled cutovers run in wave order. A cutover whose first copy is not finished at that time is cancelled with a note, never run late."
-     ],
-     [
-      "#mpConfirmTick",
-      "Confirm",
-      "Says exactly what happens: the selected VMs are shut down and cut over."
+      "#mpCutOpen",
+      "Cut over",
+      "Opens its own window: cut over now or at a time, and a confirmation that says exactly what happens. Scheduled cutovers run in wave order; a cutover whose first copy is not finished at that time is cancelled with a note, never run late."
      ]
     ]
    }

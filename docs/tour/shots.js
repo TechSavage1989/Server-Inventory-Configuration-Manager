@@ -413,105 +413,100 @@ window.TOUR_SHOTS = {
   },
   "new-migration-status": {
    "screen": "Migration and replication → New migration",
-   "sha256": "cd5cedcf2a0042bcc876e9d18bfde46da7feab319fa01cc6a12f0735702b2c9f",
+   "sha256": "4d7432eef990740a2d31c0ee23a6edef614edb04a510d21ecdc6a57d26e33925",
    "selectors": [
     "#nwStepper",
     "#nwStep .vm-tile, #nwStep [data-nw-filter]",
     "#nwStep [data-nw-wave], #nwStep [data-nw-pickwave]",
     "#nwStep table, #nwStep .mp-rows",
     "#nwStep button@@Open in All servers",
-    "#nwStep *@@I understand the selected VMs are shut down"
+    "#nwCutOpen"
    ],
    "pins": [
     [
      21.7,
-     16.5
+     18.8
     ],
     [
      21.7,
-     26.2
+     28.5
     ],
     [
      30.6,
-     33.4
+     35.7
     ],
     [
      21.8,
-     37.9
+     40.2
     ],
     [
      75.2,
-     21.1
+     23.4
     ],
     [
-     33.5,
-     66
+     32,
+     68.4
     ]
    ]
   },
   "migration-plans": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "790e90e8e1f1e46b723902c77a636a015dc366b268449d88fb8f79b95836ac19",
+   "sha256": "c43ca1adcb71d3331dc57f45b499fe8f4cf6ef60504f46c5f48ff15611778637",
    "selectors": [
     "#mpDetailSettings",
     "#mpSummary",
     "#mpRows .vm-track",
     "#mpRows .dp-read",
     "#mpPane",
-    "#mpPane button@@Log"
+    "#mpPane .dp-tasks"
    ],
    "pins": [
     [
      21.7,
-     24.3
+     26.6
     ],
     [
      21.7,
-     31.9
+     34.2
     ],
     [
-     32.2,
-     44.1
+     32.5,
+     46.4
     ],
     [
-     80.9,
-     44.1
+     77.5,
+     46.4
     ],
     [
      21.7,
-     70.2
+     80.5
     ],
     [
-     28.9,
-     98.3
+     85.5,
+     84.8
     ]
    ]
   },
   "migration-plans-waves": {
    "screen": "Migration and replication → Migration plans",
-   "sha256": "c210c4c5248c82d68b0cc8718381fa3df3470ef659b894f9cfc4bd33fe669864",
+   "sha256": "f00684107e2a3b102b1904b09bfec1a653fb6b6adeb201a2404b47c5856637c6",
    "selectors": [
     "#mpGoTitle",
     "#mpGoPills [data-mp-gopill]",
-    "#mpCutAt",
-    "#mpConfirmTick"
+    "#mpCutOpen"
    ],
    "pins": [
     [
      74.9,
-     37
+     39.3
     ],
     [
      81.7,
-     37
+     39.3
     ],
     [
-     40.4,
-     86.7
-    ],
-    [
-     50.6,
-     86.8
+     60.3,
+     93.2
     ]
    ]
   },
