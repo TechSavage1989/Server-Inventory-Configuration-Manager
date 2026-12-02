@@ -71,7 +71,7 @@ R['vmware-report']={doc:'demo/files/VMware-Readiness-Report.html',screen:'Readin
 R['new-migration']={go:async p=>{await tool(p,'wizard');await p.locator('[data-nw-source="vms"]').click();await sleep(1000);
  for(const n of ['APP02','BR-APP01']){await p.locator('#nwVmList tr').filter({hasText:n}).locator('input[type=checkbox]').first().check();await sleep(300);}}};
 R['new-migration-where']={go:async p=>{await R['new-migration'].go(p);await click(p,'#nwNext');await sleep(1000);await click(p,'[data-nw-target="here"]');await sleep(1200);}};
-R['new-migration-how']={go:async p=>{await R['new-migration-where'].go(p);await click(p,'#nwNext');await sleep(1500);}};
+R['new-migration-how']={go:async p=>{await R['new-migration-where'].go(p);await click(p,'#nwNext');await sleep(1500);await scrollTo(p,'#nwMarkSource');}};
 R['new-migration-review']={go:async p=>{await R['new-migration-how'].go(p);await click(p,'#nwNext');await sleep(1500);await click(p,'#nwNext');await sleep(2000);}};
 R['new-migration-status']={go:async p=>{await R['new-migration-review'].go(p);await p.locator('#nwConfirmTick').check();await sleep(400);await click(p,'#nwNext');await sleep(6000);}};
 R['migration-plans']={go:async p=>{await tool(p,'plans');}};

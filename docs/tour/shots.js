@@ -352,7 +352,7 @@ window.TOUR_SHOTS = {
   },
   "new-migration-how": {
    "screen": "Migration and replication → New migration",
-   "sha256": "c9e5f11336eac860165db5b6f0d34665f675eb71dd143a5ad843391bf2bf32f2",
+   "sha256": "46670a7060fe792c477d38d1ec6c54b7dcc04c00647fa566d8814a68faac4ea6",
    "selectors": [
     "#nwStepper",
     "[data-nw-method]",
@@ -367,19 +367,19 @@ window.TOUR_SHOTS = {
     ],
     [
      21.7,
-     27.2
+     9.9
     ],
     [
      19.5,
-     76.2
+     55.4
     ],
     [
      19.5,
-     79.8
+     67
     ],
     [
      21.7,
-     97.1
+     86.7
     ]
    ]
   },
