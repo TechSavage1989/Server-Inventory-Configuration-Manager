@@ -6682,7 +6682,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // cfmAsk runs fn at once, or after a dialog in the prompt style. o.title,
   // o.text (a string or paragraphs) and o.button say what will happen.
   var cfmPending=null;
-  // Action windows (rule 163): the options of an action (cutover, test, wave, schedule...) open in
+  // Action windows (rule 164): the options of an action (cutover, test, wave, schedule...) open in
   // their own modal window, never inside a list. actShow opens or closes one and keeps its hidden
   // class in step; onClose runs when the person closes it (Escape, Close, Cancel).
   function actShow(d,on,onClose){
@@ -14831,7 +14831,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   var nwSrvTiles=[['total','Servers',''],['seeding','First copy','active'],['insync','In sync','good'],['syncing','Syncing','active'],['behind','Behind','warning'],['paused','Paused',''],['testing','Testing','warning'],['cuttingover','Cutting over','active'],['cutover','Cut over','good'],['failed','Failed','danger'],['unreachable','Not answering','danger']];
   function nwSrvActionRows(action){var a=action==='cutoverat'?'cutover':action;return nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key]&&vmArr(r.actions).indexOf(a)>=0;});}
-  // Actions whose options (a time, a confirmation) open in their own window (rule 163).
+  // Actions whose options (a time, a confirmation) open in their own window (rule 164).
   function nwSrvNeedsWindow(a){return a==='test'||a==='endtest'||a==='cutover'||a==='cutoverat';}
   function nwSrvRunWhy(pre){
     var action=(byId('nwSrvAction')||{}).value||'sync',rows=nwSrvActionRows(action),picked=nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key];});
@@ -16935,7 +16935,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       btn(p.paused?'Resume':'Pause',p.paused?'resume':'pause');
       card.appendChild(acts);
       var cut=el('div','vm-move-actions sq-cut');
-      // Cutover, schedule and roll back open their options in their own window (rule 163).
+      // Cutover, schedule and roll back open their options in their own window (rule 164).
       var c1=el('button','primary-button','Cut over…');c1.type='button';c1.setAttribute('data-sq-act','cutover');c1.setAttribute('data-sq-for',p.id);c1.setAttribute('aria-haspopup','dialog');
       var c2=el('button','secondary-button','Schedule cutover…');c2.type='button';c2.setAttribute('data-sq-act','schedule');c2.setAttribute('data-sq-for',p.id);c2.setAttribute('aria-haspopup','dialog');
       var c3=el('button','secondary-button danger-button','Roll back…');c3.type='button';c3.setAttribute('data-sq-act','rollback');c3.setAttribute('data-sq-for',p.id);c3.setAttribute('aria-haspopup','dialog');
