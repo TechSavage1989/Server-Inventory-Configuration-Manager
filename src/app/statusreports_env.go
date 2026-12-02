@@ -62,14 +62,11 @@ func srEnvTitle(inv *vmInventory) string {
 	return inv.Server + " (" + kind + ")"
 }
 
-// srEnvSection names a part, prefixed with its environment when the report
-// covers more than one.
+// srEnvSection is a part of one environment, grouped under the
+// environment's name (its cluster or vCenter) rather than repeating the
+// address it was read through in every title.
 func srEnvSection(s *srScope, inv *vmInventory, part, title string) srSection {
-	sec := srSection{ID: srAnchor("env-"+part+"-", inv.Server), Part: part, Title: title, Level: 1}
-	if len(s.envs) > 1 {
-		sec.Title = title + ": " + inv.Server
-	}
-	return sec
+	return srSection{ID: srAnchor("env-"+part+"-", inv.Server), Part: part, Title: title, Level: 1, Group: s.envLabel[inv]}
 }
 
 func srYesNo(on bool) string {
@@ -248,6 +245,19 @@ func srBuildEnvironment(doc *srDoc, s *srScope, kind string) {
 		vms += len(inv.VMs)
 	}
 	doc.Facts = append(doc.Facts, [2]string{"Environments", strings.Join(names, "; ")}, [2]string{"Hosts", fmt.Sprint(hosts)}, [2]string{"VMs", fmt.Sprint(vms)})
+	if len(s.envLeft) > 0 {
+		left := []string{}
+		for _, inv := range s.envLeft {
+			left = append(left, inv.Server)
+		}
+		doc.Facts = append(doc.Facts, [2]string{"Also open, included above", strings.Join(left, "; ") + " (the same hosts, read another way)"})
+	}
+	doc.GroupNotes = map[string]string{}
+	doc.GroupTiles = map[string][]srTile{}
+	for _, inv := range s.envs {
+		doc.GroupNotes[s.envLabel[inv]] = srEnvGroupNote(inv)
+		doc.GroupTiles[s.envLabel[inv]] = srEnvTiles([]*vmInventory{inv})
+	}
 	if len(s.envs) == 1 {
 		doc.Subtitle = srEnvTitle(s.envs[0])
 		if s.who != "" {
@@ -270,6 +280,9 @@ func srBuildEnvironment(doc *srDoc, s *srScope, kind string) {
 		case srKindLicensing:
 			srEnvLicensing(doc, s, inv)
 		}
+	}
+	if len(doc.Tiles) == 0 {
+		doc.Tiles = srEnvTiles(s.envs)
 	}
 }
 
@@ -478,14 +491,59 @@ func srDatastoreTable(id string, inv *vmInventory) *srTable {
 
 func srNetworkTable(id string, inv *vmInventory) *srTable {
 	t := &srTable{ID: id, Columns: []string{"Network", "Kind", "Switch", "VLAN", "VMs"}, Weights: []int{30, 16, 26, 14, 14}, Empty: "The read lists no networks."}
+	used := srVMsPerNetwork(inv)
 	for _, n := range inv.Networks {
+		count := n.VMCount
+		if count == 0 {
+			count = used[n.Name]
+		}
 		vlan := n.VLAN
 		if vlan == "" || vlan == "0" {
 			vlan = "None (untagged)"
 		}
-		t.Rows = append(t.Rows, srRow{Group: map[string]string{"network": n.Name}, Cells: []srCell{{Text: n.Name, Bold: true}, {Text: n.Kind}, {Text: n.Switch}, {Text: vlan}, {Text: fmt.Sprint(n.VMCount)}}})
+		t.Rows = append(t.Rows, srRow{Group: map[string]string{"network": n.Name}, Cells: []srCell{{Text: n.Name, Bold: true}, {Text: n.Kind}, {Text: n.Switch}, {Text: vlan}, {Text: fmt.Sprint(count)}}})
 	}
 	return t
+}
+
+// srVMsPerNetwork counts the VMs with an adapter on each network, by name.
+func srVMsPerNetwork(inv *vmInventory) map[string]int {
+	out := map[string]int{}
+	for _, vm := range inv.VMs {
+		seen := map[string]bool{}
+		for _, n := range vm.NICs {
+			if n.Network != "" && !seen[n.Network] {
+				seen[n.Network] = true
+				out[n.Network]++
+			}
+		}
+	}
+	return out
+}
+
+// srNetworkChart is the VMs on each network, busiest first.
+func srNetworkChart(id string, inv *vmInventory) *srChart {
+	used := srVMsPerNetwork(inv)
+	c := &srChart{ID: id, Title: "VMs on each network", Unit: "VMs"}
+	for _, n := range inv.Networks {
+		v := used[n.Name]
+		if n.VMCount > v {
+			v = n.VMCount
+		}
+		if v == 0 {
+			continue
+		}
+		label := n.Name
+		if n.VLAN != "" && n.VLAN != "0" {
+			label += " (VLAN " + n.VLAN + ")"
+		}
+		c.Bars = append(c.Bars, srBar{Label: label, Value: float64(v), Text: fmt.Sprintf("%d VMs", v)})
+	}
+	sort.SliceStable(c.Bars, func(i, j int) bool { return c.Bars[i].Value > c.Bars[j].Value })
+	if len(c.Bars) > 12 {
+		c.Bars = c.Bars[:12]
+	}
+	return c
 }
 
 // --- Capacity ---------------------------------------------------------------
@@ -827,7 +885,7 @@ func srEnvNetwork(doc *srDoc, s *srScope, inv *vmInventory) {
 	hv := srEnvHyperV(inv)
 	netSec := srEnvSection(s, inv, "networks", "Networks and VLANs")
 	nt := srNetworkTable(srAnchor("nw-nets-", inv.Server), inv)
-	netSec.Blocks = []srBlock{{Kind: "table", Table: nt}}
+	netSec.Blocks = []srBlock{{Kind: "chart", Chart: srNetworkChart(srAnchor("nw-chart-", inv.Server), inv)}, {Kind: "table", Table: nt}}
 	doc.Sections = append(doc.Sections, netSec)
 
 	hostSec := srEnvSection(s, inv, "hostnet", "Host addresses, DNS and time")
