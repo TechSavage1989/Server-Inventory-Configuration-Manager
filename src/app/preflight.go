@@ -98,6 +98,9 @@ type vmPreflightDC struct {
 	DFSRState        *int             `json:"dfsrState,omitempty"`
 	DsaNotWritable   int              `json:"dsaNotWritable,omitempty"`
 	USNRollbackEvent bool             `json:"usnRollbackEvent,omitempty"`
+	// HighestUSN is the directory's highest committed USN when it was
+	// checked, so the role checks after a cutover can tell an older copy.
+	HighestUSN       string           `json:"highestUSN,omitempty"`
 	ReplLinks        int              `json:"replLinks,omitempty"`
 	ReplPartners     int              `json:"replPartners,omitempty"`
 	ReplFailing      preflightStrings `json:"replFailing,omitempty"`

@@ -165,6 +165,26 @@ func TestReplicationRoundsSeedThenCopyOnlyChangedBlocks(t *testing.T) {
 		t.Fatalf("the copy record holds change ID %q", state.ChangeID)
 	}
 
+	// A SQL Server's final round (or one after a failure, a consolidation
+	// or a host restart) reads every block, so a stale changed-block answer
+	// cannot leave old data in the copy (MCHCDentalSQL-Replacement,
+	// 2026-12-01). The stale answer here lists nothing although a block
+	// changed; the full read still copies it.
+	rand.Read(data[70<<20 : 70<<20+512])
+	os.WriteFile(flatPath, data, 0600)
+	changed = nil
+	setChangeID()
+	full, err := vmReplicateRound(vmWithFullRead(ctx, "a SQL Server's final copy reads every block"), client, ref, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full.Disks[0].Mode != "full" || !full.Disks[0].FullRead || !strings.Contains(full.Disks[0].Why, "SQL Server") || full.Disks[0].Changed == 0 {
+		t.Fatalf("forced full round %+v", full.Disks[0])
+	}
+	if !bytes.Equal(vmReadVHDX(t, full.Disks[0].Target), data) {
+		t.Fatal("the full round left the VHDX different from the VM disk")
+	}
+
 	// A replication snapshot left by a stopped round is removed first.
 	task, _ := object.NewVirtualMachine(client, ref).CreateSnapshot(ctx, vmReplicaSnapshotName, "", false, false)
 	task.Wait(ctx)
