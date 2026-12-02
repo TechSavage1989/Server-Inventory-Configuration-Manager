@@ -5515,7 +5515,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var tr=el('tr','rb-item '+r.state);tr.setAttribute('data-rb-item',r.id);tr.setAttribute('data-dp-id',r.id);tr.tabIndex=-1;
       var nm=el('td');nm.appendChild(el('strong','',r.name));tr.appendChild(nm);
       var st=el('td'),cell=el('div','dp-cell');cell.appendChild(el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state));if(r.dc){cell.appendChild(el('span','mp-chip danger','Domain controller'));}
-      var h=rbRowHint(r);if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;cell.appendChild(hs);}
+      var h=rbRowHint(r);if(r.state==='running'){var rs=vmArr(r.steps),dn=rs.filter(function(x){return x.state==='done'||x.state==='skipped';}).length;dpWork(cell,dpWorkOf('Rolling back',h.text,rs.length?Math.round(dn*100/rs.length):0),r.name+' roll back');}else if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.text;cell.appendChild(hs);}
       var fix=rbActionButton(r);if(fix){fix.classList.add('dp-fix');cell.appendChild(fix);}
       st.appendChild(cell);tr.appendChild(st);
       var how=el('td','',(rbMethodText[r.method]||r.method)+(r.plan?' ('+r.plan+')':''));how.title=how.textContent;tr.appendChild(how);
@@ -9724,6 +9724,29 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // column's width; dpPctParts takes them out of a list of progress bits.
   function dpPct(keep){var sp=el('span','dp-pct',keep.join(' · '));sp.setAttribute('data-dp-pct','');if(!keep.length){sp.classList.add('hidden');}return sp;}
   function dpPctParts(parts,pct){var keep=[],rest=[];(parts||[]).forEach(function(p){var t=String(p);if(/^(Verifying\s+)?\d+%$/.test(t)){return;}if(/\bleft$/.test(t)&&keep.length<2){keep.push(t);}else{rest.push(t);}});if(pct>=0){keep.unshift(pct+'%');}return {keep:keep,rest:rest};}
+  // Work running for a row of a list (owner, 2026-12-02: "any processing
+  // progress and status must have an indicator in the lists"): a short
+  // label with a bar and, when the step reports one, its percentage.
+  // dpWork draws it in a one-line row; the whole text is its tooltip.
+  function dpWork(line,w,label){line.appendChild(dpBar(w.pct,w.busy,w.verify?'verify':'',label));var fx=dpPctParts(w.bits||[],w.busy?-1:w.pct);line.appendChild(dpPct(fx.keep));var ht=el('span','dp-hint',w.short);ht.setAttribute('data-dp-work','');ht.title=w.text+(fx.rest.length?' \u00b7 '+fx.rest.join(' \u00b7 '):'');line.appendChild(ht);}
+  function dpWorkOf(short,text,pct,o){pct=Math.max(0,Math.min(100,Math.round(Number(pct)||0)));o=o||{};return {short:short,text:text||short,pct:pct,busy:!pct,bits:(o.bits||[]).concat(pct?[pct+'%']:[]),verify:!!o.verify,own:true};}
+  // rowWork: what runs now for a plan VM or an All jobs and servers row
+  // other than a copy round (those have live): a rolled-back VM's delete or
+  // copy check, a leftover VM's clean-up, Verify copy, adding the cluster
+  // role, the fix-up and the role checks after a cutover.
+  function rowWork(v){
+    var rb=v.rolledBack;if(rb&&rb.step){return dpWorkOf(rb.step==='delete'||(rb.step==='again'&&!mpTime(rb.deleted)&&rb.newId)?'Deleting the new VM':'Checking copies',mpRbBusyText(rb,v.name),rb.percent);}
+    var lo=v.leftover;if(lo&&lo.step){return dpWorkOf({check:'Checking the host',delete:'Removing the VM',copies:'Checking copies'}[lo.step]||'Cleaning up',loStepText[lo.step]||'Cleaning up…',lo.step==='copies'?lo.percent:0);}
+    var vf=v.verify;if(vf&&vf.running){return dpWorkOf('Verifying','Verifying the copy',vf.percent,{verify:true,bits:verifyBits(vf.bytes,vf.totalBytes,vf.bytesPerSecond,vf.secondsLeft)});}
+    if(v.ha&&v.ha.state==='running'){return dpWorkOf('Adding to cluster','Making '+v.name+' highly available in its failover cluster',0);}
+    if(v.state==='done'||v.state==='cutover'){
+      var f=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(v.name).toLowerCase();})[0];
+      if(f&&f.state==='running'){return dpWorkOf('Fixing up','Fixing up '+v.name+' on Hyper-V',f.percent);}
+      if(f&&f.state==='waiting'){var wl=typeof fxWaitLabel==='function'?fxWaitLabel(f):'Waiting for Windows to start';return dpWorkOf(/^The fix-up is running/.test(wl)?'Fixing up':(/^Windows is up/.test(wl)?'Fix-up starting':'Waiting for Windows'),wl,0);}
+      var rc=rcStatusOf(v.name);if(rc&&/^(waiting|running)$/.test(rc.state)){return dpWorkOf('Checking roles','Checking that '+(vmArr(v.roles).length?rcRolesText(v.roles):'its roles')+' came up',0);}
+    }
+    return null;
+  }
   function dpBar(pct,busy,cls,label){var b=el('div','dp-bar'+(busy?' busy':'')+(cls?' '+cls:'')),f=el('span');f.style.width=Math.max(0,Math.min(100,pct||0))+'%';b.appendChild(f);b.setAttribute('role','progressbar');b.setAttribute('aria-valuemin','0');b.setAttribute('aria-valuemax','100');b.setAttribute('aria-valuenow',String(pct||0));b.setAttribute('aria-label',label);return b;}
   // Rows: a click (not on a box, button or link) or the arrow keys pick a
   // row; Space ticks it; Enter moves to its details.
@@ -12681,7 +12704,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   // asWorking: something runs for this row now (a copy, a test, a cutover,
   // a conversion or restore, or a rolled-back VM's clean-up).
-  function asWorking(r){return ['seeding','syncing','cuttingover','running'].indexOf(r.state)>=0||!!r.live||r.percent>=0||!!(r.rolledBack&&r.rolledBack.step);}
+  function asWorking(r){return ['seeding','syncing','cuttingover','running'].indexOf(r.state)>=0||!!r.live||r.percent>=0||!!rowWork(r);}
   // asLiveStep is the step a row runs now, in the plan row's own words:
   // a plan VM's round phase (shutting down, the replication snapshot,
   // copying, verifying, creating) or a rolled-back VM's clean-up. busy is
@@ -12689,8 +12712,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // bar and its text come from the step rather than a copy's bytes.
   function asLiveStep(r){
     if(r.live){var ph=mpLivePhase(r.live,r.seeded);ph.own=['shutdown','snapshot','cleanup','create'].indexOf(r.live.phase)>=0;return ph;}
-    if(r.rolledBack&&r.rolledBack.step){var t=mpRbBusyText(r.rolledBack,r.name),p=Number(r.rolledBack.percent)||0;return {text:t,short:'Rolling back',pct:p,busy:!p,bits:p?[p+'%']:[],verify:false,own:true};}
-    return null;
+    return rowWork(r);
   }
   // A rolled-back plan VM: the plan row's own box (what was rolled back,
   // the step running, Migrate again and Delete the new VM through the
@@ -15770,6 +15792,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var td=el('td'),line=el('div','dp-cell');td.appendChild(line);
     if(v.live){var ph=mpLivePhase(v.live,v.seeded);line.appendChild(planTrack(v,mpPlanOfVM(v)));line.appendChild(dpBar(ph.pct,ph.busy,ph.verify?'verify':'',v.name+(ph.verify?' verification':' progress')));var fx=dpPctParts(ph.bits,ph.busy?-1:ph.pct);line.appendChild(dpPct(fx.keep));var ht=el('span','dp-hint',ph.short);ht.title=ph.text+(ph.bits.length?' · '+ph.bits.join(' · '):'');line.appendChild(ht);return td;}
     line.appendChild(planTrack(v,mpPlanOfVM(v)));
+    var w=rowWork(v);if(w){dpWork(line,w,v.name+' '+w.short.toLowerCase());return td;}
     var h=mpRowHint(v);if(h.text){var hs=el('span','dp-hint'+(h.tone?' '+h.tone:''),h.text);hs.title=h.title||h.text;line.appendChild(hs);}
     if(h.tone==='bad'||h.tone==='warn'){var fb=dpFixButton(mpStateCell(v));if(fb){line.appendChild(fb);}}
     return td;
@@ -16222,7 +16245,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         tr.appendChild(el('td','',String(d.wave||0)));
         var pr=el('td');pr.appendChild(sqTrack(d));tr.appendChild(pr);
         var last=mpTime(d.lastRound);tr.appendChild(el('td','',d.method==='backup'?'At cutover':(d.method==='dag'?(d.sync?d.sync.toLowerCase()+(d.queueKB?', '+sqSize(d.queueKB/1024)+' queued':''):'—'):(last||'—'))));
-        var st=el('td'),sc=el('div','dp-cell');sc.appendChild(sqChip(d));var hint=sqRowHint(d);if(hint){sc.appendChild(el('span','sq-hint',' '+hint));}st.appendChild(sc);
+        var st=el('td'),sc=el('div','dp-cell');sc.appendChild(sqChip(d));var hint=sqRowHint(d);if(d.step&&!d.error&&!d.test){var stp=String(d.step).replace(/\.$/,''),sh=/^Waiting/.test(stp)?'Waiting':(stp.length>28?stp.split(/[:,]/)[0].slice(0,28):stp);dpWork(sc,dpWorkOf(sh,d.step,0),d.name+' progress');}else if(hint){sc.appendChild(el('span','sq-hint',' '+hint));}st.appendChild(sc);
         st.title=vmJoin([d.step,d.error,d.note],' ');
         tr.setAttribute('data-dp-id',p.id+'|'+d.name);tr.appendChild(st);tb.appendChild(tr);
       });

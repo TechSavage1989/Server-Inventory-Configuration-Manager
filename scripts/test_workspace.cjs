@@ -5153,6 +5153,16 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-progress-text').textContent(),'42.0 GB of 100 GB checked · 300 MB/s · about 3 min left','Verify copy shows bytes checked, speed and time left like a copy');
   assert.equal(await f.page.locator('[data-mp-verify-box="vm-a"] .mp-bar.verify[role=progressbar]').getAttribute('aria-valuenow'),'42','Verify copy has a live bar');
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),0,'a running verification is not started twice');
+  // The row says it too (owner, 2026-12-02: running work must show in the list, not only in the details).
+  const ra='#mpRows tr[data-dp-id="vm-a"]';await f.page.waitForSelector(ra+' [data-dp-work]',{timeout:15000});
+  assert.equal(await f.page.locator(ra+' [data-dp-work]').textContent(),'Verifying','a short label in the row');
+  assert.equal(await f.page.locator(ra+' .dp-bar.verify').getAttribute('aria-valuenow'),'42','a bar in the row');
+  assert((await f.page.locator(ra+' [data-dp-pct]').textContent()).startsWith('42%'),'its percentage in the row');
+  f.plans.plans[0].vms[1].rolledBack={at:new Date(Date.now()-300000).toISOString(),newId:'id-b',newName:'WEB01',deleted:new Date(Date.now()-60000).toISOString(),step:'again',percent:0,message:'WEB01 is rolled back.'};
+  const rbr='#mpRows tr[data-dp-id="vm-b"]';await f.page.waitForFunction(s=>{const n=document.querySelector(s+' [data-dp-work]');return n&&n.textContent==='Checking copies';},rbr,{timeout:15000});
+  assert.equal(await f.page.locator(rbr+' .dp-bar.busy').count(),1,'Migrate again checking the copies shows a moving bar in the row');
+  assert((await f.page.locator(rbr+' [data-dp-work]').getAttribute('title')).startsWith('Checking the copies'),'the whole step is in its tooltip');
+  delete f.plans.plans[0].vms[1].rolledBack;
   await f.page.locator('[data-mp-verifystop="vm-a"]').click();for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='stopVerify');i++){await f.page.waitForTimeout(100);}
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
   f.plans.plans[0].vms[0].verify={started:new Date().toISOString(),ended:new Date().toISOString(),passed:false,percent:100,summary:'Failed: 2 chunks differ from the record. Run a sync, which rewrites the chunks that differ, then verify again.',report:'C:\\Out\\Verification\\Wave_1\\APP01-verify.html'};
@@ -5920,7 +5930,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.summary={total:3,states:{rolledback:1,syncing:1,insync:1},scheduled:0,methods:{}};
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr').length===3,null,{timeout:15000});
   const r7='#asRows tr[data-as-key="plan:p1|vm-7"]',r8='#asRows tr[data-as-key="plan:p1|vm-8"]';
-  assert.equal(await f.page.locator(r7+' .as-phase').textContent(),'Rolling back','a short label in the row');assert((await f.page.locator(r7+' .as-phase').getAttribute('title')).startsWith('Checking the copies'),'the whole step is in its tooltip');
+  assert.equal(await f.page.locator(r7+' .as-phase').textContent(),'Checking copies','a short label in the row');assert((await f.page.locator(r7+' .as-phase').getAttribute('title')).startsWith('Checking the copies'),'the whole step is in its tooltip');
   assert.equal(await f.page.locator(r7+' .as-bar.busy').count(),1,'a moving bar until the step reports how far');
   assert.equal(await f.page.locator(r7+' .mp-rb .mp-bar').count(),0,'one bar, in the Progress column');
   await asPick(f,'plan:p1|vm-7');assert(await f.page.locator('#asPane [data-as-again]').isDisabled(),'Migrate again waits for the running step');
