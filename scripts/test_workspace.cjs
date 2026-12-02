@@ -3783,6 +3783,18 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#migrateConfirmInput').fill('SQL01');await f.page.locator('#migrateConfirmButton').click();
   for(let i=0;i<50&&!f.roleCalls.some(c=>c.body.action==='markByHand');i++){await f.page.waitForTimeout(100);}
   const m=f.roleCalls.find(c=>c.body.action==='markByHand');assert(m&&m.body.vm==='SQL01'&&m.body.confirm==='SQL01',JSON.stringify(m&&m.body));
+  // Windows never answered: Couldn't check in amber, with Check again and Mark as checked by hand, and Roll back is not put forward.
+  f.state.vmware.roleChecks=[{vm:'SQL01',roles:['sql'],state:'unreached',started:started,finished:new Date().toISOString(),message:"Couldn't check SQL Server on SQL01: Windows in the VM did not answer (the virtual machine could not be found). This is not a failed check; nothing is known to be wrong. Use Check again once the VM is running, or Mark as checked by hand.",checks:[{name:'Reach Windows',state:'fail',expected:'Windows answers',found:'The virtual machine could not be found'}]}];
+  await f.page.waitForFunction(()=>{const h=document.querySelector('#mpPane [data-ac-head]');return h&&h.getAttribute('data-ac-short')==="Couldn't check";});
+  assert.equal(await f.page.locator('#mpPane [data-ac-step="roles"]').getAttribute('data-ac-state'),'warn');
+  assert.equal(await f.page.locator('#mpPane [data-ac-head]').getAttribute('data-ac-head'),'warning');
+  assert.equal(await f.page.locator('#mpPane [data-ac-head]').getAttribute('data-ac-short'),"Couldn't check");
+  assert.equal((await f.page.locator('#mpPane [data-ac-step="roles"] [data-ac-rolecheck="SQL01"]').textContent()).trim(),'Check again');
+  assert(await f.page.locator('#mpPane [data-ac-step="roles"] [data-rc-mark="SQL01"]').isVisible(),'Mark as checked by hand on the step');
+  assert(!(await f.page.locator('#mpPane [data-ac-rolerollback]').count()),'no Roll back for a VM that did not answer');
+  assert(!(await f.page.locator('#mpPane .ac-steps .primary-button',{hasText:'Roll back'}).count()),'Roll back is not the primary button');
+  assert((await f.page.locator('#mpRows').innerText()).includes("Couldn't check"),'the row says Couldn\'t check');
+  await layoutAt(f,'role check could not reach Windows');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('A SQL Server VM is checked on its test VM before its cutover: the row and details show the check, and an untested cutover waits with nothing changed',async()=>{const f=await fixture(browser);try{

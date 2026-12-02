@@ -162,7 +162,49 @@ const (
 	// needs one).
 	rcAccount = "account"
 	rcSkipped = "skipped"
+	// rcUnreached is a check that could not run: Windows in the VM never
+	// answered (the VM is off, still starting, on a host this computer
+	// cannot reach). It says nothing is wrong with the roles, so it is
+	// never shown as a failure or with Roll back first; it still holds the
+	// old VM's rename until the checks pass or are marked by hand.
+	rcUnreached = "unreached"
 )
+
+// rcReachCheck is the name of the one check a run that never reached
+// Windows records.
+const rcReachCheck = "Reach Windows"
+
+// rcOnlyUnreached is true when the checks did not get past reaching
+// Windows: every check that did not pass is Reach Windows.
+func rcOnlyUnreached(checks []rcCheck) bool {
+	seen := false
+	for _, c := range checks {
+		if c.State == "pass" {
+			continue
+		}
+		if c.Name != rcReachCheck {
+			return false
+		}
+		seen = true
+	}
+	return seen
+}
+
+// rcUnreachedMessage says the checks could not run, why, and what to do.
+func rcUnreachedMessage(name string, roles []string, why string) string {
+	why = strings.TrimSpace(why)
+	if i := strings.IndexAny(why, "\r\n"); i >= 0 {
+		why = why[:i]
+	}
+	if len(why) > 240 {
+		why = strings.TrimSpace(why[:240]) + "…"
+	}
+	why = strings.TrimSuffix(why, ".")
+	if why != "" {
+		why = " (" + why + ")"
+	}
+	return "Couldn't run the role checks on " + name + ": Windows in the VM did not answer" + why + ". This is not a failed check; nothing is known to be wrong. Use Check again once the VM is running, or Mark as checked by hand."
+}
 
 // rcSettleFor is how long after Windows first answers the checks keep
 // trying while SQL Server or the directory is still starting.
@@ -771,9 +813,20 @@ func (b *rcBoard) Open(path string) error {
 	for i := range list {
 		item := list[i]
 		if item.State == rcWaiting || item.State == rcRunning {
-			item.State = rcFailed
-			item.Message = "The role checks of " + item.VM + " stopped when this application closed. Use Run the role checks again."
+			item.State = rcUnreached
+			item.Message = "Couldn't finish the role checks of " + item.VM + ": they stopped when this application closed. This is not a failed check. Use Check again."
 			item.Finished = time.Now().UTC()
+		}
+		// 3.5.0 saved a run that never reached Windows as failed.
+		if item.State == rcFailed && !item.ByHand && (rcOnlyUnreached(item.Checks) || len(item.Checks) == 0) {
+			why := ""
+			for _, c := range item.Checks {
+				if c.Name == rcReachCheck {
+					why = c.Found
+				}
+			}
+			item.State = rcUnreached
+			item.Message = rcUnreachedMessage(item.VM, item.Roles, why)
 		}
 		b.items[b.key(item.VM)] = &item
 	}

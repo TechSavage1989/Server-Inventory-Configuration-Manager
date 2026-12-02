@@ -3182,7 +3182,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // whose master database could not be opened.
     if(st!=='done'&&st!=='warn'){return st;}
     var rc=rcStatusOf(name);if(!rc){return vmArr(roles).length?'current':st;}
-    return {passed:st,warning:'warn',failed:'failed',account:'warn',waiting:'current',running:'current'}[rc.state]||st;}
+    return {passed:st,warning:'warn',failed:'failed',account:'warn',unreached:'warn',waiting:'current',running:'current'}[rc.state]||st;}
   function rcStatusOf(name){var n=String(name||'').toLowerCase();return vmArr((vmwareState()||{}).roleChecks).filter(function(x){return String(x.vm).toLowerCase()===n;})[0]||null;}
   var rcRoleWords={sql:'SQL Server',dc:'Domain controller'};
   function rcRolesText(roles){var r=vmArr(roles);return r.length?r.map(function(x){return rcRoleWords[x]||x;}).join(' and '):'None';}
@@ -3209,6 +3209,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(v.state==='testing'){next='Next: check the test VM, then End test.';short='Check the test VM';}
     else if(v.state==='cutting'){next='Cutting over now.';short='Cutting over';}
     else if(done&&rcStatusOf(v.name)&&rcStatusOf(v.name).state==='failed'){next='Next: the role checks failed; roll back, or fix it and check again (see below).';short='Role checks failed';}
+    else if(done&&rcStatusOf(v.name)&&rcStatusOf(v.name).state==='unreached'){next="Next: Windows in the VM did not answer, so its roles were not checked; check again once it runs, or mark them as checked by hand (see below).";short="Couldn't check";}
     else if(done&&(fx==='done'||fx==='warning')&&vmArr(v.roles).length&&(!rcStatusOf(v.name)||/^(waiting|running)$/.test(rcStatusOf(v.name).state))){next='Checking that '+rcRolesText(v.roles)+' came up.';short='Checking roles';}
     else if(done){next=fx==='failed'?'Next: the fix-up failed; use Fix up now below.':(fx==='running'||fx==='waiting'?'Fixing up the new VM.':(fx==='skipped'?'Cut over; not fixed up (see below).':fx==='warning'?'Next: the fix-up finished with steps to check (see below).':(fx||!fixOn?'Done.':'Cut over; no fix-up result is recorded (see below).')));
       short=fx==='failed'?'Fix-up failed':(fx==='running'||fx==='waiting'?'Fixing up':(fx==='skipped'?'Not fixed up':fx==='warning'?'Check fix-up':(fx||!fixOn?'Done':'No fix-up result')));}
@@ -15827,6 +15828,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var rfx=rcFixOf(rc);if(rfx&&rc.state==='warning'){it.state='warn';it.text=acFirst(rfx.name+': '+rfx.why);it.action=acAct(rfx.fix.label,'data-rc-fix',c.name,function(){rcFixAsk(c,rfx);},'Changes SQL Server\'s maximum memory inside Windows on the new VM, after you confirm');return it;}
     if(rc.state==='warning'){it.state='warn';it.text=acFirst(rc.message);it.action=acAct('Show the results','data-ac-roleshow',c.name,function(){c.openDetails(false);var t=document.querySelector('[data-rc-table="'+c.name+'"]');if(t&&t.scrollIntoView){t.scrollIntoView({block:'nearest'});}},'Opens Details at the role checks');return it;}
     if(rc.state==='account'){it.state='warn';it.text=acFirst(rc.message)+(mpTime(rc.finished)?' Tried '+fmtClock(rc.finished)+'.':'');it.action=run('Run the role checks');it.account=true;return it;}
+    // Windows never answered: the roles were not checked, which is not a
+    // failure, so Roll back is never put forward for it.
+    if(rc.state==='unreached'){it.state='warn';it.unreached=true;it.text=acFirst(rc.message)+(mpTime(rc.finished)?' Tried '+fmtClock(rc.finished)+'.':'');it.action=run('Check again');return it;}
     var rb=rbFor(c.name);it.state='fail';it.text=acFirst(rc.message);
     if(rb&&rb.state!=='done'&&rb.state!=='running'){it.action=acAct('Roll back…','data-ac-rolerollback',c.name,function(){rbOpenDialog(rb.id);},'Turns the new VM off and starts the old one again. The old VM was not renamed or changed, so it is ready.');}
     else{it.action=run('Run the role checks again');}
@@ -15835,7 +15839,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // The SQL Server checks on a plan VM's test VM (they gate its cutover).
   function mpTestCheckBox(v){
     var tc=v.testCheck||{},name=(v.test&&v.test.name)||tc.testVM||'',rc=name?rcStatusOf(name):null,st=(rc&&rc.state)||tc.state||'';
-    var bad=st==='failed'||st==='account'||st==='skipped',box=el('div','mp-held mp-testcheck'+(bad?' mp-cutblocked':''));box.setAttribute('data-mp-testcheck',v.id);
+    var bad=st==='failed'||st==='account'||st==='skipped'||st==='unreached',box=el('div','mp-held mp-testcheck'+(bad?' mp-cutblocked':''));box.setAttribute('data-mp-testcheck',v.id);
     box.appendChild(el('strong','','SQL Server on the test VM: '));
     var pg=rcProgress(rc);
     if(pg){box.appendChild(document.createTextNode(pg.text));if(pg.bits.length){box.appendChild(el('div','vm-note',pg.bits.join(' · ')));}}
@@ -15852,7 +15856,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else{
       if(!c.quiet){sec.appendChild(el('div','vm-note',rc.message+(mpTime(rc.finished)?' Checked '+mpTime(rc.finished)+'.':'')));}
       if(vmArr(rc.checks).length){var t=el('table','rc-table');t.setAttribute('data-rc-table',c.name);var hr=el('tr');['Check','Result','Expected','Found'].forEach(function(h){hr.appendChild(el('th','',h));});var th=el('thead');th.appendChild(hr);t.appendChild(th);var tb=el('tbody');
-        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',{pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}if(k.fix&&!c.noFix&&rc.state!=='waiting'&&rc.state!=='running'){var fb=el('button','secondary-button',k.fix.label);fb.type='button';fb.setAttribute('data-rc-fixrow',c.name);fb.addEventListener('click',function(e){e.stopPropagation();rcFixAsk(c,k);});f.appendChild(fb);}tr.appendChild(f);tb.appendChild(tr);});
+        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',rc.state==='unreached'&&k.name==='Reach Windows'&&k.state==='fail'?'No answer':({pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state)));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}if(k.fix&&!c.noFix&&rc.state!=='waiting'&&rc.state!=='running'){var fb=el('button','secondary-button',k.fix.label);fb.type='button';fb.setAttribute('data-rc-fixrow',c.name);fb.addEventListener('click',function(e){e.stopPropagation();rcFixAsk(c,k);});f.appendChild(fb);}tr.appendChild(f);tb.appendChild(tr);});
         t.appendChild(tb);sec.appendChild(t);}}
     var row=el('div','mp-row-actions');
     if(!rc||(rc.state!=='waiting'&&rc.state!=='running')){var a=acAct(rc?'Run the role checks again':'Run the role checks','data-rc-run',c.name,function(){rcRun(c);},'Reads the roles again inside Windows on the new VM. Changes nothing.');a.busy='Starting the checks…';row.appendChild(acButton(a,false));if(!rc||rc.state!=='passed'){row.appendChild(rcMarkButton(c));}}
@@ -15873,9 +15877,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var items=[acCopyItem(c),acOldItem(c),acHAItem(c),acFixItem(c),acRoleItem(c),acCxItem(c)].filter(Boolean);
     var rb=rbFor(c.name),need=items.filter(function(i){return i.state==='fail'||i.state==='warn'||(i.state==='todo'&&i.action);}),running=items.some(function(i){return i.state==='run';});
     var where='Hyper-V'+(c.host?' ('+c.host+')':''),tone,head,short;
-    var rcBad=items.filter(function(i){return i.key==='roles'&&i.state==='fail';})[0];
+    var rcBad=items.filter(function(i){return i.key==='roles'&&i.state==='fail';})[0],rcUnr=items.filter(function(i){return i.key==='roles'&&i.unreached;})[0];
     if(rb&&rb.state==='running'){tone='warning';head='Rolling back: the new VM is turned off and the old one started again.';short='Rolling back';}
     else if(rcBad){tone='danger';head='Needs attention: role checks failed on '+where+'. The old VM is unchanged, so Roll back is ready.';short='Role checks failed';}
+    else if(rcUnr){var others=need.length-1;tone=need.some(function(i){return i.state==='fail';})?'danger':'warning';head='Moved to '+where+". Couldn't check "+rcRolesText((rcStatusOf(c.name)||{}).roles)+': Windows in the VM did not answer'+(others?'; '+(others===1?'one other step needs you':others+' other steps need you')+'.':'. Nothing is known to be wrong.');short="Couldn't check";}
     else if(need.length){tone=need.some(function(i){return i.state==='fail';})?'danger':'warning';head='Moved to '+where+'. '+(need.length===1?'One step needs you':need.length+' steps need you')+(running?'; setup is still finishing.':'.');short=need.length===1?'One step needs you':need.length+' steps need you';}
     else if(running){var rcRun=items.filter(function(i){return i.key==='roles'&&i.state==='run'&&i.short;})[0];tone='active';head='Moved to '+where+'. '+(rcRun?rcRun.short+'…':'Finishing setup…');short=rcRun?rcRun.short:'Finishing setup';}
     else{tone='good';head='Done. Running on '+where+'.';short='Done';}
@@ -15894,7 +15899,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       // A failed fix-up the operator finished by hand is cleared right here, not only under Details.
       if(i.key==='fixup'&&i.state==='fail'){var mk=fxMarkButton(c.name,c.hyperVId,c.host||'');mk.addEventListener('click',function(e){e.stopPropagation();});li.appendChild(mk);}
       // Role checks that need an account, or failed, are cleared right here too.
-      if(i.key==='roles'&&i.mark&&(i.state==='fail'||i.account)){li.appendChild(rcMarkButton(c));}
+      if(i.key==='roles'&&i.mark&&(i.state==='fail'||i.account||i.unreached)){li.appendChild(rcMarkButton(c));}
       if(i.key==='roles'&&i.account){var ga=el('div','rc-account');ga.setAttribute('data-rc-account',c.name);vmGuestAutoPanel(ga,'rcGa');li.appendChild(ga);}
       ul.appendChild(li);});
     box.appendChild(ul);
@@ -16048,7 +16053,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.attention&&v.state!=='done'){return {text:'Needs attention',tone:'warn'};}
     if(v.test&&v.test.error){return {text:'Test failed',tone:'bad'};}
     if(v.gate&&v.gate.test&&v.state!=='done'){return {text:'Cutover waiting for a tested copy',tone:'warn'};}
-    if(v.testCheck&&v.state!=='done'){var tcs=v.testCheck.state;if(tcs==='failed'||tcs==='skipped'){return {text:'Test checks failed',tone:'bad'};}if(tcs==='account'){return {text:'Test checks need an account',tone:'warn'};}}
+    if(v.testCheck&&v.state!=='done'){var tcs=v.testCheck.state;if(tcs==='failed'||tcs==='skipped'){return {text:'Test checks failed',tone:'bad'};}if(tcs==='account'){return {text:'Test checks need an account',tone:'warn'};}if(tcs==='unreached'){return {text:"Couldn't check the test VM",tone:'warn'};}}
     if(v.state!=='done'&&(pp.paused||v.paused)){return {text:pp.paused?'Paused with the plan':'Paused',tone:'warn'};}
     if(v.held){return {text:'Held',tone:'warn'};}
     if(v.waiting){return {text:'Waiting',tone:'warn'};}

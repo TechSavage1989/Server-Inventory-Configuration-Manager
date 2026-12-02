@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -323,8 +324,8 @@ func TestRoleCheckBoardFailsChecksAStopLeftRunning(t *testing.T) {
 	if err := again.Open(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := again.Get("DENTAL"); got == nil || got.State != rcFailed {
-		t.Fatalf("checks running when the application stopped load as failed: %+v", got)
+	if got := again.Get("DENTAL"); got == nil || got.State != rcUnreached {
+		t.Fatalf("checks running when the application stopped load as could not finish: %+v", got)
 	}
 	again.Set(rcStatus{VM: "DENTAL", State: rcWarning})
 	if !rcGatesDone(again.Get("DENTAL")) {
@@ -380,5 +381,44 @@ func TestRoleChecksMarkedByHandCountAsDoneAndKeepTheChecks(t *testing.T) {
 	}
 	if before.State != rcAccount {
 		t.Fatal("the earlier status changed")
+	}
+}
+
+func TestRoleChecksThatNeverReachWindowsAreUnreachedNotFailed(t *testing.T) {
+	reach := []rcCheck{{Name: rcReachCheck, State: "fail", Found: "The virtual machine could not be found\nmore"}}
+	if !rcOnlyUnreached(reach) {
+		t.Fatal("a run that only failed to reach Windows is unreached")
+	}
+	if rcOnlyUnreached(append(reach, rcCheck{Name: "MSSQLSERVER: service", State: "fail"})) || rcOnlyUnreached(nil) {
+		t.Fatal("a real failure, or no checks, is not unreached")
+	}
+	msg := rcUnreachedMessage("SQL01", []string{rcRoleSQL}, reach[0].Found)
+	if !strings.HasPrefix(msg, "Couldn't run the role checks on SQL01") || strings.Contains(msg, "more") || strings.Contains(msg, "Roll back") {
+		t.Fatal(msg)
+	}
+	// A 3.5.0 board saved such a run as failed; it opens as unreached, while
+	// a real failure and a check marked by hand stay as they were.
+	path := filepath.Join(t.TempDir(), "role-checks.json")
+	saved := []rcStatus{
+		{VM: "DENTAL", Roles: []string{rcRoleSQL}, State: rcFailed, Checks: reach},
+		{VM: "SQL02", Roles: []string{rcRoleSQL}, State: rcFailed, Checks: []rcCheck{{Name: "MSSQLSERVER: databases", State: "fail"}}},
+		{VM: "SQL03", Roles: []string{rcRoleSQL}, State: rcRunning},
+	}
+	data, _ := json.Marshal(saved)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var b rcBoard
+	if err := b.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Get("DENTAL"); got.State != rcUnreached || !strings.Contains(got.Message, "could not be found") {
+		t.Fatalf("%+v", got)
+	}
+	if got := b.Get("SQL02"); got.State != rcFailed {
+		t.Fatalf("%+v", got)
+	}
+	if got := b.Get("SQL03"); got.State != rcUnreached || rcGatesDone(got) {
+		t.Fatalf("an interrupted run is unreached and still holds the rename: %+v", got)
 	}
 }

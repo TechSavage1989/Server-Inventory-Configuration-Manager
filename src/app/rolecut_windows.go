@@ -137,12 +137,13 @@ func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
 		return nil
 	}
 	if err != nil {
-		status.State, status.Finished = rcFailed, now
+		// Not reaching the VM is not a failed check (rcUnreached).
+		status.State, status.Finished = rcUnreached, now
 		var msg *userMsg
 		if errors.As(err, &msg) {
-			status.Message = "The role checks of " + name + " could not start: " + msg.Say + ". " + msg.Do + "."
+			status.Message = "Couldn't run the role checks on " + name + ": " + msg.Say + ". " + msg.Do + ". This is not a failed check; use Check again, or Mark as checked by hand."
 		} else {
-			status.Message = "The role checks of " + name + " could not start: " + strings.TrimSuffix(err.Error(), ".") + "."
+			status.Message = rcUnreachedMessage(name, r.roles, err.Error())
 		}
 		a.roleChecks.Set(status)
 		return err
@@ -204,7 +205,7 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 				a.noteTestCheck(status)
 				return
 			}
-			checks = []rcCheck{{Name: "Reach Windows", State: "fail", Expected: "Windows answers", Found: err.Error()}}
+			checks = []rcCheck{{Name: rcReachCheck, State: "fail", Expected: "Windows answers", Found: err.Error()}}
 			settled = false
 		}
 		status.Checks = checks
@@ -216,7 +217,12 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 		}
 		if settled || time.Now().After(deadline) {
 			status.State, status.Message = rcOutcome(name, checks)
-			if !settled {
+			if !settled && rcOnlyUnreached(checks) {
+				// Windows never answered: the roles were not checked, which
+				// is not the same as a role that failed.
+				status.State, status.TimedOut = rcUnreached, true
+				status.Message = rcUnreachedMessage(name, r.roles, checks[len(checks)-1].Found)
+			} else if !settled {
 				status.TimedOut = true
 				status.Message = rcTimedOut(status.Message, status.Tries)
 			}
