@@ -461,7 +461,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-dialog-error{margin-top:calc(8*var(--sp));color:#a33b3b;font-size:max(10.5px,calc(12*var(--fz)));font-weight:600}
 .cfm-tick{display:flex;align-items:flex-start;gap:calc(8*var(--sp));margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:600;color:#23334b;line-height:1.35;cursor:pointer}.cfm-tick input[type=checkbox]{margin:2px 0 0!important;flex:0 0 auto!important;width:15px!important;min-width:0!important;max-width:none!important;height:15px!important;display:inline-block!important;padding:0!important}
 .cfm-hint{color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}
-.cfm-styles{border:0;margin:0;padding:0;display:grid;gap:calc(8*var(--sp))}.set-general{gap:var(--s2)}.set-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);grid-template-rows:auto auto;column-gap:var(--s3);row-gap:2px;align-items:center;padding:var(--s1) 0;border-bottom:1px solid #e3e8ef}.set-row:last-child{border-bottom:0}.set-name{grid-column:1;grid-row:1;font-weight:600;color:#23334b}.set-row select{grid-column:2;grid-row:1/3;width:100%}.set-hint{grid-column:1;grid-row:2;color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-styles legend{font-weight:650;color:#23334b;margin-bottom:calc(6*var(--sp));padding:0}
+.cfm-styles{border:0;margin:0;padding:0;display:grid;gap:calc(8*var(--sp))}.set-general{gap:var(--s2)}.set-status{margin:var(--s1) 0 var(--s3)}.set-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,250px);grid-template-rows:auto auto;column-gap:var(--s3);row-gap:2px;align-items:center;padding:var(--s1) 0;border-bottom:1px solid #e3e8ef}.set-row:last-child{border-bottom:0}.set-name{grid-column:1;grid-row:1;font-weight:600;color:#23334b}.set-row select{grid-column:2;grid-row:1/3;width:100%}.set-hint{grid-column:1;grid-row:2;color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-styles legend{font-weight:650;color:#23334b;margin-bottom:calc(6*var(--sp));padding:0}
 .cfm-style{display:flex;gap:calc(10*var(--sp));align-items:flex-start;border:1px solid #d6dde8;border-radius:9px;padding:calc(8*var(--sp)) calc(10*var(--sp));cursor:pointer}.cfm-style input{margin-top:calc(3*var(--sp))}.cfm-style span{display:grid;gap:2px}.cfm-style small{color:#5b6b80;font-size:max(10.5px,calc(12*var(--fz)))}.cfm-style:has(input:checked){border-color:#2f6fb5;background:#f2f7fd}
 .danger-primary{background:#c2412d;box-shadow:none}.danger-primary:hover:not(:disabled){background:#a63523}
 /* Migrate: a four-step file share move from an old server to this server. */
@@ -2656,7 +2656,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <div class="set-row"><label class="set-name" for="timeFormatSelect">Show times as</label><select id="timeFormatSelect" data-setting="timeFormat" aria-describedby="timeFormatHint"><option value="12">12-hour (11:45 PM)</option><option value="24">24-hour (23:45)</option></select><small class="set-hint" id="timeFormatHint"></small></div>
       <div class="set-row"><label class="set-name" for="themeSelect">Appearance</label><select id="themeSelect" data-setting="theme" aria-describedby="themeHint"><option value="">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select><small class="set-hint" id="themeHint"></small></div>
     </fieldset>
-    <div class="helper" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
+    <div class="helper set-status" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
     <fieldset class="cfm-styles" id="pgSettings"><legend>Protect production while copying</legend>
       <div class="helper">While a running VM is copied, everything it writes lands in a snapshot (VMware) or checkpoint (Hyper-V) on its own datastore or volume, next to your production VMs, and copies at once add up. Before each snapshot this computer checks the space it would leave; a copy waits instead of starting when it would leave less than you keep here, and a running copy is stopped (its snapshot removed) at the stop level. Waiting is never a failure: it tries again by itself.</div>
       <div class="mp-three">
@@ -6614,7 +6614,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function cfmRefresh(){cfmInputs=cfmInputs.filter(function(x){return document.body.contains(x);});cfmInputs.forEach(function(x){cfmClear(x);cfmShow(x);});}
   function openSettings(){
     var d=byId('settingsDialog');setGeneralFill();
-    byId('settingsStatus').textContent='Saved for your Windows account on this computer.';byId('settingsStatus').className='helper';
+    byId('settingsStatus').textContent='Saved for your Windows account on this computer.';byId('settingsStatus').className='helper set-status';
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('settingsClose').focus();
     pgDirty=false;pgFill(pgSettings());pgShow('');renderPgHolds();
     byId('updateTestChannel').checked=!!(latestUpdateState&&latestUpdateState.channel==='test');byId('updateChannelStatus').textContent=channelText(latestUpdateState);byId('updateChannelStatus').className='helper';
@@ -6722,10 +6722,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var r=e.target;if(!r.matches||!r.matches('#generalSettings select[data-setting]')){return;}var key=r.getAttribute('data-setting'),before=setValues()[key],status=byId('settingsStatus'),body={};body[key]=r.value;setHintFor(r);
     if(key==='theme'){themeApply(r.value);}
     request('POST','/api/ui-settings',body,function(err,data){
-      if(err){status.textContent=err;status.className='helper error';r.value=before;setHintFor(r);if(key==='theme'){themeApply(before);}return;}
+      if(err){status.textContent=err;status.className='helper set-status error';r.value=before;setHintFor(r);if(key==='theme'){themeApply(before);}return;}
       if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},body);}
       var name=r.options[r.selectedIndex].textContent;
-      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper';
+      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper set-status';
       if(latestState){renderState(latestState);}if(typeof renderNw==='function'&&activeTab==='wizard'){renderNw();}
     });
   });
