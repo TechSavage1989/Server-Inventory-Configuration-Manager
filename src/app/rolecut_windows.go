@@ -1,0 +1,238 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Role checks after a cutover (rolecut.go, AGENTS rule 144): once the new VM
+// of a SQL Server or domain controller is fixed up, Migrate-VmGuest.ps1
+// -Mode RoleCheck reads (read-only) whether its roles came up, through the
+// same PowerShell Direct path as the fix-up. The VM is not Done, and its old
+// VMware VM keeps its name, until they pass.
+
+// RolesOf is a plan VM's roles from the inventory (the SQL Server and DC
+// check, else its name) and the operator's setting. Linux VMs get none.
+func (t *mbHostTarget) RolesOf(plan *mbPlan, vm *mbVM) ([]string, string) {
+	_, m, err := t.machine(plan, vm)
+	if err != nil {
+		return rcRolesFor(vmMachine{Name: vm.Name}, vm.Role)
+	}
+	if lxIsLinux(m) {
+		return nil, ""
+	}
+	return rcRolesFor(m, vm.Role)
+}
+
+// decoratePlanRoles fills each plan VM's roles for the page.
+func (a *application) decoratePlanRoles(plans []mbPlanView) {
+	t := &mbHostTarget{a: a}
+	for i := range plans {
+		plan := &mbPlan{ID: plans[i].ID, Name: plans[i].Name, Server: plans[i].Server, Settings: plans[i].Settings}
+		for j := range plans[i].VMs {
+			vm := plans[i].VMs[j].mbVM
+			plans[i].VMs[j].Roles, plans[i].VMs[j].RoleWhy = t.RolesOf(plan, &vm)
+		}
+	}
+}
+
+// roleVM is the plan VM a fix-up name belongs to, with its roles and the
+// source's facts from its last SQL Server and DC check.
+type roleVM struct {
+	plan    mbPlan
+	vm      mbVM
+	machine vmMachine
+	roles   []string
+	before  *vmPreflightFacts
+}
+
+func (a *application) roleVMFor(name string) (roleVM, bool) {
+	a.mu.Lock()
+	runner := a.plans.runner
+	a.mu.Unlock()
+	if runner == nil {
+		return roleVM{}, false
+	}
+	plan, vm, ok := runner.VMByName(name)
+	if !ok {
+		return roleVM{}, false
+	}
+	t := &mbHostTarget{a: a}
+	out := roleVM{plan: plan, vm: vm, machine: vmMachine{ID: vm.ID, Name: vm.Name}}
+	if _, m, err := t.machine(&plan, &vm); err == nil {
+		out.machine = m
+		if m.Preflight != nil {
+			out.before = m.Preflight.Facts
+		}
+	}
+	out.roles, _ = t.RolesOf(&plan, &vm)
+	return out, true
+}
+
+// roleChecksHoldSource says why the old VM of a fixed-up VM keeps its name
+// for now ("" when it may be renamed): a SQL Server or domain controller is
+// renamed only once its role checks passed, so it stays the obvious way back
+// until the new VM is known to work.
+func (a *application) roleChecksHoldSource(name string) string {
+	r, ok := a.roleVMFor(name)
+	if !ok || len(r.roles) == 0 {
+		return ""
+	}
+	if rcGatesDone(a.roleChecks.Get(name)) {
+		return ""
+	}
+	return "The old VM keeps its name until the role checks of " + name + " pass, so it stays the way back."
+}
+
+// startRoleChecksAfterFixup starts the role checks of a fixed-up plan VM
+// with roles. It is called when a fix-up ends.
+func (a *application) startRoleChecksAfterFixup(f guestFixStatus) {
+	if f.State != guestFixDone && f.State != guestFixWarning {
+		return
+	}
+	r, ok := a.roleVMFor(f.VM)
+	if !ok || len(r.roles) == 0 || r.vm.State != mbDone {
+		return
+	}
+	hyperVID, host := f.HyperVID, f.Host
+	if hyperVID == "" {
+		hyperVID = r.vm.HyperVID
+	}
+	_ = a.startRoleChecks(r, hyperVID, host)
+}
+
+// startRoleChecks runs a VM's role checks in the background.
+func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
+	name := r.vm.Name
+	if a.roleChecks.Busy(name) {
+		return errors.New("the role checks of " + name + " are already running")
+	}
+	now := time.Now().UTC()
+	status := rcStatus{VM: name, HyperVID: hyperVID, Host: host, Plan: r.plan.Name, Roles: r.roles, State: rcWaiting, Message: "Checking that " + rcRoleNames(r.roles) + " came up on " + name + ".", Started: now}
+	target, err := a.guestAutoTarget(r.machine, hyperVID, host)
+	if err == nil && (target.User == "" || target.password == "") {
+		status.State, status.Finished = rcAccount, now
+		status.Message = "The role checks of " + name + " need the guest administrator account. Enter it under Fix up, then use Run the role checks."
+		a.roleChecks.Set(status)
+		return nil
+	}
+	if err != nil {
+		status.State, status.Finished = rcFailed, now
+		status.Message = "The role checks of " + name + " could not start: " + err.Error() + "."
+		a.roleChecks.Set(status)
+		return err
+	}
+	a.roleChecks.Set(status)
+	a.vmwareLogFor(name, "Checking %s on %s.", rcRoleNames(r.roles), name)
+	go a.runRoleChecks(r, target, status)
+	return nil
+}
+
+func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatus) {
+	name := r.vm.Name
+	defer func() { target.password = "" }()
+	deadline := time.Now().Add(rcSettleFor)
+	checkdb := false
+	for {
+		status.Tries++
+		status.State = rcRunning
+		a.roleChecks.Set(status)
+		plan, _ := json.Marshal(map[string]any{"roles": r.roles, "checkdb": checkdb})
+		raw, err := a.runGuestRemoteWith(target, "RoleCheck", plan, guestRemoteExtra{WaitSeconds: 600, VMID: status.HyperVID, LogVM: name})
+		var checks []rcCheck
+		settled := true
+		if err == nil {
+			var facts rcFacts
+			if err = json.Unmarshal(raw, &facts); err != nil {
+				err = errors.New("the role check result could not be read")
+			} else {
+				status.Raw = raw
+				checks, settled = rcJudge(r.roles, facts, r.before)
+			}
+		}
+		if err != nil {
+			if strings.Contains(err.Error(), "refused the account") {
+				status.State, status.Finished = rcAccount, time.Now().UTC()
+				status.Message = "Windows in " + name + " refused the guest administrator account, so its roles were not checked. Enter the account under Fix up, then use Run the role checks."
+				a.roleChecks.Set(status)
+				a.vmwareLogFor(name, "%s", status.Message)
+				return
+			}
+			checks = []rcCheck{{Name: "Reach Windows", State: "fail", Expected: "Windows answers", Found: err.Error()}}
+			settled = false
+		}
+		status.Checks = checks
+		// CHECKDB of the system databases runs once SQL Server has settled.
+		if settled && rcHas(r.roles, rcRoleSQL) && !checkdb && rcSQLReadyForCheckDB(checks) {
+			checkdb = true
+			status.Message = "Running DBCC CHECKDB (physical) on master, msdb and model in " + name + "."
+			continue
+		}
+		if settled || time.Now().After(deadline) {
+			status.State, status.Message = rcOutcome(name, checks)
+			status.Finished = time.Now().UTC()
+			a.roleChecks.Set(status)
+			a.vmwareLogFor(name, "%s", status.Message)
+			for _, c := range checks {
+				if c.State != "pass" {
+					a.vmwareLogFor(name, "Role check %s: %s (expected %s, found %s). %s", c.Name, strings.ToUpper(c.State), c.Expected, c.Found, c.Why)
+				}
+			}
+			a.vmLogFiles().Act(vmAction{VM: name, Action: "Role checks", By: "Application", Result: map[bool]string{true: vmActionDone, false: vmActionFailed}[rcGatesDone(&status)], Text: status.Message, Where: r.plan.Name})
+			if rcGatesDone(&status) {
+				a.markSourceAfterFixup(name)
+			}
+			return
+		}
+		status.State = rcWaiting
+		status.Message = "Still starting on " + name + "; checking again in a minute."
+		a.roleChecks.Set(status)
+		a.kicks.Wait(waitKickKey("rolecheck", name), rcRetryEvery)
+	}
+}
+
+// handleRoleChecks is /api/rolecheck: GET ?vm= returns one VM's checks with
+// the raw facts (the evidence); POST {vm} runs them again. Both only read the
+// VM.
+func (a *application) handleRoleChecks(response http.ResponseWriter, request *http.Request) {
+	if !a.requireAuthorization(response, request) {
+		return
+	}
+	if request.Method == http.MethodGet {
+		name := strings.TrimSpace(request.URL.Query().Get("vm"))
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "check": a.roleChecks.Get(name)})
+		return
+	}
+	var input struct {
+		VM string `json:"vm"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	name := strings.TrimSpace(input.VM)
+	r, ok := a.roleVMFor(name)
+	if !ok || r.vm.State != mbDone {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: name + " is not a cut-over VM of a migration plan", Do: "Role checks run on a VM once its cutover is done"})
+		return
+	}
+	if len(r.roles) == 0 {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: name + " is not set as a SQL Server or domain controller", Do: "Set its role in the plan's details, then run the checks"})
+		return
+	}
+	host := ""
+	hyperVID := r.vm.HyperVID
+	if fix := a.fixups.Get(name); fix != nil {
+		host = fix.Host
+		if fix.HyperVID != "" {
+			hyperVID = fix.HyperVID
+		}
+	}
+	if err := a.startRoleChecks(r, hyperVID, host); err != nil {
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "The role checks did not start: " + err.Error(), Do: "Check the guest administrator account under Fix up and try again"})
+		return
+	}
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "check": a.roleChecks.Get(name)})
+}

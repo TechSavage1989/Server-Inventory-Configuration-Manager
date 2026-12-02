@@ -380,7 +380,14 @@ func (a *application) afterCutover(ctx context.Context, vm vmMachine, hyperVID, 
 			notes = append(notes, fmt.Sprintf("The old VM's %d network adapter(s) were set to not connect.", changed))
 		}
 	}
-	if !keepName && vm.Source != vmSourceHyperV {
+	holdName := ""
+	if r, ok := a.roleVMFor(vm.Name); ok && len(r.roles) > 0 && !keepName && vm.Source != vmSourceHyperV {
+		// A SQL Server or domain controller keeps its name until its role
+		// checks pass (rolecut_windows.go renames it then).
+		holdName = "The old VM keeps its name until the role checks of " + vm.Name + " pass, so it stays the way back."
+		notes = append(notes, holdName)
+	}
+	if !keepName && vm.Source != vmSourceHyperV && holdName == "" {
 		target := host
 		if target == "" {
 			target = "Hyper-V host " + a.computerName
