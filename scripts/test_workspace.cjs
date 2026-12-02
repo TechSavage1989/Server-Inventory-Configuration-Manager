@@ -450,7 +450,12 @@ async function fixture(browser,old=false){
    support.polls++;if(support.polls<4){send(200,{ok:true,running:true,step:'Adding Logs/VMs/APP0'+support.polls+'.log',done:support.polls*10,total:40});return;}
    support.running=false;support.path='C:\\Reports\\Support\\SIMM-Support-ADMIN01-20261130-101500.zip';support.files=40;send(200,{ok:true,running:false,path:support.path,files:40});return;
   }
-  if(url.pathname==='/api/servers/report'){let body='';for await(const chunk of req)body+=chunk;customerCalls.push({method:'REPORT',body:JSON.parse(body||'{}')});send(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-Contoso.html',rows:2});return;}
+  if(url.pathname==='/api/report/savecopy'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'SAVECOPY',body:rb});send(200,{ok:true,path:'C:\\Users\\admin\\Documents\\copy-of-report'});return;}
+  if(url.pathname==='/api/servers/report'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'REPORT',body:rb});
+   if(rb.list){send(200,{ok:true,kinds:[{id:'executive',title:'Executive summary',what:'How far the move has come.',for:'Customers and managers'},{id:'status',title:'Migration status',what:'Every server with its state.',for:'Daily progress'},{id:'risks',title:'Readiness and risks',what:'What needs a decision.',for:'Review meetings'}],formats:[{id:'html',name:'Interactive web page',what:'Opens in any browser.'},{id:'docx',name:'Word',what:'A Word document.'},{id:'pdf',name:'PDF',what:'A PDF.'},{id:'xlsx',name:'Excel',what:'A workbook.'},{id:'csv',name:'CSV',what:'The main table.'}],options:{details:[{id:'',name:'Full detail'},{id:'summary',name:'Summary only'}],groups:[{id:'',name:'No grouping'},{id:'customer',name:'Customer'}],sorts:[{id:'',name:'As listed'},{id:'name',name:'Name'}],themes:[{id:'',name:'Light'},{id:'dark',name:'Dark'}],accents:[{id:'blue',name:'Blue'},{id:'green',name:'Green'}]},environments:[]});return;}
+   if(rb.preview){send(200,{ok:true,doc:{kind:rb.preview,title:rb.preview==='status'?'Migration status':'Executive summary',subtitle:'For '+(rb.customer||'all servers'),facts:[['Servers','2']],tiles:[{value:'50%',label:'Moved',tone:'good'}],sections:[{id:'s1',part:'s1',title:'Servers',level:1,blocks:[{kind:'chart',chart:{unit:'servers',bars:[{label:'Moved',value:1,tone:'good'},{label:'Left',value:1}]}},{kind:'table',table:{id:'t1',columns:['Server','State'],rows:[{cells:[{text:'APP01'},{text:'Failed',tone:'bad'}]},{cells:[{text:'APP02 <b>'},{text:'In sync',tone:'good'}]}]}}]}]}});return;}
+   if(rb.kinds){const files=[];rb.kinds.forEach(k=>rb.formats.forEach(fm=>files.push({kind:k,title:k,format:fm,name:k+'-Contoso.'+fm,path:'C:\\Reports\\Status-Reports\\'+k+'-Contoso.'+fm})));send(200,{ok:true,files,folder:'C:\\Reports\\Status-Reports',rows:2});return;}
+   send(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-Contoso.html',rows:2});return;}
   if(url.pathname==='/api/customers'){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};customerCalls.push({method:req.method,body:data});
@@ -5439,8 +5444,28 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.deepEqual((await f.page.locator('#asRows .as-name').allTextContents()).sort(),['APP01','APP02']);
   assert.equal(await f.page.locator('#asCustomer').inputValue(),'Contoso','the Customer filter follows the card');
   assert((await f.page.locator('#asFilterBar').textContent()).includes('Contoso'));
-  await f.page.locator('#asReport').click();await f.page.waitForFunction(()=>/Wrote the status report of Contoso/.test(document.querySelector('#asStatus').textContent));
-  assert(f.opens.includes('asreport'),'the report opens');
+  await f.page.locator('#asReport').click();await f.page.waitForSelector('#srDialog[open] [data-sr-kind="executive"]');
+  assert.equal(await f.page.locator('#srDialog [data-sr-kind][aria-pressed="true"]').count(),0,'no report is picked for the operator');
+  assert(await f.page.locator('#srNext').isDisabled(),'Next waits for a report');
+  await f.page.locator('[data-sr-kind="executive"]').click();await f.page.locator('[data-sr-kind="risks"]').click();await f.page.locator('#srNext').click();
+  assert.equal(await f.page.locator('#srCustomer').inputValue(),'Contoso','the reports follow the customer shown');
+  await f.page.locator('#srDetail').selectOption('summary');await f.page.locator('#srFor').fill('Contoso IT');await f.page.locator('#srFor').dispatchEvent('change');
+  await f.page.locator('#srNext').click();
+  assert(await f.page.locator('#srNext').isDisabled(),'Preview waits for a format');
+  await f.page.locator('[data-sr-format="html"]').click();await f.page.locator('[data-sr-format="pdf"]').click();await f.page.locator('#srNext').click();
+  await f.page.waitForFunction(()=>/Executive summary/.test((document.querySelector('#srPreview')||{}).textContent||''));
+  assert((await f.page.locator('#srPreview').textContent()).includes('APP02 <b>'),'names are shown as text');
+  assert.equal(await f.page.locator('#srPreview b').count(),1,'only the fact label is bold, a name never becomes markup');
+  assert.equal(await f.page.locator('#srPreview .sr-bar').count(),2,'charts are drawn in the preview');
+  assert.equal(await f.page.locator('.sr-shape [data-sr-part="executive:s1"]').count(),1,'each section can be left out');
+  assert.equal((await f.page.locator('#srNext').textContent()).trim(),'Write 4 files');
+  await f.page.locator('#srNext').click();await f.page.waitForSelector('#srDialog [data-sr-open="3"]');
+  const wrote=f.customerCalls.filter(c=>c.body.kinds).pop();assert.deepEqual(wrote.body,{customer:'Contoso',kinds:['executive','risks'],formats:['html','pdf'],options:{detail:'summary',preparedFor:'Contoso IT'}});
+  await f.page.locator('[data-sr-open="1"]').click();await new Promise(r=>setTimeout(r,200));assert(f.opens.includes('statusreport:1'),'Open opens that file by its place in the list');
+  await f.page.locator('[data-sr-save="2"]').click();await f.page.waitForFunction(()=>/Saved a copy to/.test(document.querySelector('#srSaved').textContent));
+  assert.deepEqual(f.customerCalls.filter(c=>c.method==='SAVECOPY').pop().body,{kind:'statusreport:2'},'Save as copies that file by its place in the list');
+  await f.page.locator('#srFolder').click();await new Promise(r=>setTimeout(r,200));assert(f.opens.includes('asreportfolder'));
+  await f.page.locator('#srNext').click();assert.equal(await f.page.locator('#srDialog').evaluate(d=>d.open),false);
   // The activity strip, on another screen, counts only Contoso.
   await goTool(f,'plans');await f.page.waitForTimeout(200);
   const strip=await f.page.locator('#activityStrip').textContent();assert(strip.includes('for Contoso')&&strip.includes('1 server needs attention')&&!strip.includes('copying'),strip);
@@ -5448,7 +5473,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await f.page.locator('#asCustomer').selectOption('');await f.page.waitForTimeout(150);
   assert.equal(await f.page.locator('#asRows tr').count(),4);
   // Label the unlabelled VM's Discovery server: ticking keeps the layout still.
-  const actY=()=>f.page.evaluate(()=>{const r=document.querySelector('#asActions').getBoundingClientRect();return {y:r.y,s:document.querySelector('#asRows').getBoundingClientRect().y};});
+  const actY=()=>f.page.evaluate(()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res))).then(()=>{const r=document.querySelector('#asActions').getBoundingClientRect();return {y:r.y,s:document.querySelector('#asRows').getBoundingClientRect().y};}));
   const before=await actY();
   await f.page.locator('#asRows input[data-as-row="vm:v9"]').check();
   const after=await actY();assert.equal(Math.round(before.y),Math.round(after.y),'ticking moves nothing');

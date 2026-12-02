@@ -28,16 +28,21 @@ jobs:
     outputs:
       fingerprint: ${{ steps.fingerprint.outputs.fingerprint }}
       windows: ${{ steps.reuse.outputs.windows }}
+      linuxfp: ${{ steps.fingerprint.outputs.linuxfp }}
+      linux: ${{ steps.reuse.outputs.linux }}
     steps:
       - uses: actions/checkout@v4
       - name: Fingerprint the files the Windows suite reads
         id: fingerprint
-        run: echo "fingerprint=$(scripts/ci_fingerprint.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "fingerprint=$(scripts/ci_fingerprint.sh)" >> "$GITHUB_OUTPUT"
+          echo "linuxfp=$(scripts/ci_fingerprint.sh --linux)" >> "$GITHUB_OUTPUT"
       - name: Reuse an earlier Windows pass of the same files
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
           FINGERPRINT: ${{ steps.fingerprint.outputs.fingerprint }}
+          LINUXFP: ${{ steps.fingerprint.outputs.linuxfp }}
         run: |
           windows=true
           if [ "${{ github.event_name }}" != workflow_dispatch ]; then
@@ -45,6 +50,15 @@ jobs:
             if [ "${found:-0}" -gt 0 ]; then windows=false; fi
           fi
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          linux=true
+          if [ "${{ github.event_name }}" != workflow_dispatch ]; then
+            found=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=linux-passed-$LINUXFP&per_page=5" --jq '[.artifacts[]|select(.expired==false)]|length' || echo 0)
+            if [ "${found:-0}" -gt 0 ]; then linux=false; fi
+          fi
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          if [ "$linux" = false ]; then
+            echo "::notice title=Linux browser and agent checks reused::This tree (fingerprint $LINUXFP) already passed ui, tour, disks and linuxagent; they are not run again."
+          fi
           if [ "$windows" = false ]; then
             echo "::notice title=Windows suite reused::These files (fingerprint $FINGERPRINT) already passed the full Windows suite; it is not run again."
           fi
@@ -86,6 +100,8 @@ jobs:
     # Edge). Pinned to 24.04: Playwright 1.58.2 cannot install Chromium on
     # ubuntu-latest (26.04).
     name: ui (${{ matrix.shard }}/3)
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -122,6 +138,8 @@ jobs:
           retention-days: 7
   tour:
     # The feature tour screenshots still show their screens (AGENTS.md rule 71).
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -346,6 +364,8 @@ jobs:
   disks:
     # Disk converter cross-checks: QEMU writes every input variant the readers
     # must understand, and qemu-img checks and compares every output format.
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -366,6 +386,8 @@ jobs:
   linuxagent:
     # The Linux replication agent on a real kernel: LVM snapshots of a loop
     # disk, a replication job with cutover, and the systemd install.
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -390,6 +412,23 @@ jobs:
           sudo ../../build/linux.test -test.v -test.count=1 -test.run 'Linux' 2>&1 | tee ../../build/linux-agent-tests.txt
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q -- '--- SKIP' ../../build/linux-agent-tests.txt; then echo 'Linux agent tests were skipped'; exit 1; fi
+
+  linux-finish:
+    # Marks this tree as passed by ui, tour, disks and linuxagent so the same
+    # tree (the batch pull request, the push to main) is not checked again.
+    needs: [plan, ui, tour, disks, linuxagent]
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          mkdir -p passed
+          echo "ui, tour, disks and linuxagent passed for fingerprint ${{ needs.plan.outputs.linuxfp }} at commit ${{ github.sha }} in run ${{ github.run_id }}." > passed/passed.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-passed-${{ needs.plan.outputs.linuxfp }}
+          path: passed/passed.txt
+          retention-days: 30
 
   restore:
     needs: plan

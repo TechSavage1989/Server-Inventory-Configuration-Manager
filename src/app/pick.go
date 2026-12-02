@@ -97,6 +97,8 @@ func pickFilter(kind string) string {
 		return "CSV files (*.csv)\x00*.csv\x00All files (*.*)\x00*.*\x00\x00"
 	case "update":
 		return "Update packages (*.msu;*.cab)\x00*.msu;*.cab\x00All files (*.*)\x00*.*\x00\x00"
+	case "image":
+		return "Pictures (*.png;*.jpg;*.jpeg)\x00*.png;*.jpg;*.jpeg\x00All files (*.*)\x00*.*\x00\x00"
 	case "script":
 		return "Scripts and programs (*.ps1;*.cmd;*.bat;*.exe)\x00*.ps1;*.cmd;*.bat;*.exe\x00All files (*.*)\x00*.*\x00\x00"
 	}

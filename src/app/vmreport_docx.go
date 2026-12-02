@@ -53,6 +53,13 @@ type vmDocx struct {
 	width     int
 	footer    string
 	header    string
+	// lead is the line under Contents ("" for the discovery report's).
+	lead string
+	// accent replaces the blue of headings and notes ("" keeps it);
+	// logo and logoType add one picture (png or jpeg) as rIdLogo.
+	accent   string
+	logo     []byte
+	logoType string
 }
 
 type vmDocxTOC struct {
@@ -357,7 +364,11 @@ const vmDocxStyles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 func (d *vmDocx) save(path, title, cover string) error {
 	var toc strings.Builder
 	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr>` + dxText("Contents") + `</w:p>`)
-	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="Lead"/></w:pPr>` + dxText("Select any entry, name or figure to go to it. In Word, View > Navigation Pane lists every host, VM, datastore and network. Right-click the contents and choose Update Field to add page numbers.") + `</w:p>`)
+	lead := d.lead
+	if lead == "" {
+		lead = "Select any entry, name or figure to go to it. In Word, View > Navigation Pane lists every host, VM, datastore and network. Right-click the contents and choose Update Field to add page numbers."
+	}
+	toc.WriteString(`<w:p><w:pPr><w:pStyle w:val="Lead"/></w:pPr>` + dxText(lead) + `</w:p>`)
 	first := true
 	for _, entry := range d.toc {
 		if entry.Level > 2 {
@@ -375,23 +386,36 @@ func (d *vmDocx) save(path, title, cover string) error {
 		toc.WriteString(`<w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`)
 	}
 	document := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>` + cover + toc.String() + d.body.String() + `<w:sectPr>` + d.sectProps(d.width == vmDocxLandscapeWidth) + `</w:sectPr></w:body></w:document>`
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>` + cover + toc.String() + d.body.String() + `<w:sectPr>` + d.sectProps(d.width == vmDocxLandscapeWidth) + `</w:sectPr></w:body></w:document>`
 	footer := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Footer"/><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="DBE3ED"/></w:pBdr></w:pPr>` + dxText(d.footer+"   ·   Page ") + `<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>` + dxText(" of ") + `<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`
 	header := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr>` + dxText(d.header) + `</w:p></w:hdr>`
+	styles := vmDocxStyles
+	if d.accent != "" {
+		styles = strings.ReplaceAll(styles, `w:color="2563EB"`, `w:color="`+d.accent+`"`)
+	}
+	media, mediaRel := "", ""
+	if len(d.logo) > 0 {
+		ext, mime := "png", "image/png"
+		if d.logoType == "jpeg" {
+			ext, mime = "jpeg", "image/jpeg"
+		}
+		media = `<Default Extension="` + ext + `" ContentType="` + mime + `"/>`
+		mediaRel = `<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.` + ext + `"/>`
+	}
 	files := []struct{ name, content string }{
 		{"[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` + media + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
 		{"_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`},
 		{"docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>` + docxEscape(title) + `</dc:title><dc:creator>` + docxEscape(strings.TrimPrefix(vmReportGeneratorLine, "Generated by ")) + `</dc:creator></cp:coreProperties>`},
 		{"word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>`},
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rIdFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdHeader" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>` + mediaRel + `</Relationships>`},
 		{"word/settings.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`},
-		{"word/styles.xml", vmDocxStyles},
+		{"word/styles.xml", styles},
 		{"word/footer1.xml", footer},
 		{"word/header1.xml", header},
 		{"word/document.xml", document},
@@ -404,6 +428,19 @@ func (d *vmDocx) save(path, title, cover string) error {
 			return err
 		}
 		if _, err := writer.Write([]byte(file.content)); err != nil {
+			return err
+		}
+	}
+	if len(d.logo) > 0 {
+		name := "word/media/logo.png"
+		if d.logoType == "jpeg" {
+			name = "word/media/logo.jpeg"
+		}
+		writer, err := zipWriter.Create(name)
+		if err != nil {
+			return err
+		}
+		if _, err := writer.Write(d.logo); err != nil {
 			return err
 		}
 	}

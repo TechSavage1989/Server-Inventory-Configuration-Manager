@@ -9,6 +9,13 @@ index=$(mktemp)
 trap 'rm -f "$index"' EXIT
 export GIT_INDEX_FILE="$index"
 git read-tree HEAD
+if [ "${1:-}" = --linux ]; then
+  # The Linux browser and agent jobs (ui, tour, disks, linuxagent) read every
+  # file but release/VERSION, so their fingerprint leaves out only that.
+  git rm -q --cached --ignore-unmatch -- release/VERSION >/dev/null
+  git write-tree
+  exit 0
+fi
 git rm -r -q --cached --ignore-unmatch -- \
   release/VERSION README.md DEVELOPMENT_HANDOFF.md AGENTS.md CLAUDE.md \
   docs/VALIDATION.md docs/APP_REVIEW.md docs/CODE_SIGNING.md docs/EDR-EXCLUSIONS.md \

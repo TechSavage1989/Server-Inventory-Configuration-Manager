@@ -459,6 +459,20 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .restore-wrap .scope-note span{display:block}
 .restore-confirm-label{display:block;margin-top:calc(10*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));font-weight:650;color:#334156}
 .restore-confirm-input{display:block;box-sizing:border-box;width:100%;height:calc(34*var(--fz));margin-top:calc(6*var(--sp));border:1px solid #bcc9d9;border-radius:7px;padding:0 calc(10*var(--sp));font:inherit}
+.sr-dialog{width:960px}.sr-body{max-height:calc(100vh - 110px);overflow:hidden}.sr-body .wz-step{min-height:260px;max-height:calc(100vh - 290px)}
+.sr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}.sr-tools label{display:flex;align-items:center;gap:var(--s1)}
+.sr-group{margin:var(--s3) 0 var(--s1);font-size:max(10.5px,calc(13*var(--fz)));color:#23334b}.sr-needs{display:block;margin-top:var(--s1);color:#7a5410!important;font-size:max(10.5px,calc(11.5*var(--fz)))}.sr-env{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0;padding:var(--s2) var(--s3);border:1px solid #dbe3ed;border-radius:8px}.sr-env>button{align-self:flex-start}.sr-wide{grid-column:span 2}.sr-notes{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}.sr-notes textarea{width:100%;box-sizing:border-box;font:inherit;resize:vertical}.sr-shape-body{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2) 0}.sr-ticks{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3)}.sr-chart{display:flex;flex-direction:column;gap:2px}.sr-bar{display:grid;grid-template-columns:minmax(80px,28%) 1fr minmax(70px,22%);gap:var(--s2);align-items:center}.sr-bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sr-bar-track{height:8px;border-radius:4px;background:#e6ebf2;overflow:hidden}.sr-bar-fill{display:block;height:100%;background:#2563eb}.sr-bar-fill.c-good{background:#2f9e63}.sr-bar-fill.c-warn{background:#e0a526}.sr-bar-fill.c-bad{background:#d64545}
+.sr-choice-for{color:#52647c!important;font-size:max(10.5px,calc(11.5*var(--fz)))}
+.sr-tabs{display:flex;flex-wrap:wrap;gap:var(--s1)}.sr-tabs button{min-width:0;width:auto}.sr-prev{border:1px solid #dbe3ed;border-radius:9px;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.sr-prev h4{margin:0;font-size:max(10.5px,calc(15*var(--fz)))}.sr-prev h5{margin:var(--s1) 0 0;font-size:max(10.5px,calc(13*var(--fz)));border-bottom:2px solid #2563eb;padding-bottom:2px}.sr-prev h6{margin:var(--s1) 0 0;font-size:max(10.5px,calc(12.5*var(--fz)))}
+.sr-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px var(--s3);font-size:max(10.5px,calc(12*var(--fz)))}.sr-facts b{color:#52647c;margin-right:var(--s1)}
+.sr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--s2)}.sr-tile{border:1px solid #dbe3ed;border-left:4px solid #c7d3e3;border-radius:7px;padding:var(--s1) var(--s2);background:#f7f9fc}.sr-tile strong{display:block;font-size:max(10.5px,calc(18*var(--fz)))}
+.sr-tile.t-good{border-left-color:#2f9e63}.sr-tile.t-warn{border-left-color:#e0a526}.sr-tile.t-bad{border-left-color:#d64545}.sr-tile.t-live{border-left-color:#2563eb}
+.sr-prev table{width:100%;border-collapse:collapse;font-size:max(10.5px,calc(12*var(--fz)))}.sr-prev th,.sr-prev td{border-bottom:1px solid #e3e8ef;padding:3px 6px;text-align:left;vertical-align:top}.sr-prev th{background:#f4f6fa}.sr-prev td small{display:block;color:#52647c}
+.sr-chip{display:inline-block;border-radius:10px;padding:0 7px;font-weight:600;background:#f4f6fa}.sr-chip.c-good{background:#e6f6ee;color:#1d6b43}.sr-chip.c-warn{background:#fff4dc;color:#7a5410}.sr-chip.c-bad{background:#fde8e8;color:#8c2626}.sr-chip.c-live{background:#e8f0fe;color:#245eae}
+.sr-more,.sr-mute{color:#52647c;font-size:max(10.5px,calc(12*var(--fz)))}.sr-note{border-left:4px solid #e0a526;background:#fffaf0;padding:var(--s1) var(--s2);border-radius:4px}
+.rc-dialog{width:640px}.rc-lead{margin-top:0}
+.sr-files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s1)}.sr-files li{display:flex;align-items:center;gap:var(--s2);border:1px solid #e3e8ef;border-radius:7px;padding:var(--s1) var(--s2)}.sr-files .sr-fname{flex:1;min-width:0;overflow-wrap:anywhere}
 .restore-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:calc(8*var(--sp));padding:calc(10*var(--sp)) calc(18*var(--sp)) calc(14*var(--sp));border-top:1px solid #e3e8ef}
 .restore-dialog-error{margin-top:calc(8*var(--sp));color:#a33b3b;font-size:max(10.5px,calc(12*var(--fz)));font-weight:600}
 .cfm-tick{display:flex;align-items:flex-start;gap:calc(8*var(--sp));margin-top:calc(8*var(--sp));font-size:max(10.5px,calc(12.5*var(--fz)));font-weight:600;color:#23334b;line-height:1.35;cursor:pointer}.cfm-tick input[type=checkbox]{margin:2px 0 0!important;flex:0 0 auto!important;width:15px!important;min-width:0!important;max-width:none!important;height:15px!important;display:inline-block!important;padding:0!important}
@@ -1318,7 +1332,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
       <div class="report-tab-wrap">
         <div class="report-toolbar" id="reportToolbar">
           <div class="report-ident"><div class="report-name" id="loadedReportName">No report loaded</div><div class="report-path-row"><div class="report-path" id="loadedReportPath">Run an inventory or load a previous inventory package.</div><button class="link-button hidden" id="copyReportPathButton" type="button" title="Copy the report file path">Copy path</button></div></div>
-          <div class="report-actions"><button class="secondary-button" id="loadPreviousButton" type="button">Load previous report</button><button class="secondary-button" id="openHtmlButton" type="button" disabled>Open HTML externally</button><button class="secondary-button" id="openWordButton" type="button" disabled>Open Word</button><button class="secondary-button" id="openSummaryButton" type="button" disabled>Open summary</button><button class="secondary-button" id="openFolderButton" type="button" disabled>Open folder</button><button class="secondary-button" id="toggleViewerButton" type="button" disabled>Close report</button><button class="secondary-button" id="collapseReportHeaderButton" type="button" aria-expanded="true">Collapse controls</button></div>
+          <div class="report-actions"><button class="secondary-button" id="loadPreviousButton" type="button">Load previous report</button><button class="secondary-button" id="openHtmlButton" type="button" disabled>Open HTML externally</button><button class="secondary-button" id="openWordButton" type="button" disabled>Open Word</button><button class="secondary-button" id="openSummaryButton" type="button" disabled>Open summary</button><button class="secondary-button" id="saveReportCopyButton" type="button" aria-haspopup="dialog" disabled title="Save a copy of this report (web page, Word or summary) where you choose">Save a copy&hellip;</button><button class="secondary-button" id="openFolderButton" type="button" disabled>Open folder</button><button class="secondary-button" id="toggleViewerButton" type="button" disabled>Close report</button><button class="secondary-button" id="collapseReportHeaderButton" type="button" aria-expanded="true">Collapse controls</button></div>
           <div class="viewer-search"><input id="viewerSearchInput" type="search" placeholder="Search the entire loaded report (Enter for next match)" aria-label="Search loaded report"><button class="secondary-button" id="viewerSearchButton" type="button" disabled>Search</button><button class="secondary-button" id="viewerPrevButton" type="button" disabled>Previous</button><button class="secondary-button" id="viewerNextButton" type="button" disabled>Next</button><button class="secondary-button" id="viewerClearButton" type="button" disabled>Clear</button><div class="search-status" id="viewerSearchStatus">Load a report to search it.</div></div>
         </div>
         <div class="report-view-shell"><iframe class="report-frame hidden" id="reportFrame" title="Server inventory report viewer" scrolling="no"></iframe><div class="report-empty" id="reportEmpty"><div class="report-empty-inner"><div class="report-empty-title">No report is currently open</div><p id="reportEmptyText">Run a new inventory or load an earlier inventory package to review its consolidated HTML report inside the application.</p><div class="report-empty-actions"><button class="secondary-button" id="emptyLoadPreviousButton" type="button">Load previous report</button><button class="secondary-button hidden" id="reopenReportButton" type="button">Reopen loaded report</button></div><div class="viewer-note">Reports generated by this application provide section navigation inside the viewer. The search bar above searches across all sections, including previous reports.</div></div></div></div>
@@ -1552,7 +1566,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
                 </section>
               </div>
               <div class="hidden" id="vmListHome"><div class="vm-list-panel" id="vmListPanel">
-                <div class="vm-toolbar"><input type="search" id="vmSearch" aria-label="Search VMs" placeholder="Search VMs, guest OS, host or IP" autocomplete="off" spellcheck="false"><span class="vm-note" id="vmTableNote"></span><button class="secondary-button hidden" id="vmAckAll" type="button" title="Count every Review first VM as ready once you have read its items. Each row has Open again.">Acknowledge all to review</button><button class="secondary-button" id="vmOpenReport" type="button">Open readiness report</button><button class="secondary-button" id="vmOpenFolder" type="button">Open folder</button></div>
+                <div class="vm-toolbar"><input type="search" id="vmSearch" aria-label="Search VMs" placeholder="Search VMs, guest OS, host or IP" autocomplete="off" spellcheck="false"><span class="vm-note" id="vmTableNote"></span><button class="secondary-button hidden" id="vmAckAll" type="button" title="Count every Review first VM as ready once you have read its items. Each row has Open again.">Acknowledge all to review</button><button class="secondary-button" id="vmOpenReport" type="button">Open readiness report</button><button class="secondary-button" id="vmSaveReports" type="button" aria-haspopup="dialog">Save a copy&hellip;</button><button class="secondary-button" id="vmOpenFolder" type="button">Open folder</button></div>
                 <div class="vm-bulk" id="vmListBulk" role="group" aria-label="Selected VMs"></div><div class="vm-bulk-batch" id="vmListBatch" aria-live="polite"></div>
                 <div class="vm-table-wrap"><table class="vm-table"><thead><tr><th class="vm-pick-col"><input type="checkbox" id="vmPickShown" aria-label="Select every VM shown"></th><th>VM</th><th>Power</th><th>Guest OS</th><th>Size</th><th>Disks</th><th>Readiness</th><th>First thing to fix</th></tr></thead><tbody id="vmTableBody"></tbody></table></div>
               </div></div>
@@ -2304,7 +2318,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label class="as-inline">Moved by<select id="asMethod"><option value="">Any method</option><option value="job">Agent replication</option><option value="plan">Migration plans</option><option value="move">Move VMs</option><option value="vm">Not configured</option><option value="task">Conversions, restores and file shares</option></select></label>
               <label class="as-inline">Customer<select id="asCustomer"><option value="">All customers</option></select></label><button class="secondary-button" id="asLabel" type="button" disabled title="Label the selected servers with the customer or site they belong to, to group and filter them">Set customer…</button><button class="secondary-button" id="asColumns" type="button" title="Choose the columns this list shows">Columns&hellip;</button>
               <label class="as-inline">Select<select id="asSelectBy"><option value="">Choose…</option></select></label>
-              <button class="secondary-button" id="asReport" type="button" title="Write an HTML and CSV report of the servers of the chosen customer (or of every server) into the output folder">Write status report</button>
+              <button class="secondary-button" id="asReport" type="button" aria-haspopup="dialog" title="Write status, cutover, risk and summary reports as an interactive web page, Word, PDF or CSV">Write reports&hellip;</button>
             </div>
             <div class="as-filter-bar hidden" id="asFilterBar"></div>
           </div>
@@ -2632,6 +2646,18 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="progress-track" id="spBar" role="progressbar" aria-label="Support bundle progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="spFill"></div></div>
   <div class="migrate-inline-status sp-step" id="spStatus" role="status" aria-live="polite">&nbsp;</div><div class="vl-path selectable" id="spPath">&nbsp;</div></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="spClose" type="button">Close</button><button class="secondary-button" id="spFolder" type="button" disabled>Open folder</button><button class="primary-button" id="spStart" type="button">Write bundle</button></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog rc-dialog" id="rcDialog" aria-labelledby="rcDialogTitle">
+  <div class="shortcuts-head"><h2 id="rcDialogTitle">Save a copy</h2><button class="secondary-button" id="rcClose" type="button">Close</button></div>
+  <div class="restore-dialog-body"><p class="rc-lead" id="rcLead">Each report is already saved in the output folder. Save a copy of any of them where you choose.</p><ul class="sr-files" id="rcList"></ul><div class="migrate-inline-status" id="rcStatus" role="status" aria-live="polite">&nbsp;</div></div>
+</dialog>
+<dialog class="shortcuts-dialog restore-dialog sr-dialog" id="srDialog" aria-labelledby="srDialogTitle">
+  <div class="shortcuts-head"><h2 id="srDialogTitle">Write reports</h2><button class="secondary-button" id="srClose" type="button">Close</button></div>
+  <div class="restore-dialog-body wz-body sr-body">
+    <ol class="wz-stepper" id="srStepper" aria-label="Report steps"></ol>
+    <div class="wz-step" id="srStep"></div>
+    <div class="wz-nav" id="srNav"><button class="secondary-button" id="srBack" type="button">Back</button><span class="wz-why" id="srWhy" role="status" aria-live="polite"></span><button class="primary-button" id="srNext" type="button">Next</button></div>
+  </div>
 </dialog>
 <dialog class="shortcuts-dialog vl-dialog" id="vmLogDialog" aria-labelledby="vmLogTitle">
   <div class="shortcuts-head"><h2 id="vmLogTitle">Log</h2><button class="secondary-button" id="vmLogClose" type="button">Close</button></div>
@@ -3598,6 +3624,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('openFolderButton').disabled=!available;
     byId('openWordButton').disabled=!state.loadedReportDocxPath;
     byId('openSummaryButton').disabled=!state.loadedReportSummaryPath;
+    byId('saveReportCopyButton').disabled=!available;rcLoaded=state;
     byId('toggleViewerButton').disabled=!available;
     byId('toggleViewerButton').textContent=viewerOpen?'Close report':'Reopen report';
     byId('viewerSearchButton').disabled=!available||!viewerOpen;
@@ -8032,7 +8059,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     renderLx();
     if(v.compareError&&!v.running){vmSetStatus('vmCompareStatus',v.compareError,true);}
     byId('vmOpenRunbook').classList.toggle('hidden',!v.runbookPath);byId('vmOpenRunbookDocx').classList.toggle('hidden',!v.runbookDocxPath);byId('vmOpenPlanCsv').classList.toggle('hidden',!v.planCsvPath);
-    byId('vmOpenReport').classList.toggle('hidden',!v.reportPath);var disc=byId('vmOpenDiscovery');if(disc){disc.classList.toggle('hidden',!v.discoveryPath);}byId('vmOpenFolder').classList.toggle('hidden',!v.outputFolder);
+    byId('vmOpenReport').classList.toggle('hidden',!v.reportPath);byId('vmSaveReports').classList.toggle('hidden',!rcVmwareItems(v).length);var disc=byId('vmOpenDiscovery');if(disc){disc.classList.toggle('hidden',!v.discoveryPath);}byId('vmOpenFolder').classList.toggle('hidden',!v.outputFolder);
     var last=state.restore&&state.restore.packages&&state.restore.packages.lastCollection;
     byId('vmCompareUseLast').classList.toggle('hidden',!last);
     renderVmLog(v);syncVmButtons();renderVmBusyNotice(v);
@@ -8681,6 +8708,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(v.discoveryPath){var disc=vmActionButton('Discovery report','Interactive HTML opening at the hosts: hardware, BIOS, network, storage, services, software packages and alarms',function(){openKind('vmwarediscovery');});disc.id='vmOpenDiscovery';box.appendChild(disc);}
       if(v.reportDocxPath){var rd=vmActionButton('Report in Word','The same report as a Word document with clickable contents and links between hosts, VMs and issues',function(){openKind('vmwarereportdocx');});rd.id='vmOpenReportDocx';box.appendChild(rd);}
       if(v.reportPdfPath){var rp=vmActionButton('Report as PDF','The same report as a PDF with bookmarks, page numbers and links',function(){openKind('vmwarereportpdf');});rp.id='vmOpenReportPdf';box.appendChild(rp);}
+      if(rcVmwareItems(v).length){var sc=vmActionButton('Save a copy…','Save a copy of the readiness and discovery reports (web page, Word or PDF) where you choose',function(){rcOpen('Save a copy of the reports',rcVmwareItems(v));});sc.id='vmSaveReportCopy';sc.setAttribute('aria-haspopup','dialog');box.appendChild(sc);}
     }
   }
   // Console buttons for a VM: its own console, and the console of the VM
@@ -9817,7 +9845,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(placeTimer!==null){window.clearTimeout(placeTimer);}
     placeTimer=window.setTimeout(function(){placeTimer=null;if(uiLifecycle!=='active'){return;}
       var keys=Object.keys(place.inv).sort(function(a,b){return (place.inv[b].at||0)-(place.inv[a].at||0);}),inv={};keys.slice(0,32).forEach(function(k){inv[k]=place.inv[k];});place.inv=inv;
-      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,colw:place.colw,order:place.order,pick:place.pick,pane:place.pane,info:place.info,toolbar:place.toolbar,tbContext:place.tbContext},text=JSON.stringify(body);
+      var body={schema:1,top:activeTop,tools:activeTool,inv:inv,scroll:place.scroll,sort:place.sort,cols:place.cols,colw:place.colw,order:place.order,pick:place.pick,pane:place.pane,info:place.info,toolbar:place.toolbar,tbContext:place.tbContext,reports:place.reports},text=JSON.stringify(body);
       while(text.length>400000&&keys.length>1){delete inv[keys.pop()];text=JSON.stringify(body);}
       if(text===placeSent){return;}placeSent=text;
       request('POST','/api/ui-place',body,function(err){if(err){placeSent='';}});
@@ -9831,7 +9859,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var sc=placeObj(saved.scroll);Object.keys(sc).forEach(function(k){if(!place.scroll[k]&&Array.isArray(sc[k])){place.scroll[k]=sc[k];}});
       var so=placeObj(saved.sort);Object.keys(so).forEach(function(k){if(!place.sort[k]&&Array.isArray(so[k])){place.sort[k]=so[k];}});tsLoaded();
       var to=placeObj(saved.order);Object.keys(to).forEach(function(k){if(!place.order[k]&&Array.isArray(to[k])){place.order[k]=to[k].filter(function(x){return typeof x==='string';}).slice(0,tmMax);}});tmApplyAll();
-      if(place.toolbar===undefined&&Array.isArray(saved.toolbar)){place.toolbar=saved.toolbar.filter(function(x){return typeof x==='string'&&x.length<40;}).slice(0,64);}if(place.tbContext===undefined&&saved.tbContext===0){place.tbContext=0;}if(typeof tbBuild==='function'){tbBuild();}
+      if(place.reports===undefined&&saved.reports&&typeof saved.reports==='object'){place.reports=placeObj(saved.reports);}if(place.toolbar===undefined&&Array.isArray(saved.toolbar)){place.toolbar=saved.toolbar.filter(function(x){return typeof x==='string'&&x.length<40;}).slice(0,64);}if(place.tbContext===undefined&&saved.tbContext===0){place.tbContext=0;}if(typeof tbBuild==='function'){tbBuild();}
       var pk=placeObj(saved.pick);Object.keys(pk).forEach(function(k){if(!place.pick[k]&&typeof pk[k]==='string'&&pk[k].length<200){place.pick[k]=pk[k];}});if(place.pick.plan&&mpState&&!mpPickedByHand&&!mpEditing){mpChoosePlan(place.pick.plan,false);}
       var pa=placeObj(saved.pane);Object.keys(pa).forEach(function(k){if(!place.pane[k]){place.pane[k]=placeObj(pa[k]);}});dpApplyAll();
       var io=placeObj(saved.info);Object.keys(io).forEach(function(k){if(!(k in place.info)&&io[k]===1&&k.length<80){place.info[k]=1;}});infoApplyAll();
@@ -11859,6 +11887,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('vmInvTree').addEventListener('dblclick',function(e){var li=e.target.closest('li.vm-inv-item');if(li&&!e.target.closest('.vm-inv-twisty')){vmInvToggle(li);}});
   byId('vmInvTree').addEventListener('keydown',vmInvKeydown);
   byId('vmOpenReport').addEventListener('click',function(){openKind('vmwarereport');});
+  byId('vmSaveReports').addEventListener('click',function(){rcOpen('Save a copy of the reports',rcVmwareItems((latestState&&latestState.vmware)||{}));});
   byId('vmAckAll').addEventListener('click',function(){if(!vmInventory){return;}vmAcknowledge(vmArr(vmInventory.vms).filter(function(vm){return vmReadiness(vm).status==='review';}),true);});
   byId('vmOpenFolder').addEventListener('click',function(){openKind('vmwarefolder');});
   byId('vmReceiveStart').addEventListener('click',startVmReceiver);
@@ -13176,13 +13205,248 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   byId('asCustomers').addEventListener('click',function(e){var b=e.target.closest('[data-as-cust]');if(!b){return;}var v=b.getAttribute('data-as-cust');custSetFilter(custFilterValue.toLowerCase()===v.toLowerCase()?'':v);});
   byId('asCustomer').addEventListener('change',function(){custSetFilter(byId('asCustomer').value);});
-  byId('asReport').addEventListener('click',function(){
-    var b=byId('asReport');b.disabled=true;vmSetStatus('asStatus','Writing the status report\u2026',false);
-    request('POST','/api/servers/report',{customer:custFilterValue},function(err,data){
-      b.disabled=false;if(err){vmSetStatus('asStatus','The status report was not written: '+err,true);return;}
-      vmSetStatus('asStatus','Wrote the status report of '+(custFilterText()||'every server')+' ('+vmPlural(data.rows,'server')+') to '+data.path+', with a CSV beside it.',false);openKind('asreport');
+  // Save a copy of a report (2026-12-02, owner: "how can I save the full
+  // HTML reports that it already generates?"). Every report is already a
+  // file in the output folder; this copies one where the operator chooses
+  // through Windows' own Save as box (/api/report/savecopy, by its open
+  // kind only). rcOpen lists the reports a screen has.
+  var rcLoaded=null;
+  function rcSave(kind,status){
+    var st=status?byId(status):null;if(st){st.className='migrate-inline-status';st.textContent='Choose where to save the copy\u2026';}
+    request('POST','/api/report/savecopy',{kind:kind},function(err,data){
+      if(err){if(st){st.textContent='';st.className='migrate-inline-status error';st.appendChild(msgLine(data&&data.say?data:err));}else{notice(err,true);}return;}
+      var text=data.cancelled?'Nothing was saved.':'Saved a copy to '+data.path+'.';if(st){st.textContent=text;}else{notice(text,false);}
     });
+  }
+  function rcOpen(title,items){
+    byId('rcDialogTitle').textContent=title||'Save a copy';var ul=byId('rcList');ul.textContent='';byId('rcStatus').textContent='\u00a0';byId('rcStatus').className='migrate-inline-status';
+    items.forEach(function(it){var li=el('li','');li.appendChild(el('span','sr-fname',it.title));if(it.what){li.appendChild(el('span','sr-mute',it.what));}
+      var b=el('button','secondary-button','Save as\u2026');b.type='button';b.setAttribute('data-rc-kind',it.kind);b.addEventListener('click',function(){rcSave(it.kind,'rcStatus');});li.appendChild(b);ul.appendChild(li);});
+    var d=byId('rcDialog');if(d.showModal){if(!d.open){d.showModal();}}else{d.setAttribute('open','');}
+  }
+  byId('rcClose').addEventListener('click',function(){var d=byId('rcDialog');if(d.close){d.close();}else{d.removeAttribute('open');}});
+  function rcVmwareItems(v){var out=[];
+    if(v.reportPath){out.push({kind:'vmwarereport',title:'Readiness report',what:'Web page'});}
+    if(v.discoveryPath){out.push({kind:'vmwarediscovery',title:'Discovery report',what:'Web page'});}
+    if(v.reportDocxPath){out.push({kind:'vmwarereportdocx',title:'Discovery and readiness report',what:'Word'});}
+    if(v.reportPdfPath){out.push({kind:'vmwarereportpdf',title:'Discovery and readiness report',what:'PDF'});}
+    return out;}
+  byId('saveReportCopyButton').addEventListener('click',function(){var st=rcLoaded||{},items=[{kind:'loadedhtml',title:'Inventory report',what:'Web page'}];
+    if(st.loadedReportDocxPath){items.push({kind:'loadeddocx',title:'Inventory report',what:'Word'});}if(st.loadedReportSummaryPath){items.push({kind:'loadedsummary',title:'Summary',what:'Text'});}
+    rcOpen('Save a copy of the report',items);});
+  // Write reports (2026-12-02, owner: "status report should be exportable as
+  // Doc, PDF, and interactive HTML. develop multiple types of reports for
+  // review and export"). A wizard in New migration's design: pick the
+  // reports (nothing ticked), the formats and customer, look at a preview,
+  // then write them into the output folder's Status-Reports folder. Writing
+  // reads only what this application holds and changes nothing.
+  // 2026-12-02 follow-ups (owner: "a report of the new environment and
+  // hosts and servers"; "as many relevant report options and types and
+  // formats as possible"; "the way it's presented and what is reported"):
+  // reports are grouped (Migration, Environment, Operations and audit), an
+  // Options step chooses what they hold and how they look, Preview turns
+  // sections and columns off, and the options and formats are remembered
+  // in place.reports. Reports stay unticked each time.
+  var sr={step:0,list:null,fmts:null,choices:null,envs:[],picked:{},fpicked:{},customer:'',opt:{},parts:{},cols:{},preview:'',docs:{},written:null,busy:false,err:'',srcEl:null};
+  var SR_STEPS=['Reports','Options','Formats','Preview','Written'];
+  var SR_GROUPS=[['migration','Migration'],['environment','Environment, as it runs now'],['operations','Operations and audit']];
+  var SR_OPT_KEYS=['detail','since','until','environment','group','sort','noCharts','theme','accent','title','preparedFor','preparedBy','notes','logo','skip','hideColumns'];
+  function srRemembered(){var r=placeObj(place.reports);return {formats:Array.isArray(r.formats)?r.formats.filter(function(x){return typeof x==='string';}):[],kinds:Array.isArray(r.kinds)?r.kinds.filter(function(x){return typeof x==='string';}):[],options:placeObj(r.options)};}
+  function srRemember(){
+    var o={};SR_OPT_KEYS.forEach(function(k){var v=sr.opt[k];if(v===''||v===false||v===undefined||(Array.isArray(v)&&!v.length)){return;}if(k==='since'||k==='until'){return;}o[k]=v;});
+    place.reports={formats:srChosenFormats().map(function(f){return f.id;}),kinds:srChosen().map(function(k){return k.id;}),options:o};placeSave();
+  }
+  function srLoadList(cb){request('POST','/api/servers/report',{list:true},function(err,data){if(err){sr.err=err;srRender();return;}sr.err='';sr.list=vmArr(data.kinds);sr.fmts=vmArr(data.formats);sr.choices=data.options||{};sr.envs=vmArr(data.environments);if(cb){cb();}srRender();});}
+  function srOpen(){
+    var r=srRemembered();
+    sr.step=0;sr.picked={};sr.fpicked={};sr.preview='';sr.docs={};sr.written=null;sr.err='';sr.customer=custFilterValue||'';
+    sr.opt={};SR_OPT_KEYS.forEach(function(k){if(r.options[k]!==undefined){sr.opt[k]=r.options[k];}});
+    sr.opt.skip=Array.isArray(sr.opt.skip)?sr.opt.skip.slice(0,400):[];sr.opt.hideColumns=Array.isArray(sr.opt.hideColumns)?sr.opt.hideColumns.slice(0,100):[];
+    r.formats.forEach(function(f){sr.fpicked[f]=true;});
+    var d=byId('srDialog');if(d.showModal){if(!d.open){d.showModal();}}else{d.setAttribute('open','');}
+    srWhyText('Reading the reports this version writes…');srLoadList(function(){Object.keys(sr.fpicked).forEach(function(f){if(!sr.fmts.some(function(x){return x.id===f;})){delete sr.fpicked[f];}});});
+    srRender();
+  }
+  function srClose(){var d=byId('srDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  function srWhyText(t,e){wzWhy(byId('srWhy'),t,e);}
+  function srChosen(){return vmArr(sr.list).filter(function(k){return sr.picked[k.id];});}
+  function srChosenFormats(){return vmArr(sr.fmts).filter(function(f){return sr.fpicked[f.id];});}
+  function srCustomerText(){return !sr.customer?'every server':(sr.customer===CUST_NONE?'servers with no customer':sr.customer);}
+  function srNeedsEnv(){return srChosen().some(function(k){return k.needs==='environment';});}
+  function srOptions(){var o={};SR_OPT_KEYS.forEach(function(k){var v=sr.opt[k];if(v!==undefined&&v!==''&&v!==false&&!(Array.isArray(v)&&!v.length)){o[k]=v;}});return o;}
+  function srOptKey(){return JSON.stringify(srOptions());}
+  function srCanGo(i){if(i<=0){return true;}if(i>=1&&!srChosen().length){return false;}if(i>=3&&!srChosenFormats().length){return false;}if(i>=4&&!sr.written){return false;}return true;}
+  function srRender(){
+    wzStepper(byId('srStepper'),{names:SR_STEPS,current:sr.step,done:function(i){return i<sr.step||(i===4&&!!sr.written);},
+      summary:function(i){if(i===0&&srChosen().length&&sr.step>0){return vmPlural(srChosen().length,'report');}if(i===1&&sr.step>1){return srOptSummary();}if(i===2&&srChosenFormats().length&&sr.step>2){return srChosenFormats().map(function(f){return f.name;}).join(', ');}return '';},
+      disabled:function(i){return sr.busy||!srCanGo(i)||(sr.written&&i<4);},pick:function(i){sr.step=i;if(i===1){srLoadList();}srRender();}});
+    var box=byId('srStep');box.textContent='';var back=byId('srBack'),next=byId('srNext');
+    back.disabled=sr.step===0||sr.busy||(sr.step===4);back.style.visibility=sr.step===4?'hidden':'';
+    if(sr.err&&!sr.list){box.appendChild(el('p','',''));srWhyText(sr.err,true);next.disabled=true;return;}
+    if(!sr.list){next.disabled=true;return;}
+    [srStepReports,srStepOptions,srStepFormats,srStepPreview,srStepWritten][sr.step](box);
+  }
+  function srOptSummary(){var bits=[];if(sr.opt.detail==='summary'){bits.push('Summary');}if(sr.opt.group){bits.push('Grouped');}if(sr.opt.since||sr.opt.until){bits.push('Dates');}if(sr.opt.theme==='dark'){bits.push('Dark');}return bits.join(', ')||srCustomerText();}
+  function srStepReports(box){
+    box.appendChild(el('h3','nw-heading','Which reports?'));
+    var tools=el('div','sr-tools'),all=el('button','secondary-button','Select all'),none=el('button','secondary-button','Select none');all.type=none.type='button';
+    all.addEventListener('click',function(){sr.list.forEach(function(k){sr.picked[k.id]=true;});srRender();});none.addEventListener('click',function(){sr.picked={};srRender();});
+    tools.appendChild(all);tools.appendChild(none);
+    var last=srRemembered().kinds.filter(function(id){return sr.list.some(function(k){return k.id===id;});});
+    if(last.length){var lb=el('button','secondary-button','Pick last time\u2019s ('+last.length+')');lb.type='button';lb.id='srLast';lb.addEventListener('click',function(){sr.picked={};last.forEach(function(id){sr.picked[id]=true;});srRender();});tools.appendChild(lb);}
+    box.appendChild(tools);
+    SR_GROUPS.forEach(function(g){
+      var kinds=sr.list.filter(function(k){return (k.group||'migration')===g[0];});if(!kinds.length){return;}
+      box.appendChild(el('h4','sr-group',g[1]));
+      var grid=el('div','gd-choices');grid.setAttribute('data-sr-group',g[0]);
+      kinds.forEach(function(k){var b=wzChoice('data-sr-kind',k.id,k.title,k.what,!!sr.picked[k.id]);b.appendChild(el('span','sr-choice-for','For: '+k['for']));
+        if(k.needs==='environment'&&!sr.envs.length){b.appendChild(el('span','sr-needs','Needs a host, cluster or vCenter: connect one in Options.'));}
+        if(k.needs==='backups'){b.appendChild(el('span','sr-needs','Reads Backups and identity; says so when it is not signed in.'));}
+        b.addEventListener('click',function(){sr.picked[k.id]=!sr.picked[k.id];srRender();});grid.appendChild(b);});
+      box.appendChild(grid);
+    });
+    var n=srChosen().length,next=byId('srNext');next.textContent='Next';next.disabled=!n;
+    srWhyText(n?vmPlural(n,'report')+' chosen.':'Pick one or more reports.',false);
+  }
+  function srField(grid,label,input,why){var lab=el('label','vm-field');lab.appendChild(el('span','',label));lab.appendChild(input);if(why){lab.title=why;}grid.appendChild(lab);return lab;}
+  function srSelect(id,list,value,fn){var sel=el('select','');sel.id=id;vmArr(list).forEach(function(o){sel.appendChild(new Option(o.name,o.id));});sel.value=value||'';sel.addEventListener('change',function(){fn(sel.value);sr.docs={};srRemember();});return sel;}
+  function srText(id,key,max,ph){var i=el('input','');i.type='text';i.id=id;i.maxLength=max;i.value=sr.opt[key]||'';if(ph){i.placeholder=ph;}i.spellcheck=false;i.autocomplete='off';i.addEventListener('input',function(){sr.opt[key]=i.value;sr.docs={};});i.addEventListener('change',srRemember);return i;}
+  function srStepOptions(box){
+    var c=sr.choices||{};
+    box.appendChild(el('h3','nw-heading','What the reports hold'));
+    var g1=el('div','set-grid field-row');
+    var cs=el('select','');cs.id='srCustomer';cs.appendChild(new Option('All customers',''));vmArr(custState.names).forEach(function(n){cs.appendChild(new Option(n,n));});cs.appendChild(new Option('No customer',CUST_NONE));
+    cs.value=sr.customer;if(cs.value!==sr.customer){cs.appendChild(new Option(sr.customer,sr.customer));cs.value=sr.customer;}
+    cs.addEventListener('change',function(){sr.customer=cs.value;sr.docs={};});srField(g1,'Customer or site',cs);
+    var envs=[{id:'',name:sr.envs.length?'Every one open now ('+sr.envs.length+')':'None open'}].concat(sr.envs.map(function(e){return {id:e.server,name:e.name||e.server};}));
+    if(sr.opt.environment&&!sr.envs.some(function(e){return e.server===sr.opt.environment;})){sr.opt.environment='';}
+    srField(g1,'Environment (hosts, clusters, vCenter)',srSelect('srEnv',envs,sr.opt.environment,function(v){sr.opt.environment=v;}));
+    var since=el('input','');since.type='date';since.id='srSince';since.value=sr.opt.since||'';since.addEventListener('change',function(){sr.opt.since=since.value;sr.docs={};});srField(g1,'From (cutovers, changes, rollbacks)',since);
+    var until=el('input','');until.type='date';until.id='srUntil';until.value=sr.opt.until||'';until.addEventListener('change',function(){sr.opt.until=until.value;sr.docs={};});srField(g1,'To (that whole day)',until);
+    box.appendChild(g1);
+    if(srNeedsEnv()){
+      var envBox=el('div','sr-env');envBox.appendChild(el('div','sr-mute',sr.envs.length?'Environment reports read every host, cluster and vCenter open in Discovery. Open another here:':'Environment reports need a host, cluster or vCenter. Open one here; nothing on it is changed.'));
+      if(!sr.srcEl){sr.srcEl=el('div','sr-src');srcPicker(sr.srcEl,{id:'sr',label:'Environment',why:'Pick a host, cluster or vCenter to report on, or sign in to one.'});}
+      envBox.appendChild(sr.srcEl);var rb=el('button','secondary-button','Use what is open now');rb.type='button';rb.id='srEnvReload';rb.addEventListener('click',function(){sr.docs={};srLoadList();});envBox.appendChild(rb);box.appendChild(envBox);
+    }
+    box.appendChild(el('h3','nw-heading','How they are laid out'));
+    var g2=el('div','set-grid field-row');
+    srField(g2,'Detail',srSelect('srDetail',c.details,sr.opt.detail,function(v){sr.opt.detail=v;}));
+    srField(g2,'Group tables by',srSelect('srGroup',c.groups,sr.opt.group,function(v){sr.opt.group=v;}),'Splits each table into a section per value, with a summary of the groups.');
+    srField(g2,'Sort rows',srSelect('srSort',c.sorts,sr.opt.sort,function(v){sr.opt.sort=v;}));
+    var ch=el('select','');ch.id='srCharts';ch.appendChild(new Option('Show charts',''));ch.appendChild(new Option('Leave charts out','off'));ch.value=sr.opt.noCharts?'off':'';ch.addEventListener('change',function(){sr.opt.noCharts=ch.value==='off';sr.docs={};srRemember();});srField(g2,'Charts',ch);
+    box.appendChild(g2);
+    box.appendChild(el('h3','nw-heading','How they look'));
+    var g3=el('div','set-grid field-row');
+    srField(g3,'Title (blank: the report\u2019s own)',srText('srTitle','title',120));
+    srField(g3,'Prepared for',srText('srFor','preparedFor',120));
+    srField(g3,'Prepared by',srText('srBy','preparedBy',120));
+    srField(g3,'Web page theme',srSelect('srTheme',c.themes,sr.opt.theme,function(v){sr.opt.theme=v;}),'Word and PDF are always light, for printing.');
+    srField(g3,'Colour',srSelect('srAccent',[{id:'',name:'Blue (default)'}].concat(vmArr(c.accents).filter(function(a){return a.id!=='blue';})),sr.opt.accent,function(v){sr.opt.accent=v;}));
+    var logo=srText('srLogo','logo',1024,'C:\\Logos\\company.png');var ll=srField(g3,'Logo (PNG or JPEG, up to 1 MB)',logo);ll.classList.add('sr-wide');pathBrowse(logo,{kind:'file',filter:'image',title:'Choose the logo for the reports'});
+    box.appendChild(g3);
+    var nl=el('label','vm-field sr-notes');nl.appendChild(el('span','','Notes at the start of every report'));var ta=el('textarea','');ta.id='srNotes';ta.maxLength=2000;ta.rows=3;ta.value=sr.opt.notes||'';ta.addEventListener('input',function(){sr.opt.notes=ta.value;sr.docs={};});ta.addEventListener('change',srRemember);nl.appendChild(ta);box.appendChild(nl);
+    var next=byId('srNext');next.textContent='Next';next.disabled=false;
+    srWhyText('Reports of '+srCustomerText()+'. These choices are kept for next time.',false);
+  }
+  function srStepFormats(box){
+    box.appendChild(el('h3','nw-heading','Save them as'));
+    var grid=el('div','gd-choices');
+    sr.fmts.forEach(function(f){var b=wzChoice('data-sr-format',f.id,f.name,f.what,!!sr.fpicked[f.id]);b.addEventListener('click',function(){sr.fpicked[f.id]=!sr.fpicked[f.id];srRemember();srRender();});grid.appendChild(b);});
+    box.appendChild(grid);
+    var n=srChosenFormats().length,next=byId('srNext');next.textContent='Preview';next.disabled=!n;
+    srWhyText(n?'Reports of '+srCustomerText()+', as '+srChosenFormats().map(function(f){return f.name;}).join(', ')+'.':'Pick one or more formats.',false);
+  }
+  function srToggleList(arr,value,on){var i=arr.indexOf(value);if(on&&i<0){arr.push(value);}if(!on&&i>=0){arr.splice(i,1);}}
+  function srNoteParts(kind,doc){
+    var parts=sr.parts[kind]||(sr.parts[kind]=[]),cols=sr.cols[kind]||(sr.cols[kind]=[]);
+    vmArr(doc.sections).forEach(function(s){if(s.level!==2&&s.part&&!parts.some(function(p){return p.part===s.part;})){parts.push({part:s.part,title:s.title.replace(/:.*$/,'')});}
+      vmArr(s.blocks).forEach(function(b){if(b.table){vmArr(b.table.columns).slice(1).forEach(function(c){if(cols.indexOf(c)<0){cols.push(c);}});}});});
+  }
+  function srShape(box,kind){
+    var parts=sr.parts[kind]||[],cols=sr.cols[kind]||[];if(!parts.length&&!cols.length){return;}
+    var d=el('details','nw-advanced sr-shape');keepOpen(d,'srshape');d.appendChild(el('summary','','Sections and columns'));var body=el('div','sr-shape-body');
+    if(parts.length){body.appendChild(el('div','sr-mute','Sections of this report'));var pl=el('div','sr-ticks');parts.forEach(function(p){var key=kind+':'+p.part,lab=el('label','vm-check'),cb=el('input','');cb.type='checkbox';cb.checked=sr.opt.skip.indexOf(key)<0;cb.setAttribute('data-sr-part',key);
+      cb.addEventListener('change',function(){srToggleList(sr.opt.skip,key,!cb.checked);sr.docs={};srRemember();srRender();});lab.appendChild(cb);lab.appendChild(document.createTextNode(' '+p.title));pl.appendChild(lab);});body.appendChild(pl);}
+    if(cols.length){body.appendChild(el('div','sr-mute','Columns, in every report (the first column always shows)'));var cl=el('div','sr-ticks');cols.forEach(function(c){var lab=el('label','vm-check'),cb=el('input','');cb.type='checkbox';cb.checked=sr.opt.hideColumns.indexOf(c)<0;cb.setAttribute('data-sr-col',c);
+      cb.addEventListener('change',function(){srToggleList(sr.opt.hideColumns,c,!cb.checked);sr.docs={};srRemember();srRender();});lab.appendChild(cb);lab.appendChild(document.createTextNode(' '+c));cl.appendChild(lab);});body.appendChild(cl);}
+    d.appendChild(body);box.appendChild(d);
+  }
+  function srStepPreview(box){
+    var chosen=srChosen();if(!chosen.some(function(k){return k.id===sr.preview;})){sr.preview=chosen[0].id;}
+    var tabs=el('div','sr-tabs');tabs.setAttribute('role','tablist');
+    chosen.forEach(function(k){var b=el('button',k.id===sr.preview?'primary-button':'secondary-button',k.title);b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',k.id===sr.preview?'true':'false');b.setAttribute('data-sr-tab',k.id);b.addEventListener('click',function(){sr.preview=k.id;srRender();});tabs.appendChild(b);});
+    box.appendChild(tabs);
+    srShape(box,sr.preview);
+    var prev=el('div','sr-prev');prev.id='srPreview';box.appendChild(prev);
+    var key=sr.preview+'\u0000'+sr.customer+'\u0000'+srOptKey(),doc=sr.docs[key];
+    if(!doc){prev.appendChild(el('p','sr-mute','Building the preview…'));
+      request('POST','/api/servers/report',{preview:sr.preview,customer:sr.customer,options:srOptions()},function(err,data){if(err){prev.textContent='';prev.appendChild(msgLine(data&&data.say?data:err));return;}sr.docs[key]=data.doc;srNoteParts(sr.preview,data.doc);
+        if(sr.step===3&&sr.preview+'\u0000'+sr.customer+'\u0000'+srOptKey()===key){srRender();}});}
+    else{srDrawDoc(prev,doc);}
+    var files=srChosen().length*srChosenFormats().length,next=byId('srNext');next.textContent='Write '+vmPlural(files,'file');next.disabled=sr.busy;
+    srWhyText(sr.busy?'Writing the reports…':'They go to the Status-Reports folder of the output folder. Nothing on any server is changed.',false);
+  }
+  function srCellEl(c){
+    var td=el('td','');var inner;
+    if(c.tone){inner=el('span','sr-chip c-'+c.tone,c.text);}else if(c.bold){inner=el('b','',c.text);}else{inner=document.createTextNode(c.text||'');}
+    td.appendChild(inner);if(c.sub){td.appendChild(el('small','',c.sub));}return td;
+  }
+  function srChartEl(c){
+    var f=el('div','sr-chart');if(c.title){f.appendChild(el('b','',c.title));}var max=0;vmArr(c.bars).forEach(function(b){if(b.value>max){max=b.value;}});
+    vmArr(c.bars).forEach(function(b){var row=el('div','sr-bar'),m=b.max>0?b.max:max,pct=m>0?Math.max(0,Math.min(100,Math.round(b.value*100/m))):0;row.appendChild(el('span','sr-bar-label',b.label));
+      var track=el('span','sr-bar-track'),fill=el('i','sr-bar-fill'+(b.tone?' c-'+b.tone:''));fill.style.width=pct+'%';track.appendChild(fill);row.appendChild(track);row.appendChild(el('span','sr-mute',b.text||(b.value+' '+(c.unit||''))));f.appendChild(row);});
+    return f;
+  }
+  function srDrawDoc(box,doc){
+    box.appendChild(el('h4','',doc.title));box.appendChild(el('div','sr-mute',doc.subtitle));
+    var facts=el('div','sr-facts');vmArr(doc.facts).forEach(function(f){var d=el('div','');d.appendChild(el('b','',f[0]));d.appendChild(document.createTextNode(f[1]));facts.appendChild(d);});box.appendChild(facts);
+    if(vmArr(doc.tiles).length){var tiles=el('div','sr-tiles');doc.tiles.forEach(function(t){var d=el('div','sr-tile'+(t.tone?' t-'+t.tone:''));d.appendChild(el('strong','',t.value));d.appendChild(el('span','',t.label));if(t.detail){d.appendChild(el('div','sr-mute',t.detail));}tiles.appendChild(d);});box.appendChild(tiles);}
+    var shown=0;
+    vmArr(doc.sections).forEach(function(s){
+      if(shown>=12){return;}shown++;
+      box.appendChild(el(s.level===2?'h6':'h5','',s.title));if(s.lead){box.appendChild(el('div','sr-mute',s.lead));}
+      vmArr(s.blocks).forEach(function(b){
+        if(b.kind==='para'){box.appendChild(el('p','',b.text));}
+        else if(b.kind==='note'){box.appendChild(el('div','sr-note',b.text));}
+        else if(b.kind==='chart'&&b.chart){box.appendChild(srChartEl(b.chart));}
+        else if(b.kind==='kv'){var f=el('div','sr-facts');vmArr(b.pairs).forEach(function(p){var d=el('div','');d.appendChild(el('b','',p[0]));d.appendChild(document.createTextNode(p[1]));f.appendChild(d);});box.appendChild(f);}
+        else if(b.kind==='table'&&b.table){var t=b.table,rows=vmArr(t.rows);if(!rows.length){box.appendChild(el('p','sr-mute',t.empty));return;}
+          var table=el('table','');table.setAttribute('data-nosort','');table.setAttribute('data-noresize','');var hr=el('tr','');vmArr(t.columns).forEach(function(c){hr.appendChild(el('th','',c));});var th=el('thead','');th.appendChild(hr);table.appendChild(th);
+          var tb=el('tbody','');rows.slice(0,25).forEach(function(r){var tr=el('tr','');vmArr(r.cells).forEach(function(c){tr.appendChild(srCellEl(c));});tb.appendChild(tr);});table.appendChild(tb);box.appendChild(table);
+          if(rows.length>25){box.appendChild(el('div','sr-more','and '+(rows.length-25)+' more rows in the report'));}}
+      });
+    });
+    if(vmArr(doc.sections).length>shown){box.appendChild(el('div','sr-more','and '+vmPlural(doc.sections.length-shown,'more section')+' in the report'));}
+  }
+  function srWrite(){
+    if(sr.busy){return;}sr.busy=true;srRemember();srRender();
+    request('POST','/api/servers/report',{customer:sr.customer,kinds:srChosen().map(function(k){return k.id;}),formats:srChosenFormats().map(function(f){return f.id;}),options:srOptions()},function(err,data){
+      sr.busy=false;if(err){srRender();srWhyText('',false);byId('srWhy').textContent='';byId('srWhy').appendChild(msgLine(data&&data.say?data:err));byId('srWhy').className='wz-why error';return;}
+      sr.written=data;sr.step=4;srRender();
+    });
+  }
+  function srStepWritten(box){
+    var w=sr.written,files=vmArr(w.files);
+    box.appendChild(el('h3','nw-heading','Wrote '+vmPlural(files.length,'file')+' about '+srCustomerText()));
+    if(w.error){box.appendChild(msgLine(w.error));}
+    var ul=el('ul','sr-files');
+    files.forEach(function(f,i){var li=el('li','');li.setAttribute('data-sr-file',String(i));li.appendChild(el('span','sr-fname selectable',f.title+' · '+(srFormatName(f.format))));li.appendChild(el('span','sr-mute selectable',f.name));
+      var o=el('button','secondary-button','Open');o.type='button';o.setAttribute('data-sr-open',String(i));o.addEventListener('click',function(){openKind('statusreport:'+i);});li.appendChild(o);var sv=el('button','secondary-button','Save as…');sv.type='button';sv.setAttribute('data-sr-save',String(i));sv.addEventListener('click',function(){rcSave('statusreport:'+i,'srSaved');});li.appendChild(sv);ul.appendChild(li);});
+    box.appendChild(ul);
+    var folder=el('div','sr-tools');var fb=el('button','secondary-button','Open folder');fb.type='button';fb.id='srFolder';fb.addEventListener('click',function(){openKind('asreportfolder');});folder.appendChild(fb);folder.appendChild(el('span','sr-mute selectable',w.folder||''));box.appendChild(folder);var saved=el('div','migrate-inline-status','\u00a0');saved.id='srSaved';saved.setAttribute('role','status');box.appendChild(saved);
+    var next=byId('srNext');next.textContent='Done';next.disabled=false;
+    srWhyText('Write more by closing and choosing Write reports again.',false);
+  }
+  function srFormatName(id){var f=vmArr(sr.fmts).filter(function(x){return x.id===id;})[0];return f?f.name:id;}
+  byId('srBack').addEventListener('click',function(){if(sr.step>0&&!sr.busy){sr.step--;srRender();}});
+  byId('srNext').addEventListener('click',function(){
+    if(sr.step<3){if(srCanGo(sr.step+1)){sr.step++;if(sr.step===1){srLoadList();}srRender();}return;}
+    if(sr.step===3){srWrite();return;}
+    srClose();
   });
+  byId('srClose').addEventListener('click',srClose);
+  byId('asReport').addEventListener('click',srOpen);
   function renderAsSelectBy(rows){
     var sel=byId('asSelectBy'),opts=[['','Choose…'],['shown','Everything shown'],['insync','In sync: ready to test or cut over'],['notconfigured','Not configured'],['agent','Agent installed, no job'],['failed','Failed']],waves={};
     rows.forEach(function(r){if(r.wave){waves[r.wave]=true;}});Object.keys(waves).map(Number).sort(function(a,b){return a-b;}).forEach(function(w){opts.push(['wave'+w,'Wave '+w]);});
@@ -13197,7 +13461,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(hid.length){var ub=el('button','link-button','Unselect the hidden ones');ub.type='button';ub.setAttribute('data-as-drophidden','');cnt.appendChild(document.createTextNode(' '));cnt.appendChild(ub);}
     box.textContent='';var why=[];
     asActs.forEach(function(a){
-      var n=asApplies(a[0],sel).length,b=el('button',a[0]==='cutover'&&n?'primary-button':'secondary-button',a[1]+(sel.length?' ('+n+')':''));b.type='button';b.setAttribute('data-as-act',a[0]);b.title=a[2];
+      var n=asApplies(a[0],sel).length,b=el('button',a[0]==='cutover'&&n?'primary-button':'secondary-button',a[1]+' ('+n+')');b.type='button';b.setAttribute('data-as-act',a[0]);b.title=a[2];
       b.disabled=!n||asBusy||running;b.setAttribute('aria-pressed',asForm===a[0]?'true':'false');box.appendChild(b);
     });
     if(running){why.push('A bulk action is running; the buttons come back when it finishes.');}
