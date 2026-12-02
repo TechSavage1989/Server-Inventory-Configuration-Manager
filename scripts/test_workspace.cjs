@@ -2795,6 +2795,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await next.click();await next.click();await p.locator('#hbStorageKind').selectOption('iscsi');assert(await p.locator('#hbPortals').isVisible());
   await p.locator('#hbPortals').fill('192.0.2.10:3260');await next.click();
   await p.locator('#hbClusterName').fill('HVCLU01');await p.locator('#hbClusterAddress').fill('192.0.2.90');await next.click();
+  await p.waitForFunction(()=>(document.querySelector('#hbReview')?.textContent||'').includes('Create HVCLU01'),null,{timeout:10000});
   assert((await p.locator('#hbReview').textContent()).includes('Create HVCLU01'));assert((await p.locator('#hbReview').textContent()).includes('iSCSI SAN'));
   await p.locator('#hbGuideBack').click();assert.equal(await p.locator('#hbClusterName').inputValue(),'HVCLU01');
   await next.click();await p.locator('#hbSave').click();await p.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
@@ -5239,6 +5240,26 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#szMemory').fill('eight');assert(await f.page.locator('#szSave').isDisabled(),'a size that is not a number cannot be saved');assert((await f.page.locator('#szWhy').innerText()).includes('Type the memory in GB'));
   await f.page.locator('#szMemory').fill('8');await f.page.locator('#szSave').click();await f.page.locator('#szDialog').waitFor({state:'hidden'});
   const set=f.planCalls.find(c=>c.body.action==='setSize');assert.deepEqual(set&&set.body.size,{memoryMB:8192,cpus:2,dynamic:true,minMB:4096,maxMB:12288},JSON.stringify(set&&set.body));
+ }finally{await f.close();}});
+ await check('Migration plans: Make room live migrates other VMs so a VM fits, or says plainly why it cannot',async()=>{const f=await fixture(browser);try{
+  const nodes=[{name:'HV-NODE01',state:'Up',availableMB:30720,totalMB:131072,cpus:32,runningVMs:3,runningVCPUs:10,fits:false,why:'has 30.0 GB of memory free'},{name:'HV-NODE02',state:'Up',availableMB:61440,totalMB:131072,cpus:32,runningVMs:1,runningVCPUs:2,fits:false,why:'has 60.0 GB of memory free'}];
+  const rebalance={node:'HV-NODE01',needMB:40960,hash:'abc123',moves:[{vm:'APP02',id:'a2',from:'HV-NODE01',to:'HV-NODE02',memoryMB:16384}],nodes:[{name:'HV-NODE01',beforeMB:30720,afterMB:47104},{name:'HV-NODE02',beforeMB:61440,afterMB:45056}],why:'Live migrating APP02 (16.0 GB) to HV-NODE02 frees enough memory on HV-NODE01 to start SQL01.'};
+  const placement={checked:new Date().toISOString(),needMB:40960,planned:'HV-NODE01',chosen:'',canMove:false,nodes,others:[],rebalance,why:'No node has room to start SQL01 now (it needs 40.0 GB of memory), so the cutover did not start and nothing was changed.'};
+  const short={checked:new Date().toISOString(),needMB:65536,planned:'HV-NODE01',chosen:'',canMove:true,nodes,others:[],rebalanceWhy:'Moving other VMs cannot make room: all the nodes together have 66.2 GB free and DB02 needs about 69.0 GB on one node.',why:'No node has room to start DB02 now.'};
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,node:'HV-NODE01'},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:2},vms:[
+   {id:'vm-a',name:'SQL01',wave:1,state:'failed',seeded:true,failures:1,error:placement.why,placement},
+   {id:'vm-b',name:'DB02',wave:1,state:'failed',seeded:true,failures:1,error:short.why,placement:short}]}];
+  await goTool(f,'plans');await mpPick(f,'SQL01');await f.page.waitForFunction(()=>!!document.querySelector('#mpPane [data-place-rebalance]'),null,{timeout:15000});
+  const mr=f.page.locator('#mpPane [data-place-rebalance]');assert.equal(await mr.textContent(),'Make room: move 1 VM, then cut over');assert((await mr.getAttribute('class')).includes('primary-button'),'Make room is the main fix');
+  await mr.click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});const text=await dialog.innerText();
+  assert(text.includes('APP02 (16.0 GB) from HV-NODE01 to HV-NODE02')&&text.includes('46.0 GB after'),'the dialog lists each move and the memory after it');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='rebalance');i++){await f.page.waitForTimeout(100);}
+  const rb=f.planCalls.find(c=>c.body.action==='rebalance');assert(rb&&rb.body.rebalanceHash==='abc123'&&rb.body.vmIds[0]==='vm-a'&&rb.body.confirm==='Wave 1',JSON.stringify(rb&&rb.body));
+  await f.page.waitForSelector('#migrateDialog',{state:'hidden'});
+  await mpPick(f,'DB02');await f.page.waitForFunction(()=>!!document.querySelector('#mpPane [data-place-rebal-why]'),null,{timeout:15000});
+  assert((await f.page.locator('#mpPane [data-place-rebal-why]').textContent()).includes('all the nodes together have 66.2 GB free'),'it says plainly why moving VMs cannot help');
+  assert.equal(await f.page.locator('#mpPane [data-place-rebalance]').count(),0,'no Make room button when it cannot work');
  }finally{await f.close();}});
  await check('Migration plans: a VM can have its own plan settings, shown in its details with a way back to the plan',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Dental',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,keepMac:true,startVms:true,fixUp:true,newIdentity:false},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
