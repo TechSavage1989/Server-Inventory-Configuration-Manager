@@ -108,6 +108,26 @@ func (l *vmLogFiles) Actions(vm string, limit int) []vmAction {
 	return out
 }
 
+// AllActions returns every machine's actions still on disk, oldest first,
+// at most limit (the newest kept).
+func (l *vmLogFiles) AllActions(limit int) []vmAction {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var all []vmAction
+	for _, path := range []string{filepath.Join(l.root, "actions.1.jsonl"), l.actionsPath()} {
+		all = append(all, vmReadActions(path, "")...)
+	}
+	if limit > 0 && len(all) > limit {
+		all = all[len(all)-limit:]
+	}
+	return all
+}
+
+// vmReadActions reads the actions of one machine, or of every machine
+// when vm is "".
 func vmReadActions(path, vm string) []vmAction {
 	f, err := os.Open(path)
 	if err != nil {
@@ -123,11 +143,11 @@ func vmReadActions(path, vm string) []vmAction {
 	needle := []byte(strings.ToLower(vm))
 	for scanner.Scan() {
 		line := scanner.Bytes()
-		if !bytes.Contains(bytes.ToLower(line), needle) {
+		if len(needle) > 0 && !bytes.Contains(bytes.ToLower(line), needle) {
 			continue
 		}
 		var e vmAction
-		if json.Unmarshal(line, &e) == nil && strings.EqualFold(e.VM, vm) {
+		if json.Unmarshal(line, &e) == nil && e.VM != "" && (vm == "" || strings.EqualFold(e.VM, vm)) {
 			out = append(out, e)
 		}
 	}

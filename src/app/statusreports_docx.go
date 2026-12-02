@@ -58,8 +58,14 @@ func writeStatusReportDocx(path string, doc srDoc, version string) error {
 	d := newVMDocx()
 	d.header = doc.Title + " · " + doc.Subtitle
 	d.footer = srFooterLine(version)
+	accent := srAccent(doc)
+	if doc.Look.AccentHex != "" {
+		d.accent = accent
+	}
+	d.logo, d.logoType = doc.Look.Logo, doc.Look.LogoType
 	d.lead = "Select any entry to go to it. In Word, View > Navigation Pane lists every section. Right-click the contents and choose Update Field to add page numbers."
 	var cover strings.Builder
+	cover.WriteString(srDocxLogo(doc.Look))
 	cover.WriteString(dxPara("Title", dxText(doc.Title)))
 	cover.WriteString(dxPara("Subtitle", dxText(doc.Subtitle)))
 	rows := [][]vmDocxCell{}
@@ -101,6 +107,8 @@ func writeStatusReportDocx(path string, doc srDoc, version string) error {
 				d.kv(pairs)
 			case "table":
 				srDocxTable(d, b.Table)
+			case "chart":
+				srDocxChart(d, b.Chart, accent)
 			}
 		}
 	}
@@ -180,7 +188,7 @@ func statusReportPDFBytes(doc srDoc, version string, useFonts bool) (data []byte
 }
 
 // srPDFChapter starts a level-1 section on the current page.
-func srPDFChapter(p *vmPDF, anchor, text string) {
+func srPDFChapter(p *vmPDF, anchor, text, accent string) {
 	p.need(40)
 	p.f.Ln(6)
 	p.place(anchor)
@@ -191,7 +199,7 @@ func srPDFChapter(p *vmPDF, anchor, text string) {
 	p.font(true, 16)
 	p.text("14274A")
 	p.f.CellFormat(p.width, 8, p.clean(text), "", 1, "L", false, 0, "")
-	p.stroke("2563EB")
+	p.stroke(accent)
 	p.f.SetLineWidth(0.6)
 	p.f.Line(x, p.f.GetY()+0.5, x+p.width, p.f.GetY()+0.5)
 	p.f.SetLineWidth(0.2)
@@ -200,6 +208,7 @@ func srPDFChapter(p *vmPDF, anchor, text string) {
 
 func srPDFRender(p *vmPDF, doc srDoc, version string) {
 	p.footer = srFooterLine(version)
+	accent := srAccent(doc)
 	title := doc.Title + " · " + doc.Subtitle
 	p.f.SetHeaderFunc(func() {
 		if p.f.PageNo() == 1 {
@@ -228,6 +237,8 @@ func srPDFRender(p *vmPDF, doc srDoc, version string) {
 	p.addPage(false)
 	p.fill("14274A")
 	p.f.Rect(0, 0, 215.9, 60, "F")
+	p.fill(accent)
+	p.f.Rect(0, 60, 215.9, 1.5, "F")
 	p.font(true, 24)
 	p.text("FFFFFF")
 	p.f.SetXY(vmPDFMargin, 24)
@@ -236,6 +247,7 @@ func srPDFRender(p *vmPDF, doc srDoc, version string) {
 	p.text("C9D6EE")
 	p.f.SetX(vmPDFMargin)
 	p.f.CellFormat(p.width, 8, p.clean(doc.Subtitle), "", 1, "L", false, 0, "")
+	srPDFLogo(p, doc.Look)
 	p.f.SetY(70)
 	p.kv(doc.Facts)
 	p.note("Written from what this application holds; nothing was changed on any server or VM to write it. Times are local time of the computer that wrote it.")
@@ -275,7 +287,7 @@ func srPDFRender(p *vmPDF, doc srDoc, version string) {
 				p.f.SetY(vmPDFMargin + 6)
 				wide, first = s.Wide, false
 			}
-			srPDFChapter(p, s.ID, s.Title)
+			srPDFChapter(p, s.ID, s.Title, accent)
 		} else {
 			p.need(30)
 			p.f.Ln(3)
@@ -299,6 +311,8 @@ func srPDFRender(p *vmPDF, doc srDoc, version string) {
 				p.kv(b.Pairs)
 			case "table":
 				srPDFTable(p, b.Table)
+			case "chart":
+				srPDFChart(p, b.Chart, accent)
 			}
 		}
 	}

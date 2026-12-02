@@ -28,6 +28,27 @@ const (
 	srKindRisks     = "risks"
 	srKindChanges   = "changes"
 	srKindExecutive = "executive"
+	srKindSchedule  = "schedule"
+	srKindCustomers = "customers"
+	// The environment as it is now (statusreports_env.go).
+	srKindAsBuilt   = "asbuilt"
+	srKindCapacity  = "capacity"
+	srKindHardware  = "hardware"
+	srKindStorage   = "storage"
+	srKindNetwork   = "network"
+	srKindLicensing = "licensing"
+	// Operations (statusreports_ops.go).
+	srKindBackups   = "backups"
+	srKindRoles     = "roles"
+	srKindRollbacks = "rollbacks"
+	srKindChangeLog = "changelog"
+)
+
+// Report groups, in the order the picker shows them.
+const (
+	srGroupMigration   = "Migration"
+	srGroupEnvironment = "Environment"
+	srGroupOperations  = "Operations and audit"
 )
 
 // srKindInfo describes a report kind for the picker.
@@ -36,15 +57,32 @@ type srKindInfo struct {
 	Title string `json:"title"`
 	What  string `json:"what"`
 	For   string `json:"for"`
+	Group string `json:"group"`
+	// Needs says what the report reads that may not be there yet:
+	// "environment" (a host, cluster or vCenter open in Discovery) or
+	// "backups" (Backups and identity signed in).
+	Needs string `json:"needs,omitempty"`
 }
 
 var srKinds = []srKindInfo{
-	{srKindExecutive, "Executive summary", "How far the move has come, what needs attention and what happens next, in plain words.", "Customers and managers"},
-	{srKindStatus, "Migration status", "Every server and VM with its state, last copy, next sync, wave and cutover.", "Daily progress"},
-	{srKindVMs, "Per-VM detail", "One page per migrated VM: copies, test, cutover, fix-up, role checks and roll back.", "Engineers and handover"},
-	{srKindCutovers, "Cutover outcomes", "Each cutover with when it happened, where the new VM runs, its fix-up and role checks, and any roll back.", "Change records"},
-	{srKindRisks, "Readiness and risks", "Everything that needs a decision or a fix before or after a cutover, with what to do.", "Review meetings"},
-	{srKindChanges, "Before and after", "What each cutover changed: the old VM and the new one, renames, network and DNS changes.", "Audits and tickets"},
+	{ID: srKindExecutive, Title: "Executive summary", What: "How far the move has come, what needs attention and what happens next, in plain words.", For: "Customers and managers", Group: srGroupMigration},
+	{ID: srKindStatus, Title: "Migration status", What: "Every server and VM with its state, last copy, next sync, wave and cutover.", For: "Daily progress", Group: srGroupMigration},
+	{ID: srKindVMs, Title: "Per-VM detail", What: "One page per migrated VM: copies, test, cutover, fix-up, role checks and roll back.", For: "Engineers and handover", Group: srGroupMigration},
+	{ID: srKindSchedule, Title: "Cutover schedule", What: "What cuts over when, wave by wave, and whether each VM is ready for it.", For: "Change windows", Group: srGroupMigration},
+	{ID: srKindCutovers, Title: "Cutover outcomes", What: "Each cutover with when it happened, where the new VM runs, its fix-up and role checks, and any roll back.", For: "Change records", Group: srGroupMigration},
+	{ID: srKindRisks, Title: "Readiness and risks", What: "Everything that needs a decision or a fix before or after a cutover, with what to do.", For: "Review meetings", Group: srGroupMigration},
+	{ID: srKindChanges, Title: "Before and after", What: "What each cutover changed: the old VM and the new one, renames, network and DNS changes.", For: "Audits and tickets", Group: srGroupMigration},
+	{ID: srKindCustomers, Title: "Customers and sites", What: "Each customer or site with how many servers it has, how many moved and what needs attention.", For: "Account reviews", Group: srGroupMigration},
+	{ID: srKindAsBuilt, Title: "As-built environment", What: "The environment as it runs now: clusters, hosts, storage, networks and every VM with its role, host, backups and health.", For: "Handover and documentation", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindCapacity, Title: "Capacity and headroom", What: "Processors, memory and storage in use against what the hosts have, and whether a host can be lost.", For: "Planning and sizing", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindHardware, Title: "Host hardware and firmware", What: "Each host's model, serial number, BIOS, processors, memory, network and storage adapters with their drivers.", For: "Hardware and support records", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindStorage, Title: "Storage", What: "Datastores and Cluster Shared Volumes with free space, disks and LUNs, iSCSI targets and the VM disks on each.", For: "Storage reviews", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindNetwork, Title: "Networks and VLANs", What: "Networks with their VLANs, each host's switches, adapters and addresses, and every VM's network adapters.", For: "Network documentation", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindLicensing, Title: "Licensing", What: "The licenses the environment reports, how much of each is used and when it ends. Keys stay masked.", For: "License reviews", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindBackups, Title: "Backup coverage", What: "Which backup plan covers each migrated VM, its last good backup and what is missing.", For: "Backup reviews", Group: srGroupOperations, Needs: "backups"},
+	{ID: srKindRoles, Title: "SQL Server and domain controller health", What: "Every VM with a SQL Server or domain controller role: its checks before and after the move and what to look at.", For: "Application owners", Group: srGroupOperations},
+	{ID: srKindRollbacks, Title: "Roll back history", What: "Every cutover that can be rolled back and every roll back done, with its steps and outcome.", For: "Change records", Group: srGroupOperations},
+	{ID: srKindChangeLog, Title: "Change log", What: "Who did what and when to each VM, with the result: syncs, tests, cutovers, fix-ups and roll backs.", For: "Audits", Group: srGroupOperations},
 }
 
 func srKindByID(id string) (srKindInfo, bool) {
@@ -62,9 +100,12 @@ const (
 	srFormatDocx = "docx"
 	srFormatPDF  = "pdf"
 	srFormatCSV  = "csv"
+	srFormatXLSX = "xlsx"
+	srFormatJSON = "json"
+	srFormatMD   = "md"
 )
 
-var srFormatNames = map[string]string{srFormatHTML: "Interactive web page", srFormatDocx: "Word", srFormatPDF: "PDF", srFormatCSV: "CSV"}
+var srFormatNames = map[string]string{srFormatHTML: "Interactive web page", srFormatDocx: "Word", srFormatPDF: "PDF", srFormatCSV: "CSV", srFormatXLSX: "Excel", srFormatJSON: "JSON", srFormatMD: "Markdown"}
 
 // srFormat is one format the picker offers, in the order it shows them.
 type srFormat struct {
@@ -78,7 +119,10 @@ func srFormatList() []srFormat {
 		{srFormatHTML, srFormatNames[srFormatHTML], "Opens in any browser, with tiles that filter, a search and sortable columns. Works offline."},
 		{srFormatDocx, srFormatNames[srFormatDocx], "A Word document with a linked contents list, to edit or attach to a ticket."},
 		{srFormatPDF, srFormatNames[srFormatPDF], "A PDF with bookmarks and links, to send or print."},
+		{srFormatXLSX, srFormatNames[srFormatXLSX], "An Excel workbook: a summary sheet and one sheet per table, with filters on every column."},
 		{srFormatCSV, srFormatNames[srFormatCSV], "The report's main table, for a spreadsheet."},
+		{srFormatMD, srFormatNames[srFormatMD], "Plain text with tables, to paste into a ticket, wiki or e-mail."},
+		{srFormatJSON, srFormatNames[srFormatJSON], "Every value of the report as data, for another tool or a script."},
 	}
 }
 
@@ -104,6 +148,10 @@ type srRow struct {
 	Cells []srCell `json:"cells"`
 	// Tone is the row's tone, which the HTML tiles filter on.
 	Tone string `json:"tone,omitempty"`
+	// When is the row's time for sorting by time; Group holds the values
+	// the report can be grouped by (srGroupKeys).
+	When  time.Time         `json:"-"`
+	Group map[string]string `json:"-"`
 }
 
 type srTable struct {
@@ -120,11 +168,15 @@ type srBlock struct {
 	Text  string      `json:"text,omitempty"`
 	Pairs [][2]string `json:"pairs,omitempty"`
 	Table *srTable    `json:"table,omitempty"`
+	Chart *srChart    `json:"chart,omitempty"`
 }
 
 type srSection struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Part names the kind of section ("hosts", "storage"), so a part can be
+	// left out of every environment at once; "" means the ID.
+	Part string `json:"part,omitempty"`
 	// Level 1 is a chapter, 2 a part of it (one VM of Per-VM detail).
 	Level  int       `json:"level"`
 	Lead   string    `json:"lead,omitempty"`
@@ -154,6 +206,8 @@ type srDoc struct {
 	Facts     [][2]string `json:"facts"`
 	Tiles     []srTile    `json:"tiles"`
 	Sections  []srSection `json:"sections"`
+	// Look is how the report is drawn (theme, colour, logo, names).
+	Look srLook `json:"look"`
 }
 
 // srInput is everything a report reads.
@@ -168,6 +222,19 @@ type srInput struct {
 	Customer string
 	Now      time.Time
 	Version  string
+	// Options are the operator's choices (statusreports_options.go).
+	Options srOptions
+	// Inventories are the Discovery connections open now, for the
+	// environment reports; EnvCustomers is the customer of each server
+	// (lower-case name).
+	Inventories  []*vmInventory
+	EnvCustomers map[string]string
+	// Backups is the latest backup coverage read (Backups and identity),
+	// BackupsRead when it was read; nil when no backup service is read.
+	Backups     []bcRow
+	BackupsRead time.Time
+	// Actions are the recent actions of every VM, oldest first.
+	Actions []vmAction
 }
 
 // srScope is the part of the input that belongs to the chosen customer.
@@ -180,6 +247,22 @@ type srScope struct {
 	checks   map[string]rcStatus
 	rollback []rbRecord
 	who      string // the customer as spelled, "" for every server
+	// since and until are the date range chosen ("" zero: no limit).
+	since, until time.Time
+	// envs are the open environments in scope.
+	envs []*vmInventory
+}
+
+// inRange says whether t falls in the chosen dates; a zero time is in range
+// only when no dates were chosen.
+func (s *srScope) inRange(t time.Time) bool {
+	if s.since.IsZero() && s.until.IsZero() {
+		return true
+	}
+	if t.IsZero() {
+		return false
+	}
+	return (s.since.IsZero() || !t.Before(s.since)) && (s.until.IsZero() || t.Before(s.until))
 }
 
 type srPlanVM struct {
@@ -255,6 +338,8 @@ func srScopeOf(in srInput) *srScope {
 		}
 	}
 	sort.SliceStable(s.rollback, func(i, j int) bool { return s.rollback[i].CutoverAt.After(s.rollback[j].CutoverAt) })
+	s.since, s.until = srRange(in.Options, in.Now)
+	s.envs = srEnvsFor(in)
 	return s
 }
 
@@ -267,6 +352,11 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 	if in.Now.IsZero() {
 		in.Now = time.Now()
 	}
+	o, err := srCheckOptions(in.Options)
+	if err != nil {
+		return srDoc{}, err
+	}
+	in.Options = o
 	s := srScopeOf(in)
 	doc := srDoc{Kind: kind, Title: info.Title, Customer: s.who, Generated: in.Now, Generator: vmReportGeneratorLine}
 	if s.who == "" {
@@ -276,6 +366,20 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 	}
 	doc.Facts = [][2]string{{"Report", info.Title}, {"Covers", strings.TrimPrefix(doc.Subtitle, "For ")}, {"Written", uiWhen(in.Now)}, {"Servers and VMs", fmt.Sprint(len(s.rows))}}
 	switch kind {
+	case srKindSchedule:
+		srBuildSchedule(&doc, s)
+	case srKindCustomers:
+		srBuildCustomers(&doc, s)
+	case srKindAsBuilt, srKindCapacity, srKindHardware, srKindStorage, srKindNetwork, srKindLicensing:
+		srBuildEnvironment(&doc, s, kind)
+	case srKindBackups:
+		srBuildBackups(&doc, s)
+	case srKindRoles:
+		srBuildRoles(&doc, s)
+	case srKindRollbacks:
+		srBuildRollbacks(&doc, s)
+	case srKindChangeLog:
+		srBuildChangeLog(&doc, s)
 	case srKindStatus:
 		srBuildStatus(&doc, s)
 	case srKindVMs:
@@ -289,6 +393,7 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 	case srKindExecutive:
 		srBuildExecutive(&doc, s)
 	}
+	srApplyOptions(&doc, s, info)
 	return doc, nil
 }
 
@@ -399,7 +504,11 @@ func srStatusTable(id string, rows []asRow, withCustomer bool) *srTable {
 		if withCustomer {
 			cells = append(cells, srCell{Text: r.Customer})
 		}
-		t.Rows = append(t.Rows, srRow{Cells: cells, Tone: "state:" + r.State})
+		when := r.LastSync
+		if !r.CutOver.IsZero() {
+			when = r.CutOver
+		}
+		t.Rows = append(t.Rows, srRow{Cells: cells, Tone: "state:" + r.State, When: when, Group: srRowGroups(r)})
 	}
 	return t
 }
@@ -681,10 +790,11 @@ func srBuildCutovers(doc *srDoc, s *srScope) {
 	t := &srTable{ID: "cutovers", Columns: []string{"VM", "Cut over", "New VM runs on", "Fix-up", "Role checks", "Roll back"}, Weights: []int{16, 13, 17, 20, 18, 16}, Empty: "No cutover has happened yet."}
 	done, fixed, problems, rolled := 0, 0, 0, 0
 	seen := map[string]bool{}
-	add := func(name, when, where string) {
-		if seen[srKey(name)] {
+	add := func(name string, at time.Time, where string) {
+		if seen[srKey(name)] || !s.inRange(at) {
 			return
 		}
+		when := srWhen(at)
 		seen[srKey(name)] = true
 		done++
 		f, ok := s.fixups[srKey(name)]
@@ -708,7 +818,7 @@ func srBuildCutovers(doc *srDoc, s *srScope) {
 		if r := srRollbackFor(s, name); r != nil && r.State == rbStateDone {
 			rolled++
 		}
-		t.Rows = append(t.Rows, srRow{Tone: "tone:" + tone, Cells: []srCell{{Text: name, Bold: true}, {Text: when}, {Text: where}, {Text: fixText, Tone: fixTone}, {Text: roleText, Tone: roleTone}, {Text: rbText, Tone: rbTone}}})
+		t.Rows = append(t.Rows, srRow{Tone: "tone:" + tone, When: at, Group: map[string]string{"host": where}, Cells: []srCell{{Text: name, Bold: true}, {Text: when}, {Text: where}, {Text: fixText, Tone: fixTone}, {Text: roleText, Tone: roleTone}, {Text: rbText, Tone: rbTone}}})
 	}
 	for _, r := range s.rollback {
 		where := r.New.Host
@@ -721,11 +831,11 @@ func srBuildCutovers(doc *srDoc, s *srScope) {
 		if r.New.Name != "" && !strings.EqualFold(r.New.Name, r.Name) {
 			where = r.New.Name + " on " + where
 		}
-		add(r.Name, srWhen(r.CutoverAt), where)
+		add(r.Name, r.CutoverAt, where)
 	}
 	for _, pv := range s.planVMs {
 		if !pv.VM.CutOver.IsZero() {
-			add(pv.VM.Name, uiWhen(pv.VM.CutOver), pv.VM.StartedOn)
+			add(pv.VM.Name, pv.VM.CutOver, pv.VM.StartedOn)
 		}
 	}
 	doc.Tiles = []srTile{{Value: fmt.Sprint(done), Label: "Cutovers", Table: "cutovers"}, {Value: fmt.Sprint(fixed), Label: "Fixed up", Tone: srGood, Table: "cutovers", Filter: "tone:" + srGood}, {Value: fmt.Sprint(problems), Label: "Need a hand", Tone: srBad, Table: "cutovers", Filter: "tone:" + srBad}, {Value: fmt.Sprint(rolled), Label: "Rolled back", Tone: srWarn, Table: "cutovers", Filter: "tone:" + srWarn}}
@@ -836,8 +946,12 @@ func srDoFor(text string) string {
 
 func srBuildChanges(doc *srDoc, s *srScope) {
 	t := &srTable{ID: "changes", Columns: []string{"VM", "Cut over", "Before (old VM)", "After (new VM)", "What else changed"}, Weights: []int{14, 12, 24, 24, 26}, Empty: "No cutover has changed anything yet."}
-	renamed, disconnected := 0, 0
+	renamed, disconnected, shown := 0, 0, 0
 	for _, r := range s.rollback {
+		if !s.inRange(r.CutoverAt) {
+			continue
+		}
+		shown++
 		before := r.Source.Name
 		if r.Source.Host != "" {
 			before += " on " + r.Source.Host
@@ -885,7 +999,7 @@ func srBuildChanges(doc *srDoc, s *srScope) {
 		if len(more) == 0 {
 			more = append(more, "Nothing else")
 		}
-		t.Rows = append(t.Rows, srRow{Cells: []srCell{{Text: r.Name, Bold: true}, {Text: srWhen(r.CutoverAt)}, {Text: before}, {Text: after}, {Text: strings.Join(more, ". ") + "."}}})
+		t.Rows = append(t.Rows, srRow{When: r.CutoverAt, Group: map[string]string{"host": host}, Cells: []srCell{{Text: r.Name, Bold: true}, {Text: srWhen(r.CutoverAt)}, {Text: before}, {Text: after}, {Text: strings.Join(more, ". ") + "."}}})
 	}
 	sizes := &srTable{ID: "sizes", Columns: []string{"VM", "Size on Hyper-V", "Started on"}, Weights: []int{30, 45, 25}, Empty: "Every VM keeps its source size."}
 	for _, pv := range s.planVMs {
@@ -905,7 +1019,7 @@ func srBuildChanges(doc *srDoc, s *srScope) {
 		}
 		sizes.Rows = append(sizes.Rows, srRow{Cells: []srCell{{Text: vm.Name, Bold: true}, {Text: strings.Join(parts, ", ")}, {Text: vm.StartedOn}}})
 	}
-	doc.Tiles = []srTile{{Value: fmt.Sprint(len(s.rollback)), Label: "Cutovers recorded", Table: "changes"}, {Value: fmt.Sprint(renamed), Label: "Old VMs renamed"}, {Value: fmt.Sprint(disconnected), Label: "Old VMs disconnected"}}
+	doc.Tiles = []srTile{{Value: fmt.Sprint(shown), Label: "Cutovers recorded", Table: "changes"}, {Value: fmt.Sprint(renamed), Label: "Old VMs renamed"}, {Value: fmt.Sprint(disconnected), Label: "Old VMs disconnected"}}
 	doc.Sections = []srSection{
 		{ID: "changes", Title: "What each cutover changed", Level: 1, Wide: true, Lead: "The old VM is left off and otherwise unchanged, so Roll back can start it again.", Blocks: []srBlock{{Kind: "table", Table: t}}},
 		{ID: "sizes", Title: "VMs given a different size", Level: 1, Blocks: []srBlock{{Kind: "table", Table: sizes}}},
@@ -1006,7 +1120,9 @@ func srBuildExecutive(doc *srDoc, s *srScope) {
 
 // srFileName is the base name of one report file.
 func srFileName(kind, customer string, now time.Time) string {
-	name := map[string]string{srKindStatus: "Status", srKindVMs: "VM-Detail", srKindCutovers: "Cutovers", srKindRisks: "Risks", srKindChanges: "Changes", srKindExecutive: "Executive-Summary"}[kind]
+	name := map[string]string{srKindStatus: "Status", srKindVMs: "VM-Detail", srKindCutovers: "Cutovers", srKindRisks: "Risks", srKindChanges: "Changes", srKindExecutive: "Executive-Summary",
+		srKindSchedule: "Cutover-Schedule", srKindCustomers: "Customers", srKindAsBuilt: "As-Built", srKindCapacity: "Capacity", srKindHardware: "Hardware", srKindStorage: "Storage", srKindNetwork: "Networks",
+		srKindLicensing: "Licensing", srKindBackups: "Backups", srKindRoles: "Role-Health", srKindRollbacks: "Rollbacks", srKindChangeLog: "Change-Log"}[kind]
 	return name + strings.TrimPrefix(asReportFileName(customer, now), "Status")
 }
 
@@ -1054,7 +1170,7 @@ func srCheckChoice(kinds, formats []string) ([]string, []string, error) {
 			outK = append(outK, k.ID)
 		}
 	}
-	for _, f := range []string{srFormatHTML, srFormatDocx, srFormatPDF, srFormatCSV} {
+	for _, f := range []string{srFormatHTML, srFormatDocx, srFormatPDF, srFormatXLSX, srFormatCSV, srFormatMD, srFormatJSON} {
 		if wantF[f] {
 			outF = append(outF, f)
 		}
@@ -1082,12 +1198,20 @@ func writeStatusReports(folder string, kinds, formats []string, in srInput) ([]s
 	if err := os.MkdirAll(folder, 0755); err != nil {
 		return nil, err
 	}
+	var logo []byte
+	var logoType string
+	if in.Options.Logo != "" {
+		if logo, logoType, err = srLoadLogo(in.Options.Logo); err != nil {
+			return nil, err
+		}
+	}
 	out := []srWritten{}
 	for _, kind := range kinds {
 		doc, err := srBuild(kind, in)
 		if err != nil {
 			return out, err
 		}
+		doc.Look.Logo, doc.Look.LogoType = logo, logoType
 		base := srFileName(kind, in.Customer, in.Now)
 		for _, format := range formats {
 			path := srFreeName(folder, base, format)
@@ -1115,6 +1239,12 @@ func writeStatusReports(folder string, kinds, formats []string, in srInput) ([]s
 					}
 				}
 				err = writeCSVFile(path, header, rows)
+			case srFormatXLSX:
+				err = writeStatusReportXLSX(path, doc)
+			case srFormatJSON:
+				err = writeStatusReportJSON(path, doc, in.Version)
+			case srFormatMD:
+				err = srWriteNew(path, []byte(statusReportMarkdown(doc, in.Version)))
 			}
 			if err != nil {
 				return out, fmt.Errorf("%s (%s) was not written: %w", doc.Title, srFormatNames[format], err)

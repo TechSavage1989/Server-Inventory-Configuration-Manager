@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -84,6 +85,8 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 		Preview string `json:"preview"`
 		// List answers the reports and formats the picker offers.
 		List bool `json:"list"`
+		// Options are how the reports are drawn and what they hold.
+		Options srOptions `json:"options"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -93,11 +96,18 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 		customer = cleanCustomerName(customer)
 	}
 	if input.List {
-		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "kinds": srKinds, "formats": srFormatList()})
+		a.mu.Lock()
+		invs := a.vmware.inventories()
+		a.mu.Unlock()
+		envs := []map[string]string{}
+		for _, inv := range invs {
+			envs = append(envs, map[string]string{"server": inv.Server, "type": inv.ServerType, "name": srEnvTitle(inv)})
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "kinds": srKinds, "formats": srFormatList(), "options": srOptionChoices(), "environments": envs})
 		return
 	}
 	if input.Preview != "" || len(input.Kinds) > 0 {
-		a.writeStatusReportsFor(response, customer, input.Kinds, input.Formats, input.Preview)
+		a.writeStatusReportsFor(response, customer, input.Kinds, input.Formats, input.Preview, input.Options)
 		return
 	}
 	rows, _, _, _ := a.asRows()
@@ -130,9 +140,9 @@ func (a *application) handleServersReport(response http.ResponseWriter, request 
 }
 
 // statusReportInput gathers what the status reports read.
-func (a *application) statusReportInput(customer string) srInput {
+func (a *application) statusReportInput(customer string, options srOptions) srInput {
 	rows, _, _, runner := a.asRows()
-	in := srInput{Rows: rows, Customer: customer, Now: time.Now(), Version: appVersion}
+	in := srInput{Rows: rows, Customer: customer, Now: time.Now(), Version: appVersion, Options: options}
 	if runner != nil {
 		in.Plans, _, _ = runner.View()
 		a.decoratePlanRoles(in.Plans)
@@ -145,19 +155,32 @@ func (a *application) statusReportInput(customer string) srInput {
 			in.Rollbacks = list
 		}
 	}
+	in.Inventories = a.vmware.inventories()
 	a.mu.Unlock()
+	in.EnvCustomers = map[string]string{}
+	for server, name := range a.customerStore().Snapshot().Servers {
+		in.EnvCustomers[strings.ToLower(server)] = name
+	}
+	if bc := a.bcState(); !bc.ReadAt.IsZero() {
+		in.Backups, in.BackupsRead = bc.Coverage, bc.ReadAt
+	}
+	in.Actions = a.vmLogFiles().AllActions(10 * srChangeLogLimit)
 	return in
 }
 
 // writeStatusReportsFor answers Write status report's picker: the kinds
 // it offers, a preview of one kind, or the files of the chosen kinds and
 // formats in the output folder's Status-Reports folder.
-func (a *application) writeStatusReportsFor(response http.ResponseWriter, customer string, kinds, formats []string, preview string) {
-	in := a.statusReportInput(customer)
+func (a *application) writeStatusReportsFor(response http.ResponseWriter, customer string, kinds, formats []string, preview string, options srOptions) {
+	in := a.statusReportInput(customer, options)
 	if preview != "" {
 		doc, err := srBuild(preview, in)
 		if err != nil {
-			writeUserError(response, http.StatusBadRequest, &userMsg{Say: "That report is not one this version writes.", Do: "Pick a report from the list.", Details: err.Error()})
+			if _, known := srKindByID(preview); !known {
+				writeUserError(response, http.StatusBadRequest, &userMsg{Say: "That report is not one this version writes.", Do: "Pick a report from the list.", Details: err.Error()})
+			} else {
+				writeUserError(response, http.StatusBadRequest, &userMsg{Say: "One of the report options can't be used: " + err.Error() + ".", Do: "Change it in Options, then preview again."})
+			}
 			return
 		}
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "doc": doc})
@@ -166,6 +189,12 @@ func (a *application) writeStatusReportsFor(response http.ResponseWriter, custom
 	folder := filepath.Join(a.vmwareOutputRoot(), "Status-Reports")
 	files, err := writeStatusReports(folder, kinds, formats, in)
 	if err != nil && len(files) == 0 {
+		if _, _, choice := srCheckChoice(kinds, formats); choice == nil {
+			if _, check := srCheckOptions(in.Options); check != nil {
+				writeUserError(response, http.StatusBadRequest, &userMsg{Say: "One of the report options can't be used: " + check.Error() + ".", Do: "Change it in Options, then write again."})
+				return
+			}
+		}
 		writeUserError(response, http.StatusBadRequest, &userMsg{Say: "The reports were not written.", Do: "Check the output folder in Help > Settings can be written to, then try again.", Details: err.Error()})
 		return
 	}
