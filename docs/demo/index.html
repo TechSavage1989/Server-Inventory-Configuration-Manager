@@ -13472,7 +13472,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var cnt=byId('asSelCount'),hid=sel.filter(function(r){return !asMatches(r);});
     cnt.textContent=sel.length?vmPlural(sel.length,'server')+' selected'+(hid.length?' ('+formatCount(hid.length)+' hidden by the filter: '+hid.map(function(r){return r.name;}).join(', ')+')':''):'No servers selected.';
     if(hid.length){var ub=el('button','link-button','Unselect the hidden ones');ub.type='button';ub.setAttribute('data-as-drophidden','');cnt.appendChild(document.createTextNode(' '));cnt.appendChild(ub);}
-    // The reason and status lines share the actions' last line (rule 170), so they are put back after the buttons.
+    // The reason and status lines share the actions' last line (rule 171), so they are put back after the buttons.
     var notes=Array.prototype.filter.call(box.children,function(n){return n.classList.contains('dock-note');});box.textContent='';var why=[];
     asActs.forEach(function(a){
       var n=asApplies(a[0],sel).length,b=el('button',a[0]==='cutover'&&n?'primary-button':'secondary-button',a[1]+' ('+n+')');b.type='button';b.setAttribute('data-as-act',a[0]);b.title=a[2];
