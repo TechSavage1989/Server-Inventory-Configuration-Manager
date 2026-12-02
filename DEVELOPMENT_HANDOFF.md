@@ -1,4 +1,4 @@
-## Unreleased: Write reports listed no reports in 3.5.4
+## Write reports listed no reports in 3.5.4 (fixed in 3.5.5)
 
 3.5.4's Write reports showed no reports in its first step: the application sent each report's group as a heading ("Migration") while the page matched group IDs ("migration"), and the test page's fake list had no groups, so the workspace check passed. The groups are IDs again (`srGroupMigration` and the rest), the page puts a report of any unknown group under Other reports and says plainly when the list is empty, and `TestReportPickerListsEveryReportKind` fails when a report's group, as the page receives it, is not one the page's `SR_GROUPS` draws (also for the demo's list).
 
@@ -6,9 +6,17 @@
 
 Status, environment and operations reports now look and work like the Discovery and readiness report: a side tree, a summary page with key numbers and a card per environment, one page per cluster, vCenter or host with collapsible sections, sortable and filterable tables, tiles that filter rows, role badges and a dark look. An environment read twice (a cluster and one node, a vCenter and one ESXi host) is reported once, and empty tables, columns and sections are left out and listed once on the summary. Word and PDF follow the same grouping. Tests: `statusreports_tidy_test.go`. Samples: `SIMM_STATUS_SAMPLES=<folder> go test -run TestWriteSampleStatusReports ./src/app`. Not field-validated: reports of a real customer estate with many clusters.
 
-## Unreleased: reports for review and export (AGENTS rule 170)
+## Reports for review and export (3.5.4, AGENTS rule 170)
 
 All jobs and servers' Write reports… opens a wizard: pick any of six reports (executive summary, migration status, per-VM detail, cutover outcomes, readiness and risks, before and after), the formats (interactive web page, Word, PDF, CSV) and the customer, preview them, then write them into the output folder's Status-Reports folder. It also writes environment reports of what runs now (as-built, capacity and headroom, host hardware, storage, networks and VLANs, licensing) from every host, cluster or vCenter open in Discovery, operations reports (cutover schedule, customers and sites, backup coverage, SQL Server and domain controller health, roll back history, change log), Excel, Markdown and JSON beside the other formats, and an Options step for detail, grouping, sorting, charts, dates, theme, colour, logo, notes and the sections and columns shown, remembered for next time. Run `go test -run StatusReport ./src/app` and the workspace check "Customers and sites: rows are labelled". Not field-validated: Word and PDF opened in real Office and Acrobat versions, and large estates (hundreds of VMs in the per-VM report).
+
+## Release preparation for 3.5.5
+
+3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
+
+## Published 3.5.4
+
+v3.5.4 was published 2026-12-02 16:03 UTC (11:03 AM Eastern) from main 58f4b419 (batch #550 merge commit 117f58c6 with #544, #546, #547 and #549). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46919622172 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.3. The batch reused every Windows and Linux result of the prep pull request. Stable EXE SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d, 37333288 bytes, the baseline for the next published-upgrade check. Not field-validated: reports from a real customer's estate and the Excel files in older Excel versions.
 
 ## Release preparation for 3.5.4
 
