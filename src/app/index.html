@@ -6571,7 +6571,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // cfmAsk runs fn at once, or after a dialog in the prompt style. o.title,
   // o.text (a string or paragraphs) and o.button say what will happen.
   var cfmPending=null;
-  // Action windows (rule 152): the options of an action (cutover, test, wave, schedule...) open in
+  // Action windows (rule 153): the options of an action (cutover, test, wave, schedule...) open in
   // their own modal window, never inside a list. actShow opens or closes one and keeps its hidden
   // class in step; onClose runs when the person closes it (Escape, Close, Cancel).
   function actShow(d,on,onClose){
@@ -12324,7 +12324,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('ttStart').addEventListener('click',function(){if(!rpDetail){return;}var nm=trimText(byId('ttName').value);cfmAsk({title:'Start the test VM '+nm,text:['The job pauses when its current round ends, then the receiver VM is cloned as '+nm+' with its network disconnected. The receiver VM is not changed.'],button:'Start test'},function(){ttPost({action:'start',agent:rpDetail.agent,job:rpDetail.id,sourceVM:trimText(byId('ttSource').value),name:nm,confirm:cfmVal(byId('ttTyped'),nm)},'Starting. The job pauses when its current round ends, then the clone is made.');});});
   byId('ttCancel').addEventListener('click',function(){ttPost({action:'cancel'},'Stopping.');});
   byId('ttTests').addEventListener('click',function(e){var b=e.target.closest('[data-tt-end]');if(!b||b.disabled){return;}var nm=b.getAttribute('data-tt-name'),srv=b.getAttribute('data-tt-server');if(ttBusy){return;}
-    // Rule 152: the confirmation opens in its own window, never beside the row.
+    // Rule 153: the confirmation opens in its own window, never beside the row.
     openMigrateDialog({title:'End the test of '+nm,paragraphs:['The test VM '+nm+' is turned off and deleted'+(srv?' on '+srv:'')+'. The receiver VM is not changed.'],understand:'I understand '+nm+' is turned off and deleted'+(srv?' on '+srv:''),path:'/api/repl/targettest',field:'confirm',body:{action:'end',id:b.getAttribute('data-tt-end')},expected:nm,label:'Type the test VM\'s name',button:'End test',after:function(){ttSay('Turning the test VM off and deleting it.',false);ttLoad();}});});
   cfmBox(byId('ttTyped'),{what:function(n){return 'I understand the receiver VM is cloned as '+(n||'the test VM');}});
   ['ttPlatform','ttServer','ttUser','ttPassword','ttNode','ttSource','ttName','ttTyped'].forEach(function(id){byId(id).addEventListener(id==='ttPlatform'?'change':'input',syncTt);});
@@ -12455,7 +12455,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('fvList').addEventListener('click',function(e){
     var b=e.target.closest('[data-fv-end]');if(!b||b.disabled){return;}
     var id=b.getAttribute('data-fv-end'),vmName=b.getAttribute('data-fv-vm'),ending=b.textContent.indexOf('End test')===0;
-    // Rule 152: the confirmation opens in its own window, never beside the row.
+    // Rule 153: the confirmation opens in its own window, never beside the row.
     openMigrateDialog({title:ending?'End the test of '+vmName:'Release the copies of '+vmName,paragraphs:[ending?'The test VM '+vmName+' and its test disks are removed. Replication catches up on its next round.':'The copies are released and replication can write into them again. The production VM is not changed.'],understand:b.getAttribute('data-fv-what'),path:'/api/repl/failover',field:'confirm',body:{action:'end',id:id},expected:vmName,label:'Type the VM\'s name',button:ending?'End test':'Release the copies',after:function(){fvLastEnded=ending?vmName:null;vmSetStatus('fvStatus',vmName+(ending?': the test VM and its test disks were removed. Replication catches up on its next round.':': the copies are released.'),false);fvLoad(false);}});
   });
   byId('rpRunbook').addEventListener('click',function(){rpPost('/api/repl/runbook',{},'rpRunbookStatus',function(err){if(!err){vmSetStatus('rpRunbookStatus','Wrote the runbook.',false);byId('rpRunbookOpen').classList.remove('hidden');byId('rpRunbookDocx').classList.remove('hidden');openKind('replrunbook');}});});
@@ -14580,7 +14580,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   var nwSrvTiles=[['total','Servers',''],['seeding','First copy','active'],['insync','In sync','good'],['syncing','Syncing','active'],['behind','Behind','warning'],['paused','Paused',''],['testing','Testing','warning'],['cuttingover','Cutting over','active'],['cutover','Cut over','good'],['failed','Failed','danger'],['unreachable','Not answering','danger']];
   function nwSrvActionRows(action){var a=action==='cutoverat'?'cutover':action;return nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key]&&vmArr(r.actions).indexOf(a)>=0;});}
-  // Actions whose options (a time, a confirmation) open in their own window (rule 152).
+  // Actions whose options (a time, a confirmation) open in their own window (rule 153).
   function nwSrvNeedsWindow(a){return a==='test'||a==='endtest'||a==='cutover'||a==='cutoverat';}
   function nwSrvRunWhy(pre){
     var action=(byId('nwSrvAction')||{}).value||'sync',rows=nwSrvActionRows(action),picked=nwSrvStatusRows().filter(function(r){return nwSrvChosen[r.key];});
@@ -16419,7 +16419,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       btn(p.paused?'Resume':'Pause',p.paused?'resume':'pause');
       card.appendChild(acts);
       var cut=el('div','vm-move-actions sq-cut');
-      // Cutover, schedule and roll back open their options in their own window (rule 152).
+      // Cutover, schedule and roll back open their options in their own window (rule 153).
       var c1=el('button','primary-button','Cut over…');c1.type='button';c1.setAttribute('data-sq-act','cutover');c1.setAttribute('data-sq-for',p.id);c1.setAttribute('aria-haspopup','dialog');
       var c2=el('button','secondary-button','Schedule cutover…');c2.type='button';c2.setAttribute('data-sq-act','schedule');c2.setAttribute('data-sq-for',p.id);c2.setAttribute('aria-haspopup','dialog');
       var c3=el('button','secondary-button danger-button','Roll back…');c3.type='button';c3.setAttribute('data-sq-act','rollback');c3.setAttribute('data-sq-for',p.id);c3.setAttribute('aria-haspopup','dialog');

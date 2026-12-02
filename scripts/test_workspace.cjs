@@ -750,11 +750,11 @@ async function openReads(f){const t=f.page.locator('#vmReadBarToggle');if(await 
 async function mpPick(f,name){await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:name}).first().locator('td').nth(1).click();await f.page.waitForFunction(n=>{const t=document.querySelector('#mpPane .dp-title');return t&&t.textContent===n;},name,{timeout:15000});return f.page.locator('#mpPane');}
 async function asPick(f,key){await f.page.locator('#asRows tr[data-as-key="'+key+'"] td').nth(1).click();await f.page.waitForFunction(k=>{const r=document.querySelector('#asRows tr.dp-selected');return r&&r.getAttribute('data-as-key')===k;},key,{timeout:15000});return f.page.locator('#asPane');}
 // Opens the shown tool's About (rule 142), where its description and explaining notes live.
-// Migration plans' cutover options open in their own window (rule 152).
+// Migration plans' cutover options open in their own window (rule 153).
 async function mpCutForm(f,open=true){const isOpen=await f.page.evaluate(()=>!!document.querySelector('#mpCutForm').open);if(open&&!isOpen){await f.page.locator('#mpCutOpen').click();await f.page.waitForFunction(()=>document.querySelector('#mpCutForm').open);}if(!open&&isOpen){await f.page.locator('#mpCutDismiss').click();await f.page.waitForFunction(()=>!document.querySelector('#mpCutForm').open);}}
 // Opens the cutover window until fn is true in it (a new confirmation style takes a poll to arrive).
 async function mpCutStyle(f,fn){for(let i=0;i<60;i++){await mpCutForm(f);if(await f.page.evaluate(fn)){return;}await mpCutForm(f,false);await f.page.waitForTimeout(250);}throw new Error('the cutover window never showed the new confirmation style');}
-// inlineActionForms (rule 152) lists the options of an action shown inside a list instead of its own
+// inlineActionForms (rule 153) lists the options of an action shown inside a list instead of its own
 // window: a confirmation (typed field or tick box) or a date and time field that is visible inside a
 // list area (.dock-list, its bars, a details pane, a status area of a wizard) and not in a dialog.
 // Tool setup forms that live there on purpose carry data-setup-form.
@@ -4335,7 +4335,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(start,{action:'start',confirm:'app01-test',request:{mode:'test',name:'APP01-TEST',copies:['APP01-disk0.vhdx','APP01-disk1.vhdx'],generation:2,cpus:6,memoryMB:12288,secureBoot:'windows',tpm:false,switch:'',vlan:0,start:true,adapters:2,networks:[{switch:'',vlan:0},{switch:'',vlan:0}]}});
   assert((await f.page.locator('#fvList').textContent()).includes('Do not activate the test VM'));assert((await f.page.locator('#fvNext').textContent()).includes('Test running: APP01-TEST'));
   assert((await f.page.locator('#fvCopies').textContent()).includes('in use: test failover APP01-TEST'));
-  // Rule 152: the list holds no confirmation field; End test opens its own window.
+  // Rule 153: the list holds no confirmation field; End test opens its own window.
   const end=f.page.locator('[data-fv-end="f1"]');assert(await end.isEnabled());assert.equal(await f.page.locator('#fvList input').count(),0);
   // The list refreshes every 4 seconds: an unchanged answer leaves the page alone (no jump while scrolled).
   await f.page.evaluate(()=>{document.querySelector('#fvList li').simmMark=1;});await f.page.waitForTimeout(5500);

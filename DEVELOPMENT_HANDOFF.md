@@ -1,6 +1,6 @@
 ## Action windows (unreleased)
 
-Action options (cutover times and confirmations, test failover, waves, schedules, roll back) open in their own windows on every screen instead of inside lists, docks or details panes, and bulk results show as one line in the bottom bar with Details… (AGENTS rule 152). The workspace sweep "Nothing is cut off" fails on any confirmation or time field left inline (`inlineActionForms`). Covered by Chromium runs of the workspace checks only; Edge on Windows runs in CI.
+Action options (cutover times and confirmations, test failover, waves, schedules, roll back) open in their own windows on every screen instead of inside lists, docks or details panes, and bulk results show as one line in the bottom bar with Details… (AGENTS rule 153). The workspace sweep "Nothing is cut off" fails on any confirmation or time field left inline (`inlineActionForms`). Covered by Chromium runs of the workspace checks only; Edge on Windows runs in CI.
 
 ## Release preparation for 3.5.0
 
