@@ -144,6 +144,7 @@ type stateResponse struct {
 	ACLExport               aclExportState         `json:"aclExport"`
 	CollectionPreferences   *collectionPreferences `json:"collectionPreferences,omitempty"`
 	UI                      uiSettings             `json:"ui"`
+	RoleDetect              roleDetectState        `json:"roleDetect"`
 	Production              pgView                 `json:"production"`
 	RecoveryPoints          vmPointPolicy          `json:"recoveryPoints"`
 	TargetCheckpoints       []tcRecord             `json:"targetCheckpoints"`
@@ -353,6 +354,8 @@ type application struct {
 	// preflight is the optional domain controller and SQL Server checks
 	// (preflight_windows.go); its password stays in memory only.
 	preflight preflightRuntime
+	// roleDetect is the automatic server role detection (vmroles_windows.go).
+	roleDetect roleDetectRuntime
 	// sqlmig is Move SQL databases (sqlmig_windows.go); its passwords stay
 	// in memory only.
 	sqlmig sqlRuntime
@@ -1431,6 +1434,7 @@ func (a *application) snapshot(since int) stateResponse {
 		ACLExport:               a.state.ACLExport,
 		CollectionPreferences:   a.collectionPreferences,
 		UI:                      a.uiSettings,
+		RoleDetect:              a.roleDetectStateLocked(),
 		Production:              a.prodGuard.View(),
 		RecoveryPoints:          a.pointPolicy,
 		TargetCheckpoints:       a.targetCheckpointsLocked(),
@@ -2537,6 +2541,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/start", a.handleStart)
 	mux.HandleFunc("/api/preferences", a.handlePreferences)
 	mux.HandleFunc("/api/ui-settings", a.handleUISettings)
+	mux.HandleFunc("/api/vmware/roles", a.handleRoleDetect)
 	mux.HandleFunc("/api/ui-place", a.handleUIPlace)
 	mux.HandleFunc("/api/profiles", a.handleMigrationProfiles)
 	mux.HandleFunc("/api/vddk", a.handleVDDK)

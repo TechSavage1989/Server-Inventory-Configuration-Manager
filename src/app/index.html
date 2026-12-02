@@ -881,7 +881,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .status-bar .theme-toggle{display:inline-flex;gap:2px;margin:-2px 0}.status-bar .theme-pick{width:22px;height:18px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.7;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.status-bar .theme-pick:hover{opacity:1}.status-bar .theme-pick[aria-pressed="true"]{opacity:1;background:rgba(127,127,127,.28)}.status-bar .theme-pick .ui-ico{width:13px;height:13px}
 .ui-ico{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
 /* Role badges beside a VM's name (roleBadges). */
-.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
+.role-badges{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:var(--s1);vertical-align:middle;white-space:nowrap}.role-badge{display:inline-flex;align-items:center;gap:3px;padding:0 5px;border:1px solid;border-radius:9px;font-size:max(10.5px,calc(11*var(--fz)));font-weight:600;line-height:16px;cursor:default}.role-badge .role-ico{width:12px;height:12px;vertical-align:0}.role-badge.guess{border-style:dashed}.role-badge.role-sql{color:#5b21b6;background:#f3effe;border-color:#cdbcf7}.role-badge.role-dc{color:#0f5f59;background:#e7f6f3;border-color:#a9dcd3}.role-badge.role-exchange{color:#1e4f9c;background:#eaf1fd;border-color:#b5cdf3}.role-badge.role-dns{color:#2f5d1e;background:#eef7e8;border-color:#bfdcae}.role-badge.role-dhcp{color:#7a4a05;background:#fdf3e3;border-color:#ecd09f}.role-badge.role-ca{color:#8a1f3d;background:#fcecf1;border-color:#efb8c8}.role-badge.role-iis{color:#0b5c84;background:#e7f4fb;border-color:#a8d4ea}.role-badge.role-rds{color:#4b3f8f;background:#efedfa;border-color:#c9c3ee}.role-badge.role-hyperv{color:#0d4f73;background:#e6f1f7;border-color:#a6cbe0}.role-badge.role-file{color:#6b5205;background:#fbf5dc;border-color:#e3d18e}.role-badge.role-print{color:#4a4f57;background:#f1f2f4;border-color:#c8ccd3}.role-badge.role-guess{color:#5a606b;background:transparent;border-color:#9aa1ad;font-weight:500}.role-badges.full .role-badge{padding:1px 7px;line-height:17px}.dp-sub .role-badges,.vm-obj-titlerow .role-badges{margin-left:var(--s2)}.vm-inv-row .role-badges{margin-left:var(--s1)}.vm-inv-row .role-word{display:none}.vm-inv-row .role-badge{padding:0 3px}
 .ctx-ico{display:inline-flex;width:16px;justify-content:center;flex:none;color:#3c5a87}
 .help-list button:disabled .ctx-ico{color:#b8c2cf}
 .ctx-menu{min-width:230px;max-width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
@@ -2754,6 +2754,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <div class="set-row"><label class="set-name" for="cfmStyleSelect">Before an action changes a server, VM, plan or job</label><select id="cfmStyleSelect" data-setting="confirmStyle" aria-describedby="cfmStyleHint"><option value="tick">Tick a box (recommended)</option><option value="prompt">Ask in a dialog</option><option value="typed">Type the name</option><option value="none">Don't ask</option></select><small class="set-hint" id="cfmStyleHint"></small></div>
       <div class="set-row"><label class="set-name" for="timeFormatSelect">Show times as</label><select id="timeFormatSelect" data-setting="timeFormat" aria-describedby="timeFormatHint"><option value="12">12-hour (11:45 PM)</option><option value="24">24-hour (23:45)</option></select><small class="set-hint" id="timeFormatHint"></small></div>
       <div class="set-row"><label class="set-name" for="themeSelect">Appearance</label><select id="themeSelect" data-setting="theme" aria-describedby="themeHint"><option value="">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select><small class="set-hint" id="themeHint"></small></div>
+      <div class="set-row"><label class="set-name" for="roleDetectSelect">Find server roles</label><select id="roleDetectSelect" data-setting="roleDetect" aria-describedby="roleDetectHint"><option value="on">Automatically, inside running Windows VMs</option><option value="off">Only when I ask</option></select><small class="set-hint" id="roleDetectHint"></small></div>
       <div class="set-row set-folder"><label class="set-name" for="setOutputRoot">Save everything in</label><small class="set-hint" id="setOutputHint">Discovery reads, migration and verification reports, support bundles and This server's packages, each in a folder of its own inside it.</small><input id="setOutputRoot" type="text" spellcheck="false" autocomplete="off" maxlength="260" aria-describedby="setOutputHint" placeholder="C:\Reports"><div class="migrate-inline-status" id="setOutputStatus" role="status" aria-live="polite"></div><div class="out-tidy" id="setTidy"><span class="out-tidy-text"></span><button class="secondary-button" type="button" data-out-tidy>Move earlier output here&hellip;</button></div></div>
     </fieldset>
     <div class="helper set-status" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
@@ -3287,43 +3288,66 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function rcRolesText(roles){var r=vmArr(roles);return r.length?r.map(function(x){return rcRoleWords[x]||x;}).join(' and '):'None';}
   // Role badges (owner 2026-12-02: "VMs with detected roles should have a
   // visual indicator of the role next to it in the list and also displayed
-  // in the details"). rolesOf reads what the server sent (a plan VM's or a
-  // row's roles and roleWhy, from rcRolesFor) or works it out for a
-  // Discovery VM the same way (the SQL Server and DC check, else its name),
-  // else looks the name up in the open inventory and the migration plans.
-  // A role guessed from the name only is drawn with a dashed edge.
-  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'}};
+  // in the details"; then "the SQL and Domain Controller or other badges
+  // should be placed by some kind of true discovery, not just by name").
+  // Badges show only roles Windows itself reported (vmroles.go: a VM's
+  // roleScan, a plan VM's or a row's found, else the SQL Server and DC check)
+  // and roles the operator set. A role guessed from the name alone is no
+  // badge: the details show it as a dashed suggestion with how to confirm it.
+  var roleKinds={sql:{word:'SQL',name:'SQL Server',icon:'roleSql'},dc:{word:'DC',name:'Domain controller',icon:'roleDc'},exchange:{word:'Exchange',name:'Exchange Server',icon:'roleExchange'},
+    dns:{word:'DNS',name:'DNS server',icon:'roleDns'},dhcp:{word:'DHCP',name:'DHCP server',icon:'roleDhcp'},ca:{word:'CA',name:'Certificate authority',icon:'roleCa'},
+    iis:{word:'IIS',name:'Web server (IIS)',icon:'roleIis'},rds:{word:'RDS',name:'Remote Desktop server',icon:'roleRds'},hyperv:{word:'Hyper-V',name:'Hyper-V host',icon:'roleHyperv'},
+    file:{word:'Files',name:'File server',icon:'roleFile'},print:{word:'Print',name:'Print server',icon:'rolePrint'}};
+  var roleOrder=['sql','dc','exchange','dns','dhcp','ca','iis','rds','hyperv','file','print'];
   function roleHow(why){why=String(why||'');return /^Named like/.test(why)?'name':(/^Set by you/.test(why)?'set':(why?'check':''));}
+  function roleScanOk(s){return !!(s&&!s.error&&s.checkedAt&&!/^0001-/.test(s.checkedAt));}
+  function roleNameGuess(vm){var r=[];if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}}return r;}
   function rolesOfVm(vm){
-    var p=vm&&vm.preflight,f=p&&p.facts,r=[];
-    if(f){if(f.sql&&vmArr(f.sql.instances).length){r.push('sql');}if(f.dc&&f.dc.isDC){r.push('dc');}if(r.length){return {roles:r,why:'Found by the SQL Server and DC check.'};}}
-    if(typeof pfWindows==='function'&&pfWindows(vm)){var n=String(vm.name||'').toLowerCase();if(pfDcPattern.test(n)){r.push('dc');}if(pfDbPattern.test(n)){r.push('sql');}
-      if(r.length){return {roles:r,why:'Named like '+r.map(function(x){return x==='sql'?'a SQL Server':'a domain controller';}).join(' and ')+'; run SQL and DC checks in Discovery to be sure.'};}}
-    return {roles:[],why:''};
+    var p=vm&&vm.preflight,f=p&&p.facts,hits=[];
+    if(roleScanOk(vm&&vm.roleScan)){return {hits:vmArr(vm.roleScan.found),why:'Found inside Windows on '+fmtDay(vm.roleScan.checkedAt)+'.',scanned:true};}
+    if(f){if(f.sql&&vmArr(f.sql.instances).length){hits.push({role:'sql',evidence:vmArr(f.sql.instances).length+' SQL Server instance(s)'});}if(f.dc&&f.dc.isDC){hits.push({role:'dc',evidence:'Windows says it is a domain controller'});}
+      if(hits.length){return {hits:hits,why:'Found by the SQL Server and DC check.'};}}
+    return {hits:[],why:'',suggest:roleNameGuess(vm||{})};
   }
   function rolesByName(name){
     var n=String(name||'').toLowerCase();if(!n){return null;}
     var plans=vmArr(typeof mpState!=='undefined'&&mpState?mpState.plans:null);
-    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&Array.isArray(vs[j].roles)){return {roles:vs[j].roles,why:vs[j].roleWhy||''};}}}
+    for(var i=0;i<plans.length;i++){var vs=vmArr(plans[i].vms);for(var j=0;j<vs.length;j++){if(String(vs[j].name).toLowerCase()===n&&(Array.isArray(vs[j].found)||Array.isArray(vs[j].roles))){return rolesOfServer(vs[j]);}}}
     var inv=typeof vmInventory!=='undefined'&&vmInventory?vmArr(vmInventory.vms):[];
     for(var k=0;k<inv.length;k++){if(String(inv[k].name).toLowerCase()===n){return rolesOfVm(inv[k]);}}
     return null;
   }
+  // What the server sent for a plan VM or a row: found (with evidence), else
+  // roles with roleWhy (older answers); a name guess is only a suggestion.
+  function rolesOfServer(x){
+    if(Array.isArray(x.found)){return {hits:x.found,why:x.roleWhy||''};}
+    if(roleHow(x.roleWhy)==='name'){return {hits:[],why:x.roleWhy||'',suggest:vmArr(x.roles)};}
+    return {hits:vmArr(x.roles).map(function(k){return {role:k,evidence:''};}),why:x.roleWhy||''};
+  }
   function rolesOf(x){
-    if(!x){return {roles:[],why:''};}
-    if(typeof x==='string'){return rolesByName(x)||{roles:[],why:''};}
-    var out=Array.isArray(x.roles)?{roles:x.roles,why:x.roleWhy||''}:(x.preflight!==undefined||x.guestOs!==undefined||x.guestId!==undefined?rolesOfVm(x):(rolesByName(x.name)||{roles:[],why:''}));
-    return {roles:vmArr(out.roles).filter(function(k){return roleKinds[k];}),why:out.why||''};
+    var out;
+    if(!x){out=null;}else if(typeof x==='string'){out=rolesByName(x);}
+    else if(Array.isArray(x.found)||Array.isArray(x.roles)){out=rolesOfServer(x);}
+    else if(x.preflight!==undefined||x.roleScan!==undefined||x.guestOs!==undefined||x.guestId!==undefined){out=rolesOfVm(x);}
+    else{out=rolesByName(x.name);}
+    out=out||{hits:[],why:''};
+    var seen={},hits=vmArr(out.hits).filter(function(h){if(!h||!roleKinds[h.role]||seen[h.role]){return false;}seen[h.role]=1;return true;});
+    hits.sort(function(a,b){return roleOrder.indexOf(a.role)-roleOrder.indexOf(b.role);});
+    var suggest=vmArr(out.suggest).filter(function(k){return roleKinds[k]&&!seen[k];});
+    return {hits:hits,roles:hits.map(function(h){return h.role;}),why:out.why||'',suggest:suggest,scanned:!!out.scanned};
   }
   // The badges of x, or null when it holds no role. full writes the role's
-  // whole name (details panes); lists show its short word with the whole
-  // name and how it was found on hover.
+  // whole name (details panes) and adds name-only suggestions; lists show
+  // its short word with the whole name and the evidence on hover.
   function roleBadges(x,full){
-    var r=rolesOf(x);if(!r.roles.length){return null;}
-    var how=roleHow(r.why),box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
-    r.roles.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-'+k+(how==='name'?' guess':''));b.setAttribute('data-role',k);
-      var tip=kind.name+(how==='name'?' (guessed from its name)':'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+    var r=rolesOf(x);if(!r.hits.length&&!(full&&r.suggest.length)){return null;}
+    var box=el('span','role-badges'+(full?' full':''));box.setAttribute('data-roles',r.roles.join(','));
+    r.hits.forEach(function(h){var k=h.role,kind=roleKinds[k],b=el('span','role-badge role-'+k);b.setAttribute('data-role',k);
+      var tip=kind.name+(h.evidence?': '+h.evidence:'')+(r.why?'. '+r.why:'');b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
       b.appendChild(uiIcon(kind.icon,'role-ico'));b.appendChild(el('span','role-word',full?kind.name:kind.word));box.appendChild(b);});
+    if(full){r.suggest.forEach(function(k){var kind=roleKinds[k],b=el('span','role-badge role-guess guess');b.setAttribute('data-role-suggest',k);
+      var tip='Not confirmed: only its name suggests a '+kind.name+'. Detect roles to read what Windows runs.';b.title=tip;b.setAttribute('role','img');b.setAttribute('aria-label',tip);
+      b.appendChild(el('span','role-word',kind.name+'?'));box.appendChild(b);});}
     return box;
   }
   // The role badges after a list row's name element (nm), once.
@@ -6880,19 +6904,20 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var setHints={
     confirmStyle:{tick:'An "I understand" box beside the button says what will happen. Tick it, then press the button.',prompt:'Pressing the button opens a dialog that says what will happen, with Continue and Cancel.',typed:'Type the VM, server, plan or job name, or the number of servers.',none:'Actions run as soon as you press their button. Only for a test lab.'},
     timeFormat:{'12':'Every time in lists, details, logs and reports, in this computer\'s time zone.','24':'The same times on a 24-hour clock.'},
-    theme:{'':'Light or dark, as Windows is set. It changes when Windows does.',light:'Dark text on light backgrounds.',dark:'Light text on dark backgrounds, easier on the eyes in a dark room.'}
+    theme:{'':'Light or dark, as Windows is set. It changes when Windows does.',light:'Dark text on light backgrounds.',dark:'Light text on dark backgrounds, easier on the eyes in a dark room.'},
+    roleDetect:{on:'Reads over PowerShell remoting, once a day per VM, which roles Windows runs (SQL Server, domain controller, DNS, DHCP, IIS, file and print sharing and more), so badges show what is real. Read only.',off:'Roles are read only by Detect roles again and the SQL Server and DC checks.'}
   };
-  function setValues(){return {confirmStyle:cfmStyle(),timeFormat:timeIs24()?'24':'12',theme:themeSetting()};}
+  function setValues(){return {confirmStyle:cfmStyle(),timeFormat:timeIs24()?'24':'12',theme:themeSetting(),roleDetect:latestState&&latestState.ui&&latestState.ui.noRoleDetect?'off':'on'};}
   function setHintFor(sel){var h=byId(sel.getAttribute('aria-describedby'));if(h){h.textContent=(setHints[sel.getAttribute('data-setting')]||{})[sel.value]||'';}}
   function setGeneralFill(){var v=setValues();Array.prototype.forEach.call(document.querySelectorAll('#generalSettings select[data-setting]'),function(sel){sel.value=v[sel.getAttribute('data-setting')];setHintFor(sel);});}
   byId('settingsDialog').addEventListener('change',function(e){
-    var r=e.target;if(!r.matches||!r.matches('#generalSettings select[data-setting]')){return;}var key=r.getAttribute('data-setting'),before=setValues()[key],status=byId('settingsStatus'),body={};body[key]=r.value;setHintFor(r);
+    var r=e.target;if(!r.matches||!r.matches('#generalSettings select[data-setting]')){return;}var key=r.getAttribute('data-setting'),before=setValues()[key],status=byId('settingsStatus'),body={};body[key]=r.value;if(key==='roleDetect'){body={noRoleDetect:r.value==='off'};}setHintFor(r);
     if(key==='theme'){themeApply(r.value);}
     request('POST','/api/ui-settings',body,function(err,data){
       if(err){status.textContent=err;status.className='helper set-status error';r.value=before;setHintFor(r);if(key==='theme'){themeApply(before);}return;}
       if(latestState){latestState.ui=(data&&data.ui)||Object.assign({},latestState.ui||{schema:1},body);}
       var name=r.options[r.selectedIndex].textContent;
-      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper set-status';
+      status.textContent=key==='timeFormat'?'Saved. Times now show as '+fmtClock(new Date())+'.':key==='roleDetect'?'Saved. Server roles: '+name+'.':key==='theme'?'Saved. Appearance: '+name+'.':'Saved. Confirmations now: '+name+'.';status.className='helper set-status';
       if(latestState){renderState(latestState);}if(typeof renderNw==='function'&&activeTab==='wizard'){renderNw();}
     });
   });
@@ -9239,7 +9264,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       ready.appendChild(row);
     }
     box.appendChild(el('div','vm-tree-facts','Readiness is checked again whenever the inventory is read or the target platform changes. Nothing on '+(vm.source==='hyperv'?'the Hyper-V host':'vCenter or ESXi')+' is changed by checking.'));
-    if(r.status!=='skip'){renderVmPreflight(box,vm);}
+    if(r.status!=='skip'){renderVmServerRoles(box,vm);renderVmPreflight(box,vm);}
   }
   function renderVmConfigureTab(box,vm){
     var dc=vm.datacenter,w=vmWords(),media=vmArr(vm.connectedMedia),pass=vmArr(vm.passthrough);
@@ -10512,6 +10537,27 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
   }
   function vmFindVm(id){var list=vmArr(vmInventory&&vmInventory.vms);for(var i=0;i<list.length;i++){if(list[i].id===id){return list[i];}}return null;}
+  // Server roles Windows reported (vmroles.go), with what showed each and
+  // Detect roles again. Read only: nothing is installed or changed.
+  function renderVmServerRoles(box,vm){
+    if(!pfWindows(vm)){return;}
+    var s=vmDrawerSection(box,'Server roles','Read inside Windows, read only');s.id='vmRolesSection';
+    var r=rolesOf(vm),sc=vm.roleScan,rd=(latestState&&latestState.roleDetect)||{},running=vmArr(rd.running).indexOf(vm.id)>=0;
+    if(r.hits.length){s.appendChild(vmKv(r.hits.map(function(h){return [roleKinds[h.role].name,h.evidence||r.why];})));}
+    var line=el('div','migrate-detail');line.setAttribute('data-vm-roles-status','');
+    if(running){line.textContent='Reading the roles Windows runs now…';}
+    else if(roleScanOk(sc)){line.textContent=(r.hits.length?'Found':'No server roles found')+' inside Windows on '+fmtWhen(sc.checkedAt)+'.'+(sc.tryError?' The last try could not reach it: '+sc.tryError:'');}
+    else if(sc&&sc.error){line.className='migrate-detail warning';line.textContent='Could not read its roles: '+(sc.errorSummary||sc.error);}
+    else if(r.hits.length){line.textContent=r.why;}
+    else if(r.suggest.length){line.className='migrate-detail warning';line.textContent='Not confirmed: only its name suggests a '+r.suggest.map(function(k){return roleKinds[k].name;}).join(' and ')+'. Detect roles to read what Windows runs.';}
+    else{line.textContent=rd.enabled===false?'Not read yet. Automatic detection is off in Help > Settings.':(vm.powerState==='poweredOn'?'Not read yet. Roles are read automatically while the VM runs.':'Roles are read while the VM runs.');}
+    s.appendChild(line);
+    var b=vmActionButton(running?'Detecting roles…':'Detect roles again','Reads which roles Windows runs (SQL Server, domain controller, DNS, DHCP, IIS, file and print sharing, Hyper-V, Exchange, Remote Desktop, certificate authority) over PowerShell remoting. Changes nothing.',function(){
+      b.disabled=true;b.textContent='Detecting roles…';
+      request('POST','/api/vmware/roles',{ids:[vm.id]},function(err){if(err){b.disabled=false;b.textContent='Detect roles again';notice(err,true);return;}notice('Reading the roles Windows runs in '+vm.name+'. Read only.');});});
+    b.setAttribute('data-vm-detect-roles',vm.id);b.disabled=running||!pfComputerOf(vm);if(!pfComputerOf(vm)){offWhy(b,'Its computer name and address are not known: read its server again while it runs with VMware Tools or Hyper-V integration services.');}
+    var row=el('div','vm-move-actions');row.appendChild(b);s.appendChild(row);
+  }
   // The check's facts on the VM's readiness page.
   function renderVmPreflight(box,vm){
     if(!pfWindows(vm)){return;}
@@ -18144,6 +18190,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     domain:['M8 1.5l6 3v4c0 3.2-2.6 5.4-6 6-3.4-.6-6-2.8-6-6v-4z','M5.5 8l2 2 3-3.5'],
     roleSql:['M1.5 2.5h13v11h-13z','M1.5 6h13','M1.5 9.75h13','M6 6v7.5','M10.5 6v7.5'],
     roleDc:['M6 1.5h4v3H6z','M1.5 11.5h4v3h-4z','M10.5 11.5h4v3h-4z','M8 4.5V8','M3.5 8h9','M3.5 8v3.5','M12.5 8v3.5'],
+    roleExchange:['M1.5 3.5h10v8h-10z','M1.5 3.5l5 4 5-4','M10 13.5h5','M13 11.5l2 2-2 2'],
+    roleDns:['M7 1.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z','M1.5 7h11','M7 1.5c1.8 1.8 1.8 9.2 0 11','M7 1.5c-1.8 1.8-1.8 9.2 0 11','M11 11l3.5 3.5'],
+    roleDhcp:['M1.5 1.5h6l7 7-6 6-7-7z','M5 4.5a.6.6 0 1 0 0 1.2a.6.6 0 1 0 0-1.2z','M7.5 9.5l2-2'],
+    roleCa:['M1.5 2.5h13v8h-13z','M4 5h8','M4 7.5h4.5','M11 9.5v5l1.25-1 1.25 1v-5'],
+    roleIis:['M1.5 2.5h13v11h-13z','M1.5 5.5h13','M3.5 4h.01','M5.5 4h.01','M4 8l1.25 3.5L6.5 8l1.25 3.5L9 8l1.25 3.5L11.5 8'],
+    roleRds:['M1.5 2.5h13v8.5h-13z','M5.5 14h5','M8 11v3','M8 4a1.25 1.25 0 1 0 0 2.5a1.25 1.25 0 1 0 0-2.5z','M5.5 9.5c.6-1.6 4.4-1.6 5 0'],
+    roleHyperv:['M2 2.5h12v4.5H2z','M2 9h12v4.5H2z','M4 4.75h1.5','M4 11.25h1.5','M8.5 3.75l1.5 2.25 1.5-2.25'],
+    roleFile:['M1.5 3.5h5L8 5h6.5v8.5h-13z','M1.5 7h13','M5.5 10.25h5'],
+    rolePrint:['M4 6V1.5h8V6','M2 6h12v6.5h-2','M4 12.5H2','M4 9.5h8v5H4z','M6 11.5h4'],
     build:['M2 14h12','M3.5 14V7.5L8 4l4.5 3.5V14','M6.5 14v-3.5h3V14'],
     save:['M2.5 2.5h9l2 2v9h-11z','M5 2.5v3.5h6V2.5','M5 13.5v-4h6v4'],
     test:['M6 1.5h4','M6.75 1.5v4.25L2.6 12.9a1 1 0 0 0 .85 1.6h9.1a1 1 0 0 0 .85-1.6L9.25 5.75V1.5','M4.5 10h7'],
