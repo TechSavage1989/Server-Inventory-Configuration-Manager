@@ -5646,7 +5646,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     rbPaneId=want;dpMark(byId('rbList'),want);byId('rbBar').classList.toggle('hidden',!records.length);
     var r=records.filter(function(x){return x.id===want;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a cutover in the list to see its details here.'));});return;}
-    dpShow(d,r.name,el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000),function(f,lead){
+    dpShow(d,r.name,el('span','mp-chip'+rbChipClass(r.state),rbStateText[r.state]||r.state),JSON.stringify(r)+'|'+Math.floor(Date.now()/60000)+'|'+vaSig(),function(f,lead){
       var b=rbActionButton(r);if(b){if(b.hasAttribute('data-rb-open')){b.setAttribute('data-dp-default','');}lead.appendChild(b);}
       if(r.logPath){var lg=el('button','secondary-button','Open the log');lg.type='button';lg.setAttribute('data-rb-log',r.id);lead.appendChild(lg);}
       var split=el('div','dp-split'),main=el('div','dp-main');
@@ -5659,7 +5659,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       split.appendChild(main);
       var nw=(r.new.name||r.name)+(r.new.kind==='platform'?' on '+(r.new.platformHost||r.new.platform):(r.new.host?' on '+r.new.host:' on this Hyper-V host'));
       split.appendChild(dpFacts([['Original',r.source.name+(r.source.server?' on '+r.source.server:'')],['New',nw],['How it moved',(rbMethodText[r.method]||r.method)+(r.plan?' by the plan '+r.plan:'')],['Cut over',rbWhen(r.cutoverAt)],['Rolled back',r.state==='done'?rbWhen(r.finished):'']]));
-      f.appendChild(split);});
+      f.appendChild(split);
+      var va=el('div','dp-actions');vaInto(va,{view:'rollback',scope:[f,lead],planName:r.plan||'',name:r.name});if(va.childNodes.length){f.appendChild(va);}});
   }
   function rbSortedRecords(){return vmArr(Array.prototype.map.call(byId('rbList').querySelectorAll('tr[data-rb-item]'),function(tr){return rbFind(tr.getAttribute('data-rb-item'));})).filter(Boolean);}
   // Backups and identity (rule 100): coverage of every migrated VM in
@@ -8571,6 +8572,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       }
       if(vmPlan&&vmArr(vmPlan.vms).some(function(p){return p.id===vm.id;})){box.appendChild(vmActionButton('Set its wave','Open this VM in Plan and runbook',function(){vmOpenPlanRow(vm);}));}
       if(v.reportPath){box.appendChild(vmActionButton('Readiness report','Open the readiness report for every VM',function(){openKind('vmwarereport');}));}
+      vaInto(box,{view:'discovery',inv:vm});
       return;
     }
     if(vmToolId==='environment'&&/^(root|datacenter|cluster|host|folder|datastore|network)$/.test(ref.kind)){
@@ -12858,7 +12860,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // The row's own quick actions (Tasks lists them; the bar keeps the ones
     // that need a confirmation, such as Test failover and Cut over).
     var qa=el('div','dp-actions');[['sync','Sync now','Copies the changes of '+r.name+' now'],['pause','Pause','Holds syncs and any scheduled cutover of '+r.name+' only'],['resume','Resume','Carries on with '+r.name+' only']].forEach(function(a){if(vmArr(r.actions).indexOf(a[0])<0){return;}var b=el('button','secondary-button',a[1]);b.type='button';b.setAttribute('data-as-quick',a[0]);b.title=a[2];b.addEventListener('click',function(){asPost({action:a[0],keys:[r.key]});});qa.appendChild(b);});if(qa.childNodes.length){st.appendChild(qa);}
-    if(vmArr(r.consoles).length){var cbs=el('div','console-buttons dp-actions');vmArr(r.consoles).forEach(function(c){cbs.appendChild(c.findPlan?testConsoleButton(c.findPlan,c.findVm,{name:c.target.name,error:c.error||''},c.target.host):consoleButton(c.target,c.label+' console'));});st.appendChild(cbs);}
+    if(vmArr(r.consoles).length){var cbs=el('div','console-buttons dp-actions');vmArr(r.consoles).forEach(function(c){var cb=c.findPlan?testConsoleButton(c.findPlan,c.findVm,{name:c.target.name,error:c.error||''},c.target.host):consoleButton(c.target,c.label+' console');var vid={'Source':'console-source','New VM':'console-new','Test VM':'console-test'}[c.label];if(vid){cb.setAttribute('data-va',vid);}cbs.appendChild(cb);});st.appendChild(cbs);}
     if(r.state==='cutover'&&(r.kind==='plan'||r.kind==='move')){acAsCell(st,r);}
     return st;
   }
@@ -12916,7 +12918,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var r=shown.filter(function(x){return x.key===want;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a server in the list to see its messages, actions and details here.'));});return;}
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(r.name).toLowerCase();})[0]||null;
-    var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,vmArr((vmwareState()||{}).targetCheckpoints).length]);
+    var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,vmArr((vmwareState()||{}).targetCheckpoints).length,vaSig()]);
     dpShow(d,r.name,el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),sig,function(f,lead){
       var b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);b.setAttribute('data-dp-default','');lead.appendChild(b);
       if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});lead.appendChild(rt);}
@@ -12928,7 +12930,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var pg=el('div','as-progress');asProgressInto(pg,r,false);if(asHasProgress(r)){var trk=st.querySelector('.vm-track');if(trk&&trk.parentNode===st){st.insertBefore(pg,trk.nextSibling);}else{st.insertBefore(pg,st.firstChild);}}
       var last=el('div');if(rpTime(r.lastSync)){last.appendChild(el('span','',mpTime(r.lastSync)));}else{last.appendChild(el('span','','Never'));}if(r.lastRound){mpReadInfo(last,r.lastRound,'asw:'+r.key);}if(r.lagSeconds>=0){var late=r.limitMinutes&&r.lagSeconds>r.limitMinutes*60;last.appendChild(el('span','as-sub'+(late?' as-late':''),asAge(r.lagSeconds)+' old'+(r.limitMinutes?' (limit '+r.limitMinutes+' min)':'')));}
       var facts=[['Wave',r.wave?String(r.wave):'No wave'],['Moved by',r.method||''],['Customer or site',r.customer||''],['Last copy',last],['Next sync',asNextText(r)||'None'],['Cutover',r.state==='cutover'?(rpTime(r.cutOver)?'Cut over '+mpTime(r.cutOver):'Cut over'):(asScheduled(r)?'Scheduled '+mpTime(r.cutoverAt):'Not scheduled')],['Details',r.detail||'']];
-      split.appendChild(dpFacts(facts));f.appendChild(split);});
+      split.appendChild(dpFacts(facts));f.appendChild(split);
+      if(r.kind==='plan'||r.kind==='move'||r.kind==='vm'){var va=el('div','dp-actions');vaInto(va,{view:'servers',scope:[f,lead],planId:r.kind==='plan'?r.plan:'',vmId:r.vm||'',name:r.name,inv:r.kind==='plan'||!r.vm?null:vmFind(r.vm)});if(va.childNodes.length){f.appendChild(va);}}});
   }
   // asWorking: something runs for this row now (a copy, a test, a cutover,
   // a conversion or restore, or a rolled-back VM's clean-up).
@@ -15922,7 +15925,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.live){var ph=mpLivePhase(v.live,v.seeded),box=el('div','mp-progress'),bar=el('div','mp-bar active'+(ph.busy?' busy':'')+(ph.verify?' verify':'')),fill=el('span','mp-bar-fill');fill.style.width=ph.pct+'%';bar.appendChild(fill);bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(ph.pct));bar.setAttribute('aria-label',v.name+(ph.verify?' verification':' progress'));box.appendChild(el('div','mp-phase',ph.text));box.appendChild(bar);
       box.appendChild(el('div','mp-progress-text',ph.bits.join(' · ')));td.appendChild(box);}
     else{td.appendChild(el('span','mp-chip '+(rolled?'warning':({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||'')),label));}
-    if(rolled){td.appendChild(mpRollbackBox(v));var rp0=mpPlanOfVM(v);if(rp0&&mpDiagOffered(v)){td.appendChild(mpDiagBox(v,rp0.id,function(){if(typeof mpLoad==='function'){mpLoad();}}));}var ra0=el('div','mp-row-actions');ra0.appendChild(vmLogButton(v.name));td.appendChild(ra0);return td;}
+    if(rolled){td.appendChild(mpRollbackBox(v));var rp0=mpPlanOfVM(v);if(rp0&&mpDiagOffered(v)){td.appendChild(mpDiagBox(v,rp0.id,function(){if(typeof mpLoad==='function'){mpLoad();}}));}var ra0=el('div','mp-row-actions dp-actions');mpConsoleButtons(ra0,v);td.appendChild(ra0);return td;}
     if(v.state==='done'&&!v.leftover){td.textContent='';return mpDoneCell(td,v);}
     if(v.rolledBack&&v.state!=='done'){td.appendChild(el('div','vm-note','Rolled back '+mpTime(v.rolledBack.at)+'; migrating again since '+mpTime(v.rolledBack.again)+'.'));}
     if(!v.live&&(v.held||v.waiting)){var hd=el('div','mp-held',v.held||v.waiting);td.appendChild(hd);if(v.held){var po=el('button','link-button','Production protection settings');po.type='button';po.setAttribute('data-pg-open','1');hd.appendChild(document.createTextNode(' '));hd.appendChild(po);}}
@@ -15969,7 +15972,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.seeded&&v.state!=='done'&&v.state!=='copying'&&v.state!=='cutting'&&!(v.verify&&v.verify.running)){var vf=el('button','secondary-button','Verify copy');vf.type='button';vf.setAttribute('data-mp-verify',v.id);vf.title='Reads every chunk of '+v.name+'\'s copies back and compares it with its record, then writes a pass or fail report. Nothing is changed; syncs of '+v.name+' wait until it ends';actions.appendChild(vf);}
     if(v.state!=='done'&&v.state!=='cutting'){var held0=pp0.paused||v.paused,pz=el('button','secondary-button',held0?'Resume':'Pause');pz.type='button';pz.setAttribute(held0?'data-mp-resumevm':'data-mp-pausevm',v.id);pz.title=held0?'Carries on with '+v.name+' only; the rest of the plan is left as it is':'Holds syncs and any scheduled cutover of '+v.name+' only; the rest of the plan carries on';actions.appendChild(pz);}
     if(v.seeded&&v.method!=='offline'&&(v.state==='ready'||v.state==='failed')&&!v.test&&!mpRolledBack(v)&&!v.leftover){var sn=el('button','secondary-button','Sync now');sn.type='button';sn.setAttribute('data-mp-syncnow',v.id);sn.title='Copies the changes of '+v.name+' now'+(pp0.paused||v.paused?' (it is paused: resume it first)':'');sn.disabled=!!(pp0.paused||v.paused);actions.appendChild(sn);}
-    mpConsoleButtons(actions,v);actions.appendChild(vmLogButton(v.name));
+    mpConsoleButtons(actions,v);
     if(actions.childNodes.length){td.appendChild(actions);}
     return td;
   }
@@ -16210,7 +16213,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var p=mpPlanOfVM(v)||{},st=p.settings||{},inv=vmInventory&&vmArr(vmInventory.vms).filter(function(x){return x.id===v.id;})[0];
     var tr=planTrack(v,p);var nx=tr.querySelector('.vm-track-next');if(nx){nx.remove();}td.appendChild(tr);
     td.appendChild(acPanel({name:v.name,key:'mp:'+v.id,hyperVId:v.hyperVId,host:acHostOf(v.notes)||st.node||(v.ha&&v.ha.owner)||'',planId:p.id,vmId:v.id,pv:v,cluster:!!st.cluster,fixOff:st.fixUp===false,cutovers:(mpState||{}).cutovers,vmware:!(inv&&inv.source==='hyperv'),notes:v.notes,error:v.error,
-      refresh:function(){if(typeof mpLoad==='function'){mpLoad();}},extra:function(row){mpConsoleButtons(row,v);row.appendChild(vmLogButton(v.name));row.appendChild(rbOnlySlot(v.name));}}));
+      refresh:function(){if(typeof mpLoad==='function'){mpLoad();}},extra:function(row){mpConsoleButtons(row,v);}}));
     if(mpDiagOffered(v)&&p.id){td.appendChild(mpDiagBox(v,p.id,function(){if(typeof mpLoad==='function'){mpLoad();}}));}
     return td;
   }
@@ -16238,19 +16241,98 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       extra:function(row){row.appendChild(vmLogButton(vm.name));row.appendChild(rbOnlySlot(vm.name));}}));
   }
   // Consoles of a plan VM: the source while it runs, the new Hyper-V VM and a test VM.
-  function mpConsoleButtons(box,v){
-    var owner=mpPlanOfVM(v),set=(owner&&owner.settings)||{},host=set.node||set.remoteHost||'';
-    var src=vmInventory&&vmArr(vmInventory.vms).filter(function(x){return x.id===v.id;})[0];
-    if(src&&v.state!=='done'&&!consoleVmWhy(src)){box.appendChild(consoleButton(consoleTargetOf(src),'Source console'));}
-    if(v.hyperVId){box.appendChild(consoleButton({platform:'hyperv',id:v.hyperVId,name:v.name,host:host},'New VM console'));}
-    if(v.test){box.appendChild(testConsoleButton(owner&&owner.id,v.id,v.test,host));}
+  function mpConsoleButtons(box,v){vaInto(box,{view:'plans',plan:mpPlanOfVM(v),planVm:v});}
+  // One list of actions for a VM, drawn in every view that shows it (rule
+  // 165, owner 2026-12-02: "any item that could have a valid option in one
+  // view should have that option in any other if it's relevant"): its
+  // consoles (the source, the new VM, the test VM), its log, Roll back, and
+  // a way to open it in each other view. vaInto adds whichever the view has
+  // not drawn itself and tags every one with data-va, so Tasks and the
+  // right-click menu list the same set everywhere. Each button is the same
+  // one its own tool shows, so its checks and confirmations are unchanged.
+  // Add a VM action here, never to one view only.
+  var vaViews={plans:'Migration plans',servers:'All jobs and servers',rollback:'Roll back',discovery:'Discovery'};
+  function vaPlanVM(o){
+    var plans=vmArr(mpState&&mpState.plans),n=String(o.name||'').toLowerCase(),best=null;
+    plans.forEach(function(p){if(o.planId&&p.id!==o.planId){return;}if(!o.planId&&o.planName&&p.name!==o.planName){return;}
+      vmArr(p.vms).forEach(function(v){if((o.vmId&&v.id===o.vmId)||(!o.vmId&&n&&String(v.name).toLowerCase()===n)){best={plan:p,vm:v};}});});
+    return best;
   }
+  function vaInvVM(o){
+    var list=vmInventory?vmArr(vmInventory.vms):[],n=String(o.name||'').toLowerCase(),rb=o.rb;
+    for(var i=0;i<list.length;i++){var x=list[i];if(o.vmId&&x.id===o.vmId){return x;}}
+    for(var j=0;j<list.length;j++){var y=list[j],yn=String(y.name).toLowerCase();if(n&&yn===n){return y;}if(rb&&rb.source&&rb.source.id&&y.id===rb.source.id){return y;}}
+    return null;
+  }
+  function vaResolve(o){
+    var r={view:o.view,name:o.name||(o.planVm&&o.planVm.name)||(o.inv&&o.inv.name)||''};
+    var vid=o.vmId||(o.inv&&o.inv.id)||'';
+    var pv=o.planVm?{plan:o.plan||mpPlanOfVM(o.planVm),vm:o.planVm}:vaPlanVM({planId:o.planId,planName:o.planName,vmId:vid,name:r.name});
+    if(!pv&&!mpState){vaAskPlans();if(o.planId&&o.vmId){pv={plan:{id:o.planId,name:o.planName||'',settings:{}},vm:{id:o.vmId,name:r.name}};}}
+    r.plan=pv&&pv.plan;r.pvm=pv&&pv.vm;if(r.pvm){r.name=r.pvm.name;}
+    r.rb=typeof rbFor==='function'?rbFor(r.name):null;
+    r.inv=o.inv||vaInvVM({vmId:(r.pvm&&r.pvm.id)||o.vmId,name:r.name,rb:r.rb});
+    var set=(r.plan&&r.plan.settings)||{},host=set.node||set.remoteHost||'';
+    if(r.pvm&&r.pvm.hyperVId){r.newVM={platform:'hyperv',id:r.pvm.hyperVId,name:r.pvm.name,host:host};}
+    else if(o.newVM){r.newVM=o.newVM;}
+    else if(r.rb&&r.rb.new&&r.rb.new.id&&r.rb.new.kind!=='platform'){r.newVM={platform:'hyperv',id:r.rb.new.id,name:r.rb.new.name||r.name,host:r.rb.new.host||''};}
+    else{var mv=(vmwareState()||{}).move;if(mv&&mv.hyperVId&&mv.vm===r.name){r.newVM={platform:'hyperv',id:mv.hyperVId,name:r.name,host:mv.host||''};}}
+    if(r.pvm&&r.pvm.test){r.test={planId:r.plan&&r.plan.id,vmId:r.pvm.id,test:r.pvm.test,host:host};}
+    return r;
+  }
+  // The actions a VM has, in order: [id, label, build()]; a view's own
+  // open action is left out.
+  function vaFor(o){
+    var r=vaResolve(o),out=[];
+    var add=function(id,label,build){out.push({id:id,label:label,build:build});};
+    if(r.inv&&!r.inv.template&&consoleTargetOf(r.inv)){add('console-source','Source console',function(){return consoleButton(consoleTargetOf(r.inv),'Source console',consoleVmWhy(r.inv));});}
+    if(r.newVM){add('console-new','New VM console',function(){return consoleButton(r.newVM,'New VM console');});}
+    if(r.test){add('console-test','Test VM console',function(){return testConsoleButton(r.test.planId,r.test.vmId,r.test.test,r.test.host);});}
+    if(r.name){add('log','Log',function(){return vmLogButton(r.name);});}
+    if(r.rb&&r.rb.state!=='done'&&r.rb.state!=='running'){add('rollback','Roll back…',function(){var s=rbOnlySlot(r.name);return s;});}
+    var go=function(label,title,run){return function(){var b=el('button','secondary-button',label);b.type='button';b.title=title;b.addEventListener('click',function(e){e.stopPropagation();run();});return b;};};
+    if(r.plan&&r.pvm&&r.view!=='plans'){add('open-plans','Open in Migration plans',go('Open in Migration plans','Shows '+r.name+' in its plan '+r.plan.name,function(){vaOpenPlan(r.plan.id,r.pvm.id);}));}
+    if(r.plan&&r.pvm&&r.view!=='servers'){add('open-servers','Open in All jobs and servers',go('Open in All jobs and servers','Shows '+r.name+' with every other job and server',function(){vaOpenServers('plan:'+r.plan.id+'|'+r.pvm.id);}));}
+    if(r.rb&&r.view!=='rollback'){add('open-rollback','Open in Roll back',go('Open in Roll back','Shows how '+r.name+' was cut over and how to roll it back',function(){vaOpenRollback(r.rb.id);}));}
+    if(r.inv&&r.view!=='discovery'){add('open-discovery','Open in Discovery',go('Open in Discovery','Shows '+r.inv.name+' in the server read in Discovery',function(){showTool('environment');vmOpenDrawer({kind:'vm',id:r.inv.id},{focus:true,reveal:true});}));}
+    return out;
+  }
+  // The plans are read once when a view needs them and none were read yet;
+  // the panes that show a VM are drawn again with them.
+  var vaPlansAsked=false;
+  function vaAskPlans(){if(vaPlansAsked||mpState){return;}vaPlansAsked=true;request('GET','/api/plans',null,function(err,data){if(err||mpState){return;}mpState=data||{};
+    if(byId('rbList')&&byId('rbList').querySelector('tr[data-rb-item]')){rbPaneRender(rbSortedRecords());}
+    if(asState){renderAs();}
+    if(vmInventory&&vmDrawerStack.length){renderVmDrawer(false,false);}});}
+  function vaSig(){return vmArr(mpState&&mpState.plans).length;}
+  function vaConsoleId(b){var k=String(b.getAttribute('data-console')||'').split('|');return (k[0]||'')+'|'+(k[1]||'');}
+  // Tags what the view drew itself, then adds the rest to box.
+  function vaInto(box,o){
+    var scopes=[box].concat(o.scope||[]),list=vaFor(o);
+    var find=function(sel,test){for(var i=0;i<scopes.length;i++){var all=scopes[i].querySelectorAll(sel);for(var j=0;j<all.length;j++){if(!test||test(all[j])){return all[j];}}}return null;};
+    list.forEach(function(a){
+      if(find('[data-va="'+a.id+'"]')){return;}
+      var have=null;
+      if(a.id==='log'){have=find('[data-vm-log]');}
+      else if(a.id==='rollback'){have=find('[data-rb-open]');}
+      else if(a.id==='open-plans'){have=find('[data-as-open^="plan:"]');}
+      else if(/^console-/.test(a.id)){var made=a.build();if(made.hasAttribute('data-console')){var key=vaConsoleId(made);have=find('[data-console]',function(x){return vaConsoleId(x)===key;});}if(!have){made.setAttribute('data-va',a.id);box.appendChild(made);return;}}
+      if(have){have.setAttribute('data-va',a.id);return;}
+      var n=a.build();var b=n.matches&&n.matches('button')?n:n.querySelector('button');(b||n).setAttribute('data-va',a.id);box.appendChild(n);
+    });
+  }
+  function vaOpenPlan(planId,vmId){
+    var go=function(){showTool('plans');mpPaneVm=vmId;place.pick.mpvm=vmId;mpChoosePlan(planId,true);};
+    if(mpState){go();}else{request('GET','/api/plans',null,function(e,d){if(!e){mpState=d||{};}go();});}
+  }
+  function vaOpenServers(key){asPaneKey=key;place.pick.asrow=key;placeSave();asOpenFor({});}
+  function vaOpenRollback(id){rbPaneId=id;place.pick.rb=id;placeSave();showTool('rollback');}
   // testConsoleButton opens a plan's test VM on the node the plan uses. It
   // reads the VM first (findTest, read only): a test whose ID was not
   // recorded is looked for, and a test VM that is off (its creation stopped
   // before it started) is offered Start before its console opens.
   function testConsoleButton(planId,vmId,test,host){
-    var b=el('button','secondary-button console-button','Test VM console');b.type='button';
+    var b=el('button','secondary-button console-button','Test VM console');b.type='button';b.setAttribute('data-va','console-test');
     b.title='Open the console of the test VM '+test.name+' on '+(host||'this host')+' in this application.';
     b.addEventListener('click',function(e){
       e.stopPropagation();if(b.disabled){return;}b.disabled=true;var was=b.textContent;b.textContent='Reading the test VM…';
