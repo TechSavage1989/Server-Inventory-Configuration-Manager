@@ -426,7 +426,7 @@ func vmActionName(action string) string {
 		"move": "Move VMs", "hvmove": "Move VMs to another Hyper-V host", "hvconnect": "connecting to a Hyper-V host",
 		"send": "sending disks", "target-connect": "connecting to the target platform", "media": "building receiver media",
 		"upload": "uploading receiver media", "target-create": "creating the target VM", "hvbuild": "Build Hyper-V hosts",
-		"guest-load": "loading a guest recording",
+		"guest-load": "loading a guest recording", "tidy": "moving earlier output into the output folder",
 	}
 	if name, ok := names[action]; ok {
 		return name
@@ -567,6 +567,7 @@ func (a *application) handleOutputRoot(response http.ResponseWriter, request *ht
 		return
 	}
 	a.mu.Lock()
+	previous := a.defaultOutputRoot
 	a.defaultOutputRoot = folder
 	saved := true
 	if a.collectionPreferences != nil {
@@ -576,6 +577,9 @@ func (a *application) handleOutputRoot(response http.ResponseWriter, request *ht
 	}
 	a.mu.Unlock()
 	a.saveApplicationSettings(folder)
+	if !outputTidySame(previous, folder) {
+		a.noteOutputMovedFrom(previous)
+	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "outputRoot": folder, "saved": saved})
 }
 

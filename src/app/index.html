@@ -340,7 +340,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .vm-ack{display:inline-block;margin-top:calc(3*var(--sp))}
 .vl-dialog{width:min(1100px,94vw);max-width:94vw}
 .pl-row .pl-text{display:flex;flex-direction:column;gap:2px;min-width:0}.pl-row .pl-text strong{min-width:0}.pl-fits{color:#0f7b3f}.pl-short{color:#b42318}.mp-place{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.ov-rows{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}.ov-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px) 92px;align-items:center;gap:var(--s2)}.ov-row select{width:100%}.ov-row .ov-tag{justify-self:start}.ov-row.ov-own .ov-name{font-weight:600}.ov-own-fact{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1)}.sz-warn{margin:0;padding-left:18px;min-height:1.4em;color:#b54708}.sz-warn li{margin:2px 0}.sz-warn.ok{list-style:none;padding-left:0;color:inherit}.nw-sizes td{vertical-align:middle}.dm-table input[type=text]{width:6.5em}.dm-table td{vertical-align:middle}.dm-total.short{color:#b42318}.dm-total.ok{color:#0f7b3f}.dm-left{margin:var(--s1) 0 0;padding-left:18px}
-.pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}
+.pt-dialog{width:min(640px,94vw);max-width:94vw}.pt-list{display:grid;gap:calc(4*var(--sp));max-height:min(420px,52vh);overflow:auto;margin:calc(8*var(--sp)) 0;padding:2px}.pt-row{display:flex;align-items:center;gap:calc(10*var(--sp));padding:calc(6*var(--sp)) calc(10*var(--sp));border:1px solid #dbe3ed;border-radius:7px;background:#fbfcfe;cursor:pointer;font-size:max(10.5px,calc(13*var(--fz)))}.pt-row input{width:15px;height:15px;margin:0;flex:0 0 auto}.pt-row strong{min-width:9.5em}.pt-row .pt-size{color:#52647c;margin-left:auto;white-space:nowrap}.pt-row.pt-chosen{border-color:#2563eb;background:#f7faff}.pt-why{min-height:1.4em}.ot-from{font-weight:650;color:#23334b;margin-top:var(--s1);overflow-wrap:anywhere}.ot-what{color:#52647c;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.out-tidy{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s1);min-height:calc(34*var(--fz));color:#52647c;font-size:max(10.5px,calc(12.5*var(--fz)))}.out-tidy-text{flex:1 1 auto;min-width:0}.out-tidy.found .out-tidy-text{color:#8a5300}.out-tidy button{flex:0 0 auto}.set-folder{grid-template-columns:minmax(0,1fr)}.set-folder>*{grid-column:1!important;grid-row:auto!important}
 .cut-slots{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot{display:inline-flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp))}.tc-slot:empty{display:none}
 .usable-badge{display:inline-flex;align-items:center;gap:calc(6*var(--sp));margin-top:calc(4*var(--sp));padding:1px calc(8*var(--sp));border:1px solid #a7d8b8;border-radius:10px;background:#f2fbf5;color:#1f6a3a;font:inherit;font-size:max(10.5px,calc(11.5*var(--fz)));white-space:nowrap;cursor:pointer;min-height:0;width:auto}.usable-badge.none{border-color:#d6e0ee;background:#f5f8fd;color:#52647c;cursor:default}.usable-badge:hover:not(.none){border-color:#1d8a52}.usable-badge:focus-visible{outline:2px solid #2d6fd6;outline-offset:2px}.usable-badge small{color:#3c5a48;font-size:inherit;opacity:.85}
 .vl-body{display:flex;flex-direction:column;gap:calc(8*var(--sp))}
@@ -1504,8 +1504,9 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             </div>
             <section class="migrate-section vm-read-section vm-save-to" aria-labelledby="vmSaveToTitle">
               <h3 class="migrate-section-title" id="vmSaveToTitle">Save discovery reports in</h3>
-              <label class="vm-field vm-save-field"><span class="migrate-help" id="vmOutputHelp">Each read makes a new folder here, such as VMware_vc01_20261126_093000, with the readiness and discovery reports (HTML, Word and PDF). It is the same output folder This server uses for its packages, and it is remembered.</span><input id="vmOutputRoot" type="text" spellcheck="false" autocomplete="off" maxlength="260" aria-label="Folder for discovery reports" aria-describedby="vmOutputHelp" placeholder="C:\Reports"></label>
+              <label class="vm-field vm-save-field"><span class="migrate-help" id="vmOutputHelp">The one folder for everything this application writes: each server's discovery read in a folder of its own (such as VMware_vc01, with its readiness and discovery reports), migration and verification reports, support bundles and This server's packages. It is also in Help &gt; Settings.</span><input id="vmOutputRoot" type="text" spellcheck="false" autocomplete="off" maxlength="260" aria-label="Folder for discovery reports" aria-describedby="vmOutputHelp" placeholder="C:\Reports"></label>
               <div class="migrate-inline-status" id="vmOutputStatus" role="status" aria-live="polite"></div>
+              <div class="out-tidy" id="vmTidy"><span class="out-tidy-text"></span><button class="secondary-button" type="button" data-out-tidy>Move earlier output here&hellip;</button></div>
             </section>
             </div>
             <div class="hidden" id="vmEnvResult">
@@ -2662,6 +2663,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     <div class="helper pt-why" id="ovWhy" role="status" aria-live="polite"></div>
   </div>
 </dialog>
+<dialog class="shortcuts-dialog pt-dialog" id="otDialog" aria-labelledby="otTitle">
+  <div class="shortcuts-head"><h2 id="otTitle">Move earlier output into the output folder</h2><button class="secondary-button" id="otClose" type="button">Close</button></div>
+  <div class="about-body">
+    <div class="helper" id="otIntro"></div>
+    <div class="pt-list" id="otList"></div>
+    <div class="about-actions"><button class="secondary-button" id="otAll" type="button">Select all</button><button class="secondary-button" id="otNone" type="button">Select none</button><button class="primary-button" id="otMove" type="button">Move</button></div>
+    <div class="helper pt-why" id="otWhy" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
 <dialog class="shortcuts-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
   <div class="shortcuts-head"><h2 id="settingsTitle">Settings</h2><button class="secondary-button" id="settingsClose" type="button">Close</button></div>
   <div class="about-body">
@@ -2669,6 +2679,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       <div class="set-row"><label class="set-name" for="cfmStyleSelect">Before an action changes a server, VM, plan or job</label><select id="cfmStyleSelect" data-setting="confirmStyle" aria-describedby="cfmStyleHint"><option value="tick">Tick a box (recommended)</option><option value="prompt">Ask in a dialog</option><option value="typed">Type the name</option><option value="none">Don't ask</option></select><small class="set-hint" id="cfmStyleHint"></small></div>
       <div class="set-row"><label class="set-name" for="timeFormatSelect">Show times as</label><select id="timeFormatSelect" data-setting="timeFormat" aria-describedby="timeFormatHint"><option value="12">12-hour (11:45 PM)</option><option value="24">24-hour (23:45)</option></select><small class="set-hint" id="timeFormatHint"></small></div>
       <div class="set-row"><label class="set-name" for="themeSelect">Appearance</label><select id="themeSelect" data-setting="theme" aria-describedby="themeHint"><option value="">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></select><small class="set-hint" id="themeHint"></small></div>
+      <div class="set-row set-folder"><label class="set-name" for="setOutputRoot">Save everything in</label><small class="set-hint" id="setOutputHint">Discovery reads, migration and verification reports, support bundles and This server's packages, each in a folder of its own inside it.</small><input id="setOutputRoot" type="text" spellcheck="false" autocomplete="off" maxlength="260" aria-describedby="setOutputHint" placeholder="C:\Reports"><div class="migrate-inline-status" id="setOutputStatus" role="status" aria-live="polite"></div><div class="out-tidy" id="setTidy"><span class="out-tidy-text"></span><button class="secondary-button" type="button" data-out-tidy>Move earlier output here&hellip;</button></div></div>
     </fieldset>
     <div class="helper set-status" id="settingsStatus" role="status" aria-live="polite">Saved for your Windows account on this computer.</div>
     <fieldset class="cfm-styles" id="pgSettings"><legend>Protect production while copying</legend>
@@ -6626,7 +6637,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function cfmApplyStyle(){var s=cfmStyle();if(s!==cfmLastStyle){cfmLastStyle=s;cfmRefresh();}}
   function cfmRefresh(){cfmInputs=cfmInputs.filter(function(x){return document.body.contains(x);});cfmInputs.forEach(function(x){cfmClear(x);cfmShow(x);});}
   function openSettings(){
-    var d=byId('settingsDialog');setGeneralFill();
+    var d=byId('settingsDialog');setGeneralFill();byId('setOutputRoot').value=(latestState&&latestState.defaultOutputRoot)||'';vmSetStatus('setOutputStatus','',false);outTidyLoad(true);
     byId('settingsStatus').textContent='Saved for your Windows account on this computer.';byId('settingsStatus').className='helper set-status';
     if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('settingsClose').focus();
     pgDirty=false;pgFill(pgSettings());pgShow('');renderPgHolds();
@@ -7798,17 +7809,82 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(root!==vmOutputShown&&document.activeElement!==input&&!vmOutputSaving){vmOutputShown=root;input.value=root;}
     // Only a running collection writes there; a read takes the folder when it finishes.
     input.disabled=vmOutputSaving||!!state.running;input.title=state.running?'Available when the collection of this server finishes.':'';
+    var set=byId('setOutputRoot');if(set&&document.activeElement!==set&&!vmOutputSaving){set.value=root;set.disabled=!!state.running;set.title=input.title;}
+    outTidyLoad(false);
   }
-  function saveVmOutputRoot(){
-    var input=byId('vmOutputRoot'),value=trimText(input.value);
-    if(!value||value===vmOutputShown||vmOutputSaving){if(!value){input.value=vmOutputShown;}return;}
-    vmOutputSaving=true;input.disabled=true;vmSetStatus('vmOutputStatus','Checking the folder...',false);
+  function saveVmOutputRoot(){outputRootSave(byId('vmOutputRoot'),function(t,e){vmSetStatus('vmOutputStatus',t,e);});}
+  // One output folder (2026-12-02): Discovery's field and Help > Settings
+  // both save it here.
+  function outputRootSave(input,say){
+    var value=trimText(input.value),shown=(latestState&&latestState.defaultOutputRoot)||vmOutputShown;
+    if(!value||value===shown||vmOutputSaving){if(!value){input.value=shown;}return;}
+    vmOutputSaving=true;input.disabled=true;say('Checking the folder...',false);
     request('POST','/api/output-root',{outputRoot:value},function(err,data){vmOutputSaving=false;input.disabled=false;
-      if(err){input.setAttribute('aria-invalid','true');vmSetStatus('vmOutputStatus',err,true);return;}
-      input.removeAttribute('aria-invalid');vmOutputShown=data.outputRoot;input.value=data.outputRoot;
+      if(err){input.setAttribute('aria-invalid','true');say(err,true);return;}
+      input.removeAttribute('aria-invalid');vmOutputShown=data.outputRoot;
+      ['vmOutputRoot','setOutputRoot','outputPath'].forEach(function(id){var x=byId(id);if(x){x.value=data.outputRoot;}});
       if(latestState){latestState.defaultOutputRoot=data.outputRoot;if(latestState.collectionPreferences&&latestState.collectionPreferences.options){latestState.collectionPreferences.options.outputRoot=data.outputRoot;}}
-      byId('outputPath').value=data.outputRoot;
-      vmSetStatus('vmOutputStatus',data.saved===false?'Reports will be saved in '+data.outputRoot+', but the choice could not be saved for next time.':'Saved. New reports go to '+data.outputRoot+'.',data.saved===false);});
+      say(data.saved===false?'Everything will be saved in '+data.outputRoot+', but the choice could not be saved for next time.':'Saved. New output goes to '+data.outputRoot+'.',data.saved===false);
+      outTidyLoad(true);});
+  }
+  // Earlier output outside the output folder (/api/output-root/tidy): the
+  // Desktop, which was the output folder before 3.5.2, and folders the
+  // output folder was moved away from.
+  var outTidy={data:null,at:0,busy:false,loading:false,err:''};
+  function outTidyCount(d){var n=0;vmArr(d&&d.folders).forEach(function(f){n+=vmArr(f.items).length;});return n;}
+  function outTidyPlace(folder){return /[\\\/]desktop$/i.test(folder||'')?'on the Desktop':'in '+folder;}
+  function outTidyLoad(force,done){
+    if(outTidy.loading||outTidy.busy){if(done){done();}return;}
+    if(!force&&(outTidy.data||outTidy.err)&&Date.now()-outTidy.at<60000){if(done){done();}return;}
+    outTidy.loading=true;outTidy.at=Date.now();
+    request('GET','/api/output-root/tidy',null,function(err,data){outTidy.loading=false;outTidy.at=Date.now();
+      if(err){outTidy.err=String(err);}else{outTidy.err='';outTidy.data=data;}
+      outTidyShow();if(done){done(err);}});
+  }
+  function outTidyShow(){
+    var d=outTidy.data,n=outTidyCount(d),text,places=[];
+    vmArr(d&&d.folders).forEach(function(f){if(vmArr(f.items).length){places.push(outTidyPlace(f.folder));}});
+    text=outTidy.err&&!d?'Could not look for earlier output.':!d?'Looking for earlier output\u2026':n?n+' earlier item'+(n===1?'':'s')+' this application wrote '+places.join(' and ')+'.':'No earlier output outside this folder.';
+    ['vmTidy','setTidy'].forEach(function(id){var box=byId(id);if(!box){return;}box.querySelector('.out-tidy-text').textContent=text;box.classList.toggle('found',n>0);var b=box.querySelector('button');b.disabled=!n||outTidy.busy;b.title=n?'':'Nothing to move.';});
+  }
+  function outTidyOpen(){
+    outTidyLoad(true,function(){outTidyRender();outTidyWhy('',false);var d=byId('otDialog');if(!d.open){if(d.showModal){d.showModal();}else{d.setAttribute('open','');}}byId('otMove').focus();});
+  }
+  function outTidyClose(){var d=byId('otDialog');if(d.close){d.close();}else{d.removeAttribute('open');}}
+  function outTidyWhy(t,e){var w=byId('otWhy');w.textContent=t||'';w.className='helper pt-why'+(e?' error':'');}
+  function outTidyBoxes(){return Array.prototype.slice.call(byId('otList').querySelectorAll('input[data-ot-name]'));}
+  function outTidySync(){var n=outTidyBoxes().filter(function(c){return c.checked;}).length;byId('otMove').disabled=!n||outTidy.busy;byId('otMove').textContent=n?'Move '+n+' item'+(n===1?'':'s'):'Move';}
+  function outTidyRender(){
+    var list=byId('otList'),d=outTidy.data||{};list.textContent='';
+    byId('otIntro').textContent='This application wrote these outside the output folder, '+(d.outputRoot||'')+'. Tick what to move there. A folder that already exists there is merged into; a file with the same name on both sides stays where it is. Nothing is deleted.';
+    vmArr(d.folders).forEach(function(f){
+      list.appendChild(el('div','ot-from','From '+f.folder));
+      if(f.error){list.appendChild(el('div','helper error',f.error));}
+      vmArr(f.items).forEach(function(it){
+        var row=el('label','pt-row pt-chosen'),cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.setAttribute('data-ot-from',f.folder);cb.setAttribute('data-ot-name',it.name);
+        row.appendChild(cb);row.appendChild(el('strong','selectable',it.name));row.appendChild(el('span','ot-what',it.what+(it.exists?', merges with the one already there':'')));row.appendChild(el('span','pt-size',formatBytesShort(it.bytes||0)));
+        cb.addEventListener('change',function(){row.classList.toggle('pt-chosen',cb.checked);outTidySync();});list.appendChild(row);});
+    });
+    if(!outTidyCount(d)){list.appendChild(el('div','helper',outTidy.err||'No earlier output outside the output folder.'));}
+    outTidySync();
+  }
+  function outTidyMoveChosen(){
+    var groups={},order=[];
+    outTidyBoxes().forEach(function(c){if(!c.checked){return;}var f=c.getAttribute('data-ot-from');if(!groups[f]){groups[f]=[];order.push(f);}groups[f].push(c.getAttribute('data-ot-name'));});
+    if(!order.length||outTidy.busy){return;}
+    outTidy.busy=true;outTidySync();outTidyShow();outTidyWhy('Moving\u2026',false);
+    var moved=0,left=[],failed=[];
+    (function next(i){
+      if(i>=order.length){
+        outTidy.busy=false;outTidy.at=Date.now();outTidyRender();outTidyShow();
+        var parts=[];parts.push(moved?'Moved '+moved+' item'+(moved===1?'':'s')+' into '+((outTidy.data||{}).outputRoot||'the output folder')+'.':'Nothing was moved.');
+        if(left.length){parts.push(left.length+' file'+(left.length===1?'':'s')+' stayed where '+(left.length===1?'it was':'they were')+', because the output folder already has one with the same name: '+left.slice(0,3).join(', ')+(left.length>3?' and '+(left.length-3)+' more':'')+'. Delete '+(left.length===1?'it':'them')+' by hand if '+(left.length===1?'it is':'they are')+' not needed.');}
+        if(failed.length){parts.push('Could not move: '+failed.slice(0,3).join('; ')+(failed.length>3?' and '+(failed.length-3)+' more':'')+'.');}
+        outTidyWhy(parts.join(' '),failed.length>0);return;}
+      request('POST','/api/output-root/tidy',{from:order[i],names:groups[order[i]]},function(err,data){
+        if(err){failed.push(String(err));}else{var r=data.result||{};moved+=vmArr(r.moved).length;left=left.concat(vmArr(r.left));failed=failed.concat(vmArr(r.failed));outTidy.data={outputRoot:data.outputRoot,folders:data.folders||[]};}
+        next(i+1);});
+    })(0);
   }
   function renderVMware(state){
     var v=state.vmware||{status:'idle',logs:[]};
@@ -11596,8 +11672,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   ['vmServer','vmUser','vmPassword'].forEach(function(id){byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();connectVmware();}});});
   byId('vmConnect').addEventListener('click',function(){connectVmware();});
   byId('vmHvRead').addEventListener('click',function(){readHyperV();});
-  pathBrowse(byId('vmOutputRoot'),{title:'Choose the folder for VMware and Hyper-V discovery reports. Each read makes a new folder inside it.',start:function(){return vmOutputShown;}});
-  byId('vmOutputRoot').addEventListener('change',saveVmOutputRoot);byId('vmOutputRoot').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();saveVmOutputRoot();}else if(e.key==='Escape'){byId('vmOutputRoot').value=vmOutputShown;}});
+  pathBrowse(byId('vmOutputRoot'),{title:'Choose the folder for everything this application writes. Each server\'s discovery read gets a folder inside it.',start:function(){return vmOutputShown;}});
+  byId('vmOutputRoot').addEventListener('change',saveVmOutputRoot);
+  pathBrowse(byId('setOutputRoot'),{title:'Choose the folder for everything this application writes.',start:function(){return (latestState&&latestState.defaultOutputRoot)||'';}});
+  function saveSetOutputRoot(){outputRootSave(byId('setOutputRoot'),function(t,e){vmSetStatus('setOutputStatus',t,e);});}
+  byId('setOutputRoot').addEventListener('change',saveSetOutputRoot);byId('setOutputRoot').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();saveSetOutputRoot();}});
+  document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-out-tidy]');if(t&&!t.disabled){e.preventDefault();outTidyOpen();}});
+  byId('otClose').addEventListener('click',outTidyClose);byId('otMove').addEventListener('click',outTidyMoveChosen);
+  byId('otAll').addEventListener('click',function(){outTidyBoxes().forEach(function(c){c.checked=true;c.closest('.pt-row').classList.add('pt-chosen');});outTidySync();});
+  byId('otNone').addEventListener('click',function(){outTidyBoxes().forEach(function(c){c.checked=false;c.closest('.pt-row').classList.remove('pt-chosen');});outTidySync();});byId('vmOutputRoot').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();saveVmOutputRoot();}else if(e.key==='Escape'){byId('vmOutputRoot').value=vmOutputShown;}});
   byId('vmHvSignIn').appendChild(signInChoice({key:'vmHv',keep:true,fields:[byId('vmHvAccountRow')],clear:function(){byId('vmHvUser').value='';byId('vmHvPassword').value='';},locked:function(){return byId('vmHvHost').disabled;},focus:function(){return byId('vmHvUser');}}).el);
   ['vmHvHost','vmHvUser','vmHvPassword'].forEach(function(id){byId(id).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();readHyperV();}});});
   byId('vmCertTrust').addEventListener('click',function(){var v=vmwareState()||{};if(v.certificate){connectVmware(v.certificate.thumbprint);}});
