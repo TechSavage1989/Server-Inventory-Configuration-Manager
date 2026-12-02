@@ -429,6 +429,12 @@ The owner asked to publish 3.3.4 stable as soon as its fixes merge and to publis
 
 The owner approved publishing the next stable release on 2026-11-28 ("publish when ready", "no test, just stable"). 3.3.3 carries #251 and #255 (move a server live, rule 75), #258 (choose what to restore and what a live move copies, rule 76) and #260 (Move a domain controller, rule 77). The owner then held it for #265 (smooth consoles), #267 (Hyper-V commands name their module, rule 78), #268 (full subnet masks, renumbered rule 80), #270 (Hyper-V paste as key presses) and #272 (per-VM logs, cutover phase, MIGRATED marker, rule 79), and asked that every release update the README, tour and demo (rule 81). `appVersion`, `collectorVersion` and the collector's `$scriptVersion` are 3.3.3; notes in `docs/release-notes/3.3.3.md`; the published-upgrade check starts from 3.3.2 (#257). No test build for this release.
 
+## Unreleased: act where the VM runs now — 2026-12-02
+
+- Steps that act on a Hyper-V VM by ID ask which node holds it when they start (AGENTS rule 160): PowerShell Direct fix-ups and role checks, rollback's Hyper-V steps, target checkpoints, Make highly available and Delete the new VM. Before, they used the host recorded at the cutover and failed once the cluster moved the VM.
+- New: `src/app/vmowner.go`, `vmowner_windows.go`, `vmowner_test.go`.
+- Not field-validated on a real cluster.
+
 ## Unreleased: move a domain controller — 2026-11-28
 
 - Owner asked for a DC-specific build and migration feature: build a new DC from an existing one, promotion, FSMO transfer and demotion of the old one. Owner chose to offer both address options per plan (take over the old IP, the default, or keep the new address and repoint clients). Rule 77.
