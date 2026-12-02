@@ -565,6 +565,13 @@ func hypervCopyDisk(ctx context.Context, request hypervMoveRequest, index int, d
 	}
 	changed := false
 	limit, why := tracking.limitFor(disk, state)
+	forced := vmFullReadFrom(ctx)
+	if forced != "" && limit != "" {
+		// Change tracking is not trusted this round (rolecut.go): read all
+		// of the disk's data and send what differs.
+		limit, why = "", forced
+		result.FullRead = true
+	}
 	if limit != "" {
 		ranges, err := tracking.tracker.DiskChanges(ctx, tracking.vmID, disk.Path, limit, image.Size())
 		if err == nil {
