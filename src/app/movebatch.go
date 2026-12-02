@@ -262,6 +262,9 @@ type mbVM struct {
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
+	// Overrides are the plan settings this VM has its own value for
+	// (movebatch_overrides.go); nil follows the plan.
+	Overrides *mbOverrides `json:"overrides,omitempty"`
 	// Role is the operator's choice of this VM's role ("" detects it,
 	// rolecut.go): "sql", "dc", "sql,dc" or "none". A SQL Server or domain
 	// controller is read in full at cutover and checked inside the new VM.
@@ -443,7 +446,7 @@ func mbNextSync(plan *mbPlan, vm *mbVM) time.Time {
 	if vm.LastAttempt.IsZero() {
 		return plan.Settings.StartAt
 	}
-	interval := time.Duration(plan.Settings.SyncMinutes) * time.Minute
+	interval := time.Duration(mbSettingsFor(plan.Settings, vm).SyncMinutes) * time.Minute
 	if vm.Failures > 0 {
 		// Retry a failed round sooner: 5, 10, 20 minutes..., never later
 		// than the plan's interval.
@@ -1757,7 +1760,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	key := plan.ID + "|" + vm.ID
 	r.mu.Lock()
 	throttle := r.waveThrottleLocked(plan, vm.Wave)
-	snapshot := *plan
+	snapshot := mbPlanFor(plan, vm)
 	vmCopy := *vm
 	r.mu.Unlock()
 	log := func(text string) { r.logFor(vmCopy.Name, text) }
@@ -2164,7 +2167,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	}
 	previous := vm.State
 	vm.State = mbTesting
-	snapshot, vmCopy := *plan, *vm
+	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
 	vmCopy.testPoint = point
 	r.saveLocked()
 	r.mu.Unlock()
@@ -2193,7 +2196,7 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		r.mu.Lock()
 		return err
 	}
-	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + plan.Settings.TestSwitch, false: "disconnected"}[plan.Settings.TestSwitch != ""]))
+	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + mbSettingsFor(plan.Settings, vm).TestSwitch, false: "disconnected"}[mbSettingsFor(plan.Settings, vm).TestSwitch != ""]))
 	return r.saveLocked()
 }
 
@@ -2225,7 +2228,7 @@ func (r *mbRunner) EndTest(ctx context.Context, id, vmID string) error {
 		r.mu.Unlock()
 		return errors.New("that VM has no test VM")
 	}
-	snapshot, vmCopy := *plan, *vm
+	snapshot, vmCopy := mbPlanFor(plan, vm), *vm
 	r.mu.Unlock()
 	if err := r.target.EndTest(ctx, &snapshot, &vmCopy, func(text string) { r.logFor(vmCopy.Name, text) }); err != nil {
 		// Logged and kept on the row: the request's answer alone is gone
@@ -2268,7 +2271,7 @@ func (r *mbRunner) FindTest(ctx context.Context, id, vmID string) (string, strin
 		r.mu.Unlock()
 		return "", "", errors.New("that VM has no test VM")
 	}
-	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	snapshot, vmCopy, test := mbPlanFor(plan, vm), *vm, *vm.Test
 	vmCopy.Test = &test
 	r.mu.Unlock()
 	found, state, err := finder.FindTest(ctx, &snapshot, &vmCopy)
@@ -2323,7 +2326,7 @@ func (r *mbRunner) StartTestVM(ctx context.Context, id, vmID string) (string, er
 		r.mu.Unlock()
 		return "", errors.New("the test VM " + vm.Test.Name + " was not found; End test, then Test again")
 	}
-	snapshot, vmCopy, test := *plan, *vm, *vm.Test
+	snapshot, vmCopy, test := mbPlanFor(plan, vm), *vm, *vm.Test
 	vmCopy.Test = &test
 	r.mu.Unlock()
 	r.logFor(vmCopy.Name, "starting the test VM "+test.Name+".")

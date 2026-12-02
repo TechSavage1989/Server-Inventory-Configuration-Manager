@@ -141,7 +141,7 @@ func mbOldVMDue(plan *mbPlan, vm *mbVM, now time.Time) bool {
 	if vm.State != mbDone || vm.CutOver.IsZero() || now.Sub(vm.CutOver) > mbOldVMCheckFor {
 		return false
 	}
-	if !plan.Settings.DisconnectSource && plan.Settings.KeepSourceName {
+	if s := mbSettingsFor(plan.Settings, vm); !s.DisconnectSource && s.KeepSourceName {
 		return false
 	}
 	if vm.OldVM == nil {
@@ -172,7 +172,7 @@ func (r *mbRunner) OldVMsDue(server string, force bool) []mbOldVMCheck {
 			if vm.State != mbDone || !(force || mbOldVMDue(plan, vm, now)) {
 				continue
 			}
-			out = append(out, mbOldVMCheck{Plan: plan.ID, Server: plan.Server, Settings: plan.Settings, VMID: vm.ID, Name: vm.Name})
+			out = append(out, mbOldVMCheck{Plan: plan.ID, Server: plan.Server, Settings: mbSettingsFor(plan.Settings, vm), VMID: vm.ID, Name: vm.Name})
 		}
 	}
 	return out
@@ -193,7 +193,7 @@ func (r *mbRunner) OldVMTarget(id, vmID string) (mbOldVMCheck, error) {
 	if vm.State != mbDone {
 		return mbOldVMCheck{}, fmt.Errorf("%s is not cut over yet", vm.Name)
 	}
-	return mbOldVMCheck{Plan: plan.ID, Server: plan.Server, Settings: plan.Settings, VMID: vm.ID, Name: vm.Name}, nil
+	return mbOldVMCheck{Plan: plan.ID, Server: plan.Server, Settings: mbSettingsFor(plan.Settings, vm), VMID: vm.ID, Name: vm.Name}, nil
 }
 
 // SetOldVM records a reading of a cut-over VM's old VM and drops the notes
@@ -209,7 +209,7 @@ func (r *mbRunner) SetOldVM(id, vmID string, read vmOldVMRead) error {
 	if vm == nil || vm.State != mbDone {
 		return nil
 	}
-	report := mbOldVMReport(vm.Name, plan.Settings, read, r.now())
+	report := mbOldVMReport(vm.Name, mbSettingsFor(plan.Settings, vm), read, r.now())
 	before := ""
 	if vm.OldVM != nil {
 		before = mbOldVMLinesText(vm.OldVM.Lines)
