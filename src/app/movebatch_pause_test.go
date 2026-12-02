@@ -162,7 +162,14 @@ func TestPausingOneVMStopsItsRunningRound(t *testing.T) {
 	done = make(chan struct{})
 	go func() { runner.Sweep(); close(done) }()
 	waitRunning(1)
-	stopped, cutting := runner.StopCopyRounds()
+	// The sweep counts the round as running a moment before it registers the
+	// round's stop function, so ask until the round is there to stop.
+	var stopped, cutting []string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if stopped, cutting = runner.StopCopyRounds(); len(stopped) != 0 || len(cutting) != 0 {
+			break
+		}
+	}
 	if strings.Join(stopped, ",") != "app01" || len(cutting) != 0 {
 		t.Fatalf("stop copies: %v %v", stopped, cutting)
 	}

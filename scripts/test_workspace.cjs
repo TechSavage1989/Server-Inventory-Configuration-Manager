@@ -800,6 +800,32 @@ async function mpCutStyle(f,fn){for(let i=0;i<60;i++){await mpCutForm(f);if(awai
 // window: a confirmation (typed field or tick box) or a date and time field that is visible inside a
 // list area (.dock-list, its bars, a details pane, a status area of a wizard) and not in a dialog.
 // Tool setup forms that live there on purpose carry data-setup-form.
+// Empty space a dock bar keeps under its last control (owner, 2026-12-02:
+// "there is a lot of wasted space at the bottom" under All jobs and
+// servers' actions), and a dock bar that leaves room under it when its
+// scroll box is not full. Rows inside the details pane count as the pane.
+function dockBottomSlack(page){return page.evaluate(()=>{
+  const out=[],shown=e=>!!(e.offsetParent||e.getClientRects().length)&&getComputedStyle(e).visibility!=='hidden';
+  for(const bar of document.querySelectorAll('.tab-panel.active .dock-bar')){if(!shown(bar)){continue;}const br=bar.getBoundingClientRect();if(!br.height){continue;}let lb=br.top;
+   for(const e of bar.querySelectorAll('*')){if(!shown(e)){continue;}const dp=e.closest('.dp-pane');if(dp&&dp!==e){continue;}const r=e.getBoundingClientRect();if(!r.height||!r.width){continue;}const s=getComputedStyle(e);
+    const leaf=e.childElementCount===0&&(e.textContent.trim()||/^(INPUT|BUTTON|SELECT|TEXTAREA|IMG|CANVAS|svg)$/i.test(e.tagName));const boxed=e.matches('.dp-pane')||s.borderBottomWidth!=='0px'||s.backgroundColor!=='rgba(0, 0, 0, 0)';if(leaf||boxed){lb=Math.max(lb,r.bottom);}}
+   const slack=br.bottom-parseFloat(getComputedStyle(bar).paddingBottom)-lb;if(slack>16){out.push((bar.id||bar.className)+' keeps '+Math.round(slack)+' px empty under its controls');}
+   const sc=bar.closest('.dock-list');const box=sc&&(sc.matches('.card-body')?sc:sc.closest('.card-body'));if(box&&box.scrollHeight<=box.clientHeight+1){const gap=box.getBoundingClientRect().bottom-br.bottom;if(gap>4){out.push((bar.id||bar.className)+' sits '+Math.round(gap)+' px above the bottom of its panel');}}}
+  return out;});}
+// Details panes keep their actions in the Tasks column beside the details,
+// outside the part that scrolls (owner, 2026-12-02: "make the detail panels
+// the same using the tasks side panel instead of the pill buttons"). A row
+// of the item's own actions (consoles, Log, Roll back, Open in…) shown in
+// the scrolling body fails, as does a Tasks column inside it.
+function paneActionsInBody(page){return page.evaluate(()=>{
+  const out=[],shown=e=>!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
+  for(const d of document.querySelectorAll('.tab-panel.active .dp-pane')){if(!shown(d)||d.classList.contains('collapsed')){continue;}
+   const body=d.querySelector('.dp-body'),tasks=d.querySelector('.dp-tasks');if(!body){continue;}
+   if(tasks&&body.contains(tasks)){out.push((d.id||'pane')+': Tasks scrolls with the details');}
+   const rows=[...body.querySelectorAll('[data-va],.dp-actions,.ac-actions')].filter(shown);
+   if(rows.length){out.push((d.id||'pane')+': '+rows.map(r=>(r.textContent||'').trim().slice(0,40)).join(', ')+' in the scrolling details instead of Tasks');}
+   if(body.querySelectorAll('button').length&&!(tasks&&shown(tasks))){const any=[...body.querySelectorAll('button')].some(b=>!b.disabled&&!b.closest('summary,.dp-facts'));if(any){out.push((d.id||'pane')+': actions but no Tasks column');}}}
+  return out;});}
 function inlineActionForms(page){return page.evaluate(()=>{
   const out=[],areas='.dock-list,.dock-bar,.dock-top,.dp-pane,.nw-status-actions,.rp-details,.sq-cut';
   const shown=e=>!!(e.offsetParent||e.getClientRects().length)&&getComputedStyle(e).visibility!=='hidden';
@@ -1033,7 +1059,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const noCover=async label=>{const c=await coveredControls(f.page);assert.deepEqual(c,[],'a floating element covers a control in '+label+': '+c.join('; '));};
   const looks={};const seen=async size=>{const k=size.width+'x'+size.height;looks[k]=kindsSeen(looks[k]||{},await kindSignatures(f.page));};
   for(const size of sizes){await f.page.setViewportSize(size);
-   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const inl=await inlineActionForms(f.page);assert.deepEqual(inl,[],'action options shown inside a list in '+id+' at '+size.width+': '+inl.join('; '));const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);await seen(size);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
+   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);if(id==='hosts'){await f.page.waitForSelector('#haBody [data-ha-row]');if(!await f.page.locator('#haDetail .ha-detail').count()){await f.page.locator('#haBody [data-ha-open]').first().click();await f.page.waitForSelector('#haDetail .ha-detail');}}const inl=await inlineActionForms(f.page);assert.deepEqual(inl,[],'action options shown inside a list in '+id+' at '+size.width+': '+inl.join('; '));const slack=await dockBottomSlack(f.page);assert.deepEqual(slack,[],'unused space at the bottom of '+id+' at '+size.width+': '+slack.join('; '));const pact=await paneActionsInBody(f.page);assert.deepEqual(pact,[],'details pane actions in '+id+' at '+size.width+': '+pact.join('; '));const bad=await clipped();assert.deepEqual(bad,[],id+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(id+' at '+size.width+'x'+size.height);await seen(size);const apart=await apartControls(f.page);const cramped=await crampedControls(f.page);if(process.env.SIMM_SWEEP){if(cramped.length){console.log('CRAMPED',id,size.width,cramped.join('; '));}}else{assert.deepEqual(cramped,[],'controls too close in '+id+' at '+size.width+'x'+size.height+': '+cramped.join('; '));}if(process.env.SIMM_SWEEP){if(size.width>1900){await f.page.screenshot({path:process.env.SIMM_SWEEP+'/'+id+'.png'});}if(apart.length){console.log('APART',id,size.width,apart.join('; '));}}else{assert.deepEqual(apart,[],'controls apart in '+id+' at '+size.width+'x'+size.height+': '+apart.join('; '));}}
    for(const tab of ['Collection','Report','Restore']){const b=f.page.locator('#tabButton'+tab);if(await b.count()){await b.click();await f.page.waitForTimeout(100);const bad=await clipped();assert.deepEqual(bad,[],tab+' at '+size.width+'x'+size.height+': '+bad.join('; '));await noCover(tab+' at '+size.width+'x'+size.height);}}
   }
   // Every New migration screen, including the tallest: Where with a cluster
@@ -4086,6 +4112,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    assert.deepEqual(got.filter(x=>!x.startsWith('open-')),shared,view+' lists the shared actions: '+got.join(', '));
    assert.deepEqual(got.filter(x=>x.startsWith('open-')),['open-discovery','open-plans','open-rollback','open-servers'].filter(x=>x!=='open-'+view),view+' opens the VM in every other view');
   }
+  // Every pane keeps them in its Tasks column, outside the scrolling details,
+  // in the same place: the item's own actions straight after Next step.
+  for(const [tool,pane] of [['plans','#mpPane'],['servers','#asPane'],['rollback','#rbPane']]){await goTool(f,tool);await f.page.waitForSelector(pane+' .dp-tasks .dp-task[data-label="Log"]');await f.page.waitForTimeout(150);
+   const bad=await paneActionsInBody(f.page);assert.deepEqual(bad,[],tool+': '+bad.join('; '));
+   const groups=await f.page.locator(pane+' .dp-tasks .dp-task-gname').evaluateAll(l=>l.map(x=>x.textContent));assert(!groups.length||(groups.indexOf('This VM')>=0&&groups.indexOf('This VM')<=1),tool+' lists the VM\'s own actions next: '+groups.join(', '));}
   // The Tasks column of each pane lists them.
   await goTool(f,'servers');await f.page.waitForFunction(()=>['New VM console','Source console','Log','Open plan','Open in Roll back','Open in Discovery'].every(l=>Array.prototype.some.call(document.querySelectorAll('#asPane .dp-tasks .dp-task'),b=>b.getAttribute('data-label')===l)));
   // Open in Migration plans shows the VM picked in its plan.
@@ -6648,7 +6679,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   {const t=await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] [data-dp-pct]').textContent();assert(t.startsWith('63%')&&t.includes('200 MB/s')&&t.includes('about 3 min left'),t);}
   assert.equal(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-11"] .as-bar.verify').count(),1,'the read-back bar is marked as verification');
   assert(await f.page.locator('[data-as-act="cutover"]').isDisabled(),'nothing selected');
-  assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert(await f.page.locator('#asWhy').isVisible(),'the reason line keeps its space');
+  assert.equal(await f.page.locator('#asWhy').textContent(),'','no hint to tick servers');assert.equal(await f.page.locator('#asActions > #asWhy').count(),1,'the reason line sits in the action row, so an empty one takes no height (rule 173)');
   await f.page.locator('#asSelectBy').selectOption('insync');await f.page.waitForFunction(()=>document.querySelector('#asSelCount').textContent==='2 servers selected');
   assert.equal(await f.page.locator('[data-as-act="cutover"]').textContent(),'Cut over (2)');
   await f.page.evaluate(()=>document.activeElement.blur());if(!f.errors.length){await f.page.screenshot({path:out+'/all-jobs-and-servers.png'});}assert.equal(await f.page.locator('[data-as-act="createjob"]').textContent(),'Create replication jobs (0)');
