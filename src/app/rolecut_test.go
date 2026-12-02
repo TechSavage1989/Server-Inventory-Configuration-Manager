@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -59,6 +60,7 @@ func TestSQLServerCutoverReadsEveryBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.Sweep()
+	runner.SetTestCheck(plan.ID, "vm-dental", &rcTestCheck{TestVM: "dental-TEST", State: rcPassed, Finished: now})
 	if target.last("dental") != "" || target.last("app01") != "" {
 		t.Fatalf("ordinary rounds must use change tracking: %q %q", target.last("dental"), target.last("app01"))
 	}
@@ -322,8 +324,8 @@ func TestRoleCheckBoardFailsChecksAStopLeftRunning(t *testing.T) {
 	if err := again.Open(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := again.Get("DENTAL"); got == nil || got.State != rcFailed {
-		t.Fatalf("checks running when the application stopped load as failed: %+v", got)
+	if got := again.Get("DENTAL"); got == nil || got.State != rcUnreached {
+		t.Fatalf("checks running when the application stopped load as could not finish: %+v", got)
 	}
 	again.Set(rcStatus{VM: "DENTAL", State: rcWarning})
 	if !rcGatesDone(again.Get("DENTAL")) {
@@ -342,5 +344,81 @@ func TestSetRoleOnAPlanVM(t *testing.T) {
 	}
 	if err := runner.SetRole(plan.ID, []string{"vm-app01"}, "web"); err == nil {
 		t.Fatal("an unknown role must be refused")
+	}
+}
+
+func TestRoleCheckProgressSaysWhatIsStillStartingAndWhenItGivesUp(t *testing.T) {
+	checks := []rcCheck{
+		{Name: "MSSQLSERVER: service", State: "pass", Found: "Running"},
+		{Name: "MSSQLSERVER: databases", State: "fail", Found: "Still recovering: Dental (RECOVERING)"},
+		{Name: "MSSQLSERVER: SQL Server Agent", State: "fail", Found: "StartPending"},
+	}
+	waiting := rcStillStarting(checks)
+	if len(waiting) != 2 || waiting[0] != "MSSQLSERVER: databases: Still recovering: Dental (RECOVERING)" {
+		t.Fatalf("waiting = %q", waiting)
+	}
+	next := time.Date(2026, 12, 2, 14, 1, 0, 0, time.UTC)
+	text := rcWaitMessage("SQL01", 2, waiting, next, next.Add(17*time.Minute))
+	for _, want := range []string{"Still starting on SQL01", "Dental (RECOVERING)", "Try 2 of up to 21", "the next try is at", "report it as failed", "Roll back"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("%q lacks %q", text, want)
+		}
+	}
+	if rcMaxTries != 21 {
+		t.Fatalf("rcMaxTries = %d", rcMaxTries)
+	}
+	if got := rcTimedOut("Needs attention: role checks failed on SQL01 (x).", 21); !strings.Contains(got, "still not up after 21 tries over 20 minutes") {
+		t.Fatal(got)
+	}
+}
+
+func TestRoleChecksMarkedByHandCountAsDoneAndKeepTheChecks(t *testing.T) {
+	before := &rcStatus{VM: "SQL01", Roles: []string{rcRoleSQL}, State: rcAccount, Checks: []rcCheck{{Name: "Reach Windows", State: "fail"}}, RefusedUser: `.\Administrator`}
+	now := time.Date(2026, 12, 2, 11, 10, 0, 0, time.UTC)
+	got := rcMarkedByHand(before, "SQL01", `CORP\admin`, now)
+	if !rcGatesDone(&got) || !got.ByHand || len(got.Checks) != 1 || !strings.Contains(got.Message, `by CORP\admin`) {
+		t.Fatalf("%+v", got)
+	}
+	if before.State != rcAccount {
+		t.Fatal("the earlier status changed")
+	}
+}
+
+func TestRoleChecksThatNeverReachWindowsAreUnreachedNotFailed(t *testing.T) {
+	reach := []rcCheck{{Name: rcReachCheck, State: "fail", Found: "The virtual machine could not be found\nmore"}}
+	if !rcOnlyUnreached(reach) {
+		t.Fatal("a run that only failed to reach Windows is unreached")
+	}
+	if rcOnlyUnreached(append(reach, rcCheck{Name: "MSSQLSERVER: service", State: "fail"})) || rcOnlyUnreached(nil) {
+		t.Fatal("a real failure, or no checks, is not unreached")
+	}
+	msg := rcUnreachedMessage("SQL01", []string{rcRoleSQL}, reach[0].Found)
+	if !strings.HasPrefix(msg, "Couldn't run the role checks on SQL01") || strings.Contains(msg, "more") || strings.Contains(msg, "Roll back") {
+		t.Fatal(msg)
+	}
+	// A 3.5.0 board saved such a run as failed; it opens as unreached, while
+	// a real failure and a check marked by hand stay as they were.
+	path := filepath.Join(t.TempDir(), "role-checks.json")
+	saved := []rcStatus{
+		{VM: "DENTAL", Roles: []string{rcRoleSQL}, State: rcFailed, Checks: reach},
+		{VM: "SQL02", Roles: []string{rcRoleSQL}, State: rcFailed, Checks: []rcCheck{{Name: "MSSQLSERVER: databases", State: "fail"}}},
+		{VM: "SQL03", Roles: []string{rcRoleSQL}, State: rcRunning},
+	}
+	data, _ := json.Marshal(saved)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var b rcBoard
+	if err := b.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Get("DENTAL"); got.State != rcUnreached || !strings.Contains(got.Message, "could not be found") {
+		t.Fatalf("%+v", got)
+	}
+	if got := b.Get("SQL02"); got.State != rcFailed {
+		t.Fatalf("%+v", got)
+	}
+	if got := b.Get("SQL03"); got.State != rcUnreached || rcGatesDone(got) {
+		t.Fatalf("an interrupted run is unreached and still holds the rename: %+v", got)
 	}
 }

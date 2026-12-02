@@ -80,6 +80,10 @@ type mbSettings struct {
 	// otherwise a successful cutover renames it "MIGRATED - DO NOT POWER ON
 	// - <name>" and adds a note (movebatch_mark.go), which Roll back undoes.
 	KeepSourceName bool `json:"keepSourceName,omitempty"`
+	// RenameAfterHours keeps the old VM's own name this many hours after
+	// its cutover (the rollback window, movebatch_window.go); 0 renames it
+	// as soon as its role checks passed.
+	RenameAfterHours int `json:"renameAfterHours,omitempty"`
 	// NewIdentity lets Hyper-V give each new VM its own BIOS UUID and
 	// serial number; otherwise the cutover gives it the old VM's
 	// (vmidentity.go), so RMM, monitoring and remote access agents see the
@@ -257,6 +261,9 @@ type mbVM struct {
 	// Volumes is what each partition of the copies holds (NTFS, BitLocker
 	// and so on), read from the copies after each round (vmvolumes.go).
 	Volumes []vmVolumeInfo `json:"volumes,omitempty"`
+	// Diag is the latest Diagnose start problem result and boot test
+	// (movebatch_diagnose.go).
+	Diag *mbDiag `json:"diag,omitempty"`
 	// CutoverPoint makes the cutover start the new VM from an earlier
 	// recovery point: the source is shut down and its last changes copied
 	// as usual (kept as a point too), then the copies go back to this point
@@ -285,6 +292,10 @@ type mbVM struct {
 	// trusting change tracking (a round failed part way); cleared by the
 	// next successful round.
 	CBTUntrusted string `json:"cbtUntrusted,omitempty"`
+	// ResetCBT asks the next round to turn the VMware VM's change tracking
+	// off and on again before it reads every block (movebatch_resetcbt.go);
+	// cleared by the next successful round.
+	ResetCBT bool `json:"resetCbt,omitempty"`
 	// Attention is what the last round's clean-up left on the source VM (its
 	// replication snapshot still there, disks that need consolidating or run
 	// on a delta), read again after the snapshot was removed
@@ -294,10 +305,16 @@ type mbVM struct {
 	// Gate is the last check of the old server before a cutover (a SQL
 	// Server or domain controller, rolecut_gate.go); GateOverride is set when
 	// the operator chose to cut over once without it.
-	Gate         *rcGate   `json:"gate,omitempty"`
-	GateOverride time.Time `json:"gateOverride,omitempty"`
+	Gate *rcGate `json:"gate,omitempty"`
+	// TestCheck is the SQL Server checks on the latest test VM
+	// (rolecut_testvm.go); a SQL Server's cutover waits until they pass.
+	TestCheck    *rcTestCheck `json:"testCheck,omitempty"`
+	GateOverride time.Time    `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
+	// bootTest makes StartTest build Diagnose start problem's plain boot
+	// test VM instead of the plan's test VM (not saved).
+	bootTest bool
 }
 
 // mbPointsTarget is a target whose copies keep recovery points.
@@ -365,6 +382,9 @@ func mbValidateSettings(s *mbSettings) error {
 	}
 	if cxEmpty(s.CutoverActions) && s.CutoverActions != nil && len(s.CutoverActions.DNS.Approved) == 0 {
 		s.CutoverActions = nil
+	}
+	if err := mbCheckRenameWindow(s.RenameAfterHours); err != nil {
+		return err
 	}
 	if s.SyncMinutes == 0 {
 		s.SyncMinutes = 60
@@ -597,6 +617,12 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 			}
 			if mbVerifyRunning(vm) {
 				// Its copies are being read back; it syncs once that ends.
+				continue
+			}
+			if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+				// A boot test VM may run on children of the copies, or the
+				// new VM's disk is being read; nothing writes to the
+				// copies meanwhile.
 				continue
 			}
 			if mbLeftoverBusy(vm) {
@@ -874,6 +900,9 @@ type mbRunner struct {
 	path   string
 	plans  []*mbPlan
 	target mbTarget
+	// windowTried holds the rollback windows whose rename was started
+	// (movebatch_window.go), once per run.
+	windowTried map[string]bool
 	// claim marks a sweep as copying, so steps that would change the same
 	// VMs or the session wait; it returns a reason when it cannot start.
 	claim func(mbClaim) (release func(), reason string)
@@ -885,8 +914,10 @@ type mbRunner struct {
 	logVM func(vm, text string)
 	// act, when set, records the outcome of a cutover among the VM's
 	// recent actions (vmactions.go).
-	act       func(vm, plan, result, text string)
-	now       func() time.Time
+	act func(vm, plan, result, text string)
+	now func() time.Time
+	// diagPoll, when set, is how often a boot test asks the host (tests).
+	diagPoll  time.Duration
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
@@ -986,6 +1017,7 @@ func (r *mbRunner) Load() error {
 	mbRollbackInterrupted(plans)
 	mbRebalanceInterrupted(plans)
 	mbLeftoverInterrupted(plans)
+	mbDiagInterrupted(plans)
 	mbMarkAdoptableAll(plans)
 	r.plans = plans
 	return nil
@@ -1249,6 +1281,9 @@ func mbSyncSkipReason(vm *mbVM) string {
 	if vm.Paused && vm.State != mbDone {
 		return vm.Name + " is paused; resume it to sync"
 	}
+	if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+		return vm.Name + " is being checked (Diagnose start problem); it syncs when that ends"
+	}
 	if vm.Leftover != nil {
 		return vm.Name + " does not sync while a VM named " + vm.Name + " is on the Hyper-V host, because it may run on the copies"
 	}
@@ -1326,6 +1361,8 @@ func mbCanCutOver(vm *mbVM) string {
 		return vm.Name + " is being cut over"
 	case mbLeftoverBusy(vm):
 		return vm.Name + " is being cleaned up; it cuts over when that ends"
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		return vm.Name + " is being checked (Diagnose start problem); cut it over when that ends"
 	case !vm.Seeded && !mbOffline(vm):
 		return vm.Name + " has not finished its first copy yet"
 	}
@@ -1882,7 +1919,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 	if fullWhy != "" {
 		log("Reading every block this round: " + fullWhy + ".")
 	}
-	ctx = vmWithFullRead(ctx, fullWhy)
+	ctx = vmWithResetCBT(vmWithFullRead(ctx, fullWhy), vmCopy.ResetCBT)
 	// The VMware round reads the VM again after removing its snapshot.
 	cleanupChecked, cleanupProblem := false, ""
 	reportCleanup := func(problem string) {
@@ -1971,7 +2008,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 					return
 				}
 			}
-			result, err = r.target.Round(vmWithCleanupReport(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
+			result, err = r.target.Round(vmWithCleanupReport(vmWithResetCBT(vmWithFullRead(vmWithStage(context.Background(), stage), fullWhy), vmCopy.ResetCBT), reportCleanup), &snapshot, &vmCopy, true, nil, progress, log)
 			if err == nil && !vmCopy.CutoverPoint.IsZero() {
 				err = r.revertForCutover(&snapshot, &vmCopy, result, log)
 			}
@@ -2044,7 +2081,7 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		}
 	}
 	if err == nil {
-		vm.CBTUntrusted = ""
+		vm.CBTUntrusted, vm.ResetCBT = "", false
 	} else if copying && !errors.Is(err, context.Canceled) && !pgHeld(err) && !errors.Is(err, errMBLeftover) {
 		vm.CBTUntrusted = rcUntrustedAfterFailure
 	}
@@ -2277,6 +2314,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	case mbVerifyRunning(vm):
 		r.mu.Unlock()
 		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		r.mu.Unlock()
+		return errors.New(vm.Name + " has a boot test VM on its copies; remove it first")
 	case vm.State != mbReady && !(vm.State == mbFailed && vm.Seeded && !point.IsZero()):
 		r.mu.Unlock()
 		return errors.New(vm.Name + " must be in sync (its last round finished) to test it, or choose one of its recovery points")
@@ -2326,6 +2366,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 		return err
 	}
 	r.logFor(vm.Name, fmt.Sprintf("test VM %s started with its network %s.", test.Name, map[bool]string{true: "on " + mbSettingsFor(plan.Settings, vm).TestSwitch, false: "disconnected"}[mbSettingsFor(plan.Settings, vm).TestSwitch != ""]))
+	if hook, ok := r.hooks.(mbTestHook); ok {
+		go hook.AfterTestStarted(snapshot, *vm, *test)
+	}
 	return r.saveLocked()
 }
 

@@ -42,7 +42,29 @@ func (a *application) runOldVMChecks() {
 			return
 		}
 		a.recheckOldVMs(false)
+		a.renameAfterWindows()
 		a.recheckPlanHA()
+	}
+}
+
+// renameAfterWindows gives the old VM of each cut-over VM whose rollback
+// window ended its MIGRATED name, through the same path a finished fix-up
+// uses (role checks still hold it). A VM whose fix-up has not finished is
+// left to the fix-up, which renames it when it ends.
+func (a *application) renameAfterWindows() {
+	runner, _ := a.mbRunner()
+	if runner == nil {
+		return
+	}
+	for _, ended := range runner.RenameWindowsEnded() {
+		if ended.FixUp {
+			if f := a.fixups.Get(ended.Name); f == nil || (f.State != guestFixDone && f.State != guestFixWarning) {
+				continue
+			}
+		}
+		runner.TriedRename(ended.Key)
+		a.vmwareLogFor(ended.Name, "The rollback window ended; renaming the old VM MIGRATED - DO NOT POWER ON.")
+		go a.markSourceAfterFixup(ended.Name)
 	}
 }
 
@@ -210,7 +232,11 @@ func (a *application) fixPlanOldVM(planID, vmID string) error {
 			})
 		}
 	}
-	if !target.Settings.KeepSourceName && read.Name == target.Name && !vmOldVMRenamed(read.Name) {
+	held := runner.RenameWindowHold(target.Name)
+	if held != "" && !target.Settings.KeepSourceName && read.Name == target.Name {
+		log(held)
+	}
+	if !target.Settings.KeepSourceName && held == "" && read.Name == target.Name && !vmOldVMRenamed(read.Name) {
 		where := target.Settings.Node
 		if where == "" {
 			where = target.Settings.RemoteHost
