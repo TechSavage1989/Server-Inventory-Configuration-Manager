@@ -466,7 +466,7 @@ async function fixture(browser,old=false){
   }
   if(url.pathname==='/api/report/savecopy'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'SAVECOPY',body:rb});send(200,{ok:true,path:'C:\\Users\\admin\\Documents\\copy-of-report'});return;}
   if(url.pathname==='/api/servers/report'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'REPORT',body:rb});
-   if(rb.list){send(200,{ok:true,kinds:[{id:'executive',title:'Executive summary',what:'How far the move has come.',for:'Customers and managers'},{id:'status',title:'Migration status',what:'Every server with its state.',for:'Daily progress'},{id:'risks',title:'Readiness and risks',what:'What needs a decision.',for:'Review meetings'}],formats:[{id:'html',name:'Interactive web page',what:'Opens in any browser.'},{id:'docx',name:'Word',what:'A Word document.'},{id:'pdf',name:'PDF',what:'A PDF.'},{id:'xlsx',name:'Excel',what:'A workbook.'},{id:'csv',name:'CSV',what:'The main table.'}],options:{details:[{id:'',name:'Full detail'},{id:'summary',name:'Summary only'}],groups:[{id:'',name:'No grouping'},{id:'customer',name:'Customer'}],sorts:[{id:'',name:'As listed'},{id:'name',name:'Name'}],themes:[{id:'',name:'Light'},{id:'dark',name:'Dark'}],accents:[{id:'blue',name:'Blue'},{id:'green',name:'Green'}]},environments:[]});return;}
+   if(rb.list){send(200,{ok:true,kinds:[{id:'executive',title:'Executive summary',what:'How far the move has come.',for:'Customers and managers',group:'migration'},{id:'status',title:'Migration status',what:'Every server with its state.',for:'Daily progress',group:'migration'},{id:'risks',title:'Readiness and risks',what:'What needs a decision.',for:'Review meetings',group:'migration'}],formats:[{id:'html',name:'Interactive web page',what:'Opens in any browser.'},{id:'docx',name:'Word',what:'A Word document.'},{id:'pdf',name:'PDF',what:'A PDF.'},{id:'xlsx',name:'Excel',what:'A workbook.'},{id:'csv',name:'CSV',what:'The main table.'}],options:{details:[{id:'',name:'Full detail'},{id:'summary',name:'Summary only'}],groups:[{id:'',name:'No grouping'},{id:'customer',name:'Customer'}],sorts:[{id:'',name:'As listed'},{id:'name',name:'Name'}],themes:[{id:'',name:'Light'},{id:'dark',name:'Dark'}],accents:[{id:'blue',name:'Blue'},{id:'green',name:'Green'}]},environments:[]});return;}
    if(rb.preview){send(200,{ok:true,doc:{kind:rb.preview,title:rb.preview==='status'?'Migration status':'Executive summary',subtitle:'For '+(rb.customer||'all servers'),facts:[['Servers','2']],tiles:[{value:'50%',label:'Moved',tone:'good'}],sections:[{id:'s1',part:'s1',title:'Servers',level:1,blocks:[{kind:'chart',chart:{unit:'servers',bars:[{label:'Moved',value:1,tone:'good'},{label:'Left',value:1}]}},{kind:'table',table:{id:'t1',columns:['Server','State'],rows:[{cells:[{text:'APP01'},{text:'Failed',tone:'bad'}]},{cells:[{text:'APP02 <b>'},{text:'In sync',tone:'good'}]}]}}]}]}});return;}
    if(rb.kinds){const files=[];rb.kinds.forEach(k=>rb.formats.forEach(fm=>files.push({kind:k,title:k,format:fm,name:k+'-Contoso.'+fm,path:'C:\\Reports\\Status-Reports\\'+k+'-Contoso.'+fm})));send(200,{ok:true,files,folder:'C:\\Reports\\Status-Reports',rows:2});return;}
    send(200,{ok:true,path:'C:\\Reports\\Status-Reports\\Status-Contoso.html',rows:2});return;}
@@ -3899,29 +3899,46 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  }finally{await f.close();}});
  await check('VMs with a detected role show it beside their name in every list and in the details',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString();
-  const vms=[{id:'vm-sql01',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['sql'],roleWhy:'Found by the SQL Server and DC check.'},
+  const vms=[{id:'vm-sql01',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['sql'],roleWhy:'Found inside Windows on 2026-12-02.',found:[{role:'sql',evidence:'service MSSQLSERVER (running)'}]},
    {id:'vm-dc01',name:'DC01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['dc'],roleWhy:'Named like a domain controller; run SQL and DC checks in Discovery to be sure, or set the role here.'},
-   {id:'vm-app01',name:'APP01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now}];
+   {id:'vm-app01',name:'OFFICE01',wave:1,state:'ready',seeded:true,failures:0,lastSync:now,roles:['dc'],roleWhy:'Found inside Windows on 2026-12-02.',found:[{role:'dc',evidence:'Windows says it is a domain controller'},{role:'dns',evidence:'service DNS (running)'},{role:'file',evidence:'1 shared folder: Accounts'}]}];
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',settings:{fixUp:true},throttle:'no limit',summary:{total:3,waiting:0,copying:0,ready:3,testing:0,scheduled:0,done:0,failed:0},vms}];
   await vmwareConnected(f);
   await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===3,null,{timeout:15000});
   const badges=async sel=>f.page.locator(sel).evaluateAll(l=>l.map(tr=>{const n=tr.querySelector('.dp-name,strong');const b=tr.querySelector('.role-badges');return (n?n.textContent:'')+':'+(b?b.getAttribute('data-roles'):'');}));
-  assert.deepEqual((await badges('#mpRows tr[data-dp-id]')).sort(),['APP01:','DC01:dc','SQL01:sql']);
+  // Found inside Windows, whatever the name; a name alone gives no badge.
+  assert.deepEqual((await badges('#mpRows tr[data-dp-id]')).sort(),['DC01:','OFFICE01:dc,dns,file','SQL01:sql']);
   const sql=f.page.locator('#mpRows .role-badge[data-role="sql"]');assert.equal((await sql.textContent()).trim(),'SQL');
-  assert((await sql.getAttribute('title')).startsWith('SQL Server. Found by'),await sql.getAttribute('title'));assert(!(await sql.getAttribute('class')).includes('guess'));
-  const dc=f.page.locator('#mpRows .role-badge[data-role="dc"]');assert((await dc.getAttribute('class')).includes('guess'),'a role guessed from the name has a dashed edge');assert((await dc.getAttribute('title')).includes('guessed from its name'));
-  assert.notEqual(await sql.evaluate(e=>e.querySelector('svg path').getAttribute('d')),await dc.evaluate(e=>e.querySelector('svg path').getAttribute('d')),'each role has its own icon');
+  assert((await sql.getAttribute('title')).startsWith('SQL Server: service MSSQLSERVER'),await sql.getAttribute('title'));assert(!(await sql.getAttribute('class')).includes('guess'));
+  const dc=f.page.locator('#mpRows .role-badge[data-role="dc"]');
+  const icons=await f.page.locator('#mpRows tr[data-dp-id]',{hasText:'OFFICE01'}).locator('.role-badge').evaluateAll(l=>l.map(e=>e.querySelector('svg path').getAttribute('d')));
+  icons.push(await sql.evaluate(e=>e.querySelector('svg path').getAttribute('d')));
+  assert.equal(new Set(icons).size,icons.length,'each role has its own icon');assert.equal(await dc.count(),1);
+  await f.page.locator('#mpRows tr[data-dp-id] .dp-name',{hasText:'DC01'}).click();
+  await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPane .dp-sub .role-badge[data-role-suggest="dc"]');return b&&/Domain controller\?/.test(b.textContent)&&b.classList.contains('guess')&&/Not confirmed/.test(b.title);});
+  assert.equal(await f.page.locator('#mpPane .dp-sub .role-badge[data-role]').count(),0,'a name guess is only a suggestion in the details');
   await f.page.locator('#mpRows tr[data-dp-id] .dp-name',{hasText:'SQL01'}).click();
   await f.page.waitForFunction(()=>{const b=document.querySelector('#mpPane .dp-sub .role-badge[data-role="sql"]');return b&&b.textContent.trim()==='SQL Server';});
   // All jobs and servers: a plan row takes its roles from the server; a row without them is looked up by name.
   const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1',state:'ready',stateText:'In sync'},o);
-  f.servers.rows=[row({key:'plan:p1|vm-sql01',vm:'vm-sql01',name:'SQL01',roles:['sql'],roleWhy:'Found by the SQL Server and DC check.'}),row({key:'plan:p1|vm-dc01',vm:'vm-dc01',name:'DC01'}),row({key:'plan:p1|vm-app01',vm:'vm-app01',name:'APP01'})];
+  f.servers.rows=[row({key:'plan:p1|vm-sql01',vm:'vm-sql01',name:'SQL01',roles:['sql'],roleWhy:'Found by the SQL Server and DC check.'}),row({key:'plan:p1|vm-dc01',vm:'vm-dc01',name:'DC01'}),row({key:'plan:p1|vm-app01',vm:'vm-app01',name:'OFFICE01'})];
   f.servers.summary={total:3,states:{ready:3},scheduled:0,methods:{}};
   await goTool(f,'servers');await f.page.waitForFunction(()=>document.querySelectorAll('#asRows tr[data-dp-id]').length===3,null,{timeout:15000});
-  assert.deepEqual((await badges('#asRows tr[data-dp-id]')).sort(),['APP01:','DC01:dc','SQL01:sql']);
+  assert.deepEqual((await badges('#asRows tr[data-dp-id]')).sort(),['DC01:','OFFICE01:dc,dns,file','SQL01:sql']);
   const ah=await f.page.locator('#asRows tr[data-dp-id]').evaluateAll(l=>l.map(t=>Math.round(t.getBoundingClientRect().height)));assert(ah.every(h=>h<=40),'rows stay one line: '+ah);
   await asPick(f,'plan:p1|vm-sql01');await f.page.waitForSelector('#asPane .dp-sub .role-badge[data-role="sql"]');
   await layoutAt(f,'All jobs and servers with role badges');
+  // Discovery: APP01 is a domain controller and DHCP server by what Windows runs,
+  // with what showed each and Detect roles again (read only).
+  const app=f.vm.inventory.vms.find(v=>v.id==='vm-app01');app.roleScan={checkedAt:'2026-12-02T09:00:00Z',computer:'app01.example.com',via:'winrm',found:[{role:'dc',evidence:'Windows says it is a domain controller'},{role:'dhcp',evidence:'service DHCPServer (running)'}]};
+  f.state.vmware.inventorySerial++;f.state.roleDetect={enabled:true,running:[]};
+  await goTool(f,'environment');await openVm(f,'vm-app01');
+  await f.page.waitForFunction(()=>{const b=document.querySelector('.vm-obj-titlerow .role-badges');return b&&b.getAttribute('data-roles')==='dc,dhcp';});
+  await f.page.locator('#vmObjTab-readiness').click();
+  const rs=await f.page.locator('#vmRolesSection').textContent();assert(rs.includes('DHCP server')&&rs.includes('service DHCPServer')&&rs.includes('Found inside Windows'),rs);
+  await f.page.locator('[data-vm-detect-roles="vm-app01"]').click();
+  for(let i=0;i<30&&!f.vmwareCalls.some(c=>c.action==='roles');i++){await new Promise(r=>setTimeout(r,100));}
+  assert.deepEqual(f.vmwareCalls.filter(c=>c.action==='roles').map(c=>c.body.ids),[['vm-app01']]);
   for(const theme of ['dark']){await f.page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
    const c=await f.page.locator('#asRows .role-badge[data-role="sql"]').evaluate(e=>[getComputedStyle(e).color,getComputedStyle(e).backgroundColor]);assert.notEqual(c[0],c[1]);}
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.dialogs,[]);

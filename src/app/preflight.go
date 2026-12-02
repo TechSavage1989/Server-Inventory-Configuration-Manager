@@ -83,6 +83,8 @@ type vmPreflightFacts struct {
 	Domain    string          `json:"domain"`
 	DC        *vmPreflightDC  `json:"dc,omitempty"`
 	SQL       *vmPreflightSQL `json:"sql,omitempty"`
+	// Roles is the roles check (vmroles.go).
+	Roles *vmPreflightRoleFacts `json:"roles,omitempty"`
 }
 
 type vmPreflightDC struct {

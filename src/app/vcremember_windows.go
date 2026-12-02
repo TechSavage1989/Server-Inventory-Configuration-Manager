@@ -76,6 +76,7 @@ func (a *application) runVCAutoSignIn() {
 	a.loadRememberedGuest()
 	a.reopenLastDiscovery()
 	go a.fillHostArchive()
+	go a.runRoleDetection()
 	time.Sleep(5 * time.Second)
 	for {
 		a.mu.Lock()

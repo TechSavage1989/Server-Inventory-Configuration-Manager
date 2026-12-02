@@ -294,6 +294,9 @@ type vmMachine struct {
 	// Preflight is the last optional domain controller and SQL Server
 	// check (preflight.go); nil when it was never run.
 	Preflight *vmPreflight `json:"preflight,omitempty"`
+	// RoleScan is the last read of the server roles Windows runs
+	// (vmroles.go).
+	RoleScan *vmRoleScan `json:"roleScan,omitempty"`
 }
 
 type vmFinding struct {
