@@ -923,9 +923,8 @@ window.TOUR_SHOTS = {
   },
   "settings-production": {
    "screen": "Help → Settings",
-   "sha256": "6f3be20ed5e93c53e9ab28a46d54ec30b840ccc1ba671d86e6612956b3e3b16f",
+   "sha256": "43846974e25a451b77254bf4e3828caf9474a18e9da85ef5ca9cc8124b42e9da",
    "selectors": [
-    "#cfmStyleSelect",
     "#pgReservePct",
     "#pgStopPct",
     "#pgMaxCopies",
@@ -933,24 +932,20 @@ window.TOUR_SHOTS = {
    ],
    "pins": [
     [
-     52.5,
-     16.2
+     35.7,
+     20.5
     ],
     [
      35.7,
-     57
-    ],
-    [
-     35.7,
-     67
+     30.5
     ],
     [
      58.9,
-     66.8
+     30.2
     ],
     [
      35.7,
-     89.5
+     60.6
     ]
    ]
   },
