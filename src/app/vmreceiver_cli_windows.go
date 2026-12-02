@@ -169,7 +169,7 @@ func runVMReceiverCommand(args []string) int {
 		}
 	}
 	log := func(message string) {
-		line := time.Now().Format("2006-01-02 15:04:05") + "  " + message
+		line := uiLogStamp(time.Now()) + "  " + message
 		fmt.Fprintln(out, line)
 		if logFile != nil {
 			fmt.Fprintln(logFile, line)

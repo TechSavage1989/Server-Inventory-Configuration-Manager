@@ -104,7 +104,7 @@ func TestHostDetailsFromReadsHardwareNetworkAndStorage(t *testing.T) {
 	if details.SerialNumber != "SVC1234" || details.AssetTag != "ASSET-42" || details.BIOSVersion != "2.19.1" || details.Firmware != "UEFI" || details.Hyperthreading != "Active" {
 		t.Fatalf("hardware: %+v", details)
 	}
-	if details.CPUUsagePercent != 25 || details.MemUsagePercent != 50 || details.BootTime != "2026-10-01 08:00 UTC" || details.OverallStatus != "yellow" {
+	if details.CPUUsagePercent != 25 || details.MemUsagePercent != 50 || details.BootTime != uiWhen(time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)) || details.OverallStatus != "yellow" {
 		t.Fatalf("usage: cpu %d mem %d boot %q status %q", details.CPUUsagePercent, details.MemUsagePercent, details.BootTime, details.OverallStatus)
 	}
 	if details.CertificateExpiry != "2026-12-01" || details.TimeZone != "UTC" || !details.NTPRunning || len(details.NTPServers) != 1 || details.LockdownMode != "lockdownNormal" {

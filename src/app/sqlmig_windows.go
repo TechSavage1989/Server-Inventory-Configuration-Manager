@@ -95,7 +95,7 @@ func (a *application) sqlBusy() bool {
 }
 
 func (a *application) sqlLog(p *sqlPlan, text string) {
-	line := time.Now().Format("2006-01-02 15:04:05") + " "
+	line := uiLogStamp(time.Now()) + " "
 	if p != nil {
 		line += "[" + p.Name + "] "
 	}

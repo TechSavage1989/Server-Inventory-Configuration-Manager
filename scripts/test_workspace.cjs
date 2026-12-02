@@ -102,7 +102,7 @@ hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT'
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
  const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
- const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
+ const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed',timeFormat:'24'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
  const hvperf={view:null,calls:[],account:''};
@@ -184,8 +184,10 @@ async function fixture(browser,old=false){
    let body='';for await(const chunk of req)body+=chunk;
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    const data=JSON.parse(body);uiCalls.push(data);
-   if(!['none','tick','prompt','typed'].includes(data.confirmStyle)){send(400,{ok:false,error:'Choose how changes are confirmed: none, tick, prompt or typed.'});return;}
-   state.ui={schema:1,confirmStyle:data.confirmStyle};send(200,{ok:true,ui:state.ui});return;
+   const next=Object.assign({},state.ui,data);
+   if(!['none','tick','prompt','typed'].includes(next.confirmStyle)){send(400,{ok:false,error:'Choose how changes are confirmed: none, tick, prompt or typed.'});return;}
+   if(!['12','24'].includes(next.timeFormat||'12')){send(400,{ok:false,error:'Choose how times are shown: 12-hour or 24-hour.'});return;}
+   state.ui={schema:1,confirmStyle:next.confirmStyle,timeFormat:next.timeFormat||'12'};send(200,{ok:true,ui:state.ui});return;
   }
   if(url.pathname==='/api/preferences'||url.pathname==='/api/start'){
    let body='';for await(const chunk of req)body+=chunk;
@@ -2227,7 +2229,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   sql.readiness.forEach(r=>r.findings.push({severity:'warning',code:'sql-backup',message:'SQL Server instance MSSQLSERVER: no full backup in the last 7 days for Sales.',action:'Take a full backup of each database before the cutover.'}));
   f.state.vmware.preflight=Object.assign(f.state.vmware.preflight,{running:false,items:[{id:'vm-sql01',name:'SQL01',state:'done',summary:'1 SQL Server instance: 1 item to review.'}],message:'Checked 1 server. The results are in each VM\'s readiness and the reports.'});f.state.vmware.inventorySerial++;
   await f.page.waitForFunction(()=>/^Checked 2026-11-26 10:00/.test(document.querySelector('[data-pf-last="vm-sql01"]').textContent));
-  assert.equal(await f.page.locator('[data-pf-last="vm-sql01"]').textContent(),'Checked 2026-11-26 10:00:00 UTC: 1 SQL Server instance; 1 item in readiness.');
+  assert.equal(await f.page.locator('[data-pf-last="vm-sql01"]').textContent(),'Checked 2026-11-26 10:00: 1 SQL Server instance; 1 item in readiness.');
   sql.readiness.forEach(r=>r.findings.push({severity:'warning',code:'preflight-failed',message:'SQL and DC checks: couldn\'t reach sql01.example.com over WinRM (TCP 5985). (2026-11-25 10:00)',action:'Check the computer name.',detail:'Connecting to remote server sql01.example.com failed with the following error message : The client cannot connect to the destination specified in the request.'}));f.state.vmware.inventorySerial++;
   await f.page.waitForFunction(()=>/2 items in readiness/.test(document.querySelector('[data-pf-last="vm-sql01"]').textContent));
   await openVm(f,'vm-sql01');await f.page.locator('#vmObjTab-readiness').click();
@@ -3979,7 +3981,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   // Signing in opens Record settings, never skips it; a VM already cut over
   // says which recording its fix-up uses instead of offering Record settings.
-  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));assert(await f.page.locator('#vmGuestCapture').isHidden());
+  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));await f.page.locator('#vmGuestCapture').waitFor({state:'hidden',timeout:5000});
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
@@ -4613,7 +4615,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.waitForFunction(()=>!document.querySelector('#nwDecrypt'),null,{timeout:15000});
   assert((await f.page.locator('#nwBatch').textContent()).includes('Decrypted the VM and its disks.'));assert.equal(await f.page.locator('#nwWhy').textContent(),'','Start is ready once the VM is decrypted');
   await f.page.setViewportSize({width:1008,height:690});assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'no horizontal scroll at 1024x768');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: a running VM with a virtual TPM is copied through VDDK or at its cutover while shut down, in the same migration as the others',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -4677,7 +4679,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwStatusBody [data-mp-live="vm-desk23"]').click();
   for(let i=0;i<100&&f.planCalls.filter(c=>c.body.action==='method').length<2;i++){await new Promise(r=>setTimeout(r,50));}
   assert.equal(f.planCalls.filter(c=>c.body.action==='method').pop().body.method,'','switching back to live');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: without VDDK, running vTPM VMs can be set to copy at cutover and the plan carries the method',async()=>{const f=await fixture(browser);try{
   f.state.ui={schema:1,confirmStyle:'tick'};f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();
@@ -4691,7 +4693,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#nwConfirmTick').check();await f.page.locator('#nwNext').click();
   await f.page.waitForFunction(()=>document.querySelector('#nwStepper .wz-stepper-item.current')&&document.querySelector('#nwStepper .wz-stepper-item.current').textContent==='6Status',null,{timeout:15000});
   const created=f.planCalls.find(c=>c.body.action==='create');assert.deepEqual(created.body.methods,{'vm-desk23':'offline'});assert.deepEqual(created.body.vmIds.sort(),['vm-app01','vm-desk23'],'both VMs are in one migration');
-  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed'};
+  assert.deepEqual(f.errors,[]);f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};
  }finally{await f.close();}});
  await check('New migration: a Proxmox target connects inside Where, lists each VM with where it stands, and hands off to Move VMs with the VMs selected',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:false});
@@ -5431,6 +5433,40 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/Update channel: Stable/.test(await f.page.locator('#aboutChannel').textContent()));
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
+ await check('Times use one format: local 12-hour by default on every tool, 24-hour after Help > Settings, and an agent\'s UTC times are shown in local time',async()=>{const f=await fixture(browser);try{
+  f.state.ui={schema:1,confirmStyle:'typed'};
+  f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
+  const iso=(h,m)=>{const d=new Date();d.setHours(h,m,0,0);return d.toISOString();};
+  const row=o=>Object.assign({percent:-1,lagSeconds:-1,wave:1,actions:['sync','pause','wave'],detail:'Plan Wave 1',reason:'',kind:'plan',method:'Migration plan',plan:'p1'},o);
+  const utc=new Date(iso(23,5)),hh=String(utc.getUTCHours()).padStart(2,'0'),mm=String(utc.getUTCMinutes()).padStart(2,'0');
+  f.servers.rows=[row({key:'plan:p1|vm-0',vm:'vm-0',name:'DC01',state:'cutover',stateText:'Cut over',lastSync:iso(23,3)}),row({key:'plan:p1|vm-1',vm:'vm-1',name:'WEB01',state:'failed',stateText:'Failed',lastSync:iso(9,7),nextSync:iso(9,22),reason:'The round failed; it tries again at '+hh+':'+mm+' UTC.'})];
+  f.servers.summary={total:2,states:{cutover:1,failed:1},scheduled:0,methods:{}};
+  // What a time of day looks like when it is not the chosen format.
+  const raw=()=>f.page.evaluate(()=>{const bad=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+   while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('pre,textarea,.log-view,script,style,[hidden]')||!p.getClientRects().length){continue;}const t=n.textContent;
+    let m=/\b\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?(?!\s*[AP]M)(?![\d:])/.exec(t)||/\b\d{1,2}:\d\d(?::\d\d)? UTC\b/.exec(t)||/\b\d{1,2}\/\d{1,2}\/\d{4},/.exec(t);
+    if(m){bad.push(t.trim().slice(0,120));}}return bad;});
+  // The fixture opened in 24-hour; wait for the state without a choice (12-hour) to arrive before looking.
+  await goTool(f,'servers');await f.page.waitForFunction(()=>{const r=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]');return r&&/11:03 PM/.test(r.textContent);},null,{timeout:15000});
+  const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  for(const id of [...discovery,...migration]){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await raw();assert.deepEqual(bad,[],id+' shows a time outside the chosen format: '+bad.join(' | '));}
+  await goTool(f,'servers');await f.page.waitForSelector('#asRows tr[data-as-key="plan:p1|vm-0"]');
+  const lastCopy=async()=>(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent());
+  assert(/11:03 PM/.test(await lastCopy()),'12-hour by default: '+await lastCopy());
+  await asPick(f,'plan:p1|vm-1');
+  assert(/9:07 AM/.test(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-1"]').textContent()));
+  assert(/11:05 PM/.test(await f.page.locator('#asPane').textContent()),'the agent\'s UTC time is shown in local time: '+await f.page.locator('#asPane').textContent());
+  // Help > Settings: 24-hour.
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
+  assert(await f.page.locator('#timeFormat12').isChecked(),'12-hour is the default');
+  await f.page.locator('#timeFormat24').check();await f.page.waitForFunction(()=>/Saved\. Times now show as \d\d:\d\d\./.test(document.querySelector('#settingsStatus').textContent));
+  assert.deepEqual(f.uiCalls,[{timeFormat:'24'}]);assert.equal(f.state.ui.timeFormat,'24');assert.equal(f.state.ui.confirmStyle,'typed','the confirmation style is kept');
+  await f.page.locator('#settingsClose').click();
+  await f.page.waitForFunction(()=>/23:03/.test(document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent),null,{timeout:15000});
+  assert(!/PM/.test(await lastCopy()));
+  assert.deepEqual(f.errors,[]);
+ }finally{await f.close();}});
  await check('Confirmations follow Help > Settings: a tick box by default, a dialog, the typed name, or none, and every request still carries the name it confirms',async()=>{const f=await fixture(browser);try{
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
   // Settings: saved through /api/ui-settings, the radio buttons follow the state.
@@ -5473,7 +5509,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(f.planCalls.filter(c=>c.body.action==='cutover').pop().body.confirm,'Wave 1');
   await f.page.locator('#mpDelete').click();assert(!await f.page.locator('#migrateConfirmTickRow').isVisible());assert(!await f.page.locator('#migrateConfirmButton').isDisabled(),'the dialog itself is the confirmation');await f.page.locator('#migrateDialogCancel').click();
   // Typed: the old behaviour.
-  f.state.ui={schema:1,confirmStyle:'typed'};await f.page.waitForFunction(()=>!!document.querySelector('#mpConfirm').offsetParent,null,{timeout:15000});
+  f.state.ui={schema:1,confirmStyle:'typed',timeFormat:'24'};await f.page.waitForFunction(()=>!!document.querySelector('#mpConfirm').offsetParent,null,{timeout:15000});
   await f.page.locator('[data-mp-row="vm-app01"]').check();assert((await f.page.locator('#mpCutWhy').textContent()).startsWith('Type the plan name'));
   // Don't ask: Delete runs at once with the plan name.
   f.state.ui={schema:1,confirmStyle:'none'};await f.page.waitForFunction(()=>!document.querySelector('#mpConfirm').offsetParent&&!document.querySelector('#mpConfirmTick').offsetParent,null,{timeout:15000});

@@ -436,7 +436,7 @@ func vmWaveLabelAndDetail(plan vmPlan, number int) (string, string) {
 		parts := []string{}
 		if info.Window != "" {
 			if when, err := time.ParseInLocation(vmWaveWindowLayout, info.Window, time.Local); err == nil {
-				parts = append(parts, "Planned for "+when.Format("Monday 2 January 2006, 15:04")+".")
+				parts = append(parts, "Planned for "+when.Format("Monday 2 January 2006")+", "+uiClock(when)+".")
 			}
 		}
 		if info.Reason != "" {

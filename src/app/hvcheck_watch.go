@@ -100,11 +100,11 @@ func hvCheckWatchText(w *hvCheckWatch, now time.Time) string {
 		return ""
 	}
 	if !now.Before(w.Until) {
-		return "The watch ended " + w.Until.Local().Format("2006-01-02 15:04") + "."
+		return "The watch ended " + uiWhen(w.Until) + "."
 	}
-	parts := []string{fmt.Sprintf("Checking every %d minutes until %s", w.Minutes, w.Until.Local().Format("2006-01-02 15:04"))}
+	parts := []string{fmt.Sprintf("Checking every %d minutes until %s", w.Minutes, uiWhen(w.Until))}
 	if next := w.Next(); !next.IsZero() {
-		parts = append(parts, "next "+next.Local().Format("15:04"))
+		parts = append(parts, "next "+uiClock(next))
 	}
 	text := strings.Join(parts, ", ") + ", while this plan is open in the application."
 	if len(w.New) > 0 {

@@ -100,7 +100,7 @@ const asReportPage = `<!DOCTYPE html>
 </main></body></html>`
 
 var asReportTemplate = template.Must(template.New("status").Funcs(template.FuncMap{
-	"date":  func(t time.Time) string { return t.Local().Format("2006-01-02 15:04") },
+	"date":  func(t time.Time) string { return uiWhen(t) },
 	"class": func(state string) string { return asReportClass[state] },
 }).Parse(asReportPage))
 
@@ -119,7 +119,7 @@ func asReportCSV(m asReportModel) ([]string, [][]string) {
 		if t.IsZero() {
 			return ""
 		}
-		return t.Local().Format("2006-01-02 15:04")
+		return uiWhen(t)
 	}
 	for _, r := range m.Rows {
 		wave := ""

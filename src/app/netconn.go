@@ -193,7 +193,7 @@ func (m *connManager) saveLocked() error {
 }
 
 func (m *connManager) logf(format string, args ...any) {
-	line := time.Now().Format("15:04:05") + "  " + fmt.Sprintf(format, args...)
+	line := uiClockSec(time.Now()) + "  " + fmt.Sprintf(format, args...)
 	m.log = append(m.log, line)
 	if len(m.log) > 200 {
 		m.log = m.log[len(m.log)-200:]
