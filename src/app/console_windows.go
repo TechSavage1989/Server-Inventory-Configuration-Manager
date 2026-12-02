@@ -335,10 +335,87 @@ func (a *application) consoleStartHyperV(host, vmID, mode, user, password string
 	return &consoleHVProcess{command: command, stdin: stdin, out: bufio.NewReaderSize(stdout, 1<<20)}, nil
 }
 
+// consoleHVOwners remembers, by VM ID, the node a clustered VM was last
+// found on, so the next console starts there.
+var consoleHVOwners sync.Map
+
+// consoleOpenHyperV opens the console on the host that runs the VM. A
+// clustered VM may have moved to another node since it was read: when the
+// host has no VM with that ID, the cluster is asked which node owns it and
+// that node, then each other Up node, is tried (read only).
 func (a *application) consoleOpenHyperV(target consoleTarget, frame *consoleFrame) (consoleBackend, consoleCaps, string, error) {
-	if !consoleGUIDPattern(strings.Trim(target.ID, "{}")) {
+	id := strings.ToLower(strings.Trim(target.ID, "{}"))
+	if !consoleGUIDPattern(id) {
 		return nil, consoleCaps{}, "", errors.New("the Hyper-V VM ID is not a GUID")
 	}
+	first := target.Host
+	if seen, ok := consoleHVOwners.Load(id); ok {
+		first = seen.(string)
+	}
+	tried := []string{}
+	try := func(host string) (consoleBackend, consoleCaps, string, error) {
+		tried = append(tried, firstNonEmpty(host, a.computerName))
+		next := target
+		next.Host = host
+		backend, caps, where, err := a.consoleOpenHyperVOn(next, frame)
+		if err == nil && !consoleSameHost(host, target.Host) {
+			consoleHVOwners.Store(id, host)
+			where += " (" + firstNonEmpty(target.Name, "the VM") + " runs there now)"
+		}
+		return backend, caps, where, err
+	}
+	backend, caps, where, err := try(first)
+	if err == nil || !consoleVMNotOnHost(err) {
+		return backend, caps, where, err
+	}
+	if !consoleSameHost(first, target.Host) {
+		consoleHVOwners.Delete(id)
+		if backend, caps, where, err = try(target.Host); err == nil || !consoleVMNotOnHost(err) {
+			return backend, caps, where, err
+		}
+	}
+	owner := a.consoleLocateVM(id)
+	nodes := append([]hvRemoteNode{}, a.localCluster().Nodes...)
+	a.mu.Lock()
+	if info := a.hvRemote.info; info != nil {
+		nodes = append(nodes, info.Nodes...)
+	}
+	a.mu.Unlock()
+	for _, host := range consoleOwnerCandidates(tried, owner, nodes) {
+		backend, caps, where, next := try(host)
+		if next == nil {
+			return backend, caps, where, nil
+		}
+		if !consoleVMNotOnHost(next) {
+			err = next
+		}
+	}
+	if consoleVMNotOnHost(err) {
+		name := firstNonEmpty(target.Name, "This VM")
+		return nil, consoleCaps{}, "", fmt.Errorf("%s is not on %s or any other node of its cluster this computer can reach. Read its Hyper-V host again in Discovery, then open the console again", name, firstNonEmpty(target.Host, "this Hyper-V host"))
+	}
+	return nil, consoleCaps{}, "", err
+}
+
+// consoleLocateVM asks this computer's failover cluster which node owns the
+// VM (read only). It answers "" when this computer is not a Hyper-V host or
+// the cluster does not know the VM, and this computer's name when it runs it.
+func (a *application) consoleLocateVM(id string) string {
+	if !vmHyperVHere() {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	lines, _ := a.runHostScript(ctx, "", guestFixLocateScript(id))
+	node, here := consoleOwnerFromLocate(lines)
+	if here {
+		return a.computerName
+	}
+	return node
+}
+
+// consoleOpenHyperVOn opens the console on target.Host only.
+func (a *application) consoleOpenHyperVOn(target consoleTarget, frame *consoleFrame) (consoleBackend, consoleCaps, string, error) {
 	user, password, local := a.consoleHyperVAccount(target.Host)
 	host := target.Host
 	if local {
@@ -573,6 +650,13 @@ func (a *application) handleConsoleNative(response http.ResponseWriter, request 
 	host := strings.TrimSpace(input.Target.Host)
 	if host == "" {
 		host = os.Getenv("COMPUTERNAME")
+	}
+	// A clustered VM may run on another node than the one recorded; the
+	// cluster says which (read only), and the native window opens there.
+	if input.Target.Platform == "hyperv" && (input.Kind == "vmconnect" || input.Kind == "enhanced") {
+		if owner := a.consoleLocateVM(strings.ToLower(strings.Trim(input.Target.ID, "{}"))); owner != "" {
+			host = owner
+		}
 	}
 	var err error
 	note := ""
