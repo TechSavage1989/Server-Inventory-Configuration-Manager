@@ -3925,7 +3925,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const use=vmwareCalls(f,'guest-target').at(-1).body;assert.equal(use.mode,'direct');assert.equal(use.vm,'DC02');assert.equal(use.user,'EXAMPLE\\admin');assert.equal(use.password,'');assert.equal(use.keepPassword,true);
   // Signing in opens Record settings, never skips it; a VM already cut over
   // says which recording its fix-up uses instead of offering Record settings.
-  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));assert(await f.page.locator('#vmGuestCapture').isHidden());
+  await f.page.locator('#pfRecordNote').waitFor({state:'visible'});assert((await f.page.locator('#pfRecordNote').textContent()).startsWith('DC02 was already cut over to Hyper-V'));await f.page.locator('#vmGuestCapture').waitFor({state:'hidden',timeout:5000});
   await pfPick(f,'local');assert(await f.page.locator('#vmGuestUse').isDisabled(),'This computer still waits for the plan copy');
   assert((await f.page.locator('#pfWhy').textContent()).includes('Wait for the running step'),'the footer says why');
   assert.deepEqual(f.dialogs,[]);
