@@ -2650,6 +2650,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         <label class="vm-field">At once per source host<select id="pgPerHost"></select></label>
         <label class="vm-field">At once per destination host<select id="pgPerTarget"></select></label>
       </div>
+      <div class="mp-three">
+        <label class="vm-field">Running VMs read at once per source host<select id="pgRunHost"></select></label>
+        <label class="vm-field">Running VMs read at once per source datastore<select id="pgRunDs"></select></label>
+      </div>
       <div class="helper">Bandwidth for everything this computer copies without an agent (Move VMs, migration plans, Hyper-V moves), on top of each plan's and wave's own limit, whichever is lower. It also limits file share copies and is the starting limit of new replication jobs, which keep their own.</div>
       <div class="mp-three">
         <label class="vm-field">Limit during business hours (Mbps, 0 for none)<input id="pgBizMbps" type="text" inputmode="numeric" maxlength="6"></label>
@@ -6554,16 +6558,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Production protection (prodguard.go): free space kept for production,
   // the stop level, copy caps and this computer's bandwidth limit.
   (function(){var a=byId('pgBizStart'),b=byId('pgBizEnd');for(var h=0;h<=24;h++){var label=(h<10?'0':'')+h+':00';a.appendChild(new Option(label,String(h)));b.appendChild(new Option(label,String(h)));}
-    ['pgPerDs','pgPerHost','pgPerTarget'].forEach(function(id){var sel=byId(id);for(var n=0;n<=8;n++){sel.appendChild(new Option(n?String(n):'No cap',String(n)));}});})();
+    ['pgPerDs','pgPerHost','pgPerTarget','pgRunHost','pgRunDs'].forEach(function(id){var sel=byId(id);for(var n=0;n<=8;n++){sel.appendChild(new Option(n?String(n):'No cap',String(n)));}});})();
   var pgDirty=false;
   byId('pgSettings').addEventListener('input',function(){pgDirty=true;});byId('pgSettings').addEventListener('change',function(){pgDirty=true;});
   function pgSettings(){return (latestState&&latestState.production&&latestState.production.settings)||null;}
   function pgFill(s){if(!s){return;}var t=s.bandwidth||{};byId('pgReservePct').value=String(s.reservePercent);byId('pgReserveGB').value=String(s.reserveGB);byId('pgStopPct').value=String(s.stopPercent);byId('pgStopGB').value=String(s.stopGB);
-    byId('pgGrowthPct').value=String(s.growthPercent);byId('pgGrowthGB').value=String(s.growthMinGB);byId('pgMaxCopies').value=String(s.maxCopies);byId('pgPerDs').value=String(s.maxPerDatastore);byId('pgPerHost').value=String(s.maxPerSourceHost);byId('pgPerTarget').value=String(s.maxPerTarget);
+    byId('pgGrowthPct').value=String(s.growthPercent);byId('pgGrowthGB').value=String(s.growthMinGB);byId('pgMaxCopies').value=String(s.maxCopies);byId('pgPerDs').value=String(s.maxPerDatastore);byId('pgPerHost').value=String(s.maxPerSourceHost);byId('pgPerTarget').value=String(s.maxPerTarget);byId('pgRunHost').value=String(s.maxRunningPerSourceHost);byId('pgRunDs').value=String(s.maxRunningPerDatastore);
     byId('pgBizMbps').value=String(t.businessMbps||0);byId('pgOffMbps').value=String(t.limitMbps||0);byId('pgBizStart').value=String(t.businessStart||0);byId('pgBizEnd').value=String(t.businessEnd||0);}
   function pgNum(id){var v=trimText(byId(id).value);return /^\d+$/.test(v)?Number(v):NaN;}
   function pgFromForm(){return {schema:1,reservePercent:pgNum('pgReservePct'),reserveGB:pgNum('pgReserveGB'),stopPercent:pgNum('pgStopPct'),stopGB:pgNum('pgStopGB'),growthPercent:pgNum('pgGrowthPct'),growthMinGB:pgNum('pgGrowthGB'),
-    maxCopies:Number(byId('pgMaxCopies').value),maxPerDatastore:Number(byId('pgPerDs').value),maxPerSourceHost:Number(byId('pgPerHost').value),maxPerTarget:Number(byId('pgPerTarget').value),
+    maxCopies:Number(byId('pgMaxCopies').value),maxPerDatastore:Number(byId('pgPerDs').value),maxPerSourceHost:Number(byId('pgPerHost').value),maxPerTarget:Number(byId('pgPerTarget').value),maxRunningPerSourceHost:Number(byId('pgRunHost').value),maxRunningPerDatastore:Number(byId('pgRunDs').value),
     bandwidth:{businessMbps:pgNum('pgBizMbps'),limitMbps:pgNum('pgOffMbps'),businessStart:Number(byId('pgBizStart').value),businessEnd:Number(byId('pgBizEnd').value)}};}
   function pgShow(text,bad){var st=byId('pgStatus');st.textContent=text||'';st.className='helper'+(bad?' error':'');}
   function pgHoldKind(h){return h.kind==='stopped'?'Stopped':h.kind==='slot'?'Queued':'Waiting for space';}

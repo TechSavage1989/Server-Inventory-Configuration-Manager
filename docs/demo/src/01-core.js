@@ -20,7 +20,7 @@ var timers=[];function later(ms,fn){timers.push({at:now()+ms,fn:fn});}
 /* ---------- main application state ---------- */
 var logs=[];
 function log(text){logs.push('['+stamp()+'] '+text);}
-var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
+var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,maxRunningPerSourceHost:1,maxRunningPerDatastore:1,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick',timeFormat:'12'},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
