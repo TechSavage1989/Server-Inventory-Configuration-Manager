@@ -824,7 +824,7 @@ function paneActionsInBody(page){return page.evaluate(()=>{
    if(tasks&&body.contains(tasks)){out.push((d.id||'pane')+': Tasks scrolls with the details');}
    const rows=[...body.querySelectorAll('[data-va],.dp-actions,.ac-actions')].filter(shown);
    if(rows.length){out.push((d.id||'pane')+': '+rows.map(r=>(r.textContent||'').trim().slice(0,40)).join(', ')+' in the scrolling details instead of Tasks');}
-   if(body.querySelectorAll('button').length&&!(tasks&&shown(tasks))){const any=[...body.querySelectorAll('button')].some(b=>!b.disabled&&!b.closest('summary,.dp-facts'));if(any){out.push((d.id||'pane')+': actions but no Tasks column');}}}
+   if(body.querySelectorAll('button').length&&!(tasks&&shown(tasks))){const any=[...body.querySelectorAll('button')].some(b=>!b.disabled&&!b.closest('summary,.dp-facts,.err-line'));if(any){out.push((d.id||'pane')+': actions but no Tasks column');}}}
   return out;});}
 function inlineActionForms(page){return page.evaluate(()=>{
   const out=[],areas='.dock-list,.dock-bar,.dock-top,.dp-pane,.nw-status-actions,.rp-details,.sq-cut';
@@ -5166,6 +5166,11 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await errBox.locator('summary').click();await new Promise(r=>setTimeout(r,4500));
   assert(await f.page.locator('#nwStatusBody details.mp-err .err-more').isVisible(),'Details stays open after a refresh');
   assert((await f.page.locator('#nwStatusBody details.mp-err .err-more').textContent()).startsWith('Hard disk 1: vSphere will not let'));
+  // Opened, the text shows once: the short line gives way to it, and Less folds it again.
+  assert(!(await f.page.locator('#nwStatusBody details.mp-err > summary').isVisible()),'the short line hides once the whole text shows');
+  const shown=await f.page.locator('#nwStatusBody details.mp-err').innerText();assert.equal(shown.split('Hard disk 1: vSphere will not let').length,2,'the text shows once: '+shown);
+  await f.page.locator('#nwStatusBody details.mp-err .err-less').click();assert(!(await f.page.locator('#nwStatusBody details.mp-err .err-more').isVisible()),'Less folds it');
+  assert(await f.page.locator('#nwStatusBody details.mp-err > summary').isVisible());await f.page.locator('#nwStatusBody details.mp-err > summary').click();
   // With VDDK set up, the same failure offers a retry and VDDK's log, never setup again.
   desk.error='Hard disk 1: vSphere will not let this VM be read while it runs. VDDK could not read it either (could not open [ds] desk23.vmdk: no permission). If the vCenter account is not an administrator, give its role Cryptographic operations > Direct Access. Fix that and sync again to copy it through VDDK while it runs (VDDK\'s own log says more), or copy it at its cutover while it is shut down.';
   await f.page.waitForSelector('#nwStatusBody [data-mp-retry="vm-desk23"]',{timeout:15000});
