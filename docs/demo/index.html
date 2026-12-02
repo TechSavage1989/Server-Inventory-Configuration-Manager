@@ -6485,10 +6485,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(!c.getClientRects().length){return;}var box=null;Array.prototype.some.call(c.querySelectorAll(fieldBoxSel),function(b){if(b.getClientRects().length&&b.closest('.vm-field')===c){box=b;return true;}return false;});if(!box){return;}items.push({c:c,box:box});});
     if(items.length<2){return;}var lines={};items.forEach(function(it){var r=it.c.getBoundingClientRect(),k=Math.round(r.top);it.top=r.top;it.off=it.box.getBoundingClientRect().top-r.top;var key=null;Object.keys(lines).some(function(x){if(Math.abs(+x-k)<=2){key=x;return true;}return false;});(lines[key===null?k:key]=lines[key===null?k:key]||[]).push(it);});
     Object.keys(lines).forEach(function(k){var g=lines[k],h=-Infinity;if(g.length<2){return;}g.forEach(function(it){h=Math.max(h,it.top+it.off);});g.forEach(function(it){var d=h-(it.top+it.off);if(d>0.5){var base=parseFloat(getComputedStyle(it.c).paddingTop)||0;it.c.style.paddingTop=(base+d)+'px';it.c.setAttribute('data-align-pad','');}});});}
-  var fieldRowsDue=[],fieldRowsFrame=0;
-  function alignFieldRowsSoon(rows){rows.forEach(function(r){if(r&&fieldRowsDue.indexOf(r)<0){fieldRowsDue.push(r);}});if(fieldRowsFrame){return;}
-    fieldRowsFrame=requestAnimationFrame(function(){var due=fieldRowsDue;fieldRowsDue=[];fieldRowsFrame=0;due.forEach(function(r){if(r.isConnected){alignFieldRow(r);}});});}
-  var fieldRowObserver=window.ResizeObserver?new ResizeObserver(function(es){alignFieldRowsSoon(es.map(function(e){var t=e.target;return t.classList.contains('vm-field')?fieldRowOf(t):t;}));}):null;
+  // Aligned inside the observer, before the frame is painted, so a box never
+  // moves after it is drawn (a click aimed at it would miss).
+  var fieldRowObserver=window.ResizeObserver?new ResizeObserver(function(es){var rows=[];es.forEach(function(e){var t=e.target,r=t.classList.contains('vm-field')?fieldRowOf(t):(t.querySelector(':scope>.vm-field')?fieldRowOf(t.querySelector(':scope>.vm-field')):null);if(r&&rows.indexOf(r)<0){rows.push(r);}});rows.forEach(function(r){if(r.isConnected){alignFieldRow(r);}});}):null;
   // A row is watched with its fields, because a label that grows (a tag
   // turning into Set by you) can leave the row's own size unchanged.
   function fieldRowsIn(n){if(n.nodeType!==1){return [];}var cells=Array.prototype.slice.call(n.querySelectorAll('.vm-field'));if(n.classList.contains('vm-field')){cells.unshift(n);}
