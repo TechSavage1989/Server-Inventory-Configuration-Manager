@@ -9660,7 +9660,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var head=el('div','dp-head'),title=el('span','dp-title',''),sub=el('span','dp-sub'),tools=el('div','dp-tools'),hide=el('button','secondary-button','Hide details');hide.type='button';hide.setAttribute('data-dp-hide',key);
     var lead=el('span','dp-lead');tools.appendChild(lead);tools.appendChild(hide);head.appendChild(title);head.appendChild(sub);head.appendChild(tools);
     var body=el('div','dp-body');body.tabIndex=0;body.setAttribute('role','region');body.setAttribute('aria-label',o.label);
-    // Tasks (rule 146): every action of the shown item, always in view beside
+    // Tasks (rule 147): every action of the shown item, always in view beside
     // the scrolling details, even those whose own button sits under Details.
     var wrap=el('div','dp-wrap'),tasks=el('nav','dp-tasks hidden');tasks.setAttribute('aria-label','Tasks for the selected item');wrap.appendChild(body);wrap.appendChild(tasks);
     pane.appendChild(grip);pane.appendChild(head);pane.appendChild(wrap);
@@ -14800,7 +14800,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     (function next(){if(i>=bodies.length){mpBusy=false;var e=errs.join(' ');if(statusId){vmSetStatus(statusId,e,!!e);}if(done){done(e,last);}mpLoad();return;}var b=bodies[i++];request('POST','/api/plans',b,function(err,data){if(err){errs.push(err);}else{last=data||{};}next();});})();}
   var hbSavedPick='';
   function hbSavedText(p){var parts=[p.name||p.file];if(p.problem){parts.push(p.problem);}else{if(p.kind){parts.push(p.kind);}if(p.nodes){parts.push(p.nodes+(p.nodes===1?' node':' nodes'));}}var when=mpTime(p.savedAt);if(when){parts.push('saved '+when);}return parts.join(' \u00b7 ');}
-  // Times people read (rule 145): local time, 12-hour (11:45 PM) unless Help > Settings chose 24-hour. Every time the page shows goes through these; the workspace check "Times use one format" fails on any other.
+  // Times people read (rule 148): local time, 12-hour (11:45 PM) unless Help > Settings chose 24-hour. Every time the page shows goes through these; the workspace check "Times use one format" fails on any other.
   function tfSig(){return timeIs24()?'t24|':'t12|';}
   function timeIs24(){return !!(latestState&&latestState.ui&&latestState.ui.timeFormat==='24');}
   function timeDate(t){if(t===null||t===undefined||t===''){return null;}if(typeof t==='string'&&/^0001-/.test(t)){return null;}var d=t instanceof Date?t:new Date(t);return isNaN(d.getTime())||d.getFullYear()<1971?null:d;}

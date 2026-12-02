@@ -33,7 +33,7 @@ function seedPlans(){
 }
 function fixSteps(name,done){return [{step:'Wait for Windows',status:'done',message:'Windows in '+name+' answered after 1 minute 50 seconds.'},{step:'Hidden VMware adapters',status:'done',message:'Removed 1 hidden vmxnet3 adapter.'},{step:'Network',status:'done',message:'Put 192.0.2.x/24, gateway 192.0.2.1 and DNS 192.0.2.21, 192.0.2.22 on "Ethernet" (matched by MAC). No duplicate address.'},{step:'Data disks',status:'done',message:'All disks online.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools and its leftovers; Windows restarts in 60 seconds.'},(done?{step:'Activation',status:'done',message:'Windows is activated (KMS).'}:{step:'Activation',status:'note',message:'Windows could not reach its KMS host yet. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'})];}
 var live={};
-// Roles of a plan VM (rule 144): set by hand, else named like a domain
+// Roles of a plan VM (rule 145): set by hand, else named like a domain
 // controller or SQL Server.
 function demoRolesOf(v){if(v.role==='none'){return [];}if(v.role){return v.role.split(',');}var n=String(v.name||'').toLowerCase();return /(^|[^a-z])dc\d*([^a-z]|$)/.test(n)?['dc']:(/sql/.test(n)?['sql']:[]);}
 V.roleChecks=V.roleChecks||[];
