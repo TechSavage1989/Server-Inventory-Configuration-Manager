@@ -15575,7 +15575,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     dpShow(d,v.name,chip,sig,function(f,lead){
       var split=el('div','dp-split'),main=el('div','dp-main'),cell=mpStateCell(v);while(cell.firstChild){main.appendChild(cell.firstChild);}split.appendChild(main);
       var last=el('div');last.appendChild(el('span','',mpTime(v.lastSync)||'Never'));if(v.lastMode){mpReadInfo(last,v);}
-      split.appendChild(dpFacts([['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Copy folder',v.copyFolder||'']]));
+      split.appendChild(dpFacts([['Wave',String(v.wave||0)],['Copy method',v.method==='offline'?'At its cutover, while shut down':'While it runs'],['Last sync',last],['Next sync',mpNextText(p,v)||'None'],['Cutover',v.state==='done'?'Cut over '+mpTime(v.cutOver):(mpTime(v.cutoverAt)?'Scheduled '+mpTime(v.cutoverAt):'Not scheduled')],['Copy folder',v.copyFolder||''],['Encryption',mpVolumesText(v)]]));
       f.appendChild(split);});
   }
   function mpShownVms(p){return vmArr(p.vms).slice().sort(function(a,b){return a.wave-b.wave||a.name.localeCompare(b.name);}).filter(function(v){return mpMatches(v,mpFilter);});}
@@ -15600,6 +15600,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Go/no-go per wave: what still stands between each wave and its cutover.
   function mpInvVM(id){var list=vmArr(vmInventory&&vmInventory.vms);for(var i=0;i<list.length;i++){if(list[i].id===id){return list[i];}}return null;}
   function mpRoleFindings(id){var vm=mpInvVM(id),out=[];if(!vm){return out;}vmArr(vm.readiness).forEach(function(r){if(r.target!=='hyperv'){return;}vmArr(r.findings).forEach(function(f){if(/^(dc-|sql-|preflight-)/.test(f.code)&&f.severity!=='info'){out.push(f);}});});return out;}
+  // What the copies' partitions hold (vmvolumes.go): BitLocker, else not encrypted.
+  function mpVolumesText(v){var vols=vmArr(v.volumes);if(!vols.length){return v.seeded?'':'Read after the first copy';}var lk=vols.filter(function(x){return x.kind==='bitlocker';});if(lk.length){return 'BitLocker on '+lk.map(function(x){return 'disk '+x.disk+' partition '+x.partition+' ('+formatBytesShort(x.sizeBytes)+')';}).join(', ')+'. Suspend it inside Windows before the cutover, or have the recovery key ready.';}return 'Not encrypted ('+vols.map(function(x){return x.kind==='ntfs'?'NTFS':(x.kind==='fat'?'FAT':(x.kind==='refs'?'ReFS':x.kind));}).filter(function(k){return k!=='empty';}).join(', ')+')';}
   function mpGoChecks(p,vms){
     var list=[],names=function(a){return a.slice(0,4).map(function(v){return v.name;}).join(', ')+(a.length>4?' and '+(a.length-4)+' more':'');};
     var add=function(kind,text,items){list.push({kind:kind,text:text,items:items});};
@@ -15617,6 +15619,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(blockers.length){add('block','SQL Server or domain controller check, '+vmPlural(blockers.length,'problem')+':',blockers);}
     if(warns.length){add('warn','SQL Server or domain controller check, '+vmPlural(warns.length,'item')+' to review:',warns);}
     if(!blockers.length&&!warns.length&&vmInventory){add('ok','No SQL Server or domain controller problem found (the checks are optional: SQL and DC checks in Discovery).');}
+    var locked=vms.filter(function(v){return vmArr(v.volumes).some(function(x){return x.kind==='bitlocker';});}),read=vms.filter(function(v){return vmArr(v.volumes).length;});
+    if(locked.length){add('warn','BitLocker is on in '+vmPlural(locked.length,'VM')+': '+names(locked)+'. The new VM gets a new TPM, so Windows asks for the recovery key. Suspend BitLocker inside Windows before the cutover (Prepare and fix up), or have each recovery key ready.');}else if(read.length===vms.length&&vms.length){add('ok','No disk is BitLocker-encrypted (read from the copies).');}
     var at=vms.map(function(v){return mpTime(v.cutoverAt);}).filter(Boolean).sort();
     if(at.length){add('info','Cutover scheduled for '+at[0]+(at.length<vms.length?' ('+at.length+' of '+vms.length+' VMs)':'')+'.');}
     return list;
