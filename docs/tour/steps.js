@@ -1331,7 +1331,7 @@ window.TOUR_STEPS = [
     "screen": "Help → Settings",
     "pins": [
      [
-      "#cfmStyleTick",
+      "#cfmStyleSelect",
       "Confirmations",
       "How every changing action asks first: a tick box (default), a dialog, a typed name, or not at all."
      ],
