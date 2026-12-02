@@ -3272,7 +3272,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var vmLogActsSig='';
   function vmLogActions(name,list){
     var d=byId('vmLogActions');d.classList.toggle('hidden',!name);if(!name){return;}
-    list=vmArr(list);var sig=name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
+    list=vmArr(list);var sig=tfSig()+name+'|'+JSON.stringify(list);if(sig===vmLogActsSig){return;}vmLogActsSig=sig;
     var failed=list.filter(function(a){return a.result==='failed';}).length;
     byId('vmLogActionsSummary').textContent='Recent actions ('+list.length+(failed?', '+failed+' failed':'')+')';
     var body=byId('vmLogActionsRows');body.textContent='';
@@ -5458,7 +5458,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // Roll back lists cards, not a table: Sort by orders them (rule 105) and is remembered.
     var by=byId('rbSort').value,rank={failed:0,partial:1,ready:2,running:3,done:4},when=function(r){var t=new Date(r.cutoverAt).getTime();return isNaN(t)?0:t;};
     records=records.slice().sort(function(a,b){return by==='old'?when(a)-when(b):by==='name'?String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}):by==='state'?((rank[a.state]===undefined?9:rank[a.state])-(rank[b.state]===undefined?9:rank[b.state]))||when(b)-when(a):when(b)-when(a);});
-    var sig=by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
+    var sig=tfSig()+by+'|'+JSON.stringify(records)+'|'+Math.floor(Date.now()/60000);if(sig===rbListSig){return;}rbListSig=sig;
     var list=byId('rbList');list.textContent='';byId('rbEmpty').classList.toggle('hidden',records.length>0);list.closest('table').classList.toggle('hidden',!records.length);
     // One line per cutover (rule 137): name, state, how it moved and when,
     // with the one thing it needs and its button; the rest is in the pane.
@@ -5765,7 +5765,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var bad=counts.fail+counts.warn;setToolBadge('backupsBadge',counts.fail?counts.fail+' unprotected':(counts.warn?String(counts.warn):''));
     var rmm=s.rmm;byId('bkRmmStatus').textContent=rmm?(s.counts.rmmDevices||0)+' devices from '+rmm.file+', read '+mpTime(rmm.importedAt)+'.'+(rmm.warning?' '+rmm.warning:''):'No devices read.';
     byId('bkRmmClear').disabled=!rmm;
-    var sig=JSON.stringify([rows,s.identity,s.firstRuns,s.fixing,s.fixNote,s.warnings,!!s.readAt]);if(sig===bkSig){return;}bkSig=sig;
+    var sig=tfSig()+JSON.stringify([rows,s.identity,s.firstRuns,s.fixing,s.fixNote,s.warnings,!!s.readAt]);if(sig===bkSig){return;}bkSig=sig;
     var sum=byId('bkSummary');sum.textContent='';
     [['VMs migrated',s.counts.vms||0,''],['Covered',counts.pass,'good'],['To check',counts.warn,'warning'],['Not protected',counts.fail,'danger']].forEach(function(t){var b=el('button','mp-stat '+t[2]);b.type='button';b.appendChild(el('strong','',String(t[1])));b.appendChild(el('span','',t[0]));b.setAttribute('data-bk-filter',t[2]);sum.appendChild(b);});
     var notes=byId('bkNotes');notes.textContent='';
@@ -7677,7 +7677,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if((v.moveSerial||0)!==vmMoveSerial){vmMoveSerial=v.moveSerial||0;renderVmDetail();}
     if(v.target&&v.target.serial!==vmTargetSerial){vmTargetSerial=v.target.serial;renderVmDetail();}
     if(v.hvRemote&&v.hvRemote.serial!==vmHvrSerial){vmHvrSerial=v.hvRemote.serial;renderVmDetail();}
-    var fixKey=JSON.stringify([v.guestAuto||{},vmArr(v.fixups).map(function(f){return [f.vm,f.state,f.message,vmArr(f.steps).length,f.waitUntil,f.lastTry,f.lastTryAt,f.state==='waiting'?Math.floor(Date.now()/60000):0];})]);if(fixKey!==vmFixKey){vmFixKey=fixKey;renderVmDetail();}
+    var fixKey=tfSig()+JSON.stringify([v.guestAuto||{},vmArr(v.fixups).map(function(f){return [f.vm,f.state,f.message,vmArr(f.steps).length,f.waitUntil,f.lastTry,f.lastTryAt,f.state==='waiting'?Math.floor(Date.now()/60000):0];})]);if(fixKey!==vmFixKey){vmFixKey=fixKey;renderVmDetail();}
     renderVmDiskCopy(state,v);renderVmRoles();renderVmMedia(v);renderVmMoveIntro();pfUpdate();
     var batchKey=JSON.stringify(v.prepareBatch||null),lockKey=vmLocked()+'|'+vmPlanLocked()+'|'+(v.canPrepare?1:0);if(batchKey!==vmBulkPollKey){vmBulkPollKey=batchKey;renderVmBulkBatch(v);vmFillPrepareSlots(v);}if(lockKey!==vmBulkLockKey){vmBulkLockKey=lockKey;renderVmBulk();}
     byId('vmGuestHere').textContent=vmComputer()?'This computer: '+vmComputer()+'.':'';
@@ -7770,7 +7770,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!show){box.textContent='';vmConnTabsSig='';return;}
     var reading=v.running&&(v.action==='connect'||v.action==='hyperv')?(v.action==='hyperv'?'hyperv':'vsphere'):'';
     var plan=v.planCopy?vmArr(v.planCopy.servers):[];
-    var sig=JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing,custTags().servers]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
+    var sig=tfSig()+JSON.stringify([conns,vmAddKind,busy,reading,plan,vmConnClosing,custTags().servers]);if(sig===vmConnTabsSig){return;}vmConnTabsSig=sig;
     var focused=box.contains(document.activeElement)?document.activeElement.getAttribute('data-conn-key'):'';
     var keepScroll={};Array.prototype.forEach.call(box.querySelectorAll('.vm-conn-strip'),function(st){keepScroll[st.getAttribute('data-kind')]=st.scrollLeft;});
     box.textContent='';var selEl=null;
@@ -9624,7 +9624,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // pane's scroll, focus and open sections exactly as they were.
   function dpShow(d,title,chip,sig,build){
     d.title.textContent=title;d.title.title=title;d.sub.textContent='';if(chip){d.sub.appendChild(chip);}
-    if(sig!==null&&sig===d.sig){return;}d.sig=sig;
+    if(sig!==null){sig+='|'+tfSig();}if(sig!==null&&sig===d.sig){return;}d.sig=sig;
     var top=d.body.scrollTop,frag=document.createDocumentFragment();d.lead.textContent='';build(frag,d.lead);
     d.body.textContent='';d.body.appendChild(frag);d.body.scrollTop=top;
   }
@@ -14407,7 +14407,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function renderNwSrvStatusBody(){
     var body=byId('nwStatusBody'),head=byId('nwStatusHead');if(!body){return;}
-    var rows=nwSrvStatusRows(),bulk=(nwAs&&nwAs.bulk)||{},sig=JSON.stringify(rows)+'|'+JSON.stringify(bulk)+'|'+nw.statusFilter+'|'+JSON.stringify(nwSrvChosen);
+    var rows=nwSrvStatusRows(),bulk=(nwAs&&nwAs.bulk)||{},sig=tfSig()+JSON.stringify(rows)+'|'+JSON.stringify(bulk)+'|'+nw.statusFilter+'|'+JSON.stringify(nwSrvChosen);
     if(sig===nwSrvStatusSig){nwSrvSyncRun();return;}nwSrvStatusSig=sig;
     head.textContent='';body.textContent='';
     var title=el('div','nw-status-title'),l=nwSrvLocal();title.appendChild(el('strong','','Replicating '+vmPlural(vmArr(nw.srv.agents).length,'server')));title.appendChild(el('span','vm-note','to this Hyper-V host'+(l.running?', copies in '+l.folder:'')));
@@ -14486,7 +14486,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function renderNwStatusBody(){
     var body=byId('nwStatusBody'),head=byId('nwStatusHead');if(!body){return;}
-    var p=nwPlan(),sig=JSON.stringify(p)+'|'+nw.statusFilter+'|'+JSON.stringify(nwRowsChosen)+'|'+(mpState&&mpState.blocked);
+    var p=nwPlan(),sig=tfSig()+JSON.stringify(p)+'|'+nw.statusFilter+'|'+JSON.stringify(nwRowsChosen)+'|'+(mpState&&mpState.blocked);
     if(sig===nwStatusSig){return;}nwStatusSig=sig;
     head.textContent='';body.textContent='';
     if(!p){body.appendChild(el('div','vm-note',mpState?'This migration is no longer listed. It may have been deleted in Migration plans.':'Loading…'));return;}
@@ -14643,6 +14643,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   var hbSavedPick='';
   function hbSavedText(p){var parts=[p.name||p.file];if(p.problem){parts.push(p.problem);}else{if(p.kind){parts.push(p.kind);}if(p.nodes){parts.push(p.nodes+(p.nodes===1?' node':' nodes'));}}var when=mpTime(p.savedAt);if(when){parts.push('saved '+when);}return parts.join(' \u00b7 ');}
   // Times people read (rule 144): local time, 12-hour (11:45 PM) unless Help > Settings chose 24-hour. Every time the page shows goes through these; the workspace check "Times use one format" fails on any other.
+  function tfSig(){return timeIs24()?'t24|':'t12|';}
   function timeIs24(){return !!(latestState&&latestState.ui&&latestState.ui.timeFormat==='24');}
   function timeDate(t){if(t===null||t===undefined||t===''){return null;}if(typeof t==='string'&&/^0001-/.test(t)){return null;}var d=t instanceof Date?t:new Date(t);return isNaN(d.getTime())||d.getFullYear()<1971?null:d;}
   function fmtClock(t,o){var d=timeDate(t);if(!d){return '';}o=o||{};var p=function(n){return (n<10?'0':'')+n;},h=d.getHours(),x=':'+p(d.getMinutes())+(o.seconds?':'+p(d.getSeconds()):'');return timeIs24()?p(h)+x:((h%12)||12)+x+' '+(h<12?'AM':'PM');}
@@ -15961,7 +15962,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function sqPlanChosen(p){return vmArr(p.databases).filter(function(d){return (sqPlanPick[p.id]||{})[d.name];}).map(function(d){return d.name;});}
   function renderSqPlans(plans){
-    var sig=JSON.stringify([plans,sqState.running,sqState.ready,sqPlanPick,cfmStyle()]);if(sig===sqPlansSig){return;}sqPlansSig=sig;
+    var sig=tfSig()+JSON.stringify([plans,sqState.running,sqState.ready,sqPlanPick,cfmStyle()]);if(sig===sqPlansSig){return;}sqPlansSig=sig;
     var box=byId('sqPlans');
     var keep={};Array.prototype.forEach.call(box.querySelectorAll('input[data-sq-keep]'),function(i){keep[i.getAttribute('data-sq-keep')]=i.value;});
     box.textContent='';
@@ -16217,7 +16218,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     return need;
   }
   function renderDcPlans(plans){
-    var sig=JSON.stringify([plans,dcState.running,dcState.ready,dcState.checks,dcState.rollback,dcState.user,dcState.hasDsrm,dcState.hasLocal,dcState.hasNewLocal,cfmStyle()]);if(sig===dcPlansSig){return;}dcPlansSig=sig;
+    var sig=tfSig()+JSON.stringify([plans,dcState.running,dcState.ready,dcState.checks,dcState.rollback,dcState.user,dcState.hasDsrm,dcState.hasLocal,dcState.hasNewLocal,cfmStyle()]);if(sig===dcPlansSig){return;}dcPlansSig=sig;
     var box=byId('dcPlans');box.textContent='';
     if(!plans.length){return;}
     plans.forEach(function(p){

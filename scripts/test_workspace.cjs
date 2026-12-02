@@ -5378,6 +5378,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    while((n=w.nextNode())){const p=n.parentElement;if(!p||p.closest('pre,textarea,.log-view,script,style,[hidden]')||!p.getClientRects().length){continue;}const t=n.textContent;
     let m=/\b\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?(?!\s*[AP]M)(?![\d:])/.exec(t)||/\b\d{1,2}:\d\d(?::\d\d)? UTC\b/.exec(t)||/\b\d{1,2}\/\d{1,2}\/\d{4},/.exec(t);
     if(m){bad.push(t.trim().slice(0,120));}}return bad;});
+  // The fixture opened in 24-hour; wait for the state without a choice (12-hour) to arrive before looking.
+  await goTool(f,'servers');await f.page.waitForFunction(()=>{const r=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]');return r&&/11:03 PM/.test(r.textContent);},null,{timeout:15000});
   const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
   const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
   for(const id of [...discovery,...migration]){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await raw();assert.deepEqual(bad,[],id+' shows a time outside the chosen format: '+bad.join(' | '));}
