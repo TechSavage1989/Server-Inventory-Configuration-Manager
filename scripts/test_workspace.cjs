@@ -329,6 +329,8 @@ async function fixture(browser,old=false){
    if(action==='switch'){vm.others=vm.others||{};if(vm.other){vm.others[vm.other.inventory.server]=vm.other;vm.other=null;}const o=vm.others[data.server];if(!o){send(400,{ok:false,error:data.server+' is not open in Discovery.'});return;}const cur=(v.connections||[]).find(c=>c.active);delete vm.others[data.server];if(cur){vm.others[cur.server]={inventory:vm.inventory,plan:vm.plan,conn:cur};}vm.inventory=o.inventory;vm.plan=o.plan;v.inventorySerial++;v.server=o.inventory.server;v.connections=(v.connections||[]).map(c=>Object.assign({},c,{active:c.server===data.server}));send(200,{ok:true,serial:v.inventorySerial});return;}
    if(action==='guest-auto'){const rem=!!(data.remember||(v.guestAuto&&v.guestAuto.rememberOn));v.guestAuto={user:data.user,hasPassword:true,remembered:rem,rememberOn:rem};send(200,{ok:true,user:data.user});return;}
    if(action==='guest-target/vms'){send(200,{ok:true,vms:url.searchParams.get('mode')==='direct'?[{name:'DC02',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',state:'Running',cutOver:'2026-11-28T08:45:00Z',via:'Migration plan Wave 1',fix:'failed'},{name:'APP09',state:'Off'}]:[],error:''});return;}
+   // Like the server: a successful sign-in becomes the target the next state reports.
+   if(action==='guest-target'&&data&&data.mode){v.guestTarget={...(v.guestTarget||{}),mode:data.mode,label:data.vm||data.computer||'',vm:data.vm||'',computer:data.computer||'',host:data.host||'',user:data.user||'',hasPassword:!!(data.password||data.keepPassword)};send(200,{ok:true});return;}
    if(action==='guest-auto/identity'){send(200,{ok:true,notes:["The new VM kept the old VM's BIOS UUID {421C5E6F-0A1B-2C3D-4E5F-607182930010}."]});return;}
    if(action==='guest-auto/forget'){v.guestAuto={user:'',hasPassword:false,rememberOn:!!(v.guestAuto&&v.guestAuto.rememberOn)};send(200,{ok:true});return;}
    if(action==='preflight/run'){const p=v.preflight||{};v.preflight=Object.assign(p,{running:true,user:data.user||p.user||'',hasPassword:!!data.user||!!p.hasPassword,items:(data.items||[]).map(i=>({id:i.id,state:'waiting',summary:''})),message:'Checking.'});send(202,{ok:true});return;}
@@ -3540,8 +3542,9 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // A failed fix-up lights the step as failed in the plan, the same as All jobs and servers.
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'PowerShell Direct on this host',state:'failed',message:'APP01 was not fixed up.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('failed');});
-  // Mark as fixed up records work done by hand; the row then shows Fixed up.
-  await row.locator('[data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
+  // Mark as fixed up sits on the failed step itself, not only under Details, and records work done by hand.
+  await row.locator('[data-ac-step="fixup"][data-ac-state="fail"] [data-vm-fixup-mark="APP01"]').waitFor();assert.equal(await row.locator('[data-vm-fixup-mark="APP01"]').count(),1,'one Mark as fixed up');
+  await row.locator('[data-ac-step="fixup"] [data-vm-fixup-mark="APP01"]').click();await f.page.waitForTimeout(200);
   const mark=vmwareCalls(f,'guest-auto/mark').at(-1);assert(mark&&mark.body.vm==='APP01'&&mark.body.hyperVId==='4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',JSON.stringify(mark));
   f.state.vmware.fixups=[{vm:'APP01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',host:'',via:'by hand',state:'done',message:'Marked as fixed up by hand on 2026-11-28 12:00.',started:'2026-11-28T08:45:00Z'}];
   await f.page.waitForFunction(()=>{const r=document.querySelector('#mpPane');const s=r&&r.querySelectorAll('.vm-track-step');return s&&s.length&&s[s.length-1].classList.contains('done')&&!r.querySelector('[data-vm-fixup-mark]')&&r.textContent.includes('Marked as fixed up by hand');});
