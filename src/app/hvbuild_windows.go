@@ -688,7 +688,7 @@ func (a *application) handleHVBuildSuggest(response http.ResponseWriter, request
 			return
 		}
 		if len(input.Archive) > 0 {
-			drafted.Notes = append(drafted.Notes, "Drafted from the host archive: what "+inventory.Server+" reported for these hosts when it last listed them ("+inventory.CollectedAt.Local().Format("2006-01-02 15:04")+"). Every value can be changed.")
+			drafted.Notes = append(drafted.Notes, "Drafted from the host archive: what "+inventory.Server+" reported for these hosts when it last listed them ("+uiWhen(inventory.CollectedAt)+"). Every value can be changed.")
 		}
 		base = &drafted
 	}
@@ -1787,7 +1787,7 @@ func (a *application) hvBuildRecord(plan hvBuildPlan, step hvBuildStepInfo, resu
 		return
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s (%s)\r\n", time.Now().Format("2006-01-02 15:04:05"), step.Title, plan.Name)
+	fmt.Fprintf(&b, "%s  %s (%s)\r\n", uiLogStamp(time.Now()), step.Title, plan.Name)
 	for _, run := range result.Runs {
 		where := run.Computer
 		if where == hvBuildHere {

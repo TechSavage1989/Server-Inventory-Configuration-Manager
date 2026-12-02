@@ -234,7 +234,7 @@ func (a *application) handleVMwareReceiver(response http.ResponseWriter, request
 			if other, found := vmOtherInstanceOn(port); found {
 				// Most often a copy whose window was closed while it was
 				// busy: say so and offer to close it.
-				answer["error"] = fmt.Sprintf("Port %d is held by another copy of this application (process %d, started %s) that is still running, perhaps without a window. Close it, then start the receiver.", port, other.PID, other.Started.Local().Format("15:04"))
+				answer["error"] = fmt.Sprintf("Port %d is held by another copy of this application (process %d, started %s) that is still running, perhaps without a window. Close it, then start the receiver.", port, other.PID, uiClock(other.Started))
 				answer["otherInstance"] = other
 			}
 		}

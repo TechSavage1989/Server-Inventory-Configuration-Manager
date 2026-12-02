@@ -23,7 +23,7 @@ func (a *application) replTargetTestStore() replTargetTestStore {
 
 func (a *application) replTargetTestLog(text string) {
 	a.mu.Lock()
-	a.repl.ttLog = append(a.repl.ttLog, time.Now().Format("15:04:05")+"  "+text)
+	a.repl.ttLog = append(a.repl.ttLog, uiClockSec(time.Now())+"  "+text)
 	if len(a.repl.ttLog) > 200 {
 		a.repl.ttLog = a.repl.ttLog[len(a.repl.ttLog)-200:]
 	}
@@ -128,7 +128,7 @@ func (a *application) handleReplTargetTest(response http.ResponseWriter, request
 			if err != nil {
 				a.replTargetTestLog(test.Name + " is running but could not be recorded (" + err.Error() + "); delete it on the platform when the test is done.")
 			}
-			a.replTargetTestLog(test.Name + " is running from the recovery point of " + test.RecoveryPoint.Format("2006-01-02 15:04:05") + " UTC with its network disconnected. Open its console on the platform to test it.")
+			a.replTargetTestLog(test.Name + " is running from the recovery point of " + uiWhenSec(test.RecoveryPoint) + " with its network disconnected. Open its console on the platform to test it.")
 			go console.RefreshOne(context.Background(), input.Agent)
 			return nil
 		}

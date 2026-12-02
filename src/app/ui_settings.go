@@ -30,9 +30,13 @@ var confirmStyles = []string{confirmNone, confirmTick, confirmPrompt, confirmTyp
 type uiSettings struct {
 	Schema       int    `json:"schema"`
 	ConfirmStyle string `json:"confirmStyle"`
+	// TimeFormat is "12" (11:45 PM, the default) or "24" (23:45); rule 144.
+	TimeFormat string `json:"timeFormat,omitempty"`
 }
 
-func defaultUISettings() uiSettings { return uiSettings{Schema: 1, ConfirmStyle: confirmTick} }
+func defaultUISettings() uiSettings {
+	return uiSettings{Schema: 1, ConfirmStyle: confirmTick, TimeFormat: timeFormat12}
+}
 
 func validConfirmStyle(style string) bool {
 	for _, s := range confirmStyles {
@@ -50,6 +54,13 @@ func validateUISettings(settings *uiSettings) error {
 	}
 	if !validConfirmStyle(settings.ConfirmStyle) {
 		return errors.New("Choose how changes are confirmed: none, tick, prompt or typed.")
+	}
+	settings.TimeFormat = strings.TrimSpace(settings.TimeFormat)
+	if settings.TimeFormat == "" {
+		settings.TimeFormat = timeFormat12
+	}
+	if settings.TimeFormat != timeFormat12 && settings.TimeFormat != timeFormat24 {
+		return errors.New("Choose how times are shown: 12-hour or 24-hour.")
 	}
 	settings.Schema = 1
 	return nil

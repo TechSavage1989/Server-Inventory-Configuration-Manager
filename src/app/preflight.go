@@ -271,7 +271,7 @@ func preflightFindings(p *vmPreflight) []vmFinding {
 		return nil
 	}
 	findings := []vmFinding{}
-	when := p.CheckedAt.Local().Format("2006-01-02 15:04")
+	when := uiWhen(p.CheckedAt)
 	if p.Error != "" || p.Facts == nil {
 		findings = append(findings, vmFinding{Severity: vmSeverityWarning, Code: "preflight-failed", Message: "SQL and DC checks: " + preflightErrorSummary(p.Computer, p.Via, p.Error) + " (" + when + ")", Action: "Check the computer name, that PowerShell remoting answers on it (Enable-PSRemoting, TCP 5985) and that the account is an administrator there, then run the checks again. Nothing is installed on the server.", Detail: strings.TrimSpace(p.Error)})
 		return findings
@@ -476,7 +476,7 @@ func preflightFacts(p *vmPreflight) [][2]string {
 	if p == nil {
 		return nil
 	}
-	rows := [][2]string{{"Checked", p.CheckedAt.Local().Format("2006-01-02 15:04") + " through " + map[string]string{"direct": "PowerShell Direct", "winrm": "PowerShell remoting"}[p.Via] + " to " + p.Computer}}
+	rows := [][2]string{{"Checked", uiWhen(p.CheckedAt) + " through " + map[string]string{"direct": "PowerShell Direct", "winrm": "PowerShell remoting"}[p.Via] + " to " + p.Computer}}
 	if p.Error != "" || p.Facts == nil {
 		return append(rows, [2]string{"Result", "Not reached: " + preflightErrorSummary(p.Computer, p.Via, p.Error)})
 	}

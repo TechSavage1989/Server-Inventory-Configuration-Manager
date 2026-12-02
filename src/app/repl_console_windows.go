@@ -289,7 +289,7 @@ func replSplitHosts(text string) ([]string, error) {
 
 func (a *application) replLog(text string) {
 	a.mu.Lock()
-	line := time.Now().Format("15:04:05") + "  " + text
+	line := uiClockSec(time.Now()) + "  " + text
 	a.repl.pushLog = append(a.repl.pushLog, line)
 	if len(a.repl.pushLog) > 300 {
 		a.repl.pushLog = a.repl.pushLog[len(a.repl.pushLog)-300:]

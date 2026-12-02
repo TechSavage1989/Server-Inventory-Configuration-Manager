@@ -1277,6 +1277,7 @@ func newApplication() (*application, error) {
 	}
 	app.loadCollectionPreferences()
 	app.uiSettings = loadUISettings(app.update.settingsDir)
+	setUITimeFormat(app.uiSettings.TimeFormat)
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
 	app.pointPolicy = loadVMPointPolicy(app.update.settingsDir)
 	app.vcRemember = newVCRemember(filepath.Join(app.update.settingsDir, "vcenter-signins.json"), replSeal, replUnseal)
@@ -1309,7 +1310,7 @@ func (a *application) appendLog(text string) {
 
 func (a *application) logLauncher(format string, values ...any) {
 	message := fmt.Sprintf(format, values...)
-	a.appendLog(fmt.Sprintf("%s [GUI] %s", time.Now().Format("2006-01-02 15:04:05"), message))
+	a.appendLog(fmt.Sprintf("%s [GUI] %s", uiLogStamp(time.Now()), message))
 }
 
 func (a *application) parseLineLocked(line string) {

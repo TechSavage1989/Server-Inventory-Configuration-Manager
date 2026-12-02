@@ -544,7 +544,7 @@ func (a *replAgent) saveLocked() error {
 
 // Caller holds a.mu.
 func (a *replAgent) logLocked(job *replJob, format string, args ...interface{}) {
-	line := a.now().Format("2006-01-02 15:04:05") + "  " + fmt.Sprintf(format, args...)
+	line := uiLogStamp(a.now()) + "  " + fmt.Sprintf(format, args...)
 	job.logs = append(job.logs, line)
 	if len(job.logs) > replMaxLogLines {
 		job.logs = job.logs[len(job.logs)-replMaxLogLines:]
