@@ -83,3 +83,20 @@ func (t *mbHostTarget) DropPoints(ctx context.Context, plan *mbPlan, vm *mbVM) e
 		return nil
 	})
 }
+
+// Volumes reads the first sector of each partition of each copy.
+func (t *mbHostTarget) Volumes(ctx context.Context, plan *mbPlan, vm *mbVM) ([]vmVolumeInfo, error) {
+	var out []vmVolumeInfo
+	err := t.withCopies(plan, vm, func(paths []string, _ func(string) (string, error)) error {
+		for i, path := range paths {
+			image, err := openDiskImage(path)
+			if err != nil {
+				return err
+			}
+			out = append(out, vmReadVolumes(image, image.Size(), i+1)...)
+			image.Close()
+		}
+		return nil
+	})
+	return out, err
+}

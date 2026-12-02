@@ -244,6 +244,9 @@ type mbVM struct {
 	// the round after it stopped part way).
 	Points   []vmVMPoint `json:"points,omitempty"`
 	UsableAt time.Time   `json:"usableAt,omitempty"`
+	// Volumes is what each partition of the copies holds (NTFS, BitLocker
+	// and so on), read from the copies after each round (vmvolumes.go).
+	Volumes []vmVolumeInfo `json:"volumes,omitempty"`
 	// CutoverPoint makes the cutover start the new VM from an earlier
 	// recovery point: the source is shut down and its last changes copied
 	// as usual (kept as a point too), then the copies go back to this point
@@ -279,6 +282,11 @@ type mbPointsTarget interface {
 	Revert(ctx context.Context, plan *mbPlan, vm *mbVM, at time.Time, log func(string)) error
 	// DropPoints removes the copies' points once a VM runs on them.
 	DropPoints(ctx context.Context, plan *mbPlan, vm *mbVM) error
+}
+
+// mbVolumesTarget reads what the partitions of a VM's copies hold.
+type mbVolumesTarget interface {
+	Volumes(ctx context.Context, plan *mbPlan, vm *mbVM) ([]vmVolumeInfo, error)
 }
 
 // mbPointKnown finds a recorded point of a VM by time.
@@ -1882,10 +1890,14 @@ func (r *mbRunner) run(ctx context.Context, item mbWork) {
 		result, err = r.target.Round(ctx, &snapshot, &vmCopy, false, throttle, progress, log)
 	}()
 	points, pointsRead := r.readPoints(&snapshot, &vmCopy, result, item.Cutover && err == nil)
+	volumes, volumesRead := r.readVolumes(&snapshot, &vmCopy, result, item.Cutover || err != nil)
 	finished := r.now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.live, key)
+	if volumesRead {
+		vm.Volumes = volumes
+	}
 	if pointsRead {
 		vm.Points, vm.UsableAt = points, time.Time{}
 		if len(points) > 0 {
@@ -2064,6 +2076,34 @@ func (r *mbRunner) readPoints(plan *mbPlan, vm *mbVM, result *vmMoveResult, cutO
 		return nil, false
 	}
 	return points, true
+}
+
+// readVolumes reads what the copies' partitions hold after a finished
+// round, so a BitLocker volume is known before the cutover. A cutover or a
+// failed round reads nothing: the new VM may be using the copies.
+func (r *mbRunner) readVolumes(plan *mbPlan, vm *mbVM, result *vmMoveResult, skip bool) ([]vmVolumeInfo, bool) {
+	target, ok := r.target.(mbVolumesTarget)
+	if !ok || skip {
+		return nil, false
+	}
+	probe := *vm
+	if result != nil && len(result.Disks) > 0 {
+		probe.Disks = result.Disks
+	}
+	if len(probe.Disks) == 0 {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	volumes, err := target.Volumes(ctx, plan, &probe)
+	if err != nil {
+		r.logFor(vm.Name, "what the copies' partitions hold could not be read: "+err.Error())
+		return nil, false
+	}
+	if locked := vmVolumesBitLocker(volumes); len(locked) > 0 && len(vmVolumesBitLocker(vm.Volumes)) == 0 {
+		r.logFor(vm.Name, vmVolumesSummary(volumes)+".")
+	}
+	return volumes, true
 }
 
 func mbUnique(list []string) []string {

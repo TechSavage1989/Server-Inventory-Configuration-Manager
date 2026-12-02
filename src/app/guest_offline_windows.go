@@ -147,12 +147,26 @@ func (a *application) startOfflineFixup(vm vmMachine, hyperVID, host string) err
 		if parseErr := guestOfflineParse(lines, &stage); parseErr != nil && err == nil {
 			err = parseErr
 		}
+		cause := ""
+		if stage.RepairLog != "" {
+			log("Windows Startup Repair's log on " + vm.Name + "'s disk (SrtTrail.txt, written " + stage.RepairAt + "):\n" + stage.RepairLog)
+			if c := guestOfflineRepairCause(stage.RepairLog); c != "" {
+				cause = " Windows' own repair log says why it did not start: " + c + "."
+			}
+		}
 		if err == nil && stage.Error != "" {
 			err = errors.New(stage.Error)
 		}
 		if err != nil {
-			finish(guestFixFailed, vm.Name+" was not fixed up offline: "+err.Error(), nil)
+			if stage.NoWindows {
+				finish(guestFixFailed, err.Error(), nil)
+			} else {
+				finish(guestFixFailed, vm.Name+" was not fixed up offline: "+err.Error()+cause, nil)
+			}
 			return
+		}
+		if cause != "" {
+			log(strings.TrimSpace(cause))
 		}
 		log("Wrote the fix-up into " + vm.Name + " (" + stage.Disk + ") and started it. Waiting for its report through Hyper-V data exchange.")
 		a.fixups.Set(guestFixStatus{VM: vm.Name, HyperVID: hyperVID, Host: host, Via: guestOfflineVia, State: guestFixWaiting, Message: vm.Name + " is starting; the fix-up runs before anyone signs in and reports back here.", Started: now, WaitUntil: time.Now().UTC().Add(guestOfflineWait)})

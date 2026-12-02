@@ -405,3 +405,48 @@ func TestDatastoreVMDKIsReadWithRangeRequests(t *testing.T) {
 		t.Fatal("a missing disk was opened")
 	}
 }
+
+// DESK2107VM1, 2026-12-02: something wrote to the copy outside this
+// application, the cutover's verify failed, and every later changed-block
+// round read nothing (vSphere reported no change) and called the VM in sync.
+// A failed verify must make the next pass read the differing chunks again.
+func TestFailedVerifyMakesTheNextChangedBlockPassRewriteTheCopy(t *testing.T) {
+	data := vmTestDiskBytes(40 << 20)
+	source := &vmBytesSource{data: data, name: "[DS01] vm/vm.vmdk"}
+	target := filepath.Join(t.TempDir(), "vm.vhdx")
+	if _, err := vmCopyDisk(context.Background(), source, target, vmCopyOptions{ChunkSize: 1 << 20, ChangeID: "c1"}); err != nil {
+		t.Fatal(err)
+	}
+	disk, err := openVHDX(target, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := disk.blockOffset(0)
+	disk.Close()
+	file, _ := os.OpenFile(target, os.O_RDWR, 0)
+	file.WriteAt([]byte{data[10] ^ 0xff}, at+10)
+	file.Close()
+
+	// A verified pass with no changed blocks finds the difference.
+	none := []vmCopyRange{}
+	_, err = vmCopyDisk(context.Background(), source, target, vmCopyOptions{ChunkSize: 1 << 20, Ranges: none, ChangeID: "c1", Verify: true})
+	if err == nil || !strings.Contains(err.Error(), "verification failed at 0 GB") || !strings.Contains(err.Error(), "1 of 40 chunks") {
+		t.Fatalf("the changed copy was not reported: %v", err)
+	}
+	state, _ := loadVMCopyState(target)
+	if state.Complete || state.Hashes[0] != "" || state.ChangeID != "c1" {
+		t.Fatalf("the record still trusts the changed chunk: complete=%v hash0=%q change=%q", state.Complete, state.Hashes[0], state.ChangeID)
+	}
+
+	// The next pass, still with no changed blocks, reads that chunk again.
+	result, err := vmCopyDisk(context.Background(), source, target, vmCopyOptions{ChunkSize: 1 << 20, Ranges: none, ChangeID: "c2", Verify: true})
+	if err != nil {
+		t.Fatalf("the next pass did not repair the copy: %v", err)
+	}
+	if result.Progress.BytesWritten == 0 {
+		t.Fatal("the next pass wrote nothing")
+	}
+	if !bytes.Equal(vmReadVHDX(t, target), data) {
+		t.Fatal("the copy still differs from the source")
+	}
+}
