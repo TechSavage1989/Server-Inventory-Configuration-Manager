@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.5.1"
-	collectorVersion   = "3.5.1"
+	appVersion         = "3.5.2"
+	collectorVersion   = "3.5.2"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -841,12 +841,19 @@ func queryPowerShellVersion(path string) string {
 	return value
 }
 
+// defaultOutputRoot is the output folder until the operator chooses one:
+// a folder of its own in Documents, so reports, reads, plans and packages
+// never land loose on the Desktop (2026-12-02).
 func defaultOutputRoot() string {
-	home, err := os.UserHomeDir()
-	if err == nil && home != "" {
-		desktop := filepath.Join(home, "Desktop")
-		if info, statErr := os.Stat(desktop); statErr == nil && info.IsDir() {
-			return desktop
+	documents := documentsFolder()
+	if documents == "" {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			documents = filepath.Join(home, "Documents")
+		}
+	}
+	if documents != "" {
+		if info, err := os.Stat(documents); err == nil && info.IsDir() {
+			return filepath.Join(documents, displayName)
 		}
 	}
 	return `C:\ServerInventory`
@@ -1277,6 +1284,7 @@ func newApplication() (*application, error) {
 		app.defaultOutputRoot = savedOutputRoot
 	}
 	app.loadCollectionPreferences()
+	app.moveOutputOffDesktop()
 	app.uiSettings = loadUISettings(app.update.settingsDir)
 	setUITimeFormat(app.uiSettings.TimeFormat)
 	app.prodGuard = newPGGuard(loadPGSettings(app.update.settingsDir))
@@ -2565,6 +2573,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/vmware/connect", a.handleVMwareConnect)
 	mux.HandleFunc("/api/vmware/remember", a.handleVCRemember)
 	mux.HandleFunc("/api/output-root", a.handleOutputRoot)
+	mux.HandleFunc("/api/output-root/tidy", a.handleOutputTidy)
 	mux.HandleFunc("/api/vmware/cancel", a.handleVMwareCancel)
 	mux.HandleFunc("/api/vmware/open-inventory", a.handleVMwareOpenInventory)
 	mux.HandleFunc("/api/vmware/sources", a.handleVMwareSources)

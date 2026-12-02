@@ -465,3 +465,21 @@ func (v *vmConnFields) planFor(server string) *vmPlan {
 	}
 	return nil
 }
+
+// remapFolders moves every file path of every connection at or under
+// oldPath to its place under newPath.
+func (v *vmConnFields) remapFolders(oldPath, newPath string) {
+	fix := func(c *vmConnection) {
+		c.outputFolder = outputTidyRemap(c.outputFolder, oldPath, newPath)
+		c.reportPath = outputTidyRemap(c.reportPath, oldPath, newPath)
+		c.runbookPath = outputTidyRemap(c.runbookPath, oldPath, newPath)
+		c.planCSVPath = outputTidyRemap(c.planCSVPath, oldPath, newPath)
+	}
+	v.outputFolder = outputTidyRemap(v.outputFolder, oldPath, newPath)
+	v.reportPath = outputTidyRemap(v.reportPath, oldPath, newPath)
+	v.runbookPath = outputTidyRemap(v.runbookPath, oldPath, newPath)
+	v.planCSVPath = outputTidyRemap(v.planCSVPath, oldPath, newPath)
+	for i := range v.others {
+		fix(&v.others[i])
+	}
+}
