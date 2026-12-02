@@ -33,9 +33,27 @@ function seedPlans(){
 }
 function fixSteps(name,done){return [{step:'Wait for Windows',status:'done',message:'Windows in '+name+' answered after 1 minute 50 seconds.'},{step:'Hidden VMware adapters',status:'done',message:'Removed 1 hidden vmxnet3 adapter.'},{step:'Network',status:'done',message:'Put 192.0.2.x/24, gateway 192.0.2.1 and DNS 192.0.2.21, 192.0.2.22 on "Ethernet" (matched by MAC). No duplicate address.'},{step:'Data disks',status:'done',message:'All disks online.'},{step:'VMware Tools',status:'done',message:'Removed VMware Tools and its leftovers; Windows restarts in 60 seconds.'},(done?{step:'Activation',status:'done',message:'Windows is activated (KMS).'}:{step:'Activation',status:'note',message:'Windows could not reach its KMS host yet. Windows keeps trying to activate by itself, and this application checks again after the VM restarts. The VM works meanwhile.'})];}
 var live={};
+// Roles of a plan VM (rule 144): set by hand, else named like a domain
+// controller or SQL Server.
+function demoRolesOf(v){if(v.role==='none'){return [];}if(v.role){return v.role.split(',');}var n=String(v.name||'').toLowerCase();return /(^|[^a-z])dc\d*([^a-z]|$)/.test(n)?['dc']:(/sql/.test(n)?['sql']:[]);}
+V.roleChecks=V.roleChecks||[];
+// Role checks after a fix-up: read-only, simulated as passing a few
+// seconds after they start.
+X.runRoleChecks=function(v,plan){var roles=demoRolesOf(v);if(!roles.length){return;}V.roleChecks=V.roleChecks.filter(function(x){return x.vm!==v.name;});
+ var rc={vm:v.name,hyperVId:v.hyperVId||'',plan:plan,roles:roles,state:'running',message:'Checking that '+(roles.indexOf('dc')>=0?'the domain controller':'SQL Server')+' came up on '+v.name+'.',tries:1,started:iso(),_t:0};V.roleChecks.push(rc);};
+tickers.push(function(){V.roleChecks.forEach(function(rc){if(rc.state!=='running'&&rc.state!=='waiting'){return;}rc._t=(rc._t||0)+1;if(rc._t<5){return;}
+ var dc=rc.roles.indexOf('dc')>=0;rc.state='passed';rc.finished=iso();rc.message='Role checks passed on '+rc.vm+'.';
+ rc.checks=dc?[{role:'dc',name:'Directory services',state:'pass',expected:'NTDS, DNS, Netlogon, KDC and DFSR running',found:'Running'},{role:'dc',name:'SYSVOL and NETLOGON shares',state:'pass',expected:'Shared',found:'Shared'},{role:'dc',name:'SYSVOL replication (DFSR)',state:'pass',expected:'4 (normal)',found:'4 (normal)'},{role:'dc',name:'USN rollback',state:'pass',expected:'No event 2095 or 1988 since start',found:'None'},{role:'dc',name:'dcdiag',state:'pass',expected:'Every test passes',found:'27 passed'},{role:'dc',name:'Replication',state:'pass',expected:'No failures',found:'4 links'},{role:'dc',name:'Time source',state:'pass',expected:'The domain hierarchy',found:'DC02.corp.example.com'}]
+  :[{role:'sql',name:'MSSQLSERVER: SQL Server service',state:'pass',expected:'Running',found:'Running, starts Auto'},{role:'sql',name:'MSSQLSERVER: error log',state:'pass',expected:'No errors of severity 17 or more',found:'None'},{role:'sql',name:'MSSQLSERVER: databases',state:'pass',expected:'Every database ONLINE',found:'6 online'},{role:'sql',name:'MSSQLSERVER: DBCC CHECKDB (physical) of master, msdb and model',state:'pass',expected:'No errors',found:'No errors'}];
+ rc.raw={computer:rc.vm,demo:true};});});
+on('/api/rolecheck',function(q){var n=q.method==='GET'?q.query.get('vm'):q.data.vm,rc=V.roleChecks.filter(function(x){return x.vm.toLowerCase()===String(n).toLowerCase();})[0];
+ if(q.method==='GET'){return ok({check:rc?clone(rc):null});}
+ var v=null;PLANS.forEach(function(p){p.vms.forEach(function(x){if(x.name===n&&x.state==='done'){v=x;}});});if(!v){return bad(n+' is not a cut-over VM of a migration plan.');}
+ if(!demoRolesOf(v).length){return bad(n+' is not set as a SQL Server or domain controller.');}X.runRoleChecks(v,'');return ok({check:clone(V.roleChecks[V.roleChecks.length-1])});});
 function planView(p){
  var sum={total:p.vms.length,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:0},t=now();
  var vms=p.vms.map(function(v){var o={};for(var k in v){if(k[0]!=='_'){o[k]=v[k];}}
+  o.roles=demoRolesOf(v);o.roleWhy=v.role?'Set by you.':(o.roles.length?'Found by the SQL Server and DC check.':'');
   if(v.state==='waiting'){sum.waiting++;}else if(v.state==='copying'||v.state==='cutting'){sum.copying++;}else if(v.state==='ready'){sum.ready++;}else if(v.state==='testing'){sum.testing++;}else if(v.state==='done'){sum.done++;}else if(v.state==='failed'){sum.failed++;}
   if(v.cutoverAt&&v.state!=='done'){sum.scheduled++;}
   if(!p.paused&&v.state!=='done'&&v.state!=='cutting'&&v.method!=='offline'){var ns=v.lastEnded?Date.parse(v.lastEnded)+p.settings.syncMinutes*MIN:t;o.nextSync=iso(Math.max(ns,t));}
@@ -101,9 +119,10 @@ on('/api/plans',function(q){var d=q.data;
   if(size&&size.dynamic&&fixed){warn.push('SQL Server and Exchange keep their own memory: give them a fixed amount rather than dynamic memory.');}
   return ok({source:src,size:size,minMB:minMB,minWhat:minWhat,warnings:warn,dynamic:{minMB:dmin,maxMB:dmax,fixed:fixed},text:gb(mem)+' of memory'+(size&&size.dynamic?' at startup (dynamic, '+gb(size.minMB||dmin)+' to '+gb(size.maxMB||dmax)+')':'')+' and '+cpus+' processors'});}
  var p=planById(d.id);if(!p){return bad('That plan no longer exists.');}
+ var pick=function(){return p.vms.filter(function(v){return !d.vmIds||!d.vmIds.length||d.vmIds.indexOf(v.id)>=0;});};
  if(d.action==='setSize'){var zs=pick();if(zs.some(function(v){return v.state==='done';})){return bad('A chosen VM is already cut over.');}zs.forEach(function(v){v.size=d.size&&(d.size.memoryMB||d.size.cpus||d.size.dynamic)?d.size:null;v.placement=null;vlog('[INFO] '+v.name+': size on Hyper-V '+(v.size?'changed':'the same as on VMware')+'; the VMware VM is not changed.');});return ok({changed:zs.map(function(v){return v.name;})});}
  if(d.action==='startSmaller'){var ss=pick()[0];if(!ss||!d.size||!d.size.memoryMB){return bad('Choose one VM and the memory it starts with.');}if(String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name.');}ss.size=Object.assign({},ss.size||{},{memoryMB:d.size.memoryMB});if(d.node){ss.node=d.node;}ss.state='ready';ss.error='';ss.placement=null;ss.cutoverAt=iso();vlog('[INFO] '+ss.name+': starts with '+(d.size.memoryMB/1024).toFixed(1)+' GB; cutting over now.');return ok();}
- var pick=function(){return p.vms.filter(function(v){return !d.vmIds||!d.vmIds.length||d.vmIds.indexOf(v.id)>=0;});};
+ if(d.action==='role'){var rp=pick();if(rp.some(function(v){return v.state==='cutting';})){return bad('A chosen VM is being cut over.');}if(['','sql','dc','sql,dc','none'].indexOf(d.role||'')<0){return bad('Choose SQL Server, domain controller, both or neither.');}rp.forEach(function(v){v.role=d.role||'';});return ok();}
  if(d.action==='update'){Object.assign(p.settings,d.settings||{});return ok();}
  if(d.action==='pause'||d.action==='resume'){p.paused=d.action==='pause';if(p.paused){Object.keys(live).forEach(function(k){if(k.indexOf(p.id+'|')===0&&!live[k].cutover){var v=live[k].vm;v.state=v.seeded?'ready':'waiting';delete live[k];}});}return ok();}
  if(d.action==='pauseVMs'||d.action==='resumeVMs'||d.action==='resumeCutover'){var on=d.action==='pauseVMs',ids=d.vmIds||[];if(d.action==='resumeCutover'&&String(d.confirm||'').toLowerCase()!==p.name.toLowerCase()){return bad('Confirm with the plan\'s name to resume and cut over.');}
@@ -207,7 +226,7 @@ tickers.push(function(){PLANS.forEach(function(p){p.vms.forEach(function(v){var 
 tickers.push(function(){V.fixups.forEach(function(f){if(!f._run){return;}f._t++;var all=fixSteps(f.vm,true);
  if(f._t<4){return;}if(f._t===4){f.state='running';f.message='Fixing up '+f.vm+' through PowerShell Direct.';}
  var n=Math.min(all.length,Math.floor((f._t-4)/2)+1);f.steps=all.slice(0,n);
- if(n>=all.length&&(f._t-4)>=all.length*2){f.state='done';f.message='Fixed up: IP settings carried over, VMware Tools removed, Windows activated.';f.finished=iso();f._run=false;}});});
+ if(n>=all.length&&(f._t-4)>=all.length*2){f.state='done';f.message='Fixed up: IP settings carried over, VMware Tools removed, Windows activated.';f.finished=iso();f._run=false;PLANS.forEach(function(p){p.vms.forEach(function(v){if(v.name===f.vm&&v.state==='done'){X.runRoleChecks(v,p.name);}});});}});});
 
 /* rollback */
 var rbRun=null;
