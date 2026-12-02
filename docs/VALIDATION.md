@@ -2,6 +2,14 @@
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
 
+## Release preparation for 3.5.7
+
+A long reason, error or note folded to one line with Details now shows its whole text once when opened, ending in Less, instead of the short line above the full text (#561); it is the shared fold of every details pane, list and banner. The published upgrade starts from the signed v3.5.6 executable, SHA-256 dadc14ca4f7f46775764bcb6f6589dafa74552c9d77a246a3f0d1771260780a8. The fold on a real high-DPI screen still needs field validation.
+
+## Published 3.5.6
+
+v3.5.6 was published 2026-12-02 19:55 UTC (2:55 PM Eastern) from main d408b96a (batch #560 merge commit 908291f8 with #553, #556, #557 and #559). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46954959843 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.5. Stable EXE SHA-256 dadc14ca4f7f46775764bcb6f6589dafa74552c9d77a246a3f0d1771260780a8, 37646128 bytes, the baseline for the next published-upgrade check. Not field-validated: reports of a real customer estate with many clusters, and Other servers across a real domain.
+
 ## Release preparation for 3.5.6
 
 Status, environment and operations reports look and work like the Discovery and readiness report: a side tree, a summary page, one page per cluster, vCenter or host, an environment read twice reported once, and empty tables and columns left out (#556, rule 170). Discovery's Other servers tool reads other Windows servers over PowerShell remoting, from typed names, Active Directory, recorded hosts or Discovery VMs, with checks that say how to fix each problem (#557, rule 172). Lists leave no empty space under their actions and every details pane's VM actions are in its Tasks column (#553, rule 173). The published upgrade starts from the signed v3.5.5 executable, SHA-256 f64cab864b9fc5a1f5a95a692ae0a06524a2fa2dd446bb6595e5e8cf581d97fe. Reports of a real customer estate with many clusters still need field validation.
