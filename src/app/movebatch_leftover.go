@@ -520,9 +520,8 @@ func mbLeftoverFindScript(name string, copies []string, report string) string {
 		quoted = append(quoted, vmPSQuote(strings.ToLower(c)))
 	}
 	fmt.Fprintf(b, "$ErrorActionPreference = 'Stop'\n$loName = %s\n$loCopies = @(%s)\n", vmPSQuote(name), strings.Join(quoted, ", "))
-	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; elsewhereId = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0 }
-try { $lo.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { }
-try {
+	b.WriteString(`$lo = @{ found = $false; id = ''; name = $loName; state = ''; notes = ''; created = ''; clustered = $false; count = 0; elsewhere = ''; elsewhereId = ''; disks = @(); checkpoints = @(); host = [string]$env:COMPUTERNAME; error = ''; availableMB = 0; windowsMB = 0; hypervMB = 0 }
+` + mbAvailableMemoryPS("$lo", "") + `try {
     Import-Module Hyper-V -ErrorAction Stop
     $vms = @(Hyper-V\Get-VM -Name $loName -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $loName })
     $lo.count = $vms.Count

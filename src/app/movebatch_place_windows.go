@@ -17,9 +17,8 @@ const mbRoomPrefix = "SIMM-ROOM "
 func mbRoomScript(report string) string {
 	b := &strings.Builder{}
 	b.WriteString(`$ErrorActionPreference = 'Stop'
-$room = @{ name = [string]$env:COMPUTERNAME; availableMB = 0; totalMB = 0; cpus = 0; runningVMs = 0; runningVCPUs = 0; error = '' }
-try { $room.availableMB = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB) } catch { $room.error = 'memory: ' + $_.Exception.Message }
-try {
+$room = @{ name = [string]$env:COMPUTERNAME; availableMB = 0; windowsMB = 0; hypervMB = 0; totalMB = 0; cpus = 0; runningVMs = 0; runningVCPUs = 0; error = '' }
+` + mbAvailableMemoryPS("$room", "$room.error = 'memory: ' + $_.Exception.Message") + `try {
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
     $room.totalMB = [int64]([double]$cs.TotalPhysicalMemory / 1MB)
     $room.cpus = [int]$cs.NumberOfLogicalProcessors
