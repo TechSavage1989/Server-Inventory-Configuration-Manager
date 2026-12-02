@@ -45,3 +45,20 @@ func vmStagePercentOf(detail string) int {
 	}
 	return percent
 }
+
+type vmPlanKey struct{}
+
+// vmWithPlan marks a round as a migration plan's, so its transfers carry
+// the plan ID (vmTransfer.Plan).
+func vmWithPlan(ctx context.Context, planID string) context.Context {
+	return context.WithValue(ctx, vmPlanKey{}, planID)
+}
+
+// vmPlanFrom is the plan ID vmWithPlan set, or "".
+func vmPlanFrom(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	id, _ := ctx.Value(vmPlanKey{}).(string)
+	return id
+}

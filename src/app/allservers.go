@@ -601,7 +601,9 @@ func asBuild(in asInput) ([]asRow, asSummary) {
 	moves := map[string]*moveAgg{}
 	order := []string{}
 	for _, t := range in.Transfers {
-		if t.Kind != "move" || !strings.HasPrefix(t.ID, "move-") {
+		// A plan's rounds are listed under the plan; once the plan is
+		// deleted they must not bring the VM back as a Move VMs copy.
+		if t.Kind != "move" || !strings.HasPrefix(t.ID, "move-") || t.Plan != "" {
 			continue
 		}
 		id := strings.TrimPrefix(t.ID, "move-")
