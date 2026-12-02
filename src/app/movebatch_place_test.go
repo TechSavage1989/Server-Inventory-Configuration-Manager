@@ -165,3 +165,23 @@ func mbSnapshotVM(runner *mbRunner, planID, vmID string) mbVM {
 	p, _ := runner.planLocked(planID)
 	return *mbFindVM(p, vmID)
 }
+
+// TestRoomUsesWhatHyperVCanGiveOut: the room and leftover scripts read
+// Hyper-V's own Dynamic Memory Balancer figure as well as Windows' and use
+// the lower, so a node whose file cache made Windows count 60 GB available
+// while Hyper-V could give out 48 GB has no room for a 53 GB VM (the
+// MCHCDentalSQL-Replacement cutover, 2026-12-02).
+func TestRoomUsesWhatHyperVCanGiveOut(t *testing.T) {
+	for _, script := range []string{mbAvailableMemoryPS("$room", ""), mbLeftoverFindScript("SQL01", nil, "")} {
+		if !strings.Contains(script, "Win32_PerfFormattedData_BalancerStats_HyperVDynamicMemoryBalancer") || !strings.Contains(script, "Win32_PerfRawData_PerfOS_Memory") || !strings.Contains(script, "$memHv -lt") {
+			t.Fatalf("both figures are read and the lower kept:\n%s", script)
+		}
+	}
+	node := mbNodeRoom{Name: "HV-HOST02", AvailableMB: 48 * 1024, WindowsMB: 60 * 1024, HyperVMB: 48 * 1024, TotalMB: 256 * 1024}
+	if ok, why := mbNodeFits(node, 54272, 4); ok || !strings.Contains(why, "48.0 GB") {
+		t.Fatalf("a 53 GB VM does not fit what Hyper-V can give out: %v %q", ok, why)
+	}
+	if line := mbNodeLine(node); !strings.Contains(line, "Hyper-V can give out 48.0 GB") || !strings.Contains(line, "60.0 GB available") {
+		t.Fatalf("the node line says why: %q", line)
+	}
+}

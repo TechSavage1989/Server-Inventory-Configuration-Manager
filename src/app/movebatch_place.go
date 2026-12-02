@@ -41,10 +41,15 @@ import (
 type mbNodeRoom struct {
 	Name  string `json:"name"`
 	State string `json:"state,omitempty"`
-	// AvailableMB is memory Windows can give a starting VM (free and
-	// standby); TotalMB the node's physical memory.
+	// AvailableMB is memory a starting VM can be given: the lower of what
+	// Windows calls available (free and standby) and what Hyper-V's own
+	// memory balancer says it can give out (mbAvailableMemoryPS); TotalMB
+	// the node's physical memory.
 	AvailableMB int64 `json:"availableMB"`
-	TotalMB     int64 `json:"totalMB,omitempty"`
+	// WindowsMB and HyperVMB are those two readings (0 when not read).
+	WindowsMB int64 `json:"windowsMB,omitempty"`
+	HyperVMB  int64 `json:"hypervMB,omitempty"`
+	TotalMB   int64 `json:"totalMB,omitempty"`
 	// CPUs is the node's logical processors; a VM cannot be given more.
 	CPUs         int `json:"cpus,omitempty"`
 	RunningVMs   int `json:"runningVMs"`
@@ -190,6 +195,9 @@ func mbNodeLine(n mbNodeRoom) string {
 		parts[0] = fmt.Sprintf("%s of %s memory free", vmMemText(n.AvailableMB), vmMemText(n.TotalMB))
 	} else {
 		parts[0] += " memory"
+	}
+	if n.HyperVMB > 0 && n.WindowsMB > n.HyperVMB+1024 {
+		parts[0] += fmt.Sprintf(" (Hyper-V can give out %s; Windows counts %s available, including file cache and memory kept for the host)", vmMemText(n.HyperVMB), vmMemText(n.WindowsMB))
 	}
 	if n.CPUs > 0 {
 		parts = append(parts, fmt.Sprintf("%d logical processors with %d virtual processors in use by %d running VMs", n.CPUs, n.RunningVCPUs, n.RunningVMs))
@@ -499,4 +507,26 @@ func (r *mbRunner) placeCutover(plan *mbPlan, vm *mbVM, log func(string)) (mbPla
 		return mbPlacement{}, false
 	}
 	return mbDecidePlacement(vm.Name, vm.Node, in, r.now()), true
+}
+
+// mbAvailableMemoryPS is PowerShell that sets target.availableMB (and
+// windowsMB, hypervMB) to the memory a starting VM can be given. Windows'
+// available memory counts the file cache and the memory Hyper-V keeps back
+// for the host, so on its own it said HV-HOST02 had room for a 53 GB VM
+// that Hyper-V then could not start (2026-12-02). Hyper-V's Dynamic Memory
+// Balancer reports what it can actually give out; the lower of the two is
+// used. It only reads. onError runs with the exception in $_ when Windows'
+// figure cannot be read.
+func mbAvailableMemoryPS(target, onError string) string {
+	return `try { $memWin = [int64]([double](Get-CimInstance -ClassName Win32_PerfRawData_PerfOS_Memory -ErrorAction Stop).AvailableBytes / 1MB); ` + target + `.availableMB = $memWin; ` + target + `.windowsMB = $memWin } catch { ` + onError + ` }
+try {
+    $memBal = @(Get-CimInstance -ClassName Win32_PerfFormattedData_BalancerStats_HyperVDynamicMemoryBalancer -ErrorAction Stop | Where-Object { [string]$_.Name -eq 'System Balancer' })
+    if ($memBal.Count -eq 1 -and $memBal[0].AvailableMemory -ne $null) {
+        $memHv = [int64]$memBal[0].AvailableMemory
+        if ($memHv -lt 0) { $memHv = 0 }
+        ` + target + `.hypervMB = $memHv
+        if (` + target + `.availableMB -le 0 -or $memHv -lt ` + target + `.availableMB) { ` + target + `.availableMB = $memHv }
+    }
+} catch { }
+`
 }
