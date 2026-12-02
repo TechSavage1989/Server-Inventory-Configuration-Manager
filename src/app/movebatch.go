@@ -269,6 +269,8 @@ type mbVM struct {
 	Node      string       `json:"node,omitempty"`
 	StartedOn string       `json:"startedOn,omitempty"`
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is the last Make room run (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Size is the VM's size on Hyper-V when the operator changed it
 	// (movebatch_size.go); nil keeps the source's.
 	Size *mbSize `json:"size,omitempty"`
@@ -970,6 +972,7 @@ func (r *mbRunner) Load() error {
 		}
 	}
 	mbRollbackInterrupted(plans)
+	mbRebalanceInterrupted(plans)
 	mbLeftoverInterrupted(plans)
 	mbMarkAdoptableAll(plans)
 	r.plans = plans

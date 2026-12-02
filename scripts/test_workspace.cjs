@@ -187,7 +187,8 @@ async function fixture(browser,old=false){
    const next=Object.assign({},state.ui,data);
    if(!['none','tick','prompt','typed'].includes(next.confirmStyle)){send(400,{ok:false,error:'Choose how changes are confirmed: none, tick, prompt or typed.'});return;}
    if(!['12','24'].includes(next.timeFormat||'12')){send(400,{ok:false,error:'Choose how times are shown: 12-hour or 24-hour.'});return;}
-   state.ui={schema:1,confirmStyle:next.confirmStyle,timeFormat:next.timeFormat||'12'};send(200,{ok:true,ui:state.ui});return;
+   if(!['','light','dark'].includes(next.theme||'')){send(400,{ok:false,error:'Choose the appearance: Follow Windows, Light or Dark.'});return;}
+   state.ui={schema:1,confirmStyle:next.confirmStyle,timeFormat:next.timeFormat||'12',theme:next.theme||''};send(200,{ok:true,ui:state.ui});return;
   }
   if(url.pathname==='/api/preferences'||url.pathname==='/api/start'){
    let body='';for await(const chunk of req)body+=chunk;
@@ -1868,14 +1869,49 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#tabButtonMigration').click({button:'right'});await menu.waitFor();await menu.locator('[data-tm-action="Put back the original order"]').click();
   assert.deepEqual(await f.page.locator('.app-tabs .tab-button').evaluateAll(l=>l.map(b=>b.getAttribute('data-tab'))),['discovery','collection','report','restore','migration']);
  }finally{await f.close();}});
+ await check('Light and dark mode: Help > Settings chooses Light, Dark or Follow Windows, and every tool stays legible in dark mode',async()=>{const f=await fixture(browser);try{
+  await vmwareConnected(f);await f.page.setViewportSize({width:1350,height:760});
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
+  assert.equal(await f.page.locator('#themeSelect').inputValue(),'','Follow Windows is the default');
+  assert.equal(await f.page.evaluate(()=>document.documentElement.getAttribute('data-theme')),'light','Windows in light mode gives the light look');
+  await f.page.locator('#themeSelect').selectOption('dark');await f.page.waitForFunction(()=>/Saved\. Appearance: Dark/.test(document.querySelector('#settingsStatus').textContent));
+  assert.deepEqual(f.uiCalls,[{theme:'dark'}]);assert.equal(f.state.ui.theme,'dark');
+  assert.equal(await f.page.evaluate(()=>document.documentElement.getAttribute('data-theme')),'dark');
+  await f.page.locator('#settingsClose').click();
+  // Contrast of visible text against what is behind it, on every tool.
+  const lowContrast=()=>f.page.evaluate(()=>{
+   const rgb=c=>{const m=/rgba?\(([^)]+)\)/.exec(c||'');if(!m){return null;}const p=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1};};
+   const lum=c=>{const f=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b);};
+   const bgOf=e=>{let layers=[];for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c&&c.a>0){layers.push(c);if(c.a>=0.95){break;}}}let base={r:255,g:255,b:255};if(layers.length&&layers[layers.length-1].a<0.95){base=rgb(getComputedStyle(document.body).backgroundColor)||base;}for(let i=layers.length-1;i>=0;i--){const l=layers[i];base={r:l.r*l.a+base.r*(1-l.a),g:l.g*l.a+base.g*(1-l.a),b:l.b*l.a+base.b*(1-l.a)};}return base;};
+   const bad=[];const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let t;
+   while((t=w.nextNode())&&bad.length<12){const s=t.textContent.trim();if(s.length<2){continue;}const e=t.parentElement;if(!e||e.closest('svg,canvas,.cn-screen,[aria-hidden="true"]')){continue;}
+    const r=e.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){continue;}const cs=getComputedStyle(e);if(cs.visibility==='hidden'||+cs.opacity===0){continue;}
+    let hidden=false;for(let n=e;n;n=n.parentElement){const c=getComputedStyle(n);if(c.display==='none'||+c.opacity<0.5){hidden=true;break;}}if(hidden){continue;}
+    const fg=rgb(cs.color);if(!fg){continue;}const bg=bgOf(e),a=lum(fg),b=lum(bg),ratio=(Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+    const disabled=!!e.closest(':disabled,[aria-disabled="true"]');if(ratio<(disabled?2:3.2)){bad.push(JSON.stringify(s.slice(0,40))+' '+ratio.toFixed(2)+' '+cs.color+' on '+JSON.stringify(bg));}}
+   return bad;});
+  const dark=await f.page.evaluate(()=>{const c=getComputedStyle(document.body).backgroundColor;const m=/(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(c);return m&&(+m[1]+ +m[2]+ +m[3])<180;});
+  assert(dark,'the page background is dark');
+  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const found=[];for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const b=await lowContrast();if(b.length){found.push(id+': '+b.join('; '));}}
+  for(const tab of ['collection','restore']){await f.page.evaluate(t=>{const b=document.querySelector('#tabButton'+t.charAt(0).toUpperCase()+t.slice(1));if(b){b.click();}},tab);await f.page.waitForTimeout(150);const b=await lowContrast();if(b.length){found.push(tab+': '+b.join('; '));}}
+  if(process.env.SIMM_SWEEP){console.log('DARK',found.join('\n'));}else{assert.deepEqual(found,[],'text too faint in dark mode');}
+  await f.page.screenshot({path:out+'/dark-mode-1350x760.png'});
+  // Light, set by hand, wins over Windows' dark mode.
+  await f.page.emulateMedia({colorScheme:'dark'});
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.locator('#themeSelect').selectOption('light');
+  await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='light');
+  await f.page.locator('#themeSelect').selectOption('');await f.page.waitForFunction(()=>document.documentElement.getAttribute('data-theme')==='dark',null,{timeout:3000});
+  await f.page.locator('#settingsClose').click();
+ }finally{await f.close();}});
  await check('Right-click menus on list rows run the row\'s own actions, grey out what does not apply, and the menu bar and icon toolbar reach every tool',async()=>{const f=await fixture(browser);try{
   const now=new Date().toISOString();
   const vm=(i,o)=>Object.assign({id:'vm-'+i,name:'SRV'+String(i).padStart(2,'0'),wave:1,state:'ready',seeded:true,failures:0,lastSync:now},o);
-  const vms=[vm(0,{name:'WEB01',state:'failed',failures:2,error:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),vm(1,{name:'APP01'}),vm(2,{name:'APP02'})];
+  const vms=[vm(0,{name:'WEB01',state:'failed',failures:2,error:'Datastore DS-NL-02 could not be reached. The next round retries in 10 minutes.'}),vm(1,{id:'vm-app01',name:'APP01'}),vm(2,{name:'APP02'})];
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{},throttle:'no limit',summary:{total:3,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:1},vms}];
   await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
   await goTool(f,'plans');await f.page.waitForFunction(()=>document.querySelectorAll('#mpRows tr[data-dp-id]').length===3,null,{timeout:15000});
-  const row=f.page.locator('#mpRows tr[data-dp-id="vm-1"]');
+  const row=f.page.locator('#mpRows tr[data-dp-id="vm-app01"]');
   await row.locator('td').nth(1).click({button:'right'});
   const menu=f.page.locator('.ctx-menu');await menu.waitFor();
   const items=await menu.locator('button').evaluateAll(l=>l.map(b=>[b.getAttribute('data-ctx'),b.disabled]));
@@ -1884,6 +1920,10 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(item('End test')&&item('End test')[1],'an action that does not apply now is listed greyed: '+JSON.stringify(items));
   assert(item('Sync selected now')&&!item('Sync selected now')[1],'the actions for the ticked rows act on the row right-clicked');
   assert(item('Copy name')&&item('Show details'),'copy and details are always offered');
+  // A VM's menu starts with its consoles: the console in this app and the platform's own window.
+  const cons=items.map(x=>x[0]).filter(n=>/console|Virtual Machine Connection/i.test(n||''));
+  assert(cons.some(n=>/ in this app$/.test(n))&&cons.some(n=>/^VMware Remote Console/.test(n)),'the VM\'s consoles are offered: '+JSON.stringify(items));
+  assert(items.findIndex(x=>/ in this app$/.test(x[0]||''))<items.findIndex(x=>x[0]==='Log'),'consoles come first');
   assert(await row.locator('td input[type=checkbox]').isChecked(),'with nothing ticked, the row is ticked while its menu is open');
   assert.equal(await f.page.locator('#mpPane .dp-title').textContent(),'APP01','right-clicking a row picks it, so its details show');
   await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
@@ -1892,7 +1932,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await row.focus();await f.page.keyboard.press('Shift+F10');await menu.waitFor();
   assert.equal(await f.page.evaluate(()=>document.activeElement.closest('.ctx-menu')!==null),true,'the menu takes the focus');
   await f.page.keyboard.press('Escape');await menu.waitFor({state:'detached'});
-  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-dp-id')),'vm-1','focus goes back to the row');
+  assert.equal(await f.page.evaluate(()=>document.activeElement.getAttribute('data-dp-id')),'vm-app01','focus goes back to the row');
   // Choosing an item clicks the row's own button.
   await row.locator('td').nth(1).click({button:'right'});await menu.locator('button[data-ctx="Log"]').click();
   await f.page.waitForSelector('#vmLogDialog[open]');await f.page.keyboard.press('Escape');
@@ -1913,9 +1953,26 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('.tool-item[data-tool="alerts"]').getAttribute('aria-pressed'),'true','Tools > Alerts opens Alerts');
   await f.page.locator('#mbViewButton').click();await f.page.locator('#mbViewDiscovery').click();
   assert.equal(await f.page.locator('#tabButtonDiscovery').getAttribute('aria-selected'),'true','View > Discovery opens the tab');
-  // The icon toolbar: each button names itself in its tooltip and shows which tool is open.
-  for(const id of ['tbNewMigration','tbPlans','tbServers','tbReplicate','tbDiscover','tbRollback','tbRefresh','tbConsoles','tbSettings']){const b=f.page.locator('#'+id);assert((await b.getAttribute('title'))&&(await b.getAttribute('aria-label')),id+' has a tooltip and a name');assert.equal(await b.locator('svg').count(),1,id+' shows its icon');}
-  await f.page.locator('#tbServers').click();assert.equal(await f.page.locator('#tbServers').getAttribute('aria-pressed'),'true');
+  // The icon toolbar: All jobs and servers comes before Migration plans, each button names itself in its tooltip and shows which tool is open.
+  const tbIds=()=>f.page.locator('#tbTools [data-tb-tool]').evaluateAll(l=>l.map(b=>b.getAttribute('data-tb-tool')));
+  assert.deepEqual(await tbIds(),['servers','plans','wizard','replicate','environment','rollback'],'the usual toolbar starts with All jobs and servers');
+  for(const sel of ['#tbTools [data-tb-tool]','#tbRefresh','#tbConsoles','#tbCustomize','#tbSettings']){for(const b of await f.page.locator(sel).all()){assert((await b.getAttribute('title'))&&(await b.getAttribute('aria-label')),sel+' has a tooltip and a name');assert.equal(await b.locator('svg').count(),1,sel+' shows its icon');}}
+  assert.equal(await f.page.locator('#tbSettings svg path').count(),2,'Settings is a gear: its outline and its hub');
+  await f.page.locator('[data-tb-tool="plans"]').click();
+  assert(await f.page.locator('#tbContext [data-tb-for="mpNewButton"]').count(),'Migration plans puts its own actions on the toolbar');
+  await f.page.locator('[data-tb-tool="servers"]').click();assert.equal(await f.page.locator('[data-tb-tool="servers"]').getAttribute('aria-pressed'),'true');
+  await f.page.waitForFunction(()=>!document.querySelector('#tbContext [data-tb-for="mpNewButton"]')&&!!document.querySelector('#tbContext [data-tb-for="asColumns"]'),null,{timeout:4000});
+  await f.page.locator('#tbContext [data-tb-for="asColumns"]').click();await f.page.waitForSelector('#colsDialog[open]');await f.page.locator('#colsClose').click();
+  // Customize: hide a tool, add another, move one, and the choice is remembered.
+  await f.page.locator('#tbCustomize').click();await f.page.waitForSelector('#tbDialog[open]');
+  await f.page.locator('[data-tb-choice="rollback"]').uncheck();await f.page.locator('[data-tb-choice="alerts"]').check();
+  await f.page.locator('[data-tb-move="plans"][data-by="-1"]').click();
+  assert.deepEqual(await tbIds(),['plans','servers','wizard','replicate','environment','alerts'],'the toolbar follows the choices');
+  await f.page.locator('#tbShowContext').uncheck();await f.page.waitForFunction(()=>!document.querySelector('#tbContext button'),null,{timeout:3000});
+  await f.page.locator('#tbClose').click();
+  await f.page.locator('#tbCustomize').click();await f.page.locator('#tbReset').click();await f.page.locator('#tbClose').click();
+  assert.deepEqual(await tbIds(),['servers','plans','wizard','replicate','environment','rollback'],'Put back the usual toolbar');
+  await f.page.locator('[data-tb-tool="servers"]').click();
   assert.equal(await f.page.locator('.tool-item[data-tool="servers"]').getAttribute('aria-pressed'),'true','the toolbar opens All jobs and servers');
   assert.equal(await f.page.locator('#tbRefresh').isDisabled(),false,'Refresh works on a list that can load again');
   await layoutAt(f,'menu bar and toolbar');
@@ -2795,6 +2852,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await next.click();await next.click();await p.locator('#hbStorageKind').selectOption('iscsi');assert(await p.locator('#hbPortals').isVisible());
   await p.locator('#hbPortals').fill('192.0.2.10:3260');await next.click();
   await p.locator('#hbClusterName').fill('HVCLU01');await p.locator('#hbClusterAddress').fill('192.0.2.90');await next.click();
+  await p.waitForFunction(()=>(document.querySelector('#hbReview')?.textContent||'').includes('Create HVCLU01'),null,{timeout:10000});
   assert((await p.locator('#hbReview').textContent()).includes('Create HVCLU01'));assert((await p.locator('#hbReview').textContent()).includes('iSCSI SAN'));
   await p.locator('#hbGuideBack').click();assert.equal(await p.locator('#hbClusterName').inputValue(),'HVCLU01');
   await next.click();await p.locator('#hbSave').click();await p.waitForFunction(()=>document.querySelector('#hbSave').textContent==='Save plan');
@@ -4418,7 +4476,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.vm.inventory.vms.find(v=>v.id==='vm-app01').mediaImages=['[DS-SSD-01] ISO Files/en_windows_server_2022.iso'];
   f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,hostStorage:{known:true,vhdPath:'D:\\Hyper-V\\Disks',vmPath:'D:\\Hyper-V',clustered:false,volumes:[{path:'D:\\',freeBytes:1099511627776,totalBytes:2199023255552,csv:false}]}});
   await f.page.keyboard.press('Alt+5');assert.equal(await f.page.locator('[data-tool="wizard"]').getAttribute('aria-pressed'),'true','New migration is the first thing in Migration and replication');
-  assert(await f.page.locator('#toolsAdvancedTitle').isVisible(),'the separate tools are listed under Tools (advanced)');
+  assert(await f.page.locator('#toolsAdvancedTitle').isVisible(),'the separate tools are listed under More tools');
   assert.equal(await f.page.locator('#nwWhy').textContent(),'Choose what you are moving.');assert(await f.page.locator('#nwNext').isDisabled());
   await f.page.locator('[data-nw-source="vms"]').click();await f.page.waitForSelector('#nwVmList [data-nw-pick]');
   assert(await f.page.locator('[data-nw-pick="vm-legacy03"]').isDisabled(),'a blocked VM cannot be ticked');assert((await f.page.locator('#nwVmList').textContent()).includes('Windows Server 2003 is not supported'),'and the list says why');
@@ -4817,7 +4875,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('New migration: Windows and Linux servers replicate to this Hyper-V host from the flow: pick agents, open local setup without losing choices, only the folder in Where, start jobs after a tick box, and cut over from Status',async()=>{const f=await fixture(browser);try{
   // Set the preference through the UI so this faster local-setup path does
   // not depend on the next background state poll seeing a fixture mutation.
-  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.locator('#cfmStyleTick').check();
+  await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();await f.page.locator('#cfmStyleSelect').selectOption('tick');
   await f.page.waitForFunction(()=>document.querySelector('#settingsStatus').textContent.includes('Saved. Confirmations now: Tick a box'));await f.page.locator('#settingsClose').click();
   f.servers.rows=[
    {key:'agent:a1',kind:'agent',method:'Agent replication',name:'APP01',state:'agent',stateText:'Agent installed',reason:'The agent answers. Create a replication job to start copying.',percent:-1,lagSeconds:-1,wave:0,host:'app01.example.com',os:'Windows Server 2019',agent:'a1',actions:['createjob']},
@@ -5240,6 +5298,26 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#szMemory').fill('8');await f.page.locator('#szSave').click();await f.page.locator('#szDialog').waitFor({state:'hidden'});
   const set=f.planCalls.find(c=>c.body.action==='setSize');assert.deepEqual(set&&set.body.size,{memoryMB:8192,cpus:2,dynamic:true,minMB:4096,maxMB:12288},JSON.stringify(set&&set.body));
  }finally{await f.close();}});
+ await check('Migration plans: Make room live migrates other VMs so a VM fits, or says plainly why it cannot',async()=>{const f=await fixture(browser);try{
+  const nodes=[{name:'HV-NODE01',state:'Up',availableMB:30720,totalMB:131072,cpus:32,runningVMs:3,runningVCPUs:10,fits:false,why:'has 30.0 GB of memory free'},{name:'HV-NODE02',state:'Up',availableMB:61440,totalMB:131072,cpus:32,runningVMs:1,runningVCPUs:2,fits:false,why:'has 60.0 GB of memory free'}];
+  const rebalance={node:'HV-NODE01',needMB:40960,hash:'abc123',moves:[{vm:'APP02',id:'a2',from:'HV-NODE01',to:'HV-NODE02',memoryMB:16384}],nodes:[{name:'HV-NODE01',beforeMB:30720,afterMB:47104},{name:'HV-NODE02',beforeMB:61440,afterMB:45056}],why:'Live migrating APP02 (16.0 GB) to HV-NODE02 frees enough memory on HV-NODE01 to start SQL01.'};
+  const placement={checked:new Date().toISOString(),needMB:40960,planned:'HV-NODE01',chosen:'',canMove:false,nodes,others:[],rebalance,why:'No node has room to start SQL01 now (it needs 40.0 GB of memory), so the cutover did not start and nothing was changed.'};
+  const short={checked:new Date().toISOString(),needMB:65536,planned:'HV-NODE01',chosen:'',canMove:true,nodes,others:[],rebalanceWhy:'Moving other VMs cannot make room: all the nodes together have 66.2 GB free and DB02 needs about 69.0 GB on one node.',why:'No node has room to start DB02 now.'};
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,node:'HV-NODE01'},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:0,failed:2},vms:[
+   {id:'vm-a',name:'SQL01',wave:1,state:'failed',seeded:true,failures:1,error:placement.why,placement},
+   {id:'vm-b',name:'DB02',wave:1,state:'failed',seeded:true,failures:1,error:short.why,placement:short}]}];
+  await goTool(f,'plans');await mpPick(f,'SQL01');await f.page.waitForFunction(()=>!!document.querySelector('#mpPane [data-place-rebalance]'),null,{timeout:15000});
+  const mr=f.page.locator('#mpPane [data-place-rebalance]');assert.equal(await mr.textContent(),'Make room: move 1 VM, then cut over');assert((await mr.getAttribute('class')).includes('primary-button'),'Make room is the main fix');
+  await mr.click();const dialog=f.page.locator('#migrateDialog');await dialog.waitFor({state:'visible'});const text=await dialog.innerText();
+  assert(text.includes('APP02 (16.0 GB) from HV-NODE01 to HV-NODE02')&&text.includes('46.0 GB after'),'the dialog lists each move and the memory after it');
+  await f.page.locator('#migrateConfirmInput').fill('Wave 1');await f.page.locator('#migrateConfirmButton').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='rebalance');i++){await f.page.waitForTimeout(100);}
+  const rb=f.planCalls.find(c=>c.body.action==='rebalance');assert(rb&&rb.body.rebalanceHash==='abc123'&&rb.body.vmIds[0]==='vm-a'&&rb.body.confirm==='Wave 1',JSON.stringify(rb&&rb.body));
+  await f.page.waitForSelector('#migrateDialog',{state:'hidden'});
+  await mpPick(f,'DB02');await f.page.waitForFunction(()=>!!document.querySelector('#mpPane [data-place-rebal-why]'),null,{timeout:15000});
+  assert((await f.page.locator('#mpPane [data-place-rebal-why]').textContent()).includes('all the nodes together have 66.2 GB free'),'it says plainly why moving VMs cannot help');
+  assert.equal(await f.page.locator('#mpPane [data-place-rebalance]').count(),0,'no Make room button when it cannot work');
+ }finally{await f.close();}});
  await check('Migration plans: a VM can have its own plan settings, shown in its details with a way back to the plan',async()=>{const f=await fixture(browser);try{
   f.plans.plans=[{id:'p1',name:'Dental',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2,keepMac:true,startVms:true,fixUp:true,newIdentity:false},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
    {id:'vm-a',name:'DESK01',wave:1,state:'ready',seeded:true,failures:0,overrides:{newIdentity:true,syncMinutes:15}},
@@ -5575,8 +5653,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert(/11:05 PM/.test(await f.page.locator('#asPane').textContent()),'the agent\'s UTC time is shown in local time: '+await f.page.locator('#asPane').textContent());
   // Help > Settings: 24-hour.
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
-  assert(await f.page.locator('#timeFormat12').isChecked(),'12-hour is the default');
-  await f.page.locator('#timeFormat24').check();await f.page.waitForFunction(()=>/Saved\. Times now show as \d\d:\d\d\./.test(document.querySelector('#settingsStatus').textContent));
+  assert.equal(await f.page.locator('#timeFormatSelect').inputValue(),'12','12-hour is the default');
+  await f.page.locator('#timeFormatSelect').selectOption('24');await f.page.waitForFunction(()=>/Saved\. Times now show as \d\d:\d\d\./.test(document.querySelector('#settingsStatus').textContent));
   assert.deepEqual(f.uiCalls,[{timeFormat:'24'}]);assert.equal(f.state.ui.timeFormat,'24');assert.equal(f.state.ui.confirmStyle,'typed','the confirmation style is kept');
   await f.page.locator('#settingsClose').click();
   await f.page.waitForFunction(()=>/23:03/.test(document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent),null,{timeout:15000});
@@ -5587,8 +5665,8 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.vm.inventory=vmwareInventoryFixture();f.vm.plan=vmwarePlanFixture();f.state.vmware=Object.assign(vmwareIdle(),{status:'connected',server:'vc01.example.com',summary:vmwareSummaryFixture(),inventorySerial:1});
   // Settings: saved through /api/ui-settings, the radio buttons follow the state.
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();assert(await f.page.locator('#settingsDialog').isVisible());
-  assert(await f.page.locator('#cfmStyleTyped').isChecked(),'the saved style is shown');
-  await f.page.locator('#cfmStyleTick').check();await f.page.waitForFunction(()=>/Saved\. Confirmations now: Tick a box/.test(document.querySelector('#settingsStatus').textContent));
+  assert.equal(await f.page.locator('#cfmStyleSelect').inputValue(),'typed','the saved style is shown');
+  await f.page.locator('#cfmStyleSelect').selectOption('tick');await f.page.waitForFunction(()=>/Saved\. Confirmations now: Tick a box/.test(document.querySelector('#settingsStatus').textContent));
   assert.deepEqual(f.uiCalls,[{confirmStyle:'tick'}]);assert.equal(f.state.ui.confirmStyle,'tick');
   await f.page.screenshot({path:out+'/confirm-settings-1440x1000.png'});await f.page.locator('#settingsClose').click();
   // A plan with one VM ready to cut over.

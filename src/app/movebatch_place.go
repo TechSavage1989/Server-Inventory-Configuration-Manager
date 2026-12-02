@@ -56,6 +56,9 @@ type mbNodeRoom struct {
 	// when the store could not be read.
 	Guardians     []string `json:"guardians,omitempty"`
 	GuardiansRead bool     `json:"guardiansRead,omitempty"`
+	// VMs are the node's running VMs, which Make room may live migrate
+	// (movebatch_rebalance.go).
+	VMs []mbRunningVM `json:"vms,omitempty"`
 	// Fits and Why are filled by mbDecidePlacement.
 	Fits bool   `json:"fits"`
 	Why  string `json:"why,omitempty"`
@@ -127,6 +130,10 @@ type mbPlacement struct {
 	FitDynamic bool  `json:"fitDynamic,omitempty"`
 	FitMinMB   int64 `json:"fitMinMB,omitempty"`
 	FitMaxMB   int64 `json:"fitMaxMB,omitempty"`
+	// Rebalance is a set of live migrations that would make room on one
+	// node (movebatch_rebalance.go); RebalanceWhy says why none can.
+	Rebalance    *mbRebalance `json:"rebalance,omitempty"`
+	RebalanceWhy string       `json:"rebalanceWhy,omitempty"`
 }
 
 // errMBNoRoom stops a cutover before it changes anything.
@@ -199,6 +206,7 @@ func mbNodeLine(n mbNodeRoom) string {
 func mbDecidePlacement(vmName, pinned string, in mbPlaceInput, now time.Time) mbPlacement {
 	p := mbDecidePlacementOnly(vmName, pinned, in, now)
 	if p.Chosen == "" {
+		p.Rebalance, p.RebalanceWhy = mbPlanRebalance(vmName, pinned, in)
 		p.FitMB, p.FitNode = mbFitMB(in)
 		if p.FitMB > 0 {
 			p.Why += fmt.Sprintf(" It would start on %s with %s of memory.", p.FitNode, vmMemText(p.FitMB))

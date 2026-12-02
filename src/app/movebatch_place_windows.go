@@ -31,6 +31,13 @@ try {
     $sum = 0
     foreach ($v in $running) { $sum += [int]$v.ProcessorCount }
     $room.runningVCPUs = $sum
+    # The running VMs, for Make room (read only).
+    $room.vms = @()
+    foreach ($v in @($running | Select-Object -First 200)) {
+        $tpm = $false
+        try { $tpm = [bool](Hyper-V\Get-VMSecurity -VM $v -ErrorAction Stop).TpmEnabled } catch { }
+        $room.vms += @{ name = [string]$v.Name; id = ([string]$v.Id).ToLower(); memoryMB = [int64]([double]$v.MemoryAssigned / 1MB); cpus = [int]$v.ProcessorCount; clustered = [bool]$v.IsClustered; vtpm = $tpm }
+    }
 } catch { }
 # Shielded VM local certificates with their private key (read only): a
 # VM with a virtual TPM starts only where its node's certificates are.
@@ -41,7 +48,7 @@ try {
     $room.guardiansRead = $true
 } catch { $room.guardiansRead = $false }
 `)
-	b.WriteString(strings.Replace(report, "%s", "'"+mbRoomPrefix+"' + ($room | ConvertTo-Json -Compress)", 1) + "\n")
+	b.WriteString(strings.Replace(report, "%s", "'"+mbRoomPrefix+"' + (ConvertTo-Json -InputObject $room -Compress -Depth 4)", 1) + "\n")
 	return b.String()
 }
 
