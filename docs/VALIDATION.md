@@ -1,3 +1,11 @@
+## Release preparation for 3.5.0
+
+3.5.0 release preparation (2026-12-02). SQL Server and domain controller VMs of a migration plan are read in full at cutover, any VM is read in full after a failed round, a consolidation or an ESXi host restart, read-only role checks inside Windows gate Fixed up with Roll back offered on failure, and the old VM keeps its name until they pass (#497, rule 144). The published upgrade starts from the signed v3.4.17 executable, SHA-256 76ea82e8da6fb316e85067162ee89de0c70d390e7834e30720f379c70e2945d9. RoleCheck on a real SQL Server and domain controller after a cutover still needs field validation.
+
+## Published 3.4.17
+
+v3.4.17 was published 2026-12-01 15:04 UTC (10:04 AM Eastern) from main 9cafb8c (fixes #488, #492 and #493, preparation #494, batch #495 merge commit ccfa8c5, publication #496). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46672625903 passed: signed build, the whole Windows suite on the signed bytes, publish, and the published upgrade from v3.4.16. The executable's SHA-256 is 76ea82e8da6fb316e85067162ee89de0c70d390e7834e30720f379c70e2945d9 (35849512 bytes), the baseline for the next published-upgrade check. The new layouts on a real high-DPI screen still need field validation.
+
 ## Release preparation for 3.4.17
 
 3.4.17 release preparation (2026-12-01). Roll back, Recorded hosts, Replicate servers and Alerts show one line per item with a details pane, list columns can be resized and are remembered, percentages are never cut off and rows carry only a short hint (#488, rule 137); Backups and identity and Move SQL databases use the same one-line rows and details pane (#493). Wave checks, cutover actions, agent setup and alert settings sit in pinned panels out of the lists (#492). The published upgrade starts from the signed v3.4.16 executable, SHA-256 79e2c50ed5dc87889e3482854359358c647be3d7b85fcfdfc1240758620bbead. The new layouts on a real high-DPI screen still need field validation.

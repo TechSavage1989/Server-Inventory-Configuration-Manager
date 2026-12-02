@@ -103,6 +103,9 @@ $insideServer = {
                 $dc.roles = @($roles)
             }
             catch { [void]$errors.Add('The directory could not be read over LDAP: ' + $_.Exception.Message) }
+            # The highest committed USN, so the check after the cutover can
+            # tell a copy whose directory is older than the old server's.
+            try { $dc.highestUSN = [string]([ADSI]'LDAP://localhost/RootDSE').highestCommittedUSN } catch { }
             # SYSVOL replication: DFSR, or the older FRS.
             try {
                 $folder = @(Get-WmiObject -Namespace 'root\MicrosoftDFS' -Class DfsrReplicatedFolderInfo -Filter "ReplicatedFolderName='SYSVOL Share'" -ErrorAction Stop)
