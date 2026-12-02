@@ -5294,6 +5294,21 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='adoptLeftover');i++){await f.page.waitForTimeout(100);}
   const call=f.planCalls.find(c=>c.body.action==='adoptLeftover');assert(call&&call.body.vmIds[0]==='vm-a'&&call.body.confirm==='DESK01',JSON.stringify(call&&call.body));
  }finally{await f.close();}});
+ await check('Migration plans: a VM whose copy round left a snapshot chain on vSphere needs attention, says why in its details and offers the fix',async()=>{const f=await fixture(browser);try{
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:0,done:0,failed:0},vms:[
+   {id:'vm-a',name:'SQL01',wave:1,state:'ready',seeded:true,failures:0,attention:'vSphere says the VM\'s disks need consolidation after the replication snapshot was removed, so the VM still has a snapshot chain. Consolidate the disks with Prepare source (Delete snapshots and consolidate), or Snapshots > Consolidate in vSphere, then copy again.',cbtUntrusted:'the last copy round left the VM with a snapshot chain'},
+   {id:'vm-b',name:'APP02',wave:1,state:'ready',seeded:true,failures:0,attention:'The replication snapshot is still on the VM after the copy round (the operation timed out). The next copy round removes it first; if it stays, remove "Server Inventory and Migration Manager replication" in vSphere.'}]}];
+  await goTool(f,'plans');await f.page.waitForSelector('#mpRows tr[data-dp-id]');
+  assert((await f.page.locator('#mpRows tr[data-dp-id]').filter({hasText:'SQL01'}).innerText()).includes('Needs attention'),'the row says it needs attention');
+  assert(!(await f.page.locator('#mpRows').innerText()).includes('need consolidation'),'the full text stays in the details pane');
+  const pane=await mpPick(f,'SQL01');await f.page.waitForSelector('#mpPane [data-mp-attention="vm-a"]');
+  assert((await pane.innerText()).includes('need consolidation'),'the pane shows what is left');
+  assert(await f.page.locator('#mpPane [data-err-fix="consolidate"]').count(),'the pane offers Consolidate the disks');
+  await mpPick(f,'APP02');await f.page.waitForSelector('#mpPane [data-mp-attention="vm-b"]');
+  await f.page.locator('#mpPane [data-err-fix="retry"]').click();
+  for(let i=0;i<50&&!f.planCalls.some(c=>c.body.action==='sync');i++){await f.page.waitForTimeout(100);}
+  const sc=f.planCalls.find(c=>c.body.action==='sync');assert(sc&&sc.body.vmIds&&sc.body.vmIds[0]==='vm-b','Copy again now syncs that VM: '+JSON.stringify(sc&&sc.body));
+ }finally{await f.close();}});
  await check('Migration plans: one VM pauses by itself, the whole plan says what it holds, and an overdue cutover says why with Resume and cut over now',async()=>{const f=await fixture(browser);try{
   const due=new Date(Date.now()-3600000).toISOString();
   f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:true,cutovers:1,pausedVMs:0,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:2,waiting:0,copying:0,ready:2,testing:0,scheduled:1,done:0,failed:0},vms:[
@@ -5492,20 +5507,20 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('#settingsClose').click();assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Help > Settings protects production: free space kept, the stop level, copy caps and this computer\'s bandwidth; a copy that waits says why in a banner and in its plan row',async()=>{const f=await fixture(browser);try{
-  const defaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
+  const defaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,stopGB:20,growthPercent:10,growthMinGB:4,maxCopies:4,maxPerDatastore:2,maxPerSourceHost:2,maxPerTarget:2,maxRunningPerSourceHost:1,maxRunningPerDatastore:1,bandwidth:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}};
   f.state.production={settings:defaults,defaults:defaults,holds:[],active:[],running:0,limit:'no limit'};
   await f.page.locator('#helpMenuButton').click();await f.page.locator('#helpSettings').click();
   await f.page.waitForFunction(()=>document.querySelector('#pgReserveGB').value==='50');
-  assert.equal(await f.page.locator('#pgMaxCopies').inputValue(),'4');assert.equal(await f.page.locator('#pgPerDs').inputValue(),'2');
+  assert.equal(await f.page.locator('#pgMaxCopies').inputValue(),'4');assert.equal(await f.page.locator('#pgPerDs').inputValue(),'2');assert.equal(await f.page.locator('#pgRunHost').inputValue(),'1');assert.equal(await f.page.locator('#pgRunDs').inputValue(),'1');
   assert(/Nothing is waiting/.test(await f.page.locator('#pgHolds').textContent()));
   // A stop level above the reserve is refused inline and nothing changes.
   await f.page.locator('#pgStopPct').fill('20');await f.page.locator('#pgSave').click();
   await f.page.waitForFunction(()=>/must not be above/.test(document.querySelector('#pgStatus').textContent));assert(await f.page.locator('#pgStatus.error').isVisible());
   await f.page.locator('#pgDefaultsButton').click();assert.equal(await f.page.locator('#pgStopPct').inputValue(),'5');
-  await f.page.locator('#pgReserveGB').fill('100');await f.page.locator('#pgPerHost').selectOption('1');await f.page.locator('#pgBizMbps').fill('200');await f.page.locator('#pgOffMbps').fill('800');await f.page.locator('#pgBizStart').selectOption('8');await f.page.locator('#pgBizEnd').selectOption('18');
+  await f.page.locator('#pgReserveGB').fill('100');await f.page.locator('#pgPerHost').selectOption('1');await f.page.locator('#pgRunDs').selectOption('0');await f.page.locator('#pgBizMbps').fill('200');await f.page.locator('#pgOffMbps').fill('800');await f.page.locator('#pgBizStart').selectOption('8');await f.page.locator('#pgBizEnd').selectOption('18');
   await f.page.locator('#pgSave').click();await f.page.waitForFunction(()=>/^Saved\./.test(document.querySelector('#pgStatus').textContent));
   const saved=f.productionCalls[f.productionCalls.length-1];
-  assert.equal(saved.reserveGB,100);assert.equal(saved.maxPerSourceHost,1);assert.deepEqual(saved.bandwidth,{businessMbps:200,limitMbps:800,businessStart:8,businessEnd:18});
+  assert.equal(saved.reserveGB,100);assert.equal(saved.maxPerSourceHost,1);assert.equal(saved.maxRunningPerSourceHost,1);assert.equal(saved.maxRunningPerDatastore,0);assert.deepEqual(saved.bandwidth,{businessMbps:200,limitMbps:800,businessStart:8,businessEnd:18});
   await f.page.locator('#pgOffMbps').fill('fast');await f.page.locator('#pgSave').click();assert(/whole numbers/.test(await f.page.locator('#pgStatus').textContent()));
   await f.page.locator('#settingsClose').click();
   // A copy waits for space: the banner over the tools says why and opens the settings.
