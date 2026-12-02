@@ -1,3 +1,11 @@
+## Release preparation for 3.5.4
+
+3.5.4 release preparation (2026-12-02). All jobs and servers' Write reports writes migration, environment (as-built, capacity, hardware, storage, networks, licensing) and operations reports as an interactive web page, Word, PDF, Excel, CSV, Markdown or JSON, with an Options step, and every report on disk can be saved elsewhere with Save a copy (#544, #547, rule 170). CI reuses Linux checks for a tree that already passed them (#546, rule 85). The published upgrade starts from the signed v3.5.3 executable, SHA-256 dfdfeedeccaca3afd62e2101c3ad4fe9d3abc459f573ffc86974fe04a3f007ba. Reports from a real customer's estate and the Excel files in older Excel versions still need field validation.
+
+## Published 3.5.3
+
+v3.5.3 was published 2026-12-02 15:14 UTC (10:14 AM Eastern) from main 1cd01e41 (batch #545 merge commit c9898777 with #521, #536, #540, #542 and #543). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46909118390 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.2. Stable EXE SHA-256 dfdfeedeccaca3afd62e2101c3ad4fe9d3abc459f573ffc86974fe04a3f007ba, 36759336 bytes, the baseline for the next published-upgrade check. Not field-validated: the new icons and dark mode on a real high-DPI screen.
+
 ## Release preparation for 3.5.3
 
 3.5.3 release preparation (2026-12-02). Every feature has its own icon and the status bar buttons follow light and dark mode; every greyed-out button and menu item says why on hover; a VMware VM a plan cut over opens its new VM's console and its plan row from Discovery (#536, rules 166 to 168). A VM has the same actions in Migration plans, All jobs and servers, Roll back and Discovery (#540, rule 165). The published upgrade starts from the signed v3.5.2 executable, SHA-256 bc3982d3e1c36156010976298ff2ac98d6d02ae2c3c4ae93cf43a6e0d601193e. The new icons on a real high-DPI screen still need field validation.
