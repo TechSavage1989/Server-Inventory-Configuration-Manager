@@ -1,6 +1,6 @@
 package main
 
-// Role-aware cutover for SQL Server and domain controllers (AGENTS rule 144,
+// Role-aware cutover for SQL Server and domain controllers (AGENTS rule 145,
 // 2026-12-02, owner: MCHCDentalSQL-Replacement was cut over with blocks that
 // changed block tracking had missed, and SQL Server could not recover master
 // on the new VM while the row said Fixed up).
