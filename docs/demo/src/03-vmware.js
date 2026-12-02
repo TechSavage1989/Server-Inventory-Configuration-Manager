@@ -62,7 +62,7 @@ on('/api/vmware/connect',function(q){
   {at:1,log:'Read 4 datastores and 4 networks (2 distributed port groups).',msg:'Reading virtual machines.'},
   {at:2,log:'Read 16 virtual machines with their disks, adapters, snapshots and guest details from VMware Tools.',msg:'Checking readiness for every target.'},
   {at:1,log:'Wrote the readiness and discovery reports (HTML, Word, PDF) and the CSV files to '+outFolder+'.'}
- ],function(){forward(server,'vsphere');if(!VM.inventory){VM.inventory=clone(D.inventory);VM.plan=clone(D.plan);VM.plan.vms.forEach(function(p){if(!p.exclude){p.wave=0;p.hold=false;p.why='';}});VM.plan.waves=[];}var inv=VM.inventory;inv.server=server;inv.collectedAt=iso().slice(0,19)+'Z';V.summary=summarize(inv);V.inventorySerial++;V.outputFolder=outFolder;V.reportPath=outFolder+'\\VMware-Readiness-Report.html';V.discoveryPath=outFolder+'\\VMware-Discovery-Report.html';
+ ],function(){forward(server,'vsphere');if(!VM.inventory){VM.inventory=clone(D.inventory);VM.inventory.vms.forEach(function(v){if(/win/i.test(v.guestOs||'')&&v.powerState==='poweredOn'){v.roleScan=X.demoRoleScan(v);}});VM.plan=clone(D.plan);VM.plan.vms.forEach(function(p){if(!p.exclude){p.wave=0;p.hold=false;p.why='';}});VM.plan.waves=[];}var inv=VM.inventory;inv.server=server;inv.collectedAt=iso().slice(0,19)+'Z';V.summary=summarize(inv);V.inventorySerial++;V.outputFolder=outFolder;V.reportPath=outFolder+'\\VMware-Readiness-Report.html';V.discoveryPath=outFolder+'\\VMware-Discovery-Report.html';
   VM.plan.server=server;conns();end('connected','Read '+V.summary.vms+' VM(s) on '+V.summary.hosts+' host(s) from '+server+'.');});
  return J(202,{ok:true});
 });
@@ -353,6 +353,20 @@ on('/api/vmware/compare',function(q){if(q.method==='GET'){return J(200,Object.as
     {key:'addresses',label:'IP addresses',available:true,note:'',beforeCount:1,afterCount:1,added:0,removed:0,changed:0,expected:0,changes:[],more:0},
     {key:'shares',label:'Shares',available:true,note:'',beforeCount:4,afterCount:4,added:0,removed:0,changed:0,expected:0,changes:[],more:0}]};
   V.compareSerial++;end('connected','Compared: 6 changes, 5 expected after a move, 1 to review.');});return J(202,{ok:true});});
+
+/* ---------- Server roles found inside Windows (read only) ---------- */
+X.demoRoleHits=function(name,roles){var n=String(name||'').toLowerCase(),h=[];roles=roles||[];
+ if(roles.indexOf('sql')>=0||/sql/.test(n)){h.push({role:'sql',evidence:'service MSSQLSERVER (running)'});}
+ if(roles.indexOf('dc')>=0||/(^|[^a-z])dc\d*([^a-z]|$)/.test(n)){h.push({role:'dc',evidence:'Windows says it is a domain controller'},{role:'dns',evidence:'service DNS (running)'});}
+ if(/^fs|file/.test(n)){h.push({role:'file',evidence:'2 shared folders: Accounts, Projects'});}
+ if(/web|iis/.test(n)){h.push({role:'iis',evidence:'service W3SVC (running)'});}
+ if(/print/.test(n)){h.push({role:'print',evidence:'1 shared printer: Front desk'});}
+ return h;};
+X.demoRoleScan=function(v){return {checkedAt:iso(),computer:v.guestHostName||v.name.toLowerCase()+'.example.com',via:'winrm',found:X.demoRoleHits(v.name,[])};};
+var roleAsk=[];
+on('/api/vmware/roles',function(q){if(q.method==='GET'){return ok({roleDetect:S.roleDetect});}var ids=(q.data.ids||[]).filter(function(id){return findVM(id);});if(!ids.length){return bad('Those VMs have no computer name or address to reach.');}
+ ids.forEach(function(id){if(S.roleDetect.running.indexOf(id)<0){S.roleDetect.running.push(id);roleAsk.push({id:id,t:0});}});return ok({asked:ids.length,roleDetect:S.roleDetect});});
+tickers.push(function(){roleAsk=roleAsk.filter(function(r){r.t++;if(r.t<3){return true;}var v=findVM(r.id);if(v){v.roleScan=X.demoRoleScan(v);V.inventorySerial++;}S.roleDetect.running=S.roleDetect.running.filter(function(x){return x!==r.id;});return false;});});
 
 /* ---------- SQL Server and domain controller checks ---------- */
 var pf=null;

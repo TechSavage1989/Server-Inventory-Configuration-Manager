@@ -110,6 +110,7 @@ func (a *application) applySavedPreflight(inventory *vmInventory) {
 		return
 	}
 	applyPreflightResults(inventory, a.loadPreflightStore(inventory.Server), time.Now())
+	a.applySavedRoleScans(inventory)
 }
 
 // handlePreflight runs the checks (/run), stops between servers (/stop) or
@@ -281,6 +282,7 @@ func (a *application) runPreflight(items []preflightItemState, checks []string, 
 			check.Facts = facts
 		}
 		check.Summary = preflightFacts(check)
+		a.noteRoleScan(server, item.ID, "", vmRoleScanFrom(item.Computer, item.Via, facts, err, time.Now()))
 		saved[item.ID] = check
 		summary, state := preflightItemSummary(check), "done"
 		if check.Error != "" {
@@ -396,7 +398,7 @@ func (a *application) runPreflightScript(item preflightItemState, checks []strin
 		return nil, err
 	}
 	resultPath := filepath.Join(directory, "Result.json")
-	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-Transport", item.Via, "-ResultPath", resultPath, "-Checks", strings.Join(checks, ",")}
+	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-Transport", item.Via, "-ResultPath", resultPath, "-Checks", strings.Join(preflightWithRoles(checks), ",")}
 	if item.Via == "direct" {
 		arguments = append(arguments, "-VMName", item.Computer)
 	} else {

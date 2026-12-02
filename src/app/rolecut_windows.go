@@ -36,6 +36,11 @@ func (a *application) decoratePlanRoles(plans []mbPlanView) {
 		for j := range plans[i].VMs {
 			vm := plans[i].VMs[j].mbVM
 			plans[i].VMs[j].Roles, plans[i].VMs[j].RoleWhy = t.RolesOf(plan, &vm)
+			if _, m, err := t.machine(plan, &vm); err == nil {
+				plans[i].VMs[j].Found = vmRoleBadges(m, vm.Role)
+			} else if vm.Role != "" {
+				plans[i].VMs[j].Found = vmRoleBadges(vmMachine{Name: vm.Name}, vm.Role)
+			}
 		}
 	}
 }

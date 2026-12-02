@@ -8,7 +8,7 @@ param(
 )
 
 # Optional domain controller and SQL Server checks for readiness
-# (preflight.go). Everything here only reads: nothing is installed, copied,
+# (preflight.go), and the server roles Windows runs (vmroles.go). Everything here only reads: nothing is installed, copied,
 # started as a service or task, or changed on the server being checked.
 #   winrm   the server over the network (Invoke-Command -ComputerName)
 #   direct  a VM on this Hyper-V host through PowerShell Direct
@@ -37,7 +37,7 @@ function Write-Result {
 
 # Runs inside the server being checked. Returns the facts as JSON text.
 $insideServer = {
-    param([bool]$WantDC, [bool]$WantSQL)
+    param([bool]$WantDC, [bool]$WantSQL, [bool]$WantRoles)
     $ErrorActionPreference = 'Stop'
     function Get-RegValue {
         param([string]$Path, [string]$Name)
@@ -256,6 +256,33 @@ $insideServer = {
         $sql.errors = @($errors)
         $out.sql = $sql
     }
+    if ($WantRoles) {
+        # Server roles (vmroles.go): only reads which role services are
+        # installed, the domain role, shared folders and printers and the
+        # Remote Desktop mode.
+        $roles = @{ checked = $true; domainRole = [int]$computerSystem.DomainRole; rdsMode = -1 }
+        $roleErrors = New-Object System.Collections.ArrayList
+        $names = @('MSSQLSERVER', 'NTDS', 'DNS', 'DHCPServer', 'W3SVC', 'vmms', 'MSExchangeIS', 'MSExchangeTransport', 'MSExchangeFrontEndTransport', 'Tssdis', 'TermServLicensing', 'TSGateway', 'CertSvc')
+        try {
+            $roles.services = @(Get-WmiObject -Class Win32_Service -ErrorAction Stop | Where-Object { ($names -contains [string]$_.Name) -or ([string]$_.Name -like 'MSSQL$*') } | ForEach-Object { @{ name = [string]$_.Name; state = [string]$_.State; startMode = [string]$_.StartMode } })
+        }
+        catch { [void]$roleErrors.Add('Services could not be read: ' + $_.Exception.Message) }
+        try {
+            $roles.shares = @(Get-WmiObject -Class Win32_Share -Filter 'Type = 0' -ErrorAction Stop | Where-Object { -not ([string]$_.Name).EndsWith('$') } | ForEach-Object { [string]$_.Name })
+        }
+        catch { [void]$roleErrors.Add('Shares could not be read: ' + $_.Exception.Message) }
+        try {
+            $roles.sharedPrinters = @(Get-WmiObject -Class Win32_Printer -Filter 'Shared = TRUE' -ErrorAction Stop | ForEach-Object { [string]$_.Name })
+        }
+        catch { [void]$roleErrors.Add('Printers could not be read: ' + $_.Exception.Message) }
+        try {
+            $terminal = Get-WmiObject -Namespace 'root\cimv2\TerminalServices' -Class Win32_TerminalServiceSetting -ErrorAction Stop | Select-Object -First 1
+            if ($terminal) { $roles.rdsMode = [int]$terminal.TerminalServerMode }
+        }
+        catch { }
+        $roles.errors = @($roleErrors)
+        $out.roles = $roles
+    }
     return (ConvertTo-Json -InputObject $out -Depth 8 -Compress)
 }
 
@@ -278,8 +305,9 @@ if ($CredentialFromInput) {
 $wanted = @($Checks.Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() })
 $wantDC = $wanted -contains 'dc'
 $wantSQL = $wanted -contains 'sql'
+$wantRoles = $wanted -contains 'roles'
 try {
-    $parameters = @{ ScriptBlock = $insideServer; ArgumentList = @($wantDC, $wantSQL); ErrorAction = 'Stop' }
+    $parameters = @{ ScriptBlock = $insideServer; ArgumentList = @($wantDC, $wantSQL, $wantRoles); ErrorAction = 'Stop' }
     if ($credential) { $parameters.Credential = $credential }
     if ($Transport -eq 'direct') {
         if (-not $VMName) { throw 'No VM name was given.' }
