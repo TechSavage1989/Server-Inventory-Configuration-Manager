@@ -2,7 +2,7 @@
 
 3.5.4's Write reports showed no reports in its first step: the application sent each report's group as a heading ("Migration") while the page matched group IDs ("migration"), and the test page's fake list had no groups, so the workspace check passed. The groups are IDs again (`srGroupMigration` and the rest), the page puts a report of any unknown group under Other reports and says plainly when the list is empty, and `TestReportPickerListsEveryReportKind` fails when a report's group, as the page receives it, is not one the page's `SR_GROUPS` draws (also for the demo's list).
 
-## Unreleased: reports redesigned in the Discovery report's style (AGENTS rule 170)
+## Reports redesigned in the Discovery report's style (3.5.6, AGENTS rule 170)
 
 Status, environment and operations reports now look and work like the Discovery and readiness report: a side tree, a summary page with key numbers and a card per environment, one page per cluster, vCenter or host with collapsible sections, sortable and filterable tables, tiles that filter rows, role badges and a dark look. An environment read twice (a cluster and one node, a vCenter and one ESXi host) is reported once, and empty tables, columns and sections are left out and listed once on the summary. Word and PDF follow the same grouping. Tests: `statusreports_tidy_test.go`. Samples: `SIMM_STATUS_SAMPLES=<folder> go test -run TestWriteSampleStatusReports ./src/app`. Not field-validated: reports of a real customer estate with many clusters.
 
@@ -13,6 +13,10 @@ All jobs and servers' Write reports… opens a wizard: pick any of six reports (
 ## Release preparation for 3.5.5
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
+
+## Release preparation for 3.5.6
+
+Status, environment and operations reports look and work like the Discovery and readiness report: a side tree, a summary page, one page per cluster, vCenter or host, an environment read twice reported once, and empty tables and columns left out (#556, rule 170). The published upgrade starts from the signed v3.5.5 executable, SHA-256 f64cab864b9fc5a1f5a95a692ae0a06524a2fa2dd446bb6595e5e8cf581d97fe. Reports of a real customer estate with many clusters still need field validation.
 
 ## Published 3.5.5
 
