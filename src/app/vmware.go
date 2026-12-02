@@ -1419,7 +1419,8 @@ func (a *application) runGuestEngine(mode string, plan []byte) (json.RawMessage,
 	target := a.guestRemote
 	a.mu.Unlock()
 	if target.Mode != "" && target.Mode != "local" {
-		return a.runGuestRemote(target, mode, plan)
+		result, err := a.runGuestRemote(target, mode, plan)
+		return result, guestNotOnHostError(target, a.computerName, err)
 	}
 	runtimeDir, script, err := a.prepareRestoreEngineNamed("Guest-", guestEngineName)
 	if err != nil {

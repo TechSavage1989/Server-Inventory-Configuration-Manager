@@ -1599,6 +1599,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
               <div data-pf-os="windows">
                 <h3 class="nw-heading">Record its settings before the cutover (optional)</h3>
                 <p class="migrate-help">Reads IP settings, disks, drivers, running services and activation while the machine still runs on the old platform, so they can be put back after the move. It changes nothing. A VMware VM moved by this application has its IP settings recorded from vCenter already.</p>
+                <p class="migrate-help hidden" id="pfRecordNote"></p>
                 <div class="migrate-row"><button class="primary-button" id="vmGuestCapture" type="button">Record settings</button><button class="secondary-button" id="vmGuestLoad" type="button">Load a recording&hellip;</button><button class="secondary-button" id="vmGuestOpen" type="button">Open work folder</button></div>
                 <div class="migrate-inline-status" id="vmGuestMessage" role="status" aria-live="polite"></div>
               <div class="restore-facts hidden" id="vmGuestFacts"><div><span class="restore-fact-label">Computer</span><span class="restore-fact-value" id="vmGuestComputer"></span></div><div><span class="restore-fact-label">Running on</span><span class="restore-fact-value" id="vmGuestPlatform"></span></div><div><span class="restore-fact-label">Windows</span><span class="restore-fact-value" id="vmGuestOs"></span></div><div><span class="restore-fact-label">Recorded</span><span class="restore-fact-value" id="vmGuestRecorded"></span></div></div>
@@ -6389,6 +6390,27 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Fixed panels register with o.keep and are refreshed on every state.
   function signInRefreshAll(){signInStatic.forEach(function(c){c.refresh();});Array.prototype.forEach.call(document.querySelectorAll('[data-signin-name]'),function(n){n.textContent=signInLabel();});}
   function signInLabel(){var me=latestState&&latestState.signedInAccount;return me?'My current sign-in ('+me+')':'My current sign-in';}
+  // Account names typed into a "different account" field are remembered on
+  // this computer (names only, never a password) and filled in by default the
+  // next time, per kind of field and then from any field; with none yet, the
+  // current sign-in (DOMAIN\user) is the default (owner 2026-12-02: "autofill
+  // with the currently or previously used domain or local account name").
+  function acctKeyOf(key){return String(key||'').replace(/^hvwait-.*/,'hvwait');}
+  function acctLast(key){var v='';try{v=localStorage.getItem('simm.account.'+acctKeyOf(key))||localStorage.getItem('simm.account.last')||'';}catch(e){}return trimText(v);}
+  function acctRemember(key,name){name=trimText(name);if(!name||name.length>256){return;}try{localStorage.setItem('simm.account.'+acctKeyOf(key),name);localStorage.setItem('simm.account.last',name);}catch(e){}}
+  function acctDefault(key){return acctLast(key)||trimText((latestState&&latestState.signedInAccount)||'');}
+  // acctFill fills an empty account box (not while someone types in it) and
+  // remembers what is typed there. quiet skips the input event.
+  function acctFill(input,key,quiet,first){
+    if(!input||input.type!=='text'){return;}
+    if(!input._acct){input._acct=true;input.addEventListener('change',function(){acctRemember(key,input.value);});}
+    if(document.activeElement===input){return;}
+    var v=trimText(first||'')||acctDefault(key),now=trimText(input.value);if(!v||now===v){return;}
+    // A value filled here is replaced by a better one (an account the server
+    // holds) until someone types; a typed value is never replaced.
+    if(now&&now!==input._acctAuto){return;}
+    input.value=v;input._acctAuto=v;if(!quiet){input.dispatchEvent(new Event('input',{bubbles:true}));}
+  }
   function signInChoice(o){
     // An account the server already holds is never shown as the sign-in.
     if(o.held&&o.held()){signInChoices[o.key]='other';}else if(!signInChoices[o.key]){signInChoices[o.key]='current';}
@@ -6407,6 +6429,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var n=c&&o.note?o.note():'';note.textContent=n||'';note.classList.toggle('hidden',!n);
       (o.fields||[]).forEach(function(f){if(f){f.classList.toggle('hidden',c);}});
       if(c&&o.clear){o.clear();}
+      if(!c&&!locked){var u=o.user?o.user():(o.focus&&o.focus());acctFill(u,o.key,!!o.quietFill,o.suggest?o.suggest():'');}
     }
     cur.input.addEventListener('change',function(){if(!cur.input.checked){return;}signInChoices[o.key]='current';apply();if(o.onCurrent){o.onCurrent();}});
     oth.input.addEventListener('change',function(){if(!oth.input.checked){return;}signInChoices[o.key]='other';apply();if(o.onOther){o.onOther();}var f=o.focus&&o.focus();if(f&&f.focus){f.focus();}});
@@ -6886,6 +6909,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(migrateIsRunning()||vmwareIsRunning()||convertIsRunning()){return (busyWhy()||{text:'Another step is running.'}).text;}
     if(!trimText(byId('rlOld').value)){return 'Type the old server’s name.';}
     if(!rlOldSign.current()&&!trimText(byId('rlOldUser').value)){return 'Type the account for the old server, or use your current sign-in.';}
+    if(!rlOldSign.current()&&!byId('rlOldPassword').value&&trimText(byId('rlOldUser').value)!==(rlState().oldUser||'')){return 'Type the password for the old server.';}
     return '';
   }
   function rlLookedAt(){var m=rlState(),old=trimText(byId('rlOld').value);return !!(m.discovery&&old&&(old.toLowerCase()===String(m.old||'').toLowerCase()||old.split('.')[0].toLowerCase()===String(m.old||'').split('.')[0].toLowerCase()));}
@@ -6898,6 +6922,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!rlNewHere()){
       if(!trimText(byId('rlNew').value)){return 'Type the new server’s name.';}
       if(!rlNewSign.current()&&!trimText(byId('rlNewUser').value)){return 'Type the account for the new server, or use your current sign-in.';}
+      if(!rlNewSign.current()&&!byId('rlNewPassword').value&&trimText(byId('rlNewUser').value)!==(rlState().newUser||'')){return 'Type the password for the new server.';}
     }else if(latestState&&latestState.isAdministrator===false){return 'Run the application as administrator to restore onto this server.';}
     return '';
   }
@@ -9910,7 +9935,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       // needs its password and cannot reuse this Windows sign-in.
       var me=(latestState&&latestState.signedInAccount)||'';
       [['user','Guest administrator account','text','EXAMPLE\\admin or .\\Administrator'],['password','Password','password','']].forEach(function(x){var label=el('label','vm-field'),input=document.createElement('input');input.type=x[2];input.maxLength=256;input.autocomplete='off';input.spellcheck=false;input.id=prefix+x[0].charAt(0).toUpperCase()+x[0].slice(1);if(x[3]){input.placeholder=x[3];}
-        if(x[0]==='user'&&!vmGaForm.user&&!ga.user&&me){vmGaForm.user=me;}
+        if(x[0]==='user'&&!vmGaForm.user&&!ga.user&&(acctLast('guestAuto')||me)){vmGaForm.user=acctLast('guestAuto')||me;}
+        if(x[0]==='user'){input.addEventListener('change',function(){acctRemember('guestAuto',input.value);});}
         input.value=vmGaForm[x[0]]||(x[0]==='user'?ga.user||'':'');input.addEventListener('input',function(){vmGaForm[x[0]]=input.value;var st=byId(prefix+'Status');if(st&&/error/.test(st.className)){st.textContent='';st.className='migrate-inline-status';}});
         if(x[0]==='password'){input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var u=byId(prefix+'Use');if(u){u.click();}}});}
         label.appendChild(el('span','',x[1]));label.appendChild(input);wrap.appendChild(label);});
@@ -10082,7 +10108,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // fxWindowsUp says how long Windows has run in a VM whose offline fix-up
   // has not reported yet (the host's last answer), or -1.
   function fxWindowsUp(f){var m=/Windows has been running for (\d+) s/.exec(String(f&&f.lastTry||''));return m?Number(m[1]):-1;}
-  function fxWaitLabel(f){return fxWindowsUp(f)>=0?'Windows is up; waiting for the fix-up to report':'Waiting for Windows to start';}
+  function fxRunningInside(f){return /fix-up has started inside it/.test(String(f&&f.lastTry||''));}
+  function fxWaitLabel(f){return fxRunningInside(f)?'The fix-up is running inside Windows':fxWindowsUp(f)>=0?'Windows is up; waiting for the fix-up to report':'Waiting for Windows to start';}
   // Check now (2026-12-01, owner: "i'd like a manual recheck or refresh
   // option"): ends a waiting step's sleep so it asks at once (/api/checknow).
   // Changes nothing itself; the answer shows where the step's status is.
@@ -10986,7 +11013,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(fill){byId('vmGuestVmName').value=f.vm||'';byId('vmGuestComputerName').value=f.computer||'';byId('vmGuestUser').value=f.user||'';}
     // The guest administrator account held for the automatic fix-up reaches
     // the same new VMs; the server reuses its password for that name.
-    var ga=v.guestAuto||{};if((f.mode==='direct'||f.mode==='hostdirect')&&ga.user&&!trimText(byId('vmGuestUser').value)&&!f.user){byId('vmGuestUser').value=ga.user;signInChoices.vmGuest='other';}
+    var ga=v.guestAuto||{};if((f.mode==='direct'||f.mode==='hostdirect')&&ga.user&&(!trimText(byId('vmGuestUser').value)||byId('vmGuestUser').value===byId('vmGuestUser')._acctAuto)&&!f.user){byId('vmGuestUser').value=ga.user;signInChoices.vmGuest='other';}
     if(f.mode==='direct'||f.mode==='hostdirect'){vmGuestLoadVMs(f.mode,false);}
     vmGuestSignIn.refresh();
     byId('vmGuestUser').placeholder='.\\Administrator or DOMAIN\\admin';
@@ -11007,7 +11034,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // The machine's account: the current sign-in reaches it over PowerShell
   // remoting; PowerShell Direct signs in to Windows inside the VM and always
   // needs an account of the VM and its password.
-  var vmGuestSignIn=signInChoice({key:'vmGuest',fields:[],
+  var vmGuestSignIn=signInChoice({key:'vmGuest',fields:[],quietFill:true,user:function(){return byId('vmGuestUser');},suggest:function(){var g=(vmwareState()||{}).guestAuto||{};return g.user||'';},
     cant:function(){var m=(vmGuestForm||{}).mode;return m==='direct'||m==='hostdirect'?'PowerShell Direct signs in to Windows inside the VM, which needs an administrator account of the VM and its password. Windows cannot pass your sign-in into a VM.':'';},
     clear:function(){byId('vmGuestUser').value='';byId('vmGuestPassword').value='';if(vmGuestForm){vmGuestForm.user='';}},
     locked:function(){return byId('vmGuestUse').disabled;},focus:function(){return byId('vmGuestUser');},
@@ -11043,7 +11070,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function vmGuestUse(){
     var f=vmGuestForm||{},body={mode:f.mode,vm:trimText(byId('vmGuestVmName').value),computer:trimText(byId('vmGuestComputerName').value),host:byId('vmGuestHost').value,user:trimText(byId('vmGuestUser').value),password:byId('vmGuestPassword').value,keepPassword:true};
     if(f.mode==='winrm'&&!body.vm&&vmGuestForm.vm){body.vm=vmGuestForm.vm;}
-    vmPost('/api/vmware/guest-target',body,'vmGuestMessage',function(err){byId('vmGuestPassword').value='';pf.err=err||'';if(err){pfRender();return;}vmGuestFormTouched=false;pfGo(f.mode==='winrm'||f.mode==='local'?2:3);
+    vmPost('/api/vmware/guest-target',body,'vmGuestMessage',function(err){byId('vmGuestPassword').value='';pf.err=err||'';if(err){pfRender();return;}vmGuestFormTouched=false;pfGo(2);
       if(f.mode!=='local'){setTimeout(function(){runVmGuest('status','Reading '+(body.vm||body.computer)+' as it is now.');},300);}});
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="vmGuestMode"]'),function(r){r.addEventListener('change',function(){if(!vmGuestForm){vmGuestForm={};}vmGuestForm.mode=r.value;vmGuestFormTouched=true;renderVmGuestTarget(false);syncVmButtons();});});
@@ -11187,7 +11214,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else if(pf.step===1){var need=(m==='direct'||m==='hostdirect')&&!trimText(byId('vmGuestVmName').value)?'Pick or type the VM.':(m==='winrm'&&!trimText(byId('vmGuestComputerName').value)?'Type the computer\'s name or address.':'');
       why=use.disabled?'Wait for the running step to finish.':need;if(need){use.disabled=true;}use.textContent=m==='local'?'Use this computer':'Sign in and continue';}
     else if(pf.step===2&&linux){why=byId('lxWhy').textContent;}
-    else if(pf.step===2){next.disabled=false;next.textContent='Next';why=vmGuest&&vmGuest.Capture?'':'Optional: record settings first, or go on.';}
+    else if(pf.step===2){next.disabled=false;next.textContent='Next';why=vmGuest&&vmGuest.Capture?'':'Optional: record settings first, or go on.';
+      // A VM reached through PowerShell Direct already runs on Hyper-V: there
+      // is nothing left to record from it, so say which recording the fix-up
+      // uses instead of offering a Record settings that cannot work.
+      var pfVmName=trimText(byId('vmGuestVmName').value).toLowerCase(),pfMoved=vmGuestVMs.list.filter(function(x){return String(x.name).toLowerCase()===pfVmName&&x.cutOver&&!/^0001-/.test(String(x.cutOver));})[0];
+      var onHv=(m==='direct'||m==='hostdirect')&&!!pfMoved,rn=byId('pfRecordNote');byId('vmGuestCapture').classList.toggle('hidden',onHv);rn.classList.toggle('hidden',!onHv);
+      if(onHv){rn.textContent=pfMoved.name+' was already cut over to Hyper-V, so there is nothing to record from it now. '+(t.kept?'The fix-up uses the settings recorded '+(t.keptSource?'from '+t.keptSource:'before the move')+(t.keptAt?' on '+String(t.keptAt).replace('T',' ').slice(0,16):'')+'.':'No recording from before the move is kept for it here; load one if you have it, or go on: Check and fix reads it as it is now.');why='';}}
     else if(pf.step===3){why=status.disabled?(vmGuestNeedsAdmin()&&!(latestState&&latestState.isAdministrator)?'Run the application as administrator.':'Wait for the running step to finish.'):'';}
     var err=pf.step===1&&!linux&&pf.err;wzWhy(byId('pfWhy'),err||why,!!err);
     pfRenderOffline(m,linux);
@@ -15350,7 +15383,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!f){it.state='todo';it.text='No fix-up result is recorded for this VM.';it.action=next('Fix up now');return it;}
     var steps=vmArr(f.steps),check=steps.filter(function(s){return s.status==='warning'||s.status==='failed';}).length,notes=steps.filter(function(s){return s.status==='note';}).length;
     if(f.state==='waiting'){var since=mpTime(f.started)?Math.max(0,(Date.now()-new Date(f.started).getTime())/1000):0,hint=f.lastTry?vmFixWaitHint(f.lastTry):'';
-      it.state='run';it.text=(fxWindowsUp(f)>=0?'Windows is up ('+mpDuration(fxWindowsUp(f))+'); waiting for the fix-up inside it to report':'Waiting for Windows to start')+' ('+mpDuration(since)+' so far).'+(hint?' '+acFirst(hint):'');
+      it.state='run';it.text=(fxRunningInside(f)?'Windows is up ('+mpDuration(fxWindowsUp(f))+'); the fix-up is running inside it':fxWindowsUp(f)>=0?'Windows is up ('+mpDuration(fxWindowsUp(f))+'); waiting for the fix-up inside it to report':'Waiting for Windows to start')+' ('+mpDuration(since)+' so far).'+(hint?' '+acFirst(hint):'');
       it.action=acAct('Check now','data-check-now','fixup:'+c.name,function(){request('POST','/api/checknow',{kind:'fixup',name:c.name},function(err,data){if(err){notice(data&&data.say?data:err,true);return;}notice((data&&data.message)||'Asking again now.');});},'Asks '+c.name+' again now instead of waiting for the next try. Changes nothing.');return it;}
     if(f.state==='running'){it.state='run';it.text='Putting the IP settings, drivers and disks in place.';return it;}
     if(f.state==='done'){it.state='ok';it.text=f.via==='by hand'?acFirst(f.message):('IP settings, drivers and disks are in place.'+(notes?' '+notes+' note'+(notes===1?'':'s')+' in Details.':''));return it;}

@@ -326,3 +326,25 @@ func guestPickKept(found []guestKeptFile) guestKeptFile {
 	}
 	return guestKeptFile{}
 }
+
+// guestNotOnHostError turns PowerShell Direct's "unable to find a virtual
+// machine with name" into what to do (2026-12-02, MCHCAI: Record settings
+// looked on this host while the VM ran on another node of the cluster).
+func guestNotOnHostError(target guestTarget, here string, err error) error {
+	if err == nil || (target.Mode != "direct" && target.Mode != "hostdirect") {
+		return err
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "unable to find a virtual machine with name") {
+		return err
+	}
+	name := strings.TrimSpace(target.VM)
+	if target.Mode == "hostdirect" {
+		host := strings.TrimSpace(target.Host)
+		return errors.New(name + " is not on " + host + ". In step 1 or the Hyper-V host list, pick the node it runs on, or pick it from the VM list, which shows each VM's node.")
+	}
+	where := "this Hyper-V host"
+	if strings.TrimSpace(here) != "" {
+		where += " (" + strings.TrimSpace(here) + ")"
+	}
+	return errors.New(name + " is not on " + where + ". If it runs on another node of the cluster, pick \"A VM on the connected Hyper-V host or cluster\" in step 1 and choose that node.")
+}
