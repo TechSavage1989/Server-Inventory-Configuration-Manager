@@ -261,6 +261,9 @@ type mbVM struct {
 	// Volumes is what each partition of the copies holds (NTFS, BitLocker
 	// and so on), read from the copies after each round (vmvolumes.go).
 	Volumes []vmVolumeInfo `json:"volumes,omitempty"`
+	// Diag is the latest Diagnose start problem result and boot test
+	// (movebatch_diagnose.go).
+	Diag *mbDiag `json:"diag,omitempty"`
 	// CutoverPoint makes the cutover start the new VM from an earlier
 	// recovery point: the source is shut down and its last changes copied
 	// as usual (kept as a point too), then the copies go back to this point
@@ -309,6 +312,9 @@ type mbVM struct {
 	GateOverride time.Time    `json:"gateOverride,omitempty"`
 	// testPoint is the point StartTest asks the target for (not saved).
 	testPoint time.Time
+	// bootTest makes StartTest build Diagnose start problem's plain boot
+	// test VM instead of the plan's test VM (not saved).
+	bootTest bool
 }
 
 // mbPointsTarget is a target whose copies keep recovery points.
@@ -613,6 +619,12 @@ func mbDue(plans []*mbPlan, now time.Time, limit int, gate func(mbWork) string) 
 				// Its copies are being read back; it syncs once that ends.
 				continue
 			}
+			if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+				// A boot test VM may run on children of the copies, or the
+				// new VM's disk is being read; nothing writes to the
+				// copies meanwhile.
+				continue
+			}
 			if mbLeftoverBusy(vm) {
 				// A VM an earlier cutover left is being removed and the
 				// copies may be checked; nothing writes to them meanwhile.
@@ -902,8 +914,10 @@ type mbRunner struct {
 	logVM func(vm, text string)
 	// act, when set, records the outcome of a cutover among the VM's
 	// recent actions (vmactions.go).
-	act       func(vm, plan, result, text string)
-	now       func() time.Time
+	act func(vm, plan, result, text string)
+	now func() time.Time
+	// diagPoll, when set, is how often a boot test asks the host (tests).
+	diagPoll  time.Duration
 	live      map[string]*mbLive
 	throttles map[string]*vmThrottle
 	cancels   map[string]context.CancelFunc
@@ -1003,6 +1017,7 @@ func (r *mbRunner) Load() error {
 	mbRollbackInterrupted(plans)
 	mbRebalanceInterrupted(plans)
 	mbLeftoverInterrupted(plans)
+	mbDiagInterrupted(plans)
 	mbMarkAdoptableAll(plans)
 	r.plans = plans
 	return nil
@@ -1266,6 +1281,9 @@ func mbSyncSkipReason(vm *mbVM) string {
 	if vm.Paused && vm.State != mbDone {
 		return vm.Name + " is paused; resume it to sync"
 	}
+	if mbBootTestHolds(vm) || mbDiagBusy(vm) {
+		return vm.Name + " is being checked (Diagnose start problem); it syncs when that ends"
+	}
 	if vm.Leftover != nil {
 		return vm.Name + " does not sync while a VM named " + vm.Name + " is on the Hyper-V host, because it may run on the copies"
 	}
@@ -1343,6 +1361,8 @@ func mbCanCutOver(vm *mbVM) string {
 		return vm.Name + " is being cut over"
 	case mbLeftoverBusy(vm):
 		return vm.Name + " is being cleaned up; it cuts over when that ends"
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		return vm.Name + " is being checked (Diagnose start problem); cut it over when that ends"
 	case !vm.Seeded && !mbOffline(vm):
 		return vm.Name + " has not finished its first copy yet"
 	}
@@ -2294,6 +2314,9 @@ func (r *mbRunner) StartTestAt(ctx context.Context, id, vmID string, point time.
 	case mbVerifyRunning(vm):
 		r.mu.Unlock()
 		return errors.New(vm.Name + "'s copy is being verified; test it once that ends")
+	case mbBootTestHolds(vm) || mbDiagBusy(vm):
+		r.mu.Unlock()
+		return errors.New(vm.Name + " has a boot test VM on its copies; remove it first")
 	case vm.State != mbReady && !(vm.State == mbFailed && vm.Seeded && !point.IsZero()):
 		r.mu.Unlock()
 		return errors.New(vm.Name + " must be in sync (its last round finished) to test it, or choose one of its recovery points")

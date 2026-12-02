@@ -177,6 +177,10 @@ type mbHostTarget struct{ a *application }
 // machine finds the plan VM in the live inventory, by ID and name.
 func (t *mbHostTarget) machine(plan *mbPlan, vm *mbVM) (*vmInventory, vmMachine, error) {
 	a := t.a
+	if vm.bootTest {
+		m, err := a.diagMachine(plan, vm)
+		return nil, m, err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	inventory := a.vmware.inventoryFor(plan.Server)
@@ -365,7 +369,12 @@ func (t *mbHostTarget) Create(ctx context.Context, plan *mbPlan, vm *mbVM, resul
 	return id, notes, nil
 }
 
-func mbTestName(vm *mbVM) string { return vm.Name + "-TEST" }
+func mbTestName(vm *mbVM) string {
+	if vm.bootTest {
+		return mbBootTestName(vm)
+	}
+	return vm.Name + "-TEST"
+}
 
 func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, log func(string)) (*mbTest, error) {
 	_, m, err := t.machine(plan, vm)
@@ -397,7 +406,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	}
 	switches := map[string]string{}
 	for _, nic := range m.NICs {
-		switches[nic.Network] = mbSettingsFor(plan.Settings, vm).TestSwitch
+		switches[nic.Network] = mbTestSwitch(plan, vm)
 	}
 	hyperV, err := mbHyperVPlanFor(m, vm, nil, vmHyperVOptions{Folder: testRoot, Disks: children, Switches: switches, Start: true, LeavePhysicalRDM: mbLeavesRDM(vm)})
 	if err != nil {
@@ -408,6 +417,7 @@ func (t *mbHostTarget) StartTest(ctx context.Context, plan *mbPlan, vm *mbVM, lo
 	for index := range hyperV.Adapters {
 		hyperV.Adapters[index].VLAN, hyperV.Adapters[index].MAC = 0, ""
 	}
+	mbPlainBootTest(hyperV, plan, vm)
 	test := &mbTest{Name: name, Folder: vm.CopyFolder, Copies: copies, Children: children, Started: time.Now().UTC()}
 	log("Making the test VM " + name + " on differencing disks.")
 	out, err := vmRunPowerShell(replFailoverScriptWith(hyperV, vm.CopyFolder, copies, children, built != nil))
@@ -1079,6 +1089,44 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			return
 		}
 		err = runner.BeginRollbackAction(input.ID, input.VMIDs[0], input.Action == "migrateAgain")
+	case "diagnose", "diagBootTest", "diagEndBootTest", "diagTurnOff", "diagNewIdentity":
+		// Diagnose start problem (movebatch_diagnose.go). Checking and the
+		// boot test change nothing on the new VM or the copies; turning a
+		// VM whose Windows is not running off and giving it its own
+		// hardware ID are confirmed with the VM's name (rule 55).
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.Action == "diagTurnOff" || input.Action == "diagNewIdentity" {
+			name := ""
+			plans, _, _ := runner.View()
+			for _, p := range plans {
+				if p.ID == input.ID {
+					for _, v := range p.VMs {
+						if v.ID == input.VMIDs[0] {
+							name = v.Name
+						}
+					}
+				}
+			}
+			if name == "" || !strings.EqualFold(strings.TrimSpace(input.Confirm), name) {
+				fail(http.StatusBadRequest, "Confirm with the VM's name.")
+				return
+			}
+		}
+		switch input.Action {
+		case "diagnose":
+			err = runner.BeginDiagnose(input.ID, input.VMIDs[0])
+		case "diagBootTest":
+			err = runner.BeginBootTest(input.ID, input.VMIDs[0])
+		case "diagEndBootTest":
+			err = runner.BeginEndBootTest(input.ID, input.VMIDs[0])
+		case "diagTurnOff":
+			err = runner.BeginDiagTurnOff(input.ID, input.VMIDs[0])
+		case "diagNewIdentity":
+			err = runner.BeginDiagIdentity(input.ID, input.VMIDs[0])
+		}
 	case "checkLeftover":
 		// Look for a VM under the new VM's name now (read only,
 		// movebatch_leftover.go).

@@ -184,6 +184,8 @@ func (r *mbRunner) BeginRollbackAction(id, vmID string, again bool) error {
 		err = fmt.Errorf("%s is not rolled back", vm.Name)
 	case vm.RolledBack.Step != "":
 		err = fmt.Errorf("%s is busy: %s", vm.Name, mbRollbackText(vm.RolledBack))
+	case mbDiagBusy(vm) || mbBootTestHolds(vm):
+		err = fmt.Errorf("%s is being checked (Diagnose start problem); try again when that ends, or remove its boot test VM", vm.Name)
 	case !again && !vm.RolledBack.Deleted.IsZero():
 		err = fmt.Errorf("the new VM of %s was already deleted", vm.Name)
 	case again && (!vm.Seeded || len(vm.Disks) == 0) && !mbOffline(vm):
