@@ -15685,6 +15685,12 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   // Role checks of a cut-over SQL Server or domain controller (rolecut.go):
   // read-only checks after the fix-up that the roles really came up.
   function rcRun(c){acPending['data-ac-rolecheck|'+c.name]=Date.now();request('POST','/api/rolecheck',{vm:c.name},function(err,data){delete acPending['data-ac-rolecheck|'+c.name];if(err){notice(data&&data.say?data:err,true);return;}notice('Checking '+c.name+' now.');if(typeof vmRefresh==='function'){vmRefresh();}if(c.refresh){c.refresh();}});}
+  function rcFixOf(rc){return vmArr(rc&&rc.checks).filter(function(k){return k.fix&&k.fix.kind==='sqlmemory';})[0]||null;}
+  function rcFixAsk(c,k){var f=k.fix;
+    openMigrateDialog({title:f.label+' on '+c.name,path:'/api/rolecheck',field:'confirm',expected:c.name,label:"Type the VM's name to confirm",button:f.label,understand:'I understand SQL Server '+f.instance+' on '+c.name+' gets a maximum memory of '+rcMBText(f.toMB),
+      paragraphs:['SQL Server '+f.instance+' on '+c.name+' is limited to '+rcMBText(f.fromMB)+' now. It is set to '+rcMBText(f.toMB)+' with sp_configure inside Windows, through the guest administrator account, and takes effect at once without a restart.','The value before is kept, so it can be put back once the VM has more memory. The role checks run again afterwards.'],
+      body:{vm:c.name,action:'sqlmemory',instance:f.instance,toMB:f.toMB},after:function(){if(typeof vmRefresh==='function'){vmRefresh();}if(c.refresh){c.refresh();}}});}
+  function rcMBText(mb){mb=Number(mb)||0;if(mb>=2147483647){return 'no limit';}return mb%1024===0?(mb/1024)+' GB':(mb/1024).toFixed(1)+' GB';}
   function acRoleItem(c){
     var roles=vmArr(c.pv&&c.pv.roles),rc=rcStatusOf(c.name);if(!roles.length&&!rc){return null;}
     var it={key:'roles',label:rcRolesText(rc?rc.roles:roles)+' checked'};
@@ -15694,6 +15700,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(rc.state==='waiting'||rc.state==='running'){it.state='run';it.text=acFirst(rc.message)+(rc.tries>1?' (try '+rc.tries+')':'');
       it.action=acAct('Check now','data-check-now','rolecheck:'+c.name,function(){request('POST','/api/checknow',{kind:'rolecheck',name:c.name},function(err,data){if(err){notice(data&&data.say?data:err,true);return;}notice((data&&data.message)||'Checking again now.');});},'Checks '+c.name+' again now instead of waiting a minute. Changes nothing.');return it;}
     if(rc.state==='passed'){it.state='ok';it.text=acFirst(rc.message);return it;}
+    var rfx=rcFixOf(rc);if(rfx&&rc.state!=='waiting'&&rc.state!=='running'){it.state='warn';it.text=acFirst(rfx.name+': '+rfx.why);it.action=acAct(rfx.fix.label,'data-rc-fix',c.name,function(){rcFixAsk(c,rfx);},'Changes SQL Server\'s maximum memory inside Windows on the new VM, after you confirm');return it;}
     if(rc.state==='warning'){it.state='warn';it.text=acFirst(rc.message);it.action=acAct('Show the results','data-ac-roleshow',c.name,function(){c.openDetails(false);var t=document.querySelector('[data-rc-table="'+c.name+'"]');if(t&&t.scrollIntoView){t.scrollIntoView({block:'nearest'});}},'Opens Details at the role checks');return it;}
     if(rc.state==='account'){it.state='warn';it.text=acFirst(rc.message);it.action=run('Run the role checks');return it;}
     var rb=rbFor(c.name);it.state='fail';it.text=acFirst(rc.message);
@@ -15707,7 +15714,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else{
       sec.appendChild(el('div','vm-note',rc.message+(mpTime(rc.finished)?' Checked '+mpTime(rc.finished)+'.':'')));
       if(vmArr(rc.checks).length){var t=el('table','rc-table');t.setAttribute('data-rc-table',c.name);var hr=el('tr');['Check','Result','Expected','Found'].forEach(function(h){hr.appendChild(el('th','',h));});var th=el('thead');th.appendChild(hr);t.appendChild(th);var tb=el('tbody');
-        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',{pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}tr.appendChild(f);tb.appendChild(tr);});
+        rc.checks.slice().sort(function(a,b){var o={fail:0,warn:1,pass:2};return (o[a.state]-o[b.state]);}).forEach(function(k){var tr=el('tr','rc-'+k.state);tr.appendChild(el('td','',k.name));tr.appendChild(el('td','',{pass:'Passed',warn:'Look at this',fail:'Failed'}[k.state]||k.state));tr.appendChild(el('td','',k.expected||''));var f=el('td','selectable',k.found||'');if(k.why){f.appendChild(el('div','vm-note',k.why));}if(k.fix&&rc.state!=='waiting'&&rc.state!=='running'){var fb=el('button','secondary-button',k.fix.label);fb.type='button';fb.setAttribute('data-rc-fixrow',c.name);fb.addEventListener('click',function(e){e.stopPropagation();rcFixAsk(c,k);});f.appendChild(fb);}tr.appendChild(f);tb.appendChild(tr);});
         t.appendChild(tb);sec.appendChild(t);}}
     var row=el('div','mp-row-actions');
     if(!rc||(rc.state!=='waiting'&&rc.state!=='running')){var a=acAct(rc?'Run the role checks again':'Run the role checks','data-rc-run',c.name,function(){rcRun(c);},'Reads the roles again inside Windows on the new VM. Changes nothing.');a.busy='Starting the checks…';row.appendChild(acButton(a,false));}

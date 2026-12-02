@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -112,6 +113,9 @@ func (a *application) startRoleChecks(r roleVM, hyperVID, host string) error {
 	}
 	now := time.Now().UTC()
 	status := rcStatus{VM: name, HyperVID: hyperVID, Host: host, Plan: r.plan.Name, Roles: r.roles, State: rcWaiting, Message: "Checking that " + rcRoleNames(r.roles) + " came up on " + name + ".", Started: now}
+	if before := a.roleChecks.Get(name); before != nil {
+		status.SQLMemory = before.SQLMemory
+	}
 	target, err := a.guestAutoTarget(r.machine, hyperVID, host)
 	if err == nil && (target.User == "" || target.password == "") {
 		status.State, status.Finished = rcAccount, now
@@ -151,6 +155,9 @@ func (a *application) runRoleChecks(r roleVM, target guestTarget, status rcStatu
 			} else {
 				status.Raw = raw
 				checks, settled = rcJudge(r.roles, facts, r.before)
+				if rcHas(r.roles, rcRoleSQL) {
+					checks = append(checks, rcJudgeSQLMemory(facts, status.SQLMemory)...)
+				}
 			}
 		}
 		if err != nil {
@@ -207,12 +214,20 @@ func (a *application) handleRoleChecks(response http.ResponseWriter, request *ht
 		return
 	}
 	var input struct {
-		VM string `json:"vm"`
+		VM       string `json:"vm"`
+		Action   string `json:"action"`
+		Instance string `json:"instance"`
+		ToMB     int64  `json:"toMB"`
+		Confirm  string `json:"confirm"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
 	}
 	name := strings.TrimSpace(input.VM)
+	if input.Action == "sqlmemory" {
+		a.handleSQLMemoryFix(response, name, input.Instance, input.ToMB, input.Confirm)
+		return
+	}
 	r, ok := a.roleVMFor(name)
 	if !ok || r.vm.State != mbDone {
 		writeUserError(response, http.StatusBadRequest, &userMsg{Say: name + " is not a cut-over VM of a migration plan", Do: "Role checks run on a VM once its cutover is done"})
@@ -235,4 +250,59 @@ func (a *application) handleRoleChecks(response http.ResponseWriter, request *ht
 		return
 	}
 	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "check": a.roleChecks.Get(name)})
+}
+
+// handleSQLMemoryFix sets one SQL Server instance's maximum memory on a
+// cut-over VM to the value its role checks offered, then checks again.
+func (a *application) handleSQLMemoryFix(response http.ResponseWriter, name, instance string, toMB int64, confirm string) {
+	if !strings.EqualFold(strings.TrimSpace(confirm), name) {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: "Confirm with the VM's name", Do: "Type or tick the confirmation for " + name + ", then try again"})
+		return
+	}
+	status := a.roleChecks.Get(name)
+	fix := rcFindFix(status, instance, toMB)
+	if fix == nil {
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "The role checks of " + name + " no longer offer that change", Do: "Run the role checks again, then use the change they offer"})
+		return
+	}
+	if a.roleChecks.Busy(name) {
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "The role checks of " + name + " are running", Do: "Wait for them to finish, then try again"})
+		return
+	}
+	r, ok := a.roleVMFor(name)
+	if !ok || r.vm.State != mbDone {
+		writeUserError(response, http.StatusBadRequest, &userMsg{Say: name + " is not a cut-over VM of a migration plan", Do: "The change is offered once its cutover is done"})
+		return
+	}
+	target, err := a.guestAutoTarget(r.machine, status.HyperVID, status.Host)
+	if err == nil && (target.User == "" || target.password == "") {
+		err = errors.New("the guest administrator account is not held; enter it under Fix up")
+	}
+	if err != nil {
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "SQL Server's maximum memory was not changed: " + err.Error(), Do: "Enter the guest administrator account under Fix up and try again"})
+		return
+	}
+	plan, _ := json.Marshal(map[string]any{"instance": fix.Instance, "maxMB": fix.ToMB, "expectMB": fix.FromMB})
+	raw, err := a.runGuestRemoteWith(target, "SqlMemory", plan, guestRemoteExtra{WaitSeconds: 300, VMID: status.HyperVID, LogVM: name})
+	target.password = ""
+	var result struct {
+		OldMB int64 `json:"oldMB"`
+		NewMB int64 `json:"newMB"`
+	}
+	if err == nil && json.Unmarshal(raw, &result) != nil {
+		err = errors.New("the result could not be read")
+	}
+	if err != nil {
+		a.vmwareLogFor(name, "SQL Server %s maximum memory was not changed: %v", fix.Instance, err)
+		a.vmLogFiles().Act(vmAction{VM: name, Action: "Set SQL Server maximum memory", By: a.signedInAccount, Result: vmActionFailed, Text: err.Error(), Where: r.plan.Name})
+		writeUserError(response, http.StatusConflict, &userMsg{Say: "SQL Server's maximum memory was not changed", Do: "Read the reason under Details; nothing was changed on " + name, Details: err.Error()})
+		return
+	}
+	text := fmt.Sprintf("SQL Server %s maximum memory changed from %s to %s.", fix.Instance, rcMB(result.OldMB), rcMB(result.NewMB))
+	a.vmwareLogFor(name, "%s", text)
+	a.vmLogFiles().Act(vmAction{VM: name, Action: "Set SQL Server maximum memory", By: a.signedInAccount, Result: vmActionDone, Text: text, Where: r.plan.Name})
+	status.SQLMemory = rcNoteSQLMemory(status.SQLMemory, fix.Instance, result.OldMB, result.NewMB, time.Now().UTC())
+	a.roleChecks.Set(*status)
+	_ = a.startRoleChecks(r, status.HyperVID, status.Host)
+	writeJSON(response, http.StatusOK, map[string]any{"ok": true, "message": text, "check": a.roleChecks.Get(name)})
 }

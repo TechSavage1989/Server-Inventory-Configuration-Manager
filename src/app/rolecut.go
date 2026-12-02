@@ -179,6 +179,9 @@ type rcCheck struct {
 	Expected string `json:"expected,omitempty"`
 	Found    string `json:"found,omitempty"`
 	Why      string `json:"why,omitempty"`
+	// Fix is a change the page offers for this check (only SQL Server's
+	// maximum memory so far); the server accepts only a fix it offered.
+	Fix *rcFix `json:"fix,omitempty"`
 }
 
 // rcStatus is one VM's latest role checks.
@@ -196,11 +199,16 @@ type rcStatus struct {
 	Finished time.Time `json:"finished,omitempty"`
 	// Raw is the last facts the guest returned, for the evidence.
 	Raw json.RawMessage `json:"raw,omitempty"`
+	// SQLMemory records each maximum memory this application changed, with
+	// the value it had before, so it can be put back once the VM has the
+	// memory again.
+	SQLMemory []rcSQLMemory `json:"sqlMemory,omitempty"`
 }
 
 // rcFacts is what Migrate-VmGuest.ps1 -Mode RoleCheck returns.
 type rcFacts struct {
 	Computer   string      `json:"computer"`
+	MemoryMB   int64       `json:"memoryMB"`
 	BootTime   string      `json:"bootTime"`
 	Domain     string      `json:"domain"`
 	DomainRole int         `json:"domainRole"`
@@ -240,6 +248,9 @@ type rcSQLInstance struct {
 	Queries      []rcDBResult `json:"queries"`
 	CheckDB      []rcDBResult `json:"checkdb"`
 	Clustered    bool         `json:"clustered"`
+	MaxMemoryMB  *int64       `json:"maxMemoryMB"`
+	Sysadmin     *bool        `json:"sysadmin"`
+	MemoryError  string       `json:"memoryError"`
 }
 
 type rcDatabase struct {

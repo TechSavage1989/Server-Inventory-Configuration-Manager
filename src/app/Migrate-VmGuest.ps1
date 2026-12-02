@@ -38,6 +38,9 @@ Modes
                    system databases when the plan asks, dcdiag, repadmin,
                    SYSVOL, DNS, the time source and USN rollback events.
                    Changes nothing.
+  SqlMemory        On the new VM: sets one SQL Server instance's maximum memory
+                   to the value the role checks offered, only while it still
+                   holds the value they read and the account is a sysadmin.
   SaveBitLocker    Before removing a virtual TPM: writes every BitLocker
                    volume's recovery password to a file in ExportPath (never
                    to the log) and suspends BitLocker until it is resumed.
@@ -53,7 +56,7 @@ machine being moved.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup', 'RoleCheck')]
+    [ValidateSet('Capture', 'Status', 'ApplyNetwork', 'UndoNetwork', 'RemoveGhostNics', 'RemoveVmwareTools', 'OnlineDisks', 'SaveBitLocker', 'Activate', 'AutoFixup', 'RoleCheck', 'SqlMemory')]
     [string]$Mode,
     [Parameter(Mandatory = $true)][string]$WorkPath,
     [Parameter(Mandatory = $true)][string]$ResultPath,
@@ -1429,7 +1432,7 @@ function Get-RoleSqlFacts {
         $isDefault = $entry.name -eq 'MSSQLSERVER'
         $serviceName = 'MSSQLSERVER'; $agentName = 'SQLSERVERAGENT'; $server = '.'
         if (-not $isDefault) { $serviceName = 'MSSQL$' + $entry.name; $agentName = 'SQLAgent$' + $entry.name; $server = '.\' + $entry.name }
-        $instance = [pscustomobject]@{ name = $entry.name; service = (Get-RoleService $serviceName); agent = (Get-RoleService $agentName); browser = $browser; errorLog = @(); errorLogPath = ''; errorLogError = ''; tcpPort = ''; listening = $null; connectError = ''; databases = @(); queries = @(); checkdb = @(); clustered = $false }
+        $instance = [pscustomobject]@{ name = $entry.name; service = (Get-RoleService $serviceName); agent = (Get-RoleService $agentName); browser = $browser; errorLog = @(); errorLogPath = ''; errorLogError = ''; tcpPort = ''; listening = $null; connectError = ''; databases = @(); queries = @(); checkdb = @(); clustered = $false; maxMemoryMB = $null; sysadmin = $null; memoryError = '' }
         $root = ''
         if ($entry.id) { $root = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\' + $entry.id }
         if ($root) {
@@ -1466,6 +1469,13 @@ function Get-RoleSqlFacts {
                 $list = @()
                 foreach ($row in $dbs.Rows) { $list += [pscustomobject]@{ name = [string]$row[0]; state = [string]$row[1] } }
                 $instance.databases = $list
+                try {
+                    $mem = Invoke-RoleSql 'master' $server "SELECT CAST(value_in_use AS bigint), IS_SRVROLEMEMBER('sysadmin') FROM sys.configurations WHERE name = 'max server memory (MB)'"
+                    if ($mem.Rows.Count -gt 0) {
+                        $instance.maxMemoryMB = [long]$mem.Rows[0][0]
+                        if ($mem.Rows[0][1] -isnot [DBNull]) { $instance.sysadmin = ([int]$mem.Rows[0][1] -eq 1) }
+                    }
+                } catch { $instance.memoryError = $_.Exception.Message }
                 $queries = @()
                 foreach ($db in $list) {
                     if ($db.state -ne 'ONLINE') { continue }
@@ -1560,6 +1570,39 @@ function Get-RoleDcFacts {
     return $facts
 }
 
+function Invoke-SqlMemory {
+    # Sets SQL Server's maximum memory on the new VM to the value the role
+    # checks offered, only while it still holds the value they read. Needs a
+    # login that is a sysadmin; changes nothing else (show advanced options
+    # is put back as it was).
+    $plan = Read-JsonFile $PlanPath
+    $name = [string]$plan.instance
+    if ($name -notmatch '^[A-Za-z0-9_$#]{1,32}$') { throw 'The SQL Server instance name is not valid.' }
+    $target = [long]$plan.maxMB
+    $expect = [long]$plan.expectMB
+    if ($target -lt 512) { throw 'The maximum memory to set is too small.' }
+    $server = '.'
+    if ($name -ne 'MSSQLSERVER') { $server = '.\' + $name }
+    $now = Invoke-RoleSql 'master' $server "SELECT CAST(value_in_use AS bigint), IS_SRVROLEMEMBER('sysadmin') FROM sys.configurations WHERE name = 'max server memory (MB)'"
+    if ($now.Rows.Count -eq 0) { throw 'SQL Server did not report its maximum memory.' }
+    $current = [long]$now.Rows[0][0]
+    if ($now.Rows[0][1] -is [DBNull] -or [int]$now.Rows[0][1] -ne 1) { throw ('The account is not a sysadmin in SQL Server ' + $name + ', so its maximum memory was not changed.') }
+    if ($current -ne $expect) { throw ('SQL Server ' + $name + ' maximum memory is now ' + $current + ' MB, not the ' + $expect + ' MB the check read, so it was not changed. Run the role checks again.') }
+    $adv = Invoke-RoleSql 'master' $server "SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = 'show advanced options'"
+    $advanced = [int]$adv.Rows[0][0]
+    try {
+        if ($advanced -eq 0) { $null = Invoke-RoleSql 'master' $server "EXEC sys.sp_configure N'show advanced options', 1; RECONFIGURE;" }
+        $null = Invoke-RoleSql 'master' $server ("EXEC sys.sp_configure N'max server memory (MB)', " + $target + "; RECONFIGURE;")
+    } finally {
+        if ($advanced -eq 0) { try { $null = Invoke-RoleSql 'master' $server "EXEC sys.sp_configure N'show advanced options', 0; RECONFIGURE;" } catch { Write-GuestLog ('Show advanced options could not be put back: ' + $_.Exception.Message) } }
+    }
+    $after = Invoke-RoleSql 'master' $server "SELECT CAST(value_in_use AS bigint) FROM sys.configurations WHERE name = 'max server memory (MB)'"
+    $set = [long]$after.Rows[0][0]
+    if ($set -ne $target) { throw ('SQL Server ' + $name + ' reports ' + $set + ' MB after the change, not ' + $target + ' MB.') }
+    Write-GuestLog ('SQL Server ' + $name + ' maximum memory changed from ' + $current + ' MB to ' + $set + ' MB.')
+    return [pscustomobject]@{ instance = $name; oldMB = $current; newMB = $set }
+}
+
 function Invoke-RoleCheck {
     $plan = $null
     if ($PlanPath -and (Test-Path -LiteralPath $PlanPath)) { $plan = Read-JsonFile $PlanPath }
@@ -1569,7 +1612,7 @@ function Invoke-RoleCheck {
     $cs = Get-WmiObject -Class Win32_ComputerSystem
     $profiles = @()
     try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ name = [string]$_.Name; category = [string]$_.NetworkCategory } }) } catch { }
-    $result = [pscustomobject]@{ computer = $env:COMPUTERNAME; bootTime = $os.ConvertToDateTime($os.LastBootUpTime).ToUniversalTime().ToString('o'); domain = [string]$cs.Domain; domainRole = [int]$cs.DomainRole; profiles = $profiles; sql = $null; dc = $null }
+    $result = [pscustomobject]@{ computer = $env:COMPUTERNAME; memoryMB = [long]([double]$cs.TotalPhysicalMemory / 1MB); bootTime = $os.ConvertToDateTime($os.LastBootUpTime).ToUniversalTime().ToString('o'); domain = [string]$cs.Domain; domainRole = [int]$cs.DomainRole; profiles = $profiles; sql = $null; dc = $null }
     if ($roles -contains 'sql') { $result.sql = Get-RoleSqlFacts ([bool]$plan.checkdb) }
     if ($roles -contains 'dc') { $result.dc = Get-RoleDcFacts }
     Write-GuestLog ('Role checks read on ' + $env:COMPUTERNAME + '.')
@@ -1594,6 +1637,7 @@ try {
         'Activate' { $result = Invoke-Activate }
         'AutoFixup' { $result = Invoke-AutoFixup }
         'RoleCheck' { $result = Invoke-RoleCheck }
+        'SqlMemory' { $result = Invoke-SqlMemory }
     }
     Write-JsonFile $ResultPath ([pscustomobject]@{ ok = $true; mode = $Mode; result = $result })
 }

@@ -1,0 +1,160 @@
+package main
+
+// SQL Server's maximum memory after a resize (2026-12-02, owner: a SQL Server
+// VM started on Hyper-V with less memory than on VMware; "is there a way to
+// automate this kind of check and resolve it if it's an issue?"). The role
+// checks read each instance's max server memory with the VM's memory and
+// offer one fix: lower a limit fixed above what the VM can give SQL Server,
+// or put back the value this application lowered once the VM has the memory
+// again. The change needs a SQL Server sysadmin login and is made only while
+// the instance still holds the value the check read.
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// rcSQLUnlimited is SQL Server's default max server memory (no limit).
+const rcSQLUnlimited = 2147483647
+
+// rcFix is a change a role check offers.
+type rcFix struct {
+	Kind     string `json:"kind"` // sqlmemory
+	Instance string `json:"instance"`
+	FromMB   int64  `json:"fromMB"`
+	ToMB     int64  `json:"toMB"`
+	Label    string `json:"label"`
+}
+
+// rcSQLMemory is one change of an instance's maximum memory.
+type rcSQLMemory struct {
+	Instance string    `json:"instance"`
+	OldMB    int64     `json:"oldMB"`
+	NewMB    int64     `json:"newMB"`
+	SetAt    time.Time `json:"setAt"`
+}
+
+// rcSQLSafeMaxMB is the most SQL Server should take on a VM with memMB:
+// the VM's memory less a tenth for Windows, at least 4 GB and at most 6 GB
+// (half on a VM of 8 GB or less), in whole 512 MB steps.
+func rcSQLSafeMaxMB(memMB int64) int64 {
+	if memMB <= 0 {
+		return 0
+	}
+	headroom := memMB / 10
+	if headroom < 4096 {
+		headroom = 4096
+	}
+	if headroom > 6144 {
+		headroom = 6144
+	}
+	if memMB <= 8192 {
+		headroom = memMB / 2
+	}
+	safe := (memMB - headroom) / 512 * 512
+	if safe < 512 {
+		safe = 512
+	}
+	return safe
+}
+
+func rcMB(mb int64) string {
+	if mb >= rcSQLUnlimited {
+		return "no limit (SQL Server's default)"
+	}
+	if mb%1024 == 0 {
+		return fmt.Sprintf("%d GB", mb/1024)
+	}
+	return fmt.Sprintf("%.1f GB", float64(mb)/1024)
+}
+
+// rcSQLMemoryCommand is what a sysadmin runs by hand.
+func rcSQLMemoryCommand(mb int64) string {
+	return fmt.Sprintf("EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'max server memory (MB)', %d; RECONFIGURE;", mb)
+}
+
+// rcJudgeSQLMemory adds one check per running instance whose maximum memory
+// was read. records are the changes made earlier.
+func rcJudgeSQLMemory(facts rcFacts, records []rcSQLMemory) []rcCheck {
+	if facts.SQL == nil || facts.MemoryMB <= 0 {
+		return nil
+	}
+	safe := rcSQLSafeMaxMB(facts.MemoryMB)
+	var out []rcCheck
+	for _, in := range facts.SQL.Instances {
+		if in.Clustered || in.MaxMemoryMB == nil {
+			continue
+		}
+		max := *in.MaxMemoryMB
+		c := rcCheck{Role: rcRoleSQL, Name: in.Name + ": maximum memory", State: "pass", Expected: "at most " + rcMB(safe) + " of the VM's " + rcMB(facts.MemoryMB), Found: rcMB(max)}
+		var record *rcSQLMemory
+		for i := range records {
+			if strings.EqualFold(records[i].Instance, in.Name) {
+				record = &records[i]
+			}
+		}
+		admin := in.Sysadmin != nil && *in.Sysadmin
+		offer := func(to int64, label string) {
+			if admin {
+				c.Fix = &rcFix{Kind: "sqlmemory", Instance: in.Name, FromMB: max, ToMB: to, Label: label}
+				return
+			}
+			c.Why += " The guest account is not a sysadmin in SQL Server, so it cannot be changed from here: sign in with SQL Server Management Studio as a sysadmin and run " + rcSQLMemoryCommand(to)
+		}
+		switch {
+		case max >= rcSQLUnlimited:
+			c.Why = "SQL Server takes memory as it needs it and gives it back when Windows is short."
+		case max > safe:
+			c.State = "warn"
+			c.Why = "The limit is above what this VM can give SQL Server and still leave Windows enough, so Windows may run short of memory under load. Set it to " + rcMB(safe) + "."
+			offer(safe, "Set it to "+rcMB(safe))
+		case record != nil && max == record.NewMB && record.OldMB > max && safe-max >= 1024:
+			to := record.OldMB
+			if to > safe {
+				to = safe
+			}
+			c.State = "warn"
+			c.Expected = rcMB(to)
+			c.Why = fmt.Sprintf("It was %s before the move and was lowered to %s to fit the smaller VM. The VM now has %s, so it can have %s again.", rcMB(record.OldMB), rcMB(record.NewMB), rcMB(facts.MemoryMB), rcMB(to))
+			offer(to, "Put it back to "+rcMB(to))
+		default:
+			c.Why = "It fits the VM's memory."
+			if record != nil {
+				c.Why += fmt.Sprintf(" It was %s before the move; once the VM has more memory, run the role checks again to put it back.", rcMB(record.OldMB))
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// rcNoteSQLMemory records a change; the first value before any change is
+// kept, so putting it back returns to the value before the move.
+func rcNoteSQLMemory(records []rcSQLMemory, instance string, oldMB, newMB int64, at time.Time) []rcSQLMemory {
+	for i := range records {
+		if strings.EqualFold(records[i].Instance, instance) {
+			if newMB >= records[i].OldMB {
+				return append(records[:i:i], records[i+1:]...)
+			}
+			records[i].NewMB, records[i].SetAt = newMB, at
+			return records
+		}
+	}
+	return append(records, rcSQLMemory{Instance: instance, OldMB: oldMB, NewMB: newMB, SetAt: at})
+}
+
+// rcFindFix returns the fix a VM's latest checks offer for instance and
+// value, or nil: the page can ask only for a change the checks offered.
+func rcFindFix(status *rcStatus, instance string, toMB int64) *rcFix {
+	if status == nil {
+		return nil
+	}
+	for _, c := range status.Checks {
+		if c.Fix != nil && c.Fix.Kind == "sqlmemory" && strings.EqualFold(c.Fix.Instance, instance) && c.Fix.ToMB == toMB {
+			fix := *c.Fix
+			return &fix
+		}
+	}
+	return nil
+}
