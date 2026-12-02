@@ -2074,8 +2074,16 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   // Customize: hide a tool, add another, move one, and the choice is remembered.
   await f.page.locator('#tbCustomize').click();await f.page.waitForSelector('#tbDialog[open]');
   await f.page.locator('[data-tb-choice="rollback"]').uncheck();await f.page.locator('[data-tb-choice="alerts"]').check();
-  await f.page.locator('[data-tb-move="plans"][data-by="-1"]').click();
-  assert.deepEqual(await tbIds(),['plans','servers','wizard','replicate','environment','alerts'],'the toolbar follows the choices');
+  assert.equal(await f.page.locator('#tbList .tb-move, #tbList [data-tb-move]').count(),0,'no up and down arrows: tools are dragged by their grip');
+  await f.page.locator('[data-ro-handle="plans"]').focus();await f.page.keyboard.press('ArrowUp');
+  assert.deepEqual(await tbIds(),['plans','servers','wizard','replicate','environment','alerts'],'the toolbar follows the choices; the grip moves a tool with the arrow keys');
+  assert.equal(await f.page.evaluate(()=>document.activeElement&&document.activeElement.getAttribute('data-ro-handle')),'plans','the moved tool keeps the focus');
+  // Drag a tool by its grip with the mouse: a line shows where it lands.
+  {const g=await f.page.locator('[data-ro-handle="wizard"]').boundingBox(),t=await f.page.locator('li[data-tb-item="plans"]').boundingBox();
+   await f.page.mouse.move(g.x+g.width/2,g.y+g.height/2);await f.page.mouse.down();await f.page.mouse.move(g.x+20,g.y+10,{steps:4});await f.page.mouse.move(t.x+40,t.y+4,{steps:10});for(const d of [1,2,3]){await f.page.mouse.move(t.x+40+d,t.y+4);await f.page.waitForTimeout(60);}
+   assert.equal(await f.page.locator('li[data-tb-item="plans"].ro-before').count(),1,'a drop line shows above the tool it lands before');
+   await f.page.mouse.up();}
+  assert.deepEqual(await tbIds(),['wizard','plans','servers','replicate','environment','alerts'],'dragging a grip puts the tool where it was dropped');
   await f.page.locator('#tbShowContext').uncheck();await f.page.waitForFunction(()=>!document.querySelector('#tbContext button'),null,{timeout:3000});
   await f.page.locator('#tbClose').click();
   await f.page.locator('#tbCustomize').click();await f.page.locator('#tbReset').click();await f.page.locator('#tbClose').click();
@@ -3794,7 +3802,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.equal(await f.page.locator('#vmRollingHosts tr').count(),3);assert((await f.page.locator('#vmRollingStorage').textContent()).includes('Shared LUN'));
   assert((await f.page.locator('#vmStages .vm-stage').first().textContent()).includes('no host is free for a failure (N+1)'));assert.equal(await f.page.locator('select[data-stage-host="0"]').inputValue(),'esx03.example.com');
   // Reorder, change a wave and a host, add a move-only stage, remove one, untick a LUN and type a size.
-  await f.page.locator('[aria-label="Move stage 2 up"]').click();assert.equal(await f.page.locator('select[data-stage-host="0"]').inputValue(),'esx01.example.com');
+  await f.page.locator('[data-ro-handle="stage1"]').focus();await f.page.keyboard.press('ArrowUp');assert.equal(await f.page.locator('select[data-stage-host="0"]').inputValue(),'esx01.example.com');
   await f.page.locator('input[data-stage-wave="2"]').fill('7');await f.page.locator('#vmAddStage').click();assert.equal(await f.page.locator('#vmStages .vm-stage').count(),4);
   assert.equal(await f.page.locator('select[data-stage-host="3"]').inputValue(),'');assert(await f.page.locator('input[data-stage-first="3"]').isDisabled(),'a move-only stage always moves first');
   await f.page.locator('[aria-label="Remove stage 4"]').click();await f.page.locator('[aria-label="Reuse DS-SSD-01"]').uncheck();
@@ -4120,7 +4128,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await f.page.locator('[data-wave-lane="1"] input[data-vm-pick="vm-app01"]').check();assert.equal(await f.page.locator('#vmWaveBulk .vm-bulk-count').textContent(),'1 VM selected');
   await f.page.locator('[data-wave-act="split"][data-wave="1"]').click();await f.page.waitForFunction(()=>!!document.querySelector('[data-wave-lane="2"] .vm-wave-vm[data-vm-id="vm-app01"]'));
   assert.equal(await f.page.locator('[aria-label="Name of wave 2"]').inputValue(),'Friday pilot (part 2)','split makes a new wave right after');assert.equal(await f.page.locator('[aria-label="Name of wave 3"]').inputValue(),'General servers','later waves move down one');
-  await f.page.locator('[data-wave-act="up"][data-wave="3"]').click();assert.equal(await f.page.locator('[aria-label="Name of wave 2"]').inputValue(),'General servers','Move earlier swaps two waves');
+  await f.page.locator('[data-ro-handle="wave3"]').focus();await f.page.keyboard.press('ArrowUp');assert.equal(await f.page.locator('[aria-label="Name of wave 2"]').inputValue(),'General servers','the wave grip moves a wave earlier with the arrow keys');
   await f.page.locator('[data-wave-act="merge"][data-wave="3"]').click();assert.equal(await f.page.locator('#vmWaveBoard [data-wave-lane]').count(),3,'merge removes the wave');
   assert.equal(await f.page.locator('[data-wave-lane="2"] .vm-wave-vm[data-vm-id="vm-app01"]').count(),1,'merged VMs join the wave before');
   await f.page.locator('#vmWaveAdd').click();assert.equal(await f.page.locator('[data-wave-lane="3"]').count(),1,'New wave adds an empty wave');

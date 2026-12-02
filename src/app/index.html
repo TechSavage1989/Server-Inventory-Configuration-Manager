@@ -872,8 +872,10 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .mb-tgroup{display:inline-flex;align-items:center;gap:2px}
 .mb-tgroup:empty,.mb-tgroup:empty+.mb-tsep{display:none}
 .mb-tool.tm-before{box-shadow:inset 2px 0 0 #2563eb}.mb-tool.tm-after{box-shadow:inset -2px 0 0 #2563eb}
-.tb-list{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--s1) var(--s3)}
-.tb-list li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);border:1px solid #e3e8ef;border-radius:6px}
+.tb-list{list-style:none;margin:var(--s2) 0 0;padding:0;column-count:2;column-gap:var(--s3)}@media (max-width:620px){.tb-list{column-count:1}}
+.tb-list li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);border:1px solid #e3e8ef;border-radius:6px;break-inside:avoid;margin-bottom:var(--s1);background:#fff}
+.ro-handle{flex:0 0 auto;min-width:0;width:22px;height:26px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:#7a8aa0;cursor:grab;touch-action:none}.ro-handle:hover,.ro-handle:focus-visible{background:#e8f0fd;color:#1f5fbf}.ro-handle:focus-visible{outline:2px solid #2563eb;outline-offset:0}.ro-handle:active{cursor:grabbing}.ro-handle svg{width:14px;height:14px;fill:currentColor;stroke:none}
+.ro-item.ro-dragging{opacity:.5}.ro-item.ro-before{box-shadow:inset 0 3px 0 #2563eb!important}.ro-item.ro-after{box-shadow:inset 0 -3px 0 #2563eb!important}.ro-item.ro-before.ro-x{box-shadow:inset 3px 0 0 #2563eb!important}.ro-item.ro-after.ro-x{box-shadow:inset -3px 0 0 #2563eb!important}.vm-stage-head .ro-handle{align-self:center}.vm-wave-head .ro-handle,.vm-wave-card .ro-handle{align-self:flex-start}
 .tb-list label{display:flex;align-items:center;gap:var(--s2);flex:1;min-width:0}
 .tb-list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-list .tb-move{min-width:0;width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center}
@@ -2635,7 +2637,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
 </dialog>
 <dialog class="shortcuts-dialog restore-dialog" id="tbDialog" aria-labelledby="tbDialogTitle">
   <div class="shortcuts-head"><h2 id="tbDialogTitle">Customize toolbar</h2></div>
-  <div class="restore-dialog-body"><p>Tick the tools the toolbar shows and put them in the order you want. You can also drag a toolbar button, or right-click it.</p>
+  <div class="restore-dialog-body"><p>Tick the tools the toolbar shows. Drag a tool by its grip to put it in order (or focus the grip and use the arrow keys). You can also drag a toolbar button itself, or right-click it.</p>
   <label class="vm-check tb-ctx-choice"><input type="checkbox" id="tbShowContext"> Show the actions of the screen I am on (they change with each tool)</label>
   <ul class="tb-list" id="tbList" aria-label="Toolbar tools"></ul></div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="tbReset" type="button">Put back the usual toolbar</button><button class="primary-button" id="tbClose" type="button">Done</button></div>
@@ -9944,6 +9946,39 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   ['mousedown','wheel'].forEach(function(t){window.addEventListener(t,function(e){if(tmMenuEl&&!(e.target&&e.target.nodeType===1&&tmMenuEl.contains(e.target))){tmMenuClose(false);}},true);});
   ['resize','blur'].forEach(function(t){window.addEventListener(t,function(e){if(e.target===window){tmMenuClose(false);}});});
+  // Reorder by dragging (2026-12-02, owner: "these should be draggable to
+  // reposition. these arrows are very tedious"). reorderList puts a grip on
+  // each item of a list that can be put in order: drag it (a line shows
+  // where it lands) or focus it and press the arrow keys, Home or End.
+  // o.item selects the items, o.key names one, o.name says what it is and
+  // o.move(from,to) moves the item at index from to index to and redraws;
+  // the grip of the moved item is focused again afterwards.
+  var roDrag=null;
+  function roGrip(){var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+    [[6,3.5],[10,3.5],[6,8],[10,8],[6,12.5],[10,12.5]].forEach(function(c){var k=document.createElementNS(ns,'circle');k.setAttribute('cx',c[0]);k.setAttribute('cy',c[1]);k.setAttribute('r','1.4');svg.appendChild(k);});return svg;}
+  function roItems(box,o){return Array.prototype.filter.call(box.querySelectorAll(o.item),function(n){return n.closest('[data-ro-list]')===box;});}
+  function roClear(box){Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after,.ro-dragging'),function(n){n.classList.remove('ro-before','ro-after','ro-dragging','ro-x');});}
+  function roAcross(items,n){var i=items.indexOf(n),m=items[i+1]||items[i-1];if(!m){return false;}var a=n.getBoundingClientRect(),b=m.getBoundingClientRect();return Math.abs(a.top-b.top)<a.height/2;}
+  function roHandle(box,o,n,index,count){var b=document.createElement('button');b.type='button';b.className='ro-handle';b.draggable=true;var nm=o.name(n);
+    b.setAttribute('data-ro-handle',o.key(n));b.title='Drag to move '+nm+', or press the arrow keys';b.setAttribute('aria-label','Move '+nm+': position '+(index+1)+' of '+count+'. Drag, or use the arrow keys, Home and End.');b.appendChild(roGrip());
+    b.addEventListener('keydown',function(e){var items=roItems(box,o),i=items.indexOf(n),to=-1;if(e.key==='ArrowUp'||e.key==='ArrowLeft'){to=i-1;}else if(e.key==='ArrowDown'||e.key==='ArrowRight'){to=i+1;}else if(e.key==='Home'){to=0;}else if(e.key==='End'){to=items.length-1;}else{return;}
+      e.preventDefault();e.stopPropagation();if(to<0||to>=items.length||to===i){return;}roMove(box,o,i,to,o.key(n));});
+    b.addEventListener('dragstart',function(e){e.stopPropagation();roDrag={box:box,node:n};n.classList.add('ro-dragging');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reorder',o.key(n));var r=n.getBoundingClientRect();e.dataTransfer.setDragImage(n,Math.min(24,r.width/2),Math.min(16,r.height/2));}catch(err){}});
+    b.addEventListener('dragend',function(){roClear(box);roDrag=null;});
+    return b;}
+  function roMove(box,o,from,to,key){key=o.move(from,to)||key;var h=box.querySelector('[data-ro-handle="'+String(key).replace(/["\\]/g,'\\$&')+'"]');if(h){h.focus();}}
+  function reorderList(box,o){box.setAttribute('data-ro-list','');box.roOpts=o;var items=roItems(box,o);
+    items.forEach(function(n,i){n.classList.add('ro-item');if(n.querySelector(':scope > .ro-handle, :scope > * > .ro-handle')){return;}var h=roHandle(box,o,n,i,items.length),at=o.place?o.place(n):n;at.insertBefore(h,at.firstChild);});
+    if(box.roWired){return;}box.roWired=true;
+    var target=function(e){var t=e.target.closest&&e.target.closest('.ro-item');return t&&t.closest('[data-ro-list]')===box?t:null;};
+    var side=function(e,t){var items=roItems(box,box.roOpts),x=roAcross(items,t),r=t.getBoundingClientRect();return {after:x?e.clientX>r.left+r.width/2:e.clientY>r.top+r.height/2,x:x};};
+    box.addEventListener('dragover',function(e){if(!roDrag||roDrag.box!==box){return;}e.preventDefault();e.stopImmediatePropagation();try{e.dataTransfer.dropEffect='move';}catch(err){}
+      var t=target(e);Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after'),function(x){if(x!==t){x.classList.remove('ro-before','ro-after','ro-x');}});
+      if(t&&t!==roDrag.node){var sd=side(e,t);t.classList.toggle('ro-after',sd.after);t.classList.toggle('ro-before',!sd.after);t.classList.toggle('ro-x',sd.x);}},true);
+    box.addEventListener('dragleave',function(e){if(roDrag&&roDrag.box===box&&!box.contains(e.relatedTarget)){Array.prototype.forEach.call(box.querySelectorAll('.ro-before,.ro-after'),function(x){x.classList.remove('ro-before','ro-after','ro-x');});}},true);
+    box.addEventListener('drop',function(e){if(!roDrag||roDrag.box!==box){return;}e.preventDefault();e.stopImmediatePropagation();var o2=box.roOpts,t=target(e),d=roDrag.node;roClear(box);roDrag=null;if(!t||t===d){return;}
+      var items=roItems(box,o2),from=items.indexOf(d),at=items.indexOf(t);if(from<0||at<0){return;}var to=at+(side(e,t).after?1:0);if(to>from){to--;}if(to===from){return;}roMove(box,o2,from,to,o2.key(d));},true);
+  }
   function tmClearMarks(strip){Array.prototype.forEach.call(strip.querySelectorAll('.tm-before,.tm-after,.tm-dragging'),function(n){n.classList.remove('tm-before','tm-after','tm-dragging');});}
   // Pinned list layout (rule 135): a list page puts its summary and the
   // buttons that act on the whole list in .dock-top, which stays at the top
@@ -11057,9 +11092,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var wl=el('label','','Wave moved'),wi=document.createElement('input');wi.type='number';wi.min='0';wi.max='99';wi.step='1';wi.value=st.wave?String(st.wave):'';wi.setAttribute('data-stage-wave',String(i));wi.addEventListener('input',function(){var n=parseInt(wi.value,10);st.wave=isNaN(n)?0:Math.max(0,Math.min(99,n));vmMarkPlanDirty();});wl.appendChild(wi);head.appendChild(wl);
       var ml=el('label','vm-check'),mi=document.createElement('input');mi.type='checkbox';mi.checked=!!st.moveFirst||!st.host;mi.disabled=!st.host;mi.setAttribute('data-stage-first',String(i));mi.addEventListener('change',function(){st.moveFirst=mi.checked;vmMarkPlanDirty();});ml.appendChild(mi);ml.appendChild(el('span','','Move the wave before the host is emptied'));ml.title='Needed for the last host: no '+src+' host is left to take its VMs.';head.appendChild(ml);
       var nl=el('label','vm-stage-notes','Notes'),ni=document.createElement('input');ni.type='text';ni.maxLength=500;ni.value=st.notes||'';ni.addEventListener('input',function(){st.notes=ni.value;vmMarkPlanDirty();});nl.appendChild(ni);head.appendChild(nl);
-      var move=function(d){var j=i+d;if(j<0||j>=stages.length){return;}var t=stages[i];stages[i]=stages[j];stages[j]=t;vmMarkPlanDirty();renderVmStages();};
-      var up=el('button','secondary-button','Up');up.type='button';up.disabled=i===0;up.setAttribute('aria-label','Move stage '+(i+1)+' up');up.addEventListener('click',function(){move(-1);});head.appendChild(up);
-      var dn=el('button','secondary-button','Down');dn.type='button';dn.disabled=i===stages.length-1;dn.setAttribute('aria-label','Move stage '+(i+1)+' down');dn.addEventListener('click',function(){move(1);});head.appendChild(dn);
       var rm=el('button','secondary-button','Remove');rm.type='button';rm.setAttribute('aria-label','Remove stage '+(i+1));rm.addEventListener('click',function(){stages.splice(i,1);vmMarkPlanDirty();renderVmStages();});head.appendChild(rm);
       card.appendChild(head);
       if(rep){
@@ -11070,6 +11102,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       }else{card.appendChild(el('div','vm-sub','Save the plan to check this stage on both sides.'));}
       box.appendChild(card);
     });
+    reorderList(box,{item:'.vm-stage[data-stage]',key:function(n){return 'stage'+n.getAttribute('data-stage');},name:function(n){return 'stage '+(Number(n.getAttribute('data-stage'))+1);},place:function(n){return n.querySelector('.vm-stage-head');},
+      move:function(from,to){var st=stages.splice(from,1)[0];stages.splice(to,0,st);vmMarkPlanDirty();renderVmStages();return 'stage'+to;}});
     if(!stages.length){box.appendChild(el('div','vm-note','No stages yet. Suggest stages drafts one per host, or Add stage to build them yourself.'));}
     byId('vmStagesSummary').textContent=vmRolling&&!vmPlanDirty?({ok:'Every stage fits.',tight:'Some stages are tight: read their notes.',over:'Some stages do not fit: change the order, the waves or the stages.'}[vmRolling.status]||''):(vmPlanDirty?'Save the plan to check the stages again.':'');
     var hb=byId('vmRollingHosts');hb.textContent='';vmArr(vmRolling&&vmRolling.hosts).forEach(function(h){var tr=el('tr','');tr.appendChild(el('td','',h.name+(h.managementIp?' ('+h.managementIp+')':'')));tr.appendChild(el('td','',String(h.cores||'?')));tr.appendChild(el('td','',h.memoryBytes?formatBytesShort(h.memoryBytes):'?'));tr.appendChild(el('td','',h.nics?String(h.nics):'?'));tr.appendChild(el('td','',h.vms+' ('+formatBytesShort(h.vmMemoryBytes||0)+')'));hb.appendChild(tr);});
@@ -11173,7 +11207,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     vmWaveList().sort(function(a,b){return a.wave-b.wave;});
   }
   function vmWaveCompact(){var map={};vmWaveNumbers().forEach(function(n,i){map[n]=i+1;});vmArr(vmPlan.vms).forEach(function(p){if(p.wave>0&&!map.hasOwnProperty(p.wave)){map[p.wave]=p.wave;}});vmWaveRenumber(map);}
-  function vmWaveMove(n,step){var nums=vmWaveNumbers(),i=nums.indexOf(n),j=i+step;if(i<0||j<0||j>=nums.length){return;}var map={};map[n]=nums[j];map[nums[j]]=n;vmWaveRenumber(map);vmWaveChanged();}
   function vmWaveMerge(n){var nums=vmWaveNumbers(),i=nums.indexOf(n);if(i<1){return;}var into=nums[i-1],from=vmWaveInfo(n),to=vmWaveEnsure(into);
     vmArr(vmPlan.vms).forEach(function(p){if(p.wave===n){p.wave=into;vmHand(p);}});
     if(from&&from.notes){to.notes=((to.notes?to.notes+' ':'')+from.notes).slice(0,500);}to.edited=true;
@@ -11197,7 +11230,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     order.forEach(function(key,index){
       var list=lanes[key]||[],isWave=/^\d+$/.test(key),n=isWave?Number(key):0;
       if(!isWave&&!list.length){return;}
-      var card=el('section','vm-wave-card'+(isWave?'':' vm-wave-lane-'+key));card.setAttribute('data-wave-lane',key);
+      var card=el('section','vm-wave-card'+(isWave?'':' vm-wave-lane-'+key));card.setAttribute('data-wave-lane',key);if(isWave){card.setAttribute('data-wave-num',key);}
       var head=el('div','vm-wave-head');
       if(isWave){
         var w=vmWaveEnsure(n);
@@ -11222,8 +11255,6 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         card.appendChild(vmWaveField('text',w.notes,'Notes for wave '+n,function(v){w.notes=v;w.edited=true;},{maxlength:'500',placeholder:'Notes for this wave (change ticket, contacts)','class':'vm-wave-notes'}));
         var acts=el('div','vm-wave-actions'),pos=nums.indexOf(n);
         var mk=function(label,attr,disabled,fn,title){var b=el('button','secondary-button',label);b.type='button';b.setAttribute('data-wave-act',attr);b.setAttribute('data-wave',String(n));b.disabled=!!disabled;if(title){b.title=title;}b.addEventListener('click',fn);acts.appendChild(b);};
-        mk('Move earlier','up',pos<1,function(){vmWaveMove(n,-1);},'Swap with the wave before it');
-        mk('Move later','down',pos>=nums.length-1,function(){vmWaveMove(n,1);},'Swap with the wave after it');
         mk('Merge into wave '+(pos>0?nums[pos-1]:''),'merge',pos<1,function(){vmWaveMerge(n);},'Move every VM of this wave into the wave before it');
         mk('Split ticked VMs out','split',false,function(){vmWaveSplit(n);},'Move the ticked VMs of this wave into a new wave right after it');
         mk('Select all','select',!list.length,function(){vmSetPicked(list.map(function(p){return p.id;}),true);});
@@ -11232,6 +11263,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       }
       box.appendChild(card);
     });
+    reorderList(box,{item:'.vm-wave-card[data-wave-num]',key:function(c){return 'wave'+c.getAttribute('data-wave-num');},name:function(c){return 'wave '+c.getAttribute('data-wave-num');},place:function(c){return c.querySelector('.vm-wave-head');},
+      move:function(from,to){var cur=vmWaveNumbers(),order=cur.slice(),moved=order.splice(from,1)[0];order.splice(to,0,moved);var map={};order.forEach(function(n,i){if(n!==cur[i]){map[n]=cur[i];}});vmWaveRenumber(map);vmWaveChanged('Moved wave '+moved+' to wave '+cur[to]+'.');return 'wave'+cur[to];}});
   }
   function vmDropIds(e){var id=e.dataTransfer.getData('text/plain');if(!id){return [];}if(vmPicked[id]){return vmPickedIds();}return [id];}
   function vmBulkPrepareFor(vm){
@@ -18449,15 +18482,13 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     tmMovable(box,tbOpts());mbSync();
   }
   function tbSetShown(id,on){var v=tbShown().slice(),i=v.indexOf(id);if(on&&i<0){v.push(id);}if(!on&&i>=0){v.splice(i,1);}place.toolbar=v;placeSave();tbBuild();if(byId('tbDialog').open){tbDraw();}}
-  function tbMove(id,by){var order=tbOrder(),i=order.indexOf(id),to=i+by;if(i<0||to<0||to>=order.length){return;}order.splice(i,1);order.splice(to,0,id);if(!place.order){place.order={};}place.order.toolbar=order.slice(0,tmMax);placeSave();tbBuild();tbDraw();var f=byId('tbList').querySelector('[data-tb-move="'+id+'"][data-by="'+by+'"]');if(f&&!f.disabled){f.focus();}}
+  function tbMoveTo(from,to){var order=tbOrder();if(from<0||from>=order.length||to<0||to>=order.length){return;}var id=order.splice(from,1)[0];order.splice(to,0,id);if(!place.order){place.order={};}place.order.toolbar=order.slice(0,tmMax);placeSave();tbBuild();tbDraw();}
   function tbDraw(){
     var list=byId('tbList'),cat={},shown=tbShown(),order=tbOrder();tbCatalog().forEach(function(x){cat[x.id]=x;});list.textContent='';byId('tbShowContext').checked=tbContextOn();
     order.forEach(function(id,i){if(!cat[id]){return;}var li=el('li'),l=el('label'),c=document.createElement('input');c.type='checkbox';c.checked=shown.indexOf(id)>=0;c.setAttribute('data-tb-choice',id);
-      c.addEventListener('change',function(){tbSetShown(id,c.checked);});l.appendChild(c);l.appendChild(uiIcon(tbIcons[id]||'go'));l.appendChild(el('span','',cat[id].name));li.appendChild(l);
-      [[-1,'Move up','M8 12.5v-9','M4.5 7L8 3.5 11.5 7'],[1,'Move down','M8 3.5v9','M4.5 9L8 12.5 11.5 9']].forEach(function(m){var b=el('button','secondary-button tb-move');b.type='button';b.setAttribute('data-tb-move',id);b.setAttribute('data-by',String(m[0]));b.title=m[1]+': '+cat[id].name;b.setAttribute('aria-label',b.title);b.disabled=m[0]<0?i===0:i===order.length-1;
-        var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','ui-ico');svg.setAttribute('aria-hidden','true');[m[2],m[3]].forEach(function(d){var p=document.createElementNS(ns,'path');p.setAttribute('d',d);svg.appendChild(p);});b.appendChild(svg);
-        b.addEventListener('click',function(){tbMove(id,m[0]);});li.appendChild(b);});
+      li.setAttribute('data-tb-item',id);c.addEventListener('change',function(){tbSetShown(id,c.checked);});l.appendChild(c);l.appendChild(uiIcon(tbIcons[id]||'go'));l.appendChild(el('span','',cat[id].name));li.appendChild(l);
       list.appendChild(li);});
+    reorderList(list,{item:'li[data-tb-item]',key:function(n){return n.getAttribute('data-tb-item');},name:function(n){var t=n.querySelector('label span');return t?t.textContent:'tool';},move:tbMoveTo});
   }
   function tbOpen(){tbDraw();var d=byId('tbDialog');if(d.showModal){if(!d.open){d.showModal();}}else{d.setAttribute('open','');}}
   // This screen's actions: shown only while the screen shows that button.
