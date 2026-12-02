@@ -2547,6 +2547,7 @@ func (a *application) serve(listener net.Listener) error {
 	mux.HandleFunc("/api/skip-acl-export", a.handleSkipACLExport)
 	mux.HandleFunc("/api/open", a.handleOpen)
 	mux.HandleFunc("/api/vmlog", a.handleVMLog)
+	mux.HandleFunc("/api/report/savecopy", a.handleReportCopy)
 	mux.HandleFunc("/api/restore/browse", a.handleRestoreBrowse)
 	mux.HandleFunc("/api/restore/scan", a.handleRestoreScan)
 	mux.HandleFunc("/api/restore/start", a.handleRestoreStart)

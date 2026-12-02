@@ -450,6 +450,7 @@ async function fixture(browser,old=false){
    support.polls++;if(support.polls<4){send(200,{ok:true,running:true,step:'Adding Logs/VMs/APP0'+support.polls+'.log',done:support.polls*10,total:40});return;}
    support.running=false;support.path='C:\\Reports\\Support\\SIMM-Support-ADMIN01-20261130-101500.zip';support.files=40;send(200,{ok:true,running:false,path:support.path,files:40});return;
   }
+  if(url.pathname==='/api/report/savecopy'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'SAVECOPY',body:rb});send(200,{ok:true,path:'C:\\Users\\admin\\Documents\\copy-of-report'});return;}
   if(url.pathname==='/api/servers/report'){let body='';for await(const chunk of req)body+=chunk;const rb=JSON.parse(body||'{}');customerCalls.push({method:'REPORT',body:rb});
    if(rb.list){send(200,{ok:true,kinds:[{id:'executive',title:'Executive summary',what:'How far the move has come.',for:'Customers and managers'},{id:'status',title:'Migration status',what:'Every server with its state.',for:'Daily progress'},{id:'risks',title:'Readiness and risks',what:'What needs a decision.',for:'Review meetings'}],formats:[{id:'html',name:'Interactive web page',what:'Opens in any browser.'},{id:'docx',name:'Word',what:'A Word document.'},{id:'pdf',name:'PDF',what:'A PDF.'},{id:'csv',name:'CSV',what:'The main table.'}]});return;}
    if(rb.preview){send(200,{ok:true,doc:{kind:rb.preview,title:rb.preview==='status'?'Migration status':'Executive summary',subtitle:'For '+(rb.customer||'all servers'),facts:[['Servers','2']],tiles:[{value:'50%',label:'Moved',tone:'good'}],sections:[{id:'s1',title:'Servers',level:1,blocks:[{kind:'table',table:{id:'t1',columns:['Server','State'],rows:[{cells:[{text:'APP01'},{text:'Failed',tone:'bad'}]},{cells:[{text:'APP02 <b>'},{text:'In sync',tone:'good'}]}]}}]}]}});return;}
@@ -5457,6 +5458,8 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await f.page.locator('#srNext').click();await f.page.waitForSelector('#srDialog [data-sr-open="3"]');
   const wrote=f.customerCalls.filter(c=>c.body.kinds).pop();assert.deepEqual(wrote.body,{customer:'Contoso',kinds:['executive','risks'],formats:['html','pdf']});
   await f.page.locator('[data-sr-open="1"]').click();await new Promise(r=>setTimeout(r,200));assert(f.opens.includes('statusreport:1'),'Open opens that file by its place in the list');
+  await f.page.locator('[data-sr-save="2"]').click();await f.page.waitForFunction(()=>/Saved a copy to/.test(document.querySelector('#srSaved').textContent));
+  assert.deepEqual(f.customerCalls.filter(c=>c.method==='SAVECOPY').pop().body,{kind:'statusreport:2'},'Save as copies that file by its place in the list');
   await f.page.locator('#srFolder').click();await new Promise(r=>setTimeout(r,200));assert(f.opens.includes('asreportfolder'));
   await f.page.locator('#srNext').click();assert.equal(await f.page.locator('#srDialog').evaluate(d=>d.open),false);
   // The activity strip, on another screen, counts only Contoso.

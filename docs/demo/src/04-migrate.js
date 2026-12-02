@@ -417,6 +417,7 @@ function srDemoDoc(kind,list,who){var k=SR_KINDS.filter(function(x){return x.id=
  return {kind:kind,title:k.title,subtitle:'For '+(who&&who!=='\u0000none'?who:'all servers'),facts:[['Written',new Date().toISOString().slice(0,16).replace('T',' ')],['Servers',String(list.length)],['Written by',X.COMPUTER]],
   tiles:[{value:list.length?Math.round(100*moved/list.length)+'%':'0%',label:'Moved',tone:'good'},{value:String(bad.length),label:'Need attention',tone:bad.length?'bad':'good'},{value:String(list.length-moved),label:'Still to move',tone:'live'}],
   sections:[{id:'s1',title:kind==='risks'?'What needs attention':'Servers',level:1,lead:k.what,blocks:[{kind:'table',table:table}]}]};}
+on('/api/report/savecopy',function(q){return J(200,{ok:true,path:'C:\\Users\\admin\\Documents\\'+String((q.data&&q.data.kind)||'report').replace(/[^A-Za-z0-9]+/g,'-')+'-copy'});});
 on('/api/servers/report',function(q){var d=q.data||{},who=d.customer||'';var list=rows().rows.filter(function(r){return !who||(who==='\u0000none'?!r.customer:String(r.customer||'').toLowerCase()===who.toLowerCase());});
  if(d.list){return J(200,{ok:true,kinds:SR_KINDS,formats:SR_FORMATS});}
  if(d.preview){return J(200,{ok:true,doc:srDemoDoc(d.preview,list,who)});}
