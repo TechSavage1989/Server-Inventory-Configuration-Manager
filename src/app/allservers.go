@@ -115,6 +115,8 @@ type asRow struct {
 	// when a cutover stopped because no Hyper-V host had room
 	// (movebatch_place.go); the row offers Start on <node> instead.
 	Placement *mbPlacement `json:"placement,omitempty"`
+	// Rebalance is a Make room run on that VM (movebatch_rebalance.go).
+	Rebalance *mbRebalanceRun `json:"rebalance,omitempty"`
 	// Plan name, for the Start on confirmation.
 	PlanName string `json:"planName,omitempty"`
 	// Live is a plan VM's running round with its phase (shutdown,
@@ -435,6 +437,7 @@ func asPlanRow(plan mbPlanView, vm mbVMView, now time.Time) asRow {
 		row.State, row.Reason, row.Leftover = asFailed, mbLeftoverText(vm.Leftover), vm.Leftover
 	case vm.State == mbFailed && vm.Placement != nil && vm.Placement.Chosen == "" && vm.Placement.Why != "":
 		row.State, row.Reason, row.Placement, row.PlanName = asFailed, vm.Placement.Why, vm.Placement, plan.Name
+		row.Rebalance = vm.Rebalance
 	case plan.Paused:
 		row.State, row.Reason = asPaused, "Paused with the whole plan "+plan.Name+" (every VM in it). Resume carries on with this VM only."
 	case vm.Paused:

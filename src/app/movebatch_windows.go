@@ -508,6 +508,9 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 		// Node is the node the "setNode" and "startOn" actions choose ("" is
 		// automatic, movebatch_place.go).
 		Node string `json:"node"`
+		// RebalanceHash is the Make room plan the operator confirmed
+		// (movebatch_rebalance.go).
+		RebalanceHash string `json:"rebalanceHash"`
 		// Waves gives a VM's wave on create, from an imported list; a VM
 		// without one keeps its wave from Plan and runbook.
 		Waves map[string]int `json:"waves"`
@@ -859,6 +862,43 @@ func (a *application) handlePlans(response http.ResponseWriter, request *http.Re
 			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "changed": names})
 			return
 		}
+	case "rebalance":
+		// Make room: live migrate other clustered VMs so one node has room,
+		// then cut over there. Without the plan's hash it only reads.
+		if len(input.VMIDs) != 1 {
+			fail(http.StatusBadRequest, "Choose one VM.")
+			return
+		}
+		if input.RebalanceHash == "" || !confirmed() {
+			ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+			p, perr := runner.Placement(ctx, input.ID, input.VMIDs[0])
+			cancel()
+			if perr != nil {
+				err = perr
+				break
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "placement": p})
+			return
+		}
+		ctx, cancel := context.WithTimeout(request.Context(), 2*time.Minute)
+		plan, berr := runner.BeginRebalance(ctx, input.ID, input.VMIDs[0], input.RebalanceHash)
+		cancel()
+		if errors.Is(berr, errMBRebalanceChanged) {
+			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": berr.Error(), "rebalance": plan})
+			return
+		}
+		if berr != nil {
+			err = berr
+			break
+		}
+		if plan == nil {
+			// It fits now without moving anything: cut over where it fits.
+			if err = runner.ScheduleCutoverAt(input.ID, input.VMIDs, time.Now(), time.Time{}); err == nil {
+				go runner.Sweep()
+			}
+			break
+		}
+		go runner.RunRebalance(input.ID, input.VMIDs[0], *plan)
 	case "startOn":
 		// Start on <node> instead: choose the node, then cut over now. The
 		// plan's name is confirmed as for any cutover (rule 55).
