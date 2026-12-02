@@ -285,3 +285,30 @@ func discoveryAutoServers(waiting []string, last string, lastTried bool) []strin
 	}
 	return append(list, last)
 }
+
+// Remap moves every recorded discovery folder at or under oldPath to its
+// place under newPath (output moved with outputTidyMove).
+func (d *discoveryLast) Remap(oldPath, newPath string) error {
+	if d == nil {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	changed := false
+	fix := func(p *string) {
+		if n := outputTidyRemap(*p, oldPath, newPath); n != *p {
+			*p, changed = n, true
+		}
+	}
+	fix(&d.data.Folder)
+	if d.data.Also != nil {
+		fix(&d.data.Also.Folder)
+	}
+	for i := range d.data.Open {
+		fix(&d.data.Open[i].Folder)
+	}
+	if !changed {
+		return nil
+	}
+	return d.saveLocked()
+}
