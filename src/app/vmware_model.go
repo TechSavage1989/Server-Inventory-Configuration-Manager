@@ -656,7 +656,7 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 		}
 	}
 	if vm.VTPM {
-		message := "The VM has a virtual TPM. BitLocker keys, Windows Hello and credentials sealed to it do not move with the disks."
+		message := "The VM has a virtual TPM. BitLocker keys, Windows Hello, Entra ID (Azure AD) device keys and credentials sealed to it do not move with the disks."
 		if homeOnly {
 			message += " Its own files are encrypted for the virtual TPM (vSphere VM Encryption), but its disks are not, so they copy as they are with nothing to decrypt."
 		}
@@ -664,7 +664,7 @@ func assessVM(vm vmMachine, target string, now time.Time) vmReadiness {
 		if target == vmTargetHyperV && !hyperV && efi {
 			// The cutover gives the generation 2 VM a new virtual TPM, so this
 			// is something to know rather than something to fix.
-			add(vmSeverityInfo, "vtpm", message+" The cutover gives the Hyper-V VM a new virtual TPM.", "If BitLocker is on inside the VM, Windows asks for the recovery key at the first start: save the keys first (Prepare and fix up) or have them from Active Directory or Intune.")
+			add(vmSeverityInfo, "vtpm", message+" The cutover gives the Hyper-V VM a new virtual TPM.", "If BitLocker is on inside the VM, Windows asks for the recovery key at the first start: save the keys first (Prepare and fix up) or have them from Active Directory or Intune. If Windows is joined to Entra ID (Azure AD), its device keys stay in the old virtual TPM: plan to join it to Entra ID again after the cutover (sign in with a password or a local administrator, dsregcmd /leave, then join), because Entra ID accounts and PINs cannot sign in until then.")
 		} else {
 			add(vmSeverityWarning, "vtpm", message, action)
 		}

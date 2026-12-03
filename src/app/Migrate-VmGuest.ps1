@@ -1195,6 +1195,42 @@ function Invoke-CutoverCommand {
     return [pscustomobject]@{ Status = 'done'; Message = ('The command finished. ' + $output).Trim() }
 }
 
+# Reads dsregcmd /status (read only) into a table of its "Name : Value"
+# lines. Entra ID (Azure AD) joined and hybrid joined computers keep their
+# device keys in the TPM, so a VM that gets a new virtual TPM can no longer
+# prove which device it is and work or school accounts stop signing in.
+function Get-WorkAccountState {
+    $tool = Join-Path $env:SystemRoot 'System32\dsregcmd.exe'
+    if (-not (Test-Path -LiteralPath $tool)) { return $null }
+    $run = Invoke-NativeTool $tool @('/status')
+    $state = @{}
+    foreach ($line in ($run.Output -split "`r?`n")) {
+        if ($line -match '^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*:\s*(.*?)\s*$') {
+            $name = $Matches[1] -replace ' ', ''
+            if (-not $state.ContainsKey($name)) { $state[$name] = $Matches[2] }
+        }
+    }
+    return $state
+}
+
+# Turns Get-WorkAccountState into one fix-up step result.
+function Get-WorkAccountStep {
+    param($State)
+    if (-not $State -or $State.Count -eq 0) { return [pscustomobject]@{ Status = 'skipped'; Message = 'Windows did not report its work or school account join state.' } }
+    $entra = ([string]$State['AzureAdJoined']) -eq 'YES'
+    if (-not $entra) { return [pscustomobject]@{ Status = 'skipped'; Message = 'This computer is not joined to Entra ID (Azure AD).' } }
+    $hybrid = ([string]$State['DomainJoined']) -eq 'YES'
+    $problems = @()
+    foreach ($name in @('DeviceAuthStatus', 'KeySignTest')) {
+        $value = [string]$State[$name]
+        if ($value -and $value -match 'FAIL') { $problems += ($name + ' ' + $value) }
+    }
+    $kind = $(if ($hybrid) { 'hybrid joined (Active Directory and Entra ID)' } else { 'joined to Entra ID (Azure AD)' })
+    if ($problems.Count -eq 0) { return [pscustomobject]@{ Status = 'done'; Message = ('This computer is ' + $kind + ' and its device keys still work.') } }
+    $fix = $(if ($hybrid) { 'Sign in with a domain account, run dsregcmd /leave as administrator and restart: Windows joins again by itself after the next domain sign-in and Entra Connect sync.' } else { 'Sign in with a password (disconnect the network for a moment to use the saved sign-in if needed), run dsregcmd /leave as administrator, then Settings > Accounts > Access work or school > Connect > Join this device to Entra ID, and restart.' })
+    return [pscustomobject]@{ Status = 'warning'; Message = ('This computer is ' + $kind + ', but its device keys were in the old virtual TPM, so Entra ID accounts and PINs cannot sign in (' + ($problems -join ', ') + '). ' + $fix + ' Then delete the old device entry in the Entra admin center.') }
+}
+
 function Invoke-AutoFixup {
     $platform = Get-Platform
     if ($platform.Name -eq 'VMware') { throw 'This computer still runs on VMware. The automatic fix-up runs only on the new VM after the cutover.' }
@@ -1337,6 +1373,13 @@ function Invoke-AutoFixup {
             }
         } catch { & $step 'Activation' 'warning' ('Activation could not be checked: ' + $_.Exception.Message) }
     }
+
+    # Work or school account: read only. Entra ID joined computers keep
+    # their device keys in the TPM, which does not move with the disks.
+    try {
+        $work = Get-WorkAccountStep (Get-WorkAccountState)
+        if ($work.Status -ne 'skipped') { & $step 'Work or school account' $work.Status $work.Message }
+    } catch { & $step 'Work or school account' 'warning' ('The Entra ID join state could not be read: ' + $_.Exception.Message) }
 
     # Hardware identity: the UUID and serial number the cutover gave the new
     # VM, read back as Windows reports them. Management agents (RMM, remote
