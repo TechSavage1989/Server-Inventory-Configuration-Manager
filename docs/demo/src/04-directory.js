@@ -13,8 +13,8 @@ function results(){var t=iso(now()-3*3600000);return {
         {name:'DC02',os:'Windows Server 2012 R2 Standard',site:'Branch',gc:true,addresses:['198.51.100.10'],replication:[{nc:'DC=corp,DC=example,DC=com',partner:'DC01',result:1722,failures:4,lastSuccess:iso(now()-2*86400000)}]}],
    gpos:[{name:'Default Domain Policy'},{name:'Workstation baseline'},{name:'Server baseline'}],users:{total:184,enabled:162,stale:11},computers:{total:96,enabled:90,servers:14,stale:6},exchangeOrg:'Example'},
   findings:[{severity:'bad',area:'Replication',say:'DC02 fails to replicate the domain from DC01 (error 1722, 4 failures in a row).',do:'Run repadmin /showrepl DC02 and fix the error it names.',evidence:'The RPC server is unavailable.'},
-   {severity:'warn',area:'Forest',say:'The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.',do:'Turn it on in Active Directory Administrative Center (it cannot be turned off again).'},
-   {severity:'warn',area:'Accounts',say:'11 enabled user accounts have not signed in for 90 days.',do:'Disable or remove the ones nobody uses.'}]},
+   {severity:'warn',area:'Forest',say:'The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.',do:'Turn it on with Turn on the Recycle Bin… (it cannot be turned off again).',fix:'recyclebin'},
+   {severity:'warn',area:'Accounts',say:'11 enabled user accounts have not signed in for 90 days.',do:'Turn off the ones nobody uses with Turn off stale accounts…',fix:'disableusers'}]},
  exchange:{schema:1,kind:'exchange',name:'exch01.corp.example.com',readAt:t,readAs:'EXAMPLE\\svc-migrate',warnings:[],
   exchange:{server:'exch01.corp.example.com',organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition',roles:'Mailbox',site:'HQ'}],
    databases:[{name:'DB01',server:'EXCH01',mounted:true,sizeBytes:268435456000,mailboxes:142,lastFullBackup:iso(now()-20*3600000)},{name:'DB02',server:'EXCH01',mounted:true,sizeBytes:96636764160,mailboxes:38,lastFullBackup:''}],
@@ -26,7 +26,16 @@ function results(){var t=iso(now()-3*3600000);return {
    licenses:[{name:'Microsoft 365 Business Premium',total:170,used:171},{name:'Exchange Online (Plan 1)',total:20,used:12}]},
   findings:[{severity:'bad',area:'Licenses',say:'Microsoft 365 Business Premium has 171 assigned but only 170 bought.',do:'Buy more or take licenses from people who left.'}]}
 };}
-var list=null,live={},res=null;
+var list=null,live={},res=null,changes={},done={};
+var stale=['jsmith','temp1','kiosk02','old.admin','test.user'];
+var offerDefs={recyclebin:{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns on the Recycle Bin for the whole forest on the domain naming master, DC01.',undo:'This cannot be undone: Active Directory has no way to turn the Recycle Bin off again.',irreversible:true},
+ disableusers:{id:'disableusers',kind:'disableusers',button:'Turn off stale accounts…',title:'Turn off stale user accounts',say:'Turns off the accounts you tick. Nothing is deleted, and the built-in Administrator and krbtgt are never offered.',undo:'Undo turns the same accounts on again.',maxItems:200,items:stale.map(function(n,i){return {key:n,label:n,detail:i%2?'Never signed in':'Last sign-in '+iso(now()-(120+i*30)*86400000).slice(0,10)};})}};
+function offersFor(id){if(id!=='dx-ad'){return [];}return Object.keys(offerDefs).filter(function(k){return !done[k];}).map(function(k){return offerDefs[k];});}
+function planFor(d){var undo=/^undo:/.test(d.fix);
+ if(undo){var rec=(changes[d.id]||[]).filter(function(c){return c.id===d.fix.slice(5);})[0];if(!rec){return null;}return {fix:d.fix,title:'Turn the accounts on again',confirm:'corp.example.com',changes:rec.changes.map(function(c){return {target:c.target,what:'Account',before:'Off',after:'On'};}),met:[],blocks:[],undo:'',at:iso(now())};}
+ var o=offerDefs[d.fix];if(!o){return null;}
+ if(d.fix==='recyclebin'){return {fix:d.fix,title:o.title,confirm:'corp.example.com',changes:[{target:'corp.example.com',what:'Recycle Bin',before:'Off',after:'On'}],met:[],blocks:[],irreversible:true,undo:o.undo,at:iso(now())};}
+ return {fix:d.fix,title:o.title,confirm:'corp.example.com',changes:(d.items||[]).map(function(k){return {target:k,what:'Account',before:'On',after:'Off'};}),met:[],blocks:[],undo:o.undo,at:iso(now())};}
 function init(){if(list){return;}res=results();var t=iso(now()-3*3600000);
  list=[{id:'dx-ad',kind:'ad',name:'corp.example.com',state:'done',lastRead:t,title:'corp.example.com',summary:'2 domain controllers, 162 users, 90 computers',bad:1,warn:2,folder:'C:\\Users\\demo\\Documents\\Server Inventory and Migration Manager\\Directory\\AD_corp.example.com',added:t},
   {id:'dx-ex',kind:'exchange',name:'exch01.corp.example.com',state:'done',lastRead:t,title:'Example (Exchange)',summary:'1 server, 2 databases, 180 mailboxes',bad:1,warn:1,folder:'C:\\Users\\demo\\Documents\\Server Inventory and Migration Manager\\Directory\\Exchange_Example',added:t},
@@ -38,7 +47,7 @@ function tick(){list.forEach(function(s){var l=live[s.id];if(!l){return;}var st=
 function view(){init();tick();return {view:{serial:1,sources:list.map(function(s){var v=JSON.parse(JSON.stringify(s));v.kindName=kindName[s.kind];v.hasPassword=true;return v;})}};}
 on('/api/directory',function(q){
  init();
- if(q.method==='GET'){var id=q.query.get('id');if(id){var r=res[id];return r?ok({result:r}):bad('Nothing has been read from that source yet.');}return ok(view());}
+ if(q.method==='GET'){var id=q.query.get('id');if(id){var r=res[id];return r?ok({result:r,offers:offersFor(id),changes:changes[id]||[]}):bad('Nothing has been read from that source yet.');}return ok(view());}
  var d=q.data,s=list.filter(function(x){return x.id===d.id;})[0];
  if(d.action==='add'){var k=d.kind;if(!steps[k]){return bad('Unknown kind.');}if(k==='exchange'&&!d.name){return bad('Type the Exchange server\u2019s DNS name.');}
   var id2='dx-'+Math.floor(now()%1e8);list.push({id:id2,kind:k,name:k==='online'?(d.name||'organizations'):(d.name||'corp.example.com'),state:'new',added:iso(now()),user:d.user||'',bad:0,warn:0,signedIn:k==='online'});
@@ -50,6 +59,14 @@ on('/api/directory',function(q){
  if(d.action==='remove'){list=list.filter(function(x){return x!==s;});return ok(view());}
  if(d.action==='report'){var v2=view();v2.note='The demo does not write files; the application opens the report in your browser.';return ok(v2);}
  if(d.action==='folder'||d.action==='signin'){return ok(view());}
+ if(d.action==='changes'){var c0=view();c0.changes=changes[s.id]||[];return ok(c0);}
+ if(d.action==='fixPreview'){if(s.kind==='online'){return bad('Exchange Online is only read here; nothing in it is changed.');}var pv=planFor(d);if(!pv){return bad('That change is no longer offered. Read the source again.');}if(!pv.changes.length){return bad('Tick the accounts to change first.');}var v3=view();v3.preview=pv;return ok(v3);}
+ if(d.action==='fixApply'){var pa=planFor(d);if(!pa){return bad('Preview the change first.');}if(d.confirm!==pa.confirm){return bad('Type '+pa.confirm+' to confirm.');}
+  var list2=changes[s.id]=changes[s.id]||[];
+  if(/^undo:/.test(d.fix)){list2.forEach(function(c){if(c.id===d.fix.slice(5)){c.undoneAt=iso(now());c.canUndo=false;}});}
+  else{list2.unshift({id:'demo-'+Math.floor(now()%1e8)+'-'+d.fix,title:pa.title,appliedAt:iso(now()),by:'EXAMPLE\\demo.admin',done:pa.changes.length,failed:0,canUndo:!pa.irreversible,undo:pa.irreversible?'':'Turn the accounts on again',changes:pa.changes.map(function(c){c.ok=true;return c;})});done[d.fix]=true;
+   if(d.fix==='recyclebin'){res[s.id].ad.recycleBin=true;}res[s.id].findings=res[s.id].findings.filter(function(f){return f.fix!==d.fix;});s.warn=Math.max(0,s.warn-1);}
+  live[s.id]=now();var v4=view();v4.note=pa.title+': changes made; reading '+s.name+' again.';return ok(v4);}
  return bad('Unknown action.');
 });
 })();

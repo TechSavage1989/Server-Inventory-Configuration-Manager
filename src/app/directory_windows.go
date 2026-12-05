@@ -30,6 +30,7 @@ func (a *application) directoryRunner() *dxRunner {
 		path := filepath.Join(filepath.Dir(a.update.settingsPath), "directory-sources.json")
 		r := newDXRunner(path, a.vmwareOutputRoot, dxScriptExec{a: a})
 		r.logf = a.vmwareLog
+		r.account = func() string { return a.signedInAccount }
 		a.directory = r
 	}
 	return a.directory
@@ -99,6 +100,87 @@ func (e dxScriptExec) Read(ctx context.Context, kind, name, user, password strin
 	return reply.Data, reply.Warnings, nil
 }
 
+// directoryFixBusy says whether an Active Directory or Exchange change runs;
+// closing and the update install wait for it.
+func (a *application) directoryFixBusy() bool {
+	a.mu.Lock()
+	r := a.directory
+	a.mu.Unlock()
+	return r != nil && r.FixBusy()
+}
+
+// Fix runs Set-Directory.ps1 to plan or apply one guided change.
+func (e dxScriptExec) Fix(ctx context.Context, kind, name, user, password string, req dxFixRequest, apply bool, expect []dxChange, line func(string)) (dxFixReply, error) {
+	var out dxFixReply
+	directory, script, err := e.a.prepareRestoreEngineNamed("Directory-Fix-", dxFixScriptName)
+	if err != nil {
+		return out, err
+	}
+	defer os.RemoveAll(directory)
+	resultPath := filepath.Join(directory, "Result.json")
+	target := "AD"
+	if kind == dxKindExchange {
+		target = "Exchange"
+	}
+	mode := "Plan"
+	if apply {
+		mode = "Apply"
+	}
+	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
+		"-Mode", mode, "-Kind", target, "-ResultPath", resultPath, "-InputFromStdin"}
+	if name != "" {
+		arguments = append(arguments, "-Target", name)
+	}
+	if expect == nil {
+		expect = []dxChange{}
+	}
+	input, _ := json.Marshal(map[string]any{"user": user, "password": password, "fix": req, "expect": dxPlainChanges(expect)})
+	password = ""
+	input = append(input, '\n')
+	command := exec.Command(e.a.powerShellPath, arguments...)
+	command.Stdin = bytes.NewReader(input)
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			if command.Process != nil {
+				_ = command.Process.Kill()
+			}
+		case <-done:
+		}
+	}()
+	runErr := e.a.runEngineProcess(command, line, func(*exec.Cmd) {})
+	close(done)
+	for i := range input {
+		input[i] = 0
+	}
+	if ctx.Err() != nil {
+		return out, errors.New("The change was stopped before it finished. Read the source again to see what it holds now.")
+	}
+	var reply struct {
+		dxFixReply
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	data, err := os.ReadFile(resultPath)
+	if err != nil {
+		if runErr != nil {
+			return out, fmt.Errorf("The change did not finish: %v", runErr)
+		}
+		return out, errors.New("The change returned nothing.")
+	}
+	if err := json.Unmarshal(stripUTF8BOM(data), &reply); err != nil {
+		return out, errors.New("The answer could not be opened.")
+	}
+	if !reply.OK {
+		if reply.Error == "" {
+			reply.Error = "The change failed."
+		}
+		return out, errors.New(reply.Error)
+	}
+	return reply.dxFixReply, nil
+}
+
 func (a *application) handleDirectory(response http.ResponseWriter, request *http.Request) {
 	if !a.requireAuthorization(response, request) {
 		return
@@ -111,21 +193,29 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 				writeUserError(response, http.StatusNotFound, err)
 				return
 			}
-			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "result": res})
+			res.Findings = dxFindings(res, res.ReadAt)
+			offers := dxOffersFor(res)
+			if res.Kind == dxKindOnline || offers == nil {
+				offers = []dxOffer{}
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "result": res, "offers": offers, "changes": r.Changes(id)})
 			return
 		}
 		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "view": r.View()})
 		return
 	}
 	var input struct {
-		Action   string `json:"action"`
-		ID       string `json:"id"`
-		Kind     string `json:"kind"`
-		Name     string `json:"name"`
-		User     string `json:"user"`
-		Password string `json:"password"`
-		ClientID string `json:"clientId"`
-		Read     bool   `json:"read"`
+		Action   string   `json:"action"`
+		ID       string   `json:"id"`
+		Kind     string   `json:"kind"`
+		Name     string   `json:"name"`
+		User     string   `json:"user"`
+		Password string   `json:"password"`
+		ClientID string   `json:"clientId"`
+		Read     bool     `json:"read"`
+		Fix      string   `json:"fix"`
+		Items    []string `json:"items"`
+		Confirm  string   `json:"confirm"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -186,6 +276,20 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 			fail(http.StatusBadRequest, err)
 			return
 		}
+	case "fixPreview":
+		pv, err := r.FixPreview(input.ID, input.Fix, input.Items)
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+		reply["preview"] = pv
+	case "fixApply":
+		if err := r.FixApply(input.ID, input.Fix, input.Confirm); err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+	case "changes":
+		reply["changes"] = r.Changes(input.ID)
 	case "stop":
 		reply["stopped"] = r.Stop(input.ID)
 	case "remove":

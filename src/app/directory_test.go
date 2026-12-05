@@ -22,6 +22,48 @@ type dxFakeExec struct {
 	users    []string
 	password []string
 	block    chan struct{}
+	fixes    []dxFixRequest
+	applied  int
+	drift    bool
+}
+
+// Fix answers like Set-Directory.ps1: one change per account or target, and
+// on apply refuses a list that differs from the one found now.
+func (f *dxFakeExec) Fix(ctx context.Context, kind, name, user, password string, req dxFixRequest, apply bool, expect []dxChange, line func(string)) (dxFixReply, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fixes = append(f.fixes, req)
+	var changes []dxChange
+	switch req.Kind {
+	case dxFixDisableUsers, dxFixDisableComputers:
+		for _, it := range req.Items {
+			changes = append(changes, dxChange{Target: it, What: "Account", Before: "Enabled", After: "Disabled"})
+		}
+	case dxFixEnableUsers, dxFixEnableComputers:
+		for _, it := range req.Items {
+			changes = append(changes, dxChange{Target: it, What: "Account", Before: "Disabled", After: "Enabled"})
+		}
+	case dxFixGC:
+		changes = append(changes, dxChange{Target: req.Target, What: "Global catalog", Before: "No", After: "Yes"})
+	case dxFixNoGC:
+		changes = append(changes, dxChange{Target: req.Target, What: "Global catalog", Before: "Yes", After: "No"})
+	default:
+		changes = append(changes, dxChange{Target: name, What: req.Kind, Before: "Off", After: "On"})
+	}
+	if f.drift && apply {
+		changes[0].Before = "Changed"
+	}
+	if !apply {
+		return dxFixReply{Changes: changes}, nil
+	}
+	if !dxSameChanges(changes, expect) {
+		return dxFixReply{}, errors.New("What the domain holds changed since the preview. Preview the changes again.")
+	}
+	f.applied++
+	for i := range changes {
+		changes[i].OK = true
+	}
+	return dxFixReply{Changes: changes, Applied: true}, nil
 }
 
 func (f *dxFakeExec) Read(ctx context.Context, kind, name, user, password string, line func(string)) (json.RawMessage, []string, error) {
@@ -48,7 +90,8 @@ const dxSampleAD = `{"server":"dc01.corp.example.com","readAs":"CORP\\reader","f
 "forestLevel":3,"domainLevel":3,"recycleBin":false,"sysvol":"FRS","fsmo":{"pdc":"DC01","rid":"DC01"},
 "dcs":[{"name":"DC01","os":"Windows Server 2012 R2 Standard","site":"HQ","gc":true,"replication":[{"nc":"DC=corp,DC=example,DC=com","partner":"DC02","result":8453,"failures":3}]},
 {"name":"DC02","os":"Windows Server 2008 R2 Standard","site":"HQ","gc":false}],
-"users":{"total":120,"enabled":100,"stale":7},"computers":{"total":40,"enabled":38}}`
+"users":{"total":120,"enabled":100,"stale":7},"computers":{"total":40,"enabled":38},
+"staleUsers":[{"account":"jsmith","name":"Jo Smith","lastLogon":"2025-01-02T00:00:00Z"},{"account":"temp1","name":"Temp One","lastLogon":""}]}`
 
 func dxWaitState(t *testing.T, r *dxRunner, id, want string) dxSourceView {
 	t.Helper()
@@ -159,8 +202,8 @@ func TestDirectoryStopAndFailure(t *testing.T) {
 	exec.err = errors.New("WinRM cannot complete the operation")
 	_ = r.Read(id)
 	s := dxWaitState(t, r, id, "failed")
-	if !strings.Contains(s.Message, "WinRM") {
-		t.Fatalf("message: %q", s.Message)
+	if !strings.Contains(s.Message, "did not accept the connection") || !strings.Contains(s.Details, "WinRM") || s.FixAct != "account" || s.Short == "" {
+		t.Fatalf("a failed read is not explained: %+v", s.dxSource)
 	}
 	if _, err := dxCleanName(dxKindExchange, "192.0.2.10"); err == nil {
 		t.Fatal("an Exchange server given by address was accepted")

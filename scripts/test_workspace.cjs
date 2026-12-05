@@ -108,7 +108,7 @@ async function fixture(browser,old=false){
  const hvperf={view:null,calls:[],account:''};
  const backups={view:null,calls:[],reject:{}};
  const hostArchive={records:[],full:{},calls:[]};
- const dx={view:{sources:[],serial:1},calls:[],results:{}};
+ const dx={view:{sources:[],serial:1},calls:[],results:{},offers:{},changes:{},preview:null};
  const rd={view:{servers:[],atOnce:2,account:'',serial:1},calls:[],directory:{domain:'example.com',computers:[{name:'FS01',dns:'fs01.example.com',os:'Windows Server 2022 Standard',lastLogon:'2026-11-30T10:00:00Z'},{name:'APP02',dns:'app02.example.com',os:'Windows Server 2019 Standard',lastLogon:'2026-11-29T10:00:00Z'}]}};
  const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
@@ -298,7 +298,7 @@ async function fixture(browser,old=false){
    send(404,{});return;
   }
   if(url.pathname==='/api/directory'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
-   if(req.method==='GET'){const id=url.searchParams.get('id');if(id){const r=dx.results[id];if(!r){send(404,{ok:false,error:'Nothing has been read from that source yet.'});return;}send(200,{ok:true,result:r});return;}send(200,{ok:true,view:dx.view});return;}
+   if(req.method==='GET'){const id=url.searchParams.get('id');if(id){const r=dx.results[id];if(!r){send(404,{ok:false,error:'Nothing has been read from that source yet.'});return;}send(200,{ok:true,result:r,offers:dx.offers[id]||[],changes:dx.changes[id]||[]});return;}send(200,{ok:true,view:dx.view});return;}
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};dx.calls.push(data);const src=dx.view.sources.find(x=>x.id===data.id);const reply={ok:true};
    if(data.action==='add'){const id='dx'+(dx.view.sources.length+1);const kn={ad:'Active Directory',exchange:'Exchange Server',online:'Exchange Online'}[data.kind];dx.view.sources.push({id,kind:data.kind,kindName:kn,name:data.kind==='online'?(data.name||'organizations'):data.name,user:data.user||'',hasPassword:!!data.password,state:data.read?(data.kind==='online'?'signin':'reading'):'new',step:'dcs',percent:10,bad:0,warn:0,signInUrl:data.kind==='online'?'https://login.example.com/authorize':''});reply.id=id;}
    else if(data.action==='read'){if(src){src.state='reading';src.step='dcs';src.percent=40;}}
@@ -306,6 +306,12 @@ async function fixture(browser,old=false){
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
    else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if(data.action==='fixPreview'){if(!dx.preview){send(400,{ok:false,error:'Nothing to preview.'});return;}reply.preview=Object.assign({fix:data.fix,at:'2026-12-05T10:00:00Z'},dx.preview(data));}
+   else if(data.action==='fixApply'){if(!src){send(400,{ok:false,error:'That source is no longer listed.'});return;}const pv=dx.preview(data);if(data.confirm!==pv.confirm){send(400,{ok:false,error:'Type '+pv.confirm+' to confirm.'});return;}
+    const undo=data.fix.startsWith('undo:');const list=dx.changes[src.id]=dx.changes[src.id]||[];
+    if(undo){const rec=list.find(c=>c.id===data.fix.slice(5));if(rec){rec.undoneAt='2026-12-05T10:05:00Z';rec.canUndo=false;}}
+    else{list.unshift({id:'20261205-100100-'+data.fix,title:pv.title,appliedAt:'2026-12-05T10:01:00Z',by:'CORP\\admin',done:pv.changes.length,failed:0,canUndo:!pv.irreversible,undo:pv.irreversible?'':'Undo: enable the accounts again',changes:pv.changes.map(c=>Object.assign({ok:true},c))});dx.offers[src.id]=(dx.offers[src.id]||[]).filter(o=>o.id!==data.fix);}
+    src.state='done';src.lastRead=undo?'2026-12-05T10:06:00Z':'2026-12-05T10:02:00Z';src.message=pv.title+': '+pv.changes.length+' changes made.';}
    dx.view.serial++;reply.view=dx.view;send(200,reply);return;
   }
   if(url.pathname==='/api/remotediscovery'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
@@ -6501,6 +6507,61 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.equal(f.dx.calls.at(-1).action,'report');
   await layoutAt(f,'Directory and Exchange');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
+ }finally{await f.close();}});
+
+ await check('Directory and Exchange: a read the domain refused says why in plain words, keeps the raw text under Details and offers Change account',async()=>{const f=await fixture(browser);try{
+  const p=f.page;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'',state:'failed',bad:0,warn:0,message:'The domain did not accept HV-HOST01\\Administrator, a local account of this computer, so nothing was read.',do:'Choose Change account… and type a domain account, such as DOMAIN\\name; any domain user can read.',fixAction:'account',short:'Needs a domain account',details:'Exception calling "FindAll" with "0" argument(s): "An operations error occurred."'});
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  const row=await p.locator('[data-dx-row="dx1"]').textContent();
+  assert(/Needs a domain account/.test(row),'the row says what is wrong in a few words');
+  assert(/Not read yet/.test(row),'the summary is not empty');
+  assert(!/Exception/.test(row),'no raw text in the row');
+  await p.waitForSelector('#dxPane [data-dx-error]');
+  const err=p.locator('#dxPane [data-dx-error]');
+  assert(/local account of this computer/.test(await err.locator('.msg-say').textContent()));
+  assert(/type a domain account/.test(await err.textContent()));
+  assert(!/Exception/.test(await err.locator('.msg-say').textContent()),'the raw text is not the message');
+  assert.equal(await err.locator('details').count(),1,'the raw text is under Details');
+  await err.locator('[data-msg-fix="dxaccount"]').click();
+  await p.waitForSelector('#dxAddDialog[open]');
+ }finally{await f.close();}});
+ await check('Directory and Exchange: a guided fix is previewed, approved by name, recorded and undone',async()=>{const f=await fixture(browser);try{
+  const p=f.page;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'2 domain controllers, 162 users',bad:0,warn:1,folder:'C:\\Output\\Directory\\AD_corp.example.com'});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',readAt:'2026-12-05T09:00:00Z',findings:[{severity:'warn',area:'Accounts',say:'2 enabled user accounts have not signed in for 90 days.',do:'Turn off the ones nobody uses.',fix:'disableusers'}],ad:{domain:'corp.example.com',netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true}],users:{total:3,enabled:2},computers:{enabled:1}}};
+  f.dx.offers.dx1=[{id:'disableusers',kind:'disableusers',button:'Turn off stale accounts…',title:'Turn off stale user accounts',say:'Turns off the accounts you tick. Nothing is deleted.',undo:'Undo turns them on again.',items:[{key:'jsmith',label:'jsmith',detail:'Last sign-in 2026-06-01'},{key:'temp1',label:'temp1',detail:'Never signed in'}],maxItems:200}];
+  f.dx.preview=d=>d.fix.startsWith('undo:')?{title:'Turn the accounts on again',confirm:'corp.example.com',changes:[{target:'jsmith',what:'Account',before:'Off',after:'On'}],met:[],blocks:[]}:{title:'Turn off stale user accounts',confirm:'corp.example.com',undo:'Undo turns them on again.',changes:(d.items||[]).map(k=>({target:k,what:'Account',before:'On',after:'Off'})),met:[],blocks:[]};
+  await goTool(f,'directory');
+  await p.waitForSelector('#dxPane [data-dx-fix="disableusers"]');
+  await p.locator('#dxPane [data-dx-fix="disableusers"]').click();
+  await p.waitForSelector('#dxFixDialog[open]');
+  assert(await p.locator('#dxFixPreviewGo').isDisabled(),'nothing is ticked, so there is nothing to preview');
+  assert.equal(await p.locator('#dxFixItemsBody [data-dx-item]:checked').count(),0,'nothing is ticked for the operator');
+  await p.locator('#dxFixItemsBody [data-dx-item="jsmith"]').check();
+  await p.locator('#dxFixPreviewGo').click();
+  await p.waitForSelector('#dxFixPreview [data-dx-preview-row]');
+  assert.equal(await p.locator('#dxFixPreview [data-dx-preview-row]').count(),1,'the preview lists exactly what was ticked');
+  const pv=f.dx.calls.find(c=>c.action==='fixPreview');assert.deepEqual(pv.items,['jsmith']);
+  assert(await p.locator('#dxFixApply').isDisabled(),'Apply waits for the confirmation');
+  assert(!f.dx.calls.some(c=>c.action==='fixApply'),'a preview changes nothing');
+  await p.locator('#dxFixConfirm').fill('corp.example.com');
+  await p.locator('#dxFixApply').click();
+  await p.waitForSelector('#dxFixDialog',{state:'hidden'});
+  const ap=f.dx.calls.find(c=>c.action==='fixApply');assert.equal(ap.fix,'disableusers');assert.equal(ap.confirm,'corp.example.com');
+  await p.waitForSelector('#dxPane [data-dx-change]');
+  assert(/Turn off stale user accounts/.test(await p.locator('#dxPane [data-dx-change]').textContent()),'the change is listed with what it did');
+  assert.equal(await p.locator('#dxPane [data-dx-fix="disableusers"]').count(),0,'a fix that was made is no longer offered');
+  // Undo is previewed and approved the same way.
+  await p.locator('#dxPane [data-dx-undo]').click();await p.waitForSelector('#dxFixDialog[open]');
+  await p.locator('#dxFixPreviewGo').click();await p.waitForSelector('#dxFixPreview [data-dx-preview-row]');
+  assert(await p.locator('#dxFixApply').isDisabled(),'Apply waits for the confirmation');
+  await p.locator('#dxFixConfirm').fill('corp.example.com');await p.locator('#dxFixApply').click();
+  await p.waitForSelector('#dxFixDialog',{state:'hidden'});
+  assert(f.dx.calls.some(c=>c.action==='fixApply'&&/^undo:/.test(c.fix)&&c.confirm==='corp.example.com'),'undo names the record and sends the name');
+  await p.waitForFunction(()=>/Undone/.test((document.querySelector('#dxPane [data-dx-change]')||{}).textContent||''));
+  await layoutAt(f,'Directory fix');
  }finally{await f.close();}});
  await check('Other servers: reads Windows servers through remoting, picked by name, from Discovery or Active Directory, with checks, live progress and Report Viewer',async()=>{const f=await fixture(browser);try{
   const p=f.page;

@@ -404,7 +404,17 @@ Discovery's **Directory and Exchange** reads a domain, an Exchange Server organi
 | `New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<server>/PowerShell/ -Authentication Kerberos`, `Get-*` cmdlets only | The Exchange server named | Servers, databases, mailboxes, connectors, certificates, client addresses, hybrid configuration |
 | HTTPS to `login.microsoftonline.com` (sign-in in the default browser, a loopback listener on 127.0.0.1 for its answer) and `graph.microsoft.com` (GET requests only, read scopes) | The admin computer | Exchange Online and Microsoft 365: tenant, domains, licenses, users, groups, mailbox usage |
 
-The Microsoft 365 sign-in is kept in memory only until the application closes; Windows account passwords are kept in memory only, too. Nothing is ever written to the domain, Exchange or the tenant.
+The Microsoft 365 sign-in is kept in memory only until the application closes; Windows account passwords are kept in memory only, too. Reads never write to the domain, Exchange or the tenant.
+
+Guided fixes (optional, AGENTS rule 176) change only what the operator previewed and approved, one fix at a time:
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Set-Directory.ps1 -Mode Plan\|Apply -Kind AD\|Exchange` (signed script, never Bypass, no encoded command), the account and the approved list as one JSON line on standard input | The admin computer running the application | Previews and makes the approved change |
+| LDAP writes (`Put`/`SetInfo`): the forest's Recycle Bin feature, a domain controller's NTDS Settings `options` (global catalog), `userAccountControl` of the ticked stale accounts | The domain's domain controllers | Turn on the Recycle Bin, add a global catalog, turn off or back on stale accounts; nothing is deleted |
+| `Mount-Database` in Exchange's own PowerShell session (Kerberos) | The Exchange server named | Mount a dismounted database |
+
+Each change is recorded under the source's folder in `Changes`; Exchange Online is never changed.
 
 ### Cutover actions (Migration plans, optional)
 
