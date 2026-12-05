@@ -1,6 +1,7 @@
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('AD', 'Exchange')][string]$Mode,
+    [Parameter(Mandatory = $true)][ValidateSet('AD', 'Exchange', 'Browse', 'Object')][string]$Mode,
     [string]$Target = '',
+    [string]$Container = '',
     [Parameter(Mandatory = $true)][string]$ResultPath,
     [ValidateRange(30, 3650)][int]$StaleDays = 90,
     [ValidateRange(100, 100000)][int]$MailboxLimit = 10000,
@@ -143,11 +144,17 @@ function Get-GpLinks {
     param([string]$Value)
     $out = @()
     if (-not $Value) { return , $out }
-    foreach ($m in [regex]::Matches($Value, '\[LDAP://([^;\]]+);(\d+)\]')) {
+    # gPLink lists the links lowest precedence first: the last one is link
+    # order 1. Option bit 1 turns the link off, bit 2 enforces it.
+    $found = @([regex]::Matches($Value, '\[LDAP://([^;\]]+);(\d+)\]'))
+    $i = 0
+    foreach ($m in $found) {
         $dn = $m.Groups[1].Value
         $id = ''
         if ($dn -match '\{[0-9A-Fa-f\-]{36}\}') { $id = $Matches[0].ToUpper() }
-        $out += @{ id = $id; option = [int]$m.Groups[2].Value }
+        $opt = [int]$m.Groups[2].Value
+        $out += @{ id = $id; option = $opt; order = ($found.Count - $i); enforced = [bool]($opt -band 2); disabled = [bool]($opt -band 1) }
+        $i++
     }
     return , $out
 }
@@ -233,7 +240,7 @@ function Read-AD {
 
     Write-Step 'policy' 10
     $head = New-Entry ('LDAP://' + $s + '/' + $domainDn)
-    $head.RefreshCache(@('minPwdLength', 'maxPwdAge', 'pwdHistoryLength', 'pwdProperties', 'lockoutThreshold', 'lockoutDuration', 'fSMORoleOwner', 'objectSid', 'gPLink', 'ms-DS-MachineAccountQuota'))
+    $head.RefreshCache(@('minPwdLength', 'maxPwdAge', 'pwdHistoryLength', 'pwdProperties', 'lockoutThreshold', 'lockoutDuration', 'fSMORoleOwner', 'objectSid', 'gPLink', 'gPOptions', 'ms-DS-MachineAccountQuota'))
     $hp = $head.Properties
     $age = 0; try { $age = [long]$head.ConvertLargeIntegerToInt64($hp['maxPwdAge'][0]) } catch { }
     $lock = 0; try { $lock = [long]$head.ConvertLargeIntegerToInt64($hp['lockoutDuration'][0]) } catch { }
@@ -249,7 +256,11 @@ function Read-AD {
     $domainSid = (New-Object System.Security.Principal.SecurityIdentifier($hp['objectSid'][0], 0)).Value
     $ad.domainSid = $domainSid
     $links = @{}
-    foreach ($l in (Get-GpLinks ([string]$hp['gPLink'][0]))) { $links[$l.id] = @($domainDn) }
+    $linkDetail = @{}
+    function Add-LinkDetail { param($Link, [string]$TargetDn, [string]$Label) if (-not $linkDetail[$Link.id]) { $linkDetail[$Link.id] = @() }; $linkDetail[$Link.id] += @{ target = $TargetDn; label = $Label; order = $Link.order; enforced = $Link.enforced; disabled = $Link.disabled } }
+    $ad.domainLinks = @()
+    foreach ($l in (Get-GpLinks ([string]$hp['gPLink'][0]))) { $links[$l.id] = @($domainDn); Add-LinkDetail $l $domainDn ''; $ad.domainLinks += @{ id = $l.id; order = $l.order; enforced = $l.enforced; disabled = $l.disabled } }
+    $ad.domainBlocked = $false; try { $ad.domainBlocked = ([int]$hp['gPOptions'][0] -eq 1) } catch { }
     $fsmo = @{ pdc = (Get-ServerFromNtdsDn ([string]$hp['fSMORoleOwner'][0])) }
     $head.Dispose()
     foreach ($pair in @(@('rid', ('CN=RID Manager$,CN=System,' + $domainDn)), @('infrastructure', ('CN=Infrastructure,' + $domainDn)), @('domainNaming', ('CN=Partitions,' + $configDn)), @('schema', $schemaDn))) {
@@ -264,7 +275,7 @@ function Read-AD {
     foreach ($r in (Find-All $s ('CN=Sites,' + $configDn) '(objectClass=site)' @('name', 'gPLink') 0 'OneLevel')) {
         $name = [string](Get-One $r 'name')
         $sites[$name] = @{ name = $name; subnets = @(); dcs = @() }
-        foreach ($l in (Get-GpLinks ([string](Get-One $r 'gPLink')))) { if (-not $links[$l.id]) { $links[$l.id] = @() }; $links[$l.id] += ('Site ' + $name) }
+        foreach ($l in (Get-GpLinks ([string](Get-One $r 'gPLink')))) { if (-not $links[$l.id]) { $links[$l.id] = @() }; $links[$l.id] += ('Site ' + $name); Add-LinkDetail $l ('CN=' + $name + ',CN=Sites,' + $configDn) ('Site ' + $name) }
     }
     foreach ($r in (Find-All $s ('CN=Subnets,CN=Sites,' + $configDn) '(objectClass=subnet)' @('name', 'siteObject') 0 'OneLevel')) {
         $site = ([string](Get-One $r 'siteObject') -split '(?<!\\),')[0] -replace '^CN=', ''
@@ -337,8 +348,9 @@ function Read-AD {
         $ouCount++
         $dn = [string](Get-One $r 'distinguishedName')
         $ouLinks = Get-GpLinks ([string](Get-One $r 'gPLink'))
-        foreach ($l in $ouLinks) { if (-not $links[$l.id]) { $links[$l.id] = @() }; $links[$l.id] += $dn }
-        if ($ad.ous.Count -lt 5000) { $ad.ous += @{ dn = $dn; name = [string](Get-One $r 'name'); links = $ouLinks.Count; blocked = ([int](Get-One $r 'gPOptions') -eq 1) } }
+        foreach ($l in $ouLinks) { if (-not $links[$l.id]) { $links[$l.id] = @() }; $links[$l.id] += $dn; Add-LinkDetail $l $dn '' }
+        $gl = @(); foreach ($l in $ouLinks) { $gl += @{ id = $l.id; order = $l.order; enforced = $l.enforced; disabled = $l.disabled } }
+        if ($ad.ous.Count -lt 5000) { $ad.ous += @{ dn = $dn; name = [string](Get-One $r 'name'); links = $ouLinks.Count; blocked = ([int](Get-One $r 'gPOptions') -eq 1); gpLinks = $gl } }
     }
     $ad.ouCount = $ouCount
 
@@ -355,6 +367,7 @@ function Read-AD {
             version = [int](Get-One $r 'versionNumber')
             wmi     = [bool](Get-One $r 'gPCWQLFilter')
             links   = $(if ($links[$id]) { @($links[$id]) } else { @() })
+            linkDetails = $(if ($linkDetail[$id]) { @($linkDetail[$id]) } else { @() })
         }
     }
 
@@ -597,8 +610,96 @@ function Read-Exchange {
     return $ex
 }
 
+# ------------------------------------------------------------ browse ----
+
+# Browse and Object read one container's children, or one object, when the
+# tree in the application opens it (rule 177). Read only, over LDAP, with
+# the same account as the read.
+function Get-BrowseServer {
+    $server = $Target
+    if (-not $server) {
+        try { $server = [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain().Name }
+        catch { throw 'This computer is not in a domain. Type the domain or a domain controller name.' }
+    }
+    if (-not $Container -or $Container.Length -gt 2048 -or $Container -match '[\r\n]') { throw 'The container name is not valid.' }
+    return $server
+}
+function Get-ClassOf { param($Properties) $c = $Properties['objectclass']; if ($c -and $c.Count) { return [string]$c[$c.Count - 1] } return '' }
+function Get-Uac { param($Properties) $u = 0; try { $u = [int](Get-One $Properties 'userAccountControl') } catch { }; return $u }
+function Get-GroupScope { param([int]$Type) if ($Type -band 2) { return 'Global' } if ($Type -band 4) { return 'Domain local' } if ($Type -band 8) { return 'Universal' } if ($Type -band 1) { return 'Built-in' } return '' }
+function Read-Browse {
+    $server = Get-BrowseServer
+    $limit = 2000
+    $props = @('name', 'distinguishedName', 'objectClass', 'sAMAccountName', 'userAccountControl', 'lastLogonTimestamp', 'description', 'operatingSystem', 'groupType', 'mail', 'whenCreated', 'displayName', 'lockoutTime')
+    $filter = '(|(objectClass=organizationalUnit)(objectClass=container)(objectClass=builtinDomain)(objectClass=user)(objectClass=computer)(objectClass=group)(objectClass=contact)(objectClass=msDS-ManagedServiceAccount)(objectClass=msDS-GroupManagedServiceAccount))'
+    $items = @()
+    foreach ($r in (Find-All $server $Container $filter $props ($limit + 1) 'OneLevel')) {
+        $cls = Get-ClassOf $r
+        $uac = Get-Uac $r
+        $lock = 0; try { $lock = [long](Get-One $r 'lockoutTime') } catch { }
+        $items += @{
+            dn          = [string](Get-One $r 'distinguishedName')
+            name        = [string](Get-One $r 'name')
+            class       = $cls
+            account     = [string](Get-One $r 'sAMAccountName')
+            displayName = [string](Get-One $r 'displayName')
+            disabled    = [bool]($uac -band 2)
+            locked      = ($lock -gt 0)
+            lastLogon   = (Get-FileTimeIso (Get-One $r 'lastLogonTimestamp'))
+            description = [string](Get-One $r 'description')
+            os          = [string](Get-One $r 'operatingSystem')
+            scope       = $(if ($cls -eq 'group') { Get-GroupScope ([int](Get-One $r 'groupType')) } else { '' })
+            security    = $(if ($cls -eq 'group') { [bool]([int](Get-One $r 'groupType') -band 0x80000000) } else { $false })
+            mail        = [string](Get-One $r 'mail')
+            created     = (Get-Iso (Get-One $r 'whenCreated'))
+        }
+    }
+    $more = $items.Count -gt $limit
+    if ($more) { $items = @($items[0..($limit - 1)]) }
+    return @{ container = $Container; items = @($items); more = $more }
+}
+function Read-Object {
+    $server = Get-BrowseServer
+    $entry = New-Entry ('LDAP://' + $server + '/' + $Container)
+    $want = @('name', 'distinguishedName', 'objectClass', 'sAMAccountName', 'userPrincipalName', 'displayName', 'description', 'mail', 'title', 'department', 'company', 'telephoneNumber', 'manager', 'managedBy', 'memberOf', 'member', 'userAccountControl', 'lastLogonTimestamp', 'pwdLastSet', 'lockoutTime', 'accountExpires', 'whenCreated', 'whenChanged', 'dNSHostName', 'operatingSystem', 'operatingSystemVersion', 'location', 'groupType', 'gPLink', 'gPOptions', 'objectSid')
+    try {
+        $entry.RefreshCache($want)
+        $p = $entry.Properties
+        $get = { param($n) $v = $p[$n]; if ($v -and $v.Count) { [string]$v[0] } else { '' } }
+        $cls = ''; if ($p['objectClass'].Count) { $cls = [string]$p['objectClass'][$p['objectClass'].Count - 1] }
+        $uac = 0; try { $uac = [int]$p['userAccountControl'][0] } catch { }
+        $o = @{
+            dn = (& $get 'distinguishedName'); name = (& $get 'name'); class = $cls
+            account = (& $get 'sAMAccountName'); upn = (& $get 'userPrincipalName'); displayName = (& $get 'displayName')
+            description = (& $get 'description'); mail = (& $get 'mail'); title = (& $get 'title'); department = (& $get 'department')
+            company = (& $get 'company'); phone = (& $get 'telephoneNumber'); manager = (& $get 'manager'); managedBy = (& $get 'managedBy')
+            dnsName = (& $get 'dNSHostName'); os = (& $get 'operatingSystem'); osVersion = (& $get 'operatingSystemVersion'); location = (& $get 'location')
+            disabled = [bool]($uac -band 2); passwordNeverExpires = [bool]($uac -band 0x10000); uac = $uac
+            created = (Get-Iso $p['whenCreated'][0]); changed = (Get-Iso $p['whenChanged'][0])
+            memberOf = @($p['memberOf'] | ForEach-Object { [string]$_ })
+            members = @($p['member'] | Select-Object -First 1500 | ForEach-Object { [string]$_ })
+            membersMore = ($p['member'].Count -gt 1500)
+        }
+        foreach ($pair in @(@('lastLogon', 'lastLogonTimestamp'), @('passwordSet', 'pwdLastSet'), @('lockedAt', 'lockoutTime'))) {
+            $o[$pair[0]] = ''
+            try { $o[$pair[0]] = Get-FileTimeIso ($entry.ConvertLargeIntegerToInt64($p[$pair[1]][0])) } catch { }
+        }
+        if ($cls -eq 'group') { $o.scope = Get-GroupScope ([int]$p['groupType'][0]); $o.security = [bool]([int]$p['groupType'][0] -band 0x80000000) }
+        try { $o.sid = (New-Object System.Security.Principal.SecurityIdentifier($p['objectSid'][0], 0)).Value } catch { }
+        $o.gpLinks = @(); foreach ($l in (Get-GpLinks (& $get 'gPLink'))) { $o.gpLinks += @{ id = $l.id; order = $l.order; enforced = $l.enforced; disabled = $l.disabled } }
+        $o.blocked = $false; try { $o.blocked = ([int]$p['gPOptions'][0] -eq 1) } catch { }
+        return @{ object = $o }
+    }
+    finally { $entry.Dispose() }
+}
+
 try {
-    if ($Mode -eq 'AD') { $data = Read-AD } else { $data = Read-Exchange }
+    switch ($Mode) {
+        'AD' { $data = Read-AD }
+        'Browse' { $data = Read-Browse }
+        'Object' { $data = Read-Object }
+        default { $data = Read-Exchange }
+    }
     $inputs = $null
     Write-Result @{ ok = $true; data = $data; warnings = @($script:Warnings) }
     exit 0
