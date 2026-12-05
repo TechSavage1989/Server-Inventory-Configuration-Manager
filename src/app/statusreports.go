@@ -81,6 +81,7 @@ var srKinds = []srKindInfo{
 	{ID: srKindStorage, Title: "Storage", What: "Datastores and Cluster Shared Volumes with free space, disks and LUNs, iSCSI targets and the VM disks on each.", For: "Storage reviews", Group: srGroupEnvironment, Needs: "environment"},
 	{ID: srKindNetwork, Title: "Networks and VLANs", What: "Networks with their VLANs, each host's switches, adapters and addresses, and every VM's network adapters.", For: "Network documentation", Group: srGroupEnvironment, Needs: "environment"},
 	{ID: srKindLicensing, Title: "Licensing", What: "The licenses the environment reports, how much of each is used and when it ends. Keys stay masked.", For: "License reviews", Group: srGroupEnvironment, Needs: "environment"},
+	{ID: srKindDirectory, Title: "Active Directory and Exchange", What: "Each domain, Exchange organization and Microsoft 365 tenant read: domain controllers, replication, policies, mailboxes, licenses and what needs attention.", For: "Handover and health checks", Group: srGroupEnvironment, Needs: "directory"},
 	{ID: srKindBackups, Title: "Backup coverage", What: "Which backup plan covers each migrated VM, its last good backup and what is missing.", For: "Backup reviews", Group: srGroupOperations, Needs: "backups"},
 	{ID: srKindRoles, Title: "SQL Server and domain controller health", What: "Every VM with a SQL Server or domain controller role: its checks before and after the move and what to look at.", For: "Application owners", Group: srGroupOperations},
 	{ID: srKindRollbacks, Title: "Roll back history", What: "Every cutover that can be rolled back and every roll back done, with its steps and outcome.", For: "Change records", Group: srGroupOperations},
@@ -249,6 +250,8 @@ type srInput struct {
 	BackupsRead time.Time
 	// Actions are the recent actions of every VM, oldest first.
 	Actions []vmAction
+	// Directory holds the last read of each Directory and Exchange source.
+	Directory []dxResult
 }
 
 // srScope is the part of the input that belongs to the chosen customer.
@@ -391,6 +394,8 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 		srBuildCustomers(&doc, s)
 	case srKindAsBuilt, srKindCapacity, srKindHardware, srKindStorage, srKindNetwork, srKindLicensing:
 		srBuildEnvironment(&doc, s, kind)
+	case srKindDirectory:
+		srBuildDirectory(&doc, s)
 	case srKindBackups:
 		srBuildBackups(&doc, s)
 	case srKindRoles:
@@ -411,6 +416,9 @@ func srBuild(kind string, in srInput) (srDoc, error) {
 		srBuildChanges(&doc, s)
 	case srKindExecutive:
 		srBuildExecutive(&doc, s)
+	}
+	if kind == srKindAsBuilt && len(in.Directory) > 0 && !(len(doc.Sections) == 1 && doc.Sections[0].ID == "none") {
+		doc.Sections = append(doc.Sections, dxAsBuiltSections(in)...)
 	}
 	srApplyOptions(&doc, s, info)
 	srTidy(&doc)

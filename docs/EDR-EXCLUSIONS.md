@@ -393,6 +393,19 @@ Discovery's **Other servers** reads other Windows servers with the same inventor
 
 It never copies a program or script file to the server, creates a service or scheduled task, starts a process through WMI, uses an administrative share, CredSSP or encoded commands, or changes TrustedHosts or WinRM settings.
 
+### Read Active Directory and Exchange (Discovery, optional)
+
+Discovery's **Directory and Exchange** reads a domain, an Exchange Server organization or a Microsoft 365 tenant. It only reads; nothing is installed or changed anywhere.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Read-Directory.ps1 -Mode AD\|Exchange` (signed script, never Bypass, no encoded command), an optional account as one JSON line on standard input | The admin computer running the application | Reads the domain or Exchange organization |
+| LDAP and global catalog queries (TCP 389 and 3268) through .NET `System.DirectoryServices`, read only | The domain's domain controllers | Domain, forest, domain controllers, replication state, sites, Group Policy objects, OUs, trusts, DNS zones, DHCP authorization, accounts |
+| `New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<server>/PowerShell/ -Authentication Kerberos`, `Get-*` cmdlets only | The Exchange server named | Servers, databases, mailboxes, connectors, certificates, client addresses, hybrid configuration |
+| HTTPS to `login.microsoftonline.com` (sign-in in the default browser, a loopback listener on 127.0.0.1 for its answer) and `graph.microsoft.com` (GET requests only, read scopes) | The admin computer | Exchange Online and Microsoft 365: tenant, domains, licenses, users, groups, mailbox usage |
+
+The Microsoft 365 sign-in is kept in memory only until the application closes; Windows account passwords are kept in memory only, too. Nothing is ever written to the domain, Exchange or the tenant.
+
 ### Cutover actions (Migration plans, optional)
 
 Set per plan in New migration's How screen or in Migration plans. Nothing is

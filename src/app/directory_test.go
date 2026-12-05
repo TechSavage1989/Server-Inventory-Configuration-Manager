@@ -1,0 +1,264 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type dxFakeExec struct {
+	mu       sync.Mutex
+	answer   string
+	err      error
+	users    []string
+	password []string
+	block    chan struct{}
+}
+
+func (f *dxFakeExec) Read(ctx context.Context, kind, name, user, password string, line func(string)) (json.RawMessage, []string, error) {
+	f.mu.Lock()
+	f.users = append(f.users, user)
+	f.password = append(f.password, password)
+	block := f.block
+	f.mu.Unlock()
+	line(`@@DX@@{"step":"connect","percent":10}`)
+	if block != nil {
+		select {
+		case <-block:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+	}
+	if f.err != nil {
+		return nil, nil, f.err
+	}
+	return json.RawMessage(f.answer), []string{"one site link could not be read"}, nil
+}
+
+const dxSampleAD = `{"server":"dc01.corp.example.com","readAs":"CORP\\reader","forest":"corp.example.com","domain":"corp.example.com","netbios":"CORP",
+"forestLevel":3,"domainLevel":3,"recycleBin":false,"sysvol":"FRS","fsmo":{"pdc":"DC01","rid":"DC01"},
+"dcs":[{"name":"DC01","os":"Windows Server 2012 R2 Standard","site":"HQ","gc":true,"replication":[{"nc":"DC=corp,DC=example,DC=com","partner":"DC02","result":8453,"failures":3}]},
+{"name":"DC02","os":"Windows Server 2008 R2 Standard","site":"HQ","gc":false}],
+"users":{"total":120,"enabled":100,"stale":7},"computers":{"total":40,"enabled":38}}`
+
+func dxWaitState(t *testing.T, r *dxRunner, id, want string) dxSourceView {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		for _, s := range r.View().Sources {
+			if s.ID == id && s.State == want {
+				return s
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("source %s never reached %s: %+v", id, want, r.View().Sources)
+	return dxSourceView{}
+}
+
+func TestDirectoryReadsADAndKeepsNoPassword(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out")
+	exec := &dxFakeExec{answer: dxSampleAD}
+	store := filepath.Join(dir, "directory-sources.json")
+	r := newDXRunner(store, func() string { return out }, exec)
+	id, err := r.Add(dxKindAD, "corp.example.com", `CORP\reader`, "S3cret-Pass!", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := r.Add(dxKindAD, "CORP.example.com", `CORP\reader`, "S3cret-Pass!", ""); again != id {
+		t.Fatalf("the same domain was listed twice: %s and %s", id, again)
+	}
+	if err := r.Read(id); err != nil {
+		t.Fatal(err)
+	}
+	s := dxWaitState(t, r, id, "done")
+	if s.Bad == 0 || s.Warn == 0 || s.Folder == "" {
+		t.Fatalf("findings were not counted: %+v", s)
+	}
+	if exec.password[0] != "S3cret-Pass!" {
+		t.Fatalf("the password did not reach the engine")
+	}
+	res, err := r.Result(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := ""
+	for _, f := range res.Findings {
+		text += f.Say + "\n"
+	}
+	for _, want := range []string{"FRS", "Recycle Bin", "fails to replicate", "2008 R2", "functional level"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no finding about %q in:\n%s", want, text)
+		}
+	}
+	// Neither the store nor the saved read holds the password.
+	for _, p := range []string{store, filepath.Join(s.Folder, "directory.json")} {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "S3cret") {
+			t.Fatalf("%s holds the password", p)
+		}
+	}
+	view, _ := json.Marshal(r.View())
+	if strings.Contains(string(view), "S3cret") {
+		t.Fatal("the view holds the password")
+	}
+	// A new runner (an application restart) forgets the password and asks again.
+	r2 := newDXRunner(store, func() string { return out }, exec)
+	if err := r2.Read(id); err == nil || !strings.Contains(err.Error(), "password") {
+		t.Fatalf("a read after a restart did not ask for the password: %v", err)
+	}
+	// A second read keeps the first in History.
+	if err := r.Read(id); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	dxWaitState(t, r, id, "done")
+	hist, _ := os.ReadDir(filepath.Join(s.Folder, "History"))
+	if len(hist) != 1 {
+		t.Fatalf("history holds %d reads, want 1", len(hist))
+	}
+	if got := r.Results(); len(got) != 1 || got[0].AD == nil {
+		t.Fatalf("Results: %+v", got)
+	}
+	html, err := dxReportHTML(res, "9.9.9")
+	if err != nil || !strings.Contains(string(html), "DC01") {
+		t.Fatalf("report: %v", err)
+	}
+}
+
+func TestDirectoryStopAndFailure(t *testing.T) {
+	dir := t.TempDir()
+	exec := &dxFakeExec{answer: dxSampleAD, block: make(chan struct{})}
+	r := newDXRunner(filepath.Join(dir, "s.json"), func() string { return dir }, exec)
+	id, _ := r.Add(dxKindExchange, "exch01.corp.example.com", "", "", "")
+	if err := r.Read(id); err != nil {
+		t.Fatal(err)
+	}
+	dxWaitState(t, r, id, "reading")
+	if err := r.Read(id); err == nil {
+		t.Fatal("a second read of a source being read was allowed")
+	}
+	if !r.Busy() || !r.Stop(id) {
+		t.Fatal("Stop did not stop the read")
+	}
+	dxWaitState(t, r, id, "stopped")
+	exec.block = nil
+	exec.err = errors.New("WinRM cannot complete the operation")
+	_ = r.Read(id)
+	s := dxWaitState(t, r, id, "failed")
+	if !strings.Contains(s.Message, "WinRM") {
+		t.Fatalf("message: %q", s.Message)
+	}
+	if _, err := dxCleanName(dxKindExchange, "192.0.2.10"); err == nil {
+		t.Fatal("an Exchange server given by address was accepted")
+	}
+}
+
+func TestDirectoryExchangeVersions(t *testing.T) {
+	for in, want := range map[string]bool{"Version 15.2 (Build 1544.4)": false, "Version 15.1 (Build 2507.6)": false, "Version 15.0 (Build 1497.2)": false, "Version 14.3 (Build 123.4)": false, "Version 15.2 (Build 2562.17)": true} {
+		name, ok := dxExchangeVersion(in)
+		if ok != want || name == "" {
+			t.Errorf("%s: %s %v", in, name, ok)
+		}
+	}
+}
+
+func TestDirectoryExchangeOnlineThroughGraph(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.Header.Get("Authorization") != "Bearer token-1" {
+			w.WriteHeader(401)
+			return
+		}
+		switch {
+		case strings.HasPrefix(q.URL.Path, "/v1.0/organization"):
+			w.Write([]byte(`{"value":[{"id":"t1","displayName":"Example Ltd","onPremisesSyncEnabled":true,"onPremisesLastSyncDateTime":"2020-01-01T00:00:00Z"}]}`))
+		case q.URL.Path == "/v1.0/me":
+			w.Write([]byte(`{"userPrincipalName":"reader@example.com"}`))
+		case q.URL.Path == "/v1.0/domains":
+			w.Write([]byte(`{"value":[{"id":"example.com","isDefault":true,"isVerified":true,"authenticationType":"Managed"}]}`))
+		case q.URL.Path == "/v1.0/subscribedSkus":
+			w.Write([]byte(`{"value":[{"skuPartNumber":"O365_BUSINESS_PREMIUM","capabilityStatus":"Enabled","consumedUnits":12,"prepaidUnits":{"enabled":10}}]}`))
+		case q.URL.Path == "/v1.0/users" && q.URL.Query().Get("page") == "":
+			w.Write([]byte(`{"value":[{"userType":"Member","accountEnabled":true,"assignedLicenses":[{}]}],"@odata.nextLink":"` + srv.URL + `/v1.0/users?page=2"}`))
+		case q.URL.Path == "/v1.0/users":
+			w.Write([]byte(`{"value":[{"userType":"Guest","accountEnabled":true}]}`))
+		case q.URL.Path == "/v1.0/groups":
+			w.Write([]byte(`{"value":[{"groupTypes":["Unified"]}]}`))
+		case strings.HasPrefix(q.URL.Path, "/v1.0/reports/"):
+			w.Write([]byte("\ufeffUser Principal Name,Display Name,Is Deleted,Storage Used (Byte),Item Count,Prohibit Send Quota (Byte),Recipient Type\n" +
+				"a@example.com,A,False,95,10,100,User\nb@example.com,B,False,5,1,100,Shared\n"))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	r := newDXRunner(filepath.Join(dir, "s.json"), func() string { return dir }, &dxFakeExec{})
+	r.graph.base = srv.URL
+	id, err := r.Add(dxKindOnline, "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Read(id); !errors.Is(err, errDXSignIn) {
+		t.Fatalf("a read before signing in: %v", err)
+	}
+	r.graph.setToken(id, "organizations", alToken{Access: "token-1", Expiry: time.Now().Add(time.Hour)})
+	if err := r.Read(id); err != nil {
+		t.Fatal(err)
+	}
+	dxWaitState(t, r, id, "done")
+	res, err := r.Result(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := res.Online
+	if o == nil || o.Name != "Example Ltd" || o.UserCount != 2 || o.GuestCount != 1 || o.MailboxCount != 2 || o.NearQuota != 1 || o.ReadAs != "reader@example.com" {
+		t.Fatalf("tenant: %+v", o)
+	}
+	text := ""
+	for _, f := range res.Findings {
+		text += f.Say + "\n"
+	}
+	if !regexp.MustCompile(`(?i)licen`).MatchString(text) || !regexp.MustCompile(`(?i)sync`).MatchString(text) {
+		t.Fatalf("expected an over-assigned license and an old directory sync in:\n%s", text)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, "s.json"))
+	if strings.Contains(string(data), "token-1") {
+		t.Fatal("the token reached the store")
+	}
+	// A link to another host is never followed.
+	if _, err := r.graph.get(context.Background(), id, "https://elsewhere.example.com/v1.0/users"); err == nil {
+		t.Fatal("a link to another host was followed")
+	}
+}
+
+func TestDirectoryScriptOnlyReads(t *testing.T) {
+	data, err := os.ReadFile("Read-Directory.ps1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	bad := regexp.MustCompile(`(?im)^[^#\n]*\b(Set|New|Remove|Add|Enable|Disable|Move|Rename|Install|Uninstall|Mount|Dismount|Start|Stop|Restart|Update|Import|Clear|Reset|Grant|Revoke)-(AD|Mailbox|Exchange|Transport|Send|Receive|Database|Service|Computer|DnsServer|Dhcp|GPO|Item|ItemProperty|Content|Acl)\w*`)
+	if m := bad.FindAllString(text, -1); len(m) > 0 {
+		t.Fatalf("Read-Directory.ps1 changes something: %v", m)
+	}
+	for _, forbidden := range []string{"-ExecutionPolicy Bypass", "-EncodedCommand", "CredSSP", "Invoke-WmiMethod", "Register-ScheduledTask", "New-Service"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("Read-Directory.ps1 uses %s", forbidden)
+		}
+	}
+}
