@@ -134,6 +134,15 @@ async function newContext(options={}){
   await page.evaluate(()=>{const c=document.querySelector('.report-content'),t=document.querySelector('[data-title="Copy edge cases"]');c.style.scrollBehavior='auto';c.scrollTop+=t.getBoundingClientRect().top-c.getBoundingClientRect().top-8;});
   await page.waitForTimeout(150);assert.equal(await page.locator('.nav-group.active .subsection-nav-button.active').textContent(),'Copy edge cases');
  });
+ await check('Navigation is an expandable tree with counts and a Back button',async()=>{
+  const groups=page.locator('.nav-group.has-tree');assert((await groups.count())>0);
+  const g=groups.first(),tw=g.locator('.nav-twisty');const was=await tw.getAttribute('aria-expanded');await tw.click();assert.notEqual(await tw.getAttribute('aria-expanded'),was);await tw.click();
+  const counted=page.locator('.subsection-nav-button[data-count]');assert((await counted.count())>0);
+  assert(await counted.first().evaluate(e=>getComputedStyle(e,'::after').content.indexOf(e.getAttribute('data-count'))>=0),'the count is CSS text, not page text');
+  const back=page.locator('#report-back');await page.locator('.nav-group').nth(1).locator('.section-main-button').click();await page.waitForTimeout(100);
+  const before=await page.locator('.report-section.active').getAttribute('id');await page.locator('.nav-group').nth(0).locator('.section-main-button').click();await page.waitForTimeout(100);
+  assert(await back.isVisible());await back.click();await page.waitForTimeout(150);assert.equal(await page.locator('.report-section.active').getAttribute('id'),before);
+ });
  await check('Server profile shows activation status and TCP/IP facts, hiding empty extras',async()=>{
   const facts=await page.locator('.profile-card .facts > div').evaluateAll(rows=>rows.map(r=>[r.querySelector('.fact-label').textContent,r.querySelector('.fact-value').textContent]));
   const map=Object.fromEntries(facts);

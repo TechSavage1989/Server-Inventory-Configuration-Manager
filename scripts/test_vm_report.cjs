@@ -85,6 +85,43 @@ const url=name=>'file:///'+path.resolve(folder,name).replace(/\\/g,'/');
     await onPage('vm-');
     assert.match(await page.locator('.pg:not([hidden]) h2').textContent(),/WEB0/,'Enter opens the first match');
 
+    // The report's own Back button returns to the page before.
+    await page.goto('about:blank');
+    await page.goto(url('VMware-Readiness-Report.html')+'#overview');
+    assert.strictEqual(await page.locator('#back').isVisible(),false,'no Back on the first page');
+    await page.locator('#overview a[href^="#"]:visible').first().click();
+    await onPage('overview',true);
+    const before=await page.locator('.pg:not([hidden])').getAttribute('id');
+    await page.locator('#back').click();
+    await onPage('overview');
+    assert.notStrictEqual(before,'overview','Back button returns to the overview');
+
+    // The Directory and Exchange report is the same kind of tree (rule 177).
+    if(fs.existsSync(path.join(folder,'Directory-Report.html'))){
+      await page.goto(url('Directory-Report.html'));
+      assert.strictEqual(await page.locator('#overview').isVisible(),true,'directory report opens at the overview');
+      assert.strictEqual(await page.locator('.views button').count(),3,'Directory, Group Policy and Exchange views');
+      await page.locator('.views button[data-view="gp"]').click();
+      await page.locator('.tree.on a:visible',{hasText:'Server hardening'}).first().click();
+      await onPage('s0-gpo-');
+      const gpo=page.locator('.pg:not([hidden])');
+      await gpo.locator('.tabs button[data-tab="links"]').click();
+      await gpo.locator('.pane[data-pane="links"] a',{hasText:'Servers'}).click();
+      await onPage('s0-ou-');
+      assert.match(await page.locator('.pg:not([hidden]) h2').textContent(),/Servers/,'a policy link opens its OU');
+      await page.locator('#back').click();
+      await onPage('s0-gpo-');
+      await page.locator('.views button[data-view="mail"]').click();
+      await page.locator('.tree.on a:visible',{hasText:'DB01'}).first().click();
+      await onPage('s1-db-');
+      await page.locator('.views button[data-view="dir"]').click();
+      await page.locator('#q').fill('DC02');
+      await page.locator('#q').press('Enter');
+      await onPage('s0-dc-');
+      assert.match(await page.locator('.pg:not([hidden]) h2').textContent(),/DC02/,'search finds a domain controller');
+      assert.strictEqual(await page.content().then(h=>h.includes('<script>alert')),false,'names are escaped');
+    }
+
     // The discovery report opens at the hosts.
     await page.goto(url('VMware-Discovery-Report.html'));
     assert.strictEqual(await page.locator('#hosts').isVisible(),true,'discovery report opens at the hosts');

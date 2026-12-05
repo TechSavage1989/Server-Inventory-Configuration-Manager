@@ -386,9 +386,5 @@ func dxAsBuiltSections(in srInput) []srSection {
 
 // dxReportHTML writes one read as an interactive web page.
 func dxReportHTML(r dxResult, version string) ([]byte, error) {
-	doc := srDoc{Kind: srKindDirectory, Title: dxKindName(r.Kind), Subtitle: dxTitle(r), Generated: time.Now(), Generator: vmReportGeneratorLine,
-		Facts: [][2]string{{"Report", dxKindName(r.Kind)}, {"Covers", dxTitle(r)}, {"Read at", uiWhen(r.ReadAt)}, {"Written", uiWhen(time.Now())}},
-		Tiles: dxTiles([]dxResult{r}), Sections: dxSections(r, 0, false)}
-	srTidy(&doc)
-	return srReportHTML(doc, version)
+	return dxTreeReportHTML([]dxResult{r}, dxKindName(r.Kind), dxTitle(r), version)
 }

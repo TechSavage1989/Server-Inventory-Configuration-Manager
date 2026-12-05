@@ -47,6 +47,15 @@ h1 { margin:2px 0 0; font-size:25px; line-height:1.2; font-weight:650; letter-sp
 .active .nav-number { color:#5583cf; }
 .subsection-list { display:none; margin:3px 4px 10px 37px; border-left:1px solid #d6e1f2; padding-left:6px; }
 .nav-group.active .subsection-list { display:block; }
+.nav-group.has-tree { position:relative; }
+.nav-group.has-tree .section-main-button { padding-left:24px; }
+.nav-twisty { position:absolute; left:2px; top:6px; z-index:1; width:20px; height:22px; border:0; border-radius:5px; background:transparent; color:#97a3b2; padding:0; cursor:pointer; }
+.nav-twisty::before { content:""; display:inline-block; border-style:solid; border-width:4px 0 4px 6px; border-color:transparent transparent transparent currentColor; transition:transform .12s; }
+.nav-twisty:hover { color:var(--ink); background:#f1f4f8; }
+.nav-group.open .nav-twisty::before { transform:rotate(90deg); }
+.nav-group.open .subsection-list { display:block; }
+.subsection-nav-button[data-count] { display:flex; align-items:baseline; gap:6px; }
+.subsection-nav-button[data-count]::after { content:attr(data-count); flex:none; margin-left:auto; color:var(--faint); font-size:11px; font-variant-numeric:tabular-nums; }
 .subsection-nav-button { width:100%; display:block; border:0; background:transparent; color:var(--muted); font-size:12px; line-height:1.35; padding:4px 8px; text-align:left; border-radius:5px; }
 .subsection-nav-button.subsection-heading { color:var(--ink-2); font-weight:600; margin-top:4px; }
 .report-js .subsection-nav-button.subsection-empty { display:none; }
