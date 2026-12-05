@@ -101,6 +101,8 @@ func TestDirectoryTreeActionPreviewApplyRecordAndUndo(t *testing.T) {
 					t.Fatal("a new OU offered undo")
 				}
 			}
+			// The read after the apply writes into the temp folder; let it end.
+			dxWaitState(t, r, id, "done")
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
