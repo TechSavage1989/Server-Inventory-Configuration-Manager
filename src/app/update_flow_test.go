@@ -402,7 +402,7 @@ func TestManifestHostPathAndSizeRestrictions(t *testing.T) {
 		case "wrong-host":
 			m.Asset.URL = strings.Replace(m.Asset.URL, "github.com", "evil.example", 1)
 		case "wrong-repository":
-			m.Asset.URL = strings.Replace(m.Asset.URL, "TechSavage1989", "someone-else", 1)
+			m.Asset.URL = strings.Replace(m.Asset.URL, "TechSavageWorks", "someone-else", 1)
 		case "oversize":
 			m.Asset.Size = maximumUpdateBytes + 1
 		case "credentials":
