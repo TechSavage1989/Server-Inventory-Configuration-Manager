@@ -57,6 +57,7 @@ type dxFixRequest struct {
 	Kind   string   `json:"kind"`
 	Target string   `json:"target,omitempty"`
 	Items  []string `json:"items,omitempty"`
+	Title  string   `json:"title,omitempty"`
 }
 
 // dxChange is one change: what it is now and what it becomes.
@@ -67,6 +68,9 @@ type dxChange struct {
 	After  string `json:"after"`
 	OK     bool   `json:"ok,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// UndoReq is what puts a tree action's change back (rule 180); the
+	// script writes it beside each change it can undo.
+	UndoReq *dxFixRequest `json:"undoReq,omitempty"`
 }
 
 // dxFixReply is the script's answer.
@@ -334,6 +338,9 @@ func dxRequestFor(o dxOffer, items []string) (dxFixRequest, error) {
 
 // dxUndoFor is the change that puts a record back, or nil.
 func dxUndoFor(fixKind string, changes []dxChange) *dxFixRequest {
+	if dxManageKind(fixKind) {
+		return dxUndoFromChanges(changes)
+	}
 	var done []string
 	for _, c := range changes {
 		if c.OK {
@@ -357,6 +364,9 @@ func dxUndoFor(fixKind string, changes []dxChange) *dxFixRequest {
 func dxUndoTitle(req *dxFixRequest) string {
 	if req == nil {
 		return ""
+	}
+	if req.Title != "" {
+		return req.Title
 	}
 	switch req.Kind {
 	case dxFixEnableUsers:
@@ -492,6 +502,9 @@ func (r *dxRunner) fixTarget(id, fix string, items []string) (dxFixRequest, dxFi
 		if rec.Undo == nil {
 			return dxFixRequest{}, pv, "", errors.New("That change cannot be undone here.")
 		}
+		if err := dxCheckUndoRequest(*rec.Undo); err != nil {
+			return dxFixRequest{}, pv, "", err
+		}
 		if !rec.UndoneAt.IsZero() {
 			return dxFixRequest{}, pv, "", errors.New("That change was already undone.")
 		}
@@ -502,6 +515,14 @@ func (r *dxRunner) fixTarget(id, fix string, items []string) (dxFixRequest, dxFi
 	res, err := r.Result(id)
 	if err != nil {
 		return dxFixRequest{}, pv, "", err
+	}
+	if k, _ := dxSplitFix(fix); dxManageKind(k) {
+		o, req, err := dxManageOffer(res, fix, items)
+		if err != nil {
+			return req, pv, "", err
+		}
+		pv.Title, pv.Undo, pv.Irreversible = o.Title, o.Undo, o.Irreversible
+		return req, pv, "", nil
 	}
 	res.Findings = dxFindings(res, res.ReadAt)
 	o, ok := dxOfferFor(res, fix)
@@ -673,6 +694,9 @@ func (r *dxRunner) applyOne(ctx context.Context, src dxSource, cred dxCred, run 
 		kind, _ := dxSplitFix(p.fix)
 		if p.record == "" {
 			rec.Undo = dxUndoFor(kind, reply.Changes)
+			if rec.Undo != nil && rec.Undo.Title == "" && dxManageKind(kind) {
+				rec.Undo.Title = "Put back: " + p.preview.Title
+			}
 		}
 		werr := os.MkdirAll(folder, 0755)
 		if werr == nil {

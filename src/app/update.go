@@ -372,7 +372,8 @@ func validateManifest(manifest *updateManifest) error {
 	if strings.TrimSpace(manifest.ReleaseURL) == "" {
 		return errors.New("update manifest release URL is missing")
 	}
-	if manifest.ReleaseURL != repositoryURL+"/releases/tag/v"+manifest.Version {
+	releaseOwner, ok := repositoryURLOwner(manifest.ReleaseURL, "/releases/tag/v"+manifest.Version)
+	if !ok {
 		return errors.New("release URL does not match the expected repository/version")
 	}
 	if err := validateHTTPSURL(manifest.ReleaseURL); err != nil {
@@ -381,7 +382,9 @@ func validateManifest(manifest *updateManifest) error {
 	if manifest.Asset.Name != stableExecutableName {
 		return fmt.Errorf("unexpected update asset %q", manifest.Asset.Name)
 	}
-	if manifest.Asset.URL != repositoryURL+"/releases/download/v"+manifest.Version+"/"+stableExecutableName {
+	// Either accepted owner (repositoryOwners), but the same one as the
+	// release URL: one manifest describes one release.
+	if assetOwner, ok := repositoryURLOwner(manifest.Asset.URL, "/releases/download/v"+manifest.Version+"/"+stableExecutableName); !ok || assetOwner != releaseOwner {
 		return errors.New("asset URL does not match the expected repository/version")
 	}
 	if err := validateHTTPSURL(manifest.Asset.URL); err != nil {
@@ -406,6 +409,14 @@ func newUpdateHTTPClient() *http.Client {
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 8 {
 				return errors.New("too many update redirects")
+			}
+			// The Test channel's release listing (api.github.com) may be
+			// redirected only to the listing again: after the repository
+			// moves, GitHub answers the old owner's address with a 301 to
+			// /repositories/<id>/releases. api.github.com is never allowed
+			// for any other request or path.
+			if len(via) > 0 && isReleasesAPIURL(via[0].URL) && isReleasesAPIURL(req.URL) {
+				return nil
 			}
 			if validateHTTPSURL(req.URL.String()) != nil {
 				return fmt.Errorf("redirected to untrusted update URL %q", req.URL.String())
@@ -1306,16 +1317,19 @@ func restoreRollbackExecutable(rollbackPath, target string) error {
 	if err != nil || !strings.EqualFold(hash, meta.SHA256) {
 		return errors.New("rollback executable checksum mismatch")
 	}
-	temp := filepath.Join(filepath.Dir(target), fmt.Sprintf(".%s.rollback-%d.tmp.exe", strings.TrimSuffix(filepath.Base(target), filepath.Ext(target)), os.Getpid()))
+	temp := updateTempName(target, "rollback", os.Getpid())
 	_ = os.Remove(temp)
 	if err := copyFile(rollbackPath, temp); err != nil {
+		_ = os.Remove(temp)
+		notifyShellReplaced(temp, target)
 		return err
 	}
 	if err := atomicReplaceFile(temp, target); err != nil {
 		_ = os.Remove(temp)
+		notifyShellReplaced(temp, target)
 		return err
 	}
-	notifyShellIcon(target)
+	notifyShellReplaced(temp, target)
 	return nil
 }
 
@@ -1399,9 +1413,14 @@ func runUpdateHelper(args []string) int {
 		return fail(6, oldVersion, "", "Staged update hash validation failed. actual=%s err=%v", actualHash, err)
 	}
 	targetDir := filepath.Dir(target)
-	tempTarget := filepath.Join(targetDir, fmt.Sprintf(".%s.update-%d.tmp.exe", strings.TrimSuffix(filepath.Base(target), filepath.Ext(target)), os.Getpid()))
+	tempTarget := updateTempName(target, "update", os.Getpid())
 	_ = os.Remove(tempTarget)
-	defer os.Remove(tempTarget)
+	// Whether the replace succeeds or fails, the transient file is gone when
+	// the helper ends: tell Explorer so no ghost icon of it stays behind.
+	defer func() {
+		_ = os.Remove(tempTarget)
+		notifyShellReplaced(tempTarget, target)
+	}()
 	sleep := func(d time.Duration) { time.Sleep(d) }
 	if tries, err := retryFileOperation(func() error { return copyFile(stagedPath, tempTarget) }, fileLockBudget, sleep); err != nil {
 		_ = os.Remove(tempTarget)
@@ -1469,7 +1488,7 @@ func runUpdateHelper(args []string) int {
 		return fail(14, oldVersion, "", "Installed file mismatch; previous version restored")
 	}
 	helperLog(logPath, "Installed file verified as %s (SHA-256 %s)", expectedVersion, expectedHash)
-	notifyShellIcon(target)
+	notifyShellReplaced(tempTarget, target)
 	launchArgs := []string{"--health-token", healthToken}
 
 	restartOriginal = false

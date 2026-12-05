@@ -31,6 +31,21 @@ func (a *application) directoryRunner() *dxRunner {
 		r := newDXRunner(path, a.vmwareOutputRoot, dxScriptExec{a: a})
 		r.logf = a.vmwareLog
 		r.account = func() string { return a.signedInAccount }
+		// A typed account is kept with rule 25's remembered sign-ins when
+		// those are on, so the tree and the next read work after a restart.
+		store := a.vcRememberStore()
+		r.keep = func(s dxSource, user, password string) {
+			_ = store.Remember(dxRememberKey(s), user, password, "", time.Now())
+		}
+		r.drop = func(s dxSource) {
+			if store.Has(dxRememberKey(s)) {
+				_ = store.Forget(dxRememberKey(s), "")
+			}
+		}
+		r.RestorePasswords(func(s dxSource) (string, string, bool) {
+			u, p, _, ok := store.Get(dxRememberKey(s))
+			return u, p, ok
+		})
 		a.directory = r
 	}
 	return a.directory
@@ -306,11 +321,35 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 		}
 	case "browse", "object":
 		data, err := r.Look(input.ID, input.Action, input.DN, input.Refresh)
+		var need *dxNeedPasswordError
+		if errors.As(err, &need) {
+			// One answer the tree turns into a single password box above
+			// it, never an error on every folder.
+			writeJSON(response, http.StatusConflict, map[string]any{"ok": false, "error": err.Error(), "needPassword": true, "user": need.User})
+			return
+		}
 		if err != nil {
 			fail(http.StatusBadRequest, err)
 			return
 		}
 		reply[input.Action] = data
+	case "console":
+		name, args, err := r.dxConsoleArgs(input.ID, input.Fix)
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+		sys := filepath.Join(os.Getenv("SystemRoot"), "System32")
+		if _, err := os.Stat(filepath.Join(sys, args[0])); err != nil {
+			fail(http.StatusNotFound, &userMsg{Say: name + " is not installed on this computer.", Do: "Add it with the Remote Server Administration Tools (Settings > Optional features, or Install-WindowsFeature RSAT-AD-Tools on a server), then try again."})
+			return
+		}
+		allowForegroundHandoff()
+		if err := exec.Command(filepath.Join(sys, "mmc.exe"), args...).Start(); err != nil {
+			fail(http.StatusInternalServerError, &userMsg{Say: name + " did not open.", Details: err.Error()})
+			return
+		}
+		reply["opened"] = name
 	case "changes":
 		reply["changes"] = r.Changes(input.ID)
 	case "stop":

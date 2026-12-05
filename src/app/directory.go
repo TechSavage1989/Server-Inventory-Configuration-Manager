@@ -116,13 +116,18 @@ type dxLinkDetail struct {
 }
 
 type dxGPO struct {
-	Name        string               `json:"name"`
-	ID          string               `json:"id"`
-	Created     string               `json:"created"`
-	Changed     string               `json:"changed"`
-	Flags       int                  `json:"flags"`
-	Version     int                  `json:"version"`
-	WMI         bool                 `json:"wmi"`
+	Name    string `json:"name"`
+	ID      string `json:"id"`
+	Created string `json:"created"`
+	Changed string `json:"changed"`
+	Flags   int    `json:"flags"`
+	Version int    `json:"version"`
+	WMI     bool   `json:"wmi"`
+	// Hidden marks a policy its links or its SYSVOL folder name, whose
+	// object the reading account may not read (its name is then
+	// "Policy {GUID} (not readable)"); a deleted policy's leftover link or
+	// folder shows the same way.
+	Hidden      bool                 `json:"hidden,omitempty"`
 	Links       dxList[string]       `json:"links"`
 	LinkDetails dxList[dxLinkDetail] `json:"linkDetails"`
 }
@@ -220,6 +225,10 @@ type dxAD struct {
 	OUCount             int                        `json:"ouCount"`
 	OUs                 dxList[dxOU]               `json:"ous"`
 	GPOs                dxList[dxGPO]              `json:"gpos"`
+	GPOsHidden          int                        `json:"gposHidden"`
+	GPOCheck            bool                       `json:"gpoCheck"`
+	GPOFoldersRead      bool                       `json:"gpoFoldersRead"`
+	GPOFolders          int                        `json:"gpoFolders"`
 	Trusts              dxList[dxTrust]            `json:"trusts"`
 	DNSZones            dxList[dxZone]             `json:"dnsZones"`
 	DHCPServers         dxList[string]             `json:"dhcpServers"`
@@ -663,9 +672,14 @@ func dxFindings(r dxResult, now time.Time) []dxFinding {
 		}
 		unlinked := 0
 		for _, g := range ad.GPOs {
-			if len(g.Links) == 0 {
+			if len(g.Links) == 0 && !g.Hidden {
 				unlinked++
 			}
+		}
+		if ad.GPOsHidden > 0 {
+			add("warn", "Group Policy", strconv.Itoa(ad.GPOsHidden)+" Group Policy objects are linked or have a SYSVOL folder but could not be read with "+dxOr(ad.ReadAs, "this account")+": their permissions hide them from it, or they were deleted and left a link or folder behind.", "Read again with a Domain Admin account, or give this account Read on those policies in Group Policy Management (Delegation tab). Any still listed after that are leftovers to remove.", "")
+		} else if ad.GPOCheck && !ad.GPOFoldersRead {
+			add("info", "Group Policy", "The policy folders in SYSVOL could not be listed, so a policy hidden from this account and linked nowhere would not be counted.", "Read again with a Domain Admin account to be sure every policy is listed.", "")
 		}
 		if unlinked > 0 {
 			add("info", "Group Policy", strconv.Itoa(unlinked)+" Group Policy objects are not linked anywhere.", "Review and remove the ones no longer needed.", "")
@@ -876,6 +890,53 @@ type dxRunner struct {
 	fixNote map[string]string
 	account func() string
 	looks   map[string]dxLookCache
+	// keep and drop pass a typed account on to rule 25's remembered
+	// sign-ins (Windows wires them; nil keeps passwords in memory only).
+	keep func(s dxSource, user, password string)
+	drop func(s dxSource)
+}
+
+// dxRememberKey is a directory source's key in the remembered sign-ins.
+func dxRememberKey(s dxSource) string {
+	return "directory:" + s.Kind + ":" + strings.ToLower(strings.TrimSpace(s.Name))
+}
+
+// dxNeedPasswordError says a source's typed account has no password in
+// memory (the application started again since it was typed).
+type dxNeedPasswordError struct{ User string }
+
+func (e *dxNeedPasswordError) Error() string {
+	return "Type the password for " + e.User + " again: passwords are kept only while the application is open."
+}
+
+// RestorePasswords puts remembered passwords back for the sources that read
+// with a typed account (once, as the application starts).
+func (r *dxRunner) RestorePasswords(get func(s dxSource) (user, password string, ok bool)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range r.sources {
+		if s.User == "" || s.Kind == dxKindOnline {
+			continue
+		}
+		if c, ok := r.creds[s.ID]; ok && c.password != "" {
+			continue
+		}
+		if u, p, ok := get(s); ok && p != "" && strings.EqualFold(u, s.User) {
+			r.creds[s.ID] = dxCred{user: s.User, password: p}
+		}
+	}
+}
+
+// dropRefusedLocked forgets a password the domain refused, here and in the
+// remembered sign-ins, so it is never tried again.
+func (r *dxRunner) dropRefusedLocked(s dxSource, e dxReadError) {
+	if s.User == "" || !strings.HasPrefix(e.Short, "Account refused") {
+		return
+	}
+	delete(r.creds, s.ID)
+	if r.drop != nil {
+		r.drop(s)
+	}
 }
 
 type dxStoreFile struct {
@@ -1011,10 +1072,16 @@ func (r *dxRunner) setAccountLocked(s *dxSource, user, password string) {
 	s.User = user
 	if user == "" {
 		delete(r.creds, s.ID)
+		if r.drop != nil {
+			r.drop(*s)
+		}
 		return
 	}
 	if password != "" {
 		r.creds[s.ID] = dxCred{user: user, password: password}
+		if r.keep != nil && s.Kind != dxKindOnline {
+			r.keep(*s, user, password)
+		}
 	} else if c, ok := r.creds[s.ID]; ok && !strings.EqualFold(c.user, user) {
 		delete(r.creds, s.ID)
 	}
@@ -1047,6 +1114,9 @@ func (r *dxRunner) Remove(id string) error {
 	}
 	for i := range r.sources {
 		if r.sources[i].ID == id {
+			if r.drop != nil {
+				r.drop(r.sources[i])
+			}
 			r.sources = append(r.sources[:i], r.sources[i+1:]...)
 			delete(r.creds, id)
 			r.forgetLooksLocked(id)
@@ -1097,7 +1167,7 @@ func (r *dxRunner) Read(id string) error {
 	if s.User != "" && s.Kind != dxKindOnline {
 		if c, ok := r.creds[id]; !ok || c.password == "" {
 			r.mu.Unlock()
-			return errors.New("Type the password for " + s.User + " again: passwords are kept only while the application is open.")
+			return &dxNeedPasswordError{User: s.User}
 		}
 	}
 	if s.Kind == dxKindOnline {
@@ -1198,6 +1268,7 @@ func (r *dxRunner) readOne(ctx context.Context, src dxSource, cred dxCred, run *
 		s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 	case err != nil:
 		e := dxExplainReadError(s.Kind, dxDisplayName(*s), err.Error())
+		r.dropRefusedLocked(*s, e)
 		s.State, s.Message, s.Do, s.FixAct, s.Short, s.Details = "failed", e.Say, e.Do, e.Fix, e.Short, dxCut(e.Details)
 		r.logf("Directory: %s %s could not be read: %s", dxKindName(s.Kind), dxDisplayName(*s), s.Message)
 	default:
@@ -1444,4 +1515,12 @@ func (r *dxRunner) finishSignIn(id, state, message string) {
 		s.State, s.Message = state, dxCut(message)
 		r.saveLocked()
 	}
+}
+
+// dxOr is a, or b when a is empty.
+func dxOr(a, b string) string {
+	if strings.TrimSpace(a) == "" {
+		return b
+	}
+	return a
 }
