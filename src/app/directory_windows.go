@@ -37,20 +37,34 @@ func (a *application) directoryRunner() *dxRunner {
 }
 
 func (e dxScriptExec) Read(ctx context.Context, kind, name, user, password string, line func(string)) (json.RawMessage, []string, error) {
+	mode := "AD"
+	if kind == dxKindExchange {
+		mode = "Exchange"
+	}
+	return e.run(ctx, mode, name, "", user, password, line)
+}
+
+// Look reads one container's children (Browse) or one object (Object) for
+// the tree (rule 177).
+func (e dxScriptExec) Look(ctx context.Context, mode, name, container, user, password string) (json.RawMessage, error) {
+	data, _, err := e.run(ctx, mode, name, container, user, password, func(string) {})
+	return data, err
+}
+
+func (e dxScriptExec) run(ctx context.Context, mode, name, container, user, password string, line func(string)) (json.RawMessage, []string, error) {
 	directory, script, err := e.a.prepareRestoreEngineNamed("Directory-", dxScriptName)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer os.RemoveAll(directory)
 	resultPath := filepath.Join(directory, "Result.json")
-	mode := "AD"
-	if kind == dxKindExchange {
-		mode = "Exchange"
-	}
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
 		"-Mode", mode, "-ResultPath", resultPath, "-StaleDays", strconv.Itoa(dxStaleDays), "-InputFromStdin"}
 	if name != "" {
 		arguments = append(arguments, "-Target", name)
+	}
+	if container != "" {
+		arguments = append(arguments, "-Container", container)
 	}
 	input, _ := json.Marshal(map[string]string{"user": user, "password": password})
 	password = ""
@@ -216,6 +230,8 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 		Fix      string   `json:"fix"`
 		Items    []string `json:"items"`
 		Confirm  string   `json:"confirm"`
+		DN       string   `json:"dn"`
+		Refresh  bool     `json:"refresh"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -288,6 +304,13 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 			fail(http.StatusBadRequest, err)
 			return
 		}
+	case "browse", "object":
+		data, err := r.Look(input.ID, input.Action, input.DN, input.Refresh)
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+		reply[input.Action] = data
 	case "changes":
 		reply["changes"] = r.Changes(input.ID)
 	case "stop":

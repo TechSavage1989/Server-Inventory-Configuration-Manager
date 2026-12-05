@@ -727,6 +727,7 @@ func (r *dxRunner) applyOne(ctx context.Context, src dxSource, cred dxCred, run 
 			r.fixNote = map[string]string{}
 		}
 		r.fixNote[src.ID] = dxCut(message)
+		r.forgetLooksLocked(src.ID)
 		r.mu.Unlock()
 		if e := r.Read(src.ID); e != nil {
 			r.mu.Lock()

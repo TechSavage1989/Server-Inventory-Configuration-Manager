@@ -11,14 +11,25 @@ function results(){var t=iso(now()-3*3600000);return {
   ad:{server:'dc01.corp.example.com',forest:'corp.example.com',domain:'corp.example.com',netbios:'EXAMPLE',forestLevel:6,domainLevel:6,recycleBin:false,sysvol:'DFSR',fsmo:{pdc:'DC01',rid:'DC01',infrastructure:'DC01',domainNaming:'DC01',schema:'DC01'},
    dcs:[{name:'DC01',os:'Windows Server 2016 Standard',site:'HQ',gc:true,addresses:['192.0.2.10'],replication:[{nc:'DC=corp,DC=example,DC=com',partner:'DC02',result:0,failures:0,lastSuccess:iso(now()-900000)}]},
         {name:'DC02',os:'Windows Server 2012 R2 Standard',site:'Branch',gc:true,addresses:['198.51.100.10'],replication:[{nc:'DC=corp,DC=example,DC=com',partner:'DC01',result:1722,failures:4,lastSuccess:iso(now()-2*86400000)}]}],
-   gpos:[{name:'Default Domain Policy'},{name:'Workstation baseline'},{name:'Server baseline'}],users:{total:184,enabled:162,stale:11},computers:{total:96,enabled:90,servers:14,stale:6},exchangeOrg:'Example'},
+   domainDn:'DC=corp,DC=example,DC=com',domainLinks:[{id:'{31B2F340-016D-11D2-945F-00C04FB984F9}',order:1,enforced:false,disabled:false}],
+   ous:[{dn:'OU=Corp,DC=corp,DC=example,DC=com',name:'Corp'},{dn:'OU=Workstations,OU=Corp,DC=corp,DC=example,DC=com',name:'Workstations',gpLinks:[{id:'{6AC1786C-016F-11D2-945F-00C04FB98401}',order:1}]},{dn:'OU=Servers,OU=Corp,DC=corp,DC=example,DC=com',name:'Servers',blocked:true,gpLinks:[{id:'{6AC1786C-016F-11D2-945F-00C04FB98402}',order:1,enforced:true}]},{dn:'OU=Staff,OU=Corp,DC=corp,DC=example,DC=com',name:'Staff'}],
+   gpos:[{id:'{31B2F340-016D-11D2-945F-00C04FB984F9}',name:'Default Domain Policy',version:65540,linkDetails:[{target:'DC=corp,DC=example,DC=com',label:'corp.example.com',order:1}]},{id:'{6AC1786C-016F-11D2-945F-00C04FB98401}',name:'Workstation baseline',version:131074,linkDetails:[{target:'OU=Workstations,OU=Corp,DC=corp,DC=example,DC=com',label:'Workstations',order:1}]},{id:'{6AC1786C-016F-11D2-945F-00C04FB98402}',name:'Server baseline',version:3,linkDetails:[{target:'OU=Servers,OU=Corp,DC=corp,DC=example,DC=com',label:'Servers',order:1,enforced:true}]},{id:'{6AC1786C-016F-11D2-945F-00C04FB98403}',name:'Old printer mapping',flags:3}],
+   sites:[{name:'HQ',subnets:['192.0.2.0/24'],dcs:['DC01']},{name:'Branch',subnets:['198.51.100.0/24'],dcs:['DC02']}],siteLinks:[{name:'DEFAULTIPSITELINK',cost:100,interval:180,sites:['HQ','Branch']}],
+   dnsZones:[{name:'corp.example.com',partition:'DomainDnsZones'},{name:'_msdcs.corp.example.com',partition:'ForestDnsZones'},{name:'2.0.192.in-addr.arpa',partition:'DomainDnsZones',reverse:true}],
+   admins:[{group:'Domain Admins',account:'Administrator',name:'Administrator',enabled:true,lastLogon:iso(now()-86400000)},{group:'Domain Admins',account:'demo.admin',name:'Demo Admin',enabled:true,lastLogon:iso(now()-3600000)}],
+   staleUsers:[{account:'jsmith',name:'Jo Smith',lastLogon:iso(now()-140*86400000)},{account:'temp1',name:'Temp 1',lastLogon:''}],staleComputers:[{account:'KIOSK02$',name:'KIOSK02',os:'Windows 10 Pro',lastLogon:iso(now()-200*86400000)}],dhcpServers:['dc01.corp.example.com'],users:{total:184,enabled:162,stale:11},computers:{total:96,enabled:90,servers:14,stale:6},exchangeOrg:'Example'},
   findings:[{severity:'bad',area:'Replication',say:'DC02 fails to replicate the domain from DC01 (error 1722, 4 failures in a row).',do:'Run repadmin /showrepl DC02 and fix the error it names.',evidence:'The RPC server is unavailable.'},
    {severity:'warn',area:'Forest',say:'The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.',do:'Turn it on with Turn on the Recycle Bin… (it cannot be turned off again).',fix:'recyclebin'},
    {severity:'warn',area:'Accounts',say:'11 enabled user accounts have not signed in for 90 days.',do:'Turn off the ones nobody uses with Turn off stale accounts…',fix:'disableusers'}]},
  exchange:{schema:1,kind:'exchange',name:'exch01.corp.example.com',readAt:t,readAs:'EXAMPLE\\svc-migrate',warnings:[],
   exchange:{server:'exch01.corp.example.com',organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition',roles:'Mailbox',site:'HQ'}],
    databases:[{name:'DB01',server:'EXCH01',mounted:true,sizeBytes:268435456000,mailboxes:142,lastFullBackup:iso(now()-20*3600000)},{name:'DB02',server:'EXCH01',mounted:true,sizeBytes:96636764160,mailboxes:38,lastFullBackup:''}],
-   mailboxCount:180,mailboxBytes:310000000000,hybrid:{domains:['example.com']}},
+   mailboxCount:180,mailboxBytes:310000000000,hybrid:{domains:['example.com']},
+   mailboxes:[{name:'Alex Rivera',primary:'alex.rivera@example.com',type:'UserMailbox',bytes:8589934592,items:42110,database:'DB01',lastLogon:iso(now()-3600000)},{name:'Front desk',primary:'frontdesk@example.com',type:'SharedMailbox',bytes:2147483648,items:9210,database:'DB02'}],
+   sendConnectors:[{name:'To Microsoft 365',addressSpaces:['example.mail.onmicrosoft.com'],smartHosts:[],enabled:true,sources:['EXCH01'],tls:true}],
+   receiveConnectors:[{name:'Default Frontend EXCH01',server:'EXCH01',bindings:['0.0.0.0:25'],remoteRanges:['0.0.0.0-255.255.255.255'],auth:'Tls, Integrated',enabled:true}],
+   acceptedDomains:[{name:'example.com',type:'Authoritative',default:true}],
+   certificates:[{server:'EXCH01',subject:'CN=mail.example.com',services:'IIS, SMTP',notAfter:iso(now()+24*86400000)}]},
   findings:[{severity:'bad',area:'Databases',say:'DB02 has never had a full backup.',do:'Back it up with an Exchange-aware backup before moving anything.'},
    {severity:'warn',area:'Certificates',say:'The certificate for mail.example.com ends in 24 days.',do:'Renew it and assign it to IIS and SMTP.'}]},
  online:{schema:1,kind:'online',name:'organizations',readAt:t,readAs:'reader@example.com',warnings:[],
@@ -30,6 +41,15 @@ var list=null,live={},res=null,changes={},done={};
 var stale=['jsmith','temp1','kiosk02','old.admin','test.user'];
 var offerDefs={recyclebin:{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns on the Recycle Bin for the whole forest on the domain naming master, DC01.',undo:'This cannot be undone: Active Directory has no way to turn the Recycle Bin off again.',irreversible:true},
  disableusers:{id:'disableusers',kind:'disableusers',button:'Turn off stale accounts…',title:'Turn off stale user accounts',say:'Turns off the accounts you tick. Nothing is deleted, and the built-in Administrator and krbtgt are never offered.',undo:'Undo turns the same accounts on again.',maxItems:200,items:stale.map(function(n,i){return {key:n,label:n,detail:i%2?'Never signed in':'Last sign-in '+iso(now()-(120+i*30)*86400000).slice(0,10)};})}};
+var people={'ou=staff,ou=corp,dc=corp,dc=example,dc=com':[['Alex Rivera','arivera','user'],['Sam Lee','slee','user'],['Jo Smith','jsmith','user',true],['Finance team','finance','group']],
+ 'ou=workstations,ou=corp,dc=corp,dc=example,dc=com':[['WS-101','WS-101$','computer'],['WS-102','WS-102$','computer'],['KIOSK02','KIOSK02$','computer',true]],
+ 'ou=servers,ou=corp,dc=corp,dc=example,dc=com':[['APP01','APP01$','computer'],['FILE01','FILE01$','computer']],
+ 'dc=corp,dc=example,dc=com':[['Users','','container'],['Computers','','container'],['Builtin','','builtinDomain']],
+ 'cn=users,dc=corp,dc=example,dc=com':[['Administrator','Administrator','user'],['Domain Admins','Domain Admins','group'],['Demo Admin','demo.admin','user']]};
+function browse(dn){var k=String(dn||'').toLowerCase();return {items:(people[k]||[]).map(function(p){return {dn:'CN='+p[0]+','+dn,name:p[0],class:p[2],account:p[1],disabled:!!p[3],lastLogon:p[3]?iso(now()-150*86400000):iso(now()-7200000),os:p[2]==='computer'?'Windows Server 2019 Standard':''};}),more:false};}
+function object(dn){var k=String(dn||'').toLowerCase(),name=String(dn).replace(/^[A-Z]+=/i,'').split(',')[0],grp=/finance|admins/.test(k);
+ return {dn:dn,name:name,class:grp?'group':(/ws-|kiosk|app01|file01/.test(k)?'computer':'user'),account:name.replace(/ /g,'.').toLowerCase(),displayName:name,mail:grp?'':name.replace(/ /g,'.').toLowerCase()+'@example.com',department:'Operations',created:iso(now()-400*86400000),changed:iso(now()-5*86400000),lastLogon:iso(now()-7200000),
+  memberOf:grp?[]:['CN=Finance team,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com'],members:grp?['CN=Alex Rivera,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com','CN=Sam Lee,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com']:[]};}
 function offersFor(id){if(id!=='dx-ad'){return [];}return Object.keys(offerDefs).filter(function(k){return !done[k];}).map(function(k){return offerDefs[k];});}
 function planFor(d){var undo=/^undo:/.test(d.fix);
  if(undo){var rec=(changes[d.id]||[]).filter(function(c){return c.id===d.fix.slice(5);})[0];if(!rec){return null;}return {fix:d.fix,title:'Turn the accounts on again',confirm:'corp.example.com',changes:rec.changes.map(function(c){return {target:c.target,what:'Account',before:'Off',after:'On'};}),met:[],blocks:[],undo:'',at:iso(now())};}
@@ -59,6 +79,7 @@ on('/api/directory',function(q){
  if(d.action==='remove'){list=list.filter(function(x){return x!==s;});return ok(view());}
  if(d.action==='report'){var v2=view();v2.note='The demo does not write files; the application opens the report in your browser.';return ok(v2);}
  if(d.action==='folder'||d.action==='signin'){return ok(view());}
+ if(d.action==='browse'||d.action==='object'){if(s.kind!=='ad'){return bad('Only Active Directory is read this way.');}var b0=view();b0[d.action]=d.action==='browse'?browse(d.dn):{object:object(d.dn)};return ok(b0);}
  if(d.action==='changes'){var c0=view();c0.changes=changes[s.id]||[];return ok(c0);}
  if(d.action==='fixPreview'){if(s.kind==='online'){return bad('Exchange Online is only read here; nothing in it is changed.');}var pv=planFor(d);if(!pv){return bad('That change is no longer offered. Read the source again.');}if(!pv.changes.length){return bad('Tick the accounts to change first.');}var v3=view();v3.preview=pv;return ok(v3);}
  if(d.action==='fixApply'){var pa=planFor(d);if(!pa){return bad('Preview the change first.');}if(d.confirm!==pa.confirm){return bad('Type '+pa.confirm+' to confirm.');}

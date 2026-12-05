@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,17 @@ type dxFakeExec struct {
 	fixes    []dxFixRequest
 	applied  int
 	drift    bool
+	looks    []string
+}
+
+func (f *dxFakeExec) Look(ctx context.Context, mode, name, container, user, password string) (json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.looks = append(f.looks, mode+" "+container)
+	if mode == "Object" {
+		return json.RawMessage(`{"object":{"dn":` + strconv.Quote(container) + `,"name":"x","class":"user"}}`), nil
+	}
+	return json.RawMessage(`{"container":` + strconv.Quote(container) + `,"items":[{"dn":"OU=Child,` + container + `","name":"Child","class":"organizationalUnit"}],"more":false}`), nil
 }
 
 // Fix answers like Set-Directory.ps1: one change per account or target, and
@@ -303,5 +315,58 @@ func TestDirectoryScriptOnlyReads(t *testing.T) {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("Read-Directory.ps1 uses %s", forbidden)
 		}
+	}
+}
+
+func TestDirectoryTreeOpensFoldersAndObjectsReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	exec := &dxFakeExec{answer: dxSampleAD}
+	r := newDXRunner(filepath.Join(dir, "s.json"), func() string { return dir }, exec)
+	id, err := r.Add(dxKindAD, "corp.example.com", `CORP\reader`, "S3cret-Pass!", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ou := "OU=Staff,DC=corp,DC=example,DC=com"
+	data, err := r.Look(id, "browse", ou, false)
+	if err != nil || !strings.Contains(string(data), "OU=Child,"+ou) {
+		t.Fatalf("browse: %s %v", data, err)
+	}
+	if _, err := r.Look(id, "browse", ou, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(exec.looks) != 1 {
+		t.Fatalf("a second open within two minutes asked the domain again: %v", exec.looks)
+	}
+	if _, err := r.Look(id, "browse", ou, true); err != nil || len(exec.looks) != 2 {
+		t.Fatalf("Refresh did not read again: %v %v", exec.looks, err)
+	}
+	if _, err := r.Look(id, "object", "CN=Ann,"+ou, false); err != nil || exec.looks[2] != "Object CN=Ann,"+ou {
+		t.Fatalf("object: %v %v", exec.looks, err)
+	}
+	for _, bad := range []string{"", "OU=NoDomain", "DC=x\n-Mode AD", strings.Repeat("a", 3000) + "DC=x"} {
+		if _, err := r.Look(id, "browse", bad, false); err == nil {
+			t.Fatalf("accepted %q", bad)
+		}
+	}
+	if _, err := r.Look(id, "delete", ou, false); err == nil {
+		t.Fatal("accepted a mode other than browse and object")
+	}
+	if err := r.SetAccount(id, `CORP\other`, "Other-Pass1!"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Look(id, "browse", ou, false); err != nil || len(exec.looks) != 4 {
+		t.Fatalf("a new account kept the old answers: %v %v", exec.looks, err)
+	}
+}
+
+func TestDirectoryReadKeepsGroupPolicyLinkDetails(t *testing.T) {
+	var ad dxAD
+	if err := json.Unmarshal([]byte(`{"domainLinks":{"id":"{A}","order":1,"enforced":true,"disabled":false},"domainBlocked":false,
+		"ous":[{"dn":"OU=S,DC=c","name":"S","links":1,"blocked":true,"gpLinks":{"id":"{B}","order":1,"enforced":false,"disabled":true}}],
+		"gpos":[{"name":"Default","id":"{A}","links":"DC=c","linkDetails":{"target":"DC=c","label":"c","order":1,"enforced":true}}]}`), &ad); err != nil {
+		t.Fatal(err)
+	}
+	if len(ad.DomainLinks) != 1 || !ad.DomainLinks[0].Enforced || len(ad.OUs) != 1 || !ad.OUs[0].GPLinks[0].Disabled || len(ad.GPOs[0].LinkDetails) != 1 {
+		t.Fatalf("%+v", ad)
 	}
 }
