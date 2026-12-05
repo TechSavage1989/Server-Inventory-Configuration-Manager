@@ -6570,6 +6570,57 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await layoutAt(f,'Directory tree');
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: tree pages change links, inheritance and accounts through the same preview and approval',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G2='{6AC1786C-016F-11D2-945F-00C04FB98401}',U='CN=Alex Rivera,'+S;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,
+   ous:[{dn:S,name:'Staff',blocked:true,gpLinks:[{id:G2,order:1,enforced:true}]},{dn:'OU=Clinic,'+D,name:'Clinic'}],gpos:[{id:G2,name:'Staff baseline',linkDetails:[{target:S,label:'Staff',order:1,enforced:true}]}],
+   dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],users:{total:1,enabled:1},computers:{enabled:0}}};
+  f.dx.offers.dx1=[];
+  f.dx.browse={[S.toLowerCase()]:[{dn:U,name:'Alex Rivera',class:'user',account:'arivera'}],[D.toLowerCase()]:[]};
+  f.dx.objects={[U.toLowerCase()]:{dn:U,name:'Alex Rivera',class:'user',account:'arivera',disabled:false}};
+  f.dx.preview=d=>({title:d.fix.split(':')[0],confirm:'corp.example.com',changes:[{target:d.fix.split(':').slice(1).join(':'),what:'Change',before:'Now',after:(d.items||[]).join(' ')}],met:[],blocks:[]});
+  await goTool(f,'directory');await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();await p.waitForSelector('#dxTree [data-dx-node]');
+  await p.locator('[data-dx-view="gp"]').click();
+  await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="gpou:'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>/Staff/.test(document.getElementById('dxObjTitle').textContent));
+  assert.equal(await p.locator('#dxObjActions [data-dx-act="unblockinherit"]').count(),1,'a blocked OU offers to allow inheritance');
+  assert.equal(await p.locator('#dxObjActions [data-dx-act="blockinherit"]').count(),0);
+  await p.locator('[data-dx-node="gpou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  const link='gplink:'+S.toLowerCase()+'|'+G2;await p.waitForSelector('[data-dx-node="'+link+'"]');
+  await p.locator('[data-dx-node="'+link+'"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjActions [data-dx-act="gplinkunenforce"]');
+  assert.equal(await p.locator('#dxObjActions [data-dx-act="gplinkoff"]').count(),1,'the link page offers to turn it off');
+  assert.equal(await p.locator('#dxObjActions [data-dx-act="gplinkremove"]').count(),1,'and to remove the link');
+  await p.locator('#dxObjActions [data-dx-act="gplinkunenforce"]').click();await p.waitForSelector('#dxFixDialog[open]');
+  assert(await p.locator('#dxFixInputField').isHidden(),'a link change asks for nothing more');
+  await p.locator('#dxFixPreviewGo').click();await p.waitForSelector('#dxFixPreview [data-dx-preview-row]');
+  const pv=f.dx.calls.filter(c=>c.action==='fixPreview').pop();assert.equal(pv.fix,'gplinkunenforce:'+S);assert.deepEqual(pv.items,[G2]);
+  assert(await p.locator('#dxFixApply').isDisabled(),'Apply waits for the confirmation');
+  await p.locator('#dxFixConfirm').fill('corp.example.com');await p.locator('#dxFixApply').click();
+  await p.waitForSelector('#dxFixDialog',{state:'hidden'});
+  assert(f.dx.calls.some(c=>c.action==='fixApply'&&c.fix==='gplinkunenforce:'+S&&c.confirm==='corp.example.com'),'apply names the change and sends the name');
+  // An account page offers to disable and move it; the destination is picked, never typed.
+  await p.locator('[data-dx-view="dir"]').click();
+  await p.waitForSelector('[data-dx-node="ou:'+S.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:'+U.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="obj:'+U.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjActions [data-dx-act="move"]');
+  assert.equal(await p.locator('#dxObjActions [data-dx-act="acctdisable"]').count(),1,'an enabled account offers Disable');
+  await p.locator('#dxObjActions [data-dx-act="move"]').click();await p.waitForSelector('#dxFixDialog[open]');
+  assert(await p.locator('#dxFixPreviewGo').isDisabled(),'nothing is chosen for the operator');
+  assert(!(await p.locator('#dxFixSelect option').allTextContents()).includes(S),'its own OU is not offered');
+  await p.selectOption('#dxFixSelect','OU=Clinic,'+D);
+  await p.locator('#dxFixPreviewGo').click();await p.waitForSelector('#dxFixPreview [data-dx-preview-row]');
+  const mv=f.dx.calls.filter(c=>c.action==='fixPreview').pop();assert.equal(mv.fix,'move:'+U);assert.deepEqual(mv.items,['OU=Clinic,'+D]);
+  await p.locator('#dxFixCancel').click();
+  assert.equal(f.dx.calls.filter(c=>c.action==='fixApply').length,1,'cancel changes nothing');
+  await layoutAt(f,'Directory tree actions');
+ }finally{await f.close();}});
+
  await check('Directory and Exchange: a read the domain refused says why in plain words, keeps the raw text under Details and offers Change account',async()=>{const f=await fixture(browser);try{
   const p=f.page;
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'',state:'failed',bad:0,warn:0,message:'The domain did not accept HV-HOST01\\Administrator, a local account of this computer, so nothing was read.',do:'Choose Change account… and type a domain account, such as DOMAIN\\name; any domain user can read.',fixAction:'account',short:'Needs a domain account',details:'Exception calling "FindAll" with "0" argument(s): "An operations error occurred."'});
