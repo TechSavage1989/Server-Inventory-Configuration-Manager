@@ -5,6 +5,12 @@ on:
   pull_request:
   # Run the full suite on any branch from the Actions tab (or the API).
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Where Windows jobs that may use the owner's Server2025 runner run (github keeps every job on GitHub-hosted machines)
+        type: choice
+        default: server2025
+        options: [server2025, github]
 permissions:
   contents: read
   actions: read
@@ -166,11 +172,22 @@ jobs:
     # actual bytes, so it is built first) and the report fixtures.
     needs: plan
     if: needs.plan.outputs.windows == 'true'
-    runs-on: windows-latest
+    # Server2025 (AGENTS.md rule 177): on a push or a run from the Actions tab,
+    # jobs named in the repository variable SIMM_SERVER2025_JOBS (comma list, no
+    # spaces; unset means windows-build, none means no job) run on the owner's
+    # self-hosted runner. Pull requests always use GitHub-hosted machines.
+    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-build,') && '["self-hosted","windows","server2025"]' || '"windows-latest"') }}
     timeout-minutes: 15
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Check Server2025 has what the build needs
+        if: runner.environment == 'self-hosted'
+        shell: powershell
+        run: |
+          foreach($tool in 'python','git'){
+            if(-not (Get-Command $tool -ErrorAction SilentlyContinue)){throw "$tool is not installed for the runner account on this server. Install it, or set the repository variable SIMM_SERVER2025_JOBS to none to run on GitHub-hosted machines."}
+          }
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
@@ -217,9 +234,17 @@ jobs:
     # Source, provenance and script checks that need Windows but not the build.
     needs: plan
     if: needs.plan.outputs.windows == 'true'
-    runs-on: windows-latest
+    # May use Server2025 when SIMM_SERVER2025_JOBS names it (rule 177).
+    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-source,') && '["self-hosted","windows","server2025"]' || '"windows-latest"') }}
     timeout-minutes: 20
     steps:
+      - name: Check Server2025 has what the build needs
+        if: runner.environment == 'self-hosted'
+        shell: powershell
+        run: |
+          foreach($tool in 'python','git'){
+            if(-not (Get-Command $tool -ErrorAction SilentlyContinue)){throw "$tool is not installed for the runner account on this server. Install it, or set the repository variable SIMM_SERVER2025_JOBS to none to run on GitHub-hosted machines."}
+          }
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
