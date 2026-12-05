@@ -1364,7 +1364,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             </nav>
             <section class="vm-obj" id="dxObj" aria-labelledby="dxObjTitle">
               <div class="vm-obj-head">
-                <div class="vm-obj-crumbs"><button class="vm-drawer-back hidden" id="dxObjBack" type="button">Back</button><span class="vm-drawer-kind" id="dxObjKind"></span></div>
+                <div class="vm-obj-crumbs"><button class="vm-drawer-back hidden" id="dxObjBack" type="button"></button><span class="vm-drawer-kind" id="dxObjKind"></span></div>
                 <div class="vm-obj-titlerow"><span class="vm-obj-icon" id="dxObjIcon"></span><h3 class="vm-drawer-title" id="dxObjTitle" tabindex="-1"></h3><div class="vm-obj-actions" id="dxObjActions"></div></div>
                 <div class="vm-obj-meta" id="dxObjMeta"></div>
                 <div class="vm-obj-tabs" id="dxObjTabs" role="tablist" aria-label="Pages"></div>
@@ -4864,7 +4864,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function dxPageDraw(){
     var n=dxT.nodes[dxT.sel]||(dxT.pending&&dxT.pending.id===dxT.sel?dxT.pending:null),title=byId('dxObjTitle'),tabs=byId('dxObjTabs'),body=byId('dxObjBody'),lead=byId('dxObjActions'),meta=byId('dxObjMeta'),back=byId('dxObjBack'),kind=byId('dxObjKind'),ico=byId('dxObjIcon');
-    back.classList.toggle('hidden',!dxT.stack.length);back.textContent='Back';
+    back.classList.toggle('hidden',!dxT.stack.length);var prevN=dxT.stack.length?dxT.nodes[dxT.stack[dxT.stack.length-1]]:null,prevT=prevN?(prevN.label||'the previous page'):'the previous page';back.textContent=dxT.stack.length?'‹ '+prevT:'';back.title=dxT.stack.length?'Back to '+prevT:'';
     if(!n||!n.page){title.textContent=n?n.label:'Nothing selected';kind.textContent='';tabs.textContent='';lead.textContent='';meta.textContent='';ico.textContent='';body.textContent='';body.appendChild(el('p','migrate-help',dxTreeRow()?'Pick something in the tree.':'Read a source first.'));return;}
     var pg=n.page();var o=dxT.obj[dxLc(n.dn||'')];if(o&&o.state==='done'&&o.data&&/^obj:/.test(n.id)){var k2=dxClassKind(o.data.class);if(k2!==pg.kind){pg=dxADObjectPage(n.dn,k2,n.item);}}
     title.textContent=pg.title||n.label;kind.textContent=dxKindNames[pg.kind]||'';ico.textContent='';ico.appendChild(vmIcon(pg.kind));meta.textContent='';vmArr(pg.meta).filter(function(x){return x;}).forEach(function(x){meta.appendChild(el('span','',x));});
