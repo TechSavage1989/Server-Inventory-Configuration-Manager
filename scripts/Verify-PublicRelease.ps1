@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$ExpectedVersion)
 $ErrorActionPreference='Stop'
-$repository='https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager'
+$repository='https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager'
 # A test build (X.Y.Z-test.N) is a prerelease: it is read from its own tag, and
 # the stable feed (latest release) must not name it.
 $isTest=$ExpectedVersion -match '^\d+\.\d+\.\d+-test\.[1-9]\d*$'

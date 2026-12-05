@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/latest">Download</a> ·
+  <a href="https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest">Download</a> ·
   <a href="#getting-started">Get started</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
@@ -158,9 +158,9 @@ Try it in a browser, no install: the **[live demo](https://migrationmanager.tech
 
 ## Download
 
-Get the maintained **Windows EXE** from [the current release](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/latest), with its checksum and release notes. The historical PS1 application is not the current product.
+Get the maintained **Windows EXE** from [the current release](https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest), with its checksum and release notes. The historical PS1 application is not the current product.
 
-Direct links: [Download Windows EXE](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/latest/download/Server-Inventory-Configuration-Manager.exe) · [Releases & checksums](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases)
+Direct links: [Download Windows EXE](https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest/download/Server-Inventory-Configuration-Manager.exe) · [Releases & checksums](https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases)
 
 ## Requirements
 
@@ -172,7 +172,7 @@ Direct links: [Download Windows EXE](https://github.com/TechSavage1989/Server-In
 
 ## Getting started
 
-1. Download **`Server-Inventory-Configuration-Manager.exe`** from the current [release](https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/latest). Use its checksum file if you want to verify downloaded bytes.
+1. Download **`Server-Inventory-Configuration-Manager.exe`** from the current [release](https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest). Use its checksum file if you want to verify downloaded bytes.
 2. Keep the EXE in a permanent writable folder, then launch it with the permissions appropriate to your authorized server work.
 3. In **Discovery → Servers → This server**, choose the **Output parent directory**. Pick **Inventory only**, **Core server**, or **Maximum capture**, then review the individual categories and optional exports.
 4. Use **Save choices** to remember the configuration, or start collection to save and run it. In **Collection**, search the log, filter warnings/errors, or pause **Follow live** to inspect earlier output.

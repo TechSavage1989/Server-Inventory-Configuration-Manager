@@ -1,3 +1,7 @@
+## Release preparation for 3.5.12
+
+The update feed, release listing, manifests, release scripts and README name TechSavageWorks now that 3.5.11, which accepts both owners, has shipped. Installs of 3.5.10 and older still read the old feed address through GitHub's redirect. The published upgrade starts from the signed v3.5.11 executable.
+
 ## Release preparation for 3.5.11
 
 Directory and Exchange's tree manages Group Policy links, inheritance, OUs, accounts and Exchange databases through the guided fixes' preview, approval, record and undo (#582, rule 180). The tree asks once for a password, keeps it with remembered sign-ins, lists unreadable policies and has a right-click menu (#584, rule 178). Updates notify Explorer so no ghost desktop icon stays (#583, rule 12), and the updater accepts the TechSavageWorks repository (#578); the feed URLs stay on TechSavage1989 until a release accepting both owners has shipped, so they move in 3.5.12. Windows CI jobs can run on Server2025 runners (#580, rule 179). The published upgrade starts from the signed v3.5.10 executable, SHA-256 dc12d52a4c5776007fe5561e0a63b6f7b5b0119e786c18f879042bf5783c3fac. Each directory change on a real domain still needs field validation.
