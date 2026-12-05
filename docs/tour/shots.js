@@ -966,6 +966,29 @@ window.TOUR_SHOTS = {
      58.5
     ]
    ]
+  },
+  "directory": {
+   "screen": "Discovery → Directory and Exchange",
+   "sha256": "f89c035c8b038a14b1de4422b0cec23d7e48249bac2b41bac4429aa55f992211",
+   "selectors": [
+    "#dxAddAD",
+    "#dxTiles",
+    "#dxTable"
+   ],
+   "pins": [
+    [
+     21.7,
+     26
+    ],
+    [
+     21.7,
+     20.6
+    ],
+    [
+     21.8,
+     33.1
+    ]
+   ]
   }
  }
 };

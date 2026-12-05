@@ -28,7 +28,7 @@ function serve(){return new Promise(res=>{const types={'.html':'text/html','.js'
 
 // ---------- helpers used by the recipes ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function tool(p,id){const disc=['server','environment','hosts'];await p.keyboard.press(disc.includes(id)?'Alt+1':'Alt+5');await p.locator('[data-tool="'+id+'"]').click();await sleep(900);}
+async function tool(p,id){const disc=['server','environment','hosts','others','directory'];await p.keyboard.press(disc.includes(id)?'Alt+1':'Alt+5');await p.locator('[data-tool="'+id+'"]').click();await sleep(900);}
 async function tab(p,n){await p.keyboard.press('Alt+'+n);await sleep(700);}
 async function click(p,sel){await p.locator(sel).first().click();await sleep(700);}
 async function openVm(p,id){await p.locator('#vmInvTree li[data-inv-id="vm:'+id+'"] > .vm-inv-row').click();await sleep(700);}
@@ -78,6 +78,7 @@ R['migration-plans']={go:async p=>{await tool(p,'plans');}};
 R['migration-plans-waves']={go:async p=>{await tool(p,'plans');await scrollTo(p,'#mpGoBar',true);}};
 R['plan-rolling']={go:async p=>{await tool(p,'plan');await p.locator('#vmScenarios input[type=radio]').nth(1).check();await sleep(1500);await scrollTo(p,'#vmCapacityTitle',true);}};
 R['recorded-hosts']={go:async p=>{await tool(p,'hosts');await sleep(1200);await click(p,'#haTiles [data-ha-filter="removed"]');await click(p,'#haBody [data-ha-open]');await sleep(800);}};
+R['directory']={go:async p=>{await tool(p,'directory');await sleep(1200);await click(p,'#dxBody tr[data-dx-row]');await sleep(600);}};
 R['hvbuild']={go:async p=>{await quiet(p);await tool(p,'hvbuild');if(await p.locator('#hbModeNew').getAttribute('aria-pressed')!=='true'){await p.locator('#hbModeNew').click();}if(await p.locator('#hbUseVmware').isChecked()){await p.locator('#hbUseVmware').uncheck();}await p.locator('#hbBlank').scrollIntoViewIfNeeded();}};
 R['move-vms']={go:async p=>{await tool(p,'movevms');await openTree(p,'APP02');await p.locator('#vmObjTabs').getByText(/^Move/).first().click();await sleep(1200);await scrollTo(p,'#vmPrepareButton',true);await p.evaluate(()=>window.scrollBy(0,-120));await p.evaluate(()=>{var b=document.querySelector('#vmPrepareButton');var s=b;while(s&&s.scrollHeight<=s.clientHeight+2){s=s.parentElement;}if(s){s.scrollTop-=140;}});await sleep(500);}};
 R['sql']={go:async p=>{await tool(p,'sqlmove');}};
