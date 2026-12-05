@@ -36,8 +36,19 @@ jobs:
       windows: ${{ steps.reuse.outputs.windows }}
       linuxfp: ${{ steps.fingerprint.outputs.linuxfp }}
       linux: ${{ steps.reuse.outputs.linux }}
+      runner: ${{ steps.runner.outputs.runner }}
     steps:
       - uses: actions/checkout@v4
+      - name: Choose the owner's throwaway runner VMs or GitHub's machines
+        id: runner
+        env:
+          SIMM_LABELS: ${{ inputs.runner != 'github' && vars.SIMM_WINDOWS_RUNNER || '' }}
+          SIMM_MIN: ${{ vars.SIMM_WINDOWS_RUNNER_MIN }}
+          STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: echo "runner=$(scripts/ci_pick_runner.sh)" >> "$GITHUB_OUTPUT"
       - name: Fingerprint the files the Windows suite reads
         id: fingerprint
         run: |
@@ -172,11 +183,11 @@ jobs:
     # actual bytes, so it is built first) and the report fixtures.
     needs: plan
     if: needs.plan.outputs.windows == 'true'
-    # Server2025 (AGENTS.md rule 177): on a push or a run from the Actions tab,
+    # Server2025 (AGENTS.md rule 179): on a push or a run from the Actions tab,
     # jobs named in the repository variable SIMM_SERVER2025_JOBS (comma list, no
     # spaces; unset means windows-build, none means no job) run on the owner's
     # self-hosted runner. Pull requests always use GitHub-hosted machines.
-    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-build,') && '["self-hosted","windows","server2025"]' || '"windows-latest"') }}
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner != '"windows-latest"' && needs.plan.outputs.runner || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-build,') && '["self-hosted","windows","server2025"]' || '"windows-latest"')) }}
     timeout-minutes: 15
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -230,12 +241,13 @@ jobs:
     with:
       artifact: windows-build
       version: ${{ needs.windows-build.outputs.version }}
+      runner: ${{ needs.plan.outputs.runner }}
   windows-source:
     # Source, provenance and script checks that need Windows but not the build.
     needs: plan
     if: needs.plan.outputs.windows == 'true'
-    # May use Server2025 when SIMM_SERVER2025_JOBS names it (rule 177).
-    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-source,') && '["self-hosted","windows","server2025"]' || '"windows-latest"') }}
+    # May use Server2025 when SIMM_SERVER2025_JOBS names it (rule 179).
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner != '"windows-latest"' && needs.plan.outputs.runner || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.runner != 'github' && contains(format(',{0},', vars.SIMM_SERVER2025_JOBS || 'windows-build'), ',windows-source,') && '["self-hosted","windows","server2025"]' || '"windows-latest"')) }}
     timeout-minutes: 20
     steps:
       - name: Check Server2025 has what the build needs
@@ -354,7 +366,7 @@ jobs:
     # fingerprint is marked as passed so the same files are not tested again.
     needs: [plan, windows-build, windows-tests, windows-source, restore, migration, sqlmig, vmguest]
     if: needs.plan.outputs.windows == 'true'
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -461,7 +473,7 @@ jobs:
     # Real restore round trips: installs DHCP, DNS, IIS, NPS and Print Server on
     # the disposable runner, exports synthetic configuration the way the
     # collector does, changes it, and restores it with the embedded engine.
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -482,7 +494,7 @@ jobs:
     # Real file share migration round trip on the disposable runner (it is both
     # the old and the new server): discover, check, copy, copy again, cutover,
     # old-share read-only and undo.
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -503,7 +515,7 @@ jobs:
     # Real SQL Server database migration round trip between two LocalDB
     # instances on the runner: read, copy a login with its SID and password,
     # seed by log shipping, ship the log, test, cut over and roll back.
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -533,7 +545,7 @@ jobs:
     if: needs.plan.outputs.windows == 'true'
     # Real guest fix-up round trip: a loopback adapter gets static settings,
     # they are recorded, cleared, put back and undone with the embedded engine.
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
