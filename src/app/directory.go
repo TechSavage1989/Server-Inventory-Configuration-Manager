@@ -91,21 +91,40 @@ type dxSiteLink struct {
 }
 
 type dxOU struct {
-	DN      string `json:"dn"`
-	Name    string `json:"name"`
-	Links   int    `json:"links"`
-	Blocked bool   `json:"blocked"`
+	DN      string           `json:"dn"`
+	Name    string           `json:"name"`
+	Links   int              `json:"links"`
+	Blocked bool             `json:"blocked"`
+	GPLinks dxList[dxGPLink] `json:"gpLinks"`
+}
+
+// dxGPLink is one Group Policy link of a domain, site or OU, in link order.
+type dxGPLink struct {
+	ID       string `json:"id"`
+	Order    int    `json:"order"`
+	Enforced bool   `json:"enforced"`
+	Disabled bool   `json:"disabled"`
+}
+
+// dxLinkDetail is one place a GPO is linked.
+type dxLinkDetail struct {
+	Target   string `json:"target"`
+	Label    string `json:"label"`
+	Order    int    `json:"order"`
+	Enforced bool   `json:"enforced"`
+	Disabled bool   `json:"disabled"`
 }
 
 type dxGPO struct {
-	Name    string         `json:"name"`
-	ID      string         `json:"id"`
-	Created string         `json:"created"`
-	Changed string         `json:"changed"`
-	Flags   int            `json:"flags"`
-	Version int            `json:"version"`
-	WMI     bool           `json:"wmi"`
-	Links   dxList[string] `json:"links"`
+	Name        string               `json:"name"`
+	ID          string               `json:"id"`
+	Created     string               `json:"created"`
+	Changed     string               `json:"changed"`
+	Flags       int                  `json:"flags"`
+	Version     int                  `json:"version"`
+	WMI         bool                 `json:"wmi"`
+	Links       dxList[string]       `json:"links"`
+	LinkDetails dxList[dxLinkDetail] `json:"linkDetails"`
 }
 
 type dxTrust struct {
@@ -181,6 +200,8 @@ type dxAD struct {
 	Domain              string                     `json:"domain"`
 	NetBIOS             string                     `json:"netbios"`
 	DomainDN            string                     `json:"domainDn"`
+	DomainLinks         dxList[dxGPLink]           `json:"domainLinks"`
+	DomainBlocked       bool                       `json:"domainBlocked"`
 	DomainSID           string                     `json:"domainSid"`
 	ForestLevel         int                        `json:"forestLevel"`
 	DomainLevel         int                        `json:"domainLevel"`
@@ -824,6 +845,9 @@ type dxExec interface {
 	// carries the previewed change list, and the script changes nothing when
 	// the list it finds now differs.
 	Fix(ctx context.Context, kind, name, user, password string, req dxFixRequest, apply bool, expect []dxChange, line func(string)) (dxFixReply, error)
+	// Look reads one container's children ("Browse") or one object
+	// ("Object") of a domain for the tree; it only reads.
+	Look(ctx context.Context, mode, name, container, user, password string) (json.RawMessage, error)
 }
 
 type dxCred struct{ user, password string }
@@ -851,6 +875,7 @@ type dxRunner struct {
 	pending map[string]*dxPending
 	fixNote map[string]string
 	account func() string
+	looks   map[string]dxLookCache
 }
 
 type dxStoreFile struct {
@@ -982,6 +1007,7 @@ func (r *dxRunner) Add(kind, name, user, password, clientID string) (string, err
 var dxGUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func (r *dxRunner) setAccountLocked(s *dxSource, user, password string) {
+	r.forgetLooksLocked(s.ID)
 	s.User = user
 	if user == "" {
 		delete(r.creds, s.ID)
@@ -1023,6 +1049,7 @@ func (r *dxRunner) Remove(id string) error {
 		if r.sources[i].ID == id {
 			r.sources = append(r.sources[:i], r.sources[i+1:]...)
 			delete(r.creds, id)
+			r.forgetLooksLocked(id)
 			if r.graph != nil {
 				r.graph.forget(id)
 			}

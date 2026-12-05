@@ -306,6 +306,8 @@ async function fixture(browser,old=false){
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
    else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if(data.action==='browse'){const kids=(dx.browse||{})[String(data.dn).toLowerCase()];if(!kids){send(400,{ok:false,error:'The domain did not answer.',say:'The domain did not answer.',do:'Try again.'});return;}reply.browse={items:kids,more:false};}
+   else if(data.action==='object'){reply.object={object:(dx.objects||{})[String(data.dn).toLowerCase()]||{dn:data.dn,name:data.dn.split(',')[0].slice(3),class:'user'}};}
    else if(data.action==='fixPreview'){if(!dx.preview){send(400,{ok:false,error:'Nothing to preview.'});return;}reply.preview=Object.assign({fix:data.fix,at:'2026-12-05T10:00:00Z'},dx.preview(data));}
    else if(data.action==='fixApply'){if(!src){send(400,{ok:false,error:'That source is no longer listed.'});return;}const pv=dx.preview(data);if(data.confirm!==pv.confirm){send(400,{ok:false,error:'Type '+pv.confirm+' to confirm.'});return;}
     const undo=data.fix.startsWith('undo:');const list=dx.changes[src.id]=dx.changes[src.id]||[];
@@ -6512,6 +6514,60 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.equal(f.dx.calls.at(-1).action,'report');
   await layoutAt(f,'Directory and Exchange');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
+ }finally{await f.close();}});
+
+ await check('Directory and Exchange: the tree opens the domain, Group Policy and Exchange like Discovery, reads folders on demand and offers fixes on object pages',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',G2='{6AC1786C-016F-11D2-945F-00C04FB98401}';
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'2 domain controllers',bad:0,warn:1},
+   {id:'dx2',kind:'exchange',kindName:'Exchange Server',name:'exch01.corp.example.com',title:'Example',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 server',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,
+   domainLinks:[{id:G1,order:1}],ous:[{dn:S,name:'Staff',blocked:true,gpLinks:[{id:G2,order:1,enforced:true}]}],
+   gpos:[{id:G1,name:'Default Domain Policy',linkDetails:[{target:D,label:'corp.example.com',order:1}]},{id:G2,name:'Staff baseline',linkDetails:[{target:S,label:'Staff',order:1,enforced:true}]}],
+   dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],sites:[{name:'HQ',subnets:['192.0.2.0/24'],dcs:['DC01']}],users:{total:3,enabled:2},computers:{enabled:1}}};
+  f.dx.offers.dx1=[{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns it on.',irreversible:true}];
+  f.dx.results.dx2={schema:1,kind:'exchange',name:'exch01',findings:[],exchange:{organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition'}],databases:[{name:'DB02',server:'EXCH01',mounted:false}],mailboxes:[]}};
+  f.dx.offers.dx2=[{id:'mountdb:DB02',kind:'mountdb',button:'Mount DB02…',title:'Mount DB02',say:'Mounts it.'}];
+  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}]};
+  f.dx.objects={['cn=finance,'+S.toLowerCase()]:{dn:'CN=Finance,'+S,name:'Finance',class:'group',scope:'Global',security:true,members:['CN=Alex Rivera,'+S]}};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.waitForSelector('#dxTree [data-dx-node]');
+  assert(await p.locator('#dxTableWrap').isHidden(),'the list of sources steps aside for the tree');
+  assert.equal(await p.locator('#dxTreeViews [data-dx-view]').count(),4,'Directory, Group Policy, Sites and Domain views');
+  await p.waitForFunction(()=>/corp\.example\.com/.test(document.getElementById('dxObjTitle').textContent));
+  assert.equal(await p.locator('#dxObjActions [data-dx-fix="recyclebin"]').count(),1,'the domain page offers its fix');
+  // An OU opens its contents on demand; a group page lists its members and links back.
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=finance,'+S.toLowerCase()+'"]');
+  assert(f.dx.calls.some(c=>c.action==='browse'&&c.dn===S),'the OU was read only when opened');
+  await p.locator('[data-dx-node="obj:cn=finance,'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  await p.locator('#dxObjTabs [data-dx-tab="members"]').click();
+  await p.waitForSelector('#dxObjBody [data-dx-ref]');
+  await p.locator('#dxObjBody [data-dx-ref]').first().click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
+  await p.locator('#dxObjBack').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  // Group Policy shows link order, enforced and blocked inheritance.
+  await p.locator('[data-dx-view="gp"]').click();
+  await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="gpou:'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>/Staff/.test(document.getElementById('dxObjTitle').textContent));
+  await p.locator('#dxObjTabs [data-dx-tab="gp"]').click();
+  const gp=await p.locator('#dxObjBody').textContent();
+  assert(/Blocked/.test(gp)&&/Staff baseline/.test(gp)&&/Enforced/.test(gp),'the Group Policy tab shows the links');
+  // Keyboard: arrows move through the tree.
+  await p.locator('#dxTree [aria-selected="true"]').focus();await p.keyboard.press('Home');
+  await p.waitForFunction(()=>document.activeElement&&document.activeElement.getAttribute('data-dx-node')==='gpou:dc=corp,dc=example,dc=com');
+  // Exchange: a dismounted database offers Mount on its page.
+  await p.selectOption('#dxTreeSource','dx2');
+  await p.waitForSelector('#dxTreeViews [data-dx-view="org"]');
+  await p.waitForSelector('[data-dx-node="exdbs"]');await p.locator('[data-dx-node="exdbs"] .vm-inv-twisty').click();
+  await p.locator('[data-dx-node="db:db02"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjActions [data-dx-fix="mountdb:DB02"]');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening pages changes nothing');
+  await layoutAt(f,'Directory tree');
  }finally{await f.close();}});
 
  await check('Directory and Exchange: a read the domain refused says why in plain words, keeps the raw text under Details and offers Change account',async()=>{const f=await fixture(browser);try{
