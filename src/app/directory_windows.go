@@ -1,0 +1,253 @@
+//go:build windows
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"time"
+)
+
+// The Windows side of Directory and Exchange (directory.go, AGENTS rule 175):
+// Active Directory and Exchange Server reads run Read-Directory.ps1 (signed,
+// RemoteSigned) on this computer with the account on standard input. They
+// only read, so they are not critical operations.
+
+type dxScriptExec struct{ a *application }
+
+func (a *application) directoryRunner() *dxRunner {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.directory == nil {
+		path := filepath.Join(filepath.Dir(a.update.settingsPath), "directory-sources.json")
+		r := newDXRunner(path, a.vmwareOutputRoot, dxScriptExec{a: a})
+		r.logf = a.vmwareLog
+		a.directory = r
+	}
+	return a.directory
+}
+
+func (e dxScriptExec) Read(ctx context.Context, kind, name, user, password string, line func(string)) (json.RawMessage, []string, error) {
+	directory, script, err := e.a.prepareRestoreEngineNamed("Directory-", dxScriptName)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer os.RemoveAll(directory)
+	resultPath := filepath.Join(directory, "Result.json")
+	mode := "AD"
+	if kind == dxKindExchange {
+		mode = "Exchange"
+	}
+	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
+		"-Mode", mode, "-ResultPath", resultPath, "-StaleDays", strconv.Itoa(dxStaleDays), "-InputFromStdin"}
+	if name != "" {
+		arguments = append(arguments, "-Target", name)
+	}
+	input, _ := json.Marshal(map[string]string{"user": user, "password": password})
+	password = ""
+	input = append(input, '\n')
+	command := exec.Command(e.a.powerShellPath, arguments...)
+	command.Stdin = bytes.NewReader(input)
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			if command.Process != nil {
+				_ = command.Process.Kill()
+			}
+		case <-done:
+		}
+	}()
+	runErr := e.a.runEngineProcess(command, line, func(*exec.Cmd) {})
+	close(done)
+	for i := range input {
+		input[i] = 0
+	}
+	if ctx.Err() != nil {
+		return nil, nil, context.Canceled
+	}
+	var reply struct {
+		OK       bool            `json:"ok"`
+		Data     json.RawMessage `json:"data"`
+		Error    string          `json:"error"`
+		Warnings []string        `json:"warnings"`
+	}
+	data, err := os.ReadFile(resultPath)
+	if err != nil {
+		if runErr != nil {
+			return nil, nil, fmt.Errorf("The read did not finish: %v", runErr)
+		}
+		return nil, nil, errors.New("The read returned nothing.")
+	}
+	if err := json.Unmarshal(stripUTF8BOM(data), &reply); err != nil {
+		return nil, nil, errors.New("The read's answer could not be opened.")
+	}
+	if !reply.OK {
+		if reply.Error == "" {
+			reply.Error = "The read failed."
+		}
+		return nil, reply.Warnings, errors.New(reply.Error)
+	}
+	return reply.Data, reply.Warnings, nil
+}
+
+func (a *application) handleDirectory(response http.ResponseWriter, request *http.Request) {
+	if !a.requireAuthorization(response, request) {
+		return
+	}
+	r := a.directoryRunner()
+	if request.Method == http.MethodGet {
+		if id := request.URL.Query().Get("id"); id != "" {
+			res, err := r.Result(id)
+			if err != nil {
+				writeUserError(response, http.StatusNotFound, err)
+				return
+			}
+			writeJSON(response, http.StatusOK, map[string]any{"ok": true, "result": res})
+			return
+		}
+		writeJSON(response, http.StatusOK, map[string]any{"ok": true, "view": r.View()})
+		return
+	}
+	var input struct {
+		Action   string `json:"action"`
+		ID       string `json:"id"`
+		Kind     string `json:"kind"`
+		Name     string `json:"name"`
+		User     string `json:"user"`
+		Password string `json:"password"`
+		ClientID string `json:"clientId"`
+		Read     bool   `json:"read"`
+	}
+	if !decodeVMwareRequest(response, request, &input) {
+		return
+	}
+	password := input.Password
+	input.Password = ""
+	reply := map[string]any{"ok": true}
+	fail := func(status int, err error) {
+		writeUserError(response, status, err)
+	}
+	switch input.Action {
+	case "add":
+		id, err := r.Add(input.Kind, input.Name, input.User, password, input.ClientID)
+		password = ""
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+		reply["id"] = id
+		if input.Read {
+			if input.Kind == dxKindOnline {
+				u, err := r.SignIn(id, shellOpen)
+				if err != nil {
+					fail(http.StatusBadRequest, err)
+					return
+				}
+				reply["signInUrl"] = u
+			} else if err := r.Read(id); err != nil {
+				fail(http.StatusBadRequest, err)
+				return
+			}
+		}
+	case "read":
+		if err := r.Read(input.ID); err != nil {
+			if errors.Is(err, errDXSignIn) {
+				u, err2 := r.SignIn(input.ID, shellOpen)
+				if err2 != nil {
+					fail(http.StatusBadRequest, err2)
+					return
+				}
+				reply["signInUrl"] = u
+				break
+			}
+			fail(http.StatusBadRequest, err)
+			return
+		}
+	case "signin":
+		u, err := r.SignIn(input.ID, shellOpen)
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+		reply["signInUrl"] = u
+	case "account":
+		err := r.SetAccount(input.ID, input.User, password)
+		password = ""
+		if err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+	case "stop":
+		reply["stopped"] = r.Stop(input.ID)
+	case "remove":
+		if err := r.Remove(input.ID); err != nil {
+			fail(http.StatusBadRequest, err)
+			return
+		}
+	case "folder":
+		folder, err := r.Folder(input.ID)
+		if err != nil {
+			fail(http.StatusNotFound, err)
+			return
+		}
+		if err := shellOpenFolder(folder); err != nil {
+			fail(http.StatusInternalServerError, err)
+			return
+		}
+	case "report":
+		path, err := a.writeDirectoryReport(input.ID)
+		if err != nil {
+			fail(http.StatusInternalServerError, err)
+			return
+		}
+		reply["path"] = path
+		if err := shellOpen(path); err != nil {
+			reply["note"] = "The report was written but did not open: " + err.Error()
+		}
+	default:
+		fail(http.StatusBadRequest, errors.New("That action is not known."))
+		return
+	}
+	reply["view"] = r.View()
+	writeJSON(response, http.StatusOK, reply)
+}
+
+// writeDirectoryReport writes one source's last read as a web page beside it.
+func (a *application) writeDirectoryReport(id string) (string, error) {
+	r := a.directoryRunner()
+	res, err := r.Result(id)
+	if err != nil {
+		return "", err
+	}
+	folder, err := r.Folder(id)
+	if err != nil {
+		return "", err
+	}
+	name := "Directory-Report-" + time.Now().Format("20060102-150405") + ".html"
+	path := filepath.Join(folder, name)
+	page, err := dxReportHTML(res, appVersion)
+	if err != nil {
+		return "", err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return "", fmt.Errorf("The report could not be written in %s: %v", folder, err)
+	}
+	if _, err := f.Write(page); err != nil {
+		f.Close()
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	return path, nil
+}
