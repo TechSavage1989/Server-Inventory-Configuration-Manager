@@ -51,18 +51,23 @@ func (f *dxFakeExec) Fix(ctx context.Context, kind, name, user, password string,
 	defer f.mu.Unlock()
 	f.fixes = append(f.fixes, req)
 	var changes []dxChange
-	switch req.Kind {
-	case dxFixDisableUsers, dxFixDisableComputers:
+	tree := dxManageKind(req.Kind) || req.Kind == dxActLinkSet
+	if tree {
+		changes = append(changes, dxChange{Target: req.Target, What: req.Kind, Before: "Before", After: "After"})
+	}
+	switch {
+	case tree:
+	case req.Kind == dxFixDisableUsers || req.Kind == dxFixDisableComputers:
 		for _, it := range req.Items {
 			changes = append(changes, dxChange{Target: it, What: "Account", Before: "Enabled", After: "Disabled"})
 		}
-	case dxFixEnableUsers, dxFixEnableComputers:
+	case req.Kind == dxFixEnableUsers || req.Kind == dxFixEnableComputers:
 		for _, it := range req.Items {
 			changes = append(changes, dxChange{Target: it, What: "Account", Before: "Disabled", After: "Enabled"})
 		}
-	case dxFixGC:
+	case req.Kind == dxFixGC:
 		changes = append(changes, dxChange{Target: req.Target, What: "Global catalog", Before: "No", After: "Yes"})
-	case dxFixNoGC:
+	case req.Kind == dxFixNoGC:
 		changes = append(changes, dxChange{Target: req.Target, What: "Global catalog", Before: "Yes", After: "No"})
 	default:
 		changes = append(changes, dxChange{Target: name, What: req.Kind, Before: "Off", After: "On"})
@@ -79,6 +84,14 @@ func (f *dxFakeExec) Fix(ctx context.Context, kind, name, user, password string,
 	f.applied++
 	for i := range changes {
 		changes[i].OK = true
+		if tree {
+			switch req.Kind {
+			case dxActEnforce, dxActLinkOff, dxActLinkRemove:
+				changes[i].UndoReq = &dxFixRequest{Kind: dxActLinkSet, Target: req.Target, Items: []string{"[LDAP://cn={6AC1786C-016F-11D2-945F-00C04FB98401},cn=policies,cn=system,DC=corp,DC=example,DC=com;2]", "[LDAP://cn={6AC1786C-016F-11D2-945F-00C04FB98401},cn=policies,cn=system,DC=corp,DC=example,DC=com;0]"}}
+			case dxActDisable:
+				changes[i].UndoReq = &dxFixRequest{Kind: dxActEnable, Target: req.Target}
+			}
+		}
 	}
 	return dxFixReply{Changes: changes, Applied: true}, nil
 }

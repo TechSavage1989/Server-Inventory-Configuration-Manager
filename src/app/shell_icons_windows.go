@@ -112,7 +112,56 @@ func notifyShellIcon(path string) {
 	if err == nil {
 		// SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT. Notify only
 		// the changed item; never delete global caches or restart Explorer.
-		shell32.NewProc("SHChangeNotify").Call(0x2000, 0x0005|0x3000, uintptr(unsafe.Pointer(value)), 0)
+		shell32.NewProc("SHChangeNotify").Call(shcneUpdateItem, shellNotifyPathFlags, uintptr(unsafe.Pointer(value)), 0)
+	}
+}
+
+const (
+	shcneDelete          = 0x00000004
+	shcneUpdateDir       = 0x00001000
+	shcneUpdateItem      = 0x00002000
+	shcnfPathW           = 0x0005
+	shcnfFlushNoWait     = 0x3000
+	shellNotifyPathFlags = shcnfPathW | shcnfFlushNoWait
+)
+
+func shellNotifyPath(event uintptr, path string) {
+	value, err := syscall.UTF16PtrFromString(path)
+	if err == nil {
+		shell32.NewProc("SHChangeNotify").Call(event, shellNotifyPathFlags, uintptr(unsafe.Pointer(value)), 0)
+	}
+}
+
+// notifyShellReplaced tells Explorer that the updater's transient file beside
+// the executable is gone and the executable changed, then has the folder that
+// holds them read again. MoveFileEx renaming a file over another one on the
+// desktop could leave the transient file's icon showing until the person
+// pressed F5 (2026-12-05). Only that one folder is refreshed; caches are never
+// cleared and Explorer is never restarted.
+func notifyShellReplaced(temp, target string) {
+	if temp != "" && existingFile(temp) == "" {
+		shellNotifyPath(shcneDelete, temp)
+	}
+	shellNotifyPath(shcneUpdateItem, target)
+	shellNotifyPath(shcneUpdateDir, filepath.Dir(target))
+}
+
+// tidyUpdateLeftovers removes transient files an earlier, interrupted update
+// left beside the executable and, after an update, has Explorer read that
+// folder again so no ghost icon of a transient file stays on the desktop.
+func tidyUpdateLeftovers(executable string, justUpdated bool, report func(string, ...any)) {
+	removed := 0
+	for _, path := range updateTempLeftovers(executable, processStillRunning) {
+		if err := os.Remove(path); err != nil {
+			report("A file left by an earlier update could not be removed: %s: %v", path, err)
+			continue
+		}
+		shellNotifyPath(shcneDelete, path)
+		report("Removed a file left by an earlier update: %s", path)
+		removed++
+	}
+	if justUpdated || removed > 0 {
+		shellNotifyPath(shcneUpdateDir, filepath.Dir(executable))
 	}
 }
 
@@ -229,4 +278,7 @@ func (a *application) refreshDesktopIcons() {
 	}
 	directories = append(directories, shellShortcutDirectory{filepath.Dir(executable), executable})
 	refreshShellIcons(executable, icon, directories, a.logUpdate)
+	// Started by the updater (it passes a health token): make sure the folder
+	// holding the executable shows no ghost of the updater's transient file.
+	tidyUpdateLeftovers(executable, extractHealthToken(os.Args[1:]) != "", a.logUpdate)
 }

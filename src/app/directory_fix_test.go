@@ -182,7 +182,7 @@ func TestDirectoryFixScriptChangesOnlyWhatItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := strings.ReplaceAll(string(data), "Remove-PSSession", "")
-	for _, bad := range []string{`(?i)\bRemove-`, `(?i)\.DeleteTree\(`, `(?i)\.DeleteObject\(`, `(?i)\bDelete\(`, `(?i)-ExecutionPolicy\s+Bypass`, `(?i)EncodedCommand`, `(?i)CredSSP`, `(?i)Set-Mailbox`, `(?i)Dismount-Database`, `(?i)New-Service|Register-ScheduledTask|Invoke-WmiMethod`} {
+	for _, bad := range []string{`(?i)\bRemove-`, `(?i)\.DeleteTree\(`, `(?i)\.DeleteObject\(`, `(?i)\bDelete\(`, `(?i)-ExecutionPolicy\s+Bypass`, `(?i)EncodedCommand`, `(?i)CredSSP`, `(?i)Set-Mailbox`, `(?i)New-Service|Register-ScheduledTask|Invoke-WmiMethod`} {
 		if regexp.MustCompile(bad).MatchString(text) {
 			t.Errorf("%s matches %s", dxFixScriptName, bad)
 		}
@@ -191,6 +191,13 @@ func TestDirectoryFixScriptChangesOnlyWhatItNames(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("%s lacks %s", dxFixScriptName, want)
 		}
+	}
+	// Dismount-Database runs only for the dismountdb tree action (rule 180).
+	if n := strings.Count(text, "Dismount-Database -Identity"); n != 1 {
+		t.Errorf("Dismount-Database appears %d times", n)
+	}
+	if !strings.Contains(text, "elseif ($c.do.kind -eq 'dismount') { [void](Invoke-Exchange ('Dismount-Database") {
+		t.Error("Dismount-Database runs outside the dismount change")
 	}
 	if !strings.Contains(text, "#requires -version 3.0") && !strings.Contains(text, "#Requires -Version 3.0") {
 		t.Error("the script does not say it needs PowerShell 3.0")

@@ -16,13 +16,30 @@ param(
 #   disableusers, enableusers, disablecomputers, enablecomputers
 #                           set or clear ACCOUNTDISABLE (bit 2 of
 #                           userAccountControl) on the listed accounts only
-#   mountdb                 Mount-Database through Exchange's own endpoint
+#   mountdb, dismountdb     Mount-Database or Dismount-Database through
+#                           Exchange's own endpoint
+#
+# Tree actions (rule 180), each on one object named by its DN in the domain:
+#   gplinkon, gplinkoff, gplinkenforce, gplinkunenforce, gplinkremove
+#                           change one Group Policy link of a domain or OU
+#                           (gPLink; the policy itself is never touched)
+#   gplinkset               put a gPLink back as it was (undo only, and only
+#                           while it still holds what the change left)
+#   blockinherit, unblockinherit
+#                           set or clear gPOptions on a domain or OU
+#   acctenable, acctdisable, acctunlock
+#                           one user or computer account
+#   move                    move one user, computer or group to an OU or
+#                           container (MoveTo; the object is kept whole)
+#   newou                   make one empty OU, protected from deletion
+# Each change that can be undone carries the request that puts it back
+# (undoReq), which Go keeps in the change record.
 #
 # Plan only reads and lists every change as target, what, now and after,
 # with what is already as wanted (met) and what stops the change (blocks).
 # Apply reads everything again, and changes nothing when that list differs
 # from the one the operator approved (expect). It never deletes, moves or
-# renames an object, never touches the built-in Administrator, krbtgt or a
+# renames anything but the one object a tree action names, never touches the built-in Administrator, krbtgt or a
 # domain controller's account, and never turns off the last global catalog.
 # AD is changed through LDAP (System.DirectoryServices, signed and sealed),
 # no RSAT module; Exchange through http://<server>/PowerShell/ with
@@ -75,8 +92,8 @@ $script:Changes = New-Object System.Collections.ArrayList
 $script:Met = New-Object System.Collections.ArrayList
 $script:Blocks = New-Object System.Collections.ArrayList
 function Add-Change {
-    param([string]$TargetName, [string]$What, [string]$Before, [string]$After, $Do)
-    [void]$script:Changes.Add(@{ target = $TargetName; what = $What; before = $Before; after = $After; do = $Do })
+    param([string]$TargetName, [string]$What, [string]$Before, [string]$After, $Do, $Undo = $null)
+    [void]$script:Changes.Add(@{ target = $TargetName; what = $What; before = $Before; after = $After; do = $Do; undo = $Undo })
 }
 function Add-Met { param([string]$Text) [void]$script:Met.Add($Text) }
 function Add-Block { param([string]$Text) [void]$script:Blocks.Add($Text) }
@@ -246,6 +263,236 @@ function Invoke-AdChange {
     }
 }
 
+# ------------------------------------------------------ tree actions ----
+
+# An object of the domain named by its DN, read through a search so large
+# integers (lockoutTime) and multi-valued attributes come back plainly.
+function Test-InDomain {
+    param($D, [string]$Dn)
+    if (-not $Dn -or $Dn.Length -gt 2048 -or $Dn -match "[`r`n`0]") { return $false }
+    $l = $Dn.ToLower(); $x = $D.domainDn.ToLower()
+    return ($l -eq $x -or $l.EndsWith(',' + $x))
+}
+function Get-Object {
+    param($D, [string]$Dn, [string[]]$Properties)
+    if (-not (Test-InDomain $D $Dn)) { return $null }
+    $found = @(Find-Entries $D.server $D.domainDn ('(distinguishedName=' + (Get-LdapEscaped $Dn) + ')') ($Properties + @('distinguishedName', 'objectClass')) 2)
+    if ($found.Count -ne 1) { return $null }
+    return $found[0].props
+}
+function Get-Classes { param($Props) return @($Props['objectclass'] | ForEach-Object { [string]$_ }) }
+function Get-ShortName { param([string]$Dn) $first = ($Dn -split '(?<!\\),', 2)[0]; return (($first -split '=', 2)[-1]) -replace '\\', '' }
+function Test-Container {
+    param($Props)
+    $c = Get-Classes $Props
+    return ($c -contains 'organizationalUnit' -or $c -contains 'container' -or $c -contains 'domainDNS' -or $c -contains 'builtinDomain')
+}
+
+# gPLink entries in stored order (the last one is link order 1).
+function Get-LinkEntries {
+    param([string]$Value)
+    $out = @()
+    foreach ($m in [regex]::Matches($Value, '\[LDAP://([^\[\]]+);(\d+)\]')) { $out += , @{ raw = $m.Value; dn = $m.Groups[1].Value; option = [int]$m.Groups[2].Value } }
+    return , $out
+}
+function Get-LinkText {
+    param([int]$Option)
+    if ($Option -lt 0) { return 'Not linked' }
+    $t = $(if ($Option -band 1) { 'Linked, off' } else { 'Linked, on' })
+    if ($Option -band 2) { $t += ', enforced' }
+    return $t
+}
+function Get-GpoName {
+    param($D, [string]$Guid)
+    try {
+        $g = @(Find-Entries $D.server ('CN=Policies,CN=System,' + $D.domainDn) ('(cn=' + (Get-LdapEscaped $Guid) + ')') @('displayName') 1)
+        if ($g.Count) { $n = [string](Get-One $g[0].props 'displayName'); if ($n) { return $n } }
+    } catch { }
+    return $Guid
+}
+
+function Plan-GpLink {
+    param($D, [string]$Op)
+    $guid = $(if ($fixItems.Count -eq 1) { $fixItems[0] } else { '' })
+    if ($guid -notmatch '^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$') { Add-Block 'Pick one Group Policy link.'; return }
+    $props = Get-Object $D $fixTarget @('gPLink')
+    if (-not $props) { Add-Block 'That OU or domain was not found in the domain.'; return }
+    if (-not (Test-Container $props)) { Add-Block 'Group Policy links belong to a domain or an OU.'; return }
+    $old = [string](Get-One $props 'gPLink')
+    $entries = Get-LinkEntries $old
+    $hit = -1
+    for ($i = 0; $i -lt $entries.Count; $i++) { if ($entries[$i].dn.ToUpper().Contains($guid.ToUpper())) { $hit = $i } }
+    $name = Get-GpoName $D $guid
+    $where = Get-ShortName $fixTarget
+    if ($hit -lt 0) {
+        if ($Op -eq 'gplinkremove') { Add-Met ($name + ' is not linked to ' + $where + '.') } else { Add-Block ($name + ' is not linked to ' + $where + ' any more. Read the source again.') }
+        return
+    }
+    $opt = $entries[$hit].option
+    $newOpt = $opt
+    switch ($Op) {
+        'gplinkon' { $newOpt = $opt -band (-bnot 1) }
+        'gplinkoff' { $newOpt = $opt -bor 1 }
+        'gplinkenforce' { $newOpt = $opt -bor 2 }
+        'gplinkunenforce' { $newOpt = $opt -band (-bnot 2) }
+        'gplinkremove' { $newOpt = -1 }
+    }
+    if ($newOpt -eq $opt) { Add-Met ($name + ' on ' + $where + ' is already ' + (Get-LinkText $opt).ToLower() + '.'); return }
+    $sb = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt $entries.Count; $i++) {
+        if ($i -ne $hit) { [void]$sb.Append($entries[$i].raw) }
+        elseif ($newOpt -ge 0) { [void]$sb.Append('[LDAP://' + $entries[$i].dn + ';' + $newOpt + ']') }
+    }
+    $new = $sb.ToString()
+    Add-Change ($name + ' on ' + $where) 'Group Policy link' (Get-LinkText $opt) (Get-LinkText $newOpt) @{ kind = 'gplink'; server = $D.server; dn = $fixTarget; value = $new; expected = $old } @{ kind = 'gplinkset'; target = $fixTarget; items = @($new, $old) }
+}
+
+function Plan-GpLinkSet {
+    param($D)
+    if ($fixItems.Count -ne 2) { Add-Block 'That change record could not be read.'; return }
+    foreach ($v in $fixItems) { if ($v -notmatch '^(\[LDAP://[^\[\]]+;\d+\])*$') { Add-Block 'That change record could not be read.'; return } }
+    $props = Get-Object $D $fixTarget @('gPLink')
+    if (-not $props) { Add-Block 'That OU or domain was not found in the domain.'; return }
+    $now = [string](Get-One $props 'gPLink')
+    $where = Get-ShortName $fixTarget
+    if ($now -ceq $fixItems[1]) { Add-Met ('The Group Policy links of ' + $where + ' are already as they were.'); return }
+    if ($now -cne $fixItems[0]) { Add-Block ('The Group Policy links of ' + $where + ' changed since; nothing is put back. Change them from the tree instead.'); return }
+    Add-Change $where 'Group Policy links' ((Get-LinkEntries $now).Count.ToString() + ' links') ((Get-LinkEntries $fixItems[1]).Count.ToString() + ' links, as before') @{ kind = 'gplink'; server = $D.server; dn = $fixTarget; value = $fixItems[1]; expected = $now }
+}
+
+function Plan-Inherit {
+    param($D, [bool]$Block)
+    $props = Get-Object $D $fixTarget @('gPOptions')
+    if (-not $props) { Add-Block 'That OU or domain was not found in the domain.'; return }
+    if (-not (Test-Container $props)) { Add-Block 'Inheritance is blocked on a domain or an OU.'; return }
+    $opt = 0; try { $opt = [int](Get-One $props 'gPOptions') } catch { }
+    $blocked = ($opt -band 1) -ne 0
+    $where = Get-ShortName $fixTarget
+    if ($Block -eq $blocked) { Add-Met ($where + ' already ' + $(if ($blocked) { 'blocks' } else { 'allows' }) + ' inheritance.'); return }
+    $new = $(if ($Block) { $opt -bor 1 } else { $opt -band (-bnot 1) })
+    Add-Change $where 'Inheritance' $(if ($blocked) { 'Blocked' } else { 'Allowed' }) $(if ($Block) { 'Blocked' } else { 'Allowed' }) @{ kind = 'gpoptions'; server = $D.server; dn = $fixTarget; value = $new } @{ kind = $(if ($Block) { 'unblockinherit' } else { 'blockinherit' }); target = $fixTarget }
+}
+
+# The checks every account change makes: user or computer, not a built-in
+# Administrator, krbtgt or domain controller account.
+function Get-AccountProps {
+    param($D, [string]$What)
+    $props = Get-Object $D $fixTarget @('userAccountControl', 'objectSid', 'sAMAccountName', 'lockoutTime')
+    if (-not $props) { Add-Block 'That account was not found in the domain.'; return $null }
+    $c = Get-Classes $props
+    if (-not ($c -contains 'user' -or $c -contains 'computer')) { Add-Block ('Only user and computer accounts can be ' + $What + ' here.'); return $null }
+    $uac = [int](Get-One $props 'userAccountControl')
+    $sid = ''
+    try { $sid = (New-Object System.Security.Principal.SecurityIdentifier((Get-One $props 'objectSid'), 0)).Value } catch { }
+    $sam = [string](Get-One $props 'sAMAccountName')
+    if ($sid -match '-500$') { Add-Block ($sam + ' is the built-in Administrator account, which is never changed here.'); return $null }
+    if ($sid -match '-502$' -or $sam -eq 'krbtgt') { Add-Block ($sam + ' is the krbtgt account, which is never changed here.'); return $null }
+    if (($uac -band 8192) -ne 0 -or ($uac -band 67108864) -ne 0) { Add-Block ($sam + ' is a domain controller''s account, which is never changed here.'); return $null }
+    return $props
+}
+
+function Plan-Account {
+    param($D, [string]$Op)
+    $props = Get-AccountProps $D $(if ($Op -eq 'acctunlock') { 'unlocked' } else { 'enabled or disabled' })
+    if (-not $props) { return }
+    $sam = [string](Get-One $props 'sAMAccountName')
+    $uac = [int](Get-One $props 'userAccountControl')
+    if ($Op -eq 'acctunlock') {
+        $lock = [long]0; try { $lock = [long](Get-One $props 'lockoutTime') } catch { }
+        if ($lock -le 0) { Add-Met ($sam + ' is not locked out.'); return }
+        Add-Change $sam 'Lockout' 'Locked out' 'Not locked out' @{ kind = 'lockout'; server = $D.server; dn = $fixTarget }
+        return
+    }
+    $disable = ($Op -eq 'acctdisable')
+    $disabled = ($uac -band 2) -ne 0
+    if ($disable -eq $disabled) { Add-Met ($sam + ' is already ' + $(if ($disabled) { 'disabled' } else { 'enabled' }) + '.'); return }
+    $new = $(if ($disable) { $uac -bor 2 } else { $uac -band (-bnot 2) })
+    Add-Change $sam 'Account' $(if ($disabled) { 'Disabled' } else { 'Enabled' }) $(if ($disable) { 'Disabled' } else { 'Enabled' }) @{ kind = 'uac'; server = $D.server; dn = $fixTarget; value = $new } @{ kind = $(if ($disable) { 'acctenable' } else { 'acctdisable' }); target = $fixTarget }
+}
+
+function Plan-Move {
+    param($D)
+    $dest = $(if ($fixItems.Count -eq 1) { $fixItems[0] } else { '' })
+    $props = Get-Object $D $fixTarget @('userAccountControl', 'objectSid', 'sAMAccountName')
+    if (-not $props) { Add-Block 'That object was not found in the domain.'; return }
+    $c = Get-Classes $props
+    if (-not ($c -contains 'user' -or $c -contains 'computer' -or $c -contains 'group')) { Add-Block 'Only users, computers and groups are moved here.'; return }
+    if ($c -contains 'user' -or $c -contains 'computer') {
+        $uac = 0; try { $uac = [int](Get-One $props 'userAccountControl') } catch { }
+        $sid = ''; try { $sid = (New-Object System.Security.Principal.SecurityIdentifier((Get-One $props 'objectSid'), 0)).Value } catch { }
+        if ($sid -match '-50[02]$') { Add-Block 'The built-in Administrator and krbtgt accounts are never moved here.'; return }
+        if (($uac -band 8192) -ne 0 -or ($uac -band 67108864) -ne 0) { Add-Block 'Domain controllers are never moved here.'; return }
+    }
+    $to = Get-Object $D $dest @()
+    if (-not $to) { Add-Block 'The OU or container to move it to was not found in the domain.'; return }
+    if (-not (Test-Container $to)) { Add-Block 'Objects are moved to an OU or a container.'; return }
+    $dest = [string](Get-One $to 'distinguishedName')
+    $parent = Get-ParentDn $fixTarget
+    $name = Get-ShortName $fixTarget
+    if ($parent -ieq $dest) { Add-Met ($name + ' is already in ' + (Get-ShortName $dest) + '.'); return }
+    $rdn = ($fixTarget -split '(?<!\\),', 2)[0]
+    $newDn = $rdn + ',' + $dest
+    Add-Change $name 'Place' $parent $dest @{ kind = 'move'; server = $D.server; dn = $fixTarget; to = $dest } @{ kind = 'move'; target = $newDn; items = @($parent) }
+}
+
+function Plan-NewOu {
+    param($D)
+    $name = $(if ($fixItems.Count -eq 1) { $fixItems[0].Trim() } else { '' })
+    if ($name -notmatch '^[^,+"\\<>;=#/\x00-\x1f]{1,64}$') { Add-Block 'The OU name is not valid.'; return }
+    $props = Get-Object $D $fixTarget @()
+    if (-not $props) { Add-Block 'That OU or domain was not found in the domain.'; return }
+    $c = Get-Classes $props
+    if (-not ($c -contains 'organizationalUnit' -or $c -contains 'domainDNS')) { Add-Block 'A new OU is made in the domain or in another OU.'; return }
+    $parent = [string](Get-One $props 'distinguishedName')
+    $exists = @(Find-Entries $D.server $D.domainDn ('(distinguishedName=' + (Get-LdapEscaped ('OU=' + $name + ',' + $parent)) + ')') @('name') 1)
+    if ($exists.Count) { Add-Met ('An OU named ' + $name + ' is already in ' + (Get-ShortName $parent) + '.'); return }
+    Add-Change ($name + ' in ' + (Get-ShortName $parent)) 'OU' 'None' 'New, empty, protected from accidental deletion' @{ kind = 'newou'; server = $D.server; dn = $parent; name = $name }
+}
+
+function Invoke-TreeChange {
+    param($Do)
+    switch ($Do.kind) {
+        'gplink' {
+            $e = New-Entry ('LDAP://' + $Do.server + '/' + $Do.dn)
+            try {
+                $e.RefreshCache(@('gPLink'))
+                $now = ''; if ($e.Properties['gPLink'].Count) { $now = [string]$e.Properties['gPLink'][0] }
+                if ($now -cne [string]$Do.expected) { throw 'The links changed since the preview; nothing was changed.' }
+                if ([string]$Do.value) { $e.Put('gPLink', [string]$Do.value) } else { $e.PutEx(1, 'gPLink', $null) }
+                $e.SetInfo()
+            } finally { $e.Dispose() }
+        }
+        'gpoptions' {
+            $e = New-Entry ('LDAP://' + $Do.server + '/' + $Do.dn)
+            try { $e.Put('gPOptions', [int]$Do.value); $e.SetInfo() } finally { $e.Dispose() }
+        }
+        'lockout' {
+            $e = New-Entry ('LDAP://' + $Do.server + '/' + $Do.dn)
+            try { $e.Put('lockoutTime', 0); $e.SetInfo() } finally { $e.Dispose() }
+        }
+        'move' {
+            $e = New-Entry ('LDAP://' + $Do.server + '/' + $Do.dn)
+            $to = New-Entry ('LDAP://' + $Do.server + '/' + $Do.to)
+            try { $e.MoveTo($to) } finally { $e.Dispose(); $to.Dispose() }
+        }
+        'newou' {
+            $parent = New-Entry ('LDAP://' + $Do.server + '/' + $Do.dn)
+            try {
+                $ou = $parent.Children.Add(('OU=' + $Do.name), 'organizationalUnit')
+                $ou.CommitChanges()
+                # Protect it from accidental deletion: deny Everyone delete
+                # and delete subtree on the OU itself.
+                $everyone = New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0')
+                $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($everyone, ([System.DirectoryServices.ActiveDirectoryRights]'Delete, DeleteTree'), ([System.Security.AccessControl.AccessControlType]::Deny))
+                $ou.ObjectSecurity.AddAccessRule($rule)
+                $ou.CommitChanges()
+                $ou.Dispose()
+            } finally { $parent.Dispose() }
+        }
+        default { Invoke-AdChange $Do }
+    }
+}
+
 # ---------------------------------------------------------- Exchange ----
 
 $script:Session = $null
@@ -277,6 +524,14 @@ function Plan-MountDatabase {
     Add-Change $fixTarget 'Database' 'Not mounted' 'Mounted' @{ kind = 'mount'; name = $fixTarget }
 }
 
+function Plan-DismountDatabase {
+    if ($fixTarget -notmatch '^[A-Za-z0-9 _.\-()]{1,64}$') { Add-Block 'The database name is not valid.'; return }
+    $db = @(Invoke-Exchange ('Get-MailboxDatabase -Identity ' + (Get-Quoted $fixTarget) + ' -Status'))
+    if ($db.Count -ne 1) { Add-Block ('Exchange has no single database named ' + $fixTarget + '.'); return }
+    if (-not $db[0].Mounted) { Add-Met ($fixTarget + ' is already dismounted.'); return }
+    Add-Change $fixTarget 'Database' 'Mounted' 'Not mounted' @{ kind = 'dismount'; name = $fixTarget } @{ kind = 'mountdb'; target = $fixTarget }
+}
+
 # -------------------------------------------------------------- main ----
 
 function Get-Plan {
@@ -291,13 +546,20 @@ function Get-Plan {
             'enableusers' { Plan-Accounts $d $false $false }
             'disablecomputers' { Plan-Accounts $d $true $true }
             'enablecomputers' { Plan-Accounts $d $true $false }
+            { $_ -in @('gplinkon', 'gplinkoff', 'gplinkenforce', 'gplinkunenforce', 'gplinkremove') } { Plan-GpLink $d $fixKind }
+            'gplinkset' { Plan-GpLinkSet $d }
+            'blockinherit' { Plan-Inherit $d $true }
+            'unblockinherit' { Plan-Inherit $d $false }
+            { $_ -in @('acctenable', 'acctdisable', 'acctunlock') } { Plan-Account $d $fixKind }
+            'move' { Plan-Move $d }
+            'newou' { Plan-NewOu $d }
             default { throw ('This change is not known: ' + $fixKind) }
         }
     }
     else {
-        if ($fixKind -ne 'mountdb') { throw ('This change is not known: ' + $fixKind) }
+        if ($fixKind -ne 'mountdb' -and $fixKind -ne 'dismountdb') { throw ('This change is not known: ' + $fixKind) }
         if (-not $script:Session) { Connect-Exchange }
-        Plan-MountDatabase
+        if ($fixKind -eq 'mountdb') { Plan-MountDatabase } else { Plan-DismountDatabase }
     }
 }
 function Get-Plain {
@@ -334,8 +596,10 @@ try {
             $row = @{ target = $c.target; what = $c.what; before = $c.before; after = $c.after; ok = $false; error = '' }
             try {
                 if ($c.do.kind -eq 'mount') { [void](Invoke-Exchange ('Mount-Database -Identity ' + (Get-Quoted $c.do.name) + ' -Confirm:$false')) }
-                else { Invoke-AdChange $c.do }
+                elseif ($c.do.kind -eq 'dismount') { [void](Invoke-Exchange ('Dismount-Database -Identity ' + (Get-Quoted $c.do.name) + ' -Confirm:$false')) }
+                else { Invoke-TreeChange $c.do }
                 $row.ok = $true
+                if ($c.undo) { $row.undoReq = $c.undo }
                 Write-Log 'INFO' ($c.target + ': ' + $c.what + ' ' + $c.before + ' -> ' + $c.after)
             }
             catch {
