@@ -2130,6 +2130,15 @@ h1 { margin:2px 0 0; font-size:25px; line-height:1.2; font-weight:650; letter-sp
 .active .nav-number { color:#5583cf; }
 .subsection-list { display:none; margin:3px 4px 10px 37px; border-left:1px solid #d6e1f2; padding-left:6px; }
 .nav-group.active .subsection-list { display:block; }
+.nav-group.has-tree { position:relative; }
+.nav-group.has-tree .section-main-button { padding-left:24px; }
+.nav-twisty { position:absolute; left:2px; top:6px; z-index:1; width:20px; height:22px; border:0; border-radius:5px; background:transparent; color:#97a3b2; padding:0; cursor:pointer; }
+.nav-twisty::before { content:""; display:inline-block; border-style:solid; border-width:4px 0 4px 6px; border-color:transparent transparent transparent currentColor; transition:transform .12s; }
+.nav-twisty:hover { color:var(--ink); background:#f1f4f8; }
+.nav-group.open .nav-twisty::before { transform:rotate(90deg); }
+.nav-group.open .subsection-list { display:block; }
+.subsection-nav-button[data-count] { display:flex; align-items:baseline; gap:6px; }
+.subsection-nav-button[data-count]::after { content:attr(data-count); flex:none; margin-left:auto; color:var(--faint); font-size:11px; font-variant-numeric:tabular-nums; }
 .subsection-nav-button { width:100%; display:block; border:0; background:transparent; color:var(--muted); font-size:12px; line-height:1.35; padding:4px 8px; text-align:left; border-radius:5px; }
 .subsection-nav-button.subsection-heading { color:var(--ink-2); font-weight:600; margin-top:4px; }
 .report-js .subsection-nav-button.subsection-empty { display:none; }
@@ -2633,6 +2642,7 @@ html:not(.report-js) .report-section { padding-bottom:28px; margin-bottom:28px; 
     var details = Array.prototype.slice.call(document.querySelectorAll('details.dataset'));
     var summaryId = root.getAttribute('data-default-section');
     var currentIndex = 0, matches = [], matchIndex = -1, printState = null, lastQuery = '', absentCount = 0;
+    var backStack = [], backing = false, backButton = null;
     function byId(id) { return document.getElementById(id); }
     function toArray(list) { return Array.prototype.slice.call(list); }
     function formatNumber(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -2681,6 +2691,12 @@ html:not(.report-js) .report-section { padding-bottom:28px; margin-bottom:28px; 
             buttons[j].parentNode.classList.toggle('active', active);
         }
         markSubsectionLink(anchor);
+        var place = anchor || selectedId;
+        if (backing) { backing = false; }
+        else if (backStack[backStack.length-1] !== place) { backStack.push(place); if (backStack.length > 200) { backStack.shift(); } }
+        if (backButton) { backButton.hidden = backStack.length < 2; }
+        var group = buttons[currentIndex].parentNode;
+        if (group.classList.contains('has-tree')) { group.classList.add('open'); group.querySelector('.nav-twisty').setAttribute('aria-expanded','true'); }
         byId('section-label').textContent = buttons[currentIndex].getAttribute('data-title') + ' / ' + (currentIndex+1) + ' of ' + buttons.length;
         byId('previous-section').disabled = currentIndex === 0;
         byId('next-section').disabled = currentIndex === buttons.length-1;
@@ -3077,6 +3093,50 @@ html:not(.report-js) .report-section { padding-bottom:28px; margin-bottom:28px; 
             var section=parentSection(button), panels=section.querySelectorAll('details');
             for (var i=0; i<panels.length; i++) { panels[i].open=button.getAttribute('data-details-action') === 'expand'; }
         }); }(expandButtons[e]));
+    }
+    // The sections form a tree: each opens to its datasets, with their row
+    // counts in CSS-generated text so search and copy return only report data.
+    var navGroups = document.querySelectorAll('.nav-group');
+    for (var ng=0; ng<navGroups.length; ng++) {
+        (function(group) {
+            var list = group.querySelector('.subsection-list');
+            if (!list) { return; }
+            var twisty = document.createElement('button');
+            twisty.type = 'button'; twisty.className = 'nav-twisty'; twisty.setAttribute('aria-expanded','false');
+            twisty.setAttribute('aria-label','Show the parts of '+(group.querySelector('.section-main-button').getAttribute('data-title')||'this section'));
+            twisty.addEventListener('click',function() { var open = group.classList.toggle('open'); twisty.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+            group.insertBefore(twisty, group.firstChild); group.classList.add('has-tree');
+            toArray(list.querySelectorAll('.subsection-nav-button')).forEach(function(link) {
+                var target = byId(link.getAttribute('data-anchor'));
+                if (!target) { return; }
+                var count = 0;
+                if (target.matches && target.matches('details.dataset')) {
+                    if (target.classList.contains('dataset-empty')) { return; }
+                    var table = target.querySelector('table');
+                    if (!table || !table.tBodies.length) { return; }
+                    count = table.tBodies[0].rows.length;
+                } else {
+                    var holder = target.closest ? target.closest('.subsection-group') : null;
+                    if (!holder) { return; }
+                    count = toArray(holder.querySelectorAll('details.dataset')).filter(function(p){ return !p.classList.contains('dataset-empty'); }).length;
+                }
+                if (count) { link.setAttribute('data-count', formatNumber(count)); }
+            });
+        }(navGroups[ng]));
+    }
+    // Back returns through the sections and parts opened in this window.
+    var coverActions = document.querySelector('.cover-actions');
+    if (coverActions) {
+        backButton = document.createElement('button');
+        backButton.type = 'button'; backButton.id = 'report-back'; backButton.className = 'quiet-button'; backButton.textContent = 'Back'; backButton.hidden = backStack.length < 2;
+        backButton.addEventListener('click',function() {
+            if (backStack.length < 2) { return; }
+            backStack.pop(); backing = true;
+            var id = backStack[backStack.length-1], index = indexById(id);
+            if (index >= 0) { activate(index,true,''); } else { revealId(id); }
+            backing = false;
+        });
+        coverActions.appendChild(backButton);
     }
     byId('previous-section').addEventListener('click',function() { activate(currentIndex-1,true,''); });
     byId('next-section').addEventListener('click',function() { activate(currentIndex+1,true,''); });
