@@ -1,3 +1,7 @@
+## Release preparation for 3.5.10
+
+Discovery's This server and Other servers are one Servers tool with a switch at its top that opens the way used last (#572, rule 172). The Directory and Exchange report, and Write reports' directory kind, is an object tree with Directory, Group Policy and Exchange views, object pages, breadcrumbs and Back (#573, rule 177). The published upgrade starts from v3.5.9. Not field-validated on a real domain.
+
 ## Guided directory fixes (unreleased, AGENTS rule 176)
 
 Directory and Exchange now offers a few fixes on its findings: turn on the Active Directory Recycle Bin, make a domain controller a global catalog when the domain has only one, turn off the stale user or computer accounts the operator ticks, and mount a dismounted Exchange database. `Set-Directory.ps1` (PowerShell 3.0, signed) plans every change read only, then applies only the approved list after re-planning, through LDAP or Exchange's own session; each apply is recorded under the source's `Changes` folder with an undo where the change can be undone, and the source is read again. Tests: `directory_fix_test.go`, the workspace check "a guided fix is previewed, approved by name, recorded and undone", the demo. Not field-validated on a real domain or Exchange server.

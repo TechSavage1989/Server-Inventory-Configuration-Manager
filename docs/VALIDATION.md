@@ -2,6 +2,10 @@
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
 
+## Release preparation for 3.5.10
+
+Discovery's This server and Other servers are one Servers tool with a switch at its top that opens the way used last (#572, rule 172). The Directory and Exchange report, and Write reports' directory kind, is an object tree with Directory, Group Policy and Exchange views, object pages, breadcrumbs and Back (#573, rule 177). The published upgrade starts from v3.5.9. Not field-validated on a real domain.
+
 ## Release preparation for 3.5.9
 
 Directory and Exchange offers guided fixes on its findings: turn on the Active Directory Recycle Bin, add a global catalog, turn off ticked stale accounts and mount a dismounted Exchange database, each previewed, approved, recorded and undone where possible (#571, rule 176). A domain read refused by the domain ("An operations error occurred", a local account or a sign-in with no domain credentials) now says so in plain words with Change account (#571, rule 175). The published upgrade starts from v3.5.8. Not field-validated on a real domain or Exchange server.

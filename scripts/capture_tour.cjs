@@ -28,7 +28,7 @@ function serve(){return new Promise(res=>{const types={'.html':'text/html','.js'
 
 // ---------- helpers used by the recipes ----------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function tool(p,id){const disc=['server','environment','hosts','others','directory'];await p.keyboard.press(disc.includes(id)?'Alt+1':'Alt+5');await p.locator('[data-tool="'+id+'"]').click();await sleep(900);}
+async function tool(p,id){const disc=['server','environment','hosts','others','directory'];await p.keyboard.press(disc.includes(id)?'Alt+1':'Alt+5');if(id==='server'||id==='others'){await p.locator('#discoveryNav [data-tool="server"]').click();await p.locator('.tool-pane.active [data-srv-mode="'+id+'"]').click();}else{await p.locator('[data-tool="'+id+'"]').click();}await sleep(900);}
 async function tab(p,n){await p.keyboard.press('Alt+'+n);await sleep(700);}
 async function click(p,sel){await p.locator(sel).first().click();await sleep(700);}
 async function openVm(p,id){await p.locator('#vmInvTree li[data-inv-id="vm:'+id+'"] > .vm-inv-row').click();await sleep(700);}

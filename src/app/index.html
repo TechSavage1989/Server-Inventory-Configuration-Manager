@@ -547,6 +547,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 #vmwareBody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
 .vm-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:calc(8*var(--sp)) calc(16*var(--sp));padding:calc(10*var(--sp)) calc(18*var(--sp)) 0;flex:0 0 auto}
 .vm-views{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp))}
+.tool-pane.active>.srv-switch{flex:0 0 auto;margin:0 0 var(--s2)}
 .vm-view{height:calc(32*var(--fz));padding:0 calc(14*var(--sp));border:1px solid #cfd8e4;border-radius:999px;background:#fff;color:#334156;font-size:max(10.5px,calc(12*var(--fz)));font-weight:650;cursor:pointer}
 .vm-view:hover{background:#f5f7fa}.vm-view[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
 .vm-target{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(14*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.vm-target-label{font-weight:650}
@@ -1197,9 +1198,10 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
     <div class="app-notice hidden" id="appNotice" role="status"><span id="appNoticeText"></span><button type="button" id="dismissNotice" aria-label="Dismiss message">Dismiss</button></div>
 
     <section class="tab-panel active" id="tabDiscovery" role="tabpanel" aria-labelledby="tabButtonDiscovery">
-      <div class="tool-layout"><nav class="tool-nav" id="discoveryNav" aria-label="Discovery tools"><div class="tool-group"><div class="tool-group-title">Find out what you have</div><button class="tool-item" type="button" data-tool="environment" aria-pressed="false"><span class="tool-name">VMware and Hyper-V<span class="tab-badge tool-badge" id="vmwareTabBadge">Ready</span></span><span class="tool-desc">Read vCenter, ESXi or Hyper-V: VMs, readiness, hosts, licenses, storage, networks.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="server" aria-pressed="false"><span class="tool-name">This server</span><span class="tool-desc">This computer's inventory and configuration: HTML, Word and a restore package.</span><span class="tool-runs"><b>Runs on</b> the server being documented</span></button><button class="tool-item" type="button" data-tool="hosts" aria-pressed="false"><span class="tool-name">Recorded hosts</span><span class="tool-desc">Every host and cluster ever read, kept after it is removed, to build from later.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="others" aria-pressed="false"><span class="tool-name">Other servers</span><span class="tool-desc">Read other Windows servers the way This server reads this one: one, several or all at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="directory" aria-pressed="false"><span class="tool-name">Directory and Exchange</span><span class="tool-desc">Read Active Directory, Exchange Server and Exchange Online: domain controllers, replication, policies, mailboxes and licenses.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button></div></nav>
+      <div class="tool-layout"><nav class="tool-nav" id="discoveryNav" aria-label="Discovery tools"><div class="tool-group"><div class="tool-group-title">Find out what you have</div><button class="tool-item" type="button" data-tool="environment" aria-pressed="false"><span class="tool-name">VMware and Hyper-V<span class="tab-badge tool-badge" id="vmwareTabBadge">Ready</span></span><span class="tool-desc">Read vCenter, ESXi or Hyper-V: VMs, readiness, hosts, licenses, storage, networks.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="server" aria-pressed="false"><span class="tool-name">Servers</span><span class="tool-desc">Inventory and configuration of this server or other Windows servers, one, several or all at once: HTML, Word and a restore package.</span><span class="tool-runs"><b>Runs on</b> this server, or your admin computer for other servers</span></button><button class="tool-item" type="button" data-tool="hosts" aria-pressed="false"><span class="tool-name">Recorded hosts</span><span class="tool-desc">Every host and cluster ever read, kept after it is removed, to build from later.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="directory" aria-pressed="false"><span class="tool-name">Directory and Exchange</span><span class="tool-desc">Read Active Directory, Exchange Server and Exchange Online: domain controllers, replication, policies, mailboxes and licenses.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button></div></nav>
       <div class="tool-host" id="discoveryHost"><div class="tool-current" id="discoveryCurrent"></div>
-    <section class="tool-pane active" id="tabSetup" aria-label="This server">
+    <section class="tool-pane active" id="tabSetup" aria-label="Servers: this server">
+      <div class="srv-switch vm-views" role="group" aria-label="Which servers to read"><button type="button" class="vm-view" data-srv-mode="server" aria-pressed="true">This server</button><button type="button" class="vm-view" data-srv-mode="others" aria-pressed="false">Other servers</button></div>
       <div class="setup-layout">
         <div class="sidebar">
           <div class="card"><div class="server-panel"><div class="server-name" id="serverName">Loading server...</div><div class="server-label">Current inventory target</div><div class="info-row"><span>Elevation</span><span id="adminState">Checking</span></div><div class="info-row"><span>PowerShell</span><span id="powerShellState">Checking</span></div><div class="info-row"><span>Compatibility target</span><span>Server 2012+</span></div><div class="info-row"><span>Connection</span><span>127.0.0.1 only</span></div></div></div>
@@ -1303,9 +1305,10 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
         </div>
       </div>
     </section>
-    <section class="tool-pane" id="tabRemoteRead" aria-label="Other servers">
+    <section class="tool-pane" id="tabRemoteRead" aria-label="Servers: other servers">
+      <div class="srv-switch vm-views" role="group" aria-label="Which servers to read"><button type="button" class="vm-view" data-srv-mode="server" aria-pressed="false">This server</button><button type="button" class="vm-view" data-srv-mode="others" aria-pressed="true">Other servers</button></div>
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title">Other servers</div><div class="card-subtitle">Reads other Windows servers the way This server reads this computer: the same inventory, HTML and Word reports and restore package, saved in the output folder and opened in Report Viewer.</div></div></div>
+        <div class="card-header"><div><div class="card-title">Other servers</div><div class="card-subtitle">Reads other Windows servers the way This server reads this computer, from this computer: the same inventory, HTML and Word reports and restore package, saved in the output folder and opened in Report Viewer.</div></div></div>
         <div class="card-body rd-body dock-list">
           <div class="migrate-help tool-intro">Each read runs the same read-only inventory inside the server through PowerShell remoting (WinRM, TCP 5985) and copies the package back over that connection. Nothing is installed or left on the server: no program, service, scheduled task or shared folder. The account needs to be an administrator there. What is read follows the categories chosen in This server.</div>
           <div class="restore-alert danger hidden" id="rdError" role="alert"></div>
@@ -3124,7 +3127,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     servers:{tab:'migration',pane:'tabServers',legacy:'servers'},
     rollback:{tab:'migration',pane:'tabRollback',legacy:'rollback'},
     hosts:{tab:'discovery',pane:'tabHostArchive'},
-    others:{tab:'discovery',pane:'tabRemoteRead'},
+    others:{tab:'discovery',pane:'tabRemoteRead',nav:'server'},
     directory:{tab:'discovery',pane:'tabDirectory'},
     backups:{tab:'migration',pane:'tabBackups',legacy:'backups'},
     alerts:{tab:'migration',pane:'tabAlerts',legacy:'alerts'},
@@ -3232,7 +3235,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var t=tools[id],pane=t&&byId(t.pane),head=pane&&pane.querySelector('.card-header');if(!head){return;}
     var panel=infoSetUp(head);if(!panel){return;}
     var box=panel.querySelector('.tool-pane-works');if(!box){box=el('div','tool-pane-works');box.id='toolWorks-'+t.pane;var sub=panel.querySelector('.card-subtitle');panel.insertBefore(box,sub?sub.nextSibling:panel.firstChild);}
-    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+id+'"] .tool-runs'),runs;
+    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+(t.nav||id)+'"] .tool-runs'),runs;
     box.classList.toggle('hidden',!info&&!(item&&t.pane!=='tabVmware'));
     if(info){box.appendChild(toolWorksLine(info));if(info.when){box.appendChild(toolWhenLine(info.when));}box.appendChild(modeTags(info.tags));}
     if(item&&t.pane!=='tabVmware'){runs=el('span','tool-works');runs.appendChild(el('b','','Runs on'));runs.appendChild(document.createTextNode(' '+item.lastChild.textContent.replace(/^\s+/,'')));box.appendChild(runs);}
@@ -3490,6 +3493,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
     if(name==='discovery'||name==='migration'){showToolPane(activeTool[name]);}else{activeTab=name;renderActivity();if(typeof mbSync==='function'){mbSync();}placeArrive('tab:'+name,byId('tab'+name.charAt(0).toUpperCase()+name.slice(1)));placeSave();}
   }
+  // Servers is one Discovery tool with two ways: This server (tool server)
+  // and Other servers (tool others, nav:'server'). The nav item opens the
+  // way used last; the switch at the top of each pane changes it.
+  var srvLast='server';
   function showTool(id){
     if(id==='guide'){id='wizard';}// Guided migration is now part of New migration.
     if(id==='restore'){switchTab('restore');return;}// Restore is a top tab, not a tool.
@@ -3502,9 +3509,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     placeLeave();
     if(pane.parentNode!==host){host.appendChild(pane);}
     var panes=host.querySelectorAll('.tool-pane');for(var i=0;i<panes.length;i++){panes[i].classList.toggle('active',panes[i]===pane);}
+    var navId=t.nav||id;if(navId==='server'){srvLast=id;Array.prototype.forEach.call(document.querySelectorAll('[data-srv-mode]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-srv-mode')===id?'true':'false');});}
     var items=byId(t.tab+'Nav').querySelectorAll('[data-tool]');
-    for(var j=0;j<items.length;j++){var on=items[j].getAttribute('data-tool')===id;items[j].setAttribute('aria-pressed',on?'true':'false');items[j].classList.toggle('active',on);}
-    var item=byId(t.tab+'Nav').querySelector('[data-tool="'+id+'"]');
+    for(var j=0;j<items.length;j++){var on=items[j].getAttribute('data-tool')===navId;items[j].setAttribute('aria-pressed',on?'true':'false');items[j].classList.toggle('active',on);}
+    var item=byId(t.tab+'Nav').querySelector('[data-tool="'+navId+'"]');
     byId(t.tab+'Current').innerHTML='';if(item){var cur=byId(t.tab+'Current');cur.appendChild(el('strong','',item.querySelector('.tool-name').firstChild.textContent));cur.appendChild(document.createTextNode(' · Runs on '+item.querySelector('.tool-runs').lastChild.textContent.replace(/^\s+/,'')));}
     activeTab=t.legacy;
     if(t.view){setVmView(t.view,id);}
@@ -12492,7 +12500,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     log.appendChild(fragment);if(follow){log.scrollTop=log.scrollHeight;}
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-diskrole]'),function(b){b.addEventListener('click',function(){setVmDiskRole(b.getAttribute('data-diskrole'));});});
-  Array.prototype.forEach.call(document.querySelectorAll('[data-tool]'),function(b){b.addEventListener('click',function(){showTool(b.getAttribute('data-tool'));});});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tool]'),function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-tool');if(id==='server'&&b.classList.contains('tool-item')&&activeTool.discovery!=='server'){id=srvLast;}showTool(id);});});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-srv-mode]'),function(b){b.addEventListener('click',function(){showTool(b.getAttribute('data-srv-mode'));});});
   byId('rpReceiverLink').addEventListener('click',vmOpenReceiverSetup);byId('rpEditorReceiverLink').addEventListener('click',vmOpenReceiverSetup);
   byId('vmMediaBuild').addEventListener('click',vmBuildMedia);
   ['vmCopyCode','vmCopyAddress','vmCopyThumbprint','vmCopyAll'].forEach(function(id){byId(id).addEventListener('click',function(){vmCopyReceiver(byId(id));});});
@@ -19163,7 +19172,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mbSync(){
     var cur=mbCurrentTool();
-    Array.prototype.forEach.call(document.querySelectorAll('#tbTools [data-tb-tool]'),function(b){b.setAttribute('aria-pressed',cur===b.getAttribute('data-tb-tool')?'true':'false');});
+    Array.prototype.forEach.call(document.querySelectorAll('#tbTools [data-tb-tool]'),function(b){var c=(tools[cur]&&tools[cur].nav)||cur;b.setAttribute('aria-pressed',c===b.getAttribute('data-tb-tool')?'true':'false');});
     var rb=byId('tbRefresh');if(rb&&!rb.getAttribute('aria-busy')){rb.disabled=!mbLoader();rb.title=rb.disabled?'Refresh this list (this screen updates by itself)':'Refresh this list';}
     var cb=byId('tbConsoles');if(cb){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;cb.disabled=!n;cb.title=n?'VM consoles ('+n+' open)':'VM consoles (none open: open one from a VM\'s row or page)';cb.setAttribute('aria-label',cb.title);}
     tbContextSync();
