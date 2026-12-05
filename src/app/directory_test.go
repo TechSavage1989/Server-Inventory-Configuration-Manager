@@ -202,8 +202,8 @@ func TestDirectoryStopAndFailure(t *testing.T) {
 	exec.err = errors.New("WinRM cannot complete the operation")
 	_ = r.Read(id)
 	s := dxWaitState(t, r, id, "failed")
-	if !strings.Contains(s.Message, "WinRM") {
-		t.Fatalf("message: %q", s.Message)
+	if !strings.Contains(s.Message, "did not accept the connection") || !strings.Contains(s.Details, "WinRM") || s.FixAct != "account" || s.Short == "" {
+		t.Fatalf("a failed read is not explained: %+v", s.dxSource)
 	}
 	if _, err := dxCleanName(dxKindExchange, "192.0.2.10"); err == nil {
 		t.Fatal("an Exchange server given by address was accepted")

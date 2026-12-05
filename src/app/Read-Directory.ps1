@@ -175,6 +175,29 @@ function Read-AD {
     }
     $rootDse.Dispose()
     $s = $readFrom
+    if (-not $s) { $s = $server }
+
+    # RootDSE answers anyone; the first real search shows whether the domain
+    # accepted the account. 0x80072020 (an operations error) means it treated
+    # the reader as nobody: a local account of this computer, or a sign-in
+    # with no domain credentials for the network (Remote Desktop's restricted
+    # admin mode, runas /netonly gone wrong).
+    try { $null = @(Find-All $s $domainDn '(objectClass=domainDNS)' @('distinguishedName') 1 'Base') }
+    catch {
+        $msg = $_.Exception.Message
+        $code = 0; try { $code = $_.Exception.InnerException.ErrorCode } catch { }
+        if ($msg -match 'operations error|successful bind' -or $code -eq -2147016672) {
+            $who = $ad.readAs
+            $local = $false
+            if (-not $inputs.user) {
+                $role = 0; try { $role = [int](Get-WmiObject -Class Win32_ComputerSystem -ErrorAction Stop).DomainRole } catch { }
+                $local = ($role -lt 4) -and ($who -like ($env:COMPUTERNAME + '\*'))
+            }
+            throw ('DXNOBIND|' + $(if ($local) { 'local' } elseif ($inputs.user) { 'typed' } else { 'current' }) + '|' + $who + '|' + $msg)
+        }
+        if ($msg -match 'password|credential|logon|unknown user') { throw ('The domain refused the account: ' + $msg) }
+        throw
+    }
 
     Write-Step 'forest' 6
     $ad.domains = @()

@@ -4402,7 +4402,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function dxWorkOf(a,b,c){return dpWorkOf(a,b,c);}
   function dxHint(r){
-    if(r.state==='failed'){return 'Failed';}
+    if(r.state==='failed'){return r.short||'Failed';}
     if(r.state==='done'){var b=[];if(r.bad){b.push(r.bad+' need attention');}if(r.warn){b.push(r.warn+' to review');}return b.join(' · ');}
     return '';
   }
@@ -4424,7 +4424,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var st=el('td','');st.setAttribute('data-sort',r.state);var w=dxWork(r);
       if(w){dpWork(st,w,'Progress of '+dxName(r));}else{st.appendChild(dxChip(r));var h=dxHint(r);if(h){st.appendChild(el('span','dp-hint',h));}}
       tr.appendChild(st);
-      tr.appendChild(el('td','',r.summary||''));
+      tr.appendChild(el('td','',r.summary||(r.state==='failed'?'Not read yet: '+(r.short||'the read failed').toLowerCase():'')));
       var last=el('td','',mpTime(r.lastRead));last.setAttribute('data-sort',r.lastRead||'');tr.appendChild(last);
       body.appendChild(tr);
     });
@@ -4487,14 +4487,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var r=dxRows().filter(function(x){return x.id===key;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a source in the list to see what was found.'));});return;}
     var res=dxResultFor(r,function(){if(dxPaneKey===key){dxShow(key,false);}});
-    var sig=JSON.stringify([r.state,r.step,r.percent,r.message,r.lastRead,r.user,r.hasPassword,r.signedIn,r.signInUrl,!!res]);
+    var sig=JSON.stringify([r.state,r.step,r.percent,r.message,r['do'],r.fixAction,r.details,r.lastRead,r.user,r.hasPassword,r.signedIn,r.signInUrl,!!res]);
     dpShow(d,dxName(r),dxChip(r),'dx:'+key+':'+sig,function(f,lead){
       var box=el('div','dx-detail');
-      if(r.message){var a=el('div','restore-alert '+(r.state==='failed'?'danger':'info'));shortInto(a,r.message,'dxmsg:'+key);box.appendChild(a);}
+      if(r.message&&r.state==='failed'){var fa=el('div','restore-alert danger');fa.setAttribute('role','alert');fa.setAttribute('data-dx-error','');var fx=r.fixAction==='account'&&r.kind!=='online'?{action:'dxaccount',label:'Change account…'}:(r.fixAction==='read'?{action:'dxread',label:r.kind==='online'?'Sign in and read':'Read again'}:null);
+        fa.appendChild(msgLine({say:r.message,'do':r['do']||'',details:r.details||'',fix:fx},{fixes:{dxaccount:function(f,done){done();dxAddOpen(r.kind,r);},dxread:function(f,done){done();dxRead(r);}}}));box.appendChild(fa);}
+      else if(r.message){var a=el('div','restore-alert info');shortInto(a,r.message,'dxmsg:'+key);box.appendChild(a);}
       var w=dxWork(r);if(w){var line=el('div','rd-work');dpWork(line,w,'Progress of '+dxName(r));box.appendChild(line);}
       if(r.state==='signin'&&r.signInUrl){var sl=el('div','rd-command'),cp=el('button','secondary-button','Copy the sign-in address');cp.type='button';cp.addEventListener('click',function(){copyText(r.signInUrl,function(ok){cp.textContent=ok?'Copied':'Copy the sign-in address';});});sl.appendChild(el('span','migrate-help','If no browser page opened, open this address in a browser on this computer.'));sl.appendChild(cp);box.appendChild(sl);}
       var acct=r.kind==='online'?(r.signedIn?'Signed in until the application closes':'Not signed in'):(r.user?r.user+(r.hasPassword?'':' (type the password again)'):'Your current sign-in');
-      box.appendChild(dpFacts([['Kind',r.kindName||''],['Read from',r.kind==='online'?(r.name==='organizations'?'The tenant of the account that signs in':r.name):(r.name||'This computer’s domain')],['Account',acct],['Last read',mpTime(r.lastRead)],['Summary',r.summary||''],['Saved in',r.folder||'']]));
+      box.appendChild(dpFacts([['Kind',r.kindName||''],['Read from',r.kind==='online'?(r.name==='organizations'?'The tenant of the account that signs in':r.name):(r.name||'This computer’s domain')],['Account',acct],['Last read',mpTime(r.lastRead)],['Summary',r.summary||(r.state==='failed'?'Not read yet':'')],['Saved in',r.folder||'']]));
       if(res&&res.error){box.appendChild(el('div','restore-alert danger',res.error));}
       else if(res){dxResultBody(box,res,r);}
       else if(r.lastRead){box.appendChild(el('p','migrate-help','Opening the last read…'));}

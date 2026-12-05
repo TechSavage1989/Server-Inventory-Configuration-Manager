@@ -6509,6 +6509,24 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: a read the domain refused says why in plain words, keeps the raw text under Details and offers Change account',async()=>{const f=await fixture(browser);try{
+  const p=f.page;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'',state:'failed',bad:0,warn:0,message:'The domain did not accept HV-HOST01\\Administrator, a local account of this computer, so nothing was read.',do:'Choose Change account… and type a domain account, such as DOMAIN\\name; any domain user can read.',fixAction:'account',short:'Needs a domain account',details:'Exception calling "FindAll" with "0" argument(s): "An operations error occurred."'});
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  const row=await p.locator('[data-dx-row="dx1"]').textContent();
+  assert(/Needs a domain account/.test(row),'the row says what is wrong in a few words');
+  assert(/Not read yet/.test(row),'the summary is not empty');
+  assert(!/Exception/.test(row),'no raw text in the row');
+  await p.waitForSelector('#dxPane [data-dx-error]');
+  const err=p.locator('#dxPane [data-dx-error]');
+  assert(/local account of this computer/.test(await err.locator('.msg-say').textContent()));
+  assert(/type a domain account/.test(await err.textContent()));
+  assert(!/Exception/.test(await err.locator('.msg-say').textContent()),'the raw text is not the message');
+  assert.equal(await err.locator('details').count(),1,'the raw text is under Details');
+  await err.locator('[data-msg-fix="dxaccount"]').click();
+  await p.waitForSelector('#dxAddDialog[open]');
+ }finally{await f.close();}});
  await check('Directory and Exchange: a guided fix is previewed, approved by name, recorded and undone',async()=>{const f=await fixture(browser);try{
   const p=f.page;
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'2 domain controllers, 162 users',bad:0,warn:1,folder:'C:\\Output\\Directory\\AD_corp.example.com'});

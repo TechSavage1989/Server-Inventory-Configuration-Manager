@@ -793,6 +793,12 @@ type dxSource struct {
 	Bad      int       `json:"bad"`
 	Warn     int       `json:"warn"`
 	Title    string    `json:"title,omitempty"`
+	// A failed read says what to do, the fix the page offers (account, read)
+	// and a few words for the list, beside the full text under Details.
+	Do      string `json:"do,omitempty"`
+	FixAct  string `json:"fixAction,omitempty"`
+	Short   string `json:"short,omitempty"`
+	Details string `json:"details,omitempty"`
 }
 
 type dxSourceView struct {
@@ -1078,6 +1084,7 @@ func (r *dxRunner) Read(id string) error {
 	r.running[id] = run
 	src := *s
 	s.State, s.Message = "reading", ""
+	s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 	cred := r.creds[id]
 	r.saveLocked()
 	r.mu.Unlock()
@@ -1161,11 +1168,14 @@ func (r *dxRunner) readOne(ctx context.Context, src dxSource, cred dxCred, run *
 	switch {
 	case ctx.Err() != nil && err == nil || errors.Is(err, context.Canceled):
 		s.State, s.Message = "stopped", "The read was stopped. Nothing was saved from it."
+		s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 	case err != nil:
-		s.State, s.Message = "failed", dxCut(err.Error())
+		e := dxExplainReadError(s.Kind, dxDisplayName(*s), err.Error())
+		s.State, s.Message, s.Do, s.FixAct, s.Short, s.Details = "failed", e.Say, e.Do, e.Fix, e.Short, dxCut(e.Details)
 		r.logf("Directory: %s %s could not be read: %s", dxKindName(s.Kind), dxDisplayName(*s), s.Message)
 	default:
 		s.State, s.Message = "done", note
+		s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 		s.LastRead, s.Folder = result.ReadAt, folder
 		s.Summary, s.Title = dxSummary(result), dxTitle(result)
 		s.Bad, s.Warn = 0, 0

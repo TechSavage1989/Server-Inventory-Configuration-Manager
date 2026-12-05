@@ -24,7 +24,7 @@ All jobs and servers' Write reports… opens a wizard: pick any of six reports (
 
 ## Release preparation for 3.5.9
 
-Directory and Exchange offers guided fixes on its findings: turn on the Active Directory Recycle Bin, add a global catalog, turn off ticked stale accounts and mount a dismounted Exchange database, each previewed, approved, recorded and undone where possible (#571, rule 176). The published upgrade starts from v3.5.8. Not field-validated on a real domain or Exchange server.
+Directory and Exchange offers guided fixes on its findings: turn on the Active Directory Recycle Bin, add a global catalog, turn off ticked stale accounts and mount a dismounted Exchange database, each previewed, approved, recorded and undone where possible (#571, rule 176). A domain read refused by the domain ("An operations error occurred", a local account or a sign-in with no domain credentials) now says so in plain words with Change account (#571, rule 175). The published upgrade starts from v3.5.8. Not field-validated on a real domain or Exchange server.
 
 ## Published 3.5.8
 
