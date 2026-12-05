@@ -44,9 +44,11 @@ var offerDefs={recyclebin:{id:'recyclebin',kind:'recyclebin',button:'Turn on the
 var people={'ou=staff,ou=corp,dc=corp,dc=example,dc=com':[['Alex Rivera','arivera','user'],['Sam Lee','slee','user'],['Jo Smith','jsmith','user',true],['Finance team','finance','group']],
  'ou=workstations,ou=corp,dc=corp,dc=example,dc=com':[['WS-101','WS-101$','computer'],['WS-102','WS-102$','computer'],['KIOSK02','KIOSK02$','computer',true]],
  'ou=servers,ou=corp,dc=corp,dc=example,dc=com':[['APP01','APP01$','computer'],['FILE01','FILE01$','computer']],
- 'dc=corp,dc=example,dc=com':[['Users','','container'],['Computers','','container'],['Builtin','','builtinDomain']],
- 'cn=users,dc=corp,dc=example,dc=com':[['Administrator','Administrator','user'],['Domain Admins','Domain Admins','group'],['Demo Admin','demo.admin','user']]};
-function browse(dn){var k=String(dn||'').toLowerCase();return {items:(people[k]||[]).map(function(p){return {dn:'CN='+p[0]+','+dn,name:p[0],class:p[2],account:p[1],disabled:!!p[3],lastLogon:p[3]?iso(now()-150*86400000):iso(now()-7200000),os:p[2]==='computer'?'Windows Server 2019 Standard':''};}),more:false};}
+ 'dc=corp,dc=example,dc=com':[['Users','','container'],['Computers','','container'],['Builtin','','builtinDomain'],['System','','container',false,true],['Program Data','','container',false,true]],
+ 'cn=users,dc=corp,dc=example,dc=com':[['Administrator','Administrator','user'],['Guest','Guest','user',true],['Domain Admins','Domain Admins','group'],['Domain Users','Domain Users','group'],['Demo Admin','demo.admin','user']],
+ 'cn=builtin,dc=corp,dc=example,dc=com':[['Administrators','Administrators','group'],['Remote Desktop Users','Remote Desktop Users','group'],['Users','Users','group']],
+ 'cn=computers,dc=corp,dc=example,dc=com':[['WS-103','WS-103$','computer']]};
+function browse(dn){var k=String(dn||'').toLowerCase();return {items:(people[k]||[]).map(function(p){return {dn:'CN='+p[0]+','+dn,name:p[0],class:p[2],account:p[1],disabled:!!p[3],lastLogon:p[3]?iso(now()-150*86400000):iso(now()-7200000),os:p[2]==='computer'?'Windows Server 2019 Standard':'',advanced:!!p[4],security:p[2]==='group',scope:p[2]==='group'?(/^cn=builtin/.test(k)?'Domain local':'Global'):''};}),more:false};}
 function object(dn){var k=String(dn||'').toLowerCase(),name=String(dn).replace(/^[A-Z]+=/i,'').split(',')[0],grp=/finance|admins/.test(k);
  return {dn:dn,name:name,class:grp?'group':(/ws-|kiosk|app01|file01/.test(k)?'computer':'user'),account:name.replace(/ /g,'.').toLowerCase(),displayName:name,mail:grp?'':name.replace(/ /g,'.').toLowerCase()+'@example.com',department:'Operations',created:iso(now()-400*86400000),changed:iso(now()-5*86400000),lastLogon:iso(now()-7200000),
   memberOf:grp?[]:['CN=Finance team,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com'],members:grp?['CN=Alex Rivera,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com','CN=Sam Lee,OU=Staff,OU=Corp,DC=corp,DC=example,DC=com']:[]};}

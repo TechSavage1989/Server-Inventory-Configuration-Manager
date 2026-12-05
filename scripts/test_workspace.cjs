@@ -6572,6 +6572,60 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await layoutAt(f,'Directory tree');
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: Users, Builtin and other containers open like OUs and list every user, group and computer with the right path',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',U='CN=Users,'+D,B='CN=Builtin,'+D,IT='OU=IT,'+D,dl=D.toLowerCase(),ul=U.toLowerCase();
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',ous:[{dn:IT,name:'IT'},{dn:'OU=Domain Controllers,'+D,name:'Domain Controllers'}],gpos:[],dcs:[],sites:[],users:{total:3,enabled:2},computers:{enabled:1},gpoCheck:true,gpoFoldersRead:true}};
+  f.dx.browse={[dl]:[{dn:'OU=Domain Controllers,'+D,name:'Domain Controllers',class:'organizationalUnit'},{dn:IT,name:'IT',class:'organizationalUnit'},{dn:U,name:'Users',class:'container'},{dn:B,name:'Builtin',class:'builtinDomain'},{dn:'CN=System,'+D,name:'System',class:'container',advanced:true},{dn:'CN=Keys,'+D,name:'Keys',class:'container',advanced:true}],
+   [ul]:[{dn:'CN=Guest,'+U,name:'Guest',class:'user',account:'Guest',disabled:true,description:'Built-in account for guest access'},{dn:'CN=Domain Admins,'+U,name:'Domain Admins',class:'group',security:true,scope:'Global',description:'Designated administrators of the domain'},{dn:'CN=Administrator,'+U,name:'Administrator',class:'user',account:'Administrator'}],
+   [B.toLowerCase()]:[{dn:'CN=Administrators,'+B,name:'Administrators',class:'group',security:true,scope:'Domain local'}],
+   [IT.toLowerCase()]:[{dn:'CN=PC01,'+IT,name:'PC01',class:'computer',account:'PC01$'},{dn:'CN=Help Desk,'+IT,name:'Help Desk',class:'contact'}]};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.waitForSelector('[data-dx-node="ou:'+ul+'"]');
+  assert.equal(await p.locator('[data-dx-node="ou:cn=system,'+dl+'"]').count(),0,'System is hidden until Advanced features, as in Active Directory Users and Computers');
+  assert(await p.locator('#dxTreeAdvBox').isVisible(),'Advanced features is offered for a domain');
+  // Users is a folder: it opens in the tree and lists every object in it, folders first, then by name.
+  assert.equal(await p.locator('[data-dx-node="ou:'+ul+'"]').getAttribute('aria-expanded'),'false','Users can open');
+  await p.locator('[data-dx-node="ou:'+ul+'"] > .vm-inv-row .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=guest,'+ul+'"]');
+  const kids=await p.locator('[data-dx-node="ou:'+ul+'"] > ul > li').evaluateAll(l=>l.map(x=>x.getAttribute('data-dx-node')));
+  assert.deepEqual(kids,['obj:cn=administrator,'+ul,'obj:cn=domain admins,'+ul,'obj:cn=guest,'+ul],'users and groups of Users, by name');
+  // Its page has Contents with icon, Name, Type and Description, and its own DN.
+  await p.locator('[data-dx-node="ou:'+ul+'"] > .vm-inv-row .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Users');
+  assert.equal(await p.locator('#dxObjMeta').textContent(),U,'the header shows the container own distinguished name');
+  assert.equal(await p.locator('#dxObjPath [data-dx-path]').count(),1,'the path starts at the domain');
+  assert.equal(await p.locator('#dxObjPath [data-dx-path]').textContent(),'corp.example.com');
+  await p.locator('#dxObjTabs [data-dx-tab="contents"]').click();
+  await p.waitForSelector('#dxObjBody [data-dx-type="group"]');
+  const head=await p.locator('#dxObjBody thead th').evaluateAll(l=>l.map(x=>(x.getAttribute('data-tsort')||x.textContent).trim()));
+  assert.deepEqual(head.slice(0,3),['Name','Type','Description']);
+  const body=await p.locator('#dxObjBody').textContent();
+  assert(/Security group \(Global\)/.test(body)&&/Designated administrators/.test(body),'type and description of each object');
+  assert.equal(await p.locator('#dxObjTabs [data-dx-tab="gp"]').count(),0,'a container has no Group Policy tab');
+  // An object page names its own DN and its path; Back says Back, not a parent.
+  await p.locator('[data-dx-node="obj:cn=guest,'+ul+'"] > .vm-inv-row .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Guest');
+  assert.equal(await p.locator('#dxObjMeta').textContent(),'CN=Guest,'+U);
+  assert.deepEqual(await p.locator('#dxObjPath [data-dx-path]').evaluateAll(l=>l.map(x=>x.textContent)),['corp.example.com','Users']);
+  assert.equal((await p.locator('#dxObjBack').textContent()).trim(),'‹ Back');
+  await p.locator('#dxObjPath [data-dx-path]').nth(0).click();
+  await p.waitForFunction(()=>/corp\.example\.com/.test(document.getElementById('dxObjTitle').textContent));
+  // Builtin and an OU read on demand too.
+  await p.locator('[data-dx-node="ou:'+B.toLowerCase()+'"] > .vm-inv-row .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=administrators,'+B.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="ou:'+IT.toLowerCase()+'"] > .vm-inv-row .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=pc01,'+IT.toLowerCase()+'"]');
+  assert.equal(await p.locator('[data-dx-node="obj:cn=help desk,'+IT.toLowerCase()+'"]').count(),1,'contacts are listed');
+  // Advanced features shows the system folders and is remembered.
+  await p.locator('#dxTreeAdv').check();
+  await p.waitForSelector('[data-dx-node="ou:cn=system,'+dl+'"]');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening folders changes nothing');
+  await layoutAt(f,'Directory tree containers');
+ }finally{await f.close();}});
+
  await check('Directory and Exchange: the tree asks once for a password it no longer holds, says when policies are hidden, and offers a fitted right-click menu',async()=>{const f=await fixture(browser);try{
   const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',H='{AAAAAAAA-0000-0000-0000-000000000001}';
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:1,user:'CORP\\reader',hasPassword:false});

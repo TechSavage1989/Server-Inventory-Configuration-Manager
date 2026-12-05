@@ -671,8 +671,11 @@ function Get-Uac { param($Properties) $u = 0; try { $u = [int](Get-One $Properti
 function Get-GroupScope { param([int]$Type) if ($Type -band 2) { return 'Global' } if ($Type -band 4) { return 'Domain local' } if ($Type -band 8) { return 'Universal' } if ($Type -band 1) { return 'Built-in' } return '' }
 function Read-Browse {
     $server = Get-BrowseServer
-    $limit = 2000
-    $props = @('name', 'distinguishedName', 'objectClass', 'sAMAccountName', 'userAccountControl', 'lastLogonTimestamp', 'description', 'operatingSystem', 'groupType', 'mail', 'whenCreated', 'displayName', 'lockoutTime')
+    # Every kind of object Active Directory Users and Computers lists, one
+    # level down, paged. showInAdvancedViewOnly marks what it hides until
+    # View > Advanced Features (System, Program Data, Keys and the like).
+    $limit = 5000
+    $props = @('name', 'distinguishedName', 'objectClass', 'sAMAccountName', 'userAccountControl', 'lastLogonTimestamp', 'description', 'operatingSystem', 'groupType', 'mail', 'whenCreated', 'displayName', 'lockoutTime', 'showInAdvancedViewOnly')
     $filter = '(|(objectClass=organizationalUnit)(objectClass=container)(objectClass=builtinDomain)(objectClass=user)(objectClass=computer)(objectClass=group)(objectClass=contact)(objectClass=msDS-ManagedServiceAccount)(objectClass=msDS-GroupManagedServiceAccount))'
     $items = @()
     foreach ($r in (Find-All $server $Container $filter $props ($limit + 1) 'OneLevel')) {
@@ -694,6 +697,7 @@ function Read-Browse {
             security    = $(if ($cls -eq 'group') { [bool]([int](Get-One $r 'groupType') -band 0x80000000) } else { $false })
             mail        = [string](Get-One $r 'mail')
             created     = (Get-Iso (Get-One $r 'whenCreated'))
+            advanced    = ([string](Get-One $r 'showInAdvancedViewOnly') -eq 'True')
         }
     }
     $more = $items.Count -gt $limit

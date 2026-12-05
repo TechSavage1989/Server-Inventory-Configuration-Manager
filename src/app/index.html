@@ -687,7 +687,9 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-inv-view[aria-selected=true] .vm-ico{color:#1d4ed8}
 .vm-obj{min-width:0;display:flex;flex-direction:column}
 .dx-modes{display:inline-flex;margin-left:auto;border:1px solid #c9d3e0;border-radius:8px;overflow:hidden}.dx-mode{border:0;background:#fff;color:#334156;padding:calc(6*var(--sp)) calc(14*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));cursor:pointer}.dx-mode+.dx-mode{border-left:1px solid #c9d3e0}.dx-mode[aria-selected=true]{background:#1d4ed8;color:#fff}
-.dx-explore{margin-top:0}.dx-tree-src{margin:calc(8*var(--sp)) calc(8*var(--sp)) 0}.dx-tree-src select{width:100%}
+.dx-explore{margin-top:0}.dx-tree-src{margin:calc(8*var(--sp)) calc(8*var(--sp)) 0}.dx-tree-src select{width:100%}.dx-tree-adv{margin:0 calc(8*var(--sp)) calc(4*var(--sp))}
+.dx-cname{display:inline-flex;align-items:center;gap:var(--s1)}.dx-cname>svg,.dx-cname>.vm-icon{flex:none}
+.dx-path{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0;font-size:max(10.5px,calc(12*var(--fz)));color:#596b80}.dx-path button{border:0;background:none;padding:0 2px;font:inherit;color:#1d4ed8;cursor:pointer;border-radius:4px}.dx-path button:hover{text-decoration:underline}.dx-path button:focus{outline:2px solid #2563eb;outline-offset:1px}.dx-path .dx-path-here{font-weight:650;color:#334156}
 .dx-tree-sign{margin:var(--s2) calc(8*var(--sp)) 0;padding:var(--s3);border:1px solid #d8dee8;border-radius:8px;background:#fff}.dx-tree-sign>p{margin:0 0 var(--s2)}.dx-sign-row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:flex-end}.dx-sign-row .vm-field{flex:1 1 140px;margin:0}.dx-sign-row .vm-field input{width:100%}
 .vm-obj-head{padding:calc(8*var(--sp)) calc(16*var(--sp)) 0;border-bottom:1px solid #e0e6ee}
 .vm-obj-crumbs{display:flex;align-items:center;gap:calc(8*var(--sp));min-height:calc(24*var(--fz))}
@@ -1364,12 +1366,13 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label class="vm-field dx-tree-src"><span>Source</span><select id="dxTreeSource"></select></label>
               <div class="vm-inv-views" id="dxTreeViews" role="tablist" aria-label="Tree view"></div>
               <div class="vm-inv-filter"><input type="search" id="dxTreeSearch" aria-label="Filter the tree" placeholder="Filter by name" autocomplete="off" spellcheck="false"></div>
+              <label class="vm-check dx-tree-adv hidden" id="dxTreeAdvBox" title="Also show what Active Directory Users and Computers hides until View, Advanced Features: System, Program Data, Keys and similar folders"><input type="checkbox" id="dxTreeAdv"><span>Advanced features</span></label>
               <div class="dx-tree-sign hidden" id="dxTreeSign"></div>
               <ul class="vm-inv-tree" id="dxTree" role="tree" aria-label="Directory"></ul>
             </nav>
             <section class="vm-obj" id="dxObj" aria-labelledby="dxObjTitle">
               <div class="vm-obj-head">
-                <div class="vm-obj-crumbs"><button class="vm-drawer-back hidden" id="dxObjBack" type="button"></button><span class="vm-drawer-kind" id="dxObjKind"></span></div>
+                <div class="vm-obj-crumbs"><button class="vm-drawer-back hidden" id="dxObjBack" type="button"></button><nav class="dx-path" id="dxObjPath" aria-label="Where it is"></nav><span class="vm-drawer-kind" id="dxObjKind"></span></div>
                 <div class="vm-obj-titlerow"><span class="vm-obj-icon" id="dxObjIcon"></span><h3 class="vm-drawer-title" id="dxObjTitle" tabindex="-1"></h3><div class="vm-obj-actions" id="dxObjActions"></div></div>
                 <div class="vm-obj-meta" id="dxObjMeta"></div>
                 <div class="vm-obj-tabs" id="dxObjTabs" role="tablist" aria-label="Pages"></div>
@@ -4682,13 +4685,28 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!look){return out;}
     if(look.state==='loading'){out.push(dxNode('note:'+dn,'note','Reading…'));return out;}
     if(look.error){out.push(dxNode('note:'+dn,'note',look.need?look.error:'Could not read: '+look.error,look.need?{}:{retry:dn}));return out;}
-    vmArr(look.items).forEach(function(it){if(seen[dxLc(it.dn)]){return;}out.push(mk(it));});
-    if(look.more){out.push(dxNode('note:'+dn,'note','Showing the first 2,000; open the folder in Active Directory Users and Computers for the rest.'));}
+    dxSortItems(dxShownItems(look.items)).forEach(function(it){if(seen[dxLc(it.dn)]){return;}out.push(mk(it));});
+    if(look.more){out.push(dxNode('note:'+dn,'note','Showing the first 5,000; open the folder in Active Directory Users and Computers for the rest.'));}
     return out;
   }
+  // What a folder of the tree shows, in the order Active Directory Users and
+  // Computers shows it: folders first, then everything else by name. Items
+  // Windows marks as advanced (System, Program Data, Keys) are shown only
+  // with Advanced features ticked, as in that console.
+  function dxShownItems(items){return vmArr(items).filter(function(it){return it&&it.dn&&(dxT.adv||!it.advanced);});}
+  function dxHiddenCount(items){return dxT.adv?0:vmArr(items).filter(function(it){return it&&it.advanced;}).length;}
+  function dxIsFolder(k){return k==='ou'||k==='container';}
+  function dxSortItems(items){return items.slice().sort(function(a,b){var fa=dxIsFolder(dxClassKind(a.class))?0:1,fb=dxIsFolder(dxClassKind(b.class))?0:1;if(fa!==fb){return fa-fb;}return dxLc(a.displayName&&dxClassKind(a.class)==='user'?a.displayName:a.name).localeCompare(dxLc(b.displayName&&dxClassKind(b.class)==='user'?b.displayName:b.name));});}
+  function dxTypeText(it){var c=dxLc(it.class),k=dxClassKind(it.class);
+    if(k==='group'){return (it.security?'Security group':'Distribution group')+(it.scope?' ('+it.scope+')':'');}
+    if(c==='builtindomain'){return 'Built-in container';}if(c==='inetorgperson'){return 'InetOrgPerson';}if(c==='msds-groupmanagedserviceaccount'){return 'Group managed service account';}
+    return dxKindNames[k]||'';}
   function dxObjNode(it){
-    var k=dxClassKind(it.class),cont=k==='ou'||k==='container';
-    return dxNode((cont?'ou:':'obj:')+dxLc(it.dn),k,it.displayName&&k==='user'?it.displayName:(it.name||dxRDN(it.dn)),{dn:it.dn,item:it,lazy:cont?it.dn:'',off:!!it.disabled,warn:!!it.locked,sub:it.os||'',page:function(){return dxADObjectPage(it.dn,k,it);}});
+    var k=dxClassKind(it.class),cont=dxIsFolder(k),o={dn:it.dn,item:it,lazy:cont?it.dn:'',off:!!it.disabled,warn:!!it.locked,sub:it.os||'',page:function(){var res=dxTreeResult();return cont&&res&&res.ad?dxContainerPage(res,it.dn,k):dxADObjectPage(it.dn,k,it);}};
+    // A container found by reading its parent (Users, Builtin, Computers)
+    // opens like an OU: its own contents, read when it opens.
+    if(cont){o.kids=function(){return dxLookKids(it.dn,[],dxObjNode);};}
+    return dxNode((cont?'ou:':'obj:')+dxLc(it.dn),k,it.displayName&&k==='user'?it.displayName:(it.name||dxRDN(it.dn)),o);
   }
   function dxOUNode(res,o){return dxNode('ou:'+dxLc(o.dn),'ou',o.name||dxRDN(o.dn),{dn:o.dn,lazy:o.dn,kids:function(){return dxLookKids(o.dn,(dxOUKids(res)[dxLc(o.dn)]||[]).map(function(c){return dxOUNode(res,c);}),dxObjNode);},page:function(){return dxContainerPage(res,o.dn,'ou');}});}
   function dxGPLinkNode(res,target,l){var g=dxGPOs(res)[String(l.id||'').toUpperCase()];return dxNode('gplink:'+dxLc(target)+'|'+l.id,'link',(l.order?l.order+'. ':'')+dxGPOName(res,l.id),{off:!!l.disabled,sub:l.enforced?'Enforced':(l.disabled?'Link off':''),page:function(){return dxGPOPage(res,g||{id:l.id,name:dxGPOName(res,l.id)},{target:target,link:l});}});}
@@ -4786,8 +4804,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       dxActButton(lead,r,'Move '+nm,'move:'+dn,{say:'Moves '+nm+' to another OU. Group Policy of the new OU applies to it.',input:{label:'Move to',options:opts}});}}
   function dxFindingsFor(box,res,match){var f=vmArr(res.findings).filter(match);if(!f.length){return;}box.appendChild(el('h4','vm-subhead','Findings'));var ul=el('ul','rd-checks');f.forEach(function(x){var li=el('li','rd-check');li.appendChild(dxSevChip(x.severity));var t=el('div','rd-check-text');t.appendChild(el('strong','',x.area));t.appendChild(el('span','',' '+x.say));if(x.do){t.appendChild(el('div','migrate-help',x.do));}li.appendChild(t);ul.appendChild(li);});box.appendChild(ul);}
   function dxContentsTab(dn){return {id:'contents',label:'Contents',draw:function(b){var look=dxT.look[dxLc(dn)];if(!look){dxLook(dn);b.appendChild(el('p','migrate-help','Reading the contents…'));return;}if(look.state==='loading'){b.appendChild(el('p','migrate-help','Reading the contents…'));return;}if(look.error){var a=el('div','restore-alert danger');a.appendChild(msgLine(look.err||look.error));b.appendChild(a);return;}
-    dxTable(b,'',['Name','Kind','Account','Signed in','State','Description'],vmArr(look.items).map(function(it){var k=dxClassKind(it.class);return [dxRef((k==='ou'||k==='container'?'ou:':'obj:')+dxLc(it.dn),it.name,'dir'),dxKindNames[k],it.account,mpTime(it.lastLogon),it.disabled?{text:'Off',chip:''}:(it.locked?{text:'Locked',chip:' warning'}:''),it.description];}));
-    if(look.more){b.appendChild(el('p','migrate-help','Showing the first 2,000.'));}}};}
+    var items=dxSortItems(dxShownItems(look.items)),hid=dxHiddenCount(look.items);
+    dxTable(b,'',['Name','Type','Description','Account','Signed in','State'],items.map(function(it){var k=dxClassKind(it.class),nm=el('span','dx-cname');nm.setAttribute('data-dx-type',k);nm.appendChild(vmIcon(k));nm.appendChild(dxRef((dxIsFolder(k)?'ou:':'obj:')+dxLc(it.dn),it.displayName&&k==='user'?it.displayName:(it.name||dxRDN(it.dn)),'dir'));return [nm,dxTypeText(it),it.description,it.account,k==='user'||k==='computer'?mpTime(it.lastLogon):'',it.disabled?{text:'Off',chip:''}:(it.locked?{text:'Locked',chip:' warning'}:'')];}));
+    if(look.more){b.appendChild(el('p','migrate-help','Showing the first 5,000.'));}
+    if(hid){b.appendChild(el('p','migrate-help',formatCount(hid)+' system '+(hid===1?'item is':'items are')+' hidden. Tick Advanced features above the tree to show '+(hid===1?'it':'them')+'.'));}}};}
   function dxLinksTab(res,dn){var ls=dxLinksOf(res,dn);return {id:'gp',label:'Group Policy',count:ls.length,draw:function(b){
     b.appendChild(dpFacts([['Inheritance',dxBlocked(res,dn)?'Blocked: policies linked above do not apply here (unless enforced)':'Inherited from above']]));
     dxTable(b,'Linked Group Policy objects',['Order','Group Policy object','Enforced','Link'],ls.map(function(l){return [l.order||'',dxRef('gpo:'+String(l.id).toUpperCase(),dxGPOName(res,l.id),'gp'),l.enforced?{text:'Enforced',chip:' warning'}:'No',l.disabled?{text:'Off',chip:''}:{text:'On',chip:' good'}];}));}};}
@@ -4796,8 +4816,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     dxContentsTab(ad.domainDn),dxLinksTab(res,ad.domainDn),
     {id:'dcs',label:'Domain controllers',count:vmArr(ad.dcs).length,draw:function(b){dxTable(b,'',['Name','Windows','Site','Global catalog','Replication'],vmArr(ad.dcs).map(function(dc){var f=vmArr(dc.replication).filter(function(n){return n.result||n.failures;}).length;return [dxRef('dc:'+dxLc(dc.name),dc.name,'sites'),dc.os,dc.site,dc.gc?'Yes':'No',dc.error?{text:'Not read',chip:' danger'}:f?{text:f+' failing',chip:' danger'}:{text:'OK',chip:' good'}];}));}}]};}
   function dxContainerPage(res,dn,kind,view){var ou=vmArr(res.ad.ous).filter(function(o){return dxLc(o.dn)===dxLc(dn);})[0];if(dxLc(dn)===dxLc(res.ad.domainDn)){var p=dxDomainPage(dxTreeRow(),res);if(view==='gp'){p.tab='gp';}return p;}
-    var tabs=[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Name',dxRDN(dn)],['Location',dn],['Linked policies',String(dxLinksOf(res,dn).length)],['Inheritance',dxBlocked(res,dn)?'Blocked':'Inherited']]));dxObjectFacts(b,dn);}},dxContentsTab(dn),dxLinksTab(res,dn)];
-    var co=dxT.obj[dxLc(dn)];return {kind:kind,title:(co&&co.data&&co.data.name)||(ou&&ou.name)||dxRDN(dn),meta:[(co&&co.data&&co.data.dn)||(ou&&ou.dn)||dn],tab:view==='gp'?'gp':'',actions:function(lead){dxContainerActs(lead,dxTreeRow(),res,dn);},tabs:tabs};}
+    var tabs=[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Name',dxRDN(dn)],['Location',dn],['Linked policies',String(dxLinksOf(res,dn).length)],['Inheritance',dxBlocked(res,dn)?'Blocked':'Inherited']].filter(function(p){return kind==='ou'||(p[0]!=='Linked policies'&&p[0]!=='Inheritance');})));dxObjectFacts(b,dn);}},dxContentsTab(dn)];if(kind==='ou'){tabs.push(dxLinksTab(res,dn));}
+    var co=dxT.obj[dxLc(dn)];return {kind:kind,title:(co&&co.data&&co.data.name)||(ou&&ou.name)||dxRDN(dn),meta:[(co&&co.data&&co.data.dn)||(ou&&ou.dn)||dn],tab:view==='gp'?'gp':'',actions:function(lead){if(kind==='ou'){dxContainerActs(lead,dxTreeRow(),res,dn);}},tabs:tabs};}
   // dxObjectFacts reads one object's details on demand.
   function dxObjectFacts(b,dn){var o=dxT.obj[dxLc(dn)];if(!o){dxObject(dn);b.appendChild(el('p','migrate-help','Reading the details…'));return;}if(o.state==='loading'){b.appendChild(el('p','migrate-help','Reading the details…'));return;}if(o.error){var a=el('div','restore-alert danger');a.appendChild(msgLine(o.err||o.error));b.appendChild(a);return;}
     var x=o.data||{};b.appendChild(dpFacts([['Description',x.description],['Managed by',x.managedBy?dxRDN(x.managedBy):''],['Created',mpTime(x.created)],['Changed',mpTime(x.changed)]].filter(function(p){return p[1];})));}
@@ -4810,7 +4830,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(k==='group'){tabs.push({id:'members',label:'Members',draw:function(b){var o=dxT.obj[dxLc(dn)];if(!o||o.state!=='done'){b.appendChild(el('p','migrate-help','Reading the details…'));if(!o){dxObject(dn);}return;}var m=vmArr(o.data.members);dxTable(b,'',['Member','Location'],m.map(function(d){return [dxRef('obj:'+dxLc(d),dxRDN(d),'dir'),dxParentDN(d)];}));if(o.data.membersMore){b.appendChild(el('p','migrate-help','Showing the first 1,500 members.'));}}});}
     if(k!=='contact'){tabs.push({id:'memberof',label:'Member of',draw:function(b){var o=dxT.obj[dxLc(dn)];if(!o||o.state!=='done'){b.appendChild(el('p','migrate-help','Reading the details…'));if(!o){dxObject(dn);}return;}dxTable(b,'',['Group','Location'],vmArr(o.data.memberOf).map(function(d){return [dxRef('obj:'+dxLc(d),dxRDN(d),'dir'),dxParentDN(d)];}));}});}
     var lo=dxT.obj[dxLc(dn)],ld=lo&&lo.data;
-    return {kind:k,title:(ld&&(ld.displayName||ld.name))||(it&&(it.displayName||it.name))||dxRDN(dn),meta:[dxParentDN(dn)],tabs:tabs,actions:function(lead){var r=dxTreeRow(),res=dxTreeResult();if(ld&&res){dxObjActs(lead,r,res,dn,ld);}},ensure:function(){dxEnsurePath(dn);}};
+    return {kind:k,title:(ld&&(ld.displayName||ld.name))||(it&&(it.displayName||it.name))||dxRDN(dn),meta:[dn],tabs:tabs,actions:function(lead){var r=dxTreeRow(),res=dxTreeResult();if(ld&&res){dxObjActs(lead,r,res,dn,ld);}},ensure:function(){dxEnsurePath(dn);}};
   }
   function dxStalePage(r,res,a,k){return {kind:k,title:a.name||a.account,meta:['Not used for '+90+' days or more'],actions:function(lead){dxOfferButton(lead,r,res,k==='user'?'disableusers':'disablecomputers');},tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Account',a.account],['Name',a.name],['Windows',a.os],['Last sign-in',mpTime(a.lastLogon)||'Never']]));b.appendChild(el('p','migrate-help','Turning it off is offered with the other accounts not used; nothing is deleted.'));}}]};}
   function dxGPOPage(res,g,at){
@@ -4847,7 +4867,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function dxTreeSet(src,view){dxT.src=src;dxT.view=view;dxT.stack=[];dxT.sel='';var pl=place.dxtree=place.dxtree||{};pl.src=src;pl.view=view;placeSave();}
   function dxTreeMode(on,src){
     dxT.mode=on?'tree':'list';var r=src?dxRows().filter(function(x){return x.id===src;})[0]:null;
-    if(on){var pl=place.dxtree||{};var id=src||dxT.src||pl.src;r=dxRows().filter(function(x){return x.id===id&&x.lastRead;})[0]||dxRows().filter(function(x){return x.lastRead;})[0]||null;if(r&&r.id!==dxT.src){dxTreeSet(r.id,(pl.src===r.id&&pl.view)||dxViews[r.kind][0][0]);if(pl.src===r.id&&pl.open){dxT.open=Object.assign({},pl.open);dxT.sel=pl.sel||'';}}}
+    if(on){var pl=place.dxtree||{};var id=src||dxT.src||pl.src;r=dxRows().filter(function(x){return x.id===id&&x.lastRead;})[0]||dxRows().filter(function(x){return x.lastRead;})[0]||null;if(r&&r.id!==dxT.src){dxTreeSet(r.id,(pl.src===r.id&&pl.view)||dxViews[r.kind][0][0]);if(pl.src===r.id&&pl.open){dxT.open=Object.assign({},pl.open);dxT.sel=pl.sel||'';}}dxT.adv=!!pl.adv;}
     byId('dxExplore').classList.toggle('hidden',!on);byId('dxTableWrap').classList.toggle('hidden',on);byId('dxBar').classList.toggle('hidden',on);
     Array.prototype.forEach.call(document.querySelectorAll('[data-dx-mode]'),function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-dx-mode')===dxT.mode));});
     if(on){dxTreeDraw(true);}
@@ -4877,7 +4897,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function dxTreeDraw(force){
     if(dxT.mode!=='tree'){return;}dxTreeSources();
-    var r=dxTreeRow(),tree=byId('dxTree'),views=byId('dxTreeViews');dxSignDraw(r);
+    var r=dxTreeRow(),tree=byId('dxTree'),views=byId('dxTreeViews');dxSignDraw(r);byId('dxTreeAdvBox').classList.toggle('hidden',!r||r.kind!=='ad');byId('dxTreeAdv').checked=!!dxT.adv;
     if(!r){tree.textContent='';views.textContent='';tree.appendChild(el('li','vm-inv-more','Read a source first; its tree opens here.'));dxPageDraw();return;}
     var res=dxTreeResult();
     var vs=dxViews[r.kind]||[];if(!vs.some(function(v){return v[0]===dxT.view;})){dxT.view=vs[0][0];}
@@ -4919,12 +4939,20 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(/^gpo:/.test(id)){dxT.open.gpall=true;}if(/^dc:/.test(id)){dxT.open.dcs=true;}if(/^site:/.test(id)){dxT.open.sitesf=true;}if(/^gpsite:/.test(id)){dxT.open.gpsites=true;}if(/^slink:/.test(id)){dxT.open.slinks=true;}if(/^db:/.test(id)){dxT.open.exorg=true;dxT.open.exdbs=true;}if(/^exs:/.test(id)){dxT.open.exorg=true;dxT.open.exservers=true;}if(/^recv:/.test(id)){dxT.open.recv=true;}
     if(/^mb:/.test(id)){Object.keys(dxT.nodes).forEach(function(k){if(/^mbdb:/.test(k)){dxT.open[k]=true;}});}
     if(dxT.sel){dxT.stack.push(dxT.sel);}dxT.sel=id;
-    if(/^(obj|ou):/.test(id)&&!dxT.nodes[id]){var dn2=id.slice(id.indexOf(':')+1),isOU=id.indexOf('ou:')===0,res2=dxTreeResult();dxT.pending=dxNode(id,isOU?'ou':'user',dxRDN(dn2),{dn:dn2,lazy:isOU?dn2:'',page:function(){return isOU&&res2?dxContainerPage(res2,dn2,'ou'):dxADObjectPage(dn2,'user',null);}});}
+    if(/^(obj|ou):/.test(id)&&!dxT.nodes[id]){var dn2=id.slice(id.indexOf(':')+1),isOU=id.indexOf('ou:')===0,res2=dxTreeResult(),fk=/^cn=/.test(dn2)?'container':'ou';dxT.pending=dxNode(id,isOU?fk:'user',dxRDN(dn2),{dn:dn2,lazy:isOU?dn2:'',page:function(){return isOU&&res2?dxContainerPage(res2,dn2,fk):dxADObjectPage(dn2,'user',null);}});}
     dxTreeDraw(true);
   }
+  // dxPathDraw shows where the object sits: the domain, then each OU or
+  // container above it, each opening its own page. It comes from the
+  // object's distinguished name, never from the page opened before.
+  function dxPathDraw(n){var box=byId('dxObjPath');box.textContent='';var res=dxTreeResult(),dom=res&&res.ad&&res.ad.domainDn;if(!n||!n.dn||!dom||!/^(ou|obj):/.test(n.id)){return;}
+    var chain=[],p=dxParentDN(n.dn);while(p&&dxLc(p).length>=dxLc(dom).length){chain.unshift(p);if(dxLc(p)===dxLc(dom)){break;}p=dxParentDN(p);}
+    if(!chain.length||dxLc(chain[0])!==dxLc(dom)){return;}
+    chain.forEach(function(d){var b=el('button','',dxLc(d)===dxLc(dom)?(res.ad.domain||dxRDN(d)):dxRDN(d));b.type='button';b.title=d;b.setAttribute('data-dx-path',d);b.addEventListener('click',function(){dxGo('ou:'+dxLc(d),'dir');});box.appendChild(b);box.appendChild(el('span','','›'));});
+    box.appendChild(el('span','dx-path-here',n.label||dxRDN(n.dn)));}
   function dxPageDraw(){
     var n=dxT.nodes[dxT.sel]||(dxT.pending&&dxT.pending.id===dxT.sel?dxT.pending:null),title=byId('dxObjTitle'),tabs=byId('dxObjTabs'),body=byId('dxObjBody'),lead=byId('dxObjActions'),meta=byId('dxObjMeta'),back=byId('dxObjBack'),kind=byId('dxObjKind'),ico=byId('dxObjIcon');
-    back.classList.toggle('hidden',!dxT.stack.length);var prevN=dxT.stack.length?dxT.nodes[dxT.stack[dxT.stack.length-1]]:null,prevT=prevN?(prevN.label||'the previous page'):'the previous page';back.textContent=dxT.stack.length?'‹ '+prevT:'';back.title=dxT.stack.length?'Back to '+prevT:'';
+    back.classList.toggle('hidden',!dxT.stack.length);var prevN=dxT.stack.length?dxT.nodes[dxT.stack[dxT.stack.length-1]]:null,prevT=prevN?(prevN.label||'the previous page'):'the previous page';back.textContent=dxT.stack.length?'‹ Back':'';back.title=dxT.stack.length?'Back to '+prevT+' (the page you opened before)':'';back.setAttribute('aria-label',back.title||'Back');dxPathDraw(n);
     if(!n||!n.page){title.textContent=n?n.label:'Nothing selected';kind.textContent='';tabs.textContent='';lead.textContent='';meta.textContent='';ico.textContent='';body.textContent='';body.appendChild(el('p','migrate-help',dxTreeRow()?'Pick something in the tree.':'Read a source first.'));return;}
     var pg=n.page();var o=dxT.obj[dxLc(n.dn||'')];if(o&&o.state==='done'&&o.data&&/^obj:/.test(n.id)){var k2=dxClassKind(o.data.class);if(k2!==pg.kind){pg=dxADObjectPage(n.dn,k2,n.item);}}
     title.textContent=pg.title||n.label;kind.textContent=dxKindNames[pg.kind]||'';ico.textContent='';ico.appendChild(vmIcon(pg.kind));meta.textContent='';vmArr(pg.meta).filter(function(x){return x;}).forEach(function(x){meta.appendChild(el('span','',x));});
@@ -4946,6 +4974,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     Array.prototype.forEach.call(document.querySelectorAll('[data-dx-mode]'),function(b){b.addEventListener('click',function(){dxTreeMode(b.getAttribute('data-dx-mode')==='tree');});});
     byId('dxTreeSource').addEventListener('change',function(){var r=dxRows().filter(function(x){return x.id===byId('dxTreeSource').value;})[0];if(r){dxTreeSet(r.id,dxViews[r.kind][0][0]);dxT.open={};dxT.look={};dxT.obj={};dxTreeDraw(true);}});
     byId('dxTreeSearch').addEventListener('input',function(){dxT.q=byId('dxTreeSearch').value.trim();dxTreeDraw(true);});
+    byId('dxTreeAdv').addEventListener('change',function(){dxT.adv=byId('dxTreeAdv').checked;(place.dxtree=place.dxtree||{}).adv=dxT.adv;placeSave();dxTreeDraw(true);});
     byId('dxTree').addEventListener('keydown',dxTreeKey);
     byId('dxObjBack').addEventListener('click',function(){var id=dxT.stack.pop();if(id){dxT.sel=id;dxTreeDraw(true);}});
     byId('dxObjTabs').addEventListener('keydown',function(e){var t=Array.prototype.slice.call(byId('dxObjTabs').querySelectorAll('[role=tab]')),i=t.indexOf(document.activeElement);if(i<0){return;}var j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-1;if(j<0||j>=t.length){return;}e.preventDefault();t[j].click();var f=byId('dxObjTabs').querySelectorAll('[role=tab]')[j];if(f){f.focus();}});
