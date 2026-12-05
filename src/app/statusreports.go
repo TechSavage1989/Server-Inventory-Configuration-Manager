@@ -1246,7 +1246,13 @@ func writeStatusReports(folder string, kinds, formats []string, in srInput) ([]s
 			switch format {
 			case srFormatHTML:
 				var page []byte
-				if page, err = srReportHTML(doc, in.Version); err == nil {
+				if kind == srKindDirectory && len(in.Directory) > 0 {
+					// The directory report keeps its object tree (rule 177).
+					page, err = dxTreeReportHTML(in.Directory, doc.Title, doc.Subtitle, in.Version)
+				} else {
+					page, err = srReportHTML(doc, in.Version)
+				}
+				if err == nil {
 					err = os.WriteFile(path, page, 0600)
 				}
 			case srFormatDocx:

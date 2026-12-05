@@ -365,4 +365,11 @@ func TestWriteSampleReports(t *testing.T) {
 	if _, err := writeVMwareInventoryOutputs(folder, vmReportDemoInventory()); err != nil {
 		t.Fatal(err)
 	}
+	page, err := dxTreeReportHTML(dxTreeSample(t), "Active Directory and Exchange", "corp.example.com", "9.9.9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "Directory-Report.html"), page, 0600); err != nil {
+		t.Fatal(err)
+	}
 }

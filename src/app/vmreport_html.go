@@ -126,7 +126,10 @@ function select(id){all('.sel',side).forEach(function(a){a.classList.remove('sel
  var cur=one('.tree[data-view="'+state.view+'"]');all('a',cur).forEach(function(a){if(!found&&a.getAttribute('href')===href){found=a;}});
  if(!found){all('.tree').some(function(t){var hit=null;all('a',t).forEach(function(a){if(!hit&&a.getAttribute('href')===href){hit=a;}});if(hit){found=hit;setView(t.getAttribute('data-view'));return true;}return false;});}
  if(found){found.classList.add('sel');reveal(found);var r=found.getBoundingClientRect(),s=side.getBoundingClientRect();if(r.top<s.top){side.scrollTop-=s.top-r.top+40;}else if(r.bottom>s.bottom){side.scrollTop+=r.bottom-s.bottom+40;}}}
+var stack=[],backing=false,bk=one('#back');
+if(bk){bk.addEventListener('click',function(){if(stack.length>1){stack.pop();backing=true;location.hash=stack[stack.length-1];}});}
 function go(){var id=decodeURIComponent(location.hash.slice(1))||root.getAttribute('data-start')||'overview';var el=d.getElementById(id);if(!el||!pageOf(el)){id='overview';el=d.getElementById(id);}
+ if(backing){backing=false;}else if(stack[stack.length-1]!==id){stack.push(id);}if(bk){bk.hidden=stack.length<2;}
  var pg=pageOf(el);pages.forEach(function(p){p.hidden=p!==pg;});var pane=paneOf(el);if(pane){showPane(pg,pane.getAttribute('data-pane'));}
  select(pg.id);if(el!==pg){select(el.id);}var h=one('h2',pg);d.title=(h?h.textContent.replace(/\s+/g,' ').trim()+' - ':'')+title;
  if(el!==pg){el.scrollIntoView();el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');}else{window.scrollTo(0,0);}}
@@ -173,7 +176,7 @@ all('table.dt').forEach(function(t){var head=all('thead th',t),body=one('tbody',
  input.addEventListener('input',function(){var text=input.value.trim().toLowerCase(),shown=0;list.forEach(function(r){var show=!text||r._t.indexOf(text)>=0;r.classList.toggle('hide',!show);if(show){shown++;}});count.textContent=text?shown+' of '+list.length+' rows':'';});});
 var p=one('#printAll');if(p){p.addEventListener('click',function(){window.print();});}
 d.addEventListener('keydown',function(e){if(e.key==='/'&&q&&d.activeElement!==q&&!/INPUT|SELECT|TEXTAREA/.test((d.activeElement||{}).tagName||'')){e.preventDefault();q.focus();}});
-setView('hosts');setTarget(state.target);go();
+setView(root.getAttribute('data-view')||'hosts');setTarget(state.target);go();
 })();`
 
 // vmReportIcons are line icons drawn for this report (no vendor artwork).
@@ -422,7 +425,7 @@ const vmReportTemplate = `<!DOCTYPE html>
 <body>{{.Icons}}{{$m := .Model}}{{$w := $m.Words}}{{$inv := $m.Inventory}}
 <header class="top"><div class="mark"><svg width="20" height="20" viewBox="0 0 16 16" style="fill:none;stroke:#fff;stroke-width:1.5;stroke-linecap:round"><rect x="2" y="2.5" width="12" height="4.5" rx="1"/><rect x="2" y="9" width="12" height="4.5" rx="1"/><path d="M4.5 4.7h.01M4.5 11.2h.01"/></svg></div>
 <div><h1>{{$m.Title}}</h1><p class="sub">{{if $inv.Customer}}Customer {{$inv.Customer}} · {{end}}{{$inv.ServerType}} {{$inv.Server}}{{if $inv.Product}} · {{$inv.Product}}{{end}} · read {{date $inv.CollectedAt}}{{if $inv.CollectedBy}} by {{$inv.CollectedBy}}{{end}}</p></div>
-<div class="tools"><input type="search" id="q" placeholder="Find a host, VM, datastore or network  ( / )" aria-label="Find a host, VM, datastore or network" autocomplete="off" spellcheck="false"><button class="btn" type="button" id="printAll">Print or save as PDF</button></div></header>
+<div class="tools"><button class="btn" type="button" id="back" hidden>Back</button><input type="search" id="q" placeholder="Find a host, VM, datastore or network  ( / )" aria-label="Find a host, VM, datastore or network" autocomplete="off" spellcheck="false"><button class="btn" type="button" id="printAll">Print or save as PDF</button></div></header>
 <div class="shell">
 <nav class="side" aria-label="Report navigation">
 <h2>Report</h2>
