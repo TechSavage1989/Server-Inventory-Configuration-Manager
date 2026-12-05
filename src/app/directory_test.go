@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,12 +28,16 @@ type dxFakeExec struct {
 	applied  int
 	drift    bool
 	looks    []string
+	lookErr  error
 }
 
 func (f *dxFakeExec) Look(ctx context.Context, mode, name, container, user, password string) (json.RawMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.looks = append(f.looks, mode+" "+container)
+	if f.lookErr != nil {
+		return nil, f.lookErr
+	}
 	if mode == "Object" {
 		return json.RawMessage(`{"object":{"dn":` + strconv.Quote(container) + `,"name":"x","class":"user"}}`), nil
 	}
@@ -368,5 +373,136 @@ func TestDirectoryReadKeepsGroupPolicyLinkDetails(t *testing.T) {
 	}
 	if len(ad.DomainLinks) != 1 || !ad.DomainLinks[0].Enforced || len(ad.OUs) != 1 || !ad.OUs[0].GPLinks[0].Disabled || len(ad.GPOs[0].LinkDetails) != 1 {
 		t.Fatalf("%+v", ad)
+	}
+}
+
+// James on 3.5.10 (matchc.org): after the update restarted the application,
+// every OU of the tree said "Type the password" while the saved read still
+// showed. A typed account is now kept with the remembered sign-ins when
+// those are on, comes back at start, asks once (one typed error) when it is
+// not kept, and is forgotten when the domain refuses it.
+func TestDirectoryTreeKeepsTheTypedAccountAcrossARestart(t *testing.T) {
+	dir := t.TempDir()
+	store := map[string][2]string{}
+	wire := func(r *dxRunner) {
+		r.keep = func(s dxSource, user, password string) { store[dxRememberKey(s)] = [2]string{user, password} }
+		r.drop = func(s dxSource) { delete(store, dxRememberKey(s)) }
+	}
+	path := filepath.Join(dir, "s.json")
+	r := newDXRunner(path, func() string { return dir }, &dxFakeExec{answer: dxSampleAD})
+	wire(r)
+	id, err := r.Add(dxKindAD, "corp.example.com", `CORP\reader`, "S3cret-Pass!", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store["directory:ad:corp.example.com"][1] != "S3cret-Pass!" {
+		t.Fatalf("the typed account was not handed to the remembered sign-ins: %v", store)
+	}
+	ou := "OU=Staff,DC=corp,DC=example,DC=com"
+
+	// A restart without remembered sign-ins: one typed answer, no folder read.
+	exec2 := &dxFakeExec{answer: dxSampleAD}
+	r2 := newDXRunner(path, func() string { return dir }, exec2)
+	_, err = r2.Look(id, "browse", ou, false)
+	var need *dxNeedPasswordError
+	if !errors.As(err, &need) || need.User != `CORP\reader` || len(exec2.looks) != 0 {
+		t.Fatalf("a missing password did not ask once: %v %v", err, exec2.looks)
+	}
+	if err := r2.Read(id); !errors.As(err, &need) {
+		t.Fatalf("Read without a password: %v", err)
+	}
+	if err := r2.SetAccount(id, `CORP\reader`, "S3cret-Pass!"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r2.Look(id, "browse", ou, false); err != nil {
+		t.Fatalf("the password typed once did not open the folder: %v", err)
+	}
+
+	// A restart with remembered sign-ins: the folder opens at once.
+	exec3 := &dxFakeExec{answer: dxSampleAD}
+	r3 := newDXRunner(path, func() string { return dir }, exec3)
+	wire(r3)
+	r3.RestorePasswords(func(s dxSource) (string, string, bool) {
+		v, ok := store[dxRememberKey(s)]
+		return v[0], v[1], ok
+	})
+	if _, err := r3.Look(id, "browse", ou, false); err != nil || len(exec3.looks) != 1 {
+		t.Fatalf("the remembered password was not used: %v %v", err, exec3.looks)
+	}
+	if v := r3.View(); !v.Sources[0].HasPassword {
+		t.Fatal("the view does not say the password is held")
+	}
+
+	// The domain refuses it: forgotten here and in the remembered sign-ins.
+	exec3.mu.Lock()
+	exec3.lookErr = errors.New("The domain refused the account: The user name or password is incorrect.")
+	exec3.mu.Unlock()
+	if _, err := r3.Look(id, "browse", "OU=Other,DC=corp,DC=example,DC=com", false); err == nil {
+		t.Fatal("a refused account read the folder")
+	}
+	if _, ok := store["directory:ad:corp.example.com"]; ok {
+		t.Fatal("a refused password stayed remembered")
+	}
+	if _, err := r3.Look(id, "browse", ou, true); !errors.As(err, &need) {
+		t.Fatalf("after a refusal the tree did not ask for the password again: %v", err)
+	}
+	if err := r3.Remove(id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// James on matchc.org: Group Policy showed 2 policies, though OUs had more
+// linked. Policies hidden from the reading account come back from the read
+// as "Policy {GUID} (not readable)" and a finding says why the list is short.
+func TestDirectoryReadSaysWhenPoliciesAreHiddenFromTheAccount(t *testing.T) {
+	var ad dxAD
+	raw := `{"domainDn":"DC=corp,DC=example,DC=com","readAs":"CORP\\reader","gpoCheck":true,"gpoFoldersRead":true,"gpoFolders":3,"gposHidden":1,
+	"gpos":[{"name":"Default Domain Policy","id":"{31B2F340-016D-11D2-945F-00C04FB984F9}","links":["DC=corp,DC=example,DC=com"]},
+	{"name":"Policy {AAAAAAAA-0000-0000-0000-000000000001} (not readable)","id":"{AAAAAAAA-0000-0000-0000-000000000001}","hidden":true,"links":"OU=IT,DC=corp,DC=example,DC=com"}]}`
+	if err := json.Unmarshal([]byte(raw), &ad); err != nil {
+		t.Fatal(err)
+	}
+	fs := dxFindings(dxResult{Kind: dxKindAD, AD: &ad}, time.Now())
+	found := false
+	for _, f := range fs {
+		if strings.Contains(f.Say, "1 Group Policy objects are linked or have a SYSVOL folder but could not be read with CORP\\reader") {
+			found = true
+		}
+		if strings.Contains(f.Say, "not linked anywhere") {
+			t.Fatalf("a hidden policy counted as unlinked: %+v", f)
+		}
+	}
+	if !found {
+		t.Fatalf("no finding for hidden policies: %+v", fs)
+	}
+	ad.GPOsHidden, ad.GPOFoldersRead = 0, false
+	fs = dxFindings(dxResult{Kind: dxKindAD, AD: &ad}, time.Now())
+	if !strings.Contains(fmt.Sprint(fs), "SYSVOL could not be listed") {
+		t.Fatalf("an unlisted SYSVOL did not say the count may be short: %+v", fs)
+	}
+}
+
+// The tree's right-click menu hands an object over to Windows' own
+// consoles; only listed snap-ins open, and only ADUC takes the domain.
+func TestDirectoryTreeOpensOnlyWindowsOwnConsoles(t *testing.T) {
+	dir := t.TempDir()
+	r := newDXRunner(filepath.Join(dir, "s.json"), func() string { return dir }, &dxFakeExec{answer: dxSampleAD})
+	id, err := r.Add(dxKindAD, "corp.example.com", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, args, err := r.dxConsoleArgs(id, "aduc"); err != nil || name != "Active Directory Users and Computers" || strings.Join(args, " ") != "dsa.msc /domain=corp.example.com" {
+		t.Fatalf("aduc: %s %v %v", name, args, err)
+	}
+	if _, args, err := r.dxConsoleArgs(id, "gpmc"); err != nil || len(args) != 1 || args[0] != "gpmc.msc" {
+		t.Fatalf("gpmc: %v %v", args, err)
+	}
+	for _, bad := range []string{"", "cmd", "..\\x.msc", "regedit"} {
+		if _, _, err := r.dxConsoleArgs(id, bad); err == nil {
+			t.Fatalf("opened %q", bad)
+		}
+	}
+	if _, _, err := r.dxConsoleArgs("nope", "aduc"); err == nil {
+		t.Fatal("opened a console for an unknown source")
 	}
 }

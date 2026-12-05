@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -63,9 +64,9 @@ func (r *dxRunner) Look(id, mode, dn string, refresh bool) (json.RawMessage, err
 	cred := r.creds[id]
 	if s.User != "" && cred.password == "" {
 		r.mu.Unlock()
-		return nil, errors.New("Type the password for " + s.User + " again: passwords are kept only while the application is open.")
+		return nil, &dxNeedPasswordError{User: s.User}
 	}
-	name := s.Name
+	name, src := s.Name, *s
 	r.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), dxLookTimeout)
 	defer cancel()
@@ -79,6 +80,12 @@ func (r *dxRunner) Look(id, mode, dn string, refresh bool) (json.RawMessage, err
 			return nil, errors.New("The domain did not answer within 90 seconds. Try again.")
 		}
 		e := dxExplainReadError(dxKindAD, name, err.Error())
+		r.mu.Lock()
+		r.dropRefusedLocked(src, e)
+		r.mu.Unlock()
+		if src.User != "" && strings.HasPrefix(e.Short, "Account refused") {
+			return nil, &userMsg{Say: e.Say, Do: "Type the password for " + src.User + " above the tree, or choose Change account….", Details: e.Details}
+		}
 		return nil, &userMsg{Say: e.Say, Do: e.Do, Details: e.Details}
 	}
 	r.mu.Lock()
@@ -99,3 +106,43 @@ func (r *dxRunner) forgetLooksLocked(id string) {
 		}
 	}
 }
+
+// dxConsoles are the Windows consoles the tree's right-click menu hands an
+// object over to: the snap-in file in System32 and whether it takes the
+// domain (only Active Directory Users and Computers does, as /domain=).
+var dxConsoles = map[string]struct {
+	File, Name string
+	Domain     bool
+}{
+	"aduc":  {"dsa.msc", "Active Directory Users and Computers", true},
+	"gpmc":  {"gpmc.msc", "Group Policy Management", false},
+	"sites": {"dssite.msc", "Active Directory Sites and Services", false},
+	"dns":   {"dnsmgmt.msc", "DNS Manager", false},
+}
+
+// dxConsoleArgs are mmc.exe's arguments for a console of an Active
+// Directory source, or a plain refusal. It only opens the console: what is
+// changed there is the administrator's own doing in Windows' own tool.
+func (r *dxRunner) dxConsoleArgs(id, tool string) (string, []string, error) {
+	c, ok := dxConsoles[tool]
+	if !ok {
+		return "", nil, errors.New("That console is not one this application opens.")
+	}
+	r.mu.Lock()
+	s := r.findLocked(id)
+	var name string
+	if s != nil {
+		name = s.Name
+	}
+	r.mu.Unlock()
+	if s == nil {
+		return "", nil, errors.New("That source is no longer listed.")
+	}
+	args := []string{c.File}
+	if c.Domain && dxDomainNamePattern.MatchString(name) {
+		args = append(args, "/domain="+name)
+	}
+	return c.Name, args, nil
+}
+
+var dxDomainNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.\-]{0,252}$`)
