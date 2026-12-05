@@ -27,7 +27,7 @@ import (
 const (
 	applicationID              = "Server-Inventory-Configuration-Manager"
 	stableExecutableName       = "Server-Inventory-Configuration-Manager.exe"
-	updateFeedURL              = "https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/latest/download/update-manifest.json"
+	updateFeedURL              = "https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest/download/update-manifest.json"
 	updateCheckInterval        = 5 * time.Minute
 	updateFocusInterval        = 2 * time.Minute
 	manualUpdateCooldown       = 30 * time.Second

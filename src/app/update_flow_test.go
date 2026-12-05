@@ -402,7 +402,7 @@ func TestManifestHostPathAndSizeRestrictions(t *testing.T) {
 		case "wrong-host":
 			m.Asset.URL = strings.Replace(m.Asset.URL, "github.com", "evil.example", 1)
 		case "wrong-repository":
-			m.Asset.URL = strings.Replace(m.Asset.URL, "TechSavage1989", "someone-else", 1)
+			m.Asset.URL = strings.Replace(m.Asset.URL, "TechSavageWorks", "someone-else", 1)
 		case "oversize":
 			m.Asset.Size = maximumUpdateBytes + 1
 		case "credentials":
@@ -605,18 +605,18 @@ func TestUpdateRedirectsAfterTheRepositoryMove(t *testing.T) {
 	}
 }
 
-// After the move every old address answers with a redirect and the
-// manifests name TechSavageWorks: the stable feed and the Test channel
-// still offer the update.
+// After the move the feed, the release listing and the manifests name
+// TechSavageWorks; the releases API may still answer the listing with a
+// redirect to /repositories/<id>. The stable feed and the Test channel
+// offer the update.
 func TestUpdatesKeepWorkingAfterTheRepositoryMove(t *testing.T) {
 	offerTestChannel(t)
 	a := testApp(t)
-	const (
-		movedFeed    = "https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest/download/update-manifest.json"
-		movedListing = "https://api.github.com/repositories/123456789/releases?per_page=30"
-	)
+	const movedListing = "https://api.github.com/repositories/123456789/releases?per_page=30"
+	if !strings.Contains(updateFeedURL, "/TechSavageWorks/") || !strings.Contains(testReleasesURL, "/TechSavageWorks/") {
+		t.Fatalf("the feed addresses still name the old owner: %s %s", updateFeedURL, testReleasesURL)
+	}
 	newer := "99.0.0-test.4"
-	movedTestManifest := strings.Replace(testManifestURL("v"+newer), "/TechSavage1989/", "/TechSavageWorks/", 1)
 	stable, _ := json.Marshal(movedManifest("99.0.0"))
 	test, _ := json.Marshal(movedManifest(newer))
 	listing := []byte(`[{"tag_name":"v` + newer + `","draft":false,"prerelease":true,"assets":[{"name":"update-manifest.json"}]}]`)
@@ -627,8 +627,6 @@ func TestUpdatesKeepWorkingAfterTheRepositoryMove(t *testing.T) {
 	setTransport(a, func(r *http.Request) (*http.Response, error) {
 		switch r.URL.String() {
 		case updateFeedURL:
-			return redirect(movedFeed), nil
-		case movedFeed:
 			return response(200, stable, nil), nil
 		case testReleasesURL:
 			return redirect(movedListing), nil
@@ -636,8 +634,6 @@ func TestUpdatesKeepWorkingAfterTheRepositoryMove(t *testing.T) {
 			atomic.AddInt32(&listed, 1)
 			return response(200, listing, nil), nil
 		case testManifestURL("v" + newer):
-			return redirect(movedTestManifest), nil
-		case movedTestManifest:
 			return response(200, test, nil), nil
 		}
 		t.Errorf("unexpected request %s", r.URL)

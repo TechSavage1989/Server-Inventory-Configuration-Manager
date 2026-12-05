@@ -65,12 +65,12 @@ $manifest=[ordered]@{
     app_id='Server-Inventory-Configuration-Manager'
     version=$ExpectedVersion
     published_at=(Get-Date).ToUniversalTime().ToString('o')
-    release_url="https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/tag/v$ExpectedVersion"
+    release_url="https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/tag/v$ExpectedVersion"
     notes=$notes
     read_more=($allNotes.Count -gt $notes.Count)
     asset=[ordered]@{
         name=$assetName
-        url="https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/download/v$ExpectedVersion/$assetName"
+        url="https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/download/v$ExpectedVersion/$assetName"
         sha256=$hash
         size=(Get-Item -LiteralPath $assetPath).Length
     }

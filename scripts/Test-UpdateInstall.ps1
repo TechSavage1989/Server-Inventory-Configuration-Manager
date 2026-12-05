@@ -95,7 +95,7 @@ try{
     # temporary file when the existing executable could not be read for rollback.
     # Test that real published binary, then the new helper, with the same lock.
     $prior=Join-Path $temp 'Published-3.2.1.exe'
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/releases/download/v3.2.1/Server-Inventory-Configuration-Manager.exe' -OutFile $prior
+    Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/download/v3.2.1/Server-Inventory-Configuration-Manager.exe' -OutFile $prior
     $priorHash=(Get-FileHash $prior -Algorithm SHA256).Hash.ToLowerInvariant()
     if($priorHash -ne '6ba0d0d231c313fd87874dbd737753c42255d5635c6a67082109f7a5890d0dc5'){throw 'Published negative-control executable checksum mismatch'}
     foreach($case in @(@{Name='previous-failure';Exe=$prior;Version='3.2.1';Hash=$priorHash;ExpectOrphan=$true},@{Name='fixed';Exe=$staged;Version=$ExpectedVersion;Hash=$hash;ExpectOrphan=$false})){

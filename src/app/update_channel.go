@@ -29,7 +29,7 @@ const (
 	// testReleasesURL lists the repository's releases. It is the only
 	// api.github.com request the application makes, and only on the Test
 	// channel; manifests and downloads stay on the allowlisted release hosts.
-	testReleasesURL  = "https://api.github.com/repos/TechSavage1989/Server-Inventory-Configuration-Manager/releases?per_page=30"
+	testReleasesURL  = "https://api.github.com/repos/TechSavageWorks/Server-Inventory-Configuration-Manager/releases?per_page=30"
 	testManifestName = "update-manifest.json"
 	testVersionLabel = "-test."
 )
@@ -37,7 +37,7 @@ const (
 // repositoryURL is the public source and release repository. It stays on
 // the original owner: after the repository moves to the TechSavageWorks
 // organization GitHub redirects every old address to the new one.
-const repositoryURL = "https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager"
+const repositoryURL = "https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager"
 
 // repositoryName is the repository's name under either owner.
 const repositoryName = "Server-Inventory-Configuration-Manager"

@@ -188,7 +188,7 @@ func TestRepositoryURLsAcceptBothOwnersOnly(t *testing.T) {
 		url   string
 		owner string
 	}{
-		{repositoryURL + suffix, "TechSavage1989"},
+		{repositoryURL + suffix, "TechSavageWorks"},
 		{"https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager" + suffix, "TechSavage1989"},
 		{"https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager" + suffix, "TechSavageWorks"},
 	} {
