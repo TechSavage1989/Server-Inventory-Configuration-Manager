@@ -703,7 +703,7 @@ function Read-Browse {
 function Read-Object {
     $server = Get-BrowseServer
     $entry = New-Entry ('LDAP://' + $server + '/' + $Container)
-    $want = @('name', 'distinguishedName', 'objectClass', 'sAMAccountName', 'userPrincipalName', 'displayName', 'description', 'mail', 'title', 'department', 'company', 'telephoneNumber', 'manager', 'managedBy', 'memberOf', 'member', 'userAccountControl', 'lastLogonTimestamp', 'pwdLastSet', 'lockoutTime', 'accountExpires', 'whenCreated', 'whenChanged', 'dNSHostName', 'operatingSystem', 'operatingSystemVersion', 'location', 'groupType', 'gPLink', 'gPOptions', 'objectSid')
+    $want = @('name', 'distinguishedName', 'objectClass', 'objectGUID', 'sAMAccountName', 'userPrincipalName', 'displayName', 'description', 'mail', 'title', 'department', 'company', 'telephoneNumber', 'manager', 'managedBy', 'memberOf', 'member', 'userAccountControl', 'lastLogonTimestamp', 'pwdLastSet', 'lockoutTime', 'accountExpires', 'whenCreated', 'whenChanged', 'dNSHostName', 'operatingSystem', 'operatingSystemVersion', 'location', 'groupType', 'gPLink', 'gPOptions', 'objectSid')
     try {
         $entry.RefreshCache($want)
         $p = $entry.Properties
@@ -728,6 +728,7 @@ function Read-Object {
         }
         if ($cls -eq 'group') { $o.scope = Get-GroupScope ([int]$p['groupType'][0]); $o.security = [bool]([int]$p['groupType'][0] -band 0x80000000) }
         try { $o.sid = (New-Object System.Security.Principal.SecurityIdentifier($p['objectSid'][0], 0)).Value } catch { }
+        try { $o.guid = (New-Object System.Guid -ArgumentList (, [byte[]]$p['objectGUID'][0])).ToString() } catch { }
         $o.gpLinks = @(); foreach ($l in (Get-GpLinks (& $get 'gPLink'))) { $o.gpLinks += @{ id = $l.id; order = $l.order; enforced = $l.enforced; disabled = $l.disabled } }
         $o.blocked = $false; try { $o.blocked = ([int]$p['gPOptions'][0] -eq 1) } catch { }
         return @{ object = $o }
