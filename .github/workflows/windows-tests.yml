@@ -16,6 +16,11 @@ on:
         description: Version the executable must report
         required: true
         type: string
+      runner:
+        description: JSON for runs-on, from scripts/ci_pick_runner.sh (AGENTS.md rule 177)
+        required: false
+        type: string
+        default: '"windows-latest"'
 permissions:
   contents: read
 jobs:
@@ -23,7 +28,7 @@ jobs:
     # scripts/ci_go_shards.py fills four shards longest first from
     # scripts/ci-go-test-times.json; every test runs in exactly one of them.
     name: go (${{ matrix.shard }}/4)
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -67,7 +72,7 @@ jobs:
     # The workspace checks in Edge (split in three with SIMM_SHARD) and the
     # report, icon and shutdown browser checks.
     name: browser (${{ matrix.part }})
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -132,7 +137,7 @@ jobs:
   native:
     # The executable itself: metadata and identity, then a real install with a
     # visible healthy start.
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

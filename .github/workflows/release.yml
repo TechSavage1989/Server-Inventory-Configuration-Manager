@@ -33,10 +33,31 @@ env:
   SIGN_TOOL_VERSION: '0.9.1-beta.26552.4'
   SIGN_TIMESTAMP_URL: http://timestamp.acs.microsoft.com
 jobs:
+  runner:
+    # AGENTS.md rule 177: the owner's runners while enough are online, else
+    # GitHub's own Windows machines. Signing works the same on either: the OIDC
+    # token comes from the job's environment, not from the machine.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          SIMM_LABELS: ${{ vars.SIMM_WINDOWS_RUNNER }}
+          SIMM_MIN: ${{ vars.SIMM_WINDOWS_RUNNER_MIN }}
+          STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+        run: echo "runner=$(scripts/ci_pick_runner.sh)" >> "$GITHUB_OUTPUT"
   build:
     # Builds and signs once; the tests below run on these signed bytes, split
     # across machines (AGENTS.md rule 85).
-    runs-on: windows-latest
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.runner) }}
     timeout-minutes: 30
     # The "release" environment gives the OIDC token the subject
     # repo:<owner>/<repo>:environment:release, which the Entra federated
@@ -266,17 +287,18 @@ jobs:
           retention-days: 7
   tests:
     # The whole Windows suite on the signed executable, split across machines.
-    needs: build
+    needs: [runner, build]
     permissions:
       contents: read
     uses: ./.github/workflows/windows-tests.yml
     with:
       artifact: release-build
       version: ${{ needs.build.outputs.version }}
+      runner: ${{ needs.runner.outputs.runner }}
   publish:
     # A dry run builds the assets too, and stops before anything is published.
-    needs: [build, tests]
-    runs-on: windows-latest
+    needs: [runner, build, tests]
+    runs-on: ${{ fromJSON(needs.runner.outputs.runner) }}
     timeout-minutes: 20
     permissions:
       contents: write
