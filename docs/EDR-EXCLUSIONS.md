@@ -150,6 +150,7 @@ from outside with PowerShell's own remoting:
 | `Invoke-Command -VMId` (PowerShell Direct), repeated every 15 seconds for up to 15 minutes with a harmless call until Windows answers | Hyper-V host (or the remote node over WinRM), into the VM the cutover just created | The automatic fix-up after a cutover (no-touch cutover): the same fix-up steps, chosen without prompts. `Get-VMNetworkAdapter` on the host reads the new adapters' MAC addresses |
 | `msiexec.exe /x <VMware Tools product code> /qn` | Inside the new VM | Uninstalls VMware Tools. When it refuses outside VMware, Tools' own services and drivers are set not to start (registry `Start` 4, values saved first) and hidden VMware devices are removed through SetupAPI |
 | `reg.exe export`, `pnputil.exe -f -d oemNN.inf`, `sc.exe delete <name>` | Inside the new VM | Only after the VMware Tools uninstaller refused: each key is exported to the work folder, then VMware's own driver packages (never storage, network or mouse), Tools' services and drivers by exact name, its Windows Installer and uninstall entries, `HKLM\SOFTWARE\VMware, Inc.` and `Program Files\VMware\VMware Tools` are removed. Files still in use are deleted at the next restart (`MoveFileEx`) |
+| `dsregcmd.exe /status` | Inside the new VM | Every automatic fix-up, read only: reports whether Windows is joined to Entra ID (Azure AD) and whether its device keys still work after the new virtual TPM. It never leaves or joins Entra ID |
 | `shutdown.exe /r /t 60` | Inside the new VM | Only when removing VMware Tools needs a restart, after the fix-up result has been returned |
 | Data files only in `%ProgramData%\Server Inventory and Migration Manager\Guest-Migration` and a per-run folder in `%TEMP%` that is removed | Inside the machine | The recording and the undo data for IP changes. BitLocker keys come back to the application's output folder and are deleted from the machine |
 
@@ -391,6 +392,19 @@ Discovery's **Other servers** reads other Windows servers with the same inventor
 | LDAP query for enabled computer objects whose operating system names a server (read only) | The admin computer, against its own domain | Fills the picker's Active Directory list |
 
 It never copies a program or script file to the server, creates a service or scheduled task, starts a process through WMI, uses an administrative share, CredSSP or encoded commands, or changes TrustedHosts or WinRM settings.
+
+### Read Active Directory and Exchange (Discovery, optional)
+
+Discovery's **Directory and Exchange** reads a domain, an Exchange Server organization or a Microsoft 365 tenant. It only reads; nothing is installed or changed anywhere.
+
+| Behaviour | Where | Why |
+| --- | --- | --- |
+| `powershell.exe -ExecutionPolicy RemoteSigned -File Read-Directory.ps1 -Mode AD\|Exchange` (signed script, never Bypass, no encoded command), an optional account as one JSON line on standard input | The admin computer running the application | Reads the domain or Exchange organization |
+| LDAP and global catalog queries (TCP 389 and 3268) through .NET `System.DirectoryServices`, read only | The domain's domain controllers | Domain, forest, domain controllers, replication state, sites, Group Policy objects, OUs, trusts, DNS zones, DHCP authorization, accounts |
+| `New-PSSession -ConfigurationName Microsoft.Exchange -ConnectionUri http://<server>/PowerShell/ -Authentication Kerberos`, `Get-*` cmdlets only | The Exchange server named | Servers, databases, mailboxes, connectors, certificates, client addresses, hybrid configuration |
+| HTTPS to `login.microsoftonline.com` (sign-in in the default browser, a loopback listener on 127.0.0.1 for its answer) and `graph.microsoft.com` (GET requests only, read scopes) | The admin computer | Exchange Online and Microsoft 365: tenant, domains, licenses, users, groups, mailbox usage |
+
+The Microsoft 365 sign-in is kept in memory only until the application closes; Windows account passwords are kept in memory only, too. Nothing is ever written to the domain, Exchange or the tenant.
 
 ### Cutover actions (Migration plans, optional)
 

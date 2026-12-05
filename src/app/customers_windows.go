@@ -165,6 +165,7 @@ func (a *application) statusReportInput(customer string, options srOptions) srIn
 		in.Backups, in.BackupsRead = bc.Coverage, bc.ReadAt
 	}
 	in.Actions = a.vmLogFiles().AllActions(10 * srChangeLogLimit)
+	in.Directory = a.directoryRunner().Results()
 	return in
 }
 

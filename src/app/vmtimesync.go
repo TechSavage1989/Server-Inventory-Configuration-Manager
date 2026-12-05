@@ -116,4 +116,4 @@ func (p *vmHyperVPlan) CreationNotes(hyperVID, recordFolder string) []string {
 
 // vmTPMSignInNote: a new virtual TPM means Windows Hello PINs (and anything
 // else sealed to the old TPM) no longer work (2026-12-01, DESK2107VM1).
-const vmTPMSignInNote = "The new VM has a new virtual TPM, so Windows Hello PINs from the old VM do not work: sign in with the account's password (Sign-in options, the key icon). A domain account signs in once the network is put back, or from Windows' cache if it signed in on the old VM before."
+const vmTPMSignInNote = "The new VM has a new virtual TPM, so Windows Hello PINs from the old VM do not work: sign in with the account's password (Sign-in options, the key icon). A domain account signs in once the network is put back, or from Windows' cache if it signed in on the old VM before. A computer joined to Entra ID (Azure AD) kept its device keys in the old virtual TPM, so its Entra ID accounts cannot sign in until it joins again: the fix-up's Work or school account step says how."

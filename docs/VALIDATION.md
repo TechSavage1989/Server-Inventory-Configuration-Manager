@@ -2,6 +2,14 @@
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
 
+## Release preparation for 3.5.8
+
+Discovery's Directory and Exchange tool reads Active Directory over LDAP, Exchange Server through its own PowerShell endpoint and Exchange Online through Microsoft Graph, read only and from Windows Server 2012 (#567, rule 175). Entra ID joined VMs get a warning before the cutover and a read-only Work or school account step in the fix-up (#566, rule 174). Releases sign only the scripts whose source changed (#564, rule 26). The published upgrade starts from the signed v3.5.7 executable, SHA-256 53332cc56d7f2310afa8a2913932897a642851fff002be75352869ff57e95340. Reads of a real forest, Exchange Server and tenant still need field validation.
+
+## Published 3.5.7
+
+v3.5.7 was published 2026-12-02 22:08 UTC (5:08 PM Eastern) from main 2625fd4 (batch #563 with #561 and #562). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/46979772278 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.6. Stable EXE SHA-256 53332cc56d7f2310afa8a2913932897a642851fff002be75352869ff57e95340, 37646632 bytes, the baseline for the next published-upgrade check.
+
 ## Release preparation for 3.5.7
 
 A long reason, error or note folded to one line with Details now shows its whole text once when opened, ending in Less, instead of the short line above the full text (#561); it is the shared fold of every details pane, list and banner. The published upgrade starts from the signed v3.5.6 executable, SHA-256 dadc14ca4f7f46775764bcb6f6589dafa74552c9d77a246a3f0d1771260780a8. The fold on a real high-DPI screen still needs field validation.

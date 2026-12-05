@@ -108,6 +108,7 @@ async function fixture(browser,old=false){
  const hvperf={view:null,calls:[],account:''};
  const backups={view:null,calls:[],reject:{}};
  const hostArchive={records:[],full:{},calls:[]};
+ const dx={view:{sources:[],serial:1},calls:[],results:{}};
  const rd={view:{servers:[],atOnce:2,account:'',serial:1},calls:[],directory:{domain:'example.com',computers:[{name:'FS01',dns:'fs01.example.com',os:'Windows Server 2022 Standard',lastLogon:'2026-11-30T10:00:00Z'},{name:'APP02',dns:'app02.example.com',os:'Windows Server 2019 Standard',lastLogon:'2026-11-29T10:00:00Z'}]}};
  const alerts={calls:[],plans:[{id:'p1',name:'Contoso wave 1'},{id:'p2',name:'Fabrikam'}],testFail:{},settings:{enabled:false,channels:[],rules:[],repeatMinutes:60,offlineMinutes:5},history:[],oauth:null,secrets:{}};
  const vcperf={view:null,calls:[]};
@@ -295,6 +296,17 @@ async function fixture(browser,old=false){
    if(url.pathname==='/api/alerts/oauth/cancel'){if(alerts.oauth){alerts.oauth.state='failed';alerts.oauth.message='The sign-in was stopped.';}send(200,{ok:true});return;}
    if(url.pathname==='/api/alerts/history/clear'){alerts.history=[];reply();return;}
    send(404,{});return;
+  }
+  if(url.pathname==='/api/directory'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
+   if(req.method==='GET'){const id=url.searchParams.get('id');if(id){const r=dx.results[id];if(!r){send(404,{ok:false,error:'Nothing has been read from that source yet.'});return;}send(200,{ok:true,result:r});return;}send(200,{ok:true,view:dx.view});return;}
+   let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};dx.calls.push(data);const src=dx.view.sources.find(x=>x.id===data.id);const reply={ok:true};
+   if(data.action==='add'){const id='dx'+(dx.view.sources.length+1);const kn={ad:'Active Directory',exchange:'Exchange Server',online:'Exchange Online'}[data.kind];dx.view.sources.push({id,kind:data.kind,kindName:kn,name:data.kind==='online'?(data.name||'organizations'):data.name,user:data.user||'',hasPassword:!!data.password,state:data.read?(data.kind==='online'?'signin':'reading'):'new',step:'dcs',percent:10,bad:0,warn:0,signInUrl:data.kind==='online'?'https://login.example.com/authorize':''});reply.id=id;}
+   else if(data.action==='read'){if(src){src.state='reading';src.step='dcs';src.percent=40;}}
+   else if(data.action==='stop'){if(src){src.state='stopped';src.message='The read was stopped. Nothing was saved from it.';}}
+   else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
+   else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
+   else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   dx.view.serial++;reply.view=dx.view;send(200,reply);return;
   }
   if(url.pathname==='/api/remotediscovery'){if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    if(req.method==='GET'){send(200,{ok:true,view:rd.view});return;}
@@ -559,7 +571,7 @@ async function fixture(browser,old=false){
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
  try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {tidy,roleCalls,hostArchive,rd,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ return {tidy,roleCalls,hostArchive,rd,dx,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -584,7 +596,7 @@ function dcPlanFixture(id,name,source,target){const st=s=>({state:s,started:'000
 function dcReadFixture(){return {readOld:dcOldFixture(),readNew:dcNewFixture(),readFor:['DC01','DC03'],suggest:dcSettingsFixture(),preview:[{severity:'info',code:'dc-new-older',message:'Nothing blocks this plan.',action:''}]};}
 function dcFixture(){return Object.assign({plans:[dcPlanFixture('d1','HQ DC refresh')],running:{},ready:{},checks:{d1:[]},rollback:{d1:''},guide:{d1:[]},readOld:null,readNew:null,readFor:['',''],reading:false,message:'',failed:false,user:'CORP\\admin',joinUser:'',hasDsrm:true,hasLocal:false,hasNewLocal:false,signedInAccount:'CORP\\admin',logs:['09:00:00  HQ DC refresh: DC03 is a domain controller and replicates.'],suggest:null,preview:[]},dcNames);}
 // Tools live in two tabs: Discovery (Alt+1) and Migration and replication (Alt+5).
-const discoveryTools=['server','environment','hosts','others'];
+const discoveryTools=['server','environment','hosts','others','directory'];
 // apartControls finds controls pulled apart on wide windows: a tick box or
 // radio stretched wider than itself, or one standing far from its own text.
 // A fixed element (one that floats over the page, such as a button pinned
@@ -6454,6 +6466,41 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await f.page.locator('#bkRmmPath').fill('C:\\Exports\\devices.csv');await f.page.locator('#bkRmmImport').click();
   for(let i=0;i<50&&!f.backups.calls.find(c=>c.path==='/api/backups/rmm');i++){await f.page.waitForTimeout(50);}assert.equal(f.backups.calls.find(c=>c.path==='/api/backups/rmm').body.path,'C:\\Exports\\devices.csv');
   await layoutAt(f,'Backups and identity');
+ }finally{await f.close();}});
+ await check('Directory and Exchange: reads a domain, Exchange and a Microsoft 365 tenant, one line each, with findings and live progress',async()=>{const f=await fixture(browser);try{
+  const p=f.page;
+  await goTool(f,'directory');
+  await p.waitForSelector('#dxBody');
+  assert(/Nothing read yet/.test(await p.locator('#dxBody').textContent()),'an empty list says what to do');
+  // Active Directory with another account: the password goes once and is cleared.
+  await p.locator('#dxAddAD').click();await p.waitForSelector('#dxAddDialog[open]');
+  await p.locator('#dxName').fill('corp.example.com');
+  await p.locator('#dxSignInOther').check();await p.locator('#dxUser').fill('CORP\\reader');await p.locator('#dxPassword').fill('S3cret');
+  await p.locator('#dxAddGo').click();await p.waitForSelector('#dxAddDialog',{state:'hidden'});
+  const add=f.dx.calls.find(c=>c.action==='add');assert.equal(add.kind,'ad');assert.equal(add.user,'CORP\\reader');assert.equal(add.password,'S3cret');assert(add.read);
+  assert.equal(await p.locator('#dxPassword').inputValue(),'','the password is cleared');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  assert(/Domain controllers/.test(await p.locator('[data-dx-row="dx1"]').textContent()),'the row shows the running step');
+  assert((await p.locator('[data-dx-row="dx1"]').boundingBox()).height<=44,'each source is one line');
+  // Exchange needs a server name; Exchange Online opens the sign-in.
+  await p.locator('#dxAddEx').click();await p.locator('#dxAddGo').click();
+  assert(/DNS name/.test(await p.locator('#dxAddWhy').textContent()));
+  await p.locator('[data-dx-close]').first().click();
+  await p.locator('#dxAddOnline').click();assert(await p.locator('#dxSignIn').isHidden(),'Exchange Online takes no Windows account');
+  await p.locator('#dxAddGo').click();await p.waitForSelector('#dxAddDialog',{state:'hidden'});
+  assert.equal(f.dx.calls.at(-1).kind,'online');
+  // A finished read shows its findings in the details and its actions in Tasks.
+  Object.assign(f.dx.view.sources[0],{state:'done',lastRead:'2026-12-05T09:00:00Z',title:'corp.example.com',summary:'2 domain controllers, 162 users',bad:1,warn:1,folder:'C:\\Output\\Directory\\AD_corp.example.com'});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',readAt:'2026-12-05T09:00:00Z',findings:[{severity:'bad',area:'Replication',say:'DC02 fails to replicate the domain from DC01.',do:'Run repadmin /showrepl DC02.',evidence:'The RPC server is unavailable.'}],ad:{domain:'corp.example.com',netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true}],users:{total:3,enabled:2},computers:{enabled:1}}};
+  f.dx.view.serial++;
+  await p.locator('[data-dx-row="dx1"] .link-button').click();
+  await p.waitForSelector('#dxPane [data-dx-finding="bad"]');
+  assert(/repadmin/.test(await p.locator('#dxPane').textContent()));
+  await viaTask(f,'#dxPane [data-dx-report]');
+  await p.waitForFunction(()=>/opened/.test(document.getElementById('dxWhy').textContent));
+  assert.equal(f.dx.calls.at(-1).action,'report');
+  await layoutAt(f,'Directory and Exchange');
+  assert(!JSON.stringify(f.dx.view).includes('S3cret'));
  }finally{await f.close();}});
  await check('Other servers: reads Windows servers through remoting, picked by name, from Discovery or Active Directory, with checks, live progress and Report Viewer',async()=>{const f=await fixture(browser);try{
   const p=f.page;

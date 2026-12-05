@@ -1,0 +1,55 @@
+/* Directory and Exchange (rule 175): a fictional domain, Exchange Server
+   organization and Microsoft 365 tenant, read in the demo with progress.
+   Fictional names and addresses only. */
+(function(){
+'use strict';
+var X=window.__DEMO_INTERNAL__,on=X.on,ok=X.ok,bad=X.bad,now=X.now,iso=X.iso;
+var steps={ad:['connect','domain','dcs','replication','sites','policy','accounts','dns'],exchange:['connect','organization','servers','databases','mailboxes','mailflow','certificates','urls'],online:['organization','domains','licenses','users','groups','mailboxes']};
+var kindName={ad:'Active Directory',exchange:'Exchange Server',online:'Exchange Online'};
+function results(){var t=iso(now()-3*3600000);return {
+ ad:{schema:1,kind:'ad',name:'corp.example.com',readAt:t,readAs:'EXAMPLE\\svc-migrate',warnings:[],
+  ad:{server:'dc01.corp.example.com',forest:'corp.example.com',domain:'corp.example.com',netbios:'EXAMPLE',forestLevel:6,domainLevel:6,recycleBin:false,sysvol:'DFSR',fsmo:{pdc:'DC01',rid:'DC01',infrastructure:'DC01',domainNaming:'DC01',schema:'DC01'},
+   dcs:[{name:'DC01',os:'Windows Server 2016 Standard',site:'HQ',gc:true,addresses:['192.0.2.10'],replication:[{nc:'DC=corp,DC=example,DC=com',partner:'DC02',result:0,failures:0,lastSuccess:iso(now()-900000)}]},
+        {name:'DC02',os:'Windows Server 2012 R2 Standard',site:'Branch',gc:true,addresses:['198.51.100.10'],replication:[{nc:'DC=corp,DC=example,DC=com',partner:'DC01',result:1722,failures:4,lastSuccess:iso(now()-2*86400000)}]}],
+   gpos:[{name:'Default Domain Policy'},{name:'Workstation baseline'},{name:'Server baseline'}],users:{total:184,enabled:162,stale:11},computers:{total:96,enabled:90,servers:14,stale:6},exchangeOrg:'Example'},
+  findings:[{severity:'bad',area:'Replication',say:'DC02 fails to replicate the domain from DC01 (error 1722, 4 failures in a row).',do:'Run repadmin /showrepl DC02 and fix the error it names.',evidence:'The RPC server is unavailable.'},
+   {severity:'warn',area:'Forest',say:'The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.',do:'Turn it on in Active Directory Administrative Center (it cannot be turned off again).'},
+   {severity:'warn',area:'Accounts',say:'11 enabled user accounts have not signed in for 90 days.',do:'Disable or remove the ones nobody uses.'}]},
+ exchange:{schema:1,kind:'exchange',name:'exch01.corp.example.com',readAt:t,readAs:'EXAMPLE\\svc-migrate',warnings:[],
+  exchange:{server:'exch01.corp.example.com',organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition',roles:'Mailbox',site:'HQ'}],
+   databases:[{name:'DB01',server:'EXCH01',mounted:true,sizeBytes:268435456000,mailboxes:142,lastFullBackup:iso(now()-20*3600000)},{name:'DB02',server:'EXCH01',mounted:true,sizeBytes:96636764160,mailboxes:38,lastFullBackup:''}],
+   mailboxCount:180,mailboxBytes:310000000000,hybrid:{domains:['example.com']}},
+  findings:[{severity:'bad',area:'Databases',say:'DB02 has never had a full backup.',do:'Back it up with an Exchange-aware backup before moving anything.'},
+   {severity:'warn',area:'Certificates',say:'The certificate for mail.example.com ends in 24 days.',do:'Renew it and assign it to IIS and SMTP.'}]},
+ online:{schema:1,kind:'online',name:'organizations',readAt:t,readAs:'reader@example.com',warnings:[],
+  online:{name:'Example Ltd',defaultDomain:'example.com',syncEnabled:true,lastSync:iso(now()-1800000),userCount:210,guestCount:14,licensedUsers:171,mailboxCount:175,mailboxBytes:880000000000,
+   licenses:[{name:'Microsoft 365 Business Premium',total:170,used:171},{name:'Exchange Online (Plan 1)',total:20,used:12}]},
+  findings:[{severity:'bad',area:'Licenses',say:'Microsoft 365 Business Premium has 171 assigned but only 170 bought.',do:'Buy more or take licenses from people who left.'}]}
+};}
+var list=null,live={},res=null;
+function init(){if(list){return;}res=results();var t=iso(now()-3*3600000);
+ list=[{id:'dx-ad',kind:'ad',name:'corp.example.com',state:'done',lastRead:t,title:'corp.example.com',summary:'2 domain controllers, 162 users, 90 computers',bad:1,warn:2,folder:'C:\\Users\\demo\\Documents\\Server Inventory and Migration Manager\\Directory\\AD_corp.example.com',added:t},
+  {id:'dx-ex',kind:'exchange',name:'exch01.corp.example.com',state:'done',lastRead:t,title:'Example (Exchange)',summary:'1 server, 2 databases, 180 mailboxes',bad:1,warn:1,folder:'C:\\Users\\demo\\Documents\\Server Inventory and Migration Manager\\Directory\\Exchange_Example',added:t},
+  {id:'dx-on',kind:'online',name:'organizations',state:'done',lastRead:t,title:'Example Ltd',summary:'210 users, 175 mailboxes, 2 licenses',bad:1,warn:0,folder:'C:\\Users\\demo\\Documents\\Server Inventory and Migration Manager\\Directory\\ExchangeOnline_example.com',added:t,signedIn:true}];
+ res['dx-ad']=res.ad;res['dx-ex']=res.exchange;res['dx-on']=res.online;}
+function tick(){list.forEach(function(s){var l=live[s.id];if(!l){return;}var st=steps[s.kind],i=Math.floor((now()-l)/1500);
+ if(i>=st.length){delete live[s.id];s.state='done';s.step='';s.percent=0;s.lastRead=iso(now());if(!res[s.id]){var r=JSON.parse(JSON.stringify(res[s.kind]));r.name=s.name;res[s.id]=r;s.title=s.title||s.name;s.bad=r.findings.filter(function(f){return f.severity==='bad';}).length;s.warn=r.findings.length-s.bad;s.summary={ad:'2 domain controllers, 162 users, 90 computers',exchange:'1 server, 2 databases, 180 mailboxes',online:'210 users, 175 mailboxes, 2 licenses'}[s.kind];}return;}
+ s.state='reading';s.step=st[i];s.percent=Math.round(i*100/st.length);});}
+function view(){init();tick();return {view:{serial:1,sources:list.map(function(s){var v=JSON.parse(JSON.stringify(s));v.kindName=kindName[s.kind];v.hasPassword=true;return v;})}};}
+on('/api/directory',function(q){
+ init();
+ if(q.method==='GET'){var id=q.query.get('id');if(id){var r=res[id];return r?ok({result:r}):bad('Nothing has been read from that source yet.');}return ok(view());}
+ var d=q.data,s=list.filter(function(x){return x.id===d.id;})[0];
+ if(d.action==='add'){var k=d.kind;if(!steps[k]){return bad('Unknown kind.');}if(k==='exchange'&&!d.name){return bad('Type the Exchange server\u2019s DNS name.');}
+  var id2='dx-'+Math.floor(now()%1e8);list.push({id:id2,kind:k,name:k==='online'?(d.name||'organizations'):(d.name||'corp.example.com'),state:'new',added:iso(now()),user:d.user||'',bad:0,warn:0,signedIn:k==='online'});
+  if(d.read){live[id2]=now();}var v=view();v.id=id2;return ok(v);}
+ if(!s){return bad('That source is no longer listed.');}
+ if(d.action==='read'){if(live[s.id]){return bad('That source is already being read.');}live[s.id]=now();return ok(view());}
+ if(d.action==='stop'){delete live[s.id];s.state='stopped';s.message='The read was stopped. Nothing was saved from it.';return ok(view());}
+ if(d.action==='account'){s.user=d.user||'';return ok(view());}
+ if(d.action==='remove'){list=list.filter(function(x){return x!==s;});return ok(view());}
+ if(d.action==='report'){var v2=view();v2.note='The demo does not write files; the application opens the report in your browser.';return ok(v2);}
+ if(d.action==='folder'||d.action==='signin'){return ok(view());}
+ return bad('Unknown action.');
+});
+})();
