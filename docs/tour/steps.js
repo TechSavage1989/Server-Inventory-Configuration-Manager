@@ -310,6 +310,28 @@ window.TOUR_STEPS = [
       "Adapters with MACs, VMkernel ports with full subnet masks, switches, storage adapters and datastores. Build Hyper-V hosts can draft new nodes from it."
      ]
     ]
+   },
+   {
+    "name": "directory",
+    "label": "Directory and Exchange",
+    "screen": "Discovery → Directory and Exchange",
+    "pins": [
+     [
+      "#dxAddAD",
+      "Three kinds of source",
+      "Active Directory over LDAP, Exchange Server through its own PowerShell endpoint, and Exchange Online through a Microsoft 365 sign-in in your browser. Each only reads."
+     ],
+     [
+      "#dxTiles",
+      "What needs attention",
+      "Failing replication, an old Exchange version, expiring certificates, databases with no backup, over-assigned licenses: each with what to do."
+     ],
+     [
+      "#dxTable",
+      "One line per source",
+      "Each source shows its last read and its findings; the details pane holds the findings, the report and Read again."
+     ]
+    ]
    }
   ],
   "say": [
@@ -318,13 +340,15 @@ window.TOUR_STEPS = [
    "Open the vCenter's Utilization tab, then a cluster, a datastore and a VM, each with its own live figures.",
    "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it.",
    "Read a cluster by its name or address: every node is listed with its own VMs, and the first figures show with a progress bar while the nodes are read side by side.",
-   "Open Recorded hosts and press Removed: the host taken out of vCenter last week still shows its adapters and addresses."
+   "Open Recorded hosts and press Removed: the host taken out of vCenter last week still shows its adapters and addresses.",
+   "Open Directory and Exchange: the domain, the Exchange organization and the Microsoft 365 tenant each list what needs attention, and their reports join the as-built report."
   ],
   "guard": [
    "Reading changes nothing on vCenter, ESXi or Hyper-V.",
    "After a restart or an update the last server, user and inventory are open again, and a sign-in you chose to remember is used by itself.",
    "Untrusted certificates are shown with their SHA-256 thumbprint and trusted only for that exact thumbprint.",
-   "Hyper-V is read through CIM/WMI only; the Hyper-V module is not needed."
+   "Hyper-V is read through CIM/WMI only; the Hyper-V module is not needed.",
+   "Active Directory and Exchange are read with built-in Windows tools only, back to Windows Server 2012; passwords and Microsoft 365 sign-ins stay in memory."
   ]
  },
  {
