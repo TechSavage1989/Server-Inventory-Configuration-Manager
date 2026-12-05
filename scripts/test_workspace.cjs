@@ -306,6 +306,8 @@ async function fixture(browser,old=false){
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
    else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if((data.action==='browse'||data.action==='object')&&src&&src.user&&!src.hasPassword){send(409,{ok:false,needPassword:true,user:src.user,error:'Type the password for '+src.user+' again: passwords are kept only while the application is open.'});return;}
+   else if(data.action==='console'){reply.opened={aduc:'Active Directory Users and Computers',gpmc:'Group Policy Management'}[data.fix]||'The console';}
    else if(data.action==='browse'){const kids=(dx.browse||{})[String(data.dn).toLowerCase()];if(!kids){send(400,{ok:false,error:'The domain did not answer.',say:'The domain did not answer.',do:'Try again.'});return;}reply.browse={items:kids,more:false};}
    else if(data.action==='object'){reply.object={object:(dx.objects||{})[String(data.dn).toLowerCase()]||{dn:data.dn,name:data.dn.split(',')[0].slice(3),class:'user'}};}
    else if(data.action==='fixPreview'){if(!dx.preview){send(400,{ok:false,error:'Nothing to preview.'});return;}reply.preview=Object.assign({fix:data.fix,at:'2026-12-05T10:00:00Z'},dx.preview(data));}
@@ -6523,7 +6525,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,
    domainLinks:[{id:G1,order:1}],ous:[{dn:S,name:'Staff',blocked:true,gpLinks:[{id:G2,order:1,enforced:true}]}],
    gpos:[{id:G1,name:'Default Domain Policy',linkDetails:[{target:D,label:'corp.example.com',order:1}]},{id:G2,name:'Staff baseline',linkDetails:[{target:S,label:'Staff',order:1,enforced:true}]}],
-   dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],sites:[{name:'HQ',subnets:['192.0.2.0/24'],dcs:['DC01']}],users:{total:3,enabled:2},computers:{enabled:1}}};
+   dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],sites:[{name:'HQ',subnets:['192.0.2.0/24'],dcs:['DC01']}],users:{total:3,enabled:2},computers:{enabled:1},gpoCheck:true,gpoFoldersRead:true}};
   f.dx.offers.dx1=[{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns it on.',irreversible:true}];
   f.dx.results.dx2={schema:1,kind:'exchange',name:'exch01',findings:[],exchange:{organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition'}],databases:[{name:'DB02',server:'EXCH01',mounted:false}],mailboxes:[]}};
   f.dx.offers.dx2=[{id:'mountdb:DB02',kind:'mountdb',button:'Mount DB02…',title:'Mount DB02',say:'Mounts it.'}];
@@ -6570,6 +6572,52 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await layoutAt(f,'Directory tree');
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: the tree asks once for a password it no longer holds, says when policies are hidden, and offers a fitted right-click menu',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',H='{AAAAAAAA-0000-0000-0000-000000000001}';
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:1,user:'CORP\\reader',hasPassword:false});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',readAs:'CORP\\reader',gpoCheck:true,gpoFoldersRead:true,gposHidden:1,
+   domainLinks:[{id:G1,order:1}],ous:[{dn:S,name:'Staff',gpLinks:[{id:H,order:1}]}],
+   gpos:[{id:G1,name:'Default Domain Policy',linkDetails:[{target:D,label:'corp.example.com',order:1}]},{id:H,name:'Policy '+H+' (not readable)',hidden:true,links:[S],linkDetails:[{target:S,label:'Staff',order:1}]}],
+   dcs:[],sites:[],users:{total:3,enabled:2},computers:{enabled:1}}};
+  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'}],[D.toLowerCase()]:[]};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.waitForSelector('#dxTree [data-dx-node]');
+  // One password box above the tree, not an error on every folder.
+  await p.waitForSelector('#dxTreeSign:not(.hidden) #dxTreePass');
+  assert(/CORP\\reader/.test(await p.locator('#dxTreeSign').textContent()),'the box names the account the read used');
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForFunction(()=>/Type the password above the tree/.test(document.getElementById('dxTree').textContent));
+  assert(!/Could not read/.test(await p.locator('#dxTree').textContent()),'a missing password is not shown as a failed read');
+  await p.locator('[data-dx-sign]').click();
+  assert(/Type the password/.test(await p.locator('#dxTreeSignWhy').textContent()),'an empty password is refused in place');
+  await p.locator('#dxTreePass').fill('S3cret-Pass!');await p.locator('#dxTreePass').press('Enter');
+  await p.waitForSelector('[data-dx-node="obj:cn=alex rivera,'+S.toLowerCase()+'"]');
+  await p.waitForSelector('#dxTreeSign.hidden',{state:'attached'});
+  const acc=f.dx.calls.filter(c=>c.action==='account');
+  assert(acc.length===1&&acc[0].user==='CORP\\reader'&&acc[0].password==='S3cret-Pass!','the password went once, with the account the read used');
+  assert.equal(await p.locator('#dxTreePass').count(),0,'the password box is gone');
+  // Right-click a user: copies, member of and Windows' own console.
+  await p.locator('[data-dx-node="obj:cn=alex rivera,'+S.toLowerCase()+'"] .vm-inv-label').click({button:'right'});
+  await p.waitForSelector('.ctx-menu');
+  const labels=await p.locator('.ctx-menu [data-ctx]').evaluateAll(b=>b.map(x=>x.getAttribute('data-ctx')));
+  for(const l of ['Copy name','Copy distinguished name','Copy sign-in name (arivera)','Show member of','Show in Active Directory Users and Computers']){assert(labels.includes(l),'the user menu offers '+l+': '+labels.join(', '));}
+  await p.locator('.ctx-menu [data-ctx="Show in Active Directory Users and Computers"]').click();
+  await p.waitForFunction(()=>true);
+  assert(f.dx.calls.some(c=>c.action==='console'&&c.fix==='aduc'),'ADUC opens through the application');
+  // Group Policy says the list is short and why, and marks the hidden policy.
+  await p.locator('[data-dx-view="gp"]').click();
+  await p.waitForSelector('[data-dx-node="note:gp"]');
+  assert(/1 of 2 policies could not be read with CORP\\reader/.test(await p.locator('[data-dx-node="note:gp"]').textContent()),'the view says how many policies are hidden');
+  await p.locator('[data-dx-node="gpall"] .vm-inv-twisty').click();
+  assert(/Not readable/.test(await p.locator('[data-dx-node="gpo:'+H+'"]').textContent()),'the hidden policy is listed and marked');
+  await p.locator('[data-dx-node="gpo:'+H+'"] .vm-inv-label').click({button:'right'});
+  await p.waitForSelector('.ctx-menu [data-ctx="Open Group Policy Management"]');
+  assert.equal(await p.locator('.ctx-menu [data-ctx="Copy policy ID"]').count(),1,'a policy menu copies its ID');
+  await p.keyboard.press('Escape');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'the menu changed nothing');
+ }finally{await f.close();}});
  await check('Directory and Exchange: tree pages change links, inheritance and accounts through the same preview and approval',async()=>{const f=await fixture(browser);try{
   const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G2='{6AC1786C-016F-11D2-945F-00C04FB98401}',U='CN=Alex Rivera,'+S;
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});

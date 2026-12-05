@@ -371,6 +371,48 @@ function Read-AD {
         }
     }
 
+    # A policy whose permissions hide it from the reading account (security
+    # filtering that took Authenticated Users' Read away) is left out of the
+    # search without an error: matchc.org showed 2 of its policies on 3.5.9.
+    # Its links still name it, and SYSVOL lists a folder for every policy, so
+    # the tree can say how many it could not read instead of looking whole.
+    # A deleted policy can leave a link or a folder behind too, so these are
+    # "not readable", not proven hidden.
+    $seen = @{}; foreach ($g in $ad.gpos) { $seen[$g.id] = $true }
+    $ad.gpoCheck = $true
+    $hidden = 0
+    foreach ($k in @($links.Keys)) {
+        if ($k -and -not $seen[$k]) {
+            $ad.gpos += @{ name = ('Policy ' + $k + ' (not readable)'); id = $k; hidden = $true; links = @($links[$k]); linkDetails = $(if ($linkDetail[$k]) { @($linkDetail[$k]) } else { @() }) }
+            $seen[$k] = $true; $hidden++
+        }
+    }
+    $ad.gpoFoldersRead = $false
+    $ad.gpoFolders = 0
+    $dnsDomain = $ad.domain
+    if (-not $dnsDomain) { $dnsDomain = (($domainDn -replace '^DC=', '') -replace ',DC=', '.') }
+    $drive = $null
+    try {
+        $root = '\\' + $s + '\SYSVOL'
+        if ($inputs.user) {
+            $secure = ConvertTo-SecureString $inputs.password -AsPlainText -Force
+            $pc = New-Object System.Management.Automation.PSCredential($inputs.user, $secure)
+            $drive = New-PSDrive -Name ('SIMMGP' + [Guid]::NewGuid().ToString('N').Substring(0, 8)) -PSProvider FileSystem -Root $root -Credential $pc -Scope Script -ErrorAction Stop
+            $root = $drive.Name + ':'
+        }
+        $folders = @(Get-ChildItem -LiteralPath ($root + '\' + $dnsDomain + '\Policies') -Directory -ErrorAction Stop | Where-Object { $_.Name -match '^\{[0-9A-Fa-f\-]{36}\}$' })
+        $ad.gpoFolders = $folders.Count
+        $ad.gpoFoldersRead = $true
+        foreach ($f in $folders) {
+            $k = $f.Name.ToUpper()
+            if (-not $seen[$k]) { $ad.gpos += @{ name = ('Policy ' + $k + ' (not readable)'); id = $k; hidden = $true; links = @(); linkDetails = @() }; $seen[$k] = $true; $hidden++ }
+        }
+    }
+    catch { Add-Warning ('The policy folders in SYSVOL were not listed, so policies hidden from this account and linked nowhere cannot be counted: ' + $_.Exception.Message) }
+    finally { if ($drive) { try { Remove-PSDrive -Name $drive.Name -Force -ErrorAction SilentlyContinue } catch { } } }
+    $ad.gposHidden = $hidden
+    if ($hidden) { Add-Warning ([string]$hidden + ' group policies are linked or have a SYSVOL folder but could not be read with this account: their permissions hide them from it, or they were deleted and left a link or folder behind.') }
+
     Write-Step 'trusts' 60
     $ad.trusts = @()
     foreach ($r in (Find-All $s ('CN=System,' + $domainDn) '(objectClass=trustedDomain)' @('trustPartner', 'trustDirection', 'trustType', 'trustAttributes', 'whenChanged') 0 'OneLevel')) {

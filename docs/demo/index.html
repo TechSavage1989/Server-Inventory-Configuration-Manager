@@ -688,6 +688,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-obj{min-width:0;display:flex;flex-direction:column}
 .dx-modes{display:inline-flex;margin-left:auto;border:1px solid #c9d3e0;border-radius:8px;overflow:hidden}.dx-mode{border:0;background:#fff;color:#334156;padding:calc(6*var(--sp)) calc(14*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));cursor:pointer}.dx-mode+.dx-mode{border-left:1px solid #c9d3e0}.dx-mode[aria-selected=true]{background:#1d4ed8;color:#fff}
 .dx-explore{margin-top:0}.dx-tree-src{margin:calc(8*var(--sp)) calc(8*var(--sp)) 0}.dx-tree-src select{width:100%}
+.dx-tree-sign{margin:var(--s2) calc(8*var(--sp)) 0;padding:var(--s3);border:1px solid #d8dee8;border-radius:8px;background:#fff}.dx-tree-sign>p{margin:0 0 var(--s2)}.dx-sign-row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:flex-end}.dx-sign-row .vm-field{flex:1 1 140px;margin:0}.dx-sign-row .vm-field input{width:100%}
 .vm-obj-head{padding:calc(8*var(--sp)) calc(16*var(--sp)) 0;border-bottom:1px solid #e0e6ee}
 .vm-obj-crumbs{display:flex;align-items:center;gap:calc(8*var(--sp));min-height:calc(24*var(--fz))}
 .vm-obj-titlerow{display:flex;align-items:center;gap:calc(8*var(--sp));flex-wrap:wrap;margin-top:2px}
@@ -1173,7 +1174,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.5.10. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.5.11. Update checks begin after startup.</div>
         <details class="update-whatsnew hidden" id="updateWhatsNew"><summary>What&#39;s new</summary><ul class="update-notes hidden" id="updateNotes"></ul></details>
       </div>
       <div class="update-actions">
@@ -1363,6 +1364,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <label class="vm-field dx-tree-src"><span>Source</span><select id="dxTreeSource"></select></label>
               <div class="vm-inv-views" id="dxTreeViews" role="tablist" aria-label="Tree view"></div>
               <div class="vm-inv-filter"><input type="search" id="dxTreeSearch" aria-label="Filter the tree" placeholder="Filter by name" autocomplete="off" spellcheck="false"></div>
+              <div class="dx-tree-sign hidden" id="dxTreeSign"></div>
               <ul class="vm-inv-tree" id="dxTree" role="tree" aria-label="Directory"></ul>
             </nav>
             <section class="vm-obj" id="dxObj" aria-labelledby="dxObjTitle">
@@ -2655,7 +2657,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.10</strong> · Collector <strong>v3.5.10</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.11</strong> · Collector <strong>v3.5.11</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2925,8 +2927,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.5.10 · Collector v3.5.10</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.10.</div></div>
+    <div class="about-versions">Interface v3.5.11 · Collector v3.5.11</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.11.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -4692,7 +4694,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var look=dxT.look[dxLc(dn)],out=known.slice(),seen={};known.forEach(function(n){seen[n.dn?dxLc(n.dn):n.id]=true;});
     if(!look){return out;}
     if(look.state==='loading'){out.push(dxNode('note:'+dn,'note','Reading…'));return out;}
-    if(look.error){out.push(dxNode('note:'+dn,'note','Could not read: '+look.error,{retry:dn}));return out;}
+    if(look.error){out.push(dxNode('note:'+dn,'note',look.need?look.error:'Could not read: '+look.error,look.need?{}:{retry:dn}));return out;}
     vmArr(look.items).forEach(function(it){if(seen[dxLc(it.dn)]){return;}out.push(mk(it));});
     if(look.more){out.push(dxNode('note:'+dn,'note','Showing the first 2,000; open the folder in Active Directory Users and Computers for the rest.'));}
     return out;
@@ -4715,10 +4717,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var dom=ad.domainDn||'';
       if(v==='dir'){return [dxNode('ou:'+dxLc(dom),'domain',ad.domain||dom,{dn:dom,lazy:dom,kids:function(){return dxLookKids(dom,(dxOUKids(res)[dxLc(dom)]||[]).map(function(o){return dxOUNode(res,o);}),dxObjNode);},page:function(){return dxDomainPage(r,res);}})];}
       if(v==='gp'){
-        var all=vmArr(ad.gpos).slice().sort(function(a,b){return dxLc(a.name).localeCompare(dxLc(b.name));}).map(function(g){return dxNode('gpo:'+g.id,'gpo',g.name||g.id,{off:(g.flags|0)===3,sub:vmArr(g.linkDetails).length||vmArr(g.links).length?'':'Not linked',page:function(){return dxGPOPage(res,g,null);}});});
+        var all=vmArr(ad.gpos).slice().sort(function(a,b){return (a.hidden?1:0)-(b.hidden?1:0)||dxLc(a.name).localeCompare(dxLc(b.name));}).map(function(g){return dxNode('gpo:'+g.id,'gpo',g.name||g.id,{off:(g.flags|0)===3,warn:!!g.hidden,sub:g.hidden?'Not readable':(vmArr(g.linkDetails).length||vmArr(g.links).length?'':'Not linked'),page:function(){return dxGPOPage(res,g,null);}});});
         var siteKids=vmArr(ad.sites).map(function(s){var ls=[];vmArr(ad.gpos).forEach(function(g){vmArr(g.linkDetails).forEach(function(d){if(dxLc(d.label)===dxLc('Site '+s.name)){ls.push({id:g.id,order:d.order,enforced:d.enforced,disabled:d.disabled,target:d.target});}});});ls.sort(function(a,b){return a.order-b.order;});
           return dxNode('gpsite:'+dxLc(s.name),'site',s.name,{kids:function(){return ls.map(function(l){return dxGPLinkNode(res,l.target,l);});},page:function(){return dxSitePage(res,s);}});}).filter(function(n){return n.kids().length;});
         var roots=[dxGPPlace(res,dom,ad.domain||dom,'domain'),dxFolder('gpall','Group Policy objects',all,'gpo')];if(siteKids.length){roots.push(dxFolder('gpsites','Sites with policies',siteKids,'site'));}
+        // Say when the list may be short, never present it as whole: a read
+        // before 3.5.11 did not count policies hidden from the account.
+        var hid=Number(ad.gposHidden)||0,gpNote=!ad.gpoCheck?'This read is from an earlier version: read the source again to list every policy and its links, including policies the account cannot read.':hid?formatCount(hid)+' of '+formatCount(vmArr(ad.gpos).length)+' policies could not be read with '+(ad.readAs||'the account')+': their permissions hide them, or they were deleted and left a link or folder behind. Read again as a Domain Admin to see their names and settings.':(!ad.gpoFoldersRead?'SYSVOL could not be listed, so a policy hidden from the account and linked nowhere would be missing here.':'');
+        if(gpNote){roots.push(dxNode('note:gp','note',gpNote,{warn:true}));}
         return roots;
       }
       if(v==='sites'){
@@ -4845,8 +4851,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function dxTenantPage(r,res){var on=res.online;return {kind:'tenant',title:on.name,meta:[on.defaultDomain],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Default domain',on.defaultDomain],['Country',on.country],['Directory sync',on.syncEnabled?'On, last '+dxWhen(on.lastSync):'Off'],['Users',formatCount(on.userCount||0)+' ('+formatCount(on.guestCount||0)+' guests, '+formatCount(on.disabledCount||0)+' turned off)'],['Licensed users',formatCount(on.licensedUsers||0)],['Mailboxes',formatCount(on.mailboxCount||0)],['Mailbox data',formatBytesShort(on.mailboxBytes||0)]]));dxFindingsFor(b,res,function(){return true;});}}]};}
   function dxFolderPage(label,list,kind){return {kind:'folder',title:label,meta:[formatCount(list.length)+' items'],tabs:[{id:'sum',label:'Contents',count:list.length,draw:function(b){dxTable(b,'',['Name','Kind','Details'],list.filter(function(n){return n.kind!=='note';}).map(function(n){return [dxRef(n.id,n.label,''),dxKindNames[n.kind]||'',n.sub||''];}));}}]};}
   // ----- browsing on demand -----
-  function dxLook(dn,refresh){var k=dxLc(dn);dxT.look[k]={state:'loading'};request('POST','/api/directory',{action:'browse',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var b=data&&data.browse;dxT.look[k]=err?{error:typeof err==='string'?err:(err.say||String(err)),err:data&&data.error?data:err}:{state:'done',items:vmArr(b&&b.items),more:!!(b&&b.more)};dxTreeDraw(true);});}
-  function dxObject(dn,refresh){var k=dxLc(dn);dxT.obj[k]={state:'loading'};request('POST','/api/directory',{action:'object',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var o=data&&data.object;dxT.obj[k]=err?{error:typeof err==='string'?err:(err.say||String(err)),err:data&&data.error?data:err}:{state:'done',data:(o&&o.object)||{}};if(dxT.sel==='obj:'+k||dxT.sel==='ou:'+k){dxPageDraw();}});}
+  function dxLookErr(err,data){if(data&&data.needPassword){dxT.needPass={src:dxT.src,user:data.user||''};return {error:'Type the password above the tree to open this.',need:true};}return {error:typeof err==='string'?err:(err.say||String(err)),err:data&&data.error?data:err};}
+  function dxLook(dn,refresh){var k=dxLc(dn);dxT.look[k]={state:'loading'};request('POST','/api/directory',{action:'browse',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var b=data&&data.browse;dxT.look[k]=err?dxLookErr(err,data):{state:'done',items:vmArr(b&&b.items),more:!!(b&&b.more)};dxTreeDraw(true);});}
+  function dxObject(dn,refresh){var k=dxLc(dn);dxT.obj[k]={state:'loading'};request('POST','/api/directory',{action:'object',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var o=data&&data.object;dxT.obj[k]=err?dxLookErr(err,data):{state:'done',data:(o&&o.object)||{}};if(dxT.sel==='obj:'+k||dxT.sel==='ou:'+k){dxPageDraw();}});}
   // dxEnsurePath opens every container above an object found by a link.
   function dxEnsurePath(dn){var p=dxParentDN(dn);while(p&&/DC=/i.test(p)){dxT.open['ou:'+dxLc(p)]=true;if(!dxT.look[dxLc(p)]){dxLook(p);}p=dxParentDN(p);}}
   // ----- drawing -----
@@ -4859,9 +4866,31 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(on){dxTreeDraw(true);}
   }
   function dxTreeSources(){var s=byId('dxTreeSource');if(!s){return;}var rows=dxRows().filter(function(x){return x.lastRead;}),sig=rows.map(function(x){return x.id+x.lastRead;}).join('|')+dxT.src;if(s._sig===sig){return;}s._sig=sig;s.textContent='';rows.forEach(function(x){var o=document.createElement('option');o.value=x.id;o.textContent=dxName(x)+' ('+(x.kindName||x.kind)+')';s.appendChild(o);});s.value=dxT.src;s.disabled=!rows.length;}
+  // dxSignDraw asks once, above the tree, for the password of a typed
+  // account the application no longer holds (it started again since), so
+  // folders and objects open with the account the read used (3.5.10 showed
+  // "Type the password" on every OU instead).
+  function dxSignDraw(r){
+    var box=byId('dxTreeSign');if(!box){return;}
+    var need=r&&r.kind==='ad'&&r.user&&(!r.hasPassword||(dxT.needPass&&dxT.needPass.src===r.id));
+    box.classList.toggle('hidden',!need);if(!need){box.textContent='';box._sig='';return;}
+    var sig=r.id+'|'+r.user;if(box._sig===sig){return;}box._sig=sig;box.textContent='';
+    box.appendChild(el('p','migrate-help','Folders and objects are read live as '+r.user+'. Type its password once; it is kept while the application is open, and after a restart too when Remember sign-ins is on in Help > Settings.'));
+    var row=el('div','dx-sign-row'),f=el('label','vm-field'),inp=el('input','');f.appendChild(el('span','','Password for '+r.user));inp.type='password';inp.id='dxTreePass';inp.autocomplete='off';f.appendChild(inp);row.appendChild(f);
+    var go=el('button','primary-button','Open folders');go.type='button';go.setAttribute('data-dx-sign','');row.appendChild(go);
+    var cur=el('button','secondary-button','Use my current sign-in');cur.type='button';cur.setAttribute('data-dx-sign-current','');row.appendChild(cur);box.appendChild(row);
+    var why=el('p','migrate-detail','');why.id='dxTreeSignWhy';box.appendChild(why);
+    var send=function(user,pass){why.textContent='Checking…';why.className='migrate-detail';go.disabled=cur.disabled=true;
+      request('POST','/api/directory',{action:'account',id:r.id,user:user,password:pass},function(err){inp.value='';go.disabled=cur.disabled=false;if(err){why.className='migrate-detail danger';why.textContent=typeof err==='string'?err:(err.say||String(err));return;}
+        dxT.needPass=null;Object.keys(dxT.look).forEach(function(k){if(dxT.look[k]&&dxT.look[k].need){delete dxT.look[k];}});Object.keys(dxT.obj).forEach(function(k){if(dxT.obj[k]&&dxT.obj[k].need){delete dxT.obj[k];}});
+        r.hasPassword=!!pass;r.user=user;box._sig='';dxLoad();dxTreeDraw(true);});};
+    go.addEventListener('click',function(){if(!inp.value){why.className='migrate-detail danger';why.textContent='Type the password of '+r.user+'.';inp.focus();return;}send(r.user,inp.value);});
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go.click();}});
+    cur.addEventListener('click',function(){send('','');});
+  }
   function dxTreeDraw(force){
     if(dxT.mode!=='tree'){return;}dxTreeSources();
-    var r=dxTreeRow(),tree=byId('dxTree'),views=byId('dxTreeViews');
+    var r=dxTreeRow(),tree=byId('dxTree'),views=byId('dxTreeViews');dxSignDraw(r);
     if(!r){tree.textContent='';views.textContent='';tree.appendChild(el('li','vm-inv-more','Read a source first; its tree opens here.'));dxPageDraw();return;}
     var res=dxTreeResult();
     var vs=dxViews[r.kind]||[];if(!vs.some(function(v){return v[0]===dxT.view;})){dxT.view=vs[0][0];}
@@ -16622,7 +16651,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(view){vcRememberView=view;}
     var v=vcRememberView||{enabled:false,entries:[]},list=byId('vcRememberList'),st=byId('vcRememberStatus');
     byId('vcRememberOn').checked=!!v.enabled;list.textContent='';
-    vmArr(v.entries).forEach(function(e){var row=el('div','vc-remember-row');row.appendChild(el('span','selectable',e.user+(e.kind==='guest'?' (guest administrator account for fix-ups)':e.kind==='hyperv'?' on Hyper-V host '+String(e.server).replace(/^hyperv:/,''):' on '+e.server)+(mpTime(e.saved)?' (saved '+mpTime(e.saved)+')':'')));var b=el('button','secondary-button','Forget');b.type='button';b.setAttribute('data-vc-forget',e.server);row.appendChild(b);list.appendChild(row);});
+    vmArr(v.entries).forEach(function(e){var row=el('div','vc-remember-row');row.appendChild(el('span','selectable',e.user+(e.kind==='guest'?' (guest administrator account for fix-ups)':e.kind==='hyperv'?' on Hyper-V host '+String(e.server).replace(/^hyperv:/,''):e.kind==='directory'?' for '+String(e.server).replace(/^directory:(ad|exchange):/,'')+(/^directory:exchange:/.test(e.server)?' (Exchange)':' (Active Directory)'):' on '+e.server)+(mpTime(e.saved)?' (saved '+mpTime(e.saved)+')':'')));var b=el('button','secondary-button','Forget');b.type='button';b.setAttribute('data-vc-forget',e.server);row.appendChild(b);list.appendChild(row);});
     var text=err||(v.notice||'');if(!text){text=v.enabled?(vmArr(v.entries).length?'These are used again by themselves after a restart.':'The next sign-in that reads vCenter or ESXi, and the next guest administrator account, are remembered.'):'Not remembered: passwords are kept in memory only.';}
     st.textContent=text;st.className='helper'+(err?' error':'');
   }
@@ -19437,6 +19466,39 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     items.push({sep:true});items.push({label:'Copy name',icon:'copy',run:function(){ctxCopy(name,'Name');}});
     return ctxOpen(items,x,y,{label:'Actions for '+name,back:row,anchor:row});
   }
+  // Directory and Exchange's tree: actions fitted to the kind of object.
+  // Every change still goes through the page's own buttons (the guided
+  // fixes' preview and approval); the rest only read, copy or open Windows'
+  // own console.
+  function ctxDxRow(row,x,y){
+    var li=row.closest('[data-dx-node]'),n=li&&dxT.nodes[li.getAttribute('data-dx-node')];if(!n){return false;}
+    if(n.kind!=='note'){row.click();}var name=n.label,it=n.item||{},r=dxTreeRow(),items=[];
+    if(n.kind==='note'){items.push({label:'Copy text',icon:'copy',run:function(){ctxCopy(name,'Text');}});return ctxOpen(items,x,y,{label:'Note',back:li,anchor:row});}
+    var acts=byId('dxObjActions');items=ctxCollect([acts]).map(function(f){return ctxItem(f,function(){return byId('dxObjActions');});});
+    var hasKids=!!(n.kids&&(n.lazy||n.kids().length));
+    if(hasKids){items.push({label:dxT.open[n.id]?'Collapse':'Expand',run:function(){dxToggle(n);}});}
+    var tab=function(id,label){items.push({label:label,run:function(){var pg=n.page&&n.page();if(pg){dxT.tab[pg.kind]=id;}dxPageDraw();}});};
+    if(n.kind==='group'){tab('members','Show members');}
+    if(n.kind==='user'||n.kind==='computer'||n.kind==='group'){tab('memberof','Show member of');}
+    if(n.kind==='user'||n.kind==='computer'){items.push({label:'Show in Active Directory Users and Computers',run:function(){dxConsole('aduc');}});}
+    items.push({sep:true});
+    items.push({label:'Copy name',icon:'copy',run:function(){ctxCopy(name,'Name');}});
+    if(n.dn){items.push({label:'Copy distinguished name',icon:'copy',run:function(){ctxCopy(n.dn,'Distinguished name');}});}
+    if(it.account){items.push({label:'Copy sign-in name ('+it.account+')',icon:'copy',run:function(){ctxCopy(((dxTreeResult()||{}).ad||{}).netbios?((dxTreeResult()||{}).ad.netbios+'\\'+it.account):it.account,'Sign-in name');}});}
+    if(it.upn){items.push({label:'Copy user principal name',icon:'copy',run:function(){ctxCopy(it.upn,'User principal name');}});}
+    if(/^gpo:/.test(n.id)||/^gplink:/.test(n.id)){var gid=n.id.replace(/^gpo:/,'').replace(/^.*\|/,'');items.push({label:'Copy policy ID',icon:'copy',run:function(){ctxCopy(gid,'Policy ID');}});}
+    if(r&&r.kind==='ad'){
+      items.push({sep:true});
+      var gp=/^(gpo|gplink|gpou|gpsite):/.test(n.id)||n.kind==='gpo',site=n.kind==='site'||n.kind==='sitelink'||n.kind==='subnet',dns=n.kind==='zone';
+      items.push({label:'Open Active Directory Users and Computers',run:function(){dxConsole('aduc');}});
+      if(gp){items.push({label:'Open Group Policy Management',run:function(){dxConsole('gpmc');}});}
+      if(site){items.push({label:'Open Active Directory Sites and Services',run:function(){dxConsole('sites');}});}
+      if(dns){items.push({label:'Open DNS Manager',run:function(){dxConsole('dns');}});}
+    }
+    var seen={};items=items.filter(function(i){if(i.sep||i.head){return true;}var k=i.label.toLowerCase();if(seen[k]){return false;}seen[k]=1;return true;});
+    return ctxOpen(items,x,y,{label:'Actions for '+name,back:li,anchor:row});
+  }
+  function dxConsole(tool){request('POST','/api/directory',{action:'console',id:dxT.src,fix:tool},function(err,data){if(err){notice(typeof err==='string'?err:(err.say?err.say+(err['do']?' '+err['do']:''):String(err)),true);return;}notice((data&&data.opened||'The console')+' is opening.');});}
   // Any other row of a table: its own buttons, then Copy row.
   function ctxPlainRow(tr,x,y){
     var items=ctxWithConsoles(ctxCollect([tr]).map(function(f){return ctxItem(f,function(){return tr;});}),[tr]);
@@ -19448,13 +19510,14 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(!t||!t.closest||t.closest('[data-tm-key],canvas,.ctx-menu,.help-list,.menu-bar,thead')){return false;}
     var tr=t.closest('tr[data-dp-id]');if(tr&&tr.parentNode&&tr.parentNode.dpD){return ctxDpRow(tr.parentNode,tr,x,y);}
     var tree=t.closest('#vmInvTree .vm-inv-row');if(tree){return ctxTreeRow(tree,x,y);}
+    var dxr=t.closest('#dxTree .vm-inv-row');if(dxr){return ctxDxRow(dxr,x,y);}
     var row=t.closest('tbody tr');if(row&&row.cells&&row.cells.length>1&&row.closest('.shell,dialog')){return ctxPlainRow(row,x,y);}
     return false;
   }
   document.addEventListener('contextmenu',function(e){if(uiLifecycle!=='active'||allowBrowserMenu(e)){return;}if(ctxFor(e.target,e.clientX,e.clientY)){e.preventDefault();}});
   document.addEventListener('keydown',function(e){
     if(!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))||e.ctrlKey||e.altKey||e.defaultPrevented||isTyping(e.target)){return;}
-    var t=e.target,n=t&&t.closest&&(t.closest('tr')||t.closest('#vmInvTree .vm-inv-row'));if(!n){return;}var r=n.getBoundingClientRect();
+    var t=e.target,n=t&&t.closest&&(t.closest('tr')||t.closest('#vmInvTree .vm-inv-row')||(t.closest('#dxTree [data-dx-node]')&&t.closest('#dxTree [data-dx-node]').querySelector('.vm-inv-row')));if(!n){return;}var r=n.getBoundingClientRect();
     if(ctxFor(t,r.left+24,r.bottom+2)){e.preventDefault();e.stopPropagation();}
   });
 
