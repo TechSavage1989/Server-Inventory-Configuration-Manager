@@ -1737,7 +1737,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <div class="restore-alert danger hidden" id="vmGuestAdmin"><strong>Run the application as administrator</strong> to check this computer or a VM on this Hyper-V host.</div>
               <details class="vm-guest-vcenter" id="vmGuestIdentityBox">
                 <summary>Give a moved VM the old VMware VM's hardware identity (RMM and remote access agents)</summary>
-                <p class="migrate-help">RMM, monitoring and remote access agents such as ScreenConnect usually know a machine by its BIOS UUID, serial number and MAC addresses. A new Hyper-V VM gets new ones, so it can show up as a second machine. This gives the VM chosen above the old VMware VM's values. Nothing runs inside either VM. The new VM must be shut down, and vSphere is asked first that the old VM is off: two machines with one identity must never run at once.</p>
+                <p class="migrate-help">RMM, monitoring and remote access agents such as ScreenConnect usually know a machine by its BIOS UUID, serial number and MAC addresses. A new Hyper-V VM gets new ones, so it can show up as a second machine. This gives the VM chosen above the old VMware VM's values. Nothing runs inside either VM. The new VM must be shut down, and vSphere is asked first that the old VM is off: two machines with one identity must never run at once. Only VMs whose whole identity fits Hyper-V are offered: Hyper-V takes serial numbers of at most 32 characters, and VMware's own have 54, so a VMware VM qualifies only when its serial number was set by hand.</p>
                 <div class="migrate-row"><label class="vm-field">Old VMware VM<select id="vmGuestIdVm"></select></label><button class="secondary-button" id="vmGuestIdentity" type="button">Keep the old identity&hellip;</button></div>
                 <div class="migrate-detail" id="vmGuestIdentityMsg" aria-live="polite"></div>
               </details>
@@ -2123,7 +2123,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             <label class="vm-field">Network for test VMs<select id="mpTestSwitch"><option value="">Disconnected (recommended)</option></select></label>
             <div class="mp-checks">
               <label><input type="checkbox" id="mpKeepMac" checked> Keep each adapter's MAC address</label>
-              <label><input type="checkbox" id="mpKeepIdentity" checked> Keep the old VM's BIOS UUID and serial number, so RMM, monitoring and remote access agents see the same machine (test VMs get new ones)</label>
+              <label><input type="checkbox" id="mpKeepIdentity" checked> Keep the old VM's BIOS UUID and serial number, so RMM, monitoring and remote access agents see the same machine (test VMs get new ones; only for VMs whose whole identity fits Hyper-V)</label>
               <label><input type="checkbox" id="mpRoleFullRead" checked> Read SQL Server and domain controller VMs in full at their cutover instead of trusting changed block tracking (only the pieces that differ are written; the read takes longer while the old VM is shut down)</label>
               <label title="Read only. Databases online, a recent full backup, healthy replication and SYSVOL; a failing check stops the cutover before anything changes."><input type="checkbox" id="mpRoleGate" checked> Check SQL Server and domain controllers on the old server before their cutover</label>
               <label><input type="checkbox" id="mpTimeSyncOff" checked> For domain controllers, turn off Hyper-V's time synchronization on the new VM, so they keep their time from the domain and not from the host (other VMs keep it on)</label>
@@ -11183,6 +11183,27 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     renderPreflightPanel(s,[vm],'pfVm');
   }
   // vmMigratedName matches vmMigratedName in movebatch_mark.go.
+  // The old VM's hardware identity (BIOS UUID and serial number) carries
+  // over to Hyper-V only whole: half of one still shows up as a new machine,
+  // and a serial number is never shortened. Hyper-V takes serial numbers of
+  // at most 32 characters; VMware's own have 54. Keep in step with
+  // vmIdentityFitWhy in vmidentity.go. Returns "" when it fits, else why not.
+  var vmIdentitySerialLimit=32;
+  function vmIdentityWhy(vm){
+    if(!vm){return '';}var serial=String(vm.biosSerial||'').trim(),uuid=String(vm.biosUuid||'').trim();
+    if(!uuid&&!serial){return '';}// not read yet (an older inventory): the cutover says so
+    if(!/^\{?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}\}?$/.test(uuid)||/^[0{}-]+$/.test(uuid)){return 'the old VM\'s BIOS UUID is not one Hyper-V can take';}
+    if(serial&&!/^[\x20-\x7E]{1,64}$/.test(serial)){return 'the old VM\'s BIOS serial number has characters Hyper-V does not take';}
+    if(serial.length>vmIdentitySerialLimit){return (vm.source!=='hyperv'&&serial.indexOf('VMware-')===0?'VMware\'s serial number for '+vm.name:'The old VM\'s BIOS serial number')+' has '+serial.length+' characters and Hyper-V takes at most '+vmIdentitySerialLimit+', so its identity cannot carry over in full';}
+    return '';}
+  // vmIdentityOffer turns a keep-the-identity tick on or off for the VMs it
+  // covers: off, with why on hover, when none of them can keep it.
+  function vmIdentityOffer(cb,vms,want){
+    if(!cb){return 0;}vms=vmArr(vms);var fit=vms.filter(function(v){return !vmIdentityWhy(v);}).length,none=vms.length>0&&!fit;
+    var why=none?(vms.length===1?vmUpperFirst(vmIdentityWhy(vms[0])):'None of these VMs can keep its identity: '+vmIdentityWhy(vms[0]))+'. The new VM'+(vms.length===1?' gets its own':'s get their own')+' BIOS UUID and serial number.':(fit<vms.length?fit+' of '+vms.length+' VMs keep their identity; the others\' identity cannot carry over to Hyper-V and they get new ones.':'');
+    cb.disabled=none;cb.checked=!none&&!!want;offWhy(cb,none?why:'');cb.title=why;var l=cb.closest&&cb.closest('label');if(l){l.title=why;}
+    return fit;}
+  function vmUpperFirst(t){t=String(t||'');return t?t.charAt(0).toUpperCase()+t.slice(1):t;}
   function vmMigratedName(name){var p='MIGRATED - DO NOT POWER ON - ';name=String(name||'');if(name.indexOf(p)===0){return name;}return Array.from(p+name).slice(0,80).join('');}
   function vmAfterCutover(box,vm,form){
     form=form||vmAfterForm;var hv=vm.source==='hyperv',checks={};
@@ -11192,7 +11213,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       opts.push(['markSource','Rename the old VMware VM "'+vmMigratedName(vm.name)+'" and add a note saying where it moved (Roll back renames it back)',form.markSource]);
       opts.push(['fixUp','Fix the new VM up automatically once Windows starts: put back the static IP settings, gateway and DNS recorded from vCenter, remove VMware Tools and the hidden VMware adapters, bring data disks online and activate Windows',form.fixUp]);}
     else{opts.push(['fixUp','Fix the new VM up automatically once Windows starts: put back the static IP settings, gateway and DNS the Hyper-V host recorded from the running VM, remove the old hidden adapters, bring data disks online and check activation',form.fixUp]);}
-    opts.forEach(function(o){var label=el('label','vm-check'),input=document.createElement('input');input.type='checkbox';input.checked=!!o[2];input.setAttribute('data-vm-after',o[0]);input.addEventListener('change',function(){form[o[0]]=input.checked;sync();});checks[o[0]]=input;label.appendChild(input);label.appendChild(el('span','',o[1]));box.appendChild(label);});
+    opts.forEach(function(o){var label=el('label','vm-check'),input=document.createElement('input');input.type='checkbox';input.checked=!!o[2];input.setAttribute('data-vm-after',o[0]);input.addEventListener('change',function(){form[o[0]]=input.checked;sync();});checks[o[0]]=input;label.appendChild(input);label.appendChild(el('span','',o[1]));box.appendChild(label);
+      if(o[0]==='identity'){vmIdentityOffer(input,[vm],o[2]);var idWhy=vmIdentityWhy(vm);if(idWhy){label.appendChild(el('span','vm-note',' Not offered: '+idWhy+'.'));}}});
     var note=el('div','migrate-detail');note.id='vmAfterNote';box.appendChild(note);
     var panel=el('div','');box.appendChild(panel);
     function sync(){var v=vmwareState()||{},ga=v.guestAuto||{},fix=checks.fixUp&&checks.fixUp.checked;
@@ -12135,8 +12157,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(vc.getAttribute('data-serial')!==String(v.inventorySerial||0)){vc.setAttribute('data-serial',String(v.inventorySerial||0));vc.textContent='';vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(vmArr(m.nics).some(function(n){return n.guestKnown;})?'':' (VMware Tools did not report its network)');vc.appendChild(o);});if(keep){vc.value=keep;}}
     byId('vmGuestVcenterBox').classList.toggle('hidden',!vms.length);
     var idSel=byId('vmGuestIdVm'),idKeep=idSel.value;
-    var idKey=String(v.inventorySerial||0)+':'+vms.length;if(idSel.getAttribute('data-serial')!==idKey){idSel.setAttribute('data-serial',idKey);idSel.textContent='';var none=document.createElement('option');none.value='';none.textContent='The VM with the same name';idSel.appendChild(none);vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(m.biosUuid?'':' (read vCenter again first)');idSel.appendChild(o);});if(idKeep){idSel.value=idKeep;}}
-    byId('vmGuestIdentityBox').classList.toggle('hidden',!vms.length||!(f.mode==='direct'||f.mode==='hostdirect'));
+    var idKey=String(v.inventorySerial||0)+':'+vms.length;if(idSel.getAttribute('data-serial')!==idKey){idSel.setAttribute('data-serial',idKey);idSel.textContent='';var none=document.createElement('option');none.value='';none.textContent='The VM with the same name';idSel.appendChild(none);vms.slice(0,2000).forEach(function(m){var o=document.createElement('option');o.value=m.id;o.textContent=m.name+(m.biosUuid?'':' (read vCenter again first)');if(m.biosUuid&&vmIdentityWhy(m)){o.disabled=true;o.title=vmUpperFirst(vmIdentityWhy(m))+'.';o.textContent=m.name+' (its identity cannot carry over to Hyper-V)';}idSel.appendChild(o);});if(idKeep){idSel.value=idKeep;}}
+    byId('vmGuestIdentityBox').classList.toggle('hidden',!vms.some(function(m){return !vmIdentityWhy(m);})||!(f.mode==='direct'||f.mode==='hostdirect'));
     pfRender();
   }
   // The machine's account: the current sign-in reaches it over PowerShell
@@ -14466,6 +14488,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     request('POST','/api/vddk',{folder:folder},function(err,data){nw.vddkBusy=false;if(err){nw.vddkMsg=err;renderNw();return;}nwVddk=(data&&data.vddk)||{};nw.vddkMsg=nwVddk.message||'';renderNw();});
   }
   function openVddkSettings(){openSettings();var f=byId('vddkSettings');if(f&&f.scrollIntoView){f.scrollIntoView({block:'start'});}var i=byId('vddkFolder');if(i){i.focus();}}
+  function nwIdentityFits(){return nwPickedVMs().filter(function(v){return !vmIdentityWhy(v);}).length;}
   function nwPickedVMs(){var out=[];vmArr(vmInventory&&vmInventory.vms).forEach(function(vm){if(nw.picks[vm.id]){out.push(vm);}});return out;}
   function nwNetworks(){
     var names={},list=[];nwPickedVMs().forEach(function(vm){vmArr(vm.nics).forEach(function(n){var k=n.network||'';if(k&&!names[k]){names[k]=0;list.push(k);}names[k]=(names[k]||0)+1;});});
@@ -15184,7 +15207,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var o=nw.opts,isVMware=nwInvType()==='vmware';
     box.appendChild(nwHeading('Options for a migration plan'));
     box.appendChild(nwCheck('nwKeepMac','Keep each adapter\'s MAC address',o.keepMac,function(on){o.keepMac=on;}));
-    box.appendChild(nwCheck('nwKeepIdentity','Give the new VM the old VM\'s BIOS UUID and serial number, so RMM, monitoring and remote access agents (ScreenConnect and the like) see the same machine instead of a new one (test VMs always get new ones)',o.keepIdentity,function(on){o.keepIdentity=on;}));
+    var idRow=nwCheck('nwKeepIdentity','Give the new VM the old VM\'s BIOS UUID and serial number, so RMM, monitoring and remote access agents (ScreenConnect and the like) see the same machine instead of a new one (test VMs always get new ones)',o.keepIdentity,function(on){o.keepIdentity=on;});
+    box.appendChild(idRow);var idCb=idRow.querySelector('input'),idVMs=nwPickedVMs(),idFit=vmIdentityOffer(idCb,idVMs,o.keepIdentity);
+    if(idVMs.length&&idFit<idVMs.length){idRow.appendChild(el('span','vm-note',' '+(idFit?idCb.title:'Not offered: '+idCb.title)));}
     var rd=keepOpen(el('details','nw-advanced'),'nwroles',false);rd.id='nwRoleOptions';rd.appendChild(el('summary','','SQL Server and domain controllers: read in full, check the old server, time sync'));
     rd.appendChild(nwCheck('nwRoleFullRead','Read SQL Server and domain controller VMs in full at their cutover instead of trusting changed block tracking (only the pieces that differ are written; the read takes longer while the old VM is shut down)',o.roleFullRead!==false,function(on){o.roleFullRead=on;}));
     rd.appendChild(nwCheck('nwRoleGate','Check SQL Server and domain controllers on the old server before their cutover',o.roleGate!==false,function(on){o.roleGate=on;}));
@@ -15507,7 +15532,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     row('What',vmPlural(picked.length,'VM')+' from '+(vmInventory&&vmInventory.server||'')+': '+picked.slice(0,12).map(function(vm){return vm.name;}).join(', ')+(picked.length>12?' and '+(picked.length-12)+' more':'')+' (about '+formatBytesShort(nwUsedBytes())+')',0);
     row('Where',(nwRemote()?'Hyper-V host '+(nw.node||'')+(nwHvr()&&nwHvr().info.cluster?' in cluster '+nwHvr().info.cluster:'')+', run from this computer ('+vmComputer()+')':'This Hyper-V host ('+vmComputer()+')')+(nw.cluster?', highly available in its cluster':'')+'. Disks in '+(nw.copyRoot||'the host\'s default folder')+'; VMs in '+(nw.vmFolder||'the host\'s default folder')+'.',1);
     row('Networks',nwNetworks().map(function(n){var mm=nwMap(n);return n.name+' to '+(mm.sw===null?'?':(mm.sw||'not connected'))+(mm.vlan?' VLAN '+mm.vlan:'');}).join('; ')||'None',1);
-    row('How',(m?m.name:'')+': sync every '+mpDuration(o.syncMinutes*60)+', '+o.concurrency+' at once'+(Number(o.bizMbps)||Number(o.offMbps)?', bandwidth limited':'')+(o.keepMac?', MAC addresses kept':'')+(o.keepIdentity?', BIOS UUID and serial number kept':'')+(o.startVms?', new VMs started':'')+(o.ejectMedia&&nwInvType()==='vmware'&&nwPickedVMs().some(function(v){return vmArr(v.mediaImages).length>0;})?', CD/DVD images ejected before copying':'')+(o.disconnectSource&&nwInvType()==='vmware'?', old adapters disconnected after cutover':'')+(o.markSource&&nwInvType()==='vmware'?', old VM renamed MIGRATED after cutover':'')+(o.fixUp&&o.startVms&&(nwInvType()==='vmware'||nwInvType()==='hyperv')?', IP settings put back automatically':'')+(nwOfflineVMs().length?', '+vmPlural(nwOfflineVMs().length,'VM')+' copied at cutover while shut down ('+nwOfflineVMs().map(function(vm){return vm.name;}).join(', ')+')':'')+'.',2);
+    row('How',(m?m.name:'')+': sync every '+mpDuration(o.syncMinutes*60)+', '+o.concurrency+' at once'+(Number(o.bizMbps)||Number(o.offMbps)?', bandwidth limited':'')+(o.keepMac?', MAC addresses kept':'')+(o.keepIdentity&&nwIdentityFits()?', BIOS UUID and serial number kept'+(nwIdentityFits()<nwPickedVMs().length?' for '+vmPlural(nwIdentityFits(),'VM'):''):'')+(o.startVms?', new VMs started':'')+(o.ejectMedia&&nwInvType()==='vmware'&&nwPickedVMs().some(function(v){return vmArr(v.mediaImages).length>0;})?', CD/DVD images ejected before copying':'')+(o.disconnectSource&&nwInvType()==='vmware'?', old adapters disconnected after cutover':'')+(o.markSource&&nwInvType()==='vmware'?', old VM renamed MIGRATED after cutover':'')+(o.fixUp&&o.startVms&&(nwInvType()==='vmware'||nwInvType()==='hyperv')?', IP settings put back automatically':'')+(nwOfflineVMs().length?', '+vmPlural(nwOfflineVMs().length,'VM')+' copied at cutover while shut down ('+nwOfflineVMs().map(function(vm){return vm.name;}).join(', ')+')':'')+'.',2);
     var waves=nwWaveList();
     if(nw.cx){row('Cutover actions',cxSummary(nw.cx,picked),2);}
     row('When','First copies '+(nw.startMode==='at'?'at '+fmtWhen(nw.startAt):'now')+'. '+waves.map(function(w){var c=nw.cut[w]||{};return 'Wave '+w+' ('+nwPickedVMs().filter(function(vm){return nwWaveOf(vm.id)===w;}).length+'): '+(c.mode==='at'?'cut over at '+fmtWhen(c.at):'cut over when you press Cut over');}).join('; ')+'.',3);
@@ -15632,7 +15657,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       vmPlan.vms=vmArr(vmPlan.vms);
       picked.forEach(function(vm){var w=nwWaveOf(vm.id),e=vmPlanEntry(vm.id);if(!e){e={id:vm.id,name:vm.name,wave:0,hold:false,exclude:false,notes:''};vmPlan.vms.push(e);}if(e.wave!==w||e.hold||e.exclude){e.wave=w;e.hold=false;e.exclude=false;e.manual=true;}});
     }
-    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,newIdentity:!o.keepIdentity,keepTimeSync:o.timeSyncOff===false,trustRoleCBT:o.roleFullRead===false,skipRoleGate:o.roleGate===false,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,renameAfterHours:o.markSource?Number(o.renameAfterHours)||0:0,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:(nwInvType()==='vmware'||nwInvType()==='hyperv')&&o.startVms&&o.fixUp,fixUpOffline:o.fixUpOffline!==false,
+    var o=nw.opts,settings={syncMinutes:o.syncMinutes,concurrency:o.concurrency,copyRoot:trimText(nw.copyRoot),vmFolder:trimText(nw.vmFolder),testSwitch:o.testSwitch,keepMac:o.keepMac,newIdentity:!(o.keepIdentity&&nwIdentityFits()),keepTimeSync:o.timeSyncOff===false,trustRoleCBT:o.roleFullRead===false,skipRoleGate:o.roleGate===false,startVms:o.startVms,cluster:!!nw.cluster,quiesce:nwInvType()==='vmware'&&o.quiesce,disconnectSource:nwInvType()==='vmware'&&o.disconnectSource,keepSourceName:!o.markSource,renameAfterHours:o.markSource?Number(o.renameAfterHours)||0:0,ejectMedia:nwInvType()==='vmware'&&o.ejectMedia,fixUp:(nwInvType()==='vmware'||nwInvType()==='hyperv')&&o.startVms&&o.fixUp,fixUpOffline:o.fixUpOffline!==false,
       throttle:{businessMbps:Number(o.bizMbps)||0,limitMbps:Number(o.offMbps)||0,businessStart:o.bizStart,businessEnd:o.bizEnd}};
     if(o.waveConc>0){var wseen={};settings.waves=[];picked.forEach(function(vm){var w=nwWaveOf(vm.id);if(!wseen[w]){wseen[w]=true;settings.waves.push({wave:w,concurrency:Math.min(o.waveConc,o.concurrency),throttle:{limitMbps:0,businessMbps:0,businessStart:0,businessEnd:0}});}});}
     if(nw.startMode==='at'){settings.startAt=new Date(nw.startAt).toISOString();}
@@ -16308,6 +16333,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     });
     byId('mpPickCount').textContent=chosen+' chosen of '+vmArr(inv.vms).length+(f?' ('+shown+' shown'+(hidden?', '+hidden+' chosen hidden by the search':'')+')':'');
     byId('mpPickNames').textContent=chosen?'The plan moves '+vmPlural(chosen,'VM')+': '+names.join(', ')+'.':'';
+    var idCb=byId('mpKeepIdentity');if(idCb){if(idCb.getAttribute('data-want')===null){idCb.setAttribute('data-want',idCb.checked?'1':'');}if(!idCb._idWatch){idCb._idWatch=true;idCb.addEventListener('change',function(){if(!idCb.disabled){idCb.setAttribute('data-want',idCb.checked?'1':'');}});}
+      vmIdentityOffer(idCb,vmArr(inv.vms).filter(function(vm){return mpPicks[vm.id];}),idCb.getAttribute('data-want')==='1');}
     mpRenderWaveChoice(waves);
   }
   // Waves (and a rolling plan's stages) from Plan and runbook, so a stage's
@@ -16384,7 +16411,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var s=(p&&p.settings)||{};byId('mpName').value=p?p.name:'';
     var mpPt=byId('mpPoints'),ptk=s.points?String(s.points.keep):'';if(ptk&&!Array.prototype.some.call(mpPt.options,function(o){return o.value===ptk;})){mpPt.appendChild(new Option(ptk,ptk));}mpPt.value=ptk;
     byId('mpSync').value=String(s.syncMinutes||60);byId('mpConcurrency').value=String(s.concurrency||2);byId('mpCopyRoot').value=s.copyRoot||'';byId('mpVMFolder').value=s.vmFolder||'';byId('mpTestSwitch').value=s.testSwitch||'';
-    byId('mpKeepMac').checked=p?!!s.keepMac:true;byId('mpKeepIdentity').checked=!s.newIdentity;byId('mpTimeSyncOff').checked=!s.keepTimeSync;byId('mpRoleFullRead').checked=!s.trustRoleCBT;byId('mpRoleGate').checked=!s.skipRoleGate;byId('mpStartVMs').checked=p?!!s.startVms:true;byId('mpCluster').checked=!!s.cluster;byId('mpQuiesce').checked=!!s.quiesce;byId('mpDisconnect').checked=p?!!s.disconnectSource:true;byId('mpMarkSource').checked=!s.keepSourceName;mpSetRenameAfter(s.renameAfterHours);byId('mpRenameAfter').disabled=!!s.keepSourceName;byId('mpEject').checked=p?!!s.ejectMedia:true;byId('mpFixUp').checked=p?!!s.fixUp:true;var gaHost=byId('mpGaHost');gaHost.textContent='';vmGuestAutoPanel(gaHost,'mpGa');var ph=byId('mpProfileHost');ph.textContent='';if(!p||!p.id){ph.appendChild(profileBar('mpProfile',function(){return profileFromSettings(mpSettingsFromForm(),mpNetmapFromPlan());},mpUseProfile));}
+    byId('mpKeepMac').checked=p?!!s.keepMac:true;var kid=byId('mpKeepIdentity');kid.checked=!s.newIdentity;kid.disabled=false;kid.setAttribute('data-want',kid.checked?'1':'');offWhy(kid,'');kid.title='';byId('mpTimeSyncOff').checked=!s.keepTimeSync;byId('mpRoleFullRead').checked=!s.trustRoleCBT;byId('mpRoleGate').checked=!s.skipRoleGate;byId('mpStartVMs').checked=p?!!s.startVms:true;byId('mpCluster').checked=!!s.cluster;byId('mpQuiesce').checked=!!s.quiesce;byId('mpDisconnect').checked=p?!!s.disconnectSource:true;byId('mpMarkSource').checked=!s.keepSourceName;mpSetRenameAfter(s.renameAfterHours);byId('mpRenameAfter').disabled=!!s.keepSourceName;byId('mpEject').checked=p?!!s.ejectMedia:true;byId('mpFixUp').checked=p?!!s.fixUp:true;var gaHost=byId('mpGaHost');gaHost.textContent='';vmGuestAutoPanel(gaHost,'mpGa');var ph=byId('mpProfileHost');ph.textContent='';if(!p||!p.id){ph.appendChild(profileBar('mpProfile',function(){return profileFromSettings(mpSettingsFromForm(),mpNetmapFromPlan());},mpUseProfile));}
     mpRenderWaveLimits(vmArr(s.waves));byId('mpWaveLimits').open=vmArr(s.waves).length>0;
     var g=pgSettings();byId('mpGlobalNote').textContent=g&&g.bandwidth&&(g.bandwidth.limitMbps||g.bandwidth.businessMbps)?'This computer\'s own limit also applies to every plan (Help > Settings): '+pgDescribe(g.bandwidth)+'. Copies use the lower of the two.':'This computer has no bandwidth limit of its own (Help > Settings); only the plan\'s limit applies.';
     var t=s.throttle||{};byId('mpBizMbps').value=String(t.businessMbps||0);byId('mpOffMbps').value=String(t.limitMbps||0);byId('mpBizStart').value=String(p?t.businessStart||0:8);byId('mpBizEnd').value=String(p?t.businessEnd||0:18);
@@ -16941,6 +16968,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         if(cur[0]&&cur[0]!=='__off__'&&!vmArr(sel.options).some(function(o){return o.value===cur[0];})){add(cur[0],cur[0]);}}
       else{add('on','On');add('off','Off');}
       sel.value=mixed?'*':cur[0];row.appendChild(sel);
+      if(d.k==='newIdentity'){var noId=vms.filter(function(v){return v.identityWhy;});if(noId.length&&noId.length===vms.length){var idWhy=vmUpperFirst(noId[0].identityWhy)+'. '+(vms.length===1?'It gets':'They get')+' new ones whatever the plan says.';sel.disabled=true;offWhy(sel,idWhy);sel.title=idWhy;}}
       var tag=el('span','ov-tag mp-chip','');row.appendChild(tag);
       var mark=function(){var own=sel.value!==''&&sel.value!=='*';row.classList.toggle('ov-own',own);tag.textContent=own?'This VM':(sel.value==='*'?'Mixed':'Plan');tag.className='ov-tag mp-chip'+(own?' warning':'');};
       sel.addEventListener('change',mark);mark();rows.appendChild(row);});

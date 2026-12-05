@@ -101,6 +101,39 @@ func vmCleanBIOSSerial(serial string) string {
 	return serial
 }
 
+// vmIdentityFitWhy says whether the old VM's whole hardware identity, its
+// BIOS UUID and serial number, can be given to a new Hyper-V VM. It returns ""
+// when it can, else why not in plain words. Half an identity is never kept:
+// a VM that keeps the UUID but gets a new serial number still shows up in
+// RMM and backup consoles as a new machine (MCHCAI, 2026-12-01), so the
+// option is offered only where both carry over. A serial number is never
+// shortened to fit.
+func vmIdentityFitWhy(vm vmMachine) string {
+	serial := strings.TrimSpace(vm.BIOSSerial)
+	switch {
+	case strings.TrimSpace(vm.BIOSUUID) == "" && serial == "":
+		return "the inventory has no BIOS UUID or serial number for " + vm.Name + " (it was read by an older version); read its server again in Discovery"
+	case vmIdentityGUIDFor(vm) == "":
+		return "the old VM's BIOS UUID is not one Hyper-V can take"
+	case serial != "" && vmCleanBIOSSerial(serial) == "":
+		return "the old VM's BIOS serial number has characters Hyper-V does not take"
+	case len(serial) > vmHyperVSerialLimit:
+		if vm.Source != vmSourceHyperV && strings.HasPrefix(serial, "VMware-") {
+			return fmt.Sprintf("VMware's serial number for %s has %d characters and Hyper-V takes at most %d, so its identity cannot carry over in full", vm.Name, len(serial), vmHyperVSerialLimit)
+		}
+		return fmt.Sprintf("the old VM's BIOS serial number has %d characters and Hyper-V takes at most %d, so its identity cannot carry over in full", len(serial), vmHyperVSerialLimit)
+	}
+	return ""
+}
+
+// vmUpperFirst starts a sentence with a capital letter.
+func vmUpperFirst(text string) string {
+	if text == "" {
+		return text
+	}
+	return strings.ToUpper(text[:1]) + text[1:]
+}
+
 // vmwareSerialFor returns the serial number VMware gives a VM's BIOS: the
 // VM's own serialNumber setting when one is set, else "VMware-" and the BIOS
 // UUID's sixteen bytes in hex ("VMware-42 1c ... 5e-6f ... 78"), or without
@@ -301,6 +334,9 @@ func vmIdentitySourceFor(inventory *vmInventory, name, sourceID string) (vmMachi
 	}
 	if vmBIOSGUIDText(vm.BIOSUUID) == "" {
 		return vmMachine{}, errors.New("the inventory has no BIOS UUID for " + vm.Name + " (it was read by an older version); read vCenter again in Discovery")
+	}
+	if why := vmIdentityFitWhy(vm); why != "" {
+		return vmMachine{}, errors.New(why + "; nothing was changed")
 	}
 	return vm, nil
 }

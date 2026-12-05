@@ -4547,7 +4547,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Hardware identity: cutover keeps the old BIOS UUID, serial number and MAC addresses by default, and Prepare and fix up gives a moved VM the old identity',async()=>{const f=await fixture(browser);try{
-  const inv=vmwareInventoryFixture();inv.vms.forEach((v,i)=>{v.biosUuid='421c5e6f-0a1b-2c3d-4e5f-6071829300'+String(10+i);v.biosSerial='VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 00 '+String(10+i);});
+  const inv=vmwareInventoryFixture();inv.vms.forEach((v,i)=>{v.biosUuid='421c5e6f-0a1b-2c3d-4e5f-6071829300'+String(10+i);v.biosSerial=v.name==='APP01'?'SRV-APP01-0042':'VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 00 '+String(10+i);});
   f.vm.inventory=inv;f.vm.plan=vmwarePlanFixture();
   Object.assign(f.state.vmware,{status:'connected',server:'vc01.example.com',account:'administrator@vsphere.local',summary:vmwareSummaryFixture(),inventorySerial:1,canPrepare:true,hyperVHere:true,guestAuto:{user:'EXAMPLE\\admin',hasPassword:true}});
   assert(await f.page.locator('#mpKeepIdentity').isChecked(),'new plans keep the old identity by default');
@@ -4559,6 +4559,8 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert((await f.page.locator('#vmGuestIdentityBox').textContent()).includes('two machines with one identity must never run at once'));
   await f.page.waitForFunction(()=>document.querySelectorAll('#vmGuestVmPick option').length===3);
   await f.page.locator('#vmGuestVmPick').selectOption('DC02');
+  // Only a whole identity carries over: VMware's own 54-character serial numbers never fit Hyper-V's 32, so those VMs cannot be chosen.
+  const offIds=await f.page.locator('#vmGuestIdVm option:disabled').allTextContents();assert(offIds.length>0&&offIds.every(t=>t.includes('cannot carry over to Hyper-V')),JSON.stringify(offIds));
   await f.page.locator('#vmGuestIdVm').selectOption({label:'APP01'});
   assert(!await f.page.locator('#vmGuestIdentity').isDisabled());
   await f.page.locator('#vmGuestIdentity').click();

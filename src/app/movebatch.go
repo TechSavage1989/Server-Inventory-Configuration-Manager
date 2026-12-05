@@ -2659,6 +2659,9 @@ type mbVMView struct {
 	RoleWhy string   `json:"roleWhy,omitempty"`
 	// Found are the server roles shown beside the VM (vmRoleBadges).
 	Found []vmRoleHit `json:"found,omitempty"`
+	// IdentityWhy says why the old VM's hardware identity cannot carry
+	// over to Hyper-V (vmIdentityFitWhy), "" when it can or is not known.
+	IdentityWhy string `json:"identityWhy,omitempty"`
 }
 
 type mbPlanView struct {
