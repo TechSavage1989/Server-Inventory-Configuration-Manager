@@ -5,8 +5,8 @@ window.TOUR_SHOTS = {
  "height": 900,
  "shots": {
   "this-server": {
-   "screen": "Discovery → This server",
-   "sha256": "aec66246893e1229d3b878f31e79c8a37847abc6cc3a1bcc844dd4674feb2c86",
+   "screen": "Discovery → Servers",
+   "sha256": "3829895c05708484785b1839cc0eb39a9ecc42487ef14bdf0cec53e686009297",
    "selectors": [
     "#discoveryNav [data-tool=\"server\"]",
     "#outputPath",
@@ -22,19 +22,19 @@ window.TOUR_SHOTS = {
     ],
     [
      39.5,
-     21.2
+     25
     ],
     [
      39.5,
-     34.4
+     38.2
     ],
     [
      45.2,
-     42.3
+     46.1
     ],
     [
      40.3,
-     53.6
+     57.4
     ],
     [
      87.5,
