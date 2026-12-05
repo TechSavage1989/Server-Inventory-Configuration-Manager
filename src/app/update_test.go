@@ -38,6 +38,29 @@ func TestValidateManifest(t *testing.T) {
 	if err := validateManifest(&bad); err == nil {
 		t.Fatal("wrong update asset name was accepted")
 	}
+
+	// After the move to the TechSavageWorks organization, GitHub reports the
+	// new owner; both owners are accepted, nobody else, and one manifest
+	// names one owner.
+	moved := *manifest
+	moved.ReleaseURL = "https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/tag/v3.2.1"
+	moved.Asset.URL = "https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/download/v3.2.1/Server-Inventory-Configuration-Manager.exe"
+	if err := validateManifest(&moved); err != nil {
+		t.Fatalf("manifest from the TechSavageWorks organization rejected: %v", err)
+	}
+	for _, owner := range []string{"evil", "techsavageworks", "TechSavageWorks-evil"} {
+		bad = moved
+		bad.ReleaseURL = "https://github.com/" + owner + "/Server-Inventory-Configuration-Manager/releases/tag/v3.2.1"
+		bad.Asset.URL = "https://github.com/" + owner + "/Server-Inventory-Configuration-Manager/releases/download/v3.2.1/Server-Inventory-Configuration-Manager.exe"
+		if err := validateManifest(&bad); err == nil {
+			t.Fatalf("manifest from owner %q was accepted", owner)
+		}
+	}
+	bad = moved
+	bad.Asset.URL = manifest.Asset.URL
+	if err := validateManifest(&bad); err == nil {
+		t.Fatal("a manifest mixing both owners was accepted")
+	}
 }
 
 func TestBinaryIdentityMarker(t *testing.T) {

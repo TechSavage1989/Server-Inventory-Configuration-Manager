@@ -372,7 +372,8 @@ func validateManifest(manifest *updateManifest) error {
 	if strings.TrimSpace(manifest.ReleaseURL) == "" {
 		return errors.New("update manifest release URL is missing")
 	}
-	if manifest.ReleaseURL != repositoryURL+"/releases/tag/v"+manifest.Version {
+	releaseOwner, ok := repositoryURLOwner(manifest.ReleaseURL, "/releases/tag/v"+manifest.Version)
+	if !ok {
 		return errors.New("release URL does not match the expected repository/version")
 	}
 	if err := validateHTTPSURL(manifest.ReleaseURL); err != nil {
@@ -381,7 +382,9 @@ func validateManifest(manifest *updateManifest) error {
 	if manifest.Asset.Name != stableExecutableName {
 		return fmt.Errorf("unexpected update asset %q", manifest.Asset.Name)
 	}
-	if manifest.Asset.URL != repositoryURL+"/releases/download/v"+manifest.Version+"/"+stableExecutableName {
+	// Either accepted owner (repositoryOwners), but the same one as the
+	// release URL: one manifest describes one release.
+	if assetOwner, ok := repositoryURLOwner(manifest.Asset.URL, "/releases/download/v"+manifest.Version+"/"+stableExecutableName); !ok || assetOwner != releaseOwner {
 		return errors.New("asset URL does not match the expected repository/version")
 	}
 	if err := validateHTTPSURL(manifest.Asset.URL); err != nil {
@@ -406,6 +409,14 @@ func newUpdateHTTPClient() *http.Client {
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 8 {
 				return errors.New("too many update redirects")
+			}
+			// The Test channel's release listing (api.github.com) may be
+			// redirected only to the listing again: after the repository
+			// moves, GitHub answers the old owner's address with a 301 to
+			// /repositories/<id>/releases. api.github.com is never allowed
+			// for any other request or path.
+			if len(via) > 0 && isReleasesAPIURL(via[0].URL) && isReleasesAPIURL(req.URL) {
+				return nil
 			}
 			if validateHTTPSURL(req.URL.String()) != nil {
 				return fmt.Errorf("redirected to untrusted update URL %q", req.URL.String())
