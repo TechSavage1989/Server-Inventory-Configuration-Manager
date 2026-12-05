@@ -2,6 +2,14 @@
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
 
+## Release preparation for 3.5.9
+
+Directory and Exchange offers guided fixes on its findings: turn on the Active Directory Recycle Bin, add a global catalog, turn off ticked stale accounts and mount a dismounted Exchange database, each previewed, approved, recorded and undone where possible (#571, rule 176). A domain read refused by the domain ("An operations error occurred", a local account or a sign-in with no domain credentials) now says so in plain words with Change account (#571, rule 175). The published upgrade starts from v3.5.8. Not field-validated on a real domain or Exchange server.
+
+## Published 3.5.8
+
+v3.5.8 was published 2026-12-05 11:50 UTC from main 64c02e2 (batch #565 with #564, #566, #567 and #568). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/47515345073 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.7. Stable EXE SHA-256 4a267e34d9928f65695ecc99d7b7540b99eacd9e9b87bde0ef67b79910b5e431, 38110504 bytes.
+
 ## Release preparation for 3.5.8
 
 Discovery's Directory and Exchange tool reads Active Directory over LDAP, Exchange Server through its own PowerShell endpoint and Exchange Online through Microsoft Graph, read only and from Windows Server 2012 (#567, rule 175). Entra ID joined VMs get a warning before the cutover and a read-only Work or school account step in the fix-up (#566, rule 174). Releases sign only the scripts whose source changed (#564, rule 26). The published upgrade starts from the signed v3.5.7 executable, SHA-256 53332cc56d7f2310afa8a2913932897a642851fff002be75352869ff57e95340. Reads of a real forest, Exchange Server and tenant still need field validation.

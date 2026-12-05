@@ -1,4 +1,8 @@
-## Directory and Exchange discovery (unreleased, AGENTS rule 175)
+## Guided directory fixes (unreleased, AGENTS rule 176)
+
+Directory and Exchange now offers a few fixes on its findings: turn on the Active Directory Recycle Bin, make a domain controller a global catalog when the domain has only one, turn off the stale user or computer accounts the operator ticks, and mount a dismounted Exchange database. `Set-Directory.ps1` (PowerShell 3.0, signed) plans every change read only, then applies only the approved list after re-planning, through LDAP or Exchange's own session; each apply is recorded under the source's `Changes` folder with an undo where the change can be undone, and the source is read again. Tests: `directory_fix_test.go`, the workspace check "a guided fix is previewed, approved by name, recorded and undone", the demo. Not field-validated on a real domain or Exchange server.
+
+## Directory and Exchange discovery (3.5.8, AGENTS rule 175)
 
 Discovery's **Directory and Exchange** tool reads Active Directory (LDAP and the global catalog through System.DirectoryServices), Exchange Server (its own PowerShell endpoint over Kerberos, `Get-*` only) and Exchange Online / Microsoft 365 (Microsoft Graph, read scopes, sign-in in the default browser with PKCE and a loopback listener). `Read-Directory.ps1` (PowerShell 3.0, signed in `release.yml`) runs on the admin computer; `directory.go`, `directory_graph.go` and `directory_report.go` hold the runner, the Graph client, findings and the report (also a section of the as-built report). Reads are saved under `<output folder>\Directory\<kind>_<name>\directory.json` with 20 earlier reads in History. Passwords and the Microsoft 365 sign-in stay in memory. Tests: `directory_test.go` (fake engine, fake Graph, store holds no secret, the script only reads) and the workspace check "Directory and Exchange". Not field-validated: a real forest with several domains and sites, Exchange 2013 to Subscription Edition, and a real tenant (Graph permissions need admin consent for Directory.Read.All and Reports.Read.All in many tenants). Configuration (guided fixes) is the next phase.
 
@@ -17,6 +21,14 @@ All jobs and servers' Write reports… opens a wizard: pick any of six reports (
 ## Release preparation for 3.5.5
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
+
+## Release preparation for 3.5.9
+
+Directory and Exchange offers guided fixes on its findings: turn on the Active Directory Recycle Bin, add a global catalog, turn off ticked stale accounts and mount a dismounted Exchange database, each previewed, approved, recorded and undone where possible (#571, rule 176). A domain read refused by the domain ("An operations error occurred", a local account or a sign-in with no domain credentials) now says so in plain words with Change account (#571, rule 175). The published upgrade starts from v3.5.8. Not field-validated on a real domain or Exchange server.
+
+## Published 3.5.8
+
+v3.5.8 was published 2026-12-05 11:50 UTC from main 64c02e2 (batch #565 with #564, #566, #567 and #568). Publish Release run https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager/actions/runs/47515345073 passed: signed build, the whole Windows suite on the signed bytes, publication and the published upgrade from v3.5.7. Stable EXE SHA-256 4a267e34d9928f65695ecc99d7b7540b99eacd9e9b87bde0ef67b79910b5e431, 38110504 bytes.
 
 ## Release preparation for 3.5.8
 
