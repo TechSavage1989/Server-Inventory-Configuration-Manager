@@ -51,8 +51,16 @@ func identityVM() vmMachine {
 		Disks: []vmDisk{{Label: "Hard disk 1"}}, NICs: []vmNIC{{Label: "Network adapter 1", Network: "LAN", MAC: "00:50:56:aa:bb:cc"}}}
 }
 
+// fittingIdentityVM is a VMware VM whose serialNumber setting gives it a
+// serial number Hyper-V can take, so its whole identity carries over.
+func fittingIdentityVM() vmMachine {
+	vm := identityVM()
+	vm.BIOSSerial = "SRV-APP01-0042"
+	return vm
+}
+
 func TestCutoverGivesTheNewVMTheOldIdentity(t *testing.T) {
-	plan, err := vmHyperVPlanFor(identityVM(), nil, vmHyperVOptions{Disks: []string{`D:\Copies\APP01\disk1.vhdx`}, Switches: map[string]string{"LAN": "External"}, KeepMAC: true, KeepIdentity: true})
+	plan, err := vmHyperVPlanFor(fittingIdentityVM(), nil, vmHyperVOptions{Disks: []string{`D:\Copies\APP01\disk1.vhdx`}, Switches: map[string]string{"LAN": "External"}, KeepMAC: true, KeepIdentity: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +68,7 @@ func TestCutoverGivesTheNewVMTheOldIdentity(t *testing.T) {
 		t.Fatalf("plan %+v", plan)
 	}
 	script := plan.Script()
-	for _, want := range []string{"'BIOSGUID' '{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}'", "'BIOSSerialNumber' 'VMware-42 1c 5e 6f 0a 1b 2c 3d-4e 5f 60 71 82 93 a4 b5'", "ModifySystemSettings($settings.GetText(1))", vmIdentityKept, vmIdentityFailed} {
+	for _, want := range []string{"'BIOSGUID' '{6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5}'", "'BIOSSerialNumber' 'SRV-APP01-0042'", "ModifySystemSettings($settings.GetText(1))", vmIdentityKept, vmIdentityFailed} {
 		if !strings.Contains(script, want) {
 			t.Fatalf("script lacks %q:\n%s", want, script)
 		}
@@ -79,7 +87,7 @@ func TestCutoverGivesTheNewVMTheOldIdentity(t *testing.T) {
 	plan.noteReport(vmIdentityFailed + " BIOS serial number: The parameter is incorrect.")
 	plan.noteReport(vmClusterRoleAdded)
 	notes := plan.IdentityNotes()
-	if plan.ClusterResult != vmClusterRoleAdded || len(notes) != 2 || !strings.Contains(notes[0], "kept the old VM's BIOS UUID") || !strings.Contains(notes[1], "refused the old VM's BIOS serial number") {
+	if plan.ClusterResult != vmClusterRoleAdded || len(notes) != 2 || !strings.Contains(notes[0], "kept the old VM's BIOS UUID") || !strings.Contains(notes[1], "BIOS serial number: The parameter is incorrect. was not given") {
 		t.Fatalf("notes %q, cluster %q", notes, plan.ClusterResult)
 	}
 }
@@ -98,7 +106,7 @@ func TestNewIdentityWhenUntickedOrUnknown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(plan.Script(), "Set-SimmIdentity") || len(plan.Warnings) == 0 || !strings.Contains(plan.Warnings[len(plan.Warnings)-1], "Read the source again") {
+	if strings.Contains(plan.Script(), "Set-SimmIdentity") || len(plan.Warnings) == 0 || !strings.Contains(plan.Warnings[len(plan.Warnings)-1], "read its server again in Discovery") {
 		t.Fatalf("an older inventory must warn and keep Hyper-V's values: %q", plan.Warnings)
 	}
 }
@@ -115,7 +123,12 @@ func TestTestVMsNeverGetTheOldIdentity(t *testing.T) {
 }
 
 func TestAMovedVMGetsTheOldIdentityOnlyWhileBothAreOff(t *testing.T) {
-	old := identityVM()
+	long := identityVM()
+	long.ID = "vm-9"
+	if _, err := vmIdentitySourceFor(&vmInventory{VMs: []vmMachine{long}}, "APP01", ""); err == nil || !strings.Contains(err.Error(), "cannot carry over in full") {
+		t.Fatalf("VMware's 54-character serial must be refused, not shortened: %v", err)
+	}
+	old := fittingIdentityVM()
 	old.ID = "vm-42"
 	inventory := &vmInventory{Server: "vcenter.example.com", VMs: []vmMachine{old, {Name: "OTHER", ID: "vm-7"}}}
 	if _, err := vmIdentitySourceFor(nil, "APP01", ""); err == nil {
@@ -191,15 +204,15 @@ func TestTheNewVMGetsTheUUIDAsTheGuestSawIt(t *testing.T) {
 }
 
 func TestTheFixUpChecksTheIdentityTheCutoverGave(t *testing.T) {
-	plan, err := vmHyperVPlanFor(identityVM(), nil, vmHyperVOptions{Disks: []string{`D:\c\disk1.vhdx`}, KeepIdentity: true})
+	plan, err := vmHyperVPlanFor(fittingIdentityVM(), nil, vmHyperVOptions{Disks: []string{`D:\c\disk1.vhdx`}, KeepIdentity: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	plan.noteReport(vmIdentityKept + " BIOS UUID " + plan.BIOSGUID)
 	plan.noteReport(vmIdentityFailed + " BIOS serial number: The parameter is incorrect.")
 	notes := plan.CreationNotes("AAAA-1111", "")
-	if !strings.Contains(strings.Join(notes, " "), "32") {
-		t.Fatalf("a refused long serial must say why: %q", notes)
+	if !strings.Contains(strings.Join(notes, " "), "keeps the value Hyper-V chose") {
+		t.Fatalf("a refused serial must say so: %q", notes)
 	}
 	base, _ := guestAutoFixPlan(identityVM(), guestAutoFixDefaults())
 	withCheck := string(guestAddIdentityCheck(base, "{aaaa-1111}"))
@@ -208,5 +221,51 @@ func TestTheFixUpChecksTheIdentityTheCutoverGave(t *testing.T) {
 	}
 	if got := string(guestAddIdentityCheck(base, "other")); got != string(base) {
 		t.Fatalf("a VM given no identity gets no check: %s", got)
+	}
+}
+
+// James, 2026-12-05: "make it only an option for compatible migrations".
+// VMware's own serial numbers (54 characters) never fit Hyper-V's 32, so a
+// VMware VM keeps no part of its identity (half of one still shows up as a
+// new machine) and is never given a shortened serial number; a VM whose whole
+// identity fits keeps it.
+func TestOnlyAWholeIdentityCarriesOver(t *testing.T) {
+	if why := vmIdentityFitWhy(identityVM()); !strings.Contains(why, "54 characters") || !strings.Contains(why, "at most 32") {
+		t.Fatalf("VMware's default serial must not fit: %q", why)
+	}
+	plan, err := vmHyperVPlanFor(identityVM(), nil, vmHyperVOptions{Disks: []string{`D:\c\disk1.vhdx`}, KeepIdentity: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.BIOSGUID != "" || plan.BIOSSerial != "" || strings.Contains(plan.Script(), "Set-SimmIdentity") {
+		t.Fatalf("a VM whose identity does not fit must keep none of it: %+v", plan)
+	}
+	if !strings.Contains(strings.Join(plan.Warnings, " "), "gets its own BIOS UUID and serial number") {
+		t.Fatalf("the plan must say why: %q", plan.Warnings)
+	}
+	for serial, fits := range map[string]bool{
+		strings.Repeat("A", 32): true,
+		strings.Repeat("A", 33): false,
+		"":                      true,
+		"bad\x01serial":         false,
+	} {
+		vm := identityVM()
+		vm.BIOSSerial = serial
+		if got := vmIdentityFitWhy(vm) == ""; got != fits {
+			t.Errorf("serial %q: fits %v, want %v", serial, got, fits)
+		}
+		plan, err := vmHyperVPlanFor(vm, nil, vmHyperVOptions{Disks: []string{`D:\c\disk1.vhdx`}, KeepIdentity: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fits && (plan.BIOSGUID == "" || plan.BIOSSerial != strings.TrimSpace(serial)) || !fits && (plan.BIOSGUID != "" || plan.BIOSSerial != "") {
+			t.Errorf("serial %q: plan kept %q %q", serial, plan.BIOSGUID, plan.BIOSSerial)
+		}
+	}
+	// A Hyper-V source's serial number (30 characters) carries over whole.
+	hv := identityVM()
+	hv.Source, hv.BIOSUUID, hv.BIOSSerial = vmSourceHyperV, "6F5E1C42-1B0A-3D2C-4E5F-60718293A4B5", "1234-5678-9012-3456-7890-1234-56"
+	if why := vmIdentityFitWhy(hv); why != "" {
+		t.Fatalf("a Hyper-V source must fit: %q", why)
 	}
 }

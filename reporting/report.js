@@ -8,6 +8,7 @@
     var details = Array.prototype.slice.call(document.querySelectorAll('details.dataset'));
     var summaryId = root.getAttribute('data-default-section');
     var currentIndex = 0, matches = [], matchIndex = -1, printState = null, lastQuery = '', absentCount = 0;
+    var backStack = [], backing = false, backButton = null;
     function byId(id) { return document.getElementById(id); }
     function toArray(list) { return Array.prototype.slice.call(list); }
     function formatNumber(value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -56,6 +57,12 @@
             buttons[j].parentNode.classList.toggle('active', active);
         }
         markSubsectionLink(anchor);
+        var place = anchor || selectedId;
+        if (backing) { backing = false; }
+        else if (backStack[backStack.length-1] !== place) { backStack.push(place); if (backStack.length > 200) { backStack.shift(); } }
+        if (backButton) { backButton.hidden = backStack.length < 2; }
+        var group = buttons[currentIndex].parentNode;
+        if (group.classList.contains('has-tree')) { group.classList.add('open'); group.querySelector('.nav-twisty').setAttribute('aria-expanded','true'); }
         byId('section-label').textContent = buttons[currentIndex].getAttribute('data-title') + ' / ' + (currentIndex+1) + ' of ' + buttons.length;
         byId('previous-section').disabled = currentIndex === 0;
         byId('next-section').disabled = currentIndex === buttons.length-1;
@@ -452,6 +459,50 @@
             var section=parentSection(button), panels=section.querySelectorAll('details');
             for (var i=0; i<panels.length; i++) { panels[i].open=button.getAttribute('data-details-action') === 'expand'; }
         }); }(expandButtons[e]));
+    }
+    // The sections form a tree: each opens to its datasets, with their row
+    // counts in CSS-generated text so search and copy return only report data.
+    var navGroups = document.querySelectorAll('.nav-group');
+    for (var ng=0; ng<navGroups.length; ng++) {
+        (function(group) {
+            var list = group.querySelector('.subsection-list');
+            if (!list) { return; }
+            var twisty = document.createElement('button');
+            twisty.type = 'button'; twisty.className = 'nav-twisty'; twisty.setAttribute('aria-expanded','false');
+            twisty.setAttribute('aria-label','Show the parts of '+(group.querySelector('.section-main-button').getAttribute('data-title')||'this section'));
+            twisty.addEventListener('click',function() { var open = group.classList.toggle('open'); twisty.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+            group.insertBefore(twisty, group.firstChild); group.classList.add('has-tree');
+            toArray(list.querySelectorAll('.subsection-nav-button')).forEach(function(link) {
+                var target = byId(link.getAttribute('data-anchor'));
+                if (!target) { return; }
+                var count = 0;
+                if (target.matches && target.matches('details.dataset')) {
+                    if (target.classList.contains('dataset-empty')) { return; }
+                    var table = target.querySelector('table');
+                    if (!table || !table.tBodies.length) { return; }
+                    count = table.tBodies[0].rows.length;
+                } else {
+                    var holder = target.closest ? target.closest('.subsection-group') : null;
+                    if (!holder) { return; }
+                    count = toArray(holder.querySelectorAll('details.dataset')).filter(function(p){ return !p.classList.contains('dataset-empty'); }).length;
+                }
+                if (count) { link.setAttribute('data-count', formatNumber(count)); }
+            });
+        }(navGroups[ng]));
+    }
+    // Back returns through the sections and parts opened in this window.
+    var coverActions = document.querySelector('.cover-actions');
+    if (coverActions) {
+        backButton = document.createElement('button');
+        backButton.type = 'button'; backButton.id = 'report-back'; backButton.className = 'quiet-button'; backButton.textContent = 'Back'; backButton.hidden = backStack.length < 2;
+        backButton.addEventListener('click',function() {
+            if (backStack.length < 2) { return; }
+            backStack.pop(); backing = true;
+            var id = backStack[backStack.length-1], index = indexById(id);
+            if (index >= 0) { activate(index,true,''); } else { revealId(id); }
+            backing = false;
+        });
+        coverActions.appendChild(backButton);
     }
     byId('previous-section').addEventListener('click',function() { activate(currentIndex-1,true,''); });
     byId('next-section').addEventListener('click',function() { activate(currentIndex+1,true,''); });

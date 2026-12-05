@@ -1,3 +1,9 @@
+## Release preparation for 3.5.10
+
+Discovery's This server and Other servers are one Servers tool with a switch at its top that opens the way used last (#572, rule 172). The Directory and Exchange report, and Write reports' directory kind, is an object tree with Directory, Group Policy and Exchange views, object pages, breadcrumbs and Back (#573, rule 177). The published upgrade starts from v3.5.9. Not field-validated on a real domain.
+
+Directory and Exchange has a Tree view like Discovery's: OUs open on demand, Group Policy shows link order, enforced and link-off, and object pages offer the guided fixes (#576, rule 178). A VM keeps its old hardware identity on Hyper-V only when all of it fits there (#574). Your own Server2025 runner builds the Windows executable for pushes and manual CI runs (#575).
+
 ## Guided directory fixes (unreleased, AGENTS rule 176)
 
 Directory and Exchange now offers a few fixes on its findings: turn on the Active Directory Recycle Bin, make a domain controller a global catalog when the domain has only one, turn off the stale user or computer accounts the operator ticks, and mount a dismounted Exchange database. `Set-Directory.ps1` (PowerShell 3.0, signed) plans every change read only, then applies only the approved list after re-planning, through LDAP or Exchange's own session; each apply is recorded under the source's `Changes` folder with an undo where the change can be undone, and the source is read again. Tests: `directory_fix_test.go`, the workspace check "a guided fix is previewed, approved by name, recorded and undone", the demo. Not field-validated on a real domain or Exchange server.
@@ -9,6 +15,10 @@ Discovery's **Directory and Exchange** tool reads Active Directory (LDAP and the
 ## Write reports listed no reports in 3.5.4 (fixed in 3.5.5)
 
 3.5.4's Write reports showed no reports in its first step: the application sent each report's group as a heading ("Migration") while the page matched group IDs ("migration"), and the test page's fake list had no groups, so the workspace check passed. The groups are IDs again (`srGroupMigration` and the rest), the page puts a report of any unknown group under Other reports and says plainly when the list is empty, and `TestReportPickerListsEveryReportKind` fails when a report's group, as the page receives it, is not one the page's `SR_GROUPS` draws (also for the demo's list).
+
+## Object trees in the exported Directory and Exchange report (unreleased, AGENTS rule 177)
+
+The Directory and Exchange HTML report is now an object tree like the VMware and Hyper-V discovery report: Directory, Group Policy and Exchange views, a page per domain controller, site, OU, policy, Exchange server, database, availability group, connector and license, every name linked, and a Back button (shared with the VMware report). Build: `go test ./src/app -run 'DirectoryTree|VMReport'`; browser: `SIMM_REPORT_SAMPLES=<dir> go test -run TestWriteSampleReports ./src/app` then `node scripts/test_vm_report.cjs <dir>`. Not field-validated against a real forest or Exchange organization. The server inventory report (This server and Other servers) now has the same: a sidebar whose sections open and close as a tree, row counts beside each dataset, and a Back button; sources in `reporting/`, re-embedded with `python scripts/embed_report_renderer.py`, checked by `scripts/test_report.cjs` on Windows CI.
 
 ## Reports redesigned in the Discovery report's style (3.5.6, AGENTS rule 170)
 

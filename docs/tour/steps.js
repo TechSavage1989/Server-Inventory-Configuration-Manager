@@ -5,19 +5,19 @@ window.TOUR_STEPS = [
   "id": "this-server",
   "group": "Discover",
   "title": "Document a server",
-  "where": "Discovery → This server",
+  "where": "Discovery → Servers",
   "runs": "the server being documented",
   "lede": "Pick what to capture and the app collects it into an HTML report, a Word document, a text summary and raw exports, all in one timestamped folder and ZIP.",
   "shots": [
    {
     "name": "this-server",
     "label": "Overview",
-    "screen": "Discovery → This server",
+    "screen": "Discovery → Servers",
     "pins": [
      [
       "#discoveryNav [data-tool=\"server\"]",
       "Discovery tools",
-      "This server documents the computer the app runs on; VMware and Hyper-V reads a whole estate. The selected tool says where it runs."
+      "Servers documents the computer the app runs on, or other Windows servers you pick (Other servers at the top); VMware and Hyper-V reads a whole estate. The selected tool says where it runs."
      ],
      [
       "#outputPath",
