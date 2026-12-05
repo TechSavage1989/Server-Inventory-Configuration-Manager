@@ -306,6 +306,8 @@ async function fixture(browser,old=false){
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
    else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if(data.action==='browse'){const kids=(dx.browse||{})[String(data.dn).toLowerCase()];if(!kids){send(400,{ok:false,error:'The domain did not answer.',say:'The domain did not answer.',do:'Try again.'});return;}reply.browse={items:kids,more:false};}
+   else if(data.action==='object'){reply.object={object:(dx.objects||{})[String(data.dn).toLowerCase()]||{dn:data.dn,name:data.dn.split(',')[0].slice(3),class:'user'}};}
    else if(data.action==='fixPreview'){if(!dx.preview){send(400,{ok:false,error:'Nothing to preview.'});return;}reply.preview=Object.assign({fix:data.fix,at:'2026-12-05T10:00:00Z'},dx.preview(data));}
    else if(data.action==='fixApply'){if(!src){send(400,{ok:false,error:'That source is no longer listed.'});return;}const pv=dx.preview(data);if(data.confirm!==pv.confirm){send(400,{ok:false,error:'Type '+pv.confirm+' to confirm.'});return;}
     const undo=data.fix.startsWith('undo:');const list=dx.changes[src.id]=dx.changes[src.id]||[];
@@ -854,7 +856,10 @@ function inlineActionForms(page){return page.evaluate(()=>{
   }
   return out;});}
 async function aboutOpen(f){const b=f.page.locator('.tool-pane.active .card-header .info-toggle:visible').first();if(await b.getAttribute('aria-expanded')!=='true'){await b.click();}}
-async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');await f.page.locator('[data-tool="'+id+'"]').click();}
+// This server and Other servers are the two ways of one Discovery tool, Servers: open it, then pick the way.
+async function goTool(f,id){await f.page.keyboard.press(discoveryTools.includes(id)?'Alt+1':'Alt+5');if(id==='server'||id==='others'){await f.page.locator('#discoveryNav [data-tool="server"]').click();await f.page.locator('.tool-pane.active [data-srv-mode="'+id+'"]').click();return;}await f.page.locator('[data-tool="'+id+'"]').click();}
+// Every tool to sweep: the nav's tools, with Other servers after Servers.
+async function navTools(f,nav){const ids=await f.page.locator(nav+' [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));const i=ids.indexOf('server');if(i>=0&&!ids.includes('others')){ids.splice(i+1,0,'others');}return ids;}
 // Prepare and fix up is a wizard: pick a machine card, or open a step from its step bar.
 async function pfPick(f,mode){await f.page.locator('#pfStepper [data-pf-go="0"]').click();await f.page.locator('[data-pf-mode="'+mode+'"]').click();await f.page.locator('#pfNext').click();}
 async function pfStep(f,i){await f.page.locator('#pfStepper [data-pf-go="'+i+'"]').click();}
@@ -1069,7 +1074,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const inView=sel=>f.page.locator(sel).evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;});
   const sizes=[{width:1008,height:690},{width:1350,height:690},{width:1904,height:1000}];
   const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
-  const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  const discovery=await navTools(f,'#discoveryNav');
   assert(discovery.includes('hosts'),'Discovery\'s tools are checked too');
   const all=[...discovery,...migration];
   // A hidden console window leaves its Consoles button showing; it must cover nothing.
@@ -2000,7 +2005,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
    return bad;});
   const dark=await f.page.evaluate(()=>{const c=getComputedStyle(document.body).backgroundColor;const m=/(\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(c);return m&&(+m[1]+ +m[2]+ +m[3])<180;});
   assert(dark,'the page background is dark');
-  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const all=[...await navTools(f,'#discoveryNav'),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
   const found=[];for(const id of all){await goTool(f,id);await f.page.waitForTimeout(150);const b=await lowContrast();if(b.length){found.push(id+': '+b.join('; '));}}
   for(const tab of ['collection','restore']){await f.page.evaluate(t=>{const b=document.querySelector('#tabButton'+t.charAt(0).toUpperCase()+t.slice(1));if(b){b.click();}},tab);await f.page.waitForTimeout(150);const b=await lowContrast();if(b.length){found.push(tab+': '+b.join('; '));}}
   if(process.env.SIMM_SWEEP){console.log('DARK',found.join('\n'));}else{assert.deepEqual(found,[],'text too faint in dark mode');}
@@ -2021,7 +2026,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   for(const c of await f.page.locator('#tbList [data-tb-choice]').all()){if(!await c.isChecked()){await c.check();}}
   await f.page.keyboard.press('Escape');await f.page.waitForSelector('#tbDialog[open]',{state:'detached'});
   const tools=await sig('#tbTools .mb-tool');assert(tools.length>=21,'every tool is on the toolbar: '+tools.length);assert.deepEqual(dupes(tools),[],'two tools share an icon');
-  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const all=[...await navTools(f,'#discoveryNav'),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
   const bad=[];for(const id of all){await goTool(f,id);await f.page.waitForTimeout(500);const d=dupes(await sig('#mbToolbar .mb-tool'));if(d.length){bad.push(id+': '+d.join(', '));}}
   assert.deepEqual(bad,[],'toolbar buttons of different features share an icon: '+JSON.stringify(bad));
   for(const m of ['#mbFileButton','#mbViewButton','#mbGoButton','#mbToolsButton','#helpMenuButton']){await f.page.locator(m).click();const list=await sig(m.replace('Button','List').replace('helpMenuList','helpMenuList')+' > button');
@@ -2056,7 +2061,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   await vmwareConnected(f);await f.page.setViewportSize({width:1440,height:1000});
   const offs=()=>f.page.evaluate(()=>Array.prototype.filter.call(document.querySelectorAll('button,[role=menuitem]'),b=>(b.disabled||b.getAttribute('aria-disabled')==='true')&&b.getClientRects().length&&!b.closest('.hidden,[hidden]'))
    .map(b=>({name:(b.getAttribute('aria-label')||b.textContent||'').replace(/\s+/g,' ').trim().slice(0,40),why:b.title||'',desc:b.getAttribute('aria-description')||''})));
-  const all=[...await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool'))),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
+  const all=[...await navTools(f,'#discoveryNav'),...await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')))];
   const bad=[];let seen=0;
   for(const id of all){await goTool(f,id);await f.page.waitForTimeout(300);for(const o of await offs()){seen++;if(o.why.length<12||o.desc!==o.why){bad.push(id+': '+o.name+' -> '+JSON.stringify(o.why));}}}
   for(const t of ['Alt+2','Alt+3','Alt+4']){await f.page.keyboard.press(t);await f.page.waitForTimeout(300);for(const o of await offs()){seen++;if(o.why.length<12){bad.push(t+': '+o.name);}}}
@@ -6183,7 +6188,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   // The fixture opened in 24-hour; wait for the state without a choice (12-hour) to arrive before looking.
   await goTool(f,'servers');await f.page.waitForFunction(()=>{const r=document.querySelector('#asRows tr[data-as-key="plan:p1|vm-0"]');return r&&/11:03 PM/.test(r.textContent);},null,{timeout:15000});
   const migration=await f.page.locator('#migrationNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
-  const discovery=await f.page.locator('#discoveryNav [data-tool]').evaluateAll(n=>n.map(x=>x.getAttribute('data-tool')));
+  const discovery=await navTools(f,'#discoveryNav');
   for(const id of [...discovery,...migration]){await goTool(f,id);await f.page.waitForTimeout(150);const bad=await raw();assert.deepEqual(bad,[],id+' shows a time outside the chosen format: '+bad.join(' | '));}
   await goTool(f,'servers');await f.page.waitForSelector('#asRows tr[data-as-key="plan:p1|vm-0"]');
   const lastCopy=async()=>(await f.page.locator('#asRows tr[data-as-key="plan:p1|vm-0"]').textContent());
@@ -6511,6 +6516,60 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: the tree opens the domain, Group Policy and Exchange like Discovery, reads folders on demand and offers fixes on object pages',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',G2='{6AC1786C-016F-11D2-945F-00C04FB98401}';
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'2 domain controllers',bad:0,warn:1},
+   {id:'dx2',kind:'exchange',kindName:'Exchange Server',name:'exch01.corp.example.com',title:'Example',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 server',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,
+   domainLinks:[{id:G1,order:1}],ous:[{dn:S,name:'Staff',blocked:true,gpLinks:[{id:G2,order:1,enforced:true}]}],
+   gpos:[{id:G1,name:'Default Domain Policy',linkDetails:[{target:D,label:'corp.example.com',order:1}]},{id:G2,name:'Staff baseline',linkDetails:[{target:S,label:'Staff',order:1,enforced:true}]}],
+   dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],sites:[{name:'HQ',subnets:['192.0.2.0/24'],dcs:['DC01']}],users:{total:3,enabled:2},computers:{enabled:1}}};
+  f.dx.offers.dx1=[{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns it on.',irreversible:true}];
+  f.dx.results.dx2={schema:1,kind:'exchange',name:'exch01',findings:[],exchange:{organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition'}],databases:[{name:'DB02',server:'EXCH01',mounted:false}],mailboxes:[]}};
+  f.dx.offers.dx2=[{id:'mountdb:DB02',kind:'mountdb',button:'Mount DB02…',title:'Mount DB02',say:'Mounts it.'}];
+  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}]};
+  f.dx.objects={['cn=finance,'+S.toLowerCase()]:{dn:'CN=Finance,'+S,name:'Finance',class:'group',scope:'Global',security:true,members:['CN=Alex Rivera,'+S]}};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.waitForSelector('#dxTree [data-dx-node]');
+  assert(await p.locator('#dxTableWrap').isHidden(),'the list of sources steps aside for the tree');
+  assert.equal(await p.locator('#dxTreeViews [data-dx-view]').count(),4,'Directory, Group Policy, Sites and Domain views');
+  await p.waitForFunction(()=>/corp\.example\.com/.test(document.getElementById('dxObjTitle').textContent));
+  assert.equal(await p.locator('#dxObjActions [data-dx-fix="recyclebin"]').count(),1,'the domain page offers its fix');
+  // An OU opens its contents on demand; a group page lists its members and links back.
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=finance,'+S.toLowerCase()+'"]');
+  assert(f.dx.calls.some(c=>c.action==='browse'&&c.dn===S),'the OU was read only when opened');
+  await p.locator('[data-dx-node="obj:cn=finance,'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  await p.locator('#dxObjTabs [data-dx-tab="members"]').click();
+  await p.waitForSelector('#dxObjBody [data-dx-ref]');
+  await p.locator('#dxObjBody [data-dx-ref]').first().click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
+  await p.locator('#dxObjBack').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  // Group Policy shows link order, enforced and blocked inheritance.
+  await p.locator('[data-dx-view="gp"]').click();
+  await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="gpou:'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>/Staff/.test(document.getElementById('dxObjTitle').textContent));
+  await p.locator('#dxObjTabs [data-dx-tab="gp"]').click();
+  const gp=await p.locator('#dxObjBody').textContent();
+  assert(/Blocked/.test(gp)&&/Staff baseline/.test(gp)&&/Enforced/.test(gp),'the Group Policy tab shows the links');
+  // Keyboard: arrows move through the tree.
+  await p.locator('#dxTree [aria-selected="true"]').focus();await p.keyboard.press('Home');
+  await p.waitForFunction(()=>document.activeElement&&document.activeElement.getAttribute('data-dx-node')==='gpou:dc=corp,dc=example,dc=com');
+  // Exchange: a dismounted database offers Mount on its page.
+  await p.selectOption('#dxTreeSource','dx2');
+  await p.waitForSelector('#dxTreeViews [data-dx-view="org"]');
+  await p.waitForSelector('[data-dx-node="exdbs"]');await p.locator('[data-dx-node="exdbs"] .vm-inv-twisty').click();
+  await p.locator('[data-dx-node="db:db02"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjActions [data-dx-fix="mountdb:DB02"]');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening pages changes nothing');
+  await layoutAt(f,'Directory tree');
+ }finally{await f.close();}});
+
  await check('Directory and Exchange: a read the domain refused says why in plain words, keeps the raw text under Details and offers Change account',async()=>{const f=await fixture(browser);try{
   const p=f.page;
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'',state:'failed',bad:0,warn:0,message:'The domain did not accept HV-HOST01\\Administrator, a local account of this computer, so nothing was read.',do:'Choose Change account… and type a domain account, such as DOMAIN\\name; any domain user can read.',fixAction:'account',short:'Needs a domain account',details:'Exception calling "FindAll" with "0" argument(s): "An operations error occurred."'});
@@ -6573,6 +6632,14 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await goTool(f,'environment');await p.waitForFunction(()=>/APP01/.test((document.getElementById('vmInvTree')||{}).textContent||''));
   await goTool(f,'others');
   await p.waitForSelector('#rdBody');
+  // One Servers tool: Other servers is a way of it, not a tool of its own, and the nav reopens the way used last.
+  assert.equal(await p.locator('#discoveryNav [data-tool="others"]').count(),0,'Other servers is not listed as its own tool');
+  assert.equal(await p.locator('#discoveryNav [data-tool="server"]').getAttribute('aria-pressed'),'true','Servers stays chosen while Other servers shows');
+  assert.equal(await p.locator('#tabRemoteRead [data-srv-mode="others"]').getAttribute('aria-pressed'),'true');
+  await goTool(f,'hosts');await p.locator('#discoveryNav [data-tool="server"]').click();
+  assert(await p.locator('#tabRemoteRead').evaluate(e=>e.classList.contains('active')),'Servers reopens Other servers, the way used last');
+  await p.locator('#tabRemoteRead [data-srv-mode="server"]').click();assert(await p.locator('#tabSetup').evaluate(e=>e.classList.contains('active')),'the switch shows This server');
+  await p.locator('#tabSetup [data-srv-mode="others"]').click();await p.waitForSelector('#rdBody');
   assert(/No servers yet/.test(await p.locator('#rdBody').textContent()),'an empty list says how to add servers');
   // A typed name joins the list as one line.
   await p.locator('#rdAddName').fill('sql01.example.com');await p.locator('#rdAddButton').click();

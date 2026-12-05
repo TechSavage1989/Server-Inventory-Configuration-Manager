@@ -547,6 +547,7 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 #vmwareBody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
 .vm-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:calc(8*var(--sp)) calc(16*var(--sp));padding:calc(10*var(--sp)) calc(18*var(--sp)) 0;flex:0 0 auto}
 .vm-views{display:flex;flex-wrap:wrap;gap:calc(6*var(--sp))}
+.tool-pane.active>.srv-switch{flex:0 0 auto;margin:0 0 var(--s2)}
 .vm-view{height:calc(32*var(--fz));padding:0 calc(14*var(--sp));border:1px solid #cfd8e4;border-radius:999px;background:#fff;color:#334156;font-size:max(10.5px,calc(12*var(--fz)));font-weight:650;cursor:pointer}
 .vm-view:hover{background:#f5f7fa}.vm-view[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
 .vm-target{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6*var(--sp)) calc(14*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#334156}.vm-target-label{font-weight:650}
@@ -682,9 +683,11 @@ kbd{display:inline-block;min-width:20px;padding:1px calc(6*var(--sp));border:1px
 .vm-inv-item.off>.vm-inv-row>.vm-ico{opacity:.5}
 .vm-inv-more{padding:calc(4*var(--sp)) calc(10*var(--sp)) calc(4*var(--sp)) calc(34*var(--sp));font-size:max(10.5px,calc(12*var(--fz)));color:#596b80}.vm-inv-note{padding:0 calc(10*var(--sp)) calc(8*var(--sp))}
 .vm-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-.vm-ico.k-root{color:#1b2942}.vm-ico.k-datacenter{color:#475a75}.vm-ico.k-cluster{color:#6a4fc2}.vm-ico.k-host{color:#36506f}.vm-ico.k-vm{color:#2f6fd6}.vm-ico.k-template{color:#64748b}.vm-ico.k-datastore{color:#a8620d}.vm-ico.k-network,.vm-ico.k-switch{color:#0f7f62}.vm-ico.k-folder{color:#a07a20}.vm-ico.k-license{color:#8a6100}
+.vm-ico.k-root{color:#1b2942}.vm-ico.k-datacenter{color:#475a75}.vm-ico.k-cluster{color:#6a4fc2}.vm-ico.k-host{color:#36506f}.vm-ico.k-vm{color:#2f6fd6}.vm-ico.k-template{color:#64748b}.vm-ico.k-datastore{color:#a8620d}.vm-ico.k-network,.vm-ico.k-switch{color:#0f7f62}.vm-ico.k-folder{color:#a07a20}.vm-ico.k-license{color:#8a6100}.vm-ico.k-domain,.vm-ico.k-exorg,.vm-ico.k-tenant{color:#1b2942}.vm-ico.k-ou,.vm-ico.k-container{color:#a07a20}.vm-ico.k-user,.vm-ico.k-contact,.vm-ico.k-msa,.vm-ico.k-admin{color:#2f6fd6}.vm-ico.k-group{color:#6a4fc2}.vm-ico.k-computer,.vm-ico.k-dc,.vm-ico.k-exserver{color:#36506f}.vm-ico.k-gpo,.vm-ico.k-link{color:#0e7490}.vm-ico.k-site,.vm-ico.k-subnet,.vm-ico.k-sitelink,.vm-ico.k-zone,.vm-ico.k-trust{color:#0f7f62}.vm-ico.k-database,.vm-ico.k-dag{color:#a8620d}.vm-ico.k-mailbox,.vm-ico.k-connector,.vm-ico.k-accepted{color:#475a75}
 .vm-inv-view[aria-selected=true] .vm-ico{color:#1d4ed8}
 .vm-obj{min-width:0;display:flex;flex-direction:column}
+.dx-modes{display:inline-flex;margin-left:auto;border:1px solid #c9d3e0;border-radius:8px;overflow:hidden}.dx-mode{border:0;background:#fff;color:#334156;padding:calc(6*var(--sp)) calc(14*var(--sp));font:inherit;font-size:max(10.5px,calc(13*var(--fz)));cursor:pointer}.dx-mode+.dx-mode{border-left:1px solid #c9d3e0}.dx-mode[aria-selected=true]{background:#1d4ed8;color:#fff}
+.dx-explore{margin-top:0}.dx-tree-src{margin:calc(8*var(--sp)) calc(8*var(--sp)) 0}.dx-tree-src select{width:100%}
 .vm-obj-head{padding:calc(8*var(--sp)) calc(16*var(--sp)) 0;border-bottom:1px solid #e0e6ee}
 .vm-obj-crumbs{display:flex;align-items:center;gap:calc(8*var(--sp));min-height:calc(24*var(--fz))}
 .vm-obj-titlerow{display:flex;align-items:center;gap:calc(8*var(--sp));flex-wrap:wrap;margin-top:2px}
@@ -1197,9 +1200,10 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
     <div class="app-notice hidden" id="appNotice" role="status"><span id="appNoticeText"></span><button type="button" id="dismissNotice" aria-label="Dismiss message">Dismiss</button></div>
 
     <section class="tab-panel active" id="tabDiscovery" role="tabpanel" aria-labelledby="tabButtonDiscovery">
-      <div class="tool-layout"><nav class="tool-nav" id="discoveryNav" aria-label="Discovery tools"><div class="tool-group"><div class="tool-group-title">Find out what you have</div><button class="tool-item" type="button" data-tool="environment" aria-pressed="false"><span class="tool-name">VMware and Hyper-V<span class="tab-badge tool-badge" id="vmwareTabBadge">Ready</span></span><span class="tool-desc">Read vCenter, ESXi or Hyper-V: VMs, readiness, hosts, licenses, storage, networks.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="server" aria-pressed="false"><span class="tool-name">This server</span><span class="tool-desc">This computer's inventory and configuration: HTML, Word and a restore package.</span><span class="tool-runs"><b>Runs on</b> the server being documented</span></button><button class="tool-item" type="button" data-tool="hosts" aria-pressed="false"><span class="tool-name">Recorded hosts</span><span class="tool-desc">Every host and cluster ever read, kept after it is removed, to build from later.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="others" aria-pressed="false"><span class="tool-name">Other servers</span><span class="tool-desc">Read other Windows servers the way This server reads this one: one, several or all at once.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="directory" aria-pressed="false"><span class="tool-name">Directory and Exchange</span><span class="tool-desc">Read Active Directory, Exchange Server and Exchange Online: domain controllers, replication, policies, mailboxes and licenses.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button></div></nav>
+      <div class="tool-layout"><nav class="tool-nav" id="discoveryNav" aria-label="Discovery tools"><div class="tool-group"><div class="tool-group-title">Find out what you have</div><button class="tool-item" type="button" data-tool="environment" aria-pressed="false"><span class="tool-name">VMware and Hyper-V<span class="tab-badge tool-badge" id="vmwareTabBadge">Ready</span></span><span class="tool-desc">Read vCenter, ESXi or Hyper-V: VMs, readiness, hosts, licenses, storage, networks.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="server" aria-pressed="false"><span class="tool-name">Servers</span><span class="tool-desc">Inventory and configuration of this server or other Windows servers, one, several or all at once: HTML, Word and a restore package.</span><span class="tool-runs"><b>Runs on</b> this server, or your admin computer for other servers</span></button><button class="tool-item" type="button" data-tool="hosts" aria-pressed="false"><span class="tool-name">Recorded hosts</span><span class="tool-desc">Every host and cluster ever read, kept after it is removed, to build from later.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button><button class="tool-item" type="button" data-tool="directory" aria-pressed="false"><span class="tool-name">Directory and Exchange</span><span class="tool-desc">Read Active Directory, Exchange Server and Exchange Online: domain controllers, replication, policies, mailboxes and licenses.</span><span class="tool-runs"><b>Runs on</b> your admin computer</span></button></div></nav>
       <div class="tool-host" id="discoveryHost"><div class="tool-current" id="discoveryCurrent"></div>
-    <section class="tool-pane active" id="tabSetup" aria-label="This server">
+    <section class="tool-pane active" id="tabSetup" aria-label="Servers: this server">
+      <div class="srv-switch vm-views" role="group" aria-label="Which servers to read"><button type="button" class="vm-view" data-srv-mode="server" aria-pressed="true">This server</button><button type="button" class="vm-view" data-srv-mode="others" aria-pressed="false">Other servers</button></div>
       <div class="setup-layout">
         <div class="sidebar">
           <div class="card"><div class="server-panel"><div class="server-name" id="serverName">Loading server...</div><div class="server-label">Current inventory target</div><div class="info-row"><span>Elevation</span><span id="adminState">Checking</span></div><div class="info-row"><span>PowerShell</span><span id="powerShellState">Checking</span></div><div class="info-row"><span>Compatibility target</span><span>Server 2012+</span></div><div class="info-row"><span>Connection</span><span>127.0.0.1 only</span></div></div></div>
@@ -1303,9 +1307,10 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
         </div>
       </div>
     </section>
-    <section class="tool-pane" id="tabRemoteRead" aria-label="Other servers">
+    <section class="tool-pane" id="tabRemoteRead" aria-label="Servers: other servers">
+      <div class="srv-switch vm-views" role="group" aria-label="Which servers to read"><button type="button" class="vm-view" data-srv-mode="server" aria-pressed="false">This server</button><button type="button" class="vm-view" data-srv-mode="others" aria-pressed="true">Other servers</button></div>
       <div class="restore-wrap"><div class="card">
-        <div class="card-header"><div><div class="card-title">Other servers</div><div class="card-subtitle">Reads other Windows servers the way This server reads this computer: the same inventory, HTML and Word reports and restore package, saved in the output folder and opened in Report Viewer.</div></div></div>
+        <div class="card-header"><div><div class="card-title">Other servers</div><div class="card-subtitle">Reads other Windows servers the way This server reads this computer, from this computer: the same inventory, HTML and Word reports and restore package, saved in the output folder and opened in Report Viewer.</div></div></div>
         <div class="card-body rd-body dock-list">
           <div class="migrate-help tool-intro">Each read runs the same read-only inventory inside the server through PowerShell remoting (WinRM, TCP 5985) and copies the package back over that connection. Nothing is installed or left on the server: no program, service, scheduled task or shared folder. The account needs to be an administrator there. What is read follows the categories chosen in This server.</div>
           <div class="restore-alert danger hidden" id="rdError" role="alert"></div>
@@ -1350,9 +1355,27 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <button class="secondary-button" type="button" id="dxAddAD" aria-haspopup="dialog">Read Active Directory…</button>
               <button class="secondary-button" type="button" id="dxAddEx" aria-haspopup="dialog">Read Exchange Server…</button>
               <button class="secondary-button" type="button" id="dxAddOnline" aria-haspopup="dialog">Sign in to Exchange Online…</button>
+              <div class="dx-modes" role="tablist" aria-label="Show"><button class="dx-mode" type="button" role="tab" data-dx-mode="list" aria-selected="true">Sources</button><button class="dx-mode" type="button" role="tab" data-dx-mode="tree" aria-selected="false">Tree</button></div>
             </div>
           </div>
-          <div class="vm-table-wrap"><table class="vm-table dp-table" id="dxTable"><thead><tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Summary</th><th scope="col">Last read</th></tr></thead><tbody id="dxBody"></tbody></table></div>
+          <div class="vm-inv dx-explore hidden" id="dxExplore">
+            <nav class="vm-inv-nav" aria-label="Directory tree">
+              <label class="vm-field dx-tree-src"><span>Source</span><select id="dxTreeSource"></select></label>
+              <div class="vm-inv-views" id="dxTreeViews" role="tablist" aria-label="Tree view"></div>
+              <div class="vm-inv-filter"><input type="search" id="dxTreeSearch" aria-label="Filter the tree" placeholder="Filter by name" autocomplete="off" spellcheck="false"></div>
+              <ul class="vm-inv-tree" id="dxTree" role="tree" aria-label="Directory"></ul>
+            </nav>
+            <section class="vm-obj" id="dxObj" aria-labelledby="dxObjTitle">
+              <div class="vm-obj-head">
+                <div class="vm-obj-crumbs"><button class="vm-drawer-back hidden" id="dxObjBack" type="button"></button><span class="vm-drawer-kind" id="dxObjKind"></span></div>
+                <div class="vm-obj-titlerow"><span class="vm-obj-icon" id="dxObjIcon"></span><h3 class="vm-drawer-title" id="dxObjTitle" tabindex="-1"></h3><div class="vm-obj-actions" id="dxObjActions"></div></div>
+                <div class="vm-obj-meta" id="dxObjMeta"></div>
+                <div class="vm-obj-tabs" id="dxObjTabs" role="tablist" aria-label="Pages"></div>
+              </div>
+              <div class="vm-obj-body" id="dxObjBody" role="tabpanel"></div>
+            </section>
+          </div>
+          <div class="vm-table-wrap" id="dxTableWrap"><table class="vm-table dp-table" id="dxTable"><thead><tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Summary</th><th scope="col">Last read</th></tr></thead><tbody id="dxBody"></tbody></table></div>
           <div class="dock-bar" id="dxBar" aria-label="Sources">
             <div class="dock-row"><span class="dock-count" id="dxCount">No sources yet.</span><span class="dock-note as-why" id="dxWhy" role="status"></span></div>
           </div>
@@ -3124,7 +3147,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     servers:{tab:'migration',pane:'tabServers',legacy:'servers'},
     rollback:{tab:'migration',pane:'tabRollback',legacy:'rollback'},
     hosts:{tab:'discovery',pane:'tabHostArchive'},
-    others:{tab:'discovery',pane:'tabRemoteRead'},
+    others:{tab:'discovery',pane:'tabRemoteRead',nav:'server'},
     directory:{tab:'discovery',pane:'tabDirectory'},
     backups:{tab:'migration',pane:'tabBackups',legacy:'backups'},
     alerts:{tab:'migration',pane:'tabAlerts',legacy:'alerts'},
@@ -3232,7 +3255,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var t=tools[id],pane=t&&byId(t.pane),head=pane&&pane.querySelector('.card-header');if(!head){return;}
     var panel=infoSetUp(head);if(!panel){return;}
     var box=panel.querySelector('.tool-pane-works');if(!box){box=el('div','tool-pane-works');box.id='toolWorks-'+t.pane;var sub=panel.querySelector('.card-subtitle');panel.insertBefore(box,sub?sub.nextSibling:panel.firstChild);}
-    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+id+'"] .tool-runs'),runs;
+    box.textContent='';var info=toolWorksOf(id),item=document.querySelector('.tool-item[data-tool="'+(t.nav||id)+'"] .tool-runs'),runs;
     box.classList.toggle('hidden',!info&&!(item&&t.pane!=='tabVmware'));
     if(info){box.appendChild(toolWorksLine(info));if(info.when){box.appendChild(toolWhenLine(info.when));}box.appendChild(modeTags(info.tags));}
     if(item&&t.pane!=='tabVmware'){runs=el('span','tool-works');runs.appendChild(el('b','','Runs on'));runs.appendChild(document.createTextNode(' '+item.lastChild.textContent.replace(/^\s+/,'')));box.appendChild(runs);}
@@ -3490,6 +3513,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     }
     if(name==='discovery'||name==='migration'){showToolPane(activeTool[name]);}else{activeTab=name;renderActivity();if(typeof mbSync==='function'){mbSync();}placeArrive('tab:'+name,byId('tab'+name.charAt(0).toUpperCase()+name.slice(1)));placeSave();}
   }
+  // Servers is one Discovery tool with two ways: This server (tool server)
+  // and Other servers (tool others, nav:'server'). The nav item opens the
+  // way used last; the switch at the top of each pane changes it.
+  var srvLast='server';
   function showTool(id){
     if(id==='guide'){id='wizard';}// Guided migration is now part of New migration.
     if(id==='restore'){switchTab('restore');return;}// Restore is a top tab, not a tool.
@@ -3502,9 +3529,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     placeLeave();
     if(pane.parentNode!==host){host.appendChild(pane);}
     var panes=host.querySelectorAll('.tool-pane');for(var i=0;i<panes.length;i++){panes[i].classList.toggle('active',panes[i]===pane);}
+    var navId=t.nav||id;if(navId==='server'){srvLast=id;Array.prototype.forEach.call(document.querySelectorAll('[data-srv-mode]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-srv-mode')===id?'true':'false');});}
     var items=byId(t.tab+'Nav').querySelectorAll('[data-tool]');
-    for(var j=0;j<items.length;j++){var on=items[j].getAttribute('data-tool')===id;items[j].setAttribute('aria-pressed',on?'true':'false');items[j].classList.toggle('active',on);}
-    var item=byId(t.tab+'Nav').querySelector('[data-tool="'+id+'"]');
+    for(var j=0;j<items.length;j++){var on=items[j].getAttribute('data-tool')===navId;items[j].setAttribute('aria-pressed',on?'true':'false');items[j].classList.toggle('active',on);}
+    var item=byId(t.tab+'Nav').querySelector('[data-tool="'+navId+'"]');
     byId(t.tab+'Current').innerHTML='';if(item){var cur=byId(t.tab+'Current');cur.appendChild(el('strong','',item.querySelector('.tool-name').firstChild.textContent));cur.appendChild(document.createTextNode(' · Runs on '+item.querySelector('.tool-runs').lastChild.textContent.replace(/^\s+/,'')));}
     activeTab=t.legacy;
     if(t.view){setVmView(t.view,id);}
@@ -4395,6 +4423,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function dxRender(){
     var tiles=byId('dxTiles'),body=byId('dxBody');if(!tiles||!body){return;}
+    if(dxT.mode==='tree'){var tr=dxTreeRow(),tsig=tr?tr.id+'|'+tr.lastRead+'|'+tr.state+'|'+dxRows().length:'';if(tsig!==dxT.sig){dxT.sig=tsig;dxTreeDraw(true);}else{dxTreeSources();}}
     var list=dxRows(),cnt=function(f){return list.filter(f).length;};
     tiles.textContent='';
     [['','Sources',list.length,''],['ad','Active Directory',cnt(function(r){return r.kind==='ad';}),''],['exchange','Exchange Server',cnt(function(r){return r.kind==='exchange';}),''],['online','Exchange Online',cnt(function(r){return r.kind==='online';}),''],['bad','Need attention',cnt(function(r){return r.bad>0||r.state==='failed';}),' danger']].forEach(function(t){
@@ -4492,6 +4521,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       var busy=dxBusy(r);
       var again=act(r.kind==='online'&&!r.signedIn?'Sign in and read':(r.lastRead?'Read again':'Read'),'primary-button',function(){dxRead(r);},busy,'It is being read now.');again.setAttribute('data-dx-read','');again.setAttribute('data-dp-default','');
       if(busy&&r.state!=='fixing'){act('Stop','',function(){dxPost({action:'stop',id:r.id});}).setAttribute('data-dx-stop','');}
+      if(r.lastRead){act('Open in the tree','',function(){dxTreeMode(true,r.id);},false).setAttribute('data-dx-tree','');}
       if(r.kind!=='online'){act('Change account…','',function(){dxAddOpen(r.kind,r);},busy,'Stop the read first.').setAttribute('data-dx-account','');}
       if(r.folder){act('Write report','',function(){dxPost({action:'report',id:r.id},function(err,data){byId('dxWhy').textContent=err?'':(data&&data.note)||'The report opened in your browser.';});}).setAttribute('data-dx-report','');
         act('Open folder','',function(){dxPost({action:'folder',id:r.id});}).setAttribute('data-dx-folder','');}
@@ -4604,7 +4634,272 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     ['dxFixClose','dxFixCancel'].forEach(function(id){byId(id).addEventListener('click',function(){actShow(byId('dxFixDialog'),false);dxFix=null;});});
   }
   function msgInto(node,err){node.textContent=typeof err==='string'?err:String(err&&err.message||err||'');}
+  // The directory tree (rule 178, owner 2026-12-05: "AD and group policy
+  // should have interactive and functional configuration and management trees
+  // just like the vm discovery platform"; "same with exchange"). The tree is
+  // built from the saved read like Discovery's; an OU or container opens its
+  // contents and an object its details through /api/directory browse and
+  // object, which only read. Pages offer the guided fixes of rule 176.
+  var dxT={mode:'list',src:'',view:'',open:{},sel:'',stack:[],tab:{},look:{},obj:{},q:'',more:{},nodes:{},sig:''};
+  var dxViews={ad:[['dir','Directory','domain'],['gp','Group Policy','gpo'],['sites','Sites','site'],['dom','Domain','zone']],exchange:[['org','Organization','exserver'],['flow','Mail flow','connector'],['rcpt','Mailboxes','mailbox']],online:[['tenant','Tenant','tenant']]};
+  var dxKindNames={domain:'Domain',ou:'Organizational unit',container:'Container',user:'User',computer:'Computer',group:'Group',contact:'Contact',msa:'Managed service account',gpo:'Group Policy object',link:'Group Policy link',site:'Site',subnet:'Subnet',dc:'Domain controller',sitelink:'Site link',zone:'DNS zone',trust:'Trust',folder:'Folder',admin:'Administrator',exorg:'Exchange organization',exserver:'Exchange server',database:'Mailbox database',dag:'Database availability group',mailbox:'Mailbox',connector:'Connector',cert:'Certificate',url:'Client address',accepted:'Accepted domain',tenant:'Microsoft 365 tenant',license:'License',note:''};
+  var dxTreeLimit=200;
+  function dxLc(s){return String(s||'').toLowerCase();}
+  // dxParentDN drops the first part of a distinguished name, minding \, in names.
+  function dxParentDN(dn){dn=String(dn||'');for(var i=0;i<dn.length;i++){if(dn[i]==='\\'){i++;continue;}if(dn[i]===','){return dn.slice(i+1);}}return '';}
+  function dxRDN(dn){var p=String(dn||''),j=-1;for(var i=0;i<p.length;i++){if(p[i]==='\\'){i++;continue;}if(p[i]===','){j=i;break;}}var f=j<0?p:p.slice(0,j),e=f.indexOf('=');return (e<0?f:f.slice(e+1)).replace(/\\(.)/g,'$1');}
+  function dxClassKind(c){c=dxLc(c);return c==='organizationalunit'?'ou':(c==='container'||c==='builtindomain')?'container':c==='computer'?'computer':c==='group'?'group':c==='contact'?'contact':/managedserviceaccount/.test(c)?'msa':'user';}
+  function dxTreeRow(){return dxRows().filter(function(x){return x.id===dxT.src;})[0]||null;}
+  function dxTreeResult(){var r=dxTreeRow();return r?dxResultFor(r,function(){dxTreeDraw(true);}):null;}
+  function dxGPOs(res){var m={};vmArr(res&&res.ad&&res.ad.gpos).forEach(function(g){m[String(g.id||'').toUpperCase()]=g;});return m;}
+  function dxGPOName(res,id){var g=dxGPOs(res)[String(id||'').toUpperCase()];return g?(g.name||g.id):String(id||'Unknown policy');}
+  function dxGPVersion(v){v=Number(v)||0;return 'Computer '+(v&0xffff)+', user '+Math.floor(v/65536);}
+  function dxGPStatus(f){return ({0:'Enabled',1:'User settings off',2:'Computer settings off',3:'All settings off'})[Number(f)||0]||'Enabled';}
+  // Links of a place, in link order: the domain's and the OUs' come with the
+  // read; an older read only has each GPO's list of places.
+  function dxLinksOf(res,dn){
+    var ad=res&&res.ad||{},k=dxLc(dn);if(k===dxLc(ad.domainDn)&&vmArr(ad.domainLinks).length){return vmArr(ad.domainLinks).slice().sort(function(a,b){return a.order-b.order;});}
+    var ou=vmArr(ad.ous).filter(function(o){return dxLc(o.dn)===k;})[0];if(ou&&vmArr(ou.gpLinks).length){return vmArr(ou.gpLinks).slice().sort(function(a,b){return a.order-b.order;});}
+    var out=[];vmArr(ad.gpos).forEach(function(g){var d=vmArr(g.linkDetails).filter(function(x){return dxLc(x.target)===k;})[0];if(d){out.push({id:g.id,order:d.order,enforced:d.enforced,disabled:d.disabled});}else if(vmArr(g.links).some(function(x){return dxLc(x)===k;})){out.push({id:g.id,order:0});}});
+    return out.sort(function(a,b){return (a.order||99)-(b.order||99);});
+  }
+  function dxBlocked(res,dn){var ad=res&&res.ad||{};if(dxLc(dn)===dxLc(ad.domainDn)){return !!ad.domainBlocked;}var ou=vmArr(ad.ous).filter(function(o){return dxLc(o.dn)===dxLc(dn);})[0];return !!(ou&&ou.blocked);}
+  function dxOUKids(res){if(res._ouKids){return res._ouKids;}var m={};vmArr(res.ad&&res.ad.ous).forEach(function(o){var p=dxLc(dxParentDN(o.dn));(m[p]=m[p]||[]).push(o);});Object.keys(m).forEach(function(k){m[k].sort(function(a,b){return dxLc(a.name).localeCompare(dxLc(b.name));});});res._ouKids=m;return m;}
+  function dxNode(id,kind,label,o){o=o||{};o.id=id;o.kind=kind;o.label=label;return o;}
+  // The contents of an OU or container read on demand, merged with the OUs
+  // the read already knows.
+  function dxLookKids(dn,known,mk){
+    var look=dxT.look[dxLc(dn)],out=known.slice(),seen={};known.forEach(function(n){seen[n.dn?dxLc(n.dn):n.id]=true;});
+    if(!look){return out;}
+    if(look.state==='loading'){out.push(dxNode('note:'+dn,'note','Reading…'));return out;}
+    if(look.error){out.push(dxNode('note:'+dn,'note','Could not read: '+look.error,{retry:dn}));return out;}
+    vmArr(look.items).forEach(function(it){if(seen[dxLc(it.dn)]){return;}out.push(mk(it));});
+    if(look.more){out.push(dxNode('note:'+dn,'note','Showing the first 2,000; open the folder in Active Directory Users and Computers for the rest.'));}
+    return out;
+  }
+  function dxObjNode(it){
+    var k=dxClassKind(it.class),cont=k==='ou'||k==='container';
+    return dxNode((cont?'ou:':'obj:')+dxLc(it.dn),k,it.displayName&&k==='user'?it.displayName:(it.name||dxRDN(it.dn)),{dn:it.dn,item:it,lazy:cont?it.dn:'',off:!!it.disabled,warn:!!it.locked,sub:it.os||'',page:function(){return dxADObjectPage(it.dn,k,it);}});
+  }
+  function dxOUNode(res,o){return dxNode('ou:'+dxLc(o.dn),'ou',o.name||dxRDN(o.dn),{dn:o.dn,lazy:o.dn,kids:function(){return dxLookKids(o.dn,(dxOUKids(res)[dxLc(o.dn)]||[]).map(function(c){return dxOUNode(res,c);}),dxObjNode);},page:function(){return dxContainerPage(res,o.dn,'ou');}});}
+  function dxGPLinkNode(res,target,l){var g=dxGPOs(res)[String(l.id||'').toUpperCase()];return dxNode('gplink:'+dxLc(target)+'|'+l.id,'link',(l.order?l.order+'. ':'')+dxGPOName(res,l.id),{off:!!l.disabled,sub:l.enforced?'Enforced':(l.disabled?'Link off':''),page:function(){return dxGPOPage(res,g||{id:l.id,name:dxGPOName(res,l.id)},{target:target,link:l});}});}
+  function dxGPPlace(res,dn,label,kind){
+    var kids=function(){return dxLinksOf(res,dn).map(function(l){return dxGPLinkNode(res,dn,l);}).concat((dxOUKids(res)[dxLc(dn)]||[]).map(function(c){return dxGPPlace(res,c.dn,c.name,'ou');}));};
+    return dxNode('gpou:'+dxLc(dn),kind,label,{dn:dn,kids:kids,warn:dxBlocked(res,dn),sub:dxBlocked(res,dn)?'Inheritance blocked':'',page:function(){return dxContainerPage(res,dn,kind,'gp');}});
+  }
+  function dxFolder(id,label,list,kind){return dxNode(id,'folder',label,{count:list.length,kids:function(){return list;},page:function(){return dxFolderPage(label,list,kind);}});}
+  // dxBuild returns the roots of the view shown.
+  function dxBuild(r,res){
+    var v=dxT.view,ad=res.ad,ex=res.exchange,on=res.online;
+    if(ad){
+      var dom=ad.domainDn||'';
+      if(v==='dir'){return [dxNode('ou:'+dxLc(dom),'domain',ad.domain||dom,{dn:dom,lazy:dom,kids:function(){return dxLookKids(dom,(dxOUKids(res)[dxLc(dom)]||[]).map(function(o){return dxOUNode(res,o);}),dxObjNode);},page:function(){return dxDomainPage(r,res);}})];}
+      if(v==='gp'){
+        var all=vmArr(ad.gpos).slice().sort(function(a,b){return dxLc(a.name).localeCompare(dxLc(b.name));}).map(function(g){return dxNode('gpo:'+g.id,'gpo',g.name||g.id,{off:(g.flags|0)===3,sub:vmArr(g.linkDetails).length||vmArr(g.links).length?'':'Not linked',page:function(){return dxGPOPage(res,g,null);}});});
+        var siteKids=vmArr(ad.sites).map(function(s){var ls=[];vmArr(ad.gpos).forEach(function(g){vmArr(g.linkDetails).forEach(function(d){if(dxLc(d.label)===dxLc('Site '+s.name)){ls.push({id:g.id,order:d.order,enforced:d.enforced,disabled:d.disabled,target:d.target});}});});ls.sort(function(a,b){return a.order-b.order;});
+          return dxNode('gpsite:'+dxLc(s.name),'site',s.name,{kids:function(){return ls.map(function(l){return dxGPLinkNode(res,l.target,l);});},page:function(){return dxSitePage(res,s);}});}).filter(function(n){return n.kids().length;});
+        var roots=[dxGPPlace(res,dom,ad.domain||dom,'domain'),dxFolder('gpall','Group Policy objects',all,'gpo')];if(siteKids.length){roots.push(dxFolder('gpsites','Sites with policies',siteKids,'site'));}
+        return roots;
+      }
+      if(v==='sites'){
+        var sites=vmArr(ad.sites).map(function(s){var kids=vmArr(s.dcs).map(function(n){var dc=vmArr(ad.dcs).filter(function(d){return dxLc(d.name)===dxLc(n);})[0];return dc?dxDCNode(r,res,dc):dxNode('dcname:'+dxLc(n),'dc',n);}).concat(vmArr(s.subnets).map(function(sn){return dxNode('subnet:'+sn,'subnet',sn,{page:function(){return {kind:'subnet',title:sn,meta:['Site '+s.name],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Subnet',sn],['Site',s.name]]));}}]};}});}));
+          return dxNode('site:'+dxLc(s.name),'site',s.name,{kids:function(){return kids;},count:vmArr(s.dcs).length,page:function(){return dxSitePage(res,s);}});});
+        var links=vmArr(ad.siteLinks).map(function(l){return dxNode('slink:'+dxLc(l.name),'sitelink',l.name,{sub:'Cost '+l.cost,page:function(){return {kind:'sitelink',title:l.name,meta:['Cost '+l.cost,'Every '+l.interval+' minutes'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Cost',String(l.cost)],['Replicates every',l.interval+' minutes']]));dxTable(b,'Sites',['Site'],vmArr(l.sites).map(function(x){return [dxRef('site:'+dxLc(x),x,'sites')];}));}}]};}});});
+        var dcs=vmArr(ad.dcs).map(function(dc){return dxDCNode(r,res,dc);});
+        return [dxFolder('sitesf','Sites',sites,'site'),dxFolder('slinks','Site links',links,'sitelink'),dxFolder('dcs','Domain controllers',dcs,'dc')];
+      }
+      var zones=vmArr(ad.dnsZones).map(function(z){return dxNode('zone:'+dxLc(z.name),'zone',z.name,{sub:z.reverse?'Reverse':'',page:function(){return {kind:'zone',title:z.name,meta:[z.reverse?'Reverse lookup':'Forward lookup',z.partition],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Zone',z.name],['Kind',z.reverse?'Reverse lookup':'Forward lookup'],['Stored in',z.partition],['Changed',mpTime(z.changed)]]));}}]};}});});
+      var trusts=vmArr(ad.trusts).map(function(t){return dxNode('trust:'+dxLc(t.name),'trust',t.name,{sub:dxTrustDir(t.direction),page:function(){return {kind:'trust',title:t.name,meta:[dxTrustDir(t.direction)],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Trusted domain',t.name],['Direction',dxTrustDir(t.direction)],['Kind',({1:'Windows NT',2:'Active Directory',3:'Kerberos realm'})[t.type]||String(t.type)],['Forest trust',(t.attributes&8)?'Yes':'No'],['Changed',mpTime(t.changed)]]));}}]};}});});
+      var admins=vmArr(ad.admins).map(function(a,i){return dxNode('admin:'+i,'admin',(a.name||a.account),{off:!a.enabled,sub:a.group,page:function(){return {kind:'admin',title:a.name||a.account,meta:[a.group],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Account',a.account],['Group',a.group],['Enabled',a.enabled?'Yes':'No'],['Last sign-in',mpTime(a.lastLogon)||'Never'],['Password set',mpTime(a.passwordSet)]]));}}]};}});});
+      var stale=vmArr(ad.staleUsers).map(function(a,i){return dxNode('stu:'+i,'user',a.name||a.account,{sub:mpTime(a.lastLogon)||'Never signed in',page:function(){return dxStalePage(r,res,a,'user');}});}).concat(vmArr(ad.staleComputers).map(function(a,i){return dxNode('stc:'+i,'computer',a.name,{sub:mpTime(a.lastLogon)||'Never signed in',page:function(){return dxStalePage(r,res,a,'computer');}});}));
+      var dhcp=vmArr(ad.dhcpServers).map(function(n){return dxNode('dhcp:'+dxLc(n),'dc',n,{page:function(){return {kind:'dc',title:n,meta:['Authorized DHCP server'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['DHCP server',n],['Authorized in',ad.domain]]));}}]};}});});
+      return [dxFolder('zones','DNS zones',zones,'zone'),dxFolder('trusts','Trusts',trusts,'trust'),dxFolder('admins','Administrators',admins,'admin'),dxFolder('stale','Accounts not used for '+90+' days',stale,'user'),dxFolder('dhcp','DHCP servers',dhcp,'dc')];
+    }
+    if(ex){
+      if(v==='org'){
+        var srv=vmArr(ex.servers).map(function(s){return dxExServerNode(r,res,s);});
+        var dbs=vmArr(ex.databases).map(function(d){return dxDBNode(r,res,d);});
+        var dags=vmArr(ex.dags).map(function(g){return dxNode('dag:'+dxLc(g.name),'dag',g.name,{count:vmArr(g.servers).length,kids:function(){return vmArr(g.servers).map(function(n){var s=vmArr(ex.servers).filter(function(x){return dxLc(x.name)===dxLc(n);})[0];return s?dxExServerNode(r,res,s):dxNode('exs:'+dxLc(n),'exserver',n);});},page:function(){return {kind:'dag',title:g.name,meta:[vmArr(g.servers).length+' servers'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Witness',g.witness]]));dxTable(b,'Servers',['Server'],vmArr(g.servers).map(function(n){return [dxRef('exs:'+dxLc(n),n,'org')];}));dxTable(b,'Databases',['Database','Server','Mounted'],vmArr(ex.databases).filter(function(d){return dxLc(d.dag)===dxLc(g.name);}).map(function(d){return [dxRef('db:'+dxLc(d.name),d.name,'org'),d.server,d.mounted?'Yes':'No'];}));}}]};}});});
+        return [dxNode('exorg','exorg',ex.organization||'Exchange organization',{kids:function(){var k=[dxFolder('exservers','Servers',srv,'exserver'),dxFolder('exdbs','Mailbox databases',dbs,'database')];if(dags.length){k.push(dxFolder('exdags','Database availability groups',dags,'dag'));}return k;},page:function(){return dxExOrgPage(r,res);}})];
+      }
+      if(v==='flow'){
+        var acc=vmArr(ex.acceptedDomains).map(function(a){return dxNode('acc:'+dxLc(a.name),'accepted',a.name,{sub:a.default?'Default':a.type,page:function(){return {kind:'accepted',title:a.name,meta:[a.type,a.default?'Default':''],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Domain',a.name],['Kind',a.type],['Default',a.default?'Yes':'No']]));}}]};}});});
+        var send=vmArr(ex.sendConnectors).map(function(c){return dxNode('send:'+dxLc(c.name),'connector',c.name,{off:!c.enabled,sub:'Send',page:function(){return dxSendPage(c);}});});
+        var recv=vmArr(ex.receiveConnectors).map(function(c){return dxNode('recv:'+dxLc(c.server+'\\'+c.name),'connector',c.name,{off:!c.enabled,sub:c.server,page:function(){return dxRecvPage(c);}});});
+        var hy=ex.hybrid?[dxNode('hybrid','exorg','Hybrid configuration',{page:function(){return {kind:'exorg',title:'Hybrid configuration',meta:[],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Domains',vmArr(ex.hybrid.domains).join(', ')],['Features',vmArr(ex.hybrid.features).join(', ')],['On-premises smart host',ex.hybrid.onPremisesSmartHost]]));}}]};}})]:[];
+        return [dxFolder('acc','Accepted domains',acc,'accepted'),dxFolder('send','Send connectors',send,'connector'),dxFolder('recv','Receive connectors',recv,'connector')].concat(hy);
+      }
+      var byDb={};vmArr(ex.mailboxes).forEach(function(m){var k=m.database||'(no database)';(byDb[k]=byDb[k]||[]).push(m);});
+      return Object.keys(byDb).sort().map(function(k){return dxFolder('mbdb:'+dxLc(k),k,byDb[k].map(function(m){return dxMailboxNode(m);}),'mailbox');});
+    }
+    if(on){
+      var doms=vmArr(on.domains).map(function(d){return dxNode('tdom:'+dxLc(d.name),'accepted',d.name,{sub:d.default?'Default':(d.verified?'':'Not verified'),warn:!d.verified,page:function(){return {kind:'accepted',title:d.name,meta:[d.verified?'Verified':'Not verified'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Domain',d.name],['Verified',d.verified?'Yes':'No'],['Default',d.default?'Yes':'No'],['Sign-in',d.auth],['Used for',vmArr(d.services).join(', ')]]));}}]};}});});
+      var lic=vmArr(on.licenses).map(function(l){var free=l.total-l.used;return dxNode('lic:'+dxLc(l.sku),'license',l.name||l.sku,{sub:free+' free',warn:free<0,page:function(){return {kind:'license',title:l.name||l.sku,meta:[l.sku],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Product',l.sku],['Bought',String(l.total)],['Assigned',String(l.used)],['Free',String(free)],['In warning',String(l.warning||0)],['Suspended',String(l.suspended||0)],['Status',l.status]]));}}]};}});});
+      var mbx=vmArr(on.mailboxes).map(function(m){return dxNode('omb:'+dxLc(m.upn||m.name),'mailbox',m.name||m.upn,{sub:formatBytesShort(m.bytes||0),page:function(){return {kind:'mailbox',title:m.name||m.upn,meta:[m.upn,m.type],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Address',m.upn],['Kind',m.type],['Size',formatBytesShort(m.bytes||0)],['Items',formatCount(m.items||0)],['Quota',m.quotaBytes?formatBytesShort(m.quotaBytes):''],['Last activity',mpTime(m.lastActivity)||'None']]));}}]};}});});
+      return [dxNode('tenant','tenant',on.name||'Tenant',{kids:function(){return [dxFolder('tdoms','Domains',doms,'accepted'),dxFolder('tlic','Licenses',lic,'license'),dxFolder('tmbx','Mailboxes',mbx,'mailbox')];},page:function(){return dxTenantPage(r,res);}})];
+    }
+    return [];
+  }
+  function dxTrustDir(d){return ({1:'Inbound (they trust us)',2:'Outbound (we trust them)',3:'Two-way'})[d]||'Disabled';}
+  function dxDCNode(r,res,dc){var bad=dc.error||vmArr(dc.replication).some(function(n){return n.result||n.failures;});return dxNode('dc:'+dxLc(dc.name),'dc',dc.name,{sub:dc.site,warn:!!bad,page:function(){return dxDCPage(r,res,dc);}});}
+  function dxExServerNode(r,res,s){var ex=res.exchange;var dbs=vmArr(ex.databases).filter(function(d){return dxLc(d.server)===dxLc(s.name);});return dxNode('exs:'+dxLc(s.name),'exserver',s.name,{sub:s.version,count:dbs.length,kids:function(){return dbs.map(function(d){return dxDBNode(r,res,d);});},page:function(){return dxExServerPage(r,res,s);}});}
+  function dxDBNode(r,res,d){var mb=vmArr(res.exchange.mailboxes).filter(function(m){return dxLc(m.database)===dxLc(d.name);});return dxNode('db:'+dxLc(d.name),'database',d.name,{warn:!d.mounted,sub:d.mounted?formatBytesShort(d.sizeBytes||0):'Dismounted',count:mb.length||undefined,kids:mb.length?function(){return mb.map(dxMailboxNode);}:null,page:function(){return dxDBPage(r,res,d);}});}
+  function dxMailboxNode(m){return dxNode('mb:'+dxLc(m.primary||m.name),'mailbox',m.name,{sub:formatBytesShort(m.bytes||0),page:function(){return {kind:'mailbox',title:m.name,meta:[m.primary,m.type],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Address',m.primary],['Kind',m.type],['Database',m.database],['Size',formatBytesShort(m.bytes||0)],['Items',formatCount(m.items||0)],['Archive',m.archive?'Yes':'No'],['Last sign-in',mpTime(m.lastLogon)||'Never']]));if(m.database){var p=el('p','');p.appendChild(document.createTextNode('Database: '));p.appendChild(dxRef('db:'+dxLc(m.database),m.database,'org'));b.appendChild(p);}}}]};}});}
+  // ----- pages -----
+  function dxRef(id,label,view){var b=el('button','link-button',label);b.type='button';b.setAttribute('data-dx-ref',id);b.addEventListener('click',function(){dxGo(id,view);});return b;}
+  function dxTable(box,title,cols,rows){
+    if(title){box.appendChild(el('h4','vm-subhead',title+(rows.length?' ('+formatCount(rows.length)+')':'')));}
+    if(!rows.length){box.appendChild(el('p','migrate-help','None.'));return;}
+    var w=el('div','vm-table-wrap'),t=el('table','vm-table'),th=el('thead'),hr=el('tr');cols.forEach(function(c){hr.appendChild(el('th','',c));});th.appendChild(hr);t.appendChild(th);var tb=el('tbody');
+    rows.slice(0,1000).forEach(function(row){var tr=el('tr');row.forEach(function(c){var td=el('td','');if(c&&c.nodeType){td.appendChild(c);}else if(c&&c.chip!==undefined){td.appendChild(el('span','mp-chip'+c.chip,c.text));}else{td.textContent=c===undefined||c===null?'':String(c);}tr.appendChild(td);});tb.appendChild(tr);});
+    t.appendChild(tb);w.appendChild(t);box.appendChild(w);if(rows.length>1000){box.appendChild(el('p','migrate-help','Showing the first 1,000.'));}
+  }
+  function dxOfferButton(lead,r,res,id){var o=vmArr(res._offers).filter(function(x){return x.id===id;})[0];if(!o||!r){return;}var b=el('button','secondary-button',o.button);b.type='button';b.setAttribute('data-dx-fix',o.id);b.setAttribute('aria-haspopup','dialog');if(dxBusy(r)){b.disabled=true;offWhy(b,'Wait for the read or change to finish.');}b.addEventListener('click',function(){dxFixOpen(r,o,null);});lead.appendChild(b);}
+  function dxFindingsFor(box,res,match){var f=vmArr(res.findings).filter(match);if(!f.length){return;}box.appendChild(el('h4','vm-subhead','Findings'));var ul=el('ul','rd-checks');f.forEach(function(x){var li=el('li','rd-check');li.appendChild(dxSevChip(x.severity));var t=el('div','rd-check-text');t.appendChild(el('strong','',x.area));t.appendChild(el('span','',' '+x.say));if(x.do){t.appendChild(el('div','migrate-help',x.do));}li.appendChild(t);ul.appendChild(li);});box.appendChild(ul);}
+  function dxContentsTab(dn){return {id:'contents',label:'Contents',draw:function(b){var look=dxT.look[dxLc(dn)];if(!look){dxLook(dn);b.appendChild(el('p','migrate-help','Reading the contents…'));return;}if(look.state==='loading'){b.appendChild(el('p','migrate-help','Reading the contents…'));return;}if(look.error){var a=el('div','restore-alert danger');a.appendChild(msgLine(look.err||look.error));b.appendChild(a);return;}
+    dxTable(b,'',['Name','Kind','Account','Signed in','State','Description'],vmArr(look.items).map(function(it){var k=dxClassKind(it.class);return [dxRef((k==='ou'||k==='container'?'ou:':'obj:')+dxLc(it.dn),it.name,'dir'),dxKindNames[k],it.account,mpTime(it.lastLogon),it.disabled?{text:'Off',chip:''}:(it.locked?{text:'Locked',chip:' warning'}:''),it.description];}));
+    if(look.more){b.appendChild(el('p','migrate-help','Showing the first 2,000.'));}}};}
+  function dxLinksTab(res,dn){var ls=dxLinksOf(res,dn);return {id:'gp',label:'Group Policy',count:ls.length,draw:function(b){
+    b.appendChild(dpFacts([['Inheritance',dxBlocked(res,dn)?'Blocked: policies linked above do not apply here (unless enforced)':'Inherited from above']]));
+    dxTable(b,'Linked Group Policy objects',['Order','Group Policy object','Enforced','Link'],ls.map(function(l){return [l.order||'',dxRef('gpo:'+String(l.id).toUpperCase(),dxGPOName(res,l.id),'gp'),l.enforced?{text:'Enforced',chip:' warning'}:'No',l.disabled?{text:'Off',chip:''}:{text:'On',chip:' good'}];}));}};}
+  function dxDomainPage(r,res){var ad=res.ad;return {kind:'domain',title:ad.domain,meta:[ad.netbios,dxLevel(ad.domainLevel)],actions:function(lead){['recyclebin','disableusers','disablecomputers'].forEach(function(id){dxOfferButton(lead,r,res,id);});},tabs:[
+    {id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Domain',ad.domain+(ad.netbios?' ('+ad.netbios+')':'')],['Forest',ad.forest],['Domain level',dxLevel(ad.domainLevel)],['Forest level',dxLevel(ad.forestLevel)],['Recycle Bin',ad.recycleBin?'On':'Off'],['PDC emulator',ad.fsmo&&ad.fsmo.pdc||''],['RID master',ad.fsmo&&ad.fsmo.rid||''],['Infrastructure master',ad.fsmo&&ad.fsmo.infrastructure||''],['Schema master',ad.fsmo&&ad.fsmo.schema||''],['Domain naming master',ad.fsmo&&ad.fsmo.naming||''],['Users',formatCount(ad.users&&ad.users.enabled||0)+' enabled of '+formatCount(ad.users&&ad.users.total||0)],['Computers',formatCount(ad.computers&&ad.computers.enabled||0)+' enabled'],['Password policy','At least '+(ad.passwordPolicy&&ad.passwordPolicy.minLength||0)+' characters'+(ad.passwordPolicy&&ad.passwordPolicy.complexity?', complex':'')+', locks after '+(ad.passwordPolicy&&ad.passwordPolicy.lockoutThreshold||'no')+' tries']]));dxFindingsFor(b,res,function(){return true;});}},
+    dxContentsTab(ad.domainDn),dxLinksTab(res,ad.domainDn),
+    {id:'dcs',label:'Domain controllers',count:vmArr(ad.dcs).length,draw:function(b){dxTable(b,'',['Name','Windows','Site','Global catalog','Replication'],vmArr(ad.dcs).map(function(dc){var f=vmArr(dc.replication).filter(function(n){return n.result||n.failures;}).length;return [dxRef('dc:'+dxLc(dc.name),dc.name,'sites'),dc.os,dc.site,dc.gc?'Yes':'No',dc.error?{text:'Not read',chip:' danger'}:f?{text:f+' failing',chip:' danger'}:{text:'OK',chip:' good'}];}));}}]};}
+  function dxContainerPage(res,dn,kind,view){var ou=vmArr(res.ad.ous).filter(function(o){return dxLc(o.dn)===dxLc(dn);})[0];if(dxLc(dn)===dxLc(res.ad.domainDn)){var p=dxDomainPage(dxTreeRow(),res);if(view==='gp'){p.tab='gp';}return p;}
+    var tabs=[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Name',dxRDN(dn)],['Location',dn],['Linked policies',String(dxLinksOf(res,dn).length)],['Inheritance',dxBlocked(res,dn)?'Blocked':'Inherited']]));dxObjectFacts(b,dn);}},dxContentsTab(dn),dxLinksTab(res,dn)];
+    var co=dxT.obj[dxLc(dn)];return {kind:kind,title:(co&&co.data&&co.data.name)||(ou&&ou.name)||dxRDN(dn),meta:[(co&&co.data&&co.data.dn)||(ou&&ou.dn)||dn],tab:view==='gp'?'gp':'',tabs:tabs};}
+  // dxObjectFacts reads one object's details on demand.
+  function dxObjectFacts(b,dn){var o=dxT.obj[dxLc(dn)];if(!o){dxObject(dn);b.appendChild(el('p','migrate-help','Reading the details…'));return;}if(o.state==='loading'){b.appendChild(el('p','migrate-help','Reading the details…'));return;}if(o.error){var a=el('div','restore-alert danger');a.appendChild(msgLine(o.err||o.error));b.appendChild(a);return;}
+    var x=o.data||{};b.appendChild(dpFacts([['Description',x.description],['Managed by',x.managedBy?dxRDN(x.managedBy):''],['Created',mpTime(x.created)],['Changed',mpTime(x.changed)]].filter(function(p){return p[1];})));}
+  function dxADObjectPage(dn,k,it){
+    var tabs=[{id:'sum',label:'Summary',draw:function(b){var o=dxT.obj[dxLc(dn)];if(!o){dxObject(dn);}
+      if(!o||o.state==='loading'){b.appendChild(dpFacts([['Name',it&&it.name],['Account',it&&it.account],['Location',dxParentDN(dn)]]));b.appendChild(el('p','migrate-help','Reading the details…'));return;}
+      if(o.error){var a=el('div','restore-alert danger');a.appendChild(msgLine(o.err||o.error));b.appendChild(a);return;}
+      var x=o.data||{},rows=[['Name',x.displayName||x.name],['Account',x.account],['Sign-in name',x.upn],['E-mail',x.mail],['Title',x.title],['Department',x.department],['Company',x.company],['Phone',x.phone],['Description',x.description],['DNS name',x.dnsName],['Windows',vmJoin([x.os,x.osVersion],' ')],['Location',x.location],['Group scope',x.scope?x.scope+(x.security?' security group':' distribution group'):''],['Account state',x.class==='group'||x.class==='contact'?'':(x.disabled?'Turned off':'Enabled')+(x.lockedAt?', locked since '+mpTime(x.lockedAt):'')],['Password never expires',x.class==='user'?(x.passwordNeverExpires?'Yes':'No'):''],['Last sign-in',x.class==='user'||x.class==='computer'?(mpTime(x.lastLogon)||'Never'):''],['Password set',mpTime(x.passwordSet)],['Created',mpTime(x.created)],['Changed',mpTime(x.changed)],['SID',x.sid],['In',dxParentDN(dn)]].filter(function(p){return p[1];});
+      b.appendChild(dpFacts(rows));if(x.manager){var p=el('p','');p.appendChild(document.createTextNode('Manager: '));p.appendChild(dxRef('obj:'+dxLc(x.manager),dxRDN(x.manager),'dir'));b.appendChild(p);}}}];
+    if(k==='group'){tabs.push({id:'members',label:'Members',draw:function(b){var o=dxT.obj[dxLc(dn)];if(!o||o.state!=='done'){b.appendChild(el('p','migrate-help','Reading the details…'));if(!o){dxObject(dn);}return;}var m=vmArr(o.data.members);dxTable(b,'',['Member','Location'],m.map(function(d){return [dxRef('obj:'+dxLc(d),dxRDN(d),'dir'),dxParentDN(d)];}));if(o.data.membersMore){b.appendChild(el('p','migrate-help','Showing the first 1,500 members.'));}}});}
+    if(k!=='contact'){tabs.push({id:'memberof',label:'Member of',draw:function(b){var o=dxT.obj[dxLc(dn)];if(!o||o.state!=='done'){b.appendChild(el('p','migrate-help','Reading the details…'));if(!o){dxObject(dn);}return;}dxTable(b,'',['Group','Location'],vmArr(o.data.memberOf).map(function(d){return [dxRef('obj:'+dxLc(d),dxRDN(d),'dir'),dxParentDN(d)];}));}});}
+    var lo=dxT.obj[dxLc(dn)],ld=lo&&lo.data;
+    return {kind:k,title:(ld&&(ld.displayName||ld.name))||(it&&(it.displayName||it.name))||dxRDN(dn),meta:[dxParentDN(dn)],tabs:tabs,ensure:function(){dxEnsurePath(dn);}};
+  }
+  function dxStalePage(r,res,a,k){return {kind:k,title:a.name||a.account,meta:['Not used for '+90+' days or more'],actions:function(lead){dxOfferButton(lead,r,res,k==='user'?'disableusers':'disablecomputers');},tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Account',a.account],['Name',a.name],['Windows',a.os],['Last sign-in',mpTime(a.lastLogon)||'Never']]));b.appendChild(el('p','migrate-help','Turning it off is offered with the other accounts not used; nothing is deleted.'));}}]};}
+  function dxGPOPage(res,g,at){
+    var det=vmArr(g.linkDetails),places=det.length?det:vmArr(g.links).map(function(t){return {target:t,label:/^Site /.test(t)?t:'',order:0};});
+    var facts=[['Name',g.name],['ID',g.id],['Status',dxGPStatus(g.flags)],['Version',dxGPVersion(g.version)],['WMI filter',g.wmi?'Yes':'None'],['Created',mpTime(g.created)],['Changed',mpTime(g.changed)]];
+    if(at){facts.unshift(['This link',(at.link.order?'Order '+at.link.order+' at ':'At ')+(dxLc(at.target)===dxLc(res.ad.domainDn)?res.ad.domain:dxRDN(at.target))+(at.link.enforced?', enforced':'')+(at.link.disabled?', link turned off':'')]);}
+    return {kind:'gpo',title:g.name||g.id,meta:[dxGPStatus(g.flags),places.length?places.length+' links':'Not linked'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts(facts));if((g.flags|0)===3){b.appendChild(el('p','migrate-help','All settings of this policy are turned off, so it does nothing where it is linked.'));}}},
+      {id:'links',label:'Links',count:places.length,draw:function(b){dxTable(b,'',['Linked at','Order','Enforced','Link'],places.map(function(d){var lab=d.label||(dxLc(d.target)===dxLc(res.ad.domainDn)?res.ad.domain:dxRDN(d.target));var id=/^Site /.test(lab)?'gpsite:'+dxLc(lab.slice(5)):'gpou:'+dxLc(d.target);return [dxRef(id,lab,'gp'),d.order||'',d.enforced?{text:'Enforced',chip:' warning'}:'No',d.disabled?{text:'Off',chip:''}:{text:'On',chip:' good'}];}));}}]};}
+  function dxSitePage(res,s){var ad=res.ad;return {kind:'site',title:s.name,meta:[vmArr(s.dcs).length+' domain controllers',vmArr(s.subnets).length+' subnets'],tabs:[{id:'sum',label:'Summary',draw:function(b){dxTable(b,'Domain controllers',['Name'],vmArr(s.dcs).map(function(n){return [dxRef('dc:'+dxLc(n),n,'sites')];}));dxTable(b,'Subnets',['Subnet'],vmArr(s.subnets).map(function(x){return [x];}));dxTable(b,'Site links',['Site link','Cost'],vmArr(ad.siteLinks).filter(function(l){return vmArr(l.sites).some(function(x){return dxLc(x)===dxLc(s.name);});}).map(function(l){return [dxRef('slink:'+dxLc(l.name),l.name,'sites'),l.cost];}));}}]};}
+  function dxDCPage(r,res,dc){var rep=vmArr(dc.replication);return {kind:'dc',title:dc.name,meta:[dc.os,dc.site?'Site '+dc.site:'',dc.gc?'Global catalog':'',dc.rodc?'Read-only':''],actions:function(lead){dxOfferButton(lead,r,res,'gc:'+dc.name);},tabs:[
+    {id:'sum',label:'Summary',draw:function(b){if(dc.error){b.appendChild(el('div','restore-alert danger','Not read: '+dc.error));}b.appendChild(dpFacts([['DNS name',dc.dns],['Windows',vmJoin([dc.os,dc.version],' ')],['Site',dc.site],['Global catalog',dc.gc?'Yes':'No'],['Read-only',dc.rodc?'Yes':'No'],['Addresses',vmArr(dc.addresses).join(', ')],['Answers',dc.reachable?'Yes':'No']]));var roles=Object.keys(res.ad.fsmo||{}).filter(function(k){return dxLc(res.ad.fsmo[k]).indexOf(dxLc(dc.name))===0;});if(roles.length){b.appendChild(dpFacts([['Operations master roles',roles.join(', ')]]));}dxFindingsFor(b,res,function(f){return dxLc(f.say+' '+(f.evidence||'')).indexOf(dxLc(dc.name))>=0;});}},
+    {id:'rep',label:'Replication',count:rep.length,draw:function(b){dxTable(b,'',['Partner','Naming context','Last success','Result'],rep.map(function(n){return [n.partner,n.nc,mpTime(n.lastSuccess)||'Never',n.result||n.failures?{text:(n.failures||1)+' failing',chip:' danger'}:{text:'OK',chip:' good'}];}));}}]};}
+  function dxExOrgPage(r,res){var ex=res.exchange;return {kind:'exorg',title:ex.organization||'Exchange organization',meta:[vmArr(ex.servers).length+' servers',formatCount(ex.mailboxCount||0)+' mailboxes'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Organization',ex.organization],['Servers',String(vmArr(ex.servers).length)],['Databases',String(vmArr(ex.databases).length)],['Mailboxes',formatCount(ex.mailboxCount||0)],['Mailbox data',formatBytesShort(ex.mailboxBytes||0)],['Hybrid',ex.hybrid?'Configured':'No']]));dxFindingsFor(b,res,function(){return true;});}}]};}
+  function dxExServerPage(r,res,s){var ex=res.exchange;var mine=function(x){return dxLc(x.server)===dxLc(s.name);};return {kind:'exserver',title:s.name,meta:[s.version,s.roles],tabs:[
+    {id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['DNS name',s.fqdn],['Version',s.version],['Edition',s.edition],['Roles',s.roles],['Site',s.site]]));dxFindingsFor(b,res,function(f){return dxLc(f.say+' '+(f.evidence||'')).indexOf(dxLc(s.name))>=0;});}},
+    {id:'dbs',label:'Databases',count:vmArr(ex.databases).filter(mine).length,draw:function(b){dxTable(b,'',['Database','Mounted','Size','Mailboxes'],vmArr(ex.databases).filter(mine).map(function(d){return [dxRef('db:'+dxLc(d.name),d.name,'org'),d.mounted?{text:'Yes',chip:' good'}:{text:'No',chip:' danger'},formatBytesShort(d.sizeBytes||0),d.mailboxes];}));}},
+    {id:'recv',label:'Receive connectors',count:vmArr(ex.receiveConnectors).filter(mine).length,draw:function(b){dxTable(b,'',['Connector','Bindings','Sign-in','Enabled'],vmArr(ex.receiveConnectors).filter(mine).map(function(c){return [dxRef('recv:'+dxLc(c.server+'\\'+c.name),c.name,'flow'),vmArr(c.bindings).join(', '),c.auth,c.enabled?'Yes':'No'];}));}},
+    {id:'certs',label:'Certificates',count:vmArr(ex.certificates).filter(mine).length,draw:function(b){dxTable(b,'',['Subject','Services','Expires','Self-signed'],vmArr(ex.certificates).filter(mine).map(function(c){return [c.subject,c.services,mpTime(c.notAfter),c.selfSigned?'Yes':'No'];}));}},
+    {id:'urls',label:'Client addresses',count:vmArr(ex.urls).filter(mine).length,draw:function(b){dxTable(b,'',['Service','Inside','Outside'],vmArr(ex.urls).filter(mine).map(function(u){return [u.kind,u.internal,u.external];}));}}]};}
+  function dxDBPage(r,res,d){var mb=vmArr(res.exchange.mailboxes).filter(function(m){return dxLc(m.database)===dxLc(d.name);});return {kind:'database',title:d.name,meta:[d.server,d.mounted?'Mounted':'Dismounted'],actions:function(lead){dxOfferButton(lead,r,res,'mountdb:'+d.name);},tabs:[
+    {id:'sum',label:'Summary',draw:function(b){var p=el('p','');p.appendChild(document.createTextNode('Server: '));p.appendChild(dxRef('exs:'+dxLc(d.server),d.server,'org'));b.appendChild(p);b.appendChild(dpFacts([['Mounted',d.mounted?'Yes':'No'],['Size',formatBytesShort(d.sizeBytes||0)],['White space',formatBytesShort(d.whitespaceBytes||0)],['Mailboxes',String(d.mailboxes||0)],['Database file',d.edbPath],['Logs',d.logPath],['Circular logging',d.circularLogging?'On':'Off'],['Last full backup',dxWhen(d.lastFullBackup)||'Never'],['Last incremental backup',dxWhen(d.lastIncrementalBackup)||'Never'],['Availability group',d.dag]]));}},
+    {id:'mbx',label:'Mailboxes',count:mb.length,draw:function(b){dxTable(b,'',['Mailbox','Address','Kind','Size','Last sign-in'],mb.map(function(m){return [dxRef('mb:'+dxLc(m.primary||m.name),m.name,'rcpt'),m.primary,m.type,formatBytesShort(m.bytes||0),mpTime(m.lastLogon)||'Never'];}));if(res.exchange.mailboxLimitHit){b.appendChild(el('p','migrate-help','The read keeps the largest mailboxes only.'));}}}]};}
+  function dxSendPage(c){return {kind:'connector',title:c.name,meta:['Send connector',c.enabled?'Enabled':'Turned off'],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Address spaces',vmArr(c.addressSpaces).join(', ')],['Smart hosts',vmArr(c.smartHosts).join(', ')||'DNS (MX records)'],['Source servers',vmArr(c.sources).join(', ')],['TLS required',c.tls?'Yes':'No'],['Enabled',c.enabled?'Yes':'No']]));}}]};}
+  function dxRecvPage(c){return {kind:'connector',title:c.name,meta:['Receive connector',c.server],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Server',c.server],['Bindings',vmArr(c.bindings).join(', ')],['Accepts from',vmArr(c.remoteRanges).join(', ')],['Sign-in methods',c.auth],['Permissions',c.permissions],['Role',c.role],['Enabled',c.enabled?'Yes':'No']]));}}]};}
+  function dxTenantPage(r,res){var on=res.online;return {kind:'tenant',title:on.name,meta:[on.defaultDomain],tabs:[{id:'sum',label:'Summary',draw:function(b){b.appendChild(dpFacts([['Default domain',on.defaultDomain],['Country',on.country],['Directory sync',on.syncEnabled?'On, last '+dxWhen(on.lastSync):'Off'],['Users',formatCount(on.userCount||0)+' ('+formatCount(on.guestCount||0)+' guests, '+formatCount(on.disabledCount||0)+' turned off)'],['Licensed users',formatCount(on.licensedUsers||0)],['Mailboxes',formatCount(on.mailboxCount||0)],['Mailbox data',formatBytesShort(on.mailboxBytes||0)]]));dxFindingsFor(b,res,function(){return true;});}}]};}
+  function dxFolderPage(label,list,kind){return {kind:'folder',title:label,meta:[formatCount(list.length)+' items'],tabs:[{id:'sum',label:'Contents',count:list.length,draw:function(b){dxTable(b,'',['Name','Kind','Details'],list.filter(function(n){return n.kind!=='note';}).map(function(n){return [dxRef(n.id,n.label,''),dxKindNames[n.kind]||'',n.sub||''];}));}}]};}
+  // ----- browsing on demand -----
+  function dxLook(dn,refresh){var k=dxLc(dn);dxT.look[k]={state:'loading'};request('POST','/api/directory',{action:'browse',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var b=data&&data.browse;dxT.look[k]=err?{error:typeof err==='string'?err:(err.say||String(err)),err:data&&data.error?data:err}:{state:'done',items:vmArr(b&&b.items),more:!!(b&&b.more)};dxTreeDraw(true);});}
+  function dxObject(dn,refresh){var k=dxLc(dn);dxT.obj[k]={state:'loading'};request('POST','/api/directory',{action:'object',id:dxT.src,dn:dn,refresh:!!refresh},function(err,data){var o=data&&data.object;dxT.obj[k]=err?{error:typeof err==='string'?err:(err.say||String(err)),err:data&&data.error?data:err}:{state:'done',data:(o&&o.object)||{}};if(dxT.sel==='obj:'+k||dxT.sel==='ou:'+k){dxPageDraw();}});}
+  // dxEnsurePath opens every container above an object found by a link.
+  function dxEnsurePath(dn){var p=dxParentDN(dn);while(p&&/DC=/i.test(p)){dxT.open['ou:'+dxLc(p)]=true;if(!dxT.look[dxLc(p)]){dxLook(p);}p=dxParentDN(p);}}
+  // ----- drawing -----
+  function dxTreeSet(src,view){dxT.src=src;dxT.view=view;dxT.stack=[];dxT.sel='';var pl=place.dxtree=place.dxtree||{};pl.src=src;pl.view=view;placeSave();}
+  function dxTreeMode(on,src){
+    dxT.mode=on?'tree':'list';var r=src?dxRows().filter(function(x){return x.id===src;})[0]:null;
+    if(on){var pl=place.dxtree||{};var id=src||dxT.src||pl.src;r=dxRows().filter(function(x){return x.id===id&&x.lastRead;})[0]||dxRows().filter(function(x){return x.lastRead;})[0]||null;if(r&&r.id!==dxT.src){dxTreeSet(r.id,(pl.src===r.id&&pl.view)||dxViews[r.kind][0][0]);if(pl.src===r.id&&pl.open){dxT.open=Object.assign({},pl.open);dxT.sel=pl.sel||'';}}}
+    byId('dxExplore').classList.toggle('hidden',!on);byId('dxTableWrap').classList.toggle('hidden',on);byId('dxBar').classList.toggle('hidden',on);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dx-mode]'),function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-dx-mode')===dxT.mode));});
+    if(on){dxTreeDraw(true);}
+  }
+  function dxTreeSources(){var s=byId('dxTreeSource');if(!s){return;}var rows=dxRows().filter(function(x){return x.lastRead;}),sig=rows.map(function(x){return x.id+x.lastRead;}).join('|')+dxT.src;if(s._sig===sig){return;}s._sig=sig;s.textContent='';rows.forEach(function(x){var o=document.createElement('option');o.value=x.id;o.textContent=dxName(x)+' ('+(x.kindName||x.kind)+')';s.appendChild(o);});s.value=dxT.src;s.disabled=!rows.length;}
+  function dxTreeDraw(force){
+    if(dxT.mode!=='tree'){return;}dxTreeSources();
+    var r=dxTreeRow(),tree=byId('dxTree'),views=byId('dxTreeViews');
+    if(!r){tree.textContent='';views.textContent='';tree.appendChild(el('li','vm-inv-more','Read a source first; its tree opens here.'));dxPageDraw();return;}
+    var res=dxTreeResult();
+    var vs=dxViews[r.kind]||[];if(!vs.some(function(v){return v[0]===dxT.view;})){dxT.view=vs[0][0];}
+    var vsig=r.kind+dxT.view;if(views._sig!==vsig){views._sig=vsig;views.textContent='';vs.forEach(function(v){var b=el('button','vm-inv-view');b.type='button';b.setAttribute('role','tab');b.setAttribute('data-dx-view',v[0]);b.setAttribute('aria-selected',String(v[0]===dxT.view));b.tabIndex=v[0]===dxT.view?0:-1;b.appendChild(vmIcon(v[2]));b.appendChild(el('span','',v[1]));b.addEventListener('click',function(){dxTreeSet(r.id,v[0]);dxT.open={};dxTreeDraw(true);});views.appendChild(b);});}
+    if(!res){tree.textContent='';tree.appendChild(el('li','vm-inv-more',res===false||res===null?'Opening the last read…':''));return;}
+    if(res.error){tree.textContent='';tree.appendChild(el('li','vm-inv-more',res.error));return;}
+    dxT.nodes={};var roots=dxBuild(r,res);
+    if(!dxT.sel&&roots[0]){dxT.sel=roots[0].id;dxT.open[roots[0].id]=true;}
+    var keep=tree.scrollTop;tree.textContent='';var q=dxLc(dxT.q);
+    var matches=function(n,depth){if(!q){return true;}if(dxLc(n.label).indexOf(q)>=0){return true;}if(depth>6||!n.kids){return false;}return n.kids().some(function(c){return matches(c,depth+1);});};
+    var draw=function(ul,list,level){var shown=list.filter(function(n){return matches(n,0);}),lim=dxT.more[ul.id||'']||dxTreeLimit;
+      shown.forEach(function(n,i){dxT.nodes[n.id]=n;if(i>=lim){return;}
+        var hasKids=!!(n.kids&&(n.lazy||n.kids().length)),open=hasKids&&(!!dxT.open[n.id]||!!q);
+        var li=el('li','vm-inv-item'+(n.off?' off':''));li.setAttribute('role','treeitem');li.setAttribute('aria-level',String(level));li.setAttribute('aria-selected',String(dxT.sel===n.id));li.setAttribute('data-dx-node',n.id);li.tabIndex=dxT.sel===n.id?0:-1;if(hasKids){li.setAttribute('aria-expanded',String(open));}
+        var row=el('div','vm-inv-row');row.style.paddingLeft=(4+(level-1)*14)+'px';var tw=el('span','vm-inv-twisty'+(hasKids?'':' leaf'));tw.setAttribute('aria-hidden','true');row.appendChild(tw);
+        if(n.kind!=='note'){row.appendChild(vmIcon(n.kind));}var lab=el('span','vm-inv-label',n.label);lab.title=n.label+(n.sub?' · '+n.sub:'');row.appendChild(lab);
+        if(n.count!==undefined){row.appendChild(el('span','vm-inv-count',formatCount(n.count)));}else if(n.sub){row.appendChild(el('span','vm-inv-count',n.sub));}
+        if(n.warn){row.appendChild(el('span','vm-inv-dot review'));}
+        tw.addEventListener('click',function(e){e.stopPropagation();dxToggle(n);});
+        row.addEventListener('click',function(){if(n.retry){dxLook(n.retry,true);return;}if(n.kind==='note'){return;}dxSelect(n.id,true);});row.addEventListener('dblclick',function(){dxToggle(n);});
+        li.appendChild(row);
+        if(open){if(n.lazy&&!dxT.look[dxLc(n.lazy)]){dxLook(n.lazy);}var sub=el('ul','');sub.setAttribute('role','group');sub.id='dxsub-'+i+'-'+level+'-'+dxLc(n.id).replace(/[^a-z0-9]/g,'').slice(-24);draw(sub,n.kids(),level+1);li.appendChild(sub);}
+        ul.appendChild(li);});
+      if(shown.length>lim){var m=el('li','vm-inv-more'),mb=el('button','link-button','Show '+formatCount(shown.length-lim)+' more');mb.type='button';mb.addEventListener('click',function(){dxT.more[ul.id||'']=lim+500;dxTreeDraw(true);});m.appendChild(mb);ul.appendChild(m);}
+    };
+    draw(tree,roots,1);tree.scrollTop=keep;
+    if(!dxT.nodes[dxT.sel]&&!(dxT.pending&&dxT.pending.id===dxT.sel)&&roots[0]){dxT.sel=roots[0].id;}
+    var pl=place.dxtree=place.dxtree||{};pl.open=dxT.open;pl.sel=dxT.sel;
+    dxPageDraw();
+  }
+  function dxToggle(n){if(!(n.kids&&(n.lazy||n.kids().length))){return;}dxT.open[n.id]=!dxT.open[n.id];placeSave();dxTreeDraw(true);}
+  function dxSelect(id,push){if(id===dxT.sel){return;}if(push&&dxT.sel){dxT.stack.push(dxT.sel);if(dxT.stack.length>50){dxT.stack.shift();}}dxT.sel=id;placeSave();dxTreeDraw(true);var li=byId('dxTree').querySelector('[data-dx-node="'+String(id).replace(/["\\]/g,'\\$&')+'"]');if(li){li.scrollIntoView({block:'nearest'});}}
+  // dxGo follows a link on a page: switches view if needed, opens the
+  // containers above, and shows the object even when the tree does not
+  // list it yet.
+  function dxGo(id,view){
+    var r=dxTreeRow();if(!r){return;}if(view&&view!==dxT.view&&(dxViews[r.kind]||[]).some(function(v){return v[0]===view;})){dxT.view=view;(place.dxtree=place.dxtree||{}).view=view;}
+    var m=/^(?:ou|obj|gpou):(.*)$/.exec(id);if(m){var dn=m[1];var p=dxParentDN(dn);while(p&&/dc=/.test(p)){dxT.open[(id.indexOf('gpou:')===0?'gpou:':'ou:')+p]=true;p=dxParentDN(p);}}
+    if(/^gpo:/.test(id)){dxT.open.gpall=true;}if(/^dc:/.test(id)){dxT.open.dcs=true;}if(/^site:/.test(id)){dxT.open.sitesf=true;}if(/^gpsite:/.test(id)){dxT.open.gpsites=true;}if(/^slink:/.test(id)){dxT.open.slinks=true;}if(/^db:/.test(id)){dxT.open.exorg=true;dxT.open.exdbs=true;}if(/^exs:/.test(id)){dxT.open.exorg=true;dxT.open.exservers=true;}if(/^recv:/.test(id)){dxT.open.recv=true;}
+    if(/^mb:/.test(id)){Object.keys(dxT.nodes).forEach(function(k){if(/^mbdb:/.test(k)){dxT.open[k]=true;}});}
+    if(dxT.sel){dxT.stack.push(dxT.sel);}dxT.sel=id;
+    if(/^(obj|ou):/.test(id)&&!dxT.nodes[id]){var dn2=id.slice(id.indexOf(':')+1),isOU=id.indexOf('ou:')===0,res2=dxTreeResult();dxT.pending=dxNode(id,isOU?'ou':'user',dxRDN(dn2),{dn:dn2,lazy:isOU?dn2:'',page:function(){return isOU&&res2?dxContainerPage(res2,dn2,'ou'):dxADObjectPage(dn2,'user',null);}});}
+    dxTreeDraw(true);
+  }
+  function dxPageDraw(){
+    var n=dxT.nodes[dxT.sel]||(dxT.pending&&dxT.pending.id===dxT.sel?dxT.pending:null),title=byId('dxObjTitle'),tabs=byId('dxObjTabs'),body=byId('dxObjBody'),lead=byId('dxObjActions'),meta=byId('dxObjMeta'),back=byId('dxObjBack'),kind=byId('dxObjKind'),ico=byId('dxObjIcon');
+    back.classList.toggle('hidden',!dxT.stack.length);var prevN=dxT.stack.length?dxT.nodes[dxT.stack[dxT.stack.length-1]]:null,prevT=prevN?(prevN.label||'the previous page'):'the previous page';back.textContent=dxT.stack.length?'‹ '+prevT:'';back.title=dxT.stack.length?'Back to '+prevT:'';
+    if(!n||!n.page){title.textContent=n?n.label:'Nothing selected';kind.textContent='';tabs.textContent='';lead.textContent='';meta.textContent='';ico.textContent='';body.textContent='';body.appendChild(el('p','migrate-help',dxTreeRow()?'Pick something in the tree.':'Read a source first.'));return;}
+    var pg=n.page();var o=dxT.obj[dxLc(n.dn||'')];if(o&&o.state==='done'&&o.data&&/^obj:/.test(n.id)){var k2=dxClassKind(o.data.class);if(k2!==pg.kind){pg=dxADObjectPage(n.dn,k2,n.item);}}
+    title.textContent=pg.title||n.label;kind.textContent=dxKindNames[pg.kind]||'';ico.textContent='';ico.appendChild(vmIcon(pg.kind));meta.textContent='';vmArr(pg.meta).filter(function(x){return x;}).forEach(function(x){meta.appendChild(el('span','',x));});
+    lead.textContent='';if(n.dn){var rb=el('button','secondary-button','Read again');rb.type='button';rb.setAttribute('data-dx-reread','');rb.addEventListener('click',function(){dxObject(n.dn,true);if(n.lazy){dxLook(n.lazy,true);}});lead.appendChild(rb);}if(pg.actions){pg.actions(lead);}
+    var cur=dxT.tab[pg.kind]||pg.tab||'';if(!pg.tabs.some(function(t){return t.id===cur;})){cur=pg.tab&&pg.tabs.some(function(t){return t.id===pg.tab;})?pg.tab:pg.tabs[0].id;}
+    tabs.textContent='';pg.tabs.forEach(function(t){var b=el('button','vm-obj-tab',t.label);b.type='button';b.setAttribute('role','tab');b.setAttribute('data-dx-tab',t.id);b.setAttribute('aria-selected',String(t.id===cur));b.tabIndex=t.id===cur?0:-1;if(t.count!==undefined){b.appendChild(el('span','vm-tab-count',formatCount(t.count)));}b.addEventListener('click',function(){dxT.tab[pg.kind]=t.id;dxPageDraw();});tabs.appendChild(b);});
+    body.textContent='';pg.tabs.filter(function(t){return t.id===cur;})[0].draw(body);
+  }
+  function dxTreeKey(e){
+    var items=Array.prototype.slice.call(byId('dxTree').querySelectorAll('[role=treeitem]')),i=items.indexOf(document.activeElement);if(i<0){return;}
+    var li=items[i],id=li.getAttribute('data-dx-node'),n=dxT.nodes[id],to=null;
+    if(e.key==='ArrowDown'){to=items[i+1];}else if(e.key==='ArrowUp'){to=items[i-1];}else if(e.key==='Home'){to=items[0];}else if(e.key==='End'){to=items[items.length-1];}
+    else if(e.key==='ArrowRight'){if(li.getAttribute('aria-expanded')==='false'){dxToggle(n);}else{to=items[i+1];}}
+    else if(e.key==='ArrowLeft'){if(li.getAttribute('aria-expanded')==='true'){dxToggle(n);}else{var p=li.parentNode&&li.parentNode.closest('[role=treeitem]');to=p;}}
+    else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(n){dxSelect(id,true);}return;}else{return;}
+    e.preventDefault();if(to){var tid=to.getAttribute('data-dx-node');if(dxT.nodes[tid]&&dxT.nodes[tid].kind!=='note'){dxSelect(tid,true);}var f=byId('dxTree').querySelector('[data-dx-node="'+String(tid).replace(/["\\]/g,'\\$&')+'"]');if(f){f.focus();}}
+  }
+  function dxTreeInit(){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dx-mode]'),function(b){b.addEventListener('click',function(){dxTreeMode(b.getAttribute('data-dx-mode')==='tree');});});
+    byId('dxTreeSource').addEventListener('change',function(){var r=dxRows().filter(function(x){return x.id===byId('dxTreeSource').value;})[0];if(r){dxTreeSet(r.id,dxViews[r.kind][0][0]);dxT.open={};dxT.look={};dxT.obj={};dxTreeDraw(true);}});
+    byId('dxTreeSearch').addEventListener('input',function(){dxT.q=byId('dxTreeSearch').value.trim();dxTreeDraw(true);});
+    byId('dxTree').addEventListener('keydown',dxTreeKey);
+    byId('dxObjBack').addEventListener('click',function(){var id=dxT.stack.pop();if(id){dxT.sel=id;dxTreeDraw(true);}});
+    byId('dxObjTabs').addEventListener('keydown',function(e){var t=Array.prototype.slice.call(byId('dxObjTabs').querySelectorAll('[role=tab]')),i=t.indexOf(document.activeElement);if(i<0){return;}var j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:-1;if(j<0||j>=t.length){return;}e.preventDefault();t[j].click();var f=byId('dxObjTabs').querySelectorAll('[role=tab]')[j];if(f){f.focus();}});
+  }
   function dxInit(){
+    dxTreeInit();
     byId('dxAddAD').addEventListener('click',function(){dxAddOpen('ad');});
     byId('dxAddEx').addEventListener('click',function(){dxAddOpen('exchange');});
     byId('dxAddOnline').addEventListener('click',function(){dxAddOpen('online');});
@@ -9152,7 +9447,32 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     network:['M6 1.5h4v3.5H6z','M8 5v3','M3.5 8h9','M3.5 8v2.5','M12.5 8v2.5','M1.5 10.5h4V14h-4z','M10.5 10.5h4V14h-4z'],
     switch:['M1.5 5h13v6h-13z','M4 8h1','M6.5 8h1','M9 8h1','M11.5 8h1'],
     folder:['M1.5 3h4.5l1.5 1.75h7v8.75h-13z'],
-    license:['M2 2.5h12v8.5H2z','M4.5 5h7','M4.5 7.5h4','M10.5 11v3.5l1.25-1 1.25 1V11']
+    license:['M2 2.5h12v8.5H2z','M4.5 5h7','M4.5 7.5h4','M10.5 11v3.5l1.25-1 1.25 1V11'],
+    domain:['M8 1.5l6 3.5v6l-6 3.5-6-3.5v-6z','M8 8.5l6-3.5','M8 8.5L2 5','M8 8.5v6'],
+    ou:['M1.5 3.5h4l1.5 1.5h7.5v8.5h-13z','M5 9h6','M8 7v4'],
+    container:['M1.5 4h13v9.5h-13z','M1.5 4l1.5-2h10l1.5 2','M6 7.5h4'],
+    user:['M8 2a2.75 2.75 0 1 1 0 5.5A2.75 2.75 0 0 1 8 2z','M2.5 14.5c.5-3 2.75-4.75 5.5-4.75s5 1.75 5.5 4.75'],
+    computer:['M2 2.5h12v8H2z','M6 14h4','M8 10.5V14','M5 6.5h6'],
+    group:['M5.5 3a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5z','M11 4a1.75 1.75 0 1 1 0 3.5','M1.5 13.5c.4-2.5 2-4 4-4s3.6 1.5 4 4','M11 9.5c1.75 0 3.1 1.25 3.5 3.5'],
+    contact:['M2.5 2.5h11v11h-11z','M8 4.5a1.75 1.75 0 1 1 0 3.5 1.75 1.75 0 0 1 0-3.5z','M5 11.5c.5-1.5 1.5-2.25 3-2.25s2.5.75 3 2.25'],
+    msa:['M6.5 2a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5z','M2 13c.4-2.5 2.1-4 4.5-4','M12 8.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z','M12 10v1l.75.5'],
+    gpo:['M3 1.5h7l3 3v10H3z','M10 1.5v3h3','M5.5 8h5','M5.5 10.5h5','M5.5 13h3'],
+    link:['M6.5 9.5a2.5 2.5 0 0 0 3.5 0l2.5-2.5a2.5 2.5 0 0 0-3.5-3.5L8 4.5','M9.5 6.5a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5L8 11.5'],
+    site:['M8 14.5s5-4.5 5-8.5a5 5 0 0 0-10 0c0 4 5 8.5 5 8.5z','M8 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'],
+    subnet:['M1.5 8h13','M3.5 5.5v5','M8 5.5v5','M12.5 5.5v5','M1.5 3h13','M1.5 13h13'],
+    dc:['M4 1.5h8v13H4z','M6 4h4','M6 6.5h4','M8 9.5l2 1-2 2.5-2-2.5z'],
+    sitelink:['M3 8a1.75 1.75 0 1 1-.01 0z','M13 8a1.75 1.75 0 1 1-.01 0z','M4.75 8h6.5','M8 5.5v5'],
+    zone:['M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z','M1.5 8h13','M5 4.5h6','M5 11.5h6'],
+    trust:['M1.5 6.5l3-3 3 3','M4.5 3.5V11','M14.5 9.5l-3 3-3-3','M11.5 12.5V5'],
+    admin:['M8 1.5l5.5 2v4.25c0 3.25-2.5 5.75-5.5 6.75-3-1-5.5-3.5-5.5-6.75V3.5z','M5.5 8l2 2 3-3.5'],
+    exorg:['M1.5 3.5h13v9h-13z','M1.5 3.5L8 8.5l6.5-5','M4.5 12.5L7 10','M11.5 12.5L9 10'],
+    exserver:['M3.5 1.5h9v13h-9z','M5.5 4h5','M5.5 8l2.5 1.75L10.5 8','M5.5 6.5h5v5h-5z'],
+    database:['M8 1.5c3.25 0 5.5.9 5.5 2v9c0 1.1-2.25 2-5.5 2s-5.5-.9-5.5-2v-9c0-1.1 2.25-2 5.5-2z','M2.5 3.5c0 1.1 2.25 2 5.5 2s5.5-.9 5.5-2','M2.5 8c0 1.1 2.25 2 5.5 2s5.5-.9 5.5-2'],
+    dag:['M5 1.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z','M11 1.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z','M8 10.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z','M5.75 5.5L7.5 10.5','M10.25 5.5L8.5 10.5','M7 3.5h2'],
+    mailbox:['M1.5 3.5h13v9h-13z','M1.5 3.5L8 9l6.5-5.5'],
+    connector:['M1.5 8h4','M10.5 8h4','M5.5 5h5v6h-5z','M7.5 3v2','M8.5 11v2'],
+    accepted:['M1.5 4h9v8h-9z','M1.5 4L6 8l4.5-4','M10.5 10.5l1.75 1.75 2.5-3.25'],
+    tenant:['M4.5 12.5a3 3 0 0 1-.5-5.95 4 4 0 0 1 7.75-.8A3.4 3.4 0 0 1 11.5 12.5z']
   };
   function vmIcon(kind){
     var ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('class','vm-ico k-'+kind);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
@@ -12492,7 +12812,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     log.appendChild(fragment);if(follow){log.scrollTop=log.scrollHeight;}
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-diskrole]'),function(b){b.addEventListener('click',function(){setVmDiskRole(b.getAttribute('data-diskrole'));});});
-  Array.prototype.forEach.call(document.querySelectorAll('[data-tool]'),function(b){b.addEventListener('click',function(){showTool(b.getAttribute('data-tool'));});});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tool]'),function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-tool');if(id==='server'&&b.classList.contains('tool-item')&&activeTool.discovery!=='server'){id=srvLast;}showTool(id);});});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-srv-mode]'),function(b){b.addEventListener('click',function(){showTool(b.getAttribute('data-srv-mode'));});});
   byId('rpReceiverLink').addEventListener('click',vmOpenReceiverSetup);byId('rpEditorReceiverLink').addEventListener('click',vmOpenReceiverSetup);
   byId('vmMediaBuild').addEventListener('click',vmBuildMedia);
   ['vmCopyCode','vmCopyAddress','vmCopyThumbprint','vmCopyAll'].forEach(function(id){byId(id).addEventListener('click',function(){vmCopyReceiver(byId(id));});});
@@ -19163,7 +19484,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   }
   function mbSync(){
     var cur=mbCurrentTool();
-    Array.prototype.forEach.call(document.querySelectorAll('#tbTools [data-tb-tool]'),function(b){b.setAttribute('aria-pressed',cur===b.getAttribute('data-tb-tool')?'true':'false');});
+    Array.prototype.forEach.call(document.querySelectorAll('#tbTools [data-tb-tool]'),function(b){var c=(tools[cur]&&tools[cur].nav)||cur;b.setAttribute('aria-pressed',c===b.getAttribute('data-tb-tool')?'true':'false');});
     var rb=byId('tbRefresh');if(rb&&!rb.getAttribute('aria-busy')){rb.disabled=!mbLoader();rb.title=rb.disabled?'Refresh this list (this screen updates by itself)':'Refresh this list';}
     var cb=byId('tbConsoles');if(cb){var n=(typeof cnSessions!=='undefined'&&cnSessions)?cnSessions.length:0;cb.disabled=!n;cb.title=n?'VM consoles ('+n+' open)':'VM consoles (none open: open one from a VM\'s row or page)';cb.setAttribute('aria-label',cb.title);}
     tbContextSync();
