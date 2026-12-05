@@ -198,15 +198,13 @@ func vmHyperVPlanFor(vm vmMachine, networks []vmNetwork, options vmHyperVOptions
 		plan.TimeSyncOff, plan.TimeSyncWhy = true, why
 	}
 	if options.KeepIdentity {
-		plan.BIOSGUID = vmIdentityGUIDFor(vm)
-		plan.BIOSSerial = vmCleanBIOSSerial(vm.BIOSSerial)
-		switch {
-		case vm.BIOSUUID == "" && vm.BIOSSerial == "":
-			plan.Warnings = append(plan.Warnings, "The inventory has no BIOS UUID or serial number for this VM (it was read by an older version); the new VM gets new ones. Read the source again before the cutover to keep them.")
-		case plan.BIOSGUID == "":
-			plan.Warnings = append(plan.Warnings, "The old VM's BIOS UUID is not one Hyper-V can take; the new VM gets a new one.")
-		case plan.BIOSSerial == "":
-			plan.Warnings = append(plan.Warnings, "The old VM's BIOS serial number is not one Hyper-V can take (printable characters, at most 64); the new VM gets a new one.")
+		// Only a whole identity is kept (vmIdentityFitWhy): never a UUID
+		// alone and never a shortened serial number.
+		if why := vmIdentityFitWhy(vm); why != "" {
+			plan.Warnings = append(plan.Warnings, vmUpperFirst(why)+". The new VM gets its own BIOS UUID and serial number; RMM, monitoring and backup agents may list it as a new machine.")
+		} else {
+			plan.BIOSGUID = vmIdentityGUIDFor(vm)
+			plan.BIOSSerial = vmCleanBIOSSerial(vm.BIOSSerial)
 		}
 	}
 	if err := vmRDMPlan(plan, vm, options); err != nil {
