@@ -1,7 +1,7 @@
 # Self-hosted Windows runners
 
 CI and releases can run their Windows jobs on the owner's own build server
-instead of waiting for GitHub's Windows machines (AGENTS.md rule 177). Nothing
+instead of waiting for GitHub's Windows machines (AGENTS.md rule 178). Nothing
 changes until the repository variable below is set, and the jobs go back to
 GitHub's machines by themselves when the runners are offline.
 

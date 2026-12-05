@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       runner:
-        description: JSON for runs-on, from scripts/ci_pick_runner.sh (AGENTS.md rule 177)
+        description: JSON for runs-on, from scripts/ci_pick_runner.sh (AGENTS.md rule 178)
         required: false
         type: string
         default: '"windows-latest"'

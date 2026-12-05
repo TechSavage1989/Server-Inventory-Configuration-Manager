@@ -34,7 +34,7 @@ env:
   SIGN_TIMESTAMP_URL: http://timestamp.acs.microsoft.com
 jobs:
   runner:
-    # AGENTS.md rule 177: the owner's runners while enough are online, else
+    # AGENTS.md rule 178: the owner's runners while enough are online, else
     # GitHub's own Windows machines. Signing works the same on either: the OIDC
     # token comes from the job's environment, not from the machine.
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chooses where the Windows jobs run (AGENTS.md rule 177). Prints the JSON that
+# Chooses where the Windows jobs run (AGENTS.md rule 178). Prints the JSON that
 # `runs-on: ${{ fromJSON(...) }}` takes: the self-hosted runner's labels, or
 # "windows-latest" (GitHub's own machines).
 #

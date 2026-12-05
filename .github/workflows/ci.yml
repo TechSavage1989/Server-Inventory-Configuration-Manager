@@ -39,7 +39,7 @@ jobs:
           echo "fingerprint=$(scripts/ci_fingerprint.sh)" >> "$GITHUB_OUTPUT"
           echo "linuxfp=$(scripts/ci_fingerprint.sh --linux)" >> "$GITHUB_OUTPUT"
       - name: Choose the self-hosted runners or GitHub's machines
-        # AGENTS.md rule 177: the owner's runners while enough are online, else
+        # AGENTS.md rule 178: the owner's runners while enough are online, else
         # GitHub's own Windows machines; never for a pull request from a fork.
         id: runner
         env:
