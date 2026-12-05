@@ -71,10 +71,10 @@ type dxChange struct {
 
 // dxFixReply is the script's answer.
 type dxFixReply struct {
-	Changes []dxChange `json:"changes"`
-	Met     []string   `json:"met"`
-	Blocks  []string   `json:"blocks"`
-	Applied bool       `json:"applied"`
+	Changes dxList[dxChange] `json:"changes"`
+	Met     dxList[string]   `json:"met"`
+	Blocks  dxList[string]   `json:"blocks"`
+	Applied bool             `json:"applied"`
 }
 
 // dxOffer describes a fix to the page.
@@ -129,15 +129,15 @@ type dxChangeView struct {
 
 // dxFixPreview is what the page shows before Apply.
 type dxFixPreview struct {
-	Fix          string     `json:"fix"`
-	Title        string     `json:"title"`
-	Changes      []dxChange `json:"changes"`
-	Met          []string   `json:"met"`
-	Blocks       []string   `json:"blocks"`
-	Confirm      string     `json:"confirm"`
-	Irreversible bool       `json:"irreversible,omitempty"`
-	Undo         string     `json:"undo"`
-	At           time.Time  `json:"at"`
+	Fix          string           `json:"fix"`
+	Title        string           `json:"title"`
+	Changes      dxList[dxChange] `json:"changes"`
+	Met          dxList[string]   `json:"met"`
+	Blocks       dxList[string]   `json:"blocks"`
+	Confirm      string           `json:"confirm"`
+	Irreversible bool             `json:"irreversible,omitempty"`
+	Undo         string           `json:"undo"`
+	At           time.Time        `json:"at"`
 }
 
 type dxPending struct {

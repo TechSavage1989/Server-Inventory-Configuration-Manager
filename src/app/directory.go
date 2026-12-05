@@ -63,31 +63,31 @@ type dxNeighbor struct {
 }
 
 type dxDC struct {
-	Name        string       `json:"name"`
-	DNS         string       `json:"dns"`
-	OS          string       `json:"os"`
-	Version     string       `json:"version"`
-	RODC        bool         `json:"rodc"`
-	Site        string       `json:"site"`
-	GC          bool         `json:"gc"`
-	LastLogon   string       `json:"lastLogon"`
-	Addresses   []string     `json:"addresses"`
-	Reachable   bool         `json:"reachable"`
-	Replication []dxNeighbor `json:"replication"`
-	Error       string       `json:"error"`
+	Name        string             `json:"name"`
+	DNS         string             `json:"dns"`
+	OS          string             `json:"os"`
+	Version     string             `json:"version"`
+	RODC        bool               `json:"rodc"`
+	Site        string             `json:"site"`
+	GC          bool               `json:"gc"`
+	LastLogon   string             `json:"lastLogon"`
+	Addresses   dxList[string]     `json:"addresses"`
+	Reachable   bool               `json:"reachable"`
+	Replication dxList[dxNeighbor] `json:"replication"`
+	Error       string             `json:"error"`
 }
 
 type dxSite struct {
-	Name    string   `json:"name"`
-	Subnets []string `json:"subnets"`
-	DCs     []string `json:"dcs"`
+	Name    string         `json:"name"`
+	Subnets dxList[string] `json:"subnets"`
+	DCs     dxList[string] `json:"dcs"`
 }
 
 type dxSiteLink struct {
-	Name     string   `json:"name"`
-	Cost     int      `json:"cost"`
-	Interval int      `json:"interval"`
-	Sites    []string `json:"sites"`
+	Name     string         `json:"name"`
+	Cost     int            `json:"cost"`
+	Interval int            `json:"interval"`
+	Sites    dxList[string] `json:"sites"`
 }
 
 type dxOU struct {
@@ -98,14 +98,14 @@ type dxOU struct {
 }
 
 type dxGPO struct {
-	Name    string   `json:"name"`
-	ID      string   `json:"id"`
-	Created string   `json:"created"`
-	Changed string   `json:"changed"`
-	Flags   int      `json:"flags"`
-	Version int      `json:"version"`
-	WMI     bool     `json:"wmi"`
-	Links   []string `json:"links"`
+	Name    string         `json:"name"`
+	ID      string         `json:"id"`
+	Created string         `json:"created"`
+	Changed string         `json:"changed"`
+	Flags   int            `json:"flags"`
+	Version int            `json:"version"`
+	WMI     bool           `json:"wmi"`
+	Links   dxList[string] `json:"links"`
 }
 
 type dxTrust struct {
@@ -174,42 +174,42 @@ type dxExchangeServerAD struct {
 }
 
 type dxAD struct {
-	Server              string               `json:"server"`
-	ReadFrom            string               `json:"readFrom"`
-	ReadAs              string               `json:"readAs"`
-	Forest              string               `json:"forest"`
-	Domain              string               `json:"domain"`
-	NetBIOS             string               `json:"netbios"`
-	DomainDN            string               `json:"domainDn"`
-	DomainSID           string               `json:"domainSid"`
-	ForestLevel         int                  `json:"forestLevel"`
-	DomainLevel         int                  `json:"domainLevel"`
-	SchemaVersion       int                  `json:"schemaVersion"`
-	ExchangeSchema      int                  `json:"exchangeSchema"`
-	RecycleBin          bool                 `json:"recycleBin"`
-	SYSVOL              string               `json:"sysvol"`
-	Domains             []dxDomainRef        `json:"domains"`
-	FSMO                map[string]string    `json:"fsmo"`
-	PasswordPolicy      dxPasswordPolicy     `json:"passwordPolicy"`
-	FineGrainedPolicies int                  `json:"fineGrainedPolicies"`
-	MachineAccountQuota int                  `json:"machineAccountQuota"`
-	DCs                 []dxDC               `json:"dcs"`
-	Sites               []dxSite             `json:"sites"`
-	SiteLinks           []dxSiteLink         `json:"siteLinks"`
-	OUCount             int                  `json:"ouCount"`
-	OUs                 []dxOU               `json:"ous"`
-	GPOs                []dxGPO              `json:"gpos"`
-	Trusts              []dxTrust            `json:"trusts"`
-	DNSZones            []dxZone             `json:"dnsZones"`
-	DHCPServers         []string             `json:"dhcpServers"`
-	Admins              []dxAdmin            `json:"admins"`
-	KrbtgtPasswordSet   string               `json:"krbtgtPasswordSet"`
-	Users               dxUserCounts         `json:"users"`
-	StaleUsers          []dxStaleAccount     `json:"staleUsers"`
-	Computers           dxComputerCounts     `json:"computers"`
-	StaleComputers      []dxStaleAccount     `json:"staleComputers"`
-	ExchangeOrg         string               `json:"exchangeOrg"`
-	ExchangeServers     []dxExchangeServerAD `json:"exchangeServers"`
+	Server              string                     `json:"server"`
+	ReadFrom            string                     `json:"readFrom"`
+	ReadAs              string                     `json:"readAs"`
+	Forest              string                     `json:"forest"`
+	Domain              string                     `json:"domain"`
+	NetBIOS             string                     `json:"netbios"`
+	DomainDN            string                     `json:"domainDn"`
+	DomainSID           string                     `json:"domainSid"`
+	ForestLevel         int                        `json:"forestLevel"`
+	DomainLevel         int                        `json:"domainLevel"`
+	SchemaVersion       int                        `json:"schemaVersion"`
+	ExchangeSchema      int                        `json:"exchangeSchema"`
+	RecycleBin          bool                       `json:"recycleBin"`
+	SYSVOL              string                     `json:"sysvol"`
+	Domains             dxList[dxDomainRef]        `json:"domains"`
+	FSMO                map[string]string          `json:"fsmo"`
+	PasswordPolicy      dxPasswordPolicy           `json:"passwordPolicy"`
+	FineGrainedPolicies int                        `json:"fineGrainedPolicies"`
+	MachineAccountQuota int                        `json:"machineAccountQuota"`
+	DCs                 dxList[dxDC]               `json:"dcs"`
+	Sites               dxList[dxSite]             `json:"sites"`
+	SiteLinks           dxList[dxSiteLink]         `json:"siteLinks"`
+	OUCount             int                        `json:"ouCount"`
+	OUs                 dxList[dxOU]               `json:"ous"`
+	GPOs                dxList[dxGPO]              `json:"gpos"`
+	Trusts              dxList[dxTrust]            `json:"trusts"`
+	DNSZones            dxList[dxZone]             `json:"dnsZones"`
+	DHCPServers         dxList[string]             `json:"dhcpServers"`
+	Admins              dxList[dxAdmin]            `json:"admins"`
+	KrbtgtPasswordSet   string                     `json:"krbtgtPasswordSet"`
+	Users               dxUserCounts               `json:"users"`
+	StaleUsers          dxList[dxStaleAccount]     `json:"staleUsers"`
+	Computers           dxComputerCounts           `json:"computers"`
+	StaleComputers      dxList[dxStaleAccount]     `json:"staleComputers"`
+	ExchangeOrg         string                     `json:"exchangeOrg"`
+	ExchangeServers     dxList[dxExchangeServerAD] `json:"exchangeServers"`
 }
 
 type dxExServer struct {
@@ -238,9 +238,9 @@ type dxDatabase struct {
 }
 
 type dxDAG struct {
-	Name    string   `json:"name"`
-	Servers []string `json:"servers"`
-	Witness string   `json:"witness"`
+	Name    string         `json:"name"`
+	Servers dxList[string] `json:"servers"`
+	Witness string         `json:"witness"`
 }
 
 type dxMailbox struct {
@@ -255,33 +255,33 @@ type dxMailbox struct {
 }
 
 type dxSendConnector struct {
-	Name          string   `json:"name"`
-	AddressSpaces []string `json:"addressSpaces"`
-	SmartHosts    []string `json:"smartHosts"`
-	Enabled       bool     `json:"enabled"`
-	Sources       []string `json:"sources"`
-	TLS           bool     `json:"tls"`
+	Name          string         `json:"name"`
+	AddressSpaces dxList[string] `json:"addressSpaces"`
+	SmartHosts    dxList[string] `json:"smartHosts"`
+	Enabled       bool           `json:"enabled"`
+	Sources       dxList[string] `json:"sources"`
+	TLS           bool           `json:"tls"`
 }
 
 type dxReceiveConnector struct {
-	Name         string   `json:"name"`
-	Server       string   `json:"server"`
-	Bindings     []string `json:"bindings"`
-	RemoteRanges []string `json:"remoteRanges"`
-	Auth         string   `json:"auth"`
-	Permissions  string   `json:"permissions"`
-	Enabled      bool     `json:"enabled"`
-	Role         string   `json:"role"`
+	Name         string         `json:"name"`
+	Server       string         `json:"server"`
+	Bindings     dxList[string] `json:"bindings"`
+	RemoteRanges dxList[string] `json:"remoteRanges"`
+	Auth         string         `json:"auth"`
+	Permissions  string         `json:"permissions"`
+	Enabled      bool           `json:"enabled"`
+	Role         string         `json:"role"`
 }
 
 type dxCertificate struct {
-	Server     string   `json:"server"`
-	Subject    string   `json:"subject"`
-	Thumbprint string   `json:"thumbprint"`
-	NotAfter   string   `json:"notAfter"`
-	Services   string   `json:"services"`
-	SelfSigned bool     `json:"selfSigned"`
-	Domains    []string `json:"domains"`
+	Server     string         `json:"server"`
+	Subject    string         `json:"subject"`
+	Thumbprint string         `json:"thumbprint"`
+	NotAfter   string         `json:"notAfter"`
+	Services   string         `json:"services"`
+	SelfSigned bool           `json:"selfSigned"`
+	Domains    dxList[string] `json:"domains"`
 }
 
 type dxURL struct {
@@ -298,29 +298,29 @@ type dxAccepted struct {
 }
 
 type dxHybrid struct {
-	Domains             []string `json:"domains"`
-	Features            []string `json:"features"`
-	OnPremisesSmartHost string   `json:"onPremisesSmartHost"`
+	Domains             dxList[string] `json:"domains"`
+	Features            dxList[string] `json:"features"`
+	OnPremisesSmartHost string         `json:"onPremisesSmartHost"`
 }
 
 type dxExchange struct {
-	Server            string               `json:"server"`
-	ReadAs            string               `json:"readAs"`
-	Organization      string               `json:"organization"`
-	Servers           []dxExServer         `json:"servers"`
-	Databases         []dxDatabase         `json:"databases"`
-	DAGs              []dxDAG              `json:"dags"`
-	MailboxCount      int                  `json:"mailboxCount"`
-	MailboxLimitHit   bool                 `json:"mailboxLimitHit"`
-	MailboxTypes      map[string]int       `json:"mailboxTypes"`
-	MailboxBytes      int64                `json:"mailboxBytes"`
-	Mailboxes         []dxMailbox          `json:"mailboxes"`
-	SendConnectors    []dxSendConnector    `json:"sendConnectors"`
-	ReceiveConnectors []dxReceiveConnector `json:"receiveConnectors"`
-	Certificates      []dxCertificate      `json:"certificates"`
-	URLs              []dxURL              `json:"urls"`
-	AcceptedDomains   []dxAccepted         `json:"acceptedDomains"`
-	Hybrid            *dxHybrid            `json:"hybrid"`
+	Server            string                     `json:"server"`
+	ReadAs            string                     `json:"readAs"`
+	Organization      string                     `json:"organization"`
+	Servers           dxList[dxExServer]         `json:"servers"`
+	Databases         dxList[dxDatabase]         `json:"databases"`
+	DAGs              dxList[dxDAG]              `json:"dags"`
+	MailboxCount      int                        `json:"mailboxCount"`
+	MailboxLimitHit   bool                       `json:"mailboxLimitHit"`
+	MailboxTypes      map[string]int             `json:"mailboxTypes"`
+	MailboxBytes      int64                      `json:"mailboxBytes"`
+	Mailboxes         dxList[dxMailbox]          `json:"mailboxes"`
+	SendConnectors    dxList[dxSendConnector]    `json:"sendConnectors"`
+	ReceiveConnectors dxList[dxReceiveConnector] `json:"receiveConnectors"`
+	Certificates      dxList[dxCertificate]      `json:"certificates"`
+	URLs              dxList[dxURL]              `json:"urls"`
+	AcceptedDomains   dxList[dxAccepted]         `json:"acceptedDomains"`
+	Hybrid            *dxHybrid                  `json:"hybrid"`
 }
 
 type dxFinding struct {

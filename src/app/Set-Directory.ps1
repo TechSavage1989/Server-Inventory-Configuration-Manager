@@ -87,7 +87,14 @@ $script:Auth = [System.DirectoryServices.AuthenticationTypes]'Secure, Signing, S
 function New-Entry {
     param([string]$Path)
     if ($inputs.user) { return New-Object System.DirectoryServices.DirectoryEntry($Path, $inputs.user, $inputs.password, $script:Auth) }
-    return New-Object System.DirectoryServices.DirectoryEntry($Path, $null, $null, $script:Auth)
+    # No account typed: this Windows sign-in. Never pass $null for the user
+    # and password: PowerShell turns $null into an empty string for a .NET
+    # string argument, and an empty user name binds as nobody, so every
+    # search then fails with "An operations error occurred" (owner on
+    # 3.5.8, signed in as a domain admin).
+    $entry = New-Object System.DirectoryServices.DirectoryEntry($Path)
+    $entry.AuthenticationType = $script:Auth
+    return $entry
 }
 function Get-One { param($Properties, [string]$Name) $v = $Properties[$Name.ToLower()]; if ($v -and $v.Count) { return $v[0] } return $null }
 function Find-Entries {

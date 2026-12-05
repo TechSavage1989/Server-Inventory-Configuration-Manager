@@ -48,6 +48,9 @@ func dxExplainReadError(kind, name, raw string) dxReadError {
 	case kind == dxKindExchange && (strings.Contains(low, "kerberos") || strings.Contains(low, "winrm") || strings.Contains(low, "access is denied") || strings.Contains(low, "connecting to remote server")):
 		return dxReadError{Say: "Exchange's PowerShell on " + name + " did not accept the connection.", Do: "Use the server's full DNS name and an account in Organization Management (or View-Only Organization Management), then read again.", Fix: "account", Short: "Exchange refused the connection", Details: raw}
 	}
+	if strings.Contains(low, "answer could not be read") {
+		return dxReadError{Say: "The read finished, but part of the answer was in a form this version did not expect, so nothing was saved.", Do: "Read again; if it happens again, send a support bundle from Help.", Fix: "read", Short: "Answer not understood", Details: raw}
+	}
 	say := raw
 	if say == "" {
 		say = "The read did not finish."
