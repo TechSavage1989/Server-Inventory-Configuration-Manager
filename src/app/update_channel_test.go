@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -175,5 +176,80 @@ func TestTourChapterKindOpensOnlyATourAddress(t *testing.T) {
 		if _, ok := tourChapterURL(bad); ok {
 			t.Fatalf("%q accepted", bad)
 		}
+	}
+}
+
+// The repository moves from the TechSavage1989 user account to the
+// TechSavageWorks organization: release URLs may name either owner, exactly,
+// and nobody else.
+func TestRepositoryURLsAcceptBothOwnersOnly(t *testing.T) {
+	suffix := "/releases/tag/v3.5.11"
+	for _, c := range []struct {
+		url   string
+		owner string
+	}{
+		{repositoryURL + suffix, "TechSavage1989"},
+		{"https://github.com/TechSavage1989/Server-Inventory-Configuration-Manager" + suffix, "TechSavage1989"},
+		{"https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager" + suffix, "TechSavageWorks"},
+	} {
+		if owner, ok := repositoryURLOwner(c.url, suffix); !ok || owner != c.owner {
+			t.Fatalf("%s: owner %q, %v; want %q", c.url, owner, ok, c.owner)
+		}
+	}
+	for _, bad := range []string{
+		"https://github.com/evil/Server-Inventory-Configuration-Manager" + suffix,
+		"https://github.com/TechSavageWorksEvil/Server-Inventory-Configuration-Manager" + suffix,
+		"https://github.com/techsavageworks/Server-Inventory-Configuration-Manager" + suffix,
+		"https://github.com/TechSavageWorks/Other-Repository" + suffix,
+		"https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/tag/v3.5.12",
+		"http://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager" + suffix,
+		"https://evil.example/TechSavageWorks/Server-Inventory-Configuration-Manager" + suffix,
+		"https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager" + suffix + "?x=1",
+	} {
+		if owner, ok := repositoryURLOwner(bad, suffix); ok {
+			t.Fatalf("%s accepted as owner %q", bad, owner)
+		}
+	}
+}
+
+// The Test channel's release listing may follow GitHub's API redirect for a
+// moved repository (/repositories/<id>/releases), and nothing else.
+func TestReleasesAPIURLAllowsOnlyTheListingUnderEitherOwner(t *testing.T) {
+	for _, good := range []string{
+		testReleasesURL,
+		"https://api.github.com/repos/TechSavageWorks/Server-Inventory-Configuration-Manager/releases?per_page=30",
+		"https://api.github.com/repositories/123456789/releases?per_page=30",
+		"https://api.github.com/repositories/1/releases",
+		"https://API.GitHub.com:443/repositories/42/releases",
+	} {
+		u, err := url.Parse(good)
+		if err != nil || !isReleasesAPIURL(u) {
+			t.Fatalf("%s refused (%v)", good, err)
+		}
+	}
+	for _, bad := range []string{
+		"http://api.github.com/repositories/1/releases",
+		"https://api.github.com:8443/repositories/1/releases",
+		"https://user:secret@api.github.com/repositories/1/releases",
+		"https://api.github.com/repositories/1/releases#x",
+		"https://api.github.com/repositories/abc/releases",
+		"https://api.github.com/repositories//releases",
+		"https://api.github.com/repositories/1/releases/assets/7",
+		"https://api.github.com/repositories/1/releases/../../user",
+		"https://api.github.com/repositories/1/releases%2F..%2Fuser",
+		"https://api.github.com/repos/evil/Server-Inventory-Configuration-Manager/releases",
+		"https://api.github.com/repos/TechSavageWorks/Other-Repository/releases",
+		"https://api.github.com/repos/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/latest",
+		"https://api.github.com/user",
+		"https://api.github.com.evil.example/repositories/1/releases",
+		"https://github.com/repositories/1/releases",
+	} {
+		u, err := url.Parse(bad)
+		if err == nil && isReleasesAPIURL(u) {
+			t.Fatalf("%s allowed", bad)
+		}
+	}
+	if isReleasesAPIURL(nil) {
+		t.Fatal("a missing URL was allowed")
 	}
 }
