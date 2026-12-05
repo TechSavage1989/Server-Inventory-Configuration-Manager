@@ -63,31 +63,31 @@ type dxNeighbor struct {
 }
 
 type dxDC struct {
-	Name        string       `json:"name"`
-	DNS         string       `json:"dns"`
-	OS          string       `json:"os"`
-	Version     string       `json:"version"`
-	RODC        bool         `json:"rodc"`
-	Site        string       `json:"site"`
-	GC          bool         `json:"gc"`
-	LastLogon   string       `json:"lastLogon"`
-	Addresses   []string     `json:"addresses"`
-	Reachable   bool         `json:"reachable"`
-	Replication []dxNeighbor `json:"replication"`
-	Error       string       `json:"error"`
+	Name        string             `json:"name"`
+	DNS         string             `json:"dns"`
+	OS          string             `json:"os"`
+	Version     string             `json:"version"`
+	RODC        bool               `json:"rodc"`
+	Site        string             `json:"site"`
+	GC          bool               `json:"gc"`
+	LastLogon   string             `json:"lastLogon"`
+	Addresses   dxList[string]     `json:"addresses"`
+	Reachable   bool               `json:"reachable"`
+	Replication dxList[dxNeighbor] `json:"replication"`
+	Error       string             `json:"error"`
 }
 
 type dxSite struct {
-	Name    string   `json:"name"`
-	Subnets []string `json:"subnets"`
-	DCs     []string `json:"dcs"`
+	Name    string         `json:"name"`
+	Subnets dxList[string] `json:"subnets"`
+	DCs     dxList[string] `json:"dcs"`
 }
 
 type dxSiteLink struct {
-	Name     string   `json:"name"`
-	Cost     int      `json:"cost"`
-	Interval int      `json:"interval"`
-	Sites    []string `json:"sites"`
+	Name     string         `json:"name"`
+	Cost     int            `json:"cost"`
+	Interval int            `json:"interval"`
+	Sites    dxList[string] `json:"sites"`
 }
 
 type dxOU struct {
@@ -98,14 +98,14 @@ type dxOU struct {
 }
 
 type dxGPO struct {
-	Name    string   `json:"name"`
-	ID      string   `json:"id"`
-	Created string   `json:"created"`
-	Changed string   `json:"changed"`
-	Flags   int      `json:"flags"`
-	Version int      `json:"version"`
-	WMI     bool     `json:"wmi"`
-	Links   []string `json:"links"`
+	Name    string         `json:"name"`
+	ID      string         `json:"id"`
+	Created string         `json:"created"`
+	Changed string         `json:"changed"`
+	Flags   int            `json:"flags"`
+	Version int            `json:"version"`
+	WMI     bool           `json:"wmi"`
+	Links   dxList[string] `json:"links"`
 }
 
 type dxTrust struct {
@@ -174,42 +174,42 @@ type dxExchangeServerAD struct {
 }
 
 type dxAD struct {
-	Server              string               `json:"server"`
-	ReadFrom            string               `json:"readFrom"`
-	ReadAs              string               `json:"readAs"`
-	Forest              string               `json:"forest"`
-	Domain              string               `json:"domain"`
-	NetBIOS             string               `json:"netbios"`
-	DomainDN            string               `json:"domainDn"`
-	DomainSID           string               `json:"domainSid"`
-	ForestLevel         int                  `json:"forestLevel"`
-	DomainLevel         int                  `json:"domainLevel"`
-	SchemaVersion       int                  `json:"schemaVersion"`
-	ExchangeSchema      int                  `json:"exchangeSchema"`
-	RecycleBin          bool                 `json:"recycleBin"`
-	SYSVOL              string               `json:"sysvol"`
-	Domains             []dxDomainRef        `json:"domains"`
-	FSMO                map[string]string    `json:"fsmo"`
-	PasswordPolicy      dxPasswordPolicy     `json:"passwordPolicy"`
-	FineGrainedPolicies int                  `json:"fineGrainedPolicies"`
-	MachineAccountQuota int                  `json:"machineAccountQuota"`
-	DCs                 []dxDC               `json:"dcs"`
-	Sites               []dxSite             `json:"sites"`
-	SiteLinks           []dxSiteLink         `json:"siteLinks"`
-	OUCount             int                  `json:"ouCount"`
-	OUs                 []dxOU               `json:"ous"`
-	GPOs                []dxGPO              `json:"gpos"`
-	Trusts              []dxTrust            `json:"trusts"`
-	DNSZones            []dxZone             `json:"dnsZones"`
-	DHCPServers         []string             `json:"dhcpServers"`
-	Admins              []dxAdmin            `json:"admins"`
-	KrbtgtPasswordSet   string               `json:"krbtgtPasswordSet"`
-	Users               dxUserCounts         `json:"users"`
-	StaleUsers          []dxStaleAccount     `json:"staleUsers"`
-	Computers           dxComputerCounts     `json:"computers"`
-	StaleComputers      []dxStaleAccount     `json:"staleComputers"`
-	ExchangeOrg         string               `json:"exchangeOrg"`
-	ExchangeServers     []dxExchangeServerAD `json:"exchangeServers"`
+	Server              string                     `json:"server"`
+	ReadFrom            string                     `json:"readFrom"`
+	ReadAs              string                     `json:"readAs"`
+	Forest              string                     `json:"forest"`
+	Domain              string                     `json:"domain"`
+	NetBIOS             string                     `json:"netbios"`
+	DomainDN            string                     `json:"domainDn"`
+	DomainSID           string                     `json:"domainSid"`
+	ForestLevel         int                        `json:"forestLevel"`
+	DomainLevel         int                        `json:"domainLevel"`
+	SchemaVersion       int                        `json:"schemaVersion"`
+	ExchangeSchema      int                        `json:"exchangeSchema"`
+	RecycleBin          bool                       `json:"recycleBin"`
+	SYSVOL              string                     `json:"sysvol"`
+	Domains             dxList[dxDomainRef]        `json:"domains"`
+	FSMO                map[string]string          `json:"fsmo"`
+	PasswordPolicy      dxPasswordPolicy           `json:"passwordPolicy"`
+	FineGrainedPolicies int                        `json:"fineGrainedPolicies"`
+	MachineAccountQuota int                        `json:"machineAccountQuota"`
+	DCs                 dxList[dxDC]               `json:"dcs"`
+	Sites               dxList[dxSite]             `json:"sites"`
+	SiteLinks           dxList[dxSiteLink]         `json:"siteLinks"`
+	OUCount             int                        `json:"ouCount"`
+	OUs                 dxList[dxOU]               `json:"ous"`
+	GPOs                dxList[dxGPO]              `json:"gpos"`
+	Trusts              dxList[dxTrust]            `json:"trusts"`
+	DNSZones            dxList[dxZone]             `json:"dnsZones"`
+	DHCPServers         dxList[string]             `json:"dhcpServers"`
+	Admins              dxList[dxAdmin]            `json:"admins"`
+	KrbtgtPasswordSet   string                     `json:"krbtgtPasswordSet"`
+	Users               dxUserCounts               `json:"users"`
+	StaleUsers          dxList[dxStaleAccount]     `json:"staleUsers"`
+	Computers           dxComputerCounts           `json:"computers"`
+	StaleComputers      dxList[dxStaleAccount]     `json:"staleComputers"`
+	ExchangeOrg         string                     `json:"exchangeOrg"`
+	ExchangeServers     dxList[dxExchangeServerAD] `json:"exchangeServers"`
 }
 
 type dxExServer struct {
@@ -238,9 +238,9 @@ type dxDatabase struct {
 }
 
 type dxDAG struct {
-	Name    string   `json:"name"`
-	Servers []string `json:"servers"`
-	Witness string   `json:"witness"`
+	Name    string         `json:"name"`
+	Servers dxList[string] `json:"servers"`
+	Witness string         `json:"witness"`
 }
 
 type dxMailbox struct {
@@ -255,33 +255,33 @@ type dxMailbox struct {
 }
 
 type dxSendConnector struct {
-	Name          string   `json:"name"`
-	AddressSpaces []string `json:"addressSpaces"`
-	SmartHosts    []string `json:"smartHosts"`
-	Enabled       bool     `json:"enabled"`
-	Sources       []string `json:"sources"`
-	TLS           bool     `json:"tls"`
+	Name          string         `json:"name"`
+	AddressSpaces dxList[string] `json:"addressSpaces"`
+	SmartHosts    dxList[string] `json:"smartHosts"`
+	Enabled       bool           `json:"enabled"`
+	Sources       dxList[string] `json:"sources"`
+	TLS           bool           `json:"tls"`
 }
 
 type dxReceiveConnector struct {
-	Name         string   `json:"name"`
-	Server       string   `json:"server"`
-	Bindings     []string `json:"bindings"`
-	RemoteRanges []string `json:"remoteRanges"`
-	Auth         string   `json:"auth"`
-	Permissions  string   `json:"permissions"`
-	Enabled      bool     `json:"enabled"`
-	Role         string   `json:"role"`
+	Name         string         `json:"name"`
+	Server       string         `json:"server"`
+	Bindings     dxList[string] `json:"bindings"`
+	RemoteRanges dxList[string] `json:"remoteRanges"`
+	Auth         string         `json:"auth"`
+	Permissions  string         `json:"permissions"`
+	Enabled      bool           `json:"enabled"`
+	Role         string         `json:"role"`
 }
 
 type dxCertificate struct {
-	Server     string   `json:"server"`
-	Subject    string   `json:"subject"`
-	Thumbprint string   `json:"thumbprint"`
-	NotAfter   string   `json:"notAfter"`
-	Services   string   `json:"services"`
-	SelfSigned bool     `json:"selfSigned"`
-	Domains    []string `json:"domains"`
+	Server     string         `json:"server"`
+	Subject    string         `json:"subject"`
+	Thumbprint string         `json:"thumbprint"`
+	NotAfter   string         `json:"notAfter"`
+	Services   string         `json:"services"`
+	SelfSigned bool           `json:"selfSigned"`
+	Domains    dxList[string] `json:"domains"`
 }
 
 type dxURL struct {
@@ -298,29 +298,29 @@ type dxAccepted struct {
 }
 
 type dxHybrid struct {
-	Domains             []string `json:"domains"`
-	Features            []string `json:"features"`
-	OnPremisesSmartHost string   `json:"onPremisesSmartHost"`
+	Domains             dxList[string] `json:"domains"`
+	Features            dxList[string] `json:"features"`
+	OnPremisesSmartHost string         `json:"onPremisesSmartHost"`
 }
 
 type dxExchange struct {
-	Server            string               `json:"server"`
-	ReadAs            string               `json:"readAs"`
-	Organization      string               `json:"organization"`
-	Servers           []dxExServer         `json:"servers"`
-	Databases         []dxDatabase         `json:"databases"`
-	DAGs              []dxDAG              `json:"dags"`
-	MailboxCount      int                  `json:"mailboxCount"`
-	MailboxLimitHit   bool                 `json:"mailboxLimitHit"`
-	MailboxTypes      map[string]int       `json:"mailboxTypes"`
-	MailboxBytes      int64                `json:"mailboxBytes"`
-	Mailboxes         []dxMailbox          `json:"mailboxes"`
-	SendConnectors    []dxSendConnector    `json:"sendConnectors"`
-	ReceiveConnectors []dxReceiveConnector `json:"receiveConnectors"`
-	Certificates      []dxCertificate      `json:"certificates"`
-	URLs              []dxURL              `json:"urls"`
-	AcceptedDomains   []dxAccepted         `json:"acceptedDomains"`
-	Hybrid            *dxHybrid            `json:"hybrid"`
+	Server            string                     `json:"server"`
+	ReadAs            string                     `json:"readAs"`
+	Organization      string                     `json:"organization"`
+	Servers           dxList[dxExServer]         `json:"servers"`
+	Databases         dxList[dxDatabase]         `json:"databases"`
+	DAGs              dxList[dxDAG]              `json:"dags"`
+	MailboxCount      int                        `json:"mailboxCount"`
+	MailboxLimitHit   bool                       `json:"mailboxLimitHit"`
+	MailboxTypes      map[string]int             `json:"mailboxTypes"`
+	MailboxBytes      int64                      `json:"mailboxBytes"`
+	Mailboxes         dxList[dxMailbox]          `json:"mailboxes"`
+	SendConnectors    dxList[dxSendConnector]    `json:"sendConnectors"`
+	ReceiveConnectors dxList[dxReceiveConnector] `json:"receiveConnectors"`
+	Certificates      dxList[dxCertificate]      `json:"certificates"`
+	URLs              dxList[dxURL]              `json:"urls"`
+	AcceptedDomains   dxList[dxAccepted]         `json:"acceptedDomains"`
+	Hybrid            *dxHybrid                  `json:"hybrid"`
 }
 
 type dxFinding struct {
@@ -329,6 +329,7 @@ type dxFinding struct {
 	Say      string `json:"say"`
 	Do       string `json:"do,omitempty"`
 	Evidence string `json:"evidence,omitempty"`
+	Fix      string `json:"fix,omitempty"`
 }
 
 // dxResult is one saved read.
@@ -550,7 +551,12 @@ func dxFindings(r dxResult, now time.Time) []dxFinding {
 			add("warn", "Forest", "The forest functional level is "+dxLevelName(ad.ForestLevel)+".", "Raise it after the domain levels.", "")
 		}
 		if !ad.RecycleBin {
-			add("warn", "Forest", "The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.", "Turn it on in Active Directory Administrative Center (it cannot be turned off again).", "")
+			if ad.ForestLevel >= 4 {
+				add("warn", "Forest", "The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.", "Turn it on with Turn on the Recycle Bin (it cannot be turned off again).", "")
+				out[len(out)-1].Fix = dxFixRecycleBin
+			} else {
+				add("warn", "Forest", "The Active Directory Recycle Bin is off, so deleted objects can only come back from a backup.", "Raise the forest functional level to Windows Server 2008 R2 or later, then turn it on (it cannot be turned off again).", "")
+			}
 		}
 		if ad.SYSVOL == "FRS" {
 			add("bad", "Domain", "SYSVOL still replicates with FRS, which Windows Server 2019 and later domain controllers cannot use.", "Migrate SYSVOL to DFSR with dfsrmig before adding a newer domain controller.", "")
@@ -579,7 +585,12 @@ func dxFindings(r dxResult, now time.Time) []dxFinding {
 			add("warn", "Domain controllers", "The domain has only one writable domain controller.", "Add a second domain controller so the domain survives the loss of one server.", "")
 		}
 		if len(ad.DCs) > 0 && gcs <= 1 {
-			add("info", "Domain controllers", "Only one domain controller is a global catalog.", "Make a second domain controller a global catalog.", "")
+			if dc := dxGCCandidate(ad); dc != "" {
+				add("info", "Domain controllers", "Only one domain controller is a global catalog.", "Make "+dc+" a global catalog.", "")
+				out[len(out)-1].Fix = dxFixGC + ":" + dc
+			} else {
+				add("info", "Domain controllers", "Only one domain controller is a global catalog.", "Make a second domain controller a global catalog.", "")
+			}
 		}
 		for _, dc := range ad.DCs {
 			if dc.Error != "" {
@@ -600,9 +611,15 @@ func dxFindings(r dxResult, now time.Time) []dxFinding {
 		}
 		if ad.Users.Stale > 0 {
 			add("info", "Accounts", strconv.Itoa(ad.Users.Stale)+" enabled user accounts have not signed in for "+strconv.Itoa(dxStaleDays)+" days.", "Review them and disable those no longer used.", "")
+			if len(ad.StaleUsers) > 0 {
+				out[len(out)-1].Fix = dxFixDisableUsers
+			}
 		}
 		if ad.Computers.Stale > 0 {
 			add("info", "Accounts", strconv.Itoa(ad.Computers.Stale)+" enabled computer accounts have not signed in for "+strconv.Itoa(dxStaleDays)+" days.", "Review them and disable those no longer in use.", "")
+			if len(ad.StaleComputers) > 0 {
+				out[len(out)-1].Fix = dxFixDisableComputers
+			}
 		}
 		p := ad.PasswordPolicy
 		if p.MinLength > 0 && p.MinLength < 8 || p.MinLength == 0 && ad.DomainDN != "" {
@@ -651,7 +668,8 @@ func dxFindings(r dxResult, now time.Time) []dxFinding {
 		}
 		for _, d := range ex.Databases {
 			if !d.Mounted {
-				add("bad", "Databases", "Database "+d.Name+" is not mounted, so its mailboxes cannot be used.", "Mount it in the Exchange admin center, or check why it dismounted in the Application log.", "")
+				add("bad", "Databases", "Database "+d.Name+" is not mounted, so its mailboxes cannot be used.", "Mount it with Mount "+d.Name+"; if Exchange refuses, the Application log says why it dismounted.", "")
+				out[len(out)-1].Fix = dxFixMountDB + ":" + d.Name
 				continue
 			}
 			last, ok := dxParseTime(d.LastFullBackup)
@@ -775,6 +793,12 @@ type dxSource struct {
 	Bad      int       `json:"bad"`
 	Warn     int       `json:"warn"`
 	Title    string    `json:"title,omitempty"`
+	// A failed read says what to do, the fix the page offers (account, read)
+	// and a few words for the list, beside the full text under Details.
+	Do      string `json:"do,omitempty"`
+	FixAct  string `json:"fixAction,omitempty"`
+	Short   string `json:"short,omitempty"`
+	Details string `json:"details,omitempty"`
 }
 
 type dxSourceView struct {
@@ -796,6 +820,10 @@ type dxView struct {
 // dxExec runs the PowerShell reads (Windows) or a fake (tests).
 type dxExec interface {
 	Read(ctx context.Context, kind, name, user, password string, line func(string)) (json.RawMessage, []string, error)
+	// Fix plans (apply false, changing nothing) or applies a change; apply
+	// carries the previewed change list, and the script changes nothing when
+	// the list it finds now differs.
+	Fix(ctx context.Context, kind, name, user, password string, req dxFixRequest, apply bool, expect []dxChange, line func(string)) (dxFixReply, error)
 }
 
 type dxCred struct{ user, password string }
@@ -805,6 +833,7 @@ type dxRunning struct {
 	step    string
 	percent int
 	started time.Time
+	fixing  bool
 }
 
 type dxRunner struct {
@@ -819,6 +848,9 @@ type dxRunner struct {
 	creds   map[string]dxCred
 	running map[string]*dxRunning
 	serial  int
+	pending map[string]*dxPending
+	fixNote map[string]string
+	account func() string
 }
 
 type dxStoreFile struct {
@@ -1006,6 +1038,10 @@ func (r *dxRunner) Stop(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if run := r.running[id]; run != nil {
+		if run.fixing {
+			// A change is never stopped part way.
+			return false
+		}
 		run.cancel()
 		return true
 	}
@@ -1048,6 +1084,7 @@ func (r *dxRunner) Read(id string) error {
 	r.running[id] = run
 	src := *s
 	s.State, s.Message = "reading", ""
+	s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 	cred := r.creds[id]
 	r.saveLocked()
 	r.mu.Unlock()
@@ -1122,6 +1159,8 @@ func (r *dxRunner) readOne(ctx context.Context, src dxSource, cred dxCred, run *
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.running, src.ID)
+	note := r.fixNote[src.ID]
+	delete(r.fixNote, src.ID)
 	s := r.findLocked(src.ID)
 	if s == nil {
 		return
@@ -1129,11 +1168,14 @@ func (r *dxRunner) readOne(ctx context.Context, src dxSource, cred dxCred, run *
 	switch {
 	case ctx.Err() != nil && err == nil || errors.Is(err, context.Canceled):
 		s.State, s.Message = "stopped", "The read was stopped. Nothing was saved from it."
+		s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 	case err != nil:
-		s.State, s.Message = "failed", dxCut(err.Error())
+		e := dxExplainReadError(s.Kind, dxDisplayName(*s), err.Error())
+		s.State, s.Message, s.Do, s.FixAct, s.Short, s.Details = "failed", e.Say, e.Do, e.Fix, e.Short, dxCut(e.Details)
 		r.logf("Directory: %s %s could not be read: %s", dxKindName(s.Kind), dxDisplayName(*s), s.Message)
 	default:
-		s.State, s.Message = "done", ""
+		s.State, s.Message = "done", note
+		s.Do, s.FixAct, s.Short, s.Details = "", "", "", ""
 		s.LastRead, s.Folder = result.ReadAt, folder
 		s.Summary, s.Title = dxSummary(result), dxTitle(result)
 		s.Bad, s.Warn = 0, 0
