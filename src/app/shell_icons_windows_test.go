@@ -4,12 +4,14 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -327,4 +329,30 @@ func TestExplorerAndDesktopShortcutUseApprovedIcon(t *testing.T) {
 		t.Fatal("persistent icon bytes differ")
 	}
 	t.Log("Explorer EXE/shortcut pixels match approved artwork; link properties, unrelated links, persistent ICO and idempotence passed")
+}
+
+func TestTidyUpdateLeftoversRemovesOnlyFinishedTempFiles(t *testing.T) {
+	dir := t.TempDir()
+	executable := filepath.Join(dir, "Server-Inventory-Configuration-Manager.exe")
+	stale := updateTempName(executable, "update", 999999991)
+	ours := updateTempName(executable, "update", os.Getpid())
+	other := filepath.Join(dir, "notes.txt")
+	for _, path := range []string{executable, stale, ours, other} {
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var lines []string
+	tidyUpdateLeftovers(executable, true, func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) })
+	if existingFile(stale) != "" {
+		t.Fatalf("a finished update's temp file was left: %s", stale)
+	}
+	for _, path := range []string{executable, ours, other} {
+		if existingFile(path) == "" {
+			t.Fatalf("%s was removed", path)
+		}
+	}
+	if len(lines) != 1 || !strings.Contains(lines[0], stale) {
+		t.Fatalf("report: %q", lines)
+	}
 }

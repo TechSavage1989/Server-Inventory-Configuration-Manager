@@ -1306,16 +1306,19 @@ func restoreRollbackExecutable(rollbackPath, target string) error {
 	if err != nil || !strings.EqualFold(hash, meta.SHA256) {
 		return errors.New("rollback executable checksum mismatch")
 	}
-	temp := filepath.Join(filepath.Dir(target), fmt.Sprintf(".%s.rollback-%d.tmp.exe", strings.TrimSuffix(filepath.Base(target), filepath.Ext(target)), os.Getpid()))
+	temp := updateTempName(target, "rollback", os.Getpid())
 	_ = os.Remove(temp)
 	if err := copyFile(rollbackPath, temp); err != nil {
+		_ = os.Remove(temp)
+		notifyShellReplaced(temp, target)
 		return err
 	}
 	if err := atomicReplaceFile(temp, target); err != nil {
 		_ = os.Remove(temp)
+		notifyShellReplaced(temp, target)
 		return err
 	}
-	notifyShellIcon(target)
+	notifyShellReplaced(temp, target)
 	return nil
 }
 
@@ -1399,9 +1402,14 @@ func runUpdateHelper(args []string) int {
 		return fail(6, oldVersion, "", "Staged update hash validation failed. actual=%s err=%v", actualHash, err)
 	}
 	targetDir := filepath.Dir(target)
-	tempTarget := filepath.Join(targetDir, fmt.Sprintf(".%s.update-%d.tmp.exe", strings.TrimSuffix(filepath.Base(target), filepath.Ext(target)), os.Getpid()))
+	tempTarget := updateTempName(target, "update", os.Getpid())
 	_ = os.Remove(tempTarget)
-	defer os.Remove(tempTarget)
+	// Whether the replace succeeds or fails, the transient file is gone when
+	// the helper ends: tell Explorer so no ghost icon of it stays behind.
+	defer func() {
+		_ = os.Remove(tempTarget)
+		notifyShellReplaced(tempTarget, target)
+	}()
 	sleep := func(d time.Duration) { time.Sleep(d) }
 	if tries, err := retryFileOperation(func() error { return copyFile(stagedPath, tempTarget) }, fileLockBudget, sleep); err != nil {
 		_ = os.Remove(tempTarget)
@@ -1469,7 +1477,7 @@ func runUpdateHelper(args []string) int {
 		return fail(14, oldVersion, "", "Installed file mismatch; previous version restored")
 	}
 	helperLog(logPath, "Installed file verified as %s (SHA-256 %s)", expectedVersion, expectedHash)
-	notifyShellIcon(target)
+	notifyShellReplaced(tempTarget, target)
 	launchArgs := []string{"--health-token", healthToken}
 
 	restartOriginal = false
