@@ -16,6 +16,11 @@ on:
         description: Version the executable must report
         required: true
         type: string
+      quick:
+        description: Release quick set only (AGENTS.md rule 183) - the launch and install checks and the preview pictures; the full suite runs in CI
+        required: false
+        type: boolean
+        default: false
       runner:
         description: JSON for runs-on, from scripts/ci_pick_runner.sh (AGENTS.md rule 178)
         required: false
@@ -28,6 +33,7 @@ jobs:
     # scripts/ci_go_shards.py fills four shards longest first from
     # scripts/ci-go-test-times.json; every test runs in exactly one of them.
     name: go (${{ matrix.shard }}/4)
+    if: ${{ !inputs.quick }}
     runs-on: ${{ fromJSON(inputs.runner) }}
     timeout-minutes: 25
     strategy:
@@ -77,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [workspace-1, workspace-2, workspace-3, reports]
+        part: ${{ fromJSON(inputs.quick && '["preview"]' || '["workspace-1","workspace-2","workspace-3","reports"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -100,6 +106,16 @@ jobs:
           $env:SIMM_SHARD=('${{ matrix.part }}' -replace '^workspace-','')+'/3'
           node .\scripts\test_workspace.cjs
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+      - name: Preview pictures for the release (quick set)
+        if: matrix.part == 'preview'
+        shell: powershell
+        run: |
+          $env:NODE_PATH=(Resolve-Path .\build\ui-tools\node_modules).Path
+          $env:SIMM_CHECK='Selected cards have real borders'
+          node .\scripts\test_workspace.cjs
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          node .\scripts\test_report.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Report browser validation failed" }
       - name: Renderer shutdown, icon, report and VM report checks
         if: matrix.part == 'reports'
         shell: powershell

@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/validate-published.yml]
+  # The published-upgrade check left the release path (AGENTS.md rule 183); it
+  # runs every night against the newest release instead.
+  schedule:
+    - cron: '17 7 * * *'
   workflow_dispatch:
     inputs:
       timer_evidence:
