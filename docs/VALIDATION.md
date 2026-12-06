@@ -2,6 +2,10 @@
 
 3.5.5 release preparation (2026-12-02). Write reports lists every report again (#554). Role badges come from a read-only check of what Windows reports, with automatic detection that Help > Settings can turn off (#552, rule 169). Tools in Customize toolbar, rolling stages and the wave board's waves are put in order by dragging a grip, with a drop line, or by the arrow keys on the focused grip; the up and down arrow buttons are gone (#551, rule 171). The published upgrade starts from the signed v3.5.4 executable, SHA-256 eaae3ab5e7dca96ab722a4cd6049fa44f15b04729619cdf666b29c8265beeb2d. Dragging with a real mouse and touch screen on Windows still needs field validation.
 
+## Release preparation for 3.5.15
+
+Directory containers expand in the tree and open at a Contents tab (#596, rule 178). Servers is one list with This server first, What to collect has its own page, and Recorded hosts is Discovered devices (#597, rules 172 and 125). The published upgrade starts from v3.5.8. Both still need field validation on a real domain and Windows screen.
+
 ## Release preparation for 3.5.14
 
 Directory and Exchange object pages let values be selected and copy key identifiers with one click (#590, rule 178). The Sources view fits the list to its rows, gives the rest to the details, and lists findings compactly, worst first (#591, rule 181). The published upgrade starts from v3.5.8. Both still need field validation on a real Windows screen.
