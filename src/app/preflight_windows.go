@@ -218,7 +218,7 @@ func (a *application) handlePreflight(response http.ResponseWriter, request *htt
 					computer = preflightComputerFor(vm)
 				}
 				if !validPreflightComputer(computer) {
-					fail(http.StatusBadRequest, "Type the computer name or IP address of "+vm.Name+": its DNS name is not known.")
+					fail(http.StatusBadRequest, "Type the DNS name of "+vm.Name+": its name is not known, and reaching a server by its address signs in with NTLM, which endpoint protection reports.")
 					return
 				}
 			case "direct":
@@ -402,7 +402,7 @@ func (a *application) runPreflightScript(item preflightItemState, checks []strin
 	if item.Via == "direct" {
 		arguments = append(arguments, "-VMName", item.Computer)
 	} else {
-		arguments = append(arguments, "-ComputerName", item.Computer)
+		arguments = append(arguments, "-ComputerName", kerberosName(item.Computer))
 	}
 	arguments = append(arguments, "-CredentialFromInput")
 	command := exec.Command(a.powerShellPath, arguments...)

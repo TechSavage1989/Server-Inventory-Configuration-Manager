@@ -2,7 +2,7 @@
   "schema_version": 1,
   "compared_revision": "81e2a0e5a598df6e8edd7bb533e2f02b915a9c7b",
   "compared_release": "v3.2.10",
-  "approval": "Previously approved startup cyclic-table handling and bounded ACL export, plus user-requested final-report performance improvements, preservation of actual collection values in CSV-backed reports, and the user-approved (2026-11-12) printer migration export fix so PrintBRM backs up the local spooler and a missing export is reported.; and the user-requested (2026-11-18) executive summary TCP/IP and activation status facts; and the user-reported (2026-11-20) fix adding the missing column lists to the DHCP policies, scope statistics and bindings report tables, which stopped report generation on DHCP servers.; and the user-reported (2026-11-25) fixes for the Active Directory health collector (pass the forest name to Get-ADReplicationFailure instead of '*') and the event history collector (call the module-qualified Get-WinEvent so a same-named file on PATH cannot shadow it).; and the user-requested (2026-11-28) full subnet masks beside the prefix length in the IP addresses report table, the executive summary profile and the text summary. No unrelated collector behavior changes authorized.",
+  "approval": "Previously approved startup cyclic-table handling and bounded ACL export, plus user-requested final-report performance improvements, preservation of actual collection values in CSV-backed reports, and the user-approved (2026-11-12) printer migration export fix so PrintBRM backs up the local spooler and a missing export is reported.; and the user-requested (2026-11-18) executive summary TCP/IP and activation status facts; and the user-reported (2026-11-20) fix adding the missing column lists to the DHCP policies, scope statistics and bindings report tables, which stopped report generation on DHCP servers.; and the user-reported (2026-11-25) fixes for the Active Directory health collector (pass the forest name to Get-ADReplicationFailure instead of '*') and the event history collector (call the module-qualified Get-WinEvent so a same-named file on PATH cannot shadow it).; and the user-requested (2026-11-28) full subnet masks beside the prefix length in the IP addresses report table, the executive summary profile and the text summary. No unrelated collector behavior changes authorized.; and the owner-required (2026-12-06, SentinelOne lateral-movement alert on a domain controller read from another computer) removal of execution that endpoint protection flags: WSMan configuration is read with Get-WSManInstance instead of winrm.cmd (cmd.exe and cscript.exe), and the bounded ACL export child uses .NET process classes instead of Add-Type C# compiled into the user temp folder. No other collector behavior changes authorized.",
   "normalization": "Standalone scriptVersion normalized to3.0.0; separately pinned HTML renderer restored to original before region comparison.",
   "files": {
     "Export-ServerInventory.ps1": {
@@ -45,8 +45,8 @@
           "before_start_line_normalized": 569,
           "before_end_line_normalized": 568,
           "before_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "after_length": 12358,
-          "after_sha256": "0e438958234eb74bc77b4019129b378da45751ef01a4cb7c9f7e511a00b071eb",
+          "after_length": 12844,
+          "after_sha256": "6fdd517176be8a41f234e02857578541b739745b04ea6d109a1cd6a574c5f0a1",
           "reason": "Bounded recursive ACL export progress, ownership, control or incomplete-result propagation"
         },
         {
@@ -180,6 +180,16 @@
           "reason": "User-requested (2026-11-28): show the full subnet mask beside the prefix length in the IP addresses table, the executive summary profile and the text summary"
         },
         {
+          "before_start": 252962,
+          "before_end": 253390,
+          "before_start_line_normalized": 3892,
+          "before_end_line_normalized": 3894,
+          "before_sha256": "3a83e6c7727813c742b9bafbe2ee10907a31a5fb39007911c993e3267f22ac0d",
+          "after_length": 1082,
+          "after_sha256": "c819eeefc246d25753408ef337fb582c100263ffadcff8f910154abb627f4e1b",
+          "reason": "Owner-required (2026-12-06) fix after a SentinelOne lateral-movement alert on a domain controller read from another computer: read WSMan listener and service configuration with Get-WSManInstance instead of winrm.cmd, which starts cmd.exe and cscript.exe"
+        },
+        {
           "before_start": 291794,
           "before_end": 291794,
           "before_start_line_normalized": 4556,
@@ -304,6 +314,6 @@
   },
   "reviewed_diff": {
     "path": "docs/verification/collector-approved-changes.diff",
-    "sha256": "7cf28d6ae4546d018243c021c21867a5124f5c083eb497afdd57d230f0d2d851"
+    "sha256": "0c6794dca0bc773e1c55bed2ca1f2d171a6ac03b9fe3e25267596404b66d259f"
   }
 }

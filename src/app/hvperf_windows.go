@@ -65,7 +65,7 @@ func (a *application) runHVPerf(ctx context.Context, host string, account hvPerf
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
 		"-IntervalSeconds", strconv.Itoa(int(hvPerfInterval / time.Second)), "-ParentProcessId", strconv.Itoa(os.Getpid()), "-MaxMinutes", "30"}
 	if host != "" && !a.hypervIsLocal(host) {
-		arguments = append(arguments, "-ComputerName", host)
+		arguments = append(arguments, "-ComputerName", kerberosName(host))
 	}
 	command := exec.CommandContext(ctx, a.powerShellPath, arguments...)
 	if account.User != "" {

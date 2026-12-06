@@ -117,7 +117,7 @@ func (a *application) runHVRemote(ctx context.Context, host, user, password, mod
 		return err
 	}
 	resultPath := filepath.Join(directory, "Result.json")
-	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-ComputerName", host, "-Mode", mode, "-ResultPath", resultPath}
+	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-ComputerName", kerberosName(host), "-Mode", mode, "-ResultPath", resultPath}
 	if scriptBody != "" {
 		body := filepath.Join(directory, "Create-VM.ps1")
 		if err := os.WriteFile(body, []byte(scriptBody), 0600); err != nil {
