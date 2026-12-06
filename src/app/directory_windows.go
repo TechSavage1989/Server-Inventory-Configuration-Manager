@@ -247,6 +247,7 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 		Confirm  string   `json:"confirm"`
 		DN       string   `json:"dn"`
 		Refresh  bool     `json:"refresh"`
+		Formats  []string `json:"formats"`
 	}
 	if !decodeVMwareRequest(response, request, &input) {
 		return
@@ -370,14 +371,27 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 			return
 		}
 	case "report":
-		path, err := a.writeDirectoryReport(input.ID)
-		if err != nil {
-			fail(http.StatusInternalServerError, err)
+		formats := input.Formats
+		openFirst := false
+		if len(formats) == 0 {
+			// Older pages and the command line ask for the web page alone.
+			formats, openFirst = []string{srFormatHTML}, true
+		}
+		files, folder, err := a.writeDirectoryReport(input.ID, formats)
+		if err != nil && len(files) == 0 {
+			writeUserError(response, http.StatusBadRequest, &userMsg{Say: "The report was not written.", Do: "Check the output folder in Help > Settings can be written to, then try again. If the read is missing, read the source again.", Details: err.Error()})
 			return
 		}
-		reply["path"] = path
-		if err := shellOpen(path); err != nil {
-			reply["note"] = "The report was written but did not open: " + err.Error()
+		if err != nil {
+			reply["error"] = err.Error()
+		}
+		reply["files"] = files
+		reply["folder"] = folder
+		if openFirst && len(files) > 0 {
+			reply["path"] = files[0].Path
+			if err := shellOpen(files[0].Path); err != nil {
+				reply["note"] = "The report was written but did not open: " + err.Error()
+			}
 		}
 	default:
 		fail(http.StatusBadRequest, errors.New("That action is not known."))
@@ -387,33 +401,32 @@ func (a *application) handleDirectory(response http.ResponseWriter, request *htt
 	writeJSON(response, http.StatusOK, reply)
 }
 
-// writeDirectoryReport writes one source's last read as a web page beside it.
-func (a *application) writeDirectoryReport(id string) (string, error) {
+// writeDirectoryReport writes one source's last read beside it as an
+// interactive web page, Word and PDF (any of them), through the status
+// report writers, and lists the files for /api/open statusreport:N.
+func (a *application) writeDirectoryReport(id string, formats []string) ([]srWritten, string, error) {
 	r := a.directoryRunner()
 	res, err := r.Result(id)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	folder, err := r.Folder(id)
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
-	name := "Directory-Report-" + time.Now().Format("20060102-150405") + ".html"
-	path := filepath.Join(folder, name)
-	page, err := dxReportHTML(res, appVersion)
-	if err != nil {
-		return "", err
+	folder = filepath.Join(folder, "Reports")
+	in := srInput{Now: time.Now(), Version: appVersion, Directory: []dxResult{res}}
+	in.Options.Title = dxTitle(res)
+	files, err := writeStatusReports(folder, []string{srKindDirectory}, formats, in)
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = f.Path
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
-	if err != nil {
-		return "", fmt.Errorf("The report could not be written in %s: %v", folder, err)
+	if len(paths) > 0 {
+		a.mu.Lock()
+		a.servers.reports = paths
+		a.servers.report = paths[0]
+		a.mu.Unlock()
 	}
-	if _, err := f.Write(page); err != nil {
-		f.Close()
-		return "", err
-	}
-	if err := f.Close(); err != nil {
-		return "", err
-	}
-	return path, nil
+	return files, folder, err
 }

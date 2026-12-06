@@ -1416,6 +1416,19 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
           <div class="migrate-row"><button class="primary-button" type="button" id="dxAddGo">Read</button><button class="secondary-button" type="button" data-dx-close>Cancel</button><span class="as-why" id="dxAddWhy" role="status"></span></div>
         </div>
       </dialog>
+      <dialog class="shortcuts-dialog act-dialog hidden" id="dxRepDialog" aria-labelledby="dxRepTitle">
+        <div class="shortcuts-head"><h2 id="dxRepTitle">Write report</h2><button class="secondary-button" type="button" id="dxRepClose">Close</button></div><div class="about-body">
+          <p class="migrate-help" id="dxRepSay">Writes the last read of this source into its folder. Pick one or more formats.</p>
+          <div class="dx-rep-formats" role="group" aria-label="Formats">
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="html"> Interactive web page (a tree of every object, search, tabs and links)</label>
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="docx"> Word (contents, headings and tables)</label>
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="pdf"> PDF (contents, bookmarks and links)</label>
+          </div>
+          <div class="migrate-row"><button class="secondary-button" type="button" id="dxRepAll">Select all</button><button class="primary-button" type="button" id="dxRepGo" disabled>Write report</button><span class="as-why" id="dxRepWhy" role="status"></span></div>
+          <div id="dxRepOut" aria-live="polite"></div>
+          <div class="migrate-inline-status" id="dxRepSaved" role="status">&nbsp;</div>
+        </div>
+      </dialog>
       <dialog class="shortcuts-dialog act-dialog hidden" id="dxFixDialog" aria-labelledby="dxFixTitle">
         <div class="shortcuts-head"><h2 id="dxFixTitle">Change</h2><button class="secondary-button" type="button" id="dxFixClose">Close</button></div><div class="about-body">
           <p class="migrate-help" id="dxFixSay"></p>
@@ -4661,9 +4674,40 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(busy&&r.state!=='fixing'){act('Stop','',function(){dxPost({action:'stop',id:r.id});}).setAttribute('data-dx-stop','');}
       if(r.lastRead){act('Open in the tree','',function(){dxTreeMode(true,r.id);},false).setAttribute('data-dx-tree','');}
       if(r.kind!=='online'){act('Change account…','',function(){dxAddOpen(r.kind,r);},busy,'Stop the read first.').setAttribute('data-dx-account','');}
-      if(r.folder){act('Write report','',function(){dxPost({action:'report',id:r.id},function(err,data){byId('dxWhy').textContent=err?'':(data&&data.note)||'The report opened in your browser.';});}).setAttribute('data-dx-report','');
+      if(r.folder){act('Write report…','',function(){dxRepOpen(r);},busy,'Wait for the read to finish.').setAttribute('data-dx-report','');
         act('Open folder','',function(){dxPost({action:'folder',id:r.id});}).setAttribute('data-dx-folder','');}
       act('Remove from the list','',function(){cfmAsk({title:'Remove '+dxName(r)+' from the list?',text:'Reads already saved stay in the output folder, and nothing changes in the domain, Exchange or Microsoft 365.',button:'Remove'},function(){dxPost({action:'remove',id:r.id});});},busy,'Stop the read first.').setAttribute('data-dx-remove','');
+    });
+  }
+  // Write report (2026-12-06, owner: "write report is not working"; "must be
+  // able to export fully interactive html and pdf reports as well as word
+  // reports in all cases"): the formats open in their own window (rule 164),
+  // nothing is ticked, and a failure stays inside it with what to do.
+  var dxRep={id:'',busy:false};
+  function dxRepBoxes(){return Array.prototype.slice.call(document.querySelectorAll('[data-dx-rep-format]'));}
+  function dxRepSync(){var n=dxRepBoxes().filter(function(c){return c.checked;}).length,go=byId('dxRepGo');go.disabled=dxRep.busy||!n;
+    byId('dxRepWhy').textContent=dxRep.busy?'Writing…':(n?'':'Pick at least one format.');offWhy(go,dxRep.busy?'The report is being written.':'Pick at least one format.');}
+  function dxRepOpen(r){
+    dxRep.id=r.id;dxRep.busy=false;byId('dxRepTitle').textContent='Write report: '+dxName(r);
+    dxRepBoxes().forEach(function(c){c.checked=false;});byId('dxRepOut').textContent='';byId('dxRepSaved').textContent='\u00a0';dxRepSync();
+    actShow(byId('dxRepDialog'),true);
+  }
+  function dxRepWrite(){
+    var formats=dxRepBoxes().filter(function(c){return c.checked;}).map(function(c){return c.getAttribute('data-dx-rep-format');});if(!formats.length||dxRep.busy){return;}
+    dxRep.busy=true;dxRepSync();var out=byId('dxRepOut');out.textContent='';
+    request('POST','/api/directory',{action:'report',id:dxRep.id,formats:formats},function(err,data){
+      dxRep.busy=false;dxRepSync();out.textContent='';
+      if(err){var a=el('div','restore-alert danger');a.setAttribute('role','alert');a.setAttribute('data-dx-rep-error','');a.appendChild(msgLine(data&&data.say?data:err));out.appendChild(a);return;}
+      if(data&&data.view){dxApply(data);}
+      var files=vmArr(data&&data.files);
+      if(data&&data.error){var w=el('div','restore-alert warning');w.appendChild(msgLine(data.error));out.appendChild(w);}
+      out.appendChild(el('p','migrate-help','Wrote '+vmPlural(files.length,'file')+'.'));
+      var ul=el('ul','sr-files');
+      files.forEach(function(f,i){var li=el('li','');li.setAttribute('data-dx-rep-file',f.format||'');li.appendChild(el('span','sr-fname selectable',({html:'Web page',docx:'Word',pdf:'PDF'})[f.format]||f.format));li.appendChild(el('span','sr-mute selectable',f.name));
+        var o=el('button','secondary-button','Open');o.type='button';o.addEventListener('click',function(){openKind('statusreport:'+i);});li.appendChild(o);
+        var sv=el('button','secondary-button','Save as…');sv.type='button';sv.addEventListener('click',function(){rcSave('statusreport:'+i,'dxRepSaved');});li.appendChild(sv);ul.appendChild(li);});
+      out.appendChild(ul);
+      var fb=el('button','secondary-button','Open folder');fb.type='button';fb.setAttribute('data-dx-rep-folder','');fb.addEventListener('click',function(){dxPost({action:'folder',id:dxRep.id});});var tools=el('div','sr-tools');tools.appendChild(fb);tools.appendChild(el('span','sr-mute selectable',data&&data.folder||''));out.appendChild(tools);
     });
   }
   function dxRead(r){
@@ -4775,6 +4819,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('dxFixNone').addEventListener('click',function(){if(!dxFix){return;}Array.prototype.forEach.call(document.querySelectorAll('#dxFixItemsBody [data-dx-item]'),function(cb){cb.checked=false;});dxFix.picked={};dxFixChanged();});
     byId('dxFixPreviewGo').addEventListener('click',dxFixPreviewGo);
     byId('dxFixApply').addEventListener('click',dxFixApplyGo);
+    byId('dxRepClose').addEventListener('click',function(){actShow(byId('dxRepDialog'),false);});
+    byId('dxRepAll').addEventListener('click',function(){dxRepBoxes().forEach(function(c){c.checked=true;});dxRepSync();});
+    dxRepBoxes().forEach(function(c){c.addEventListener('change',dxRepSync);});
+    byId('dxRepGo').addEventListener('click',dxRepWrite);
     ['dxFixClose','dxFixCancel'].forEach(function(id){byId(id).addEventListener('click',function(){actShow(byId('dxFixDialog'),false);dxFix=null;});});
   }
   function msgInto(node,err){node.textContent=typeof err==='string'?err:String(err&&err.message||err||'');}

@@ -306,7 +306,7 @@ async function fixture(browser,old=false){
    else if(data.action==='stop'){if(src){src.state='stopped';src.message='The read was stopped. Nothing was saved from it.';}}
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
-   else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if(data.action==='report'){const fm=data.formats||['html'];reply.files=fm.map((x,i)=>({kind:'directory',title:'Active Directory and Exchange',format:x,name:'Directory-2026-12-06.'+x,path:'C:\\Output\\Directory\\AD_corp.example.com\\Reports\\Directory-2026-12-06.'+x}));reply.folder='C:\\Output\\Directory\\AD_corp.example.com\\Reports';}
    else if((data.action==='browse'||data.action==='object')&&src&&src.user&&!src.hasPassword){send(409,{ok:false,needPassword:true,user:src.user,error:'Type the password for '+src.user+' again: passwords are kept only while the application is open.'});return;}
    else if(data.action==='console'){reply.opened={aduc:'Active Directory Users and Computers',gpmc:'Group Policy Management'}[data.fix]||'The console';}
    else if(data.action==='browse'){const kids=(dx.browse||{})[String(data.dn).toLowerCase()];if(!kids){send(400,{ok:false,error:'The domain did not answer.',say:'The domain did not answer.',do:'Try again.'});return;}reply.browse={items:kids,more:false};}
@@ -6540,9 +6540,18 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.locator('[data-dx-row="dx1"] .link-button').click();
   await p.waitForSelector('#dxPane [data-dx-finding="bad"]');
   assert(/repadmin/.test(await p.locator('#dxPane').textContent()));
+  // Write report opens its own window: nothing ticked, then the web page,
+  // Word and PDF written and listed with Open and Save as.
   await viaTask(f,'#dxPane [data-dx-report]');
-  await p.waitForFunction(()=>/opened/.test(document.getElementById('dxWhy').textContent));
+  await p.waitForSelector('#dxRepDialog[open]');
+  assert(await p.locator('#dxRepGo').isDisabled(),'no format is ticked at first');
+  assert.equal(await p.locator('[data-dx-rep-format]:checked').count(),0);
+  await p.locator('#dxRepAll').click();await p.locator('#dxRepGo').click();
+  await p.waitForSelector('[data-dx-rep-file="pdf"]');
   assert.equal(f.dx.calls.at(-1).action,'report');
+  assert.deepEqual(f.dx.calls.at(-1).formats,['html','docx','pdf']);
+  assert.equal(await p.locator('[data-dx-rep-file]').count(),3);
+  await p.locator('#dxRepClose').click();await p.waitForSelector('#dxRepDialog',{state:'hidden'});
   await layoutAt(f,'Directory and Exchange');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
  }finally{await f.close();}});

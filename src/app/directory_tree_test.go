@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -135,5 +136,39 @@ func TestDirectoryTreeReportOfNothingStillOpens(t *testing.T) {
 	page, err := dxTreeReportHTML(nil, "t", "s", "v")
 	if err != nil || !strings.Contains(string(page), "No domain, Exchange organization") {
 		t.Fatalf("empty report: %v", err)
+	}
+}
+
+// Each source's Write report writes the web page, Word and PDF of that one
+// read (2026-12-06, owner: "write report is not working"; "must be able to
+// export fully interactive html and pdf reports as well as word reports in
+// all cases").
+func TestDirectoryReportWritesWebPageWordAndPDFOfOneSource(t *testing.T) {
+	for _, res := range dxTreeSample(t) {
+		dir := t.TempDir()
+		in := srInput{Now: time.Now(), Version: "9.9.9", Directory: []dxResult{res}}
+		in.Options.Title = dxTitle(res)
+		files, err := writeStatusReports(dir, []string{srKindDirectory}, []string{srFormatHTML, srFormatDocx, srFormatPDF}, in)
+		if err != nil || len(files) != 3 {
+			t.Fatalf("%s: %d files, %v", dxTitle(res), len(files), err)
+		}
+		for _, f := range files {
+			if !strings.HasPrefix(f.Name, "Directory-") {
+				t.Fatalf("file name %q should start with Directory-", f.Name)
+			}
+			data, err := os.ReadFile(f.Path)
+			if err != nil || len(data) < 500 {
+				t.Fatalf("%s: %d bytes, %v", f.Name, len(data), err)
+			}
+			if f.Format == srFormatHTML && !strings.Contains(string(data), vmReportScript) {
+				t.Fatalf("%s is not the interactive tree report", f.Name)
+			}
+			if f.Format == srFormatDocx && !strings.Contains(string(data), "word/document.xml") {
+				t.Fatalf("%s is not a Word file", f.Name)
+			}
+			if f.Format == srFormatPDF && !strings.HasPrefix(string(data), "%PDF") {
+				t.Fatalf("%s is not a PDF", f.Name)
+			}
+		}
 	}
 }
