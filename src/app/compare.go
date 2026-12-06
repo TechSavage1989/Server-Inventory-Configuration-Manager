@@ -571,7 +571,7 @@ const compareTemplateText = `<!DOCTYPE html>
 
 var compareTemplate = template.Must(template.New("compare").Funcs(vmReportFunctions).Parse(compareTemplateText))
 
-// writeCompareOutputs writes the HTML report and a CSV of every change.
+// writeCompareOutputs writes the report as HTML, Word and PDF and a CSV of every change.
 func writeCompareOutputs(folder string, result *compareResult, beforePath, afterPath string) error {
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return err
@@ -582,6 +582,12 @@ func writeCompareOutputs(folder string, result *compareResult, beforePath, after
 	}
 	result.ReportPath = filepath.Join(folder, compareReportName)
 	if err := os.WriteFile(result.ReportPath, page.Bytes(), 0600); err != nil {
+		return err
+	}
+	base := strings.TrimSuffix(result.ReportPath, ".html")
+	os.Remove(base + ".docx")
+	os.Remove(base + ".pdf")
+	if err := writeReportDocs(base, compareReportDoc(result), ""); err != nil {
 		return err
 	}
 	// The CSV lists every change, so read the packages again without the

@@ -5678,7 +5678,10 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
   f.plans.plans[0].vms[0].verify={started:new Date().toISOString(),ended:new Date().toISOString(),passed:false,percent:100,summary:'Failed: 2 chunks differ from the record. Run a sync, which rewrites the chunks that differ, then verify again.',report:'C:\\Out\\Verification\\Wave_1\\APP01-verify.html'};
   await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('2 chunks differ from the record'),null,{timeout:15000});
-  await f.page.locator('[data-mp-verifyreport="vm-a"]').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('[data-mp-verifyreport="vm-a"]:not([data-mp-verifyformat])').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('[data-mp-verifyreport="vm-a"][data-mp-verifyformat="pdf"]').click();for(let i=0;i<50&&!f.opens.includes('planverifypdf:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  assert(f.opens.includes('planverifypdf:p1|vm-a'),'Open PDF did not open the verification report as PDF: '+f.opens.join(', '));
+  assert(await f.page.locator('[data-mp-verifyreport="vm-a"][data-mp-verifyformat="docx"]').count()===1,'the verification report has no Word button');
   assert(f.opens.includes('planverify:p1|vm-a'),'the report opens by plan and VM: '+f.opens.join(','));
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),1,'a finished verification can be run again');
  }finally{await f.close();}});

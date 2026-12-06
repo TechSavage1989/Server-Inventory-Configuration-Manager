@@ -268,7 +268,7 @@ th{background:#f3f6fa;font-weight:600}td.num{text-align:right;white-space:nowrap
 </body></html>
 `))
 
-// vmWriteVerifyReport writes the report as HTML and JSON in folder and
+// vmWriteVerifyReport writes the report as HTML, JSON, Word and PDF in folder and
 // returns the HTML path. Existing files are never replaced.
 func vmWriteVerifyReport(folder string, report vmVerifyReport) (string, error) {
 	if err := os.MkdirAll(folder, 0700); err != nil {
@@ -296,6 +296,9 @@ func vmWriteVerifyReport(folder string, report vmVerifyReport) (string, error) {
 		if err != nil {
 			return "", err
 		}
+	}
+	if err := writeReportDocs(base, vmVerifyReportDoc(report), report.Version); err != nil {
+		return "", err
 	}
 	return base + ".html", nil
 }

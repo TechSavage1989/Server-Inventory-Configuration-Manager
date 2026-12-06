@@ -291,3 +291,35 @@ func hvCheckReportScopes(plan hvBuildPlan, record *hvCheckRecord) []string {
 	sort.Strings(out)
 	return out
 }
+
+// hvCheckReportDoc is the same report as a status report document, which
+// the PDF writer draws (2026-12-06, owner: every report as an interactive
+// web page, Word and PDF).
+func hvCheckReportDoc(plan hvBuildPlan, record *hvCheckRecord, scope string, at time.Time) srDoc {
+	groups := hvCheckReportModel(plan, record, scope)
+	totals := hvCheckTotals(groups)
+	doc := srDoc{Kind: "verification", Title: hvCheckReportTitle(plan, scope), Generated: at, Generator: vmReportGeneratorLine,
+		Subtitle: "Read " + uiWhen(at) + ". Every check only read the computers; nothing was changed."}
+	doc.Facts = [][2]string{{"Report", "Verification"}, {"Read", uiWhen(at)}, {"Results", hvCheckCountsText(totals)}}
+	doc.Tiles = []srTile{{Value: fmt.Sprint(totals[hvCheckPass]), Label: "Passed", Tone: srGood}, {Value: fmt.Sprint(totals[hvCheckWarn]), Label: "To review", Tone: srWarn}, {Value: fmt.Sprint(totals[hvCheckFail]), Label: "Failed", Tone: srBad}}
+	tone := map[string]string{hvCheckPass: srGood, hvCheckWarn: srWarn, hvCheckFail: srBad}
+	if len(groups) == 0 {
+		doc.Sections = []srSection{{ID: "none", Title: "Nothing verified yet", Level: 1, Blocks: []srBlock{{Kind: "note", Text: "Verify first, then write the report again."}}}}
+	}
+	for i, group := range groups {
+		t := &srTable{ID: fmt.Sprintf("v%d", i+1), Columns: []string{"Result", "Check", "Expected", "Found", "Evidence"}, Weights: []int{1, 3, 3, 3, 4}}
+		for _, r := range group.Results {
+			check := r.Title
+			if r.Number > 0 {
+				check = fmt.Sprintf("%d. %s", r.Number, r.Title)
+			}
+			if r.Item != "" {
+				check += ": " + r.Item
+			}
+			t.Rows = append(t.Rows, srRow{Cells: []srCell{{Text: hvCheckStatusText[r.Status], Tone: tone[r.Status]}, {Text: check, Bold: true}, {Text: r.Expected}, {Text: r.Actual}, {Text: strings.Join(hvCheckNonEmpty(r.Evidence), " ")}}})
+		}
+		doc.Sections = append(doc.Sections, srSection{ID: fmt.Sprintf("g%d", i+1), Title: hvCheckStatusText[group.Worst] + ": " + group.Target, Level: 1, Wide: true,
+			Lead: hvCheckCountsText(group.Counts), Blocks: []srBlock{{Kind: "table", Table: t}}})
+	}
+	return doc
+}
