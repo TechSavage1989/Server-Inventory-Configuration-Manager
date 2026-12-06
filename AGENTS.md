@@ -392,4 +392,4 @@ Where this file's project-specific rules differ from the shared standard, this f
 
 3.5.14 release preparation (2026-12-06). Directory and Exchange object pages let values be selected and copy key identifiers with one click (#590, rule 178), and the Sources view gives the details the space and lists findings worst first (#591, rule 181). The published upgrade starts from v3.5.8.
 
-3.5.15 release preparation (2026-12-06). Directory containers expand and open at a Contents tab (#596, rule 178); Servers is one list with This server first, What to collect has its own page, and Recorded hosts is Discovered devices (#597, rules 172 and 125). The published upgrade starts from v3.5.8.
+3.5.15 release preparation (2026-12-06). Directory containers expand and open at a Contents tab (#596, rule 178); Servers is one list with This server first, What to collect has its own page, and Recorded hosts is Discovered devices (#597, rules 172 and 125); users, groups, computers and contacts open with ADUC-style tabs (#600, rule 182). Releases now run the quick core set (#601, rule 183).
