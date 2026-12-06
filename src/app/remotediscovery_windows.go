@@ -116,7 +116,7 @@ func (e rdScriptExec) Check(ctx context.Context, name string, line func(string))
 	defer os.RemoveAll(directory)
 	resultPath := filepath.Join(directory, "Result.json")
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", runner,
-		"-Target", name, "-Mode", "Check", "-ResultPath", resultPath, "-InputFromStdin"}
+		"-Target", kerberosName(name), "-Mode", "Check", "-ResultPath", resultPath, "-InputFromStdin"}
 	runErr := e.run(ctx, arguments, "", resultPath, line)
 	if data, err := os.ReadFile(resultPath); err == nil {
 		_ = json.Unmarshal(stripUTF8BOM(data), &reply)
@@ -142,7 +142,7 @@ func (e rdScriptExec) Read(ctx context.Context, job rdReadJob, line func(string)
 	resultPath := filepath.Join(directory, "Result.json")
 	cancelPath := filepath.Join(directory, "Stop-Requested")
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", runner,
-		"-Target", job.Name, "-Mode", "Read", "-ResultPath", resultPath, "-InputFromStdin",
+		"-Target", kerberosName(job.Name), "-Mode", "Read", "-ResultPath", resultPath, "-InputFromStdin",
 		"-CollectorPath", collector, "-DestinationFolder", job.Destination, "-PackageName", job.PackageName, "-RunId", job.RunID,
 		"-InventoryCategoryList", strings.Join(job.InventoryCategories, ";"), "-ExportCategoryList", strings.Join(job.ExportCategories, ";"),
 		"-EventLogDays", strconv.Itoa(job.EventLogDays), "-AclExportTimeoutSeconds", strconv.Itoa(job.AclTimeoutSeconds), "-CancelPath", cancelPath}

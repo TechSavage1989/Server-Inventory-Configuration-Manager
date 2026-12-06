@@ -76,7 +76,7 @@ func (e dxScriptExec) run(ctx context.Context, mode, name, container, user, pass
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
 		"-Mode", mode, "-ResultPath", resultPath, "-StaleDays", strconv.Itoa(dxStaleDays), "-InputFromStdin"}
 	if name != "" {
-		arguments = append(arguments, "-Target", name)
+		arguments = append(arguments, "-Target", kerberosName(name))
 	}
 	if container != "" {
 		arguments = append(arguments, "-Container", container)
@@ -158,7 +158,7 @@ func (e dxScriptExec) Fix(ctx context.Context, kind, name, user, password string
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script,
 		"-Mode", mode, "-Kind", target, "-ResultPath", resultPath, "-InputFromStdin"}
 	if name != "" {
-		arguments = append(arguments, "-Target", name)
+		arguments = append(arguments, "-Target", kerberosName(name))
 	}
 	if expect == nil {
 		expect = []dxChange{}

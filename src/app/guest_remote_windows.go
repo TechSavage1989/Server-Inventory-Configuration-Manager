@@ -382,7 +382,7 @@ func (a *application) runGuestRemoteOptions(target guestTarget, mode string, pla
 			arguments = append(arguments, "-VMId", extra.VMID)
 		}
 	case "winrm":
-		arguments = append(arguments, "-ComputerName", target.Computer)
+		arguments = append(arguments, "-ComputerName", kerberosName(target.Computer))
 	}
 	if plan != nil {
 		planPath := filepath.Join(directory, "Plan.json")

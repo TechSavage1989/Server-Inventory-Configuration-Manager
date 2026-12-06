@@ -161,7 +161,7 @@ func (a *application) runHyperVRead(ctx context.Context, host, user, password st
 	resultPath := filepath.Join(directory, "Result.json")
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-ResultPath", resultPath}
 	if host != "" {
-		arguments = append(arguments, "-ComputerName", host)
+		arguments = append(arguments, "-ComputerName", kerberosName(host))
 	}
 	if onlyThisHost {
 		arguments = append(arguments, "-SkipClusterNodes")
