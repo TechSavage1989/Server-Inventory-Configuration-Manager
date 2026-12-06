@@ -6599,12 +6599,14 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.waitForSelector('[data-dx-node="obj:'+A.toLowerCase()+'"]');
   await p.locator('[data-dx-node="obj:'+A.toLowerCase()+'"] .vm-inv-label').click();
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
-  await p.waitForFunction(()=>/Object GUID/.test(document.getElementById('dxObjBody').textContent));
+  await p.waitForFunction(()=>/Display name/.test(document.getElementById('dxObjBody').textContent));
   const sel=await p.evaluate(()=>{const us=e=>getComputedStyle(e).userSelect;return {title:us(document.getElementById('dxObjTitle')),meta:us(document.querySelector('#dxObjMeta span')),dd:Array.prototype.map.call(document.querySelectorAll('#dxObjBody dd'),us)};});
   assert.equal(sel.title,'text','the title can be selected');assert.equal(sel.meta,'text','the location under the title can be selected');
   assert(sel.dd.length&&sel.dd.every(v=>v==='text'),'every value of the Summary can be selected');
-  const want={'distinguished name':A,'name':'Alex Rivera','account name':'arivera','sign-in name':'arivera@corp.example.com','SID':'S-1-5-21-1004336348-1177238915-682003330-1104','object GUID':GU};
-  for(const [what,val] of Object.entries(want)){
+  // The details follow the tabs of Active Directory Users and Computers; each tab's identifiers copy with one click.
+  const want=[['general','name','Alex Rivera'],['account','account name','arivera'],['account','sign-in name','arivera@corp.example.com'],['account','pre-Windows 2000 name','CORP\\arivera'],['object','distinguished name',A],['object','SID','S-1-5-21-1004336348-1177238915-682003330-1104'],['object','object GUID',GU]];
+  for(const [tab,what,val] of want){
+   await p.locator('#dxObjTabs [data-dx-tab="'+tab+'"]').click();await p.waitForSelector('#dxObjTabs [data-dx-tab="'+tab+'"][aria-selected="true"]');
    const b=p.locator('#dxObjBody .copy-btn[data-copy="'+what+'"]');assert.equal(await b.count(),1,'a copy button for the '+what);
    await b.click();await p.waitForFunction(v=>window.__copied[window.__copied.length-1]===v,val);
    await p.waitForFunction(w=>{const e=document.querySelector('#dxObjBody .copy-btn[data-copy="'+w+'"]');return e&&e.classList.contains('copied')&&getComputedStyle(e,'::after').content==='"Copied"';},what);
@@ -6623,6 +6625,48 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await layoutAt(f,'Directory details with copy buttons');
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: users and groups show the tabs of Active Directory Users and Computers with their status as badges',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,A='CN=Alex Rivera,'+S,M='CN=Sam Lee,'+S,G='CN=Finance,'+S,DU='CN=Domain Users,CN=Users,'+D;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,domainLinks:[],ous:[{dn:S,name:'Staff',gpLinks:[]}],gpos:[],dcs:[],sites:[],users:{total:2,enabled:2},computers:{enabled:0},gpoCheck:true,gpoFoldersRead:true}};
+  f.dx.browse={[S.toLowerCase()]:[{dn:A,name:'Alex Rivera',class:'user',account:'arivera'},{dn:G,name:'Finance',class:'group'}]};
+  // Weekdays 08:00 to 18:00 UTC only.
+  let bits='';for(let d=0;d<7;d++){for(let h=0;h<24;h++){bits+=(d>0&&d<6&&h>=8&&h<18)?'1':'0';}}let hex='';for(let i=0;i<21;i++){let v=0;for(let j=0;j<8;j++){if(bits[i*8+j]==='1'){v|=1<<j;}}hex+=v.toString(16).padStart(2,'0');}
+  f.dx.objects={[A.toLowerCase()]:{dn:A,name:'Alex Rivera',class:'user',account:'arivera',upn:'arivera@corp.example.com',displayName:'Alex Rivera',givenName:'Alex',sn:'Rivera',office:'HQ 2.14',phone:'+1 555 0100',mail:'alex.rivera@example.com',webPage:'https://intranet.example.com',
+    street:'1 Example Way',city:'Springfield',state:'IL',postalCode:'62701',country:'United States',countryCode:'US',mobile:'+1 555 0199',title:'Accountant',department:'Finance',company:'Example Ltd',manager:M,directReports:[],
+    profilePath:'\\\\fs01\\profiles\\arivera',logonScript:'logon.cmd',homeDirectory:'\\\\fs01\\home\\arivera',homeDrive:'H:',workstations:'WS01,WS02',logonHours:hex,uac:0x10200,disabled:false,passwordNeverExpires:true,lockedAt:'2026-12-05T08:00:00Z',badPasswordCount:3,
+    passwordSet:'2026-11-01T09:00:00Z',lastLogon:'2026-12-04T09:00:00Z',accountExpires:'2030-01-01T00:00:00Z',dialin:'FALSE',framedIp:'192.0.2.50',primaryGroup:DU,memberOf:[G],proxyAddresses:['SMTP:alex.rivera@example.com','smtp:arivera@corp.example.com'],
+    sid:'S-1-5-21-1-2-3-1104',guid:'5f0c2a7e-3b1d-4c55-9a7e-1f2d3c4b5a69',canonicalName:'corp.example.com/Staff/Alex Rivera',created:'2026-01-02T09:00:00Z',changed:'2026-12-01T09:00:00Z'},
+   [G.toLowerCase()]:{dn:G,name:'Finance',class:'group',account:'Finance',scope:'Global',security:true,description:'Finance team',notes:'Owned by Finance',members:[A],memberOf:[],managedBy:M,managedByInfo:{name:'Sam Lee',office:'HQ 1.01',phone:'+1 555 0101'}}};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:'+A.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="obj:'+A.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjMeta [data-dx-badge="Locked"]');
+  for(const b of ['Enabled','Locked','Password never expires']){assert.equal(await p.locator('#dxObjMeta [data-dx-badge="'+b+'"]').count(),1,'the badge '+b);}
+  assert.deepEqual(await p.locator('#dxObjTabs [data-dx-tab]').evaluateAll(t=>t.map(x=>x.getAttribute('data-dx-tab'))),['general','account','address','profile','phones','org','memberof','dialin','object'],'a user has the tabs of Active Directory Users and Computers');
+  const body=async()=>p.locator('#dxObjBody').textContent();
+  assert(/HQ 2\.14/.test(await body())&&await p.locator('#dxObjBody [data-dx-sec]').count()>=2,'General is made of sections');
+  await p.locator('#dxObjTabs [data-dx-tab="account"]').click();
+  const acc=await body();assert(/CORP\\arivera/.test(acc)&&/WS01, WS02/.test(acc)&&/Badpasswordtries3/.test(acc.replace(/\s+/g,'')),acc);
+  assert.equal(await p.locator('#dxObjBody .dx-opts li.on').evaluateAll(l=>l.map(x=>x.textContent).join('|')),'Password never expires','account options tick only what is set');
+  assert.equal(await p.locator('#dxObjBody .dx-hours .dx-hour.on').count(),50,'the sign-in hours grid shows 50 allowed hours');
+  await p.locator('#dxObjTabs [data-dx-tab="profile"]').click();assert(/Connect H: to/.test(await body()),'the home folder');
+  await p.locator('#dxObjTabs [data-dx-tab="org"]').click();assert(/Accountant/.test(await body())&&await p.locator('#dxObjBody [data-dx-ref="obj:'+M.toLowerCase()+'"]').count()===1,'the manager links');
+  await p.locator('#dxObjTabs [data-dx-tab="memberof"]').click();const mo=await body();assert(/Domain Users/.test(mo)&&/Primary group/.test(mo)&&/Finance/.test(mo),mo);
+  await p.locator('#dxObjTabs [data-dx-tab="dialin"]').click();const di=await body();assert(/Deny access/.test(di)&&/192\.0\.2\.50/.test(di),di);
+  await layoutAt(f,'Directory user tabs');
+  // A group: General, Members, Member of, Managed by, Object.
+  await p.locator('[data-dx-node="obj:'+G.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  await p.waitForSelector('#dxObjMeta [data-dx-badge="Security"]');
+  assert.deepEqual(await p.locator('#dxObjTabs [data-dx-tab]').evaluateAll(t=>t.map(x=>x.getAttribute('data-dx-tab'))),['general','members','memberof','managedby','object'],'a group has the tabs of Active Directory Users and Computers');
+  await p.locator('#dxObjTabs [data-dx-tab="general"]').click();assert(/Owned by Finance/.test(await body())&&/CORP\\Finance/.test(await body()),'the group General tab');
+  await p.locator('#dxObjTabs [data-dx-tab="managedby"]').click();assert(/HQ 1\.01/.test(await body()),'Managed by shows the manager');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening pages changes nothing');
+ }finally{await f.close();}});
  await check('Directory and Exchange: the tree asks once for a password it no longer holds, says when policies are hidden, and offers a fitted right-click menu',async()=>{const f=await fixture(browser);try{
   const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',H='{AAAAAAAA-0000-0000-0000-000000000001}';
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:1,user:'CORP\\reader',hasPassword:false});
