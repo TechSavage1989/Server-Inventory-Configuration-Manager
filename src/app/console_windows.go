@@ -300,7 +300,7 @@ func (a *application) consoleStartHyperV(host, vmID, mode, user, password string
 	}
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", script, "-VMId", vmID, "-Mode", mode}
 	if host != "" {
-		arguments = append(arguments, "-ComputerName", host)
+		arguments = append(arguments, "-ComputerName", kerberosName(host))
 	}
 	first := map[string]string{}
 	for k, v := range extra {

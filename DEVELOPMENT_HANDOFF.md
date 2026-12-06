@@ -1,6 +1,12 @@
+## Release preparation for 3.5.17
+
+Every report exports as an interactive web page, Word and PDF, the server inventory report gets Open PDF through a headless print in an app-owned temporary profile, and Directory and Exchange's Write report opens a format window that shows failures (#606, rule 186). Remote reads use DNS names and Kerberos and the collector starts no shells or temp compiles (#605, rule 185). The published upgrade starts from v3.5.8. Headless printing with Edge on a real Windows Server 2012 R2 to 2025 still needs field validation.
+
 ## Release preparation for 3.5.16
 
 The first-start checkpoint of a new Hyper-V VM no longer stays behind (rule 184): it is owned by its record, reused instead of stacked, removed by a live merge once the fix-up and role checks pass (done only when no .avhdx is left), applied then removed on Roll back, and found again on every host by the read-only Leftover checkpoints check, which lists but never removes checkpoints others made. Kept checkpoints older than 24 hours warn on the lists; a host is not retired while one is kept. The published upgrade starts from v3.5.8. Not field-validated: the merge read-back and scan on a real cluster.
+
+Remote reads avoid what endpoint protection reports as lateral movement (rule 185): servers are reached by DNS name with Kerberos (an IP address is turned into its forward-confirmed DNS name, automatic role detection never falls back to an address), and the collector reads WinRM settings with Get-WSManInstance instead of winrm.cmd and runs ACL exports without compiling a helper in temp. The SentinelOne alerts on MATCHC-DC01 on 2026-12-05 came from Acronis application-aware backup, not the app. Not field-validated: Kerberos-only remoting to a real domain from a domain-joined admin computer.
 
 ## Release preparation for 3.5.15
 

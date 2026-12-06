@@ -1199,7 +1199,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
     <div class="update-banner hidden" id="updateBanner" role="region" aria-label="Application update">
       <div class="update-copy">
         <div class="update-title" id="updateTitle">Update status</div>
-        <div class="update-status" id="updateStatus">Installed v3.5.16. Update checks begin after startup.</div>
+        <div class="update-status" id="updateStatus">Installed v3.5.17. Update checks begin after startup.</div>
         <details class="update-whatsnew hidden" id="updateWhatsNew"><summary>What&#39;s new</summary><ul class="update-notes hidden" id="updateNotes"></ul></details>
       </div>
       <div class="update-actions">
@@ -1416,6 +1416,19 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
           <div class="migrate-row"><button class="primary-button" type="button" id="dxAddGo">Read</button><button class="secondary-button" type="button" data-dx-close>Cancel</button><span class="as-why" id="dxAddWhy" role="status"></span></div>
         </div>
       </dialog>
+      <dialog class="shortcuts-dialog act-dialog hidden" id="dxRepDialog" aria-labelledby="dxRepTitle">
+        <div class="shortcuts-head"><h2 id="dxRepTitle">Write report</h2><button class="secondary-button" type="button" id="dxRepClose">Close</button></div><div class="about-body">
+          <p class="migrate-help" id="dxRepSay">Writes the last read of this source into its folder. Pick one or more formats.</p>
+          <div class="dx-rep-formats" role="group" aria-label="Formats">
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="html"> Interactive web page (a tree of every object, search, tabs and links)</label>
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="docx"> Word (contents, headings and tables)</label>
+            <label class="vm-check"><input type="checkbox" data-dx-rep-format="pdf"> PDF (contents, bookmarks and links)</label>
+          </div>
+          <div class="migrate-row"><button class="secondary-button" type="button" id="dxRepAll">Select all</button><button class="primary-button" type="button" id="dxRepGo" disabled>Write report</button><span class="as-why" id="dxRepWhy" role="status"></span></div>
+          <div id="dxRepOut" aria-live="polite"></div>
+          <div class="migrate-inline-status" id="dxRepSaved" role="status">&nbsp;</div>
+        </div>
+      </dialog>
       <dialog class="shortcuts-dialog act-dialog hidden" id="dxFixDialog" aria-labelledby="dxFixTitle">
         <div class="shortcuts-head"><h2 id="dxFixTitle">Change</h2><button class="secondary-button" type="button" id="dxFixClose">Close</button></div><div class="about-body">
           <p class="migrate-help" id="dxFixSay"></p>
@@ -1465,7 +1478,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
       <div class="report-tab-wrap">
         <div class="report-toolbar" id="reportToolbar">
           <div class="report-ident"><div class="report-name" id="loadedReportName">No report loaded</div><div class="report-path-row"><div class="report-path" id="loadedReportPath">Run an inventory or load a previous inventory package.</div><button class="link-button hidden" id="copyReportPathButton" type="button" title="Copy the report file path">Copy path</button></div></div>
-          <div class="report-actions"><button class="secondary-button" id="loadPreviousButton" type="button">Load previous report</button><button class="secondary-button" id="openHtmlButton" type="button" disabled>Open HTML externally</button><button class="secondary-button" id="openWordButton" type="button" disabled>Open Word</button><button class="secondary-button" id="openSummaryButton" type="button" disabled>Open summary</button><button class="secondary-button" id="saveReportCopyButton" type="button" aria-haspopup="dialog" disabled title="Save a copy of this report (web page, Word or summary) where you choose">Save a copy&hellip;</button><button class="secondary-button" id="openFolderButton" type="button" disabled>Open folder</button><button class="secondary-button" id="toggleViewerButton" type="button" disabled>Close report</button><button class="secondary-button" id="collapseReportHeaderButton" type="button" aria-expanded="true">Collapse controls</button></div>
+          <div class="report-actions"><button class="secondary-button" id="loadPreviousButton" type="button">Load previous report</button><button class="secondary-button" id="openHtmlButton" type="button" disabled>Open HTML externally</button><button class="secondary-button" id="openWordButton" type="button" disabled>Open Word</button><button class="secondary-button" id="openPdfButton" type="button" disabled title="Prints the report's own print layout, every section open, to a PDF in the output folder's Report-PDFs">Open PDF</button><button class="secondary-button" id="openSummaryButton" type="button" disabled>Open summary</button><button class="secondary-button" id="saveReportCopyButton" type="button" aria-haspopup="dialog" disabled title="Save a copy of this report (web page, Word, PDF or summary) where you choose">Save a copy&hellip;</button><button class="secondary-button" id="openFolderButton" type="button" disabled>Open folder</button><button class="secondary-button" id="toggleViewerButton" type="button" disabled>Close report</button><button class="secondary-button" id="collapseReportHeaderButton" type="button" aria-expanded="true">Collapse controls</button></div>
           <div class="viewer-search"><input id="viewerSearchInput" type="search" placeholder="Search the entire loaded report (Enter for next match)" aria-label="Search loaded report"><button class="secondary-button" id="viewerSearchButton" type="button" disabled>Search</button><button class="secondary-button" id="viewerPrevButton" type="button" disabled>Previous</button><button class="secondary-button" id="viewerNextButton" type="button" disabled>Next</button><button class="secondary-button" id="viewerClearButton" type="button" disabled>Clear</button><div class="search-status" id="viewerSearchStatus">Load a report to search it.</div></div>
         </div>
         <div class="report-view-shell"><iframe class="report-frame hidden" id="reportFrame" title="Server inventory report viewer" scrolling="no"></iframe><div class="report-empty" id="reportEmpty"><div class="report-empty-inner"><div class="report-empty-title">No report is currently open</div><p id="reportEmptyText">Run a new inventory or load an earlier inventory package to review its consolidated HTML report inside the application.</p><div class="report-empty-actions"><button class="secondary-button" id="emptyLoadPreviousButton" type="button">Load previous report</button><button class="secondary-button hidden" id="reopenReportButton" type="button">Reopen loaded report</button></div><div class="viewer-note">Reports generated by this application provide section navigation inside the viewer. The search bar above searches across all sections, including previous reports.</div></div></div></div>
@@ -1752,7 +1765,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
                 <div class="vm-table-wrap"><table class="vm-table"><thead><tr><th class="vm-pick-col"><span class="sr-only">Select</span></th><th>VM</th><th>Readiness</th><th>Wave</th><th>Hold</th><th>Exclude</th><th>Why</th><th>Notes</th></tr></thead><tbody id="vmWaveBody"></tbody></table></div>
                 </details>
               </section>
-              <div class="migrate-row"><button class="primary-button" id="vmSavePlan" type="button">Save plan</button><button class="secondary-button" id="vmWriteRunbook" type="button">Write runbook</button><button class="secondary-button hidden" id="vmOpenRunbook" type="button">Open runbook</button><button class="secondary-button hidden" id="vmOpenRunbookDocx" type="button">Open in Word</button><button class="secondary-button hidden" id="vmOpenPlanCsv" type="button">Open plan CSV</button><span class="vm-note" id="vmPlanDirtyNote"></span></div>
+              <div class="migrate-row"><button class="primary-button" id="vmSavePlan" type="button">Save plan</button><button class="secondary-button" id="vmWriteRunbook" type="button">Write runbook</button><button class="secondary-button hidden" id="vmOpenRunbook" type="button">Open runbook</button><button class="secondary-button hidden" id="vmOpenRunbookDocx" type="button">Open in Word</button><button class="secondary-button hidden" id="vmOpenRunbookPdf" type="button">Open PDF</button><button class="secondary-button hidden" id="vmOpenPlanCsv" type="button">Open plan CSV</button><span class="vm-note" id="vmPlanDirtyNote"></span></div>
               <div class="migrate-inline-status" id="vmPlanStatus" role="status" aria-live="polite"></div>
             </div>
           </div>
@@ -1944,7 +1957,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
               <div class="migrate-card"><h4>Before the move</h4><div id="vmCompareBeforeText">Not chosen yet.</div><div class="migrate-row"><button class="secondary-button" id="vmCompareBefore" type="button">Choose package&hellip;</button></div></div>
               <div class="migrate-card"><h4>After the move</h4><div id="vmCompareAfterText">Not chosen yet.</div><div class="migrate-row"><button class="secondary-button" id="vmCompareAfter" type="button">Choose package&hellip;</button><button class="secondary-button hidden" id="vmCompareUseLast" type="button">Use the last collection</button></div></div>
             </div>
-            <div class="migrate-row"><button class="primary-button" id="vmCompareRun" type="button" disabled>Compare</button><button class="secondary-button hidden" id="vmCompareReport" type="button">Open comparison report</button><button class="secondary-button hidden" id="vmCompareFolder" type="button">Open folder</button></div>
+            <div class="migrate-row"><button class="primary-button" id="vmCompareRun" type="button" disabled>Compare</button><button class="secondary-button hidden" id="vmCompareReport" type="button">Open comparison report</button><button class="secondary-button hidden" id="vmCompareWord" type="button">Open in Word</button><button class="secondary-button hidden" id="vmComparePdf" type="button">Open PDF</button><button class="secondary-button hidden" id="vmCompareFolder" type="button">Open folder</button></div>
             <div class="migrate-inline-status" id="vmCompareStatus" role="status" aria-live="polite"></div>
             <div class="hidden" id="vmCompareResult">
               <div class="restore-facts"><div><span class="restore-fact-label">Before</span><span class="restore-fact-value" id="vmCompareFactBefore"></span></div><div><span class="restore-fact-label">After</span><span class="restore-fact-value" id="vmCompareFactAfter"></span></div><div><span class="restore-fact-label">To check</span><span class="restore-fact-value" id="vmCompareFactAttention"></span></div><div><span class="restore-fact-label">Expected after a move</span><span class="restore-fact-value" id="vmCompareFactExpected"></span></div></div>
@@ -2115,7 +2128,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             <div class="hb-watch" id="hbWatch"><strong>Keep checking after the build</strong>
               <div class="hb-actions"><select id="hbWatchDays" aria-label="Keep checking for"><option value="0">Off</option><option value="1">For 1 day</option><option value="3">For 3 days</option><option value="7">For 7 days</option><option value="14">For 14 days</option><option value="30">For 30 days</option></select><select id="hbWatchMinutes" aria-label="How often"><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option><option value="240">Every 4 hours</option><option value="1440">Every day</option></select><button class="secondary-button" id="hbWatchSave" type="button">Start watching</button></div>
               <div class="hb-why" id="hbWatchStatus" role="status" aria-live="polite"></div><div id="hbWatchRun"></div></div>
-            <div class="hb-report" id="hbReport"><div class="hb-actions"><select id="hbReportScope" aria-label="Report for"><option value="">Whole plan and cluster</option></select><button class="secondary-button" id="hbReportWrite" type="button">Write report</button><button class="secondary-button" id="hbReportOpen" type="button" disabled>Open report</button><button class="secondary-button" id="hbReportWord" type="button" disabled>Open in Word</button><button class="secondary-button" id="hbReportNote" type="button">Copy ticket note</button></div>
+            <div class="hb-report" id="hbReport"><div class="hb-actions"><select id="hbReportScope" aria-label="Report for"><option value="">Whole plan and cluster</option></select><button class="secondary-button" id="hbReportWrite" type="button">Write report</button><button class="secondary-button" id="hbReportOpen" type="button" disabled>Open report</button><button class="secondary-button" id="hbReportWord" type="button" disabled>Open in Word</button><button class="secondary-button" id="hbReportPdf" type="button" disabled>Open PDF</button><button class="secondary-button" id="hbReportNote" type="button">Copy ticket note</button></div>
               <div class="migrate-inline-status" id="hbReportStatus" role="status" aria-live="polite"></div><pre class="hb-note selectable hidden" id="hbReportNoteText"></pre></div>
           </div>
           <details class="migrate-log-block"><summary>Messages</summary><div class="log-view migrate-log" id="hbLog" tabindex="0" aria-label="Build messages"></div></details>
@@ -2574,7 +2587,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
             <ul class="rp-alerts" id="rpAlerts"></ul>
           </section>
           <h4 class="rp-heading">Servers and jobs</h4>
-          <div class="migrate-row"><button class="secondary-button" id="rpRunbook" type="button" disabled>Write runbook</button><button class="secondary-button hidden" id="rpRunbookOpen" type="button">Open runbook</button><button class="secondary-button hidden" id="rpRunbookDocx" type="button">Open in Word</button><span class="vm-note">Every job with its steps: test failover, cutover, verify and fail back (HTML and Word).</span></div>
+          <div class="migrate-row"><button class="secondary-button" id="rpRunbook" type="button" disabled>Write runbook</button><button class="secondary-button hidden" id="rpRunbookOpen" type="button">Open runbook</button><button class="secondary-button hidden" id="rpRunbookDocx" type="button">Open in Word</button><button class="secondary-button hidden" id="rpRunbookPdf" type="button">Open PDF</button><span class="vm-note">Every job with its steps: test failover, cutover, verify and fail back (HTML and Word).</span></div>
           <div class="migrate-inline-status" id="rpRunbookStatus" role="status" aria-live="polite"></div>
           <div id="rpAgents"></div>
           <section class="migrate-card rp-editor hidden" id="rpEditor" aria-labelledby="rpEditorTitle">
@@ -2683,7 +2696,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       </div></div>
     </section>
 
-    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.16</strong> · Collector <strong>v3.5.16</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
+    <div class="footer status-bar" role="contentinfo"><span class="brand status-brand"><span class="brand-mark" aria-hidden="true"><img src="app-icon.svg" alt="" width="16" height="16"></span><span class="brand-title">Server Inventory and Migration Manager</span></span><span class="status-item" id="statusConnection" title="This window is connected to the application running on this computer. If the application closes, this turns red."><span class="badge-dot"></span>Connected</span><span class="status-item" id="elevationBadge" title="Whether the application runs with administrator rights on this computer">Checking access</span><span class="status-versions">Interface <strong>v3.5.17</strong> · Collector <strong>v3.5.17</strong></span><span class="status-note">Everything stays on this computer; no server inventory is uploaded.</span><span class="status-end"><span class="theme-toggle" role="group" aria-label="Appearance"><button class="theme-pick" id="statusLight" type="button" data-theme-pick="light" aria-pressed="false" title="Light mode" aria-label="Light mode"></button><button class="theme-pick" id="statusDark" type="button" data-theme-pick="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"></button></span><button class="cn-reopen hidden" id="cnReopen" type="button" title="Show the console window again. Open consoles keep running while it is hidden.">Consoles</button><button class="link-button shortcuts-link" id="shortcutsButton" type="button" aria-haspopup="dialog">Keyboard shortcuts</button></span></div>
   </div>
 </div>
 <dialog class="shortcuts-dialog" id="shortcutsDialog" aria-labelledby="shortcutsTitle">
@@ -2964,8 +2977,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   <div class="shortcuts-head"><h2 id="aboutTitle">About and updates</h2><button class="secondary-button" id="aboutClose" type="button">Close</button></div>
   <div class="about-body">
     <div class="about-name">Server Inventory and Migration Manager</div>
-    <div class="about-versions">Interface v3.5.16 · Collector v3.5.16</div>
-    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.16.</div></div>
+    <div class="about-versions">Interface v3.5.17 · Collector v3.5.17</div>
+    <div class="about-update" id="aboutUpdate" role="status" aria-live="polite"><div class="update-title" id="aboutUpdateTitle">Update status</div><div class="update-status" id="aboutUpdateStatus">Installed v3.5.17.</div></div>
     <div class="about-actions"><button class="secondary-button" id="updateCheckButton" type="button">Check for updates</button><button class="primary-button hidden" id="aboutShowUpdate" type="button">Show update</button></div>
     <div class="helper" id="aboutChannel">Update channel: Stable. Change it in Help, Settings.</div>
     <div class="helper">Updates are checked automatically while the application is open. Nothing is downloaded or installed until you choose to.</div>
@@ -3814,11 +3827,15 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(doc.documentElement){void doc.documentElement.offsetHeight;}
   }
   function reportFrameUrl(serial){ return 'report.html'; }
+  var pdfBusy=false;
+  function openReportPdf(){var b=byId('openPdfButton');if(pdfBusy){return;}pdfBusy=true;b.disabled=true;b.textContent='Making the PDF…';
+    request('POST','/api/open',{kind:'loadedpdf'},function(err){pdfBusy=false;b.disabled=false;b.textContent='Open PDF';if(err){notice(err,true);}});}
   function setReportButtons(state){
     var available=!!state.loadedReportAvailable;
     byId('openHtmlButton').disabled=!available;
     byId('openFolderButton').disabled=!available;
     byId('openWordButton').disabled=!state.loadedReportDocxPath;
+    if(!pdfBusy){byId('openPdfButton').disabled=!available;}
     byId('openSummaryButton').disabled=!state.loadedReportSummaryPath;
     byId('saveReportCopyButton').disabled=!available;rcLoaded=state;
     byId('toggleViewerButton').disabled=!available;
@@ -4674,9 +4691,40 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       if(busy&&r.state!=='fixing'){act('Stop','',function(){dxPost({action:'stop',id:r.id});}).setAttribute('data-dx-stop','');}
       if(r.lastRead){act('Open in the tree','',function(){dxTreeMode(true,r.id);},false).setAttribute('data-dx-tree','');}
       if(r.kind!=='online'){act('Change account…','',function(){dxAddOpen(r.kind,r);},busy,'Stop the read first.').setAttribute('data-dx-account','');}
-      if(r.folder){act('Write report','',function(){dxPost({action:'report',id:r.id},function(err,data){byId('dxWhy').textContent=err?'':(data&&data.note)||'The report opened in your browser.';});}).setAttribute('data-dx-report','');
+      if(r.folder){act('Write report…','',function(){dxRepOpen(r);},busy,'Wait for the read to finish.').setAttribute('data-dx-report','');
         act('Open folder','',function(){dxPost({action:'folder',id:r.id});}).setAttribute('data-dx-folder','');}
       act('Remove from the list','',function(){cfmAsk({title:'Remove '+dxName(r)+' from the list?',text:'Reads already saved stay in the output folder, and nothing changes in the domain, Exchange or Microsoft 365.',button:'Remove'},function(){dxPost({action:'remove',id:r.id});});},busy,'Stop the read first.').setAttribute('data-dx-remove','');
+    });
+  }
+  // Write report (2026-12-06, owner: "write report is not working"; "must be
+  // able to export fully interactive html and pdf reports as well as word
+  // reports in all cases"): the formats open in their own window (rule 164),
+  // nothing is ticked, and a failure stays inside it with what to do.
+  var dxRep={id:'',busy:false};
+  function dxRepBoxes(){return Array.prototype.slice.call(document.querySelectorAll('[data-dx-rep-format]'));}
+  function dxRepSync(){var n=dxRepBoxes().filter(function(c){return c.checked;}).length,go=byId('dxRepGo');go.disabled=dxRep.busy||!n;
+    byId('dxRepWhy').textContent=dxRep.busy?'Writing…':(n?'':'Pick at least one format.');offWhy(go,dxRep.busy?'The report is being written.':'Pick at least one format.');}
+  function dxRepOpen(r){
+    dxRep.id=r.id;dxRep.busy=false;byId('dxRepTitle').textContent='Write report: '+dxName(r);
+    dxRepBoxes().forEach(function(c){c.checked=false;});byId('dxRepOut').textContent='';byId('dxRepSaved').textContent='\u00a0';dxRepSync();
+    actShow(byId('dxRepDialog'),true);
+  }
+  function dxRepWrite(){
+    var formats=dxRepBoxes().filter(function(c){return c.checked;}).map(function(c){return c.getAttribute('data-dx-rep-format');});if(!formats.length||dxRep.busy){return;}
+    dxRep.busy=true;dxRepSync();var out=byId('dxRepOut');out.textContent='';
+    request('POST','/api/directory',{action:'report',id:dxRep.id,formats:formats},function(err,data){
+      dxRep.busy=false;dxRepSync();out.textContent='';
+      if(err){var a=el('div','restore-alert danger');a.setAttribute('role','alert');a.setAttribute('data-dx-rep-error','');a.appendChild(msgLine(data&&data.say?data:err));out.appendChild(a);return;}
+      if(data&&data.view){dxApply(data);}
+      var files=vmArr(data&&data.files);
+      if(data&&data.error){var w=el('div','restore-alert warning');w.appendChild(msgLine(data.error));out.appendChild(w);}
+      out.appendChild(el('p','migrate-help','Wrote '+vmPlural(files.length,'file')+'.'));
+      var ul=el('ul','sr-files');
+      files.forEach(function(f,i){var li=el('li','');li.setAttribute('data-dx-rep-file',f.format||'');li.appendChild(el('span','sr-fname selectable',({html:'Web page',docx:'Word',pdf:'PDF'})[f.format]||f.format));li.appendChild(el('span','sr-mute selectable',f.name));
+        var o=el('button','secondary-button','Open');o.type='button';o.addEventListener('click',function(){openKind('statusreport:'+i);});li.appendChild(o);
+        var sv=el('button','secondary-button','Save as…');sv.type='button';sv.addEventListener('click',function(){rcSave('statusreport:'+i,'dxRepSaved');});li.appendChild(sv);ul.appendChild(li);});
+      out.appendChild(ul);
+      var fb=el('button','secondary-button','Open folder');fb.type='button';fb.setAttribute('data-dx-rep-folder','');fb.addEventListener('click',function(){dxPost({action:'folder',id:dxRep.id});});var tools=el('div','sr-tools');tools.appendChild(fb);tools.appendChild(el('span','sr-mute selectable',data&&data.folder||''));out.appendChild(tools);
     });
   }
   function dxRead(r){
@@ -4788,6 +4836,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('dxFixNone').addEventListener('click',function(){if(!dxFix){return;}Array.prototype.forEach.call(document.querySelectorAll('#dxFixItemsBody [data-dx-item]'),function(cb){cb.checked=false;});dxFix.picked={};dxFixChanged();});
     byId('dxFixPreviewGo').addEventListener('click',dxFixPreviewGo);
     byId('dxFixApply').addEventListener('click',dxFixApplyGo);
+    byId('dxRepClose').addEventListener('click',function(){actShow(byId('dxRepDialog'),false);});
+    byId('dxRepAll').addEventListener('click',function(){dxRepBoxes().forEach(function(c){c.checked=true;});dxRepSync();});
+    dxRepBoxes().forEach(function(c){c.addEventListener('change',dxRepSync);});
+    byId('dxRepGo').addEventListener('click',dxRepWrite);
     ['dxFixClose','dxFixCancel'].forEach(function(id){byId(id).addEventListener('click',function(){actShow(byId('dxFixDialog'),false);dxFix=null;});});
   }
   function msgInto(node,err){node.textContent=typeof err==='string'?err:String(err&&err.message||err||'');}
@@ -6073,7 +6125,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     byId('hbVerifyAll').disabled=!s.plan||!!s.verifying||!!s.live;byId('hbVerifyAll').textContent=s.verifying&&(!s.verifyStep||s.verifyStep==='all')?'Verifying\u2026':'Verify everything';byId('hbVerifyStop').disabled=!s.verifying;
     if(!s.verifying&&/^Verifying/.test(byId('hbVerifyStatus').textContent)){byId('hbVerifyStatus').textContent='';}
     var rs=byId('hbReportScope'),want=rs.value,scopes=vmArr(s.reportScopes),sig=scopes.join('\u0000');if(rs.getAttribute('data-sig')!==sig){rs.setAttribute('data-sig',sig);while(rs.options.length>1){rs.remove(1);}scopes.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=hbLabelFor(n);rs.appendChild(o);});rs.value=scopes.indexOf(want)>=0?want:'';}
-    var hasResults=!!(s.checks&&s.checks.runs&&Object.keys(s.checks.runs).length);byId('hbReportWrite').disabled=byId('hbReportNote').disabled=!s.plan||!hasResults;byId('hbReportOpen').disabled=byId('hbReportWord').disabled=!s.verifyReport;
+    var hasResults=!!(s.checks&&s.checks.runs&&Object.keys(s.checks.runs).length);byId('hbReportWrite').disabled=byId('hbReportNote').disabled=!s.plan||!hasResults;byId('hbReportOpen').disabled=byId('hbReportWord').disabled=byId('hbReportPdf').disabled=!s.verifyReport;
     setToolBadge('hvbuildBadge',running?'Working':(s.verifying?'Verifying':''));
   }
   function renderHvBuild(state){
@@ -6106,6 +6158,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('hbReportNote').addEventListener('click',function(){var copy=function(){copyText(hbLastNote,function(){byId('hbReportStatus').textContent='Ticket note copied.';});};hbWriteReport(copy);});
   byId('hbReportOpen').addEventListener('click',function(){request('POST','/api/open',{kind:'hvcheckreport'},function(err){if(err){notice(err,true);}});});
   byId('hbReportWord').addEventListener('click',function(){request('POST','/api/open',{kind:'hvcheckreportdocx'},function(err){if(err){notice(err,true);}});});
+  byId('hbReportPdf').addEventListener('click',function(){request('POST','/api/open',{kind:'hvcheckreportpdf'},function(err){if(err){notice(err,true);}});});
   byId('hbVerifyStop').addEventListener('click',function(){request('POST','/api/hvbuild/verifystop',{},function(err){if(err){notice(err,true);}});});
   byId('hbOpenReport').addEventListener('click',function(){request('POST','/api/open',{kind:'hvbuildreport'},function(err){if(err){notice(err,true);}});});
   byId('hbOpenFolder').addEventListener('click',function(){request('POST','/api/open',{kind:'hvbuildfolder'},function(err){if(err){notice(err,true);}});});
@@ -7532,7 +7585,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('browseButton').addEventListener('click',browseFolder); byId('startButton').addEventListener('click',startCollection); byId('skipACLButton').addEventListener('click',skipACLExport); byId('cancelButton').addEventListener('click',function(){request('POST','/api/cancel',{},function(err){if(err){notice(err,true);}});});
   byId('clearLogButton').addEventListener('click',clearLogs); byId('openDiagnosticsButton').addEventListener('click',function(){openKind('diagnostics');}); byId('newInventoryButton').addEventListener('click',resetInterface); byId('viewReportButton').addEventListener('click',function(){switchTab('report');openViewer(false);});
   byId('loadPreviousButton').addEventListener('click',loadPrevious); byId('emptyLoadPreviousButton').addEventListener('click',loadPrevious); byId('reopenReportButton').addEventListener('click',function(){openViewer(false);byId('reopenReportButton').className='secondary-button hidden';});
-  byId('openHtmlButton').addEventListener('click',function(){openKind('loadedhtml');}); byId('openWordButton').addEventListener('click',function(){openKind('loadeddocx');}); byId('openSummaryButton').addEventListener('click',function(){openKind('loadedsummary');}); byId('openFolderButton').addEventListener('click',function(){openKind('loadedfolder');});
+  byId('openHtmlButton').addEventListener('click',function(){openKind('loadedhtml');}); byId('openWordButton').addEventListener('click',function(){openKind('loadeddocx');}); byId('openPdfButton').addEventListener('click',openReportPdf); byId('openSummaryButton').addEventListener('click',function(){openKind('loadedsummary');}); byId('openFolderButton').addEventListener('click',function(){openKind('loadedfolder');});
   byId('toggleViewerButton').addEventListener('click',function(){if(viewerOpen){closeViewer();}else{openViewer(false);}});
   byId('collapseReportHeaderButton').addEventListener('click',function(){setReportHeaderCollapsed(!reportHeaderCollapsed);});
   byId('viewerSearchButton').addEventListener('click',viewerSearch); byId('viewerPrevButton').addEventListener('click',function(){revealViewerMatch(viewerMatchIndex-1);}); byId('viewerNextButton').addEventListener('click',function(){revealViewerMatch(viewerMatchIndex+1);}); byId('viewerClearButton').addEventListener('click',function(){clearViewerSearch(false);});
@@ -9262,7 +9315,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     renderVmGuestTarget();
     renderLx();
     if(v.compareError&&!v.running){vmSetStatus('vmCompareStatus',v.compareError,true);}
-    byId('vmOpenRunbook').classList.toggle('hidden',!v.runbookPath);byId('vmOpenRunbookDocx').classList.toggle('hidden',!v.runbookDocxPath);byId('vmOpenPlanCsv').classList.toggle('hidden',!v.planCsvPath);
+    byId('vmOpenRunbook').classList.toggle('hidden',!v.runbookPath);byId('vmOpenRunbookDocx').classList.toggle('hidden',!v.runbookDocxPath);byId('vmOpenRunbookPdf').classList.toggle('hidden',!v.runbookDocxPath);byId('vmOpenPlanCsv').classList.toggle('hidden',!v.planCsvPath);
     byId('vmOpenReport').classList.toggle('hidden',!v.reportPath);byId('vmSaveReports').classList.toggle('hidden',!rcVmwareItems(v).length);var disc=byId('vmOpenDiscovery');if(disc){disc.classList.toggle('hidden',!v.discoveryPath);}byId('vmOpenFolder').classList.toggle('hidden',!v.outputFolder);
     var last=state.restore&&state.restore.packages&&state.restore.packages.lastCollection;
     byId('vmCompareUseLast').classList.toggle('hidden',!last);
@@ -9455,7 +9508,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     syncVmDiskButtons();
     byId('vmCompareBefore').disabled=locked;byId('vmCompareAfter').disabled=locked;byId('vmCompareUseLast').disabled=locked;
     byId('vmCompareRun').disabled=locked||!vmCompareBeforePath||!vmCompareAfterPath;
-    byId('vmCompareReport').classList.toggle('hidden',!(vmCompare&&vmCompare.reportPath));byId('vmCompareFolder').classList.toggle('hidden',!vmCompare);
+    byId('vmCompareReport').classList.toggle('hidden',!(vmCompare&&vmCompare.reportPath));byId('vmCompareWord').classList.toggle('hidden',!(vmCompare&&vmCompare.reportPath));byId('vmComparePdf').classList.toggle('hidden',!(vmCompare&&vmCompare.reportPath));byId('vmCompareFolder').classList.toggle('hidden',!vmCompare);
   }
   // Disk copy: this computer receives disks, or sends its own through shadow copies.
   function vmReceiverState(){var v=vmwareState()||{};return v.receiver||{};}
@@ -13267,6 +13320,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('vmWriteRunbook').addEventListener('click',function(){saveVmPlan(null,'',function(err){if(err){return;}vmPost('/api/vmware/export-plan',{},'vmPlanStatus',function(err2){if(!err2){vmSetStatus('vmPlanStatus','Wrote the runbook and plan CSV.',false);}});});});
   byId('vmOpenRunbook').addEventListener('click',function(){openKind('vmwarerunbook');});
   byId('vmOpenRunbookDocx').addEventListener('click',function(){openKind('vmwarerunbookdocx');});
+  byId('vmOpenRunbookPdf').addEventListener('click',function(){openKind('vmwarerunbookpdf');});
   byId('vmOpenPlanCsv').addEventListener('click',function(){openKind('vmwareplancsv');});
   byId('vmGuestCapture').addEventListener('click',function(){runVmGuest('capture','Recording this VM\'s settings.');});
   byId('vmGuestStatus').addEventListener('click',function(){runVmGuest('status','Reading this VM\'s current state.');});
@@ -13313,6 +13367,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   byId('vmCompareUseLast').addEventListener('click',function(){var last=latestState&&latestState.restore&&latestState.restore.packages&&latestState.restore.packages.lastCollection;if(!last){return;}vmCompareAfterPath=last;byId('vmCompareAfterText').textContent='The last collection - '+last;syncVmButtons();});
   byId('vmCompareRun').addEventListener('click',function(){vmPost('/api/vmware/compare',{before:vmCompareBeforePath,after:vmCompareAfterPath},'vmCompareStatus',function(err){if(!err){vmMarkRunning('compare','','Comparing the two packages.');}});});
   byId('vmCompareReport').addEventListener('click',function(){openKind('comparereport');});
+  byId('vmCompareWord').addEventListener('click',function(){openKind('comparereportdocx');});
+  byId('vmComparePdf').addEventListener('click',function(){openKind('comparereportpdf');});
   byId('vmCompareFolder').addEventListener('click',function(){openKind('comparefolder');});
   byId('cvBrowse').addEventListener('click',function(){cvBrowse('source');});
   byId('cvFolder').addEventListener('click',function(){cvBrowse('folder');});
@@ -14108,9 +14164,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     // Rule 153: the confirmation opens in its own window, never beside the row.
     openMigrateDialog({title:ending?'End the test of '+vmName:'Release the copies of '+vmName,paragraphs:[ending?'The test VM '+vmName+' and its test disks are removed. Replication catches up on its next round.':'The copies are released and replication can write into them again. The production VM is not changed.'],understand:b.getAttribute('data-fv-what'),path:'/api/repl/failover',field:'confirm',body:{action:'end',id:id},expected:vmName,label:'Type the VM\'s name',button:ending?'End test':'Release the copies',after:function(){fvLastEnded=ending?vmName:null;vmSetStatus('fvStatus',vmName+(ending?': the test VM and its test disks were removed. Replication catches up on its next round.':': the copies are released.'),false);fvLoad(false);}});
   });
-  byId('rpRunbook').addEventListener('click',function(){rpPost('/api/repl/runbook',{},'rpRunbookStatus',function(err){if(!err){vmSetStatus('rpRunbookStatus','Wrote the runbook.',false);byId('rpRunbookOpen').classList.remove('hidden');byId('rpRunbookDocx').classList.remove('hidden');openKind('replrunbook');}});});
+  byId('rpRunbook').addEventListener('click',function(){rpPost('/api/repl/runbook',{},'rpRunbookStatus',function(err){if(!err){vmSetStatus('rpRunbookStatus','Wrote the runbook.',false);byId('rpRunbookOpen').classList.remove('hidden');byId('rpRunbookDocx').classList.remove('hidden');byId('rpRunbookPdf').classList.remove('hidden');openKind('replrunbook');}});});
   byId('rpRunbookOpen').addEventListener('click',function(){openKind('replrunbook');});
   byId('rpRunbookDocx').addEventListener('click',function(){openKind('replrunbookdocx');});
+  byId('rpRunbookPdf').addEventListener('click',function(){openKind('replrunbookpdf');});
   byId('rpPause').addEventListener('click',function(){var j=rpJob(rpDetail.agent,rpDetail.id);rpJobAction(j&&j.status.state==='paused'?'resume':'pause');});
   byId('rpRescan').addEventListener('click',function(){rpJobAction('rescan');});
   byId('rpClear').addEventListener('click',function(){rpJobAction('clear');});
@@ -14557,7 +14614,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     if(v.reportPdfPath){out.push({kind:'vmwarereportpdf',title:'Discovery and readiness report',what:'PDF'});}
     return out;}
   byId('saveReportCopyButton').addEventListener('click',function(){var st=rcLoaded||{},items=[{kind:'loadedhtml',title:'Inventory report',what:'Web page'}];
-    if(st.loadedReportDocxPath){items.push({kind:'loadeddocx',title:'Inventory report',what:'Word'});}if(st.loadedReportSummaryPath){items.push({kind:'loadedsummary',title:'Summary',what:'Text'});}
+    if(st.loadedReportDocxPath){items.push({kind:'loadeddocx',title:'Inventory report',what:'Word'});}items.push({kind:'loadedpdf',title:'Inventory report',what:'PDF'});if(st.loadedReportSummaryPath){items.push({kind:'loadedsummary',title:'Summary',what:'Text'});}
     rcOpen('Save a copy of the report',items);});
   // Write reports (2026-12-02, owner: "status report should be exportable as
   // Doc, PDF, and interactive HTML. develop multiple types of reports for
@@ -17163,7 +17220,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
       box.appendChild(el('div','mp-phase','Verifying the copy: '+pct+'%'));box.appendChild(bar);box.appendChild(el('div','mp-progress-text',verifyBits(f.bytes,f.totalBytes,f.bytesPerSecond,f.secondsLeft).join(' \u00b7 ')));
       var st=el('button','link-button','Stop');st.type='button';st.setAttribute('data-mp-verifystop',v.id);box.appendChild(st);return box;}
     box.appendChild(el('div',f.passed?'mp-notes':'mp-why',f.summary||''));
-    if(f.report){var o=el('button','link-button','Open the verification report');o.type='button';o.setAttribute('data-mp-verifyreport',v.id);o.title=f.report;box.appendChild(o);}
+    if(f.report){var o=el('button','link-button','Open the verification report');o.type='button';o.setAttribute('data-mp-verifyreport',v.id);o.title=f.report;box.appendChild(o);[['docx','Open in Word'],['pdf','Open PDF']].forEach(function(x){var b=el('button','link-button',x[1]);b.type='button';b.setAttribute('data-mp-verifyreport',v.id);b.setAttribute('data-mp-verifyformat',x[0]);b.title=f.report.replace(/\.html$/i,'.'+x[0]);box.appendChild(b);});}
     return box;
   }
   // The old VM as vCenter shows it now (movebatch_oldvm.go): it replaces the
@@ -18435,7 +18492,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var ov=e.target.closest('[data-mp-oldvm]');if(ov){var oid=ov.getAttribute('data-mp-oldvm'),ovm=vmArr(p.vms).filter(function(x){return x.id===oid;})[0],oname=ovm?ovm.name:'this VM';cfmAsk({title:ov.textContent+'?',text:['Changes the powered-off old VMware VM of '+oname+' as this plan chose: its network adapters are set to not connect and it is renamed MIGRATED - DO NOT POWER ON. Records are saved first, so Roll back puts them back.'],button:ov.textContent},function(){ov.disabled=true;mpPost({action:'oldvm',id:p.id,vmIds:[oid]},'mpStatus',function(){ov.disabled=false;});});return;}
     var vf=e.target.closest('[data-mp-verify]');if(vf){vmSetStatus('mpStatus','Verifying the copy...',false);mpPost({action:'verify',id:p.id,vmIds:[vf.getAttribute('data-mp-verify')]},'mpStatus');return;}
     var vs=e.target.closest('[data-mp-verifystop]');if(vs){mpPost({action:'stopVerify',id:p.id,vmIds:[vs.getAttribute('data-mp-verifystop')]},'mpStatus');return;}
-    var vr=e.target.closest('[data-mp-verifyreport]');if(vr){request('POST','/api/open',{kind:'planverify:'+p.id+'|'+vr.getAttribute('data-mp-verifyreport')},function(err){vmSetStatus('mpStatus',err?'The report could not be opened: '+err:'The verification report opened.',!!err);});return;}
+    var vr=e.target.closest('[data-mp-verifyreport]');if(vr){request('POST','/api/open',{kind:'planverify'+(vr.getAttribute('data-mp-verifyformat')||'')+':'+p.id+'|'+vr.getAttribute('data-mp-verifyreport')},function(err){vmSetStatus('mpStatus',err?'The report could not be opened: '+err:'The verification report opened.',!!err);});return;}
     var rbA=e.target.closest('[data-mp-again],[data-mp-delnew]');if(rbA){var again0=rbA.hasAttribute('data-mp-again');mpRbAsk(p,rbA.getAttribute(again0?'data-mp-again':'data-mp-delnew'),again0,function(){if(typeof mpLoad==='function'){mpLoad();}});return;}
     var hb=e.target.closest('[data-mp-ha]');if(hb){var hid=hb.getAttribute('data-mp-ha'),hvm=vmArr(p.vms).filter(function(x){return x.id===hid;})[0],hname=hvm?hvm.name:'this VM';cfmAsk({title:'Make '+hname+' highly available?',text:['Adds '+hname+' as a virtual machine role in its failover cluster, so it can fail over and live migrate to the other nodes. The VM keeps running and nothing else on the cluster changes.'],button:'Make highly available'},function(){hb.disabled=true;mpPost({action:'ha',id:p.id,vmIds:[hid]},'mpStatus',function(){hb.disabled=false;});});return;}
     var hc=e.target.closest('[data-mp-hacheck]');if(hc){mpPost({action:'checkHA',id:p.id,vmIds:[hc.getAttribute('data-mp-hacheck')]},'mpStatus');return;}

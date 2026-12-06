@@ -392,9 +392,12 @@ func srPDFTable(p *vmPDF, t *srTable) {
 		p.para(t.Empty, "52647C", 9, false)
 		return
 	}
-	weights := make([]float64, len(t.Weights))
-	for i, w := range t.Weights {
-		weights[i] = float64(w)
+	weights := make([]float64, len(t.Columns))
+	for i := range weights {
+		weights[i] = 1
+		if i < len(t.Weights) && t.Weights[i] > 0 {
+			weights[i] = float64(t.Weights[i])
+		}
 	}
 	rows := make([][]vmPDFCell, 0, len(t.Rows))
 	for _, r := range t.Rows {

@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.5.16"
-	collectorVersion   = "3.5.16"
+	appVersion         = "3.5.17"
+	collectorVersion   = "3.5.17"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -1885,6 +1885,17 @@ func (a *application) handleOpen(response http.ResponseWriter, request *http.Req
 		target = loadedReportDocxPath
 	case "loadedsummary":
 		target = loadedReportSummaryPath
+	case "pdf", "loadedpdf":
+		source := state.HtmlReportPath
+		if strings.EqualFold(input.Kind, "loadedpdf") {
+			source = loadedReportPath
+		}
+		pdf, err := a.inventoryReportPDF(source)
+		if err != nil {
+			writeUserError(response, http.StatusConflict, &userMsg{Say: "The PDF of the report was not made.", Do: "Open the web page and print it to PDF there, or try again.", Details: err.Error()})
+			return
+		}
+		target = pdf
 	case "restorerollback":
 		target = restoreRollbackPath
 	case "migrationlogs":

@@ -171,8 +171,8 @@ func TestPreflightComputerNamesAndRoles(t *testing.T) {
 		t.Fatal("the guest DNS name was not used")
 	}
 	windows.GuestHostName = ""
-	if preflightComputerFor(windows) != "192.0.2.5" {
-		t.Fatal("the IP address was not used")
+	if got := preflightComputerFor(windows); got != "" {
+		t.Fatalf("an IP address with no DNS name was used: %q", got)
 	}
 	if roles := preflightLikelyRole(vmMachine{Name: "PRD-SQL02", GuestOS: "Microsoft Windows Server 2019 (64-bit)"}); strings.Join(roles, ",") != "sql" {
 		t.Fatalf("roles = %v", roles)

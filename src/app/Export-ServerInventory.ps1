@@ -118,7 +118,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$scriptVersion = '3.5.16'
+$scriptVersion = '3.5.17'
 
 function Test-IsAdministrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -594,72 +594,71 @@ function Invoke-NativeCapture {
 }
 
 # BEGIN APPROVED ACL EXPORT HELPERS
-function Initialize-AclExportProcessType {
-    if ('ServerInventory.AclExportProcess' -as [type]) { return }
-    Add-Type -TypeDefinition @'
-using System;
-using System.Diagnostics;
-using System.IO;
-using System.Text;
-using System.Threading.Tasks;
-namespace ServerInventory {
-    public sealed class AclExportProcess : IDisposable {
-        private Process process;
-        private FileStream outputFile, errorFile;
-        private Task outputCopy, errorCopy;
-        private bool started;
-        public bool HasExited { get { return process.HasExited; } }
-        public int Id { get { return process.Id; } }
-        public int ExitCode { get { return process.ExitCode; } }
-        private static string Quote(string value) {
-            if (value == null) value = "";
-            StringBuilder result = new StringBuilder("\"");
-            int slashes = 0;
-            foreach (char c in value) {
-                if (c == '\\') { slashes++; continue; }
-                if (c == '"') { result.Append('\\', slashes * 2 + 1); result.Append(c); slashes = 0; continue; }
-                result.Append('\\', slashes); slashes = 0; result.Append(c);
+function New-AclExportProcess {
+    # One owned ICACLS child whose output streams are copied to files as they
+    # arrive. Built only from .NET classes Windows already has: Add-Type would
+    # compile C# into a DLL in the user's temp folder, which endpoint
+    # protection reports as a threat (SentinelOne on a domain controller,
+    # 2026-12-06), above all during a read from another computer.
+    $owned = New-Object PSObject -Property @{ Process = $null; OutputFile = $null; ErrorFile = $null; OutputCopy = $null; ErrorCopy = $null; Started = $false }
+    $owned | Add-Member -MemberType ScriptProperty -Name HasExited -Value { $this.Process.HasExited }
+    $owned | Add-Member -MemberType ScriptProperty -Name Id -Value { $this.Process.Id }
+    $owned | Add-Member -MemberType ScriptProperty -Name ExitCode -Value { $this.Process.ExitCode }
+    $owned | Add-Member -MemberType ScriptMethod -Name Start -Value {
+        param([string]$Executable, [string[]]$Arguments, [string]$OutputPath, [string]$ErrorPath)
+        if ($null -ne $this.Process) { throw 'An ACL export process can only be started once.' }
+        $this.OutputFile = New-Object System.IO.FileStream($OutputPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 1, $true)
+        $this.ErrorFile = New-Object System.IO.FileStream($ErrorPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 1, $true)
+        $quoted = New-Object System.Collections.ArrayList
+        foreach ($argument in @($Arguments)) {
+            $value = [string]$argument
+            $text = New-Object System.Text.StringBuilder
+            [void]$text.Append([char]34)
+            $slashes = 0
+            foreach ($c in $value.ToCharArray()) {
+                if ($c -eq [char]92) { $slashes++; continue }
+                if ($c -eq [char]34) { [void]$text.Append([char]92, ($slashes * 2 + 1)); [void]$text.Append($c); $slashes = 0; continue }
+                if ($slashes -gt 0) { [void]$text.Append([char]92, $slashes) }
+                $slashes = 0
+                [void]$text.Append($c)
             }
-            result.Append('\\', slashes * 2); result.Append('"'); return result.ToString();
+            if ($slashes -gt 0) { [void]$text.Append([char]92, ($slashes * 2)) }
+            [void]$text.Append([char]34)
+            [void]$quoted.Add($text.ToString())
         }
-        public void Start(string executable, string[] arguments, string output, string error) {
-            if (process != null) throw new InvalidOperationException("An ACL export process can only be started once.");
-            outputFile = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1, true);
-            errorFile = new FileStream(error, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1, true);
-            ProcessStartInfo info = new ProcessStartInfo();
-            info.FileName = executable;
-            StringBuilder args = new StringBuilder();
-            foreach (string argument in arguments) { if (args.Length > 0) args.Append(' '); args.Append(Quote(argument)); }
-            info.Arguments = args.ToString(); info.UseShellExecute = false; info.CreateNoWindow = true;
-            info.RedirectStandardOutput = true; info.RedirectStandardError = true;
-            process = new Process(); process.StartInfo = info;
-            if (!process.Start()) throw new InvalidOperationException("The ACL export process could not start.");
-            started = true;
-            outputCopy = process.StandardOutput.BaseStream.CopyToAsync(outputFile, 65536);
-            errorCopy = process.StandardError.BaseStream.CopyToAsync(errorFile, 65536);
-        }
-        public bool StopOwned() {
-            if (process == null || !started) return true;
-            if (!process.HasExited) process.Kill();
-            return process.WaitForExit(2000);
-        }
-        public bool FinishOutput() {
-            if (!process.HasExited) return false;
-            if (!Task.WaitAll(new Task[] { outputCopy, errorCopy }, 2000)) return false;
-            return true;
-        }
-        public void Dispose() {
-            if (process != null && started && !process.HasExited) { if (!StopOwned()) throw new InvalidOperationException("Owned ACL process termination is still pending."); }
-            Task close = Task.Factory.StartNew(delegate {
-                if (outputFile != null) outputFile.Dispose();
-                if (errorFile != null) errorFile.Dispose();
-                if (process != null) process.Dispose();
-            });
-            if (!close.Wait(2000)) throw new InvalidOperationException("ACL output cleanup is still pending.");
-        }
+        $info = New-Object System.Diagnostics.ProcessStartInfo
+        $info.FileName = $Executable
+        $info.Arguments = ($quoted.ToArray() -join ' ')
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $child = New-Object System.Diagnostics.Process
+        $child.StartInfo = $info
+        $this.Process = $child
+        if (-not $child.Start()) { throw 'The ACL export process could not start.' }
+        $this.Started = $true
+        $this.OutputCopy = $child.StandardOutput.BaseStream.CopyToAsync($this.OutputFile, 65536)
+        $this.ErrorCopy = $child.StandardError.BaseStream.CopyToAsync($this.ErrorFile, 65536)
     }
-}
-'@ | Out-Null
+    $owned | Add-Member -MemberType ScriptMethod -Name StopOwned -Value {
+        if ($null -eq $this.Process -or -not $this.Started) { return $true }
+        if (-not $this.Process.HasExited) { $this.Process.Kill() }
+        return $this.Process.WaitForExit(2000)
+    }
+    $owned | Add-Member -MemberType ScriptMethod -Name FinishOutput -Value {
+        if (-not $this.Process.HasExited) { return $false }
+        return [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($this.OutputCopy, $this.ErrorCopy), 2000)
+    }
+    $owned | Add-Member -MemberType ScriptMethod -Name Dispose -Value {
+        if ($null -ne $this.Process -and $this.Started -and -not $this.Process.HasExited) {
+            if (-not $this.StopOwned()) { throw 'Owned ACL process termination is still pending.' }
+        }
+        if ($null -ne $this.OutputFile) { $this.OutputFile.Dispose() }
+        if ($null -ne $this.ErrorFile) { $this.ErrorFile.Dispose() }
+        if ($null -ne $this.Process) { $this.Process.Dispose() }
+    }
+    return $owned
 }
 
 function Test-AclExportSkipRequested {
@@ -693,8 +692,7 @@ function Invoke-BoundedAclProcess {
         [Parameter(Mandatory=$true)][ValidateRange(1,3600)][int]$TimeoutSeconds,
         [int]$ShareIndex=1, [int]$ShareCount=1, [string]$ShareName=''
     )
-    Initialize-AclExportProcessType
-    $process = New-Object ServerInventory.AclExportProcess
+    $process = New-AclExportProcess
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $state = 'Failed'; $exitCode = $null; $reason = ''; $nextHeartbeat = 0
     try {
@@ -5205,9 +5203,19 @@ Invoke-Collector -Name 'HTTP system bindings and remote management' -Action {
     Invoke-NativeCapture -Command 'netsh.exe' -Arguments @('http', 'show', 'urlacl') -OutputFile (Join-Path $paths.Network 'HTTP-SYS-URL-Reservations.txt') -AllowNonZeroExit | Out-Null
     Invoke-NativeCapture -Command 'netsh.exe' -Arguments @('http', 'show', 'iplisten') -OutputFile (Join-Path $paths.Network 'HTTP-SYS-IP-Listen-List.txt') -AllowNonZeroExit | Out-Null
 
-    if (Get-Command winrm.cmd -ErrorAction SilentlyContinue) {
-        Invoke-NativeCapture -Command 'winrm.cmd' -Arguments @('enumerate', 'winrm/config/listener') -OutputFile (Join-Path $paths.Network 'WinRM-Listeners.txt') -AllowNonZeroExit
-        Invoke-NativeCapture -Command 'winrm.cmd' -Arguments @('get', 'winrm/config/service') -OutputFile (Join-Path $paths.Network 'WinRM-Service-Configuration.txt') -AllowNonZeroExit
+    # WSMan's own cmdlet, not winrm.cmd: winrm.cmd starts cmd.exe and
+    # cscript.exe, which endpoint protection reports as lateral movement when
+    # another computer reads this server (SentinelOne, 2026-12-06).
+    if (Get-Command Get-WSManInstance -ErrorAction SilentlyContinue) {
+        foreach ($wsman in @(@{ Uri = 'winrm/config/listener'; Enumerate = $true; File = 'WinRM-Listeners.txt' }, @{ Uri = 'winrm/config/service'; Enumerate = $false; File = 'WinRM-Service-Configuration.txt' })) {
+            $wsmanPath = Join-Path $paths.Network $wsman.File
+            try {
+                if ($wsman.Enumerate) { $wsmanItems = @(Get-WSManInstance -ResourceURI $wsman.Uri -Enumerate -ErrorAction Stop) }
+                else { $wsmanItems = @(Get-WSManInstance -ResourceURI $wsman.Uri -ErrorAction Stop) }
+                $wsmanItems | Format-List * | Out-File -FilePath $wsmanPath -Encoding UTF8 -Width 4096
+            }
+            catch { ('Get-WSManInstance ' + $wsman.Uri + ' failed: ' + $_.Exception.Message) | Out-File -FilePath $wsmanPath -Encoding UTF8 }
+        }
     }
     if (Get-Command Get-PSSessionConfiguration -ErrorAction SilentlyContinue) {
         try {

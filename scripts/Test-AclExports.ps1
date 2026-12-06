@@ -8,7 +8,7 @@ $tokens=$null;$errors=$null
 $source=Join-Path $PSScriptRoot '../src/app/Export-ServerInventory.ps1'
 $ast=[Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw ('Collector parse errors: '+($errors -join '; '))}
-$names=@('Initialize-AclExportProcessType','Test-AclExportSkipRequested','Write-AclExportStatus','Invoke-BoundedAclProcess','Invoke-RecursiveAclExports','Get-SafeFileName')
+$names=@('New-AclExportProcess','Test-AclExportSkipRequested','Write-AclExportStatus','Invoke-BoundedAclProcess','Invoke-RecursiveAclExports','Get-SafeFileName')
 foreach($name in $names){
  $definition=@($ast.EndBlock.Statements|Where-Object{$_ -is [Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq $name})
  if($definition.Count -ne 1){throw "Missing helper $name"}

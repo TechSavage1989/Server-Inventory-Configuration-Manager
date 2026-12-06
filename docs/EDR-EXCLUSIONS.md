@@ -86,6 +86,7 @@ The SHA-256 must equal the release's `Server-Inventory-Configuration-Manager.exe
 | `shutdown.exe /s` | "Shut down after cutover" | Cutover only |
 | One TCP connection to each address of a pasted receiver block (at most 8, the receiver's own port, nothing sent) | Picking the receiver address that answers from this computer | When receiver connection details with several addresses are pasted |
 | The service `SIMMReceiver` (`%ProgramFiles%\Server Inventory and Migration Manager Receiver\SIMM-Receiver.exe --receiver-service`), created on this computer only | **Keep receiving after a reboot and while this application is closed**, ticked by an administrator on the receiving computer | Installed once; it listens on 44380 while the application is closed and after a restart. It starts no PowerShell and adds only the receiver's own firewall rules. Unticking removes it and its folders. Exclude that path like the agent's |
+| `msedge.exe` (or `chrome.exe`) started hidden with `--headless --print-to-pdf` and a new profile under `%LOCALAPPDATA%\Server Inventory Configuration Manager\Runtime\Browser-<random>`, closed and removed afterwards | **Open PDF** or a PDF copy of a server inventory report: the report's web page is printed to `<output folder>\Report-PDFs` | Only when the operator asks for that PDF |
 | A receiver listening on 44380 when the application opens | A receiver left running starts again by itself after a restart or update | Only when it was running when the application closed; **Stop receiving** ends that |
 
 The console itself starts Windows PowerShell with `-ExecutionPolicy Bypass`
@@ -469,6 +470,12 @@ installed in the new VM or on the DNS server.
 | `powershell.exe -ExecutionPolicy Bypass -File Move-HyperVVM.ps1` (signed script, process scope), WMI `root\virtualization\v2` with this computer's account, locally or to the source host over DCOM | Computer running the move, against the source Hyper-V host | One checkpoint named "Server Inventory and Migration Manager copy" per round. On Windows Server 2016 and later it is a recovery checkpoint (the kind backup software takes) that is kept as a change tracking reference point after a successful copy (`ConvertToReferencePoint`), replacing the previous one this application kept; otherwise it is removed again |
 | `Msvm_ImageManagementService.GetVirtualDiskChanges` (read only) | Source Hyper-V host | Lists the blocks written since the last copy (Hyper-V resilient change tracking), so only those are read |
 | Reads of the source VM's virtual hard disks through the host's administrative shares | Computer running the move | The copy itself. The guest is shut down only at cutover, through its shutdown integration service, and the last reference point is removed after the cutover |
+
+## Kerberos only, no shells in remote reads
+
+The application reaches every other server by its DNS name, so Windows signs in with Kerberos. An IP address is turned into the server's DNS name (only when that name points back to the same address); automatic role detection and the check before a cutover never fall back to an address, and on a domain-joined computer Other servers and the SQL Server and DC check refuse an address. SentinelOne reports NTLM network sign-ins as "Lateral movement: Pass-The-Hash". The collector that Other servers runs inside a server no longer starts `winrm.cmd` (cmd.exe and cscript.exe) and no longer compiles a helper DLL in the user's temp folder.
+
+Backup products that sign in to guests with a stored account (for example Acronis application-aware backup of Hyper-V or VMware VMs, which pushes a helper into the guest's temp folder and runs it through WMI with cmd.exe and cscript.exe) raise the same alerts from the Hyper-V host; they are not this application.
 
 ## Exclusions
 

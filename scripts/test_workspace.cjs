@@ -306,7 +306,7 @@ async function fixture(browser,old=false){
    else if(data.action==='stop'){if(src){src.state='stopped';src.message='The read was stopped. Nothing was saved from it.';}}
    else if(data.action==='remove'){dx.view.sources=dx.view.sources.filter(x=>x!==src);}
    else if(data.action==='account'){if(src){src.user=data.user||'';src.hasPassword=!!data.password;}}
-   else if(data.action==='report'){reply.note='The report opened in your browser.';}
+   else if(data.action==='report'){const fm=data.formats||['html'];reply.files=fm.map((x,i)=>({kind:'directory',title:'Active Directory and Exchange',format:x,name:'Directory-2026-12-06.'+x,path:'C:\\Output\\Directory\\AD_corp.example.com\\Reports\\Directory-2026-12-06.'+x}));reply.folder='C:\\Output\\Directory\\AD_corp.example.com\\Reports';}
    else if((data.action==='browse'||data.action==='object')&&src&&src.user&&!src.hasPassword){send(409,{ok:false,needPassword:true,user:src.user,error:'Type the password for '+src.user+' again: passwords are kept only while the application is open.'});return;}
    else if(data.action==='console'){reply.opened={aduc:'Active Directory Users and Computers',gpmc:'Group Policy Management'}[data.fix]||'The console';}
    else if(data.action==='browse'){const kids=(dx.browse||{})[String(data.dn).toLowerCase()];if(!kids){send(400,{ok:false,error:'The domain did not answer.',say:'The domain did not answer.',do:'Try again.'});return;}reply.browse={items:kids,more:false};}
@@ -1125,6 +1125,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.state.loadedReportAvailable=true;f.state.loadedReportSerial=1;f.state.loadedReportName='SRV-DEMO-01_20261103';f.state.loadedReportPath='C:\\Reports\\SRV-DEMO-01_20261103\\OPEN-FIRST - Server Inventory Report.html';
   await f.page.locator('#tabButtonReport').click();await f.page.locator('#copyReportPathButton').waitFor({state:'visible'});await f.page.locator('#copyReportPathButton').click();
   await f.page.waitForFunction(()=>document.querySelector('#copyReportPathButton').textContent==='Copied');assert.equal(await f.page.evaluate(()=>navigator.clipboard.readText()),f.state.loadedReportPath);assert.deepEqual(f.dialogs,[]);
+  await f.page.waitForFunction(()=>!document.querySelector('#openPdfButton').disabled);await f.page.locator('#openPdfButton').click();for(let i=0;i<30&&!f.opens.includes('loadedpdf');i++){await f.page.waitForTimeout(100);}assert(f.opens.includes('loadedpdf'),'Open PDF did not ask for the PDF: '+f.opens.join(', '));
  }finally{await f.close();}});
  const latest='C:\\Reports\\SRV-DEMO-01_20261101_0914';
  const loadRestore=async f=>{f.state.restore.packages={lastCollection:latest,loadedReport:''};await f.page.keyboard.press('Alt+4');await f.page.waitForFunction(()=>!document.querySelector('#restoreUseLatest').disabled);await f.page.locator('#restoreUseLatest').click();await f.page.waitForFunction(()=>document.querySelectorAll('.restore-component').length===5);await f.page.locator('#restoreCatsNone').click();assert.equal(await f.page.locator('#restoreSelectionSummary').textContent(),'No items selected.');};
@@ -5678,7 +5679,10 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(f.planCalls.some(c=>c.body.action==='stopVerify'),'Stop asks the plan to stop reading');
   f.plans.plans[0].vms[0].verify={started:new Date().toISOString(),ended:new Date().toISOString(),passed:false,percent:100,summary:'Failed: 2 chunks differ from the record. Run a sync, which rewrites the chunks that differ, then verify again.',report:'C:\\Out\\Verification\\Wave_1\\APP01-verify.html'};
   await f.page.waitForFunction(()=>document.querySelector('#tabPlans .mp-body').textContent.includes('2 chunks differ from the record'),null,{timeout:15000});
-  await f.page.locator('[data-mp-verifyreport="vm-a"]').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('[data-mp-verifyreport="vm-a"]:not([data-mp-verifyformat])').click();for(let i=0;i<50&&!f.opens.includes('planverify:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  await f.page.locator('[data-mp-verifyreport="vm-a"][data-mp-verifyformat="pdf"]').click();for(let i=0;i<50&&!f.opens.includes('planverifypdf:p1|vm-a');i++){await f.page.waitForTimeout(100);}
+  assert(f.opens.includes('planverifypdf:p1|vm-a'),'Open PDF did not open the verification report as PDF: '+f.opens.join(', '));
+  assert(await f.page.locator('[data-mp-verifyreport="vm-a"][data-mp-verifyformat="docx"]').count()===1,'the verification report has no Word button');
   assert(f.opens.includes('planverify:p1|vm-a'),'the report opens by plan and VM: '+f.opens.join(','));
   assert.equal(await f.page.locator('[data-mp-verify="vm-a"]').count(),1,'a finished verification can be run again');
  }finally{await f.close();}});
@@ -6540,9 +6544,18 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.locator('[data-dx-row="dx1"] .link-button').click();
   await p.waitForSelector('#dxPane [data-dx-finding="bad"]');
   assert(/repadmin/.test(await p.locator('#dxPane').textContent()));
+  // Write report opens its own window: nothing ticked, then the web page,
+  // Word and PDF written and listed with Open and Save as.
   await viaTask(f,'#dxPane [data-dx-report]');
-  await p.waitForFunction(()=>/opened/.test(document.getElementById('dxWhy').textContent));
+  await p.waitForSelector('#dxRepDialog[open]');
+  assert(await p.locator('#dxRepGo').isDisabled(),'no format is ticked at first');
+  assert.equal(await p.locator('[data-dx-rep-format]:checked').count(),0);
+  await p.locator('#dxRepAll').click();await p.locator('#dxRepGo').click();
+  await p.waitForSelector('[data-dx-rep-file="pdf"]');
   assert.equal(f.dx.calls.at(-1).action,'report');
+  assert.deepEqual(f.dx.calls.at(-1).formats,['html','docx','pdf']);
+  assert.equal(await p.locator('[data-dx-rep-file]').count(),3);
+  await p.locator('#dxRepClose').click();await p.waitForSelector('#dxRepDialog',{state:'hidden'});
   await layoutAt(f,'Directory and Exchange');
   assert(!JSON.stringify(f.dx.view).includes('S3cret'));
  }finally{await f.close();}});

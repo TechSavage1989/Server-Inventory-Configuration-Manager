@@ -397,6 +397,9 @@ func dxCleanName(kind, name string) (string, error) {
 		if name == "" {
 			return "", nil // this computer's domain
 		}
+		if kerberosIsAddress(name) {
+			return "", errors.New("Type the domain's name (example.com) or a domain controller's DNS name, not an address: Windows signs in to an address with NTLM, which endpoint protection reports as lateral movement.")
+		}
 	case dxKindExchange:
 		if name == "" {
 			return "", errors.New("Type the name of an Exchange server.")

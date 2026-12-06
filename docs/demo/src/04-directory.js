@@ -81,7 +81,7 @@ on('/api/directory',function(q){
  if(d.action==='stop'){delete live[s.id];s.state='stopped';s.message='The read was stopped. Nothing was saved from it.';return ok(view());}
  if(d.action==='account'){s.user=d.user||'';return ok(view());}
  if(d.action==='remove'){list=list.filter(function(x){return x!==s;});return ok(view());}
- if(d.action==='report'){var v2=view();v2.note='The demo does not write files; the application opens the report in your browser.';return ok(v2);}
+ if(d.action==='report'){var v2=view(),fm=d.formats&&d.formats.length?d.formats:['html'];v2.folder='C:\\Output\\Directory\\Reports';v2.files=fm.map(function(x){return {kind:'directory',title:'Active Directory and Exchange',format:x,name:'Directory-demo.'+x,path:'C:\\Output\\Directory\\Reports\\Directory-demo.'+x};});v2.error='';return ok(v2);}
  if(d.action==='folder'||d.action==='signin'){return ok(view());}
  if(d.action==='browse'||d.action==='object'){if(s.kind!=='ad'){return bad('Only Active Directory is read this way.');}var b0=view();b0[d.action]=d.action==='browse'?browse(d.dn):{object:object(d.dn)};return ok(b0);}
  if(d.action==='changes'){var c0=view();c0.changes=changes[s.id]||[];return ok(c0);}

@@ -27,6 +27,9 @@ func TestReplicationRunbookListsEveryJobWithStepsInHTMLAndWord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if info, err := os.Stat(vmRunbookPDFFor(docxPath)); err != nil || info.Size() < 200 {
+		t.Fatalf("the PDF runbook was not written: %v", err)
+	}
 	raw, err := os.ReadFile(htmlPath)
 	if err != nil {
 		t.Fatal(err)

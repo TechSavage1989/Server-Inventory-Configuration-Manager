@@ -213,8 +213,13 @@ func preflightComputerFor(vm vmMachine) string {
 	if name := strings.TrimSpace(vm.GuestHostName); validPreflightComputer(name) {
 		return name
 	}
+	// Never the IP address (rule 185): Windows signs in to an address with
+	// NTLM, which endpoint protection reports as pass the hash. A VM whose DNS
+	// name is not known is reached by the name its address resolves to.
 	if address := strings.TrimSpace(vm.IPAddress); validPreflightComputer(address) {
-		return address
+		if name := kerberosName(address); !kerberosIsAddress(name) {
+			return name
+		}
 	}
 	return ""
 }

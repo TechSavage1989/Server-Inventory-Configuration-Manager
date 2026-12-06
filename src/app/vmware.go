@@ -1677,6 +1677,15 @@ func (a *application) handleVMwareCompare(response http.ResponseWriter, request 
 
 // vmwareOpenTarget resolves an /api/open kind owned by the VMware tab.
 func (a *application) vmwareOpenTarget(kind string) (target string, folder bool, known bool) {
+	for _, ext := range []string{"docx", "pdf"} {
+		if strings.HasPrefix(kind, "planverify"+ext+":") {
+			target, _, _ := a.vmwareOpenTarget("planverify:" + strings.TrimPrefix(kind, "planverify"+ext+":"))
+			if target == "" {
+				return "", false, true
+			}
+			return strings.TrimSuffix(target, ".html") + "." + ext, false, true
+		}
+	}
 	if strings.HasPrefix(kind, "planverify:") {
 		// A plan VM's last verification report, by plan and VM ID (the
 		// kind arrives in lower case). Asked before a.mu is taken, because
@@ -1772,6 +1781,11 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 			return "", false, true
 		}
 		return strings.TrimSuffix(a.hvBuild.verifyReport, ".html") + ".docx", false, true
+	case "hvcheckreportpdf":
+		if a.hvBuild.verifyReport == "" {
+			return "", false, true
+		}
+		return strings.TrimSuffix(a.hvBuild.verifyReport, ".html") + ".pdf", false, true
 	case "hvbuildstoragereport":
 		return a.hvBuild.storageReport, false, true
 	case "hvbuildfolder":
@@ -1795,6 +1809,13 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 		return filepath.Dir(a.repl.runbook), true, true
 	case "vmwarerunbookdocx":
 		return vmRunbookDocxFor(a.vmware.runbookPath), false, true
+	case "vmwarerunbookpdf":
+		return vmRunbookPDFFor(vmRunbookDocxFor(a.vmware.runbookPath)), false, true
+	case "replrunbookpdf":
+		if a.repl.runbook == "" {
+			return "", false, true
+		}
+		return filepath.Join(filepath.Dir(a.repl.runbook), vmRunbookPDFFor(replRunbookDocx)), false, true
 	case "vmwareplancsv":
 		return a.vmware.planCSVPath, false, true
 	case "guestfolder":
@@ -1802,6 +1823,11 @@ func (a *application) vmwareOpenTarget(kind string) (target string, folder bool,
 	case "comparereport":
 		if a.vmware.compare != nil {
 			return a.vmware.compare.ReportPath, false, true
+		}
+		return "", false, true
+	case "comparereportdocx", "comparereportpdf":
+		if a.vmware.compare != nil && a.vmware.compare.ReportPath != "" {
+			return strings.TrimSuffix(a.vmware.compare.ReportPath, ".html") + "." + strings.TrimPrefix(kind, "comparereport"), false, true
 		}
 		return "", false, true
 	case "comparefolder":
