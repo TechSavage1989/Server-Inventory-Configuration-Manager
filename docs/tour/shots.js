@@ -234,7 +234,7 @@ window.TOUR_SHOTS = {
    ]
   },
   "recorded-hosts": {
-   "screen": "Discovery → Discovered devices",
+   "screen": "Discovery → Discovered systems",
    "sha256": "8d5c39c87016b7c4f21fa0fdebc1db10efd3299082227e32298e81ec7e81c447",
    "selectors": [
     "#haTiles [data-ha-filter=\"removed\"]",

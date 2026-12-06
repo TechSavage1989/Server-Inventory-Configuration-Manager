@@ -291,8 +291,8 @@ window.TOUR_STEPS = [
    },
    {
     "name": "recorded-hosts",
-    "label": "Discovered devices",
-    "screen": "Discovery → Discovered devices",
+    "label": "Discovered systems",
+    "screen": "Discovery → Discovered systems",
     "pins": [
      [
       "#haTiles [data-ha-filter=\"removed\"]",
@@ -340,7 +340,7 @@ window.TOUR_STEPS = [
    "Open the vCenter's Utilization tab, then a cluster, a datastore and a VM, each with its own live figures.",
    "Read a Hyper-V host beside the vCenter and open its Utilization tab; click a tile to sort the VMs behind it.",
    "Read a cluster by its name or address: every node is listed with its own VMs, and the first figures show with a progress bar while the nodes are read side by side.",
-   "Open Discovered devices and press Removed: the host taken out of vCenter last week still shows its adapters and addresses.",
+   "Open Discovered systems and press Removed: the host taken out of vCenter last week still shows its adapters and addresses.",
    "Open Directory and Exchange: the domain, the Exchange organization and the Microsoft 365 tenant each list what needs attention, and their reports join the as-built report."
   ],
   "guard": [
