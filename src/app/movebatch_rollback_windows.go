@@ -139,6 +139,8 @@ func (t *mbHostTarget) DeleteNewVM(ctx context.Context, plan *mbPlan, vm *mbVM, 
 	if reply.Error != "" {
 		return errors.New(reply.Error)
 	}
+	// Hyper-V removed the VM's checkpoints with it.
+	t.a.tcStoreNow().MarkVMGone(id, "Removed with the new VM.")
 	if !reply.Found {
 		log("The new VM " + name + " no longer exists on the host; nothing was removed.")
 		return nil

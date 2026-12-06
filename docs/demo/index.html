@@ -1181,6 +1181,14 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
 .console-buttons{display:inline-flex;flex-wrap:wrap;gap:4px}
 @media (max-width:1100px){.cn-side{position:absolute;right:0;top:0;bottom:0;z-index:6;width:min(360px,90vw);box-shadow:-10px 0 30px rgba(0,0,0,.45)}.cn-main{position:relative}}
 @media (max-height:600px){.cn-hint{display:none}}
+    .cp-banner{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);padding:var(--s2) var(--s3);margin:0 0 var(--s2);border:1px solid #e0b252;background:#fff6e0;border-radius:6px;font-size:max(10.5px,calc(13*var(--fz)))}
+    .cp-banner strong{margin-right:var(--s1)}
+    .cp-banner button{margin-left:auto}
+    .cp-table{width:100%;border-collapse:collapse;margin:var(--s1) 0 var(--s2)}
+    .cp-table th,.cp-table td{text-align:left;padding:var(--s1) var(--s2);border-bottom:1px solid #e3e7ee;vertical-align:top}
+    .cp-table .cp-old,.cp-table tr.cp-fail td{color:#8a4b00}
+    .cp-sub{margin:var(--s3) 0 var(--s1);font-size:max(10.5px,calc(14*var(--fz)))}
+    .cp-dialog{width:min(980px,94vw)}
 </style>
 </head>
 <body>
@@ -2186,6 +2194,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
             <div class="mp-title-row"><h4 class="mp-heading" id="mpDetailTitle"></h4><button class="secondary-button" id="mpCutoverButton" type="button" aria-haspopup="dialog" title="New addresses, DNS records, services, a command and scripts at each VM's cutover">Cutover actions…</button></div>
             <div class="vm-note clip-line" id="mpDetailSettings" data-clip-key="mpsettings" tabindex="0" role="button" aria-expanded="false" title="Show every setting"></div>
             <div class="mp-advice" id="mpAdvice" role="status"></div>
+            <div class="cp-banner hidden" data-cp-banner="mp" role="status"></div>
             <div class="dock-top" id="mpDock" aria-label="Plan summary and actions">
               <div class="mp-summary" id="mpSummary" aria-label="Plan summary"></div>
               <div class="dock-row"><button class="secondary-button" id="mpSyncAll" type="button">Sync all now</button><button class="secondary-button" id="mpPause" type="button">Pause</button><button class="secondary-button" id="mpEdit" type="button">Change settings</button><button class="secondary-button" id="mpCustomer" type="button" title="Label this plan with the customer or site it belongs to">Customer or site&hellip;</button><button class="secondary-button" id="mpDelete" type="button">Delete plan</button><button class="secondary-button mp-gobar hidden" id="mpGoBar" type="button" aria-haspopup="dialog" aria-label="Ready to cut over? Open each wave's checks"><span id="mpGoTitle">Ready to cut over?</span><span class="mp-gopills" id="mpGoPills"></span></button></div>
@@ -2435,6 +2444,7 @@ button .ui-ico.btn-ico{margin-right:calc(5*var(--sp));margin-left:-2px}
           <div class="as-help migrate-help tool-intro"><strong>How it works.</strong> Each row shows how it is moved and one state from the same set for every method. <strong>Initial copy</strong> means the first full copy is running; <strong>In sync</strong> means a whole copy exists and stays current, so it can be tested and cut over. Actions run one server after another through each method's own rules, and one server failing never stops the others. Migration plans and test failovers from replication copies show only when this runs on the Hyper-V host that holds them.</div>
           <div class="restore-alert danger hidden" id="asError" role="alert"></div>
           <div class="mp-signin hidden" id="asHvConnect" data-hv-wait="as"></div>
+          <div class="cp-banner hidden" data-cp-banner="as" role="status"></div>
           <div class="dock-top" id="asDock" aria-label="Summary and filters">
             <div class="as-summary" id="asSummary" aria-label="Server summary"></div>
             <div class="as-customers hidden" id="asCustomers" aria-label="Customers and sites"></div>
@@ -2720,6 +2730,17 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   </div>
   <div class="restore-dialog-actions"><button class="secondary-button" id="migrateDialogCancel" type="button">Cancel</button><button class="primary-button danger-primary" id="migrateConfirmButton" type="button" disabled>Confirm</button></div>
 </dialog>
+<dialog class="shortcuts-dialog act-dialog cp-dialog hidden" id="cpDialog" aria-labelledby="cpDialogTitle">
+  <div class="shortcuts-head"><h2 id="cpDialogTitle">Checkpoints of new VMs</h2><button class="secondary-button" id="cpClose" type="button">Close</button></div>
+  <div class="about-body">
+    <p class="vm-note" id="cpIntro">Each cutover takes one checkpoint of the new VM before its first start, so Go back can return to that moment. It is removed once the VM passed its checks. A kept checkpoint grows while the VM runs, blocks application-aware backups and loses everything written since if it is applied.</p>
+    <div class="dock-row"><button class="secondary-button" id="cpScan" type="button" title="Lists every checkpoint on each Hyper-V host and cluster node. Changes nothing.">Check every host now</button><span class="vm-note" id="cpScanAt"></span></div>
+    <h3 class="cp-sub">Needs cleanup</h3>
+    <table class="cp-table" data-sort-key="cp-owned"><thead><tr><th>VM</th><th>Host</th><th>Age</th><th>State</th><th>Action</th></tr></thead><tbody id="cpOwned"></tbody></table>
+    <h3 class="cp-sub">Found on the hosts</h3>
+    <table class="cp-table" data-sort-key="cp-found"><thead><tr><th>VM</th><th>Host</th><th>Checkpoint</th><th>Age</th><th>Made by</th><th>Note</th></tr></thead><tbody id="cpFound"></tbody></table>
+  </div>
+</dialog>
 <dialog class="shortcuts-dialog restore-dialog rb-dialog" id="rbDialog" aria-labelledby="rbDialogTitle">
   <div class="shortcuts-head"><h2 id="rbDialogTitle">Roll back</h2></div>
   <div class="restore-dialog-body">
@@ -2916,9 +2937,9 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         <label class="vm-field">Points of a disk use at most (% of its size, 0 for no limit)<input id="ptMaxPct" type="text" inputmode="numeric" maxlength="4"></label>
         <label class="vm-field">Keep free on the copies' volume (% of its size)<input id="ptFreePct" type="text" inputmode="numeric" maxlength="2"></label>
         <label class="vm-field">and at least (GB)<input id="ptFreeGB" type="text" inputmode="numeric" maxlength="6"></label>
-        <label class="vm-field">Keep checkpoints of new VMs for (hours)<input id="ptCpHours" type="text" inputmode="numeric" maxlength="3"></label>
+        <label class="vm-field">Warn about a kept checkpoint after (hours)<input id="ptCpHours" type="text" inputmode="numeric" maxlength="3"></label>
       </div>
-      <label class="cfm-style"><input type="checkbox" id="ptCheckpoint"><span><strong>Checkpoint each new Hyper-V VM before its first start, and before Fix up now</strong><small>A cutover takes a checkpoint of the new VM just before it starts, so Go back returns it to the moment before Windows first ran on Hyper-V and before the fix-up changed anything. Going back shuts the guest down (never turns it off), applies the checkpoint and starts the VM again. The checkpoint is removed by itself after the hours above, once the VM's fix-up has finished; one whose fix-up failed stays until you remove it.</small></span></label>
+      <label class="cfm-style"><input type="checkbox" id="ptCheckpoint"><span><strong>Checkpoint each new Hyper-V VM before its first start, and before Fix up now</strong><small>A cutover takes a checkpoint of the new VM just before it starts, so Go back returns it to the moment before Windows first ran on Hyper-V and before the fix-up changed anything. Going back shuts the guest down (never turns it off), applies the checkpoint and starts the VM again. The checkpoint is removed by itself, merged while the VM runs, once Windows answers and the fix-up and any SQL Server or domain controller checks pass. One kept longer than the hours above is shown as a risk, because applying it loses data and it blocks application-aware backups.</small></span></label>
       <div class="about-actions"><button class="primary-button" id="ptSave" type="button">Save</button><button class="secondary-button" id="ptDefaultsButton" type="button">Use the recommended values</button></div>
       <div class="helper" id="ptStatus" role="status" aria-live="polite"></div>
     </fieldset>
@@ -5478,11 +5499,16 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     else{lc.classList.add('warning');lc.appendChild(el('span','',host&&d.physicalNics?'Its network layout is not saved in this plan yet. Save it before you remove the host from vCenter; without it the tool has to guess which port did what after the rebuild.':'Its network layout is not saved, and the vCenter read shown in Discovery has no network details for it. Read vCenter in Discovery while the host is still in it, then save its layout here; without it the tool has to guess which port did what after the rebuild.'));
       var sl2=hbButton('Save this host\'s layout now','hbSaveLayout',function(){var go=function(){vmPost('/api/hvbuild/layout',{host:node.esxi},'hbSaveStatus',function(err,data){if(!err){hbStatus('Saved the network layout of '+node.esxi+' in the plan.',false);if(data&&data.plan&&!hbDirty){hbPlan=hbClone(data.plan);hbRenderEditor();}}});};if(hbDirty){hbSave(function(e){if(!e){go();}});}else{go();}});hbOff(sl2,!host);lc.appendChild(sl2);}
     ol.appendChild(lc);
+    // Retirement gate: no host leaves while a migrated VM still has a
+    // checkpoint of this application (it would be the only way back).
+    var kcp=tcKept(),cg=el('li','hb-cp-gate '+(kcp.length?'warning':'good'));cg.setAttribute('data-hb-cpgate',kcp.length?'blocked':'clear');
+    cg.appendChild(el('span','',kcp.length?'Not yet: '+kcp.length+' migrated VM'+(kcp.length===1?' still has':'s still have')+' a checkpoint ('+kcp.slice(0,4).map(function(c){return c.vm;}).join(', ')+(kcp.length>4?', \u2026':'')+'). Remove them before you retire this host.':'No migrated VM still has a checkpoint of this application.'));
+    if(kcp.length){var cr=hbButton('Review checkpoints\u2026','hbCpGate',cpOpen);cg.appendChild(cr);}ol.appendChild(cg);
     ol.appendChild(el('li','','In vSphere, put it in maintenance mode and remove it from vCenter. Nothing here changes ESXi.'));
     var dom=(hbState()||{}).existing&&((hbState()||{}).existing.template||{}).domain||'';
     var li3=el('li','');li3.appendChild(el('span','','Install Windows Server 2016 or later on it'+(d.managementIp?', give it the management address '+d.managementIp+(d.defaultGateway?' (gateway '+d.defaultGateway+')':''):'')+', join it to '+(dom?'the domain '+dom:'the domain')+', and name it:'));
-    var name=hbInput(node,'name','New Windows name',{max:253,placeholder:'Type its Windows name',id:'hbNextName',input:function(raw){if(go){hbOff(go,!trimText(raw));go.textContent=(trimText(raw)||'It')+' is ready: read it';}},change:hbRenderSoon});li3.appendChild(name);li3.appendChild(hbButton('Install it hands-off\u2026','hbNextFirstBoot',function(){hbFb.node=node.name||node.esxi;hbFb.preview=null;hbFb.bmc=null;hbFb.cert=null;hbRenderEditor();var c=byId('hbFirstBoot');if(c){if(c.parentNode.tagName==='DETAILS'){c.parentNode.open=true;}c.scrollIntoView({block:'start'});}hbFbPreview();}));ol.appendChild(li3);
-    var li4=el('li','');li4.appendChild(el('span','',plan.cluster&&plan.cluster.join?'Read it, then run the steps below: they set it up like the other nodes and join it to '+plan.cluster.name+'.':'Read it, then run the steps below to set it up like the other nodes.'));go=hbButton((node.name||'It')+' is ready: read it','hbNextReady',function(){node.later=false;hbMine(node,'later');hbDirty=true;hbSave(function(err){if(!err){hbReadNodes();}});},'primary-button');hbOff(go,!trimText(node.name));li4.appendChild(go);ol.appendChild(li4);
+    var name=hbInput(node,'name','New Windows name',{max:253,placeholder:'Type its Windows name',id:'hbNextName',input:function(raw){if(go){hbOff(go,!trimText(raw)||tcKept().length>0);go.textContent=(trimText(raw)||'It')+' is ready: read it';}},change:hbRenderSoon});li3.appendChild(name);li3.appendChild(hbButton('Install it hands-off\u2026','hbNextFirstBoot',function(){hbFb.node=node.name||node.esxi;hbFb.preview=null;hbFb.bmc=null;hbFb.cert=null;hbRenderEditor();var c=byId('hbFirstBoot');if(c){if(c.parentNode.tagName==='DETAILS'){c.parentNode.open=true;}c.scrollIntoView({block:'start'});}hbFbPreview();}));ol.appendChild(li3);
+    var li4=el('li','');li4.appendChild(el('span','',plan.cluster&&plan.cluster.join?'Read it, then run the steps below: they set it up like the other nodes and join it to '+plan.cluster.name+'.':'Read it, then run the steps below to set it up like the other nodes.'));go=hbButton((node.name||'It')+' is ready: read it','hbNextReady',function(){node.later=false;hbMine(node,'later');hbDirty=true;hbSave(function(err){if(!err){hbReadNodes();}});},'primary-button');hbOff(go,!trimText(node.name)||kcp.length>0);if(kcp.length){offWhy(go,'A migrated VM still has a checkpoint. Remove it before this host is retired.');}li4.appendChild(go);ol.appendChild(li4);
     box.appendChild(ol);parent.appendChild(box);}
   // Hands-off first boot (hvbuild_firstboot.go): per node, Windows Setup
   // answer files from the plan and the ESXi host's saved layout, packed as an
@@ -6785,10 +6811,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
   function tcPlain(t){return String(t||'').replace(/SIMM before first start/g,'Before first start (Server Inventory and Migration Manager)').replace(/SIMM before fix-up/g,'Before fix-up (Server Inventory and Migration Manager)');}
   function tcSlot(name){var s=el('span','tc-slot');s.setAttribute('data-tc-slot',String(name||''));tcFillSlot(s);return s;}
   function tcFillSlot(slot){
-    var c=tcFor(slot.getAttribute('data-tc-slot')),sig=c?[c.id,c.state,c.busy||'',c.note||'',c.removeAfter].join('|'):'';
+    var c=tcFor(slot.getAttribute('data-tc-slot')),sig=c?[c.id,c.state,c.busy||'',c.percent||0,c.note||'',c.hold||'',c.old?1:0].join('|'):'';
     if(slot.getAttribute('data-sig')===sig){return;}var cn=c?tcPlain(c.name):'';slot.setAttribute('data-sig',sig);slot.textContent='';if(!c){return;}
-    var label=c.busy==='going back'?'Going back to its checkpoint…':(c.busy==='removing'?'Removing its checkpoint…':'Checkpoint "'+cn+'" kept until '+mpTime(c.removeAfter));
-    var chip=el('span','mp-chip'+(c.busy?' warning':''),label);chip.title=c.note||('Taken '+mpTime(c.created)+' on '+(c.host||'this host')+'.');slot.appendChild(chip);
+    var label=c.busy==='going back'?'Going back to its checkpoint…':(c.busy?'Removing its checkpoint'+(c.percent>0?' ('+c.percent+'%)':'')+'…':(c.old?'Checkpoint kept '+tcAgeText(c)+': remove it':'Checkpoint "'+cn+'" kept'));
+    var chip=el('span','mp-chip'+(c.busy||c.old?' warning':''),label);chip.setAttribute('data-tc-chip',c.id);chip.title=c.old?tcOldWhy:(c.hold||c.note||('Taken '+mpTime(c.created)+' on '+(c.host||'this host')+'.'));slot.appendChild(chip);
     if(!c.busy){
       var b=el('button','secondary-button','Go back to it…');b.type='button';b.setAttribute('data-tc-restore',c.id);b.title='Shut '+c.vm+' down through Windows, return it to "'+cn+'" and start it again';
       b.addEventListener('click',function(){openMigrateDialog({title:'Go back to "'+cn+'"',path:'/api/target-checkpoints',field:'confirm',expected:c.vm,label:"Type the VM's name to confirm",button:'Shut down and go back',
@@ -6796,11 +6822,67 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
         paragraphs:['Windows in '+c.vm+' is asked to shut down; it is never turned off. Once it is off, the checkpoint "'+cn+'" is applied and the VM is started again. A VM that does not shut down within ten minutes is left running and unchanged.'],
         body:{action:'restore',id:c.id}});});
       slot.appendChild(b);
-      var r=el('button','link-button','Remove now');r.type='button';r.setAttribute('data-tc-remove',c.id);r.title='Hyper-V merges the checkpoint into '+c.vm+'\'s disks; there is then nothing to go back to';
-      r.addEventListener('click',function(){cfmAsk({title:'Remove the checkpoint of '+c.vm+'?',text:['Hyper-V merges "'+cn+'" into the VM\'s disks while it runs. You cannot go back to it afterwards.'],button:'Remove checkpoint'},function(){request('POST','/api/target-checkpoints',{action:'remove',id:c.id},function(err){if(err){notice('The checkpoint was not removed: '+err,true);}});});});
+      var r=el('button',c.old?'primary-button':'link-button','Remove now…');r.type='button';r.setAttribute('data-tc-remove',c.id);r.setAttribute('aria-haspopup','dialog');r.title='Hyper-V merges the checkpoint into '+c.vm+'\'s disks while it runs; there is then nothing to go back to';
+      r.addEventListener('click',function(){tcRemoveAsk(c);});
       slot.appendChild(r);
     }
     if(c.note&&/failed|Not removed/.test(c.note)){slot.appendChild(errLine(c.note,'mp-why','tc:'+c.id));}
+  }
+  // Checkpoints of new VMs: their age, the warning about old ones, the
+  // confirmed removal, and the Needs cleanup window (cpDialog).
+  var tcOldWhy='This checkpoint is now a data-loss risk if applied, and it blocks application-aware backups. Remove it.';
+  function tcSigFor(name){var n=String(name||'').toLowerCase();return vmArr(latestState&&latestState.targetCheckpoints).filter(function(c){return String(c.vm).toLowerCase()===n;}).map(function(c){return [c.id,c.state,c.busy||'',c.percent||0,c.old?1:0,c.hold||'',c.note||''].join('|');}).join(';');}
+  function tcAgeText(c){var t=new Date(c.created).getTime();if(!t){return '';}return mpDuration(Math.max(0,(Date.now()-t)/1000));}
+  function tcKept(){return vmArr(latestState&&latestState.targetCheckpoints).filter(function(c){return c.state==='kept'||c.state==='restored';});}
+  function tcNeedsHand(c){return !!(c.old||(c.note&&/failed|Not removed/.test(c.note))||(c.hold&&/failed/.test(c.hold)));}
+  function tcRemoveAsk(c){var cn=tcPlain(c.name);openMigrateDialog({title:'Remove the checkpoint of '+c.vm,path:'/api/target-checkpoints',field:'confirm',expected:c.vm,label:"Type the VM's name to confirm",button:'Remove checkpoint',
+    understand:'I understand '+c.vm+' can no longer go back to "'+cn+'"',
+    paragraphs:['Hyper-V merges "'+cn+'" into the disks of '+c.vm+' while it keeps running. The merge shows its progress here, and the step is done only once Hyper-V lists no checkpoint and no .avhdx disk for it.','Only this checkpoint, made by this application, is removed; nothing else on the VM or the host changes.'],
+    body:{action:'remove',id:c.id}});}
+  function cpBannerRender(){
+    var kept=tcKept(),old=kept.filter(function(c){return c.old;}),hand=kept.filter(tcNeedsHand),sc=latestState&&latestState.targetCheckpointScan,foreign=vmArr(sc&&sc.findings).filter(function(f){return !f.owned&&f.status==='fail';});
+    var bans=document.querySelectorAll('[data-cp-banner]');
+    var sig=JSON.stringify([old.length,hand.length,old.map(function(c){return c.vm;})]);
+    for(var i=0;i<bans.length;i++){var b=bans[i];if(b.getAttribute('data-sig')===sig){continue;}b.setAttribute('data-sig',sig);b.textContent='';
+      if(!hand.length){b.classList.add('hidden');continue;}b.classList.remove('hidden');
+      var names=hand.slice(0,3).map(function(c){return c.vm;}).join(', ')+(hand.length>3?' and '+(hand.length-3)+' more':'');
+      b.appendChild(el('strong','',old.length?(old.length===1?'A checkpoint of '+old[0].vm+' is '+tcAgeText(old[0])+' old. ':old.length+' checkpoints of new VMs are over a day old. '):'Checkpoints need cleanup: '+names+'. '));
+      b.appendChild(document.createTextNode(old.length?'Applying one now loses data, and they block application-aware backups. Remove them.':'Their removal did not finish.'));
+      var bt=el('button','secondary-button','Review checkpoints…');bt.type='button';bt.setAttribute('aria-haspopup','dialog');bt.setAttribute('data-cp-open','1');bt.addEventListener('click',cpOpen);b.appendChild(bt);}
+    if(byId('cpDialog')&&byId('cpDialog').open){cpRender();}
+    void foreign;
+  }
+  function cpOpen(){cpRender();actShow(byId('cpDialog'),true);}
+  function cpRender(){
+    var kept=tcKept(),tb=byId('cpOwned'),sc=latestState&&latestState.targetCheckpointScan;if(!tb){return;}
+    var sig=JSON.stringify([kept,sc]);if(tb.getAttribute('data-sig')===sig){return;}tb.setAttribute('data-sig',sig);tb.textContent='';
+    if(!kept.length){var tr=el('tr'),td=el('td','vm-note','No checkpoint made by this application is kept.');td.colSpan=5;tr.appendChild(td);tb.appendChild(tr);}
+    kept.forEach(function(c){var tr=el('tr');tr.setAttribute('data-cp-row',c.id);tr.appendChild(el('td','selectable',c.vm));tr.appendChild(el('td','',c.host||'This host'));tr.appendChild(el('td','',tcAgeText(c)));
+      var st=el('td','',c.busy?(c.busy==='going back'?'Going back…':'Removing'+(c.percent>0?' '+c.percent+'%':'')+'…'):(c.old?tcOldWhy:(c.hold||c.note||'Kept until the VM passes its checks.')));if(c.old){st.className='cp-old';}tr.appendChild(st);
+      var ac=el('td');if(!c.busy){var r=el('button',c.old?'primary-button':'secondary-button','Remove…');r.type='button';r.setAttribute('data-cp-remove',c.id);r.addEventListener('click',function(){tcRemoveAsk(c);});ac.appendChild(r);}else{ac.appendChild(dpBar(c.percent>0?c.percent:0,!(c.percent>0),'','Removing the checkpoint of '+c.vm));}tr.appendChild(ac);tb.appendChild(tr);});
+    var fb=byId('cpFound');fb.textContent='';var finds=vmArr(sc&&sc.findings);
+    byId('cpScanAt').textContent=sc&&sc.running?'Checking the hosts…':(sc&&mpTime(sc.at)?'Hosts checked '+mpTime(sc.at)+(vmArr(sc.computers).length?': '+sc.computers.join(', '):'')+'.':'The hosts have not been checked yet.');
+    byId('cpScan').disabled=!!(sc&&sc.running);
+    Object.keys((sc&&sc.errors)||{}).forEach(function(k){var tr=el('tr','cp-err'),td=el('td','',k+' did not answer: '+acFirst(sc.errors[k]));td.colSpan=6;tr.appendChild(td);fb.appendChild(tr);});
+    if(!finds.length){var tr=el('tr'),td=el('td','vm-note',sc&&mpTime(sc.at)?'No checkpoints on the hosts.':'Check every host now to list every checkpoint.');td.colSpan=6;tr.appendChild(td);fb.appendChild(tr);}
+    finds.forEach(function(f){var tr=el('tr','cp-'+f.status);tr.setAttribute('data-cp-found',f.vm+'|'+(f.checkpointId||''));tr.appendChild(el('td','selectable',f.vm));tr.appendChild(el('td','',f.computer));tr.appendChild(el('td','selectable',f.name?tcPlain(f.name):(vmArr(f.avhdx).length?'.avhdx disk with no checkpoint':'')));
+      tr.appendChild(el('td','',mpTime(f.created)?mpDuration(Math.max(0,(Date.now()-new Date(f.created).getTime())/1000)):''));tr.appendChild(el('td','',f.owned?'This application':'Not made by this application'));tr.appendChild(el('td','',f.note||''));fb.appendChild(tr);});
+  }
+  byId('cpClose').addEventListener('click',function(){actShow(byId('cpDialog'),false);});
+  byId('cpScan').addEventListener('click',function(){var b=byId('cpScan');b.disabled=true;byId('cpScanAt').textContent='Checking the hosts…';request('POST','/api/target-checkpoints',{action:'scan'},function(err,data){if(err){b.disabled=false;notice(data&&data.say?data:err,true);}});});
+  // The checklist step of a cut-over VM (acPanel).
+  function acCpItem(c){
+    var list=vmArr(latestState&&latestState.targetCheckpoints).filter(function(x){return String(x.vm).toLowerCase()===String(c.name).toLowerCase()&&(!c.hyperVId||!x.hyperVId||String(x.hyperVId).toLowerCase()===String(c.hyperVId).toLowerCase());});
+    if(!list.length){return null;}
+    var cp=list.filter(function(x){return x.state==='kept'||x.state==='restored';})[0]||list[list.length-1],it={key:'checkpoint',label:'First-start checkpoint'};
+    if(cp.state==='removed'){it.state='ok';it.text='Removed'+(mpTime(cp.removedAt||cp.updated)?' '+mpTime(cp.removedAt||cp.updated):'')+'; no .avhdx disk is left.';return it;}
+    if(cp.state==='gone'){it.state='skip';it.text=acFirst(cp.note)||'No longer on the VM.';return it;}
+    if(cp.state!=='kept'&&cp.state!=='restored'){it.state='skip';it.text=acFirst(cp.note)||'Not kept.';return it;}
+    if(cp.busy){it.state='run';it.text=cp.busy==='going back'?'Going back to it…':'Hyper-V is merging it into the disks'+(cp.percent>0?': '+cp.percent+'%.':'.');it.short=cp.percent>0?'Merging '+cp.percent+'%':'Merging';it.bar=cp.percent>0?cp.percent:-1;return it;}
+    var remove=acAct('Remove now…','data-tc-remove',cp.id,function(){tcRemoveAsk(cp);},'Merges the checkpoint into the disks while the VM runs');
+    if(cp.old){it.state='warn';it.text='Kept '+tcAgeText(cp)+'. '+tcOldWhy;it.action=remove;return it;}
+    if(tcNeedsHand(cp)){it.state='warn';it.text=acFirst(cp.note||cp.hold);it.action=remove;return it;}
+    it.state='run';it.wait=true;it.text=acFirst(cp.hold)||'Removed once the VM passed its checks.';it.action=remove;return it;
   }
   function rbFillSlot(slot){
     var r=rbFor(slot.getAttribute('data-rb-slot')),sig=r?r.id+'|'+r.state:'';
@@ -6829,6 +6911,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     setToolBadge('rollbackBadge',rb.running?'Running':(open?String(open):''));
     var slots=document.querySelectorAll('[data-rb-slot]');for(var i=0;i<slots.length;i++){rbFillSlot(slots[i]);}
     var tcs=document.querySelectorAll('[data-tc-slot]');for(var j=0;j<tcs.length;j++){tcFillSlot(tcs[j]);}
+    cpBannerRender();
     var err=byId('rbError');err.textContent=rb.error?'The rollback records could not be read: '+rb.error:'';err.classList.toggle('hidden',!rb.error);
     if(rbDialogRec){var cur=rbFind(rbDialogRec.id);if(cur){rbDialogRec=cur;}rbSyncDialog();}
     // Roll back lists cards, not a table: Sort by orders them (rule 105) and is remembered.
@@ -7910,10 +7993,10 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     request('GET','/api/vddk',null,function(err,data){if(err){vddkShow(null,err,true);return;}byId('vddkFolder').value=(data.vddk&&data.vddk.folder)||'';vddkShow(data.vddk);});
   }
   // Recovery points of copies (vmpoints.go, /api/recovery-points).
-  var ptDefaults={keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,noCheckpoint:false,checkpointHours:72};
-  function ptSetFill(p){p=p||(latestState&&latestState.recoveryPoints)||ptDefaults;byId('ptKeep').value=String(p.keep);byId('ptHours').value=String(p.maxHours);byId('ptMaxPct').value=String(p.maxPercent);byId('ptFreePct').value=String(p.minFreePercent);byId('ptFreeGB').value=String(p.minFreeGB);byId('ptCpHours').value=String(p.checkpointHours||72);byId('ptCheckpoint').checked=!p.noCheckpoint;byId('ptStatus').textContent='';byId('ptStatus').className='helper';}
+  var ptDefaults={keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,noCheckpoint:false,checkpointHours:72,checkpointWarnHours:24};
+  function ptSetFill(p){p=p||(latestState&&latestState.recoveryPoints)||ptDefaults;byId('ptKeep').value=String(p.keep);byId('ptHours').value=String(p.maxHours);byId('ptMaxPct').value=String(p.maxPercent);byId('ptFreePct').value=String(p.minFreePercent);byId('ptFreeGB').value=String(p.minFreeGB);byId('ptCpHours').value=String(p.checkpointWarnHours||24);byId('ptCheckpoint').checked=!p.noCheckpoint;byId('ptStatus').textContent='';byId('ptStatus').className='helper';}
   function ptSetSave(){
-    var v={keep:pgNum('ptKeep'),maxHours:pgNum('ptHours'),maxPercent:pgNum('ptMaxPct'),minFreePercent:pgNum('ptFreePct'),minFreeGB:pgNum('ptFreeGB'),checkpointHours:pgNum('ptCpHours'),noCheckpoint:!byId('ptCheckpoint').checked},st=byId('ptStatus');
+    var v={keep:pgNum('ptKeep'),maxHours:pgNum('ptHours'),maxPercent:pgNum('ptMaxPct'),minFreePercent:pgNum('ptFreePct'),minFreeGB:pgNum('ptFreeGB'),checkpointHours:((latestState&&latestState.recoveryPoints)||ptDefaults).checkpointHours||72,checkpointWarnHours:pgNum('ptCpHours'),noCheckpoint:!byId('ptCheckpoint').checked},st=byId('ptStatus');
     for(var k in v){if(typeof v[k]==='number'&&isNaN(v[k])){st.textContent='Type each value as a whole number.';st.className='helper error';return;}}
     byId('ptSave').disabled=true;st.textContent='Saving…';st.className='helper';
     request('POST','/api/recovery-points',v,function(err){byId('ptSave').disabled=false;if(err){st.textContent=err;st.className='helper error';return;}if(latestState){latestState.recoveryPoints=v;}st.textContent=v.keep?'Saved. The next copy rounds keep up to '+v.keep+' earlier points.':'Saved. Copies keep only the newest copy; earlier points are removed after the next round.';});
@@ -14311,7 +14394,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var r=shown.filter(function(x){return x.key===want;})[0];
     if(!r){dpShow(d,'Nothing selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a server in the list to see its messages, actions and details here.'));});return;}
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(r.name).toLowerCase();})[0]||null;
-    var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,vmArr((vmwareState()||{}).targetCheckpoints).length,vaSig()]);
+    var sig=JSON.stringify([r,fx,typeof rbFor==='function'?rbFor(r.name):null,tcSigFor(r.name),vaSig()]);
     dpShow(d,r.name,dpChips(el('span','as-chip '+(asStateClass[r.state]||''),r.stateText),r),sig,function(f,lead){
       var b=el('button','secondary-button',{job:'Open job',agent:'Open',plan:'Open plan',move:'Open in Move VMs',vm:'Open VM',task:'Open'}[r.kind]||'Open');b.type='button';b.setAttribute('data-as-open',r.key);b.setAttribute('data-dp-default','');lead.appendChild(b);
       if(r.kind==='plan'&&r.state==='failed'){var rt=el('button','secondary-button','Retry');rt.type='button';rt.setAttribute('data-as-retry',r.key);rt.title='Copies '+r.name+' again now';rt.addEventListener('click',function(){asRetryRow(r);});lead.appendChild(rt);}
@@ -16961,7 +17044,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var s={syncMinutes:Number(byId('mpSync').value),concurrency:Number(byId('mpConcurrency').value),copyRoot:trimText(byId('mpCopyRoot').value),vmFolder:trimText(byId('mpVMFolder').value),testSwitch:byId('mpTestSwitch').value,keepMac:byId('mpKeepMac').checked,newIdentity:!byId('mpKeepIdentity').checked,keepTimeSync:!byId('mpTimeSyncOff').checked,trustRoleCBT:!byId('mpRoleFullRead').checked,skipRoleGate:!byId('mpRoleGate').checked,startVms:byId('mpStartVMs').checked,cluster:byId('mpCluster').checked,quiesce:byId('mpQuiesce').checked,disconnectSource:byId('mpDisconnect').checked,keepSourceName:!byId('mpMarkSource').checked,renameAfterHours:byId('mpMarkSource').checked?Number(byId('mpRenameAfter').value)||0:0,ejectMedia:byId('mpEject').checked,fixUp:byId('mpFixUp').checked,
       throttle:{businessMbps:Number(trimText(byId('mpBizMbps').value)||0),limitMbps:Number(trimText(byId('mpOffMbps').value)||0),businessStart:Number(byId('mpBizStart').value),businessEnd:Number(byId('mpBizEnd').value)},
       waves:mpWaveLimitsFromForm()};
-    if(byId('mpPoints').value!==''){var gp=(latestState&&latestState.recoveryPoints)||ptDefaults;s.points={keep:Number(byId('mpPoints').value),maxHours:gp.maxHours,minFreePercent:gp.minFreePercent,minFreeGB:gp.minFreeGB,maxPercent:gp.maxPercent,noCheckpoint:!!gp.noCheckpoint,checkpointHours:gp.checkpointHours||72};}
+    if(byId('mpPoints').value!==''){var gp=(latestState&&latestState.recoveryPoints)||ptDefaults;s.points={keep:Number(byId('mpPoints').value),maxHours:gp.maxHours,minFreePercent:gp.minFreePercent,minFreeGB:gp.minFreeGB,maxPercent:gp.maxPercent,noCheckpoint:!!gp.noCheckpoint,checkpointHours:gp.checkpointHours||72,checkpointWarnHours:gp.checkpointWarnHours||24};}
     if(byId('mpStartMode').value==='at'&&byId('mpStartAt').value){s.startAt=new Date(byId('mpStartAt').value).toISOString();}
     // A plan run against another Hyper-V host keeps its host and node.
     if(mpEditing&&mpEditing.remoteHost){s.remoteHost=mpEditing.remoteHost;s.node=mpEditing.node||'';}
@@ -17822,8 +17905,8 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var box=el('div','ac');box.setAttribute('data-ac',c.name);
     var det=el('details','ac-details');
     c.openDetails=function(steps){det.open=true;var s=det.querySelector('details.vm-fixup-steps');if(steps&&s){s.open=true;}if(det.scrollIntoView){det.scrollIntoView({block:'nearest'});}};
-    var items=[acCopyItem(c),acOldItem(c),acHAItem(c),acFixItem(c),acRoleItem(c),acCxItem(c)].filter(Boolean);
-    var rb=rbFor(c.name),need=items.filter(function(i){return i.state==='fail'||i.state==='warn'||(i.state==='todo'&&i.action);}),running=items.some(function(i){return i.state==='run';});
+    var items=[acCopyItem(c),acOldItem(c),acHAItem(c),acFixItem(c),acRoleItem(c),acCpItem(c),acCxItem(c)].filter(Boolean);
+    var rb=rbFor(c.name),need=items.filter(function(i){return i.state==='fail'||i.state==='warn'||(i.state==='todo'&&i.action);}),running=items.some(function(i){return i.state==='run'&&!i.wait;});
     var where='Hyper-V'+(c.host?' ('+c.host+')':''),tone,head,short;
     var rcBad=items.filter(function(i){return i.key==='roles'&&i.state==='fail';})[0],rcUnr=items.filter(function(i){return i.key==='roles'&&i.unreached;})[0];
     if(rb&&rb.state==='running'){tone='warning';head='Rolling back: the new VM is turned off and the old one started again.';short='Rolling back';}
@@ -18108,7 +18191,7 @@ sudo ./simm-agent-linux-amd64 --agent-install</pre><button class="secondary-butt
     var v=shown.filter(function(x){return mpKey(x)===want;})[0];if(v&&p.all){p=mpPlanOfVM(v)||p;}
     if(!v){dpShow(d,'No VM selected',null,'none',function(f){f.appendChild(el('p','dp-empty','Pick a VM in the list to see its messages, actions and settings here.'));});return;}
     var fx=vmArr((vmwareState()||{}).fixups).filter(function(x){return String(x.vm).toLowerCase()===String(v.name).toLowerCase();})[0]||null;
-    var sig=JSON.stringify([v,p.id,p.paused,p.settings,fx,rcStatusOf(v.name),typeof rbFor==='function'?rbFor(v.name):null,(mpState||{}).cutovers&&(mpState.cutovers[v.name]||null),vmArr((vmwareState()||{}).targetCheckpoints).length]);
+    var sig=JSON.stringify([v,p.id,p.paused,p.settings,fx,rcStatusOf(v.name),typeof rbFor==='function'?rbFor(v.name):null,(mpState||{}).cutovers&&(mpState.cutovers[v.name]||null),tcSigFor(v.name)]);
     var chip=el('span','mp-chip '+(mpRolledBack(v)?'warning':({ready:'good',done:'good',failed:'danger',testing:'warning'}[v.state]||'')),mpRolledBack(v)?'Rolled back':(mpStateNames[v.state]||v.state));
     dpShow(d,v.name,dpChips(chip,v),sig,function(f,lead){
       var split=el('div','dp-split'),main=el('div','dp-main'),cell=mpStateCell(v);while(cell.firstChild){main.appendChild(cell.firstChild);}split.appendChild(main);

@@ -165,8 +165,9 @@ async function fixture(browser,old=false){
    if(req.headers['x-app-token']!=='workspace-test'){send(403,{});return;}
    let body='';for await(const chunk of req)body+=chunk;const data=body?JSON.parse(body):{};pointCalls.push({path:url.pathname,method:req.method,body:data});
    if(url.pathname==='/api/recovery-points'){if(data.keep>96){send(400,{ok:false,error:'Keep 0 to 96 earlier recovery points.'});return;}state.recoveryPoints=data;send(200,{ok:true,recoveryPoints:data});return;}
+   if(data.action==='scan'){state.targetCheckpointScan=Object.assign({},state.targetCheckpointScan||{},{running:true});send(200,{ok:true});return;}
    const c=(state.targetCheckpoints||[]).find(x=>x.id===data.id);if(!c){send(400,{ok:false,error:'That checkpoint is not recorded here.'});return;}
-   if(data.action==='restore'&&data.confirm!==c.vm){send(400,{ok:false,error:'Confirm with the VM\'s name, '+c.vm+'.'});return;}
+   if((data.action==='restore'||data.action==='remove')&&data.confirm!==c.vm){send(400,{ok:false,error:'Confirm with the VM\'s name, '+c.vm+'.'});return;}
    c.busy=data.action==='restore'?'going back':'removing';send(200,{ok:true,checkpoints:state.targetCheckpoints});return;
   }
   if(url.pathname==='/api/production'){
@@ -4089,7 +4090,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   const row=f.page.locator('#mpPane');
   await f.page.waitForFunction(()=>{const x=document.querySelector('#mpPane [data-ac-step="fixup"]');return x&&x.getAttribute('data-ac-state')==='run';});
   assert.equal(await row.locator('[data-ac-head]').textContent(),'Moved to Hyper-V (HV02). Finishing setup…');
-  assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run']);
+  assert.deepEqual(await row.locator('[data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:run','checkpoint:run']);
   const vis=await row.evaluate(r=>{const out=[];r.querySelectorAll('button').forEach(b=>{if(b.offsetParent&&!b.closest('details:not([open]) > :not(summary)')){out.push(b.textContent);}});return out;});
   assert(!vis.includes('Check again'),'no unlabelled Check again: '+vis.join(', '));
   assert.equal(vis.filter(t=>/Check/.test(t)&&t!=='Check now').length,0,'rechecks wait under Details: '+vis.join(', '));
@@ -4112,7 +4113,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   f.servers.rows=[{key:'plan:p7|vm-app01',kind:'plan',plan:'p7',vm:'vm-app01',name:'APP01',method:'Migration plan',state:'cutover',stateText:'Cut over',percent:-1,lagSeconds:-1,actions:[],
    consoles:[{label:'New VM',target:{platform:'hyperv',id:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',name:'APP01',host:'HV02'}}]}];
   await goTool(f,'servers');await f.page.waitForSelector('#asPane [data-ac="APP01"]');
-  assert.deepEqual(await f.page.locator('#asPane [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail']);
+  assert.deepEqual(await f.page.locator('#asPane [data-ac-step]').evaluateAll(l=>l.map(x=>x.getAttribute('data-ac-step')+':'+x.getAttribute('data-ac-state'))),['copy:ok','oldvm:ok','ha:ok','fixup:fail','checkpoint:run']);
   // The checklist replaces the messages, never the row's consoles (3.5.1
   // dropped them, so a cut-over VM had no New VM console here).
   await f.page.waitForFunction(()=>Array.prototype.some.call(document.querySelectorAll('#asPane .dp-tasks .dp-task'),b=>b.getAttribute('data-label')==='New VM console'));
@@ -5999,7 +6000,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   const cut=f.planCalls.find(c=>c.body.action==='cutover');assert(cut&&cut.body.point===pts[2].at&&cut.body.confirm==='Wave 1'&&cut.body.at==='now',JSON.stringify(cut&&cut.body));
   // The cut-over VM keeps its first start checkpoint: Go back asks first, then sends the VM's name.
   const web=await mpPick(f,'WEB02');await web.locator('details.ac-details > summary').click();await web.locator('[data-tc-restore="tc1"]').waitFor();
-  assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept until'));
+  assert((await web.textContent()).includes('Checkpoint "Before first start (Server Inventory and Migration Manager)" kept'));
   await web.locator('[data-tc-restore="tc1"]').click();await f.page.waitForSelector('#migrateDialog[open]');
   await f.page.locator('#migrateConfirmInput').fill('WEB02');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
   const back=f.pointCalls.find(c=>c.path==='/api/target-checkpoints');assert(back&&back.body.action==='restore'&&back.body.confirm==='WEB02'&&back.body.id==='tc1',JSON.stringify(back));
@@ -6012,7 +6013,33 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert.equal(await f.page.locator('#ptKeep').inputValue(),'8');assert(await f.page.locator('#ptCheckpoint').isChecked());
   await f.page.locator('#ptKeep').fill('12');await f.page.locator('#ptCpHours').fill('24');await f.page.locator('#ptSave').click();
   await f.page.waitForFunction(()=>document.querySelector('#ptStatus').textContent.startsWith('Saved'));
-  const saved=f.pointCalls.find(c=>c.path==='/api/recovery-points'&&c.method==='POST');assert(saved&&saved.body.keep===12&&saved.body.checkpointHours===24&&saved.body.noCheckpoint===false,JSON.stringify(saved&&saved.body));
+  const saved=f.pointCalls.find(c=>c.path==='/api/recovery-points'&&c.method==='POST');assert(saved&&saved.body.keep===12&&saved.body.checkpointWarnHours===24&&saved.body.noCheckpoint===false,JSON.stringify(saved&&saved.body));
+  assert.deepEqual(f.dialogs,[]);
+ }finally{await f.close();}});
+ await check('Checkpoints of new VMs: an old one warns on the lists, Needs cleanup lists ours with Remove and others without, removal is confirmed by name, and a host is not retired while one is kept',async()=>{const f=await fixture(browser);try{
+  const at=h=>new Date(Date.now()-h*3600000).toISOString();
+  f.plans.plans=[{id:'p1',name:'Wave 1',server:'vc01.example.com',paused:false,settings:{syncMinutes:60,concurrency:2},throttle:'no limit',summary:{total:1,waiting:0,copying:0,ready:0,testing:0,scheduled:0,done:1,failed:0},vms:[
+   {id:'vm-sql01',name:'SQL01',wave:1,state:'done',seeded:true,failures:0,hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',cutOver:at(96)}]}];
+  f.state.targetCheckpoints=[{id:'tc1',vm:'SQL01',hyperVId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',checkpointId:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'Before first start (Server Inventory and Migration Manager)',created:at(96),removeAfter:at(24),state:'kept',old:true,host:'HV02',hold:'The role checks failed, so the checkpoint is kept for Go back.'}];
+  f.state.targetCheckpointScan={at:at(1),computers:['HV01','HV02'],findings:[
+   {computer:'HV02',vm:'SQL01',vmId:'4f6c1d6e-2b1a-4c55-9d3e-0f1e2d3c4b5a',checkpointId:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',name:'Before first start (Server Inventory and Migration Manager)',created:at(96),owned:true,recordId:'tc1',old:true,status:'fail',note:'Made by this application 4 days ago.'},
+   {computer:'HV01',vm:'FILE01',vmId:'11111111-2222-3333-4444-555555555555',checkpointId:'bbbbbbbb-cccc-dddd-eeee-ffffffffffff',name:'Before patching',created:at(50),owned:false,status:'warn',note:'Not made by this application; listed only.'}]};
+  await vmwareConnected(f);
+  await goTool(f,'plans');await f.page.waitForSelector('[data-cp-banner="mp"]:not(.hidden)');
+  assert((await f.page.locator('[data-cp-banner="mp"]').textContent()).includes('Remove them.'),'the plan list warns about the old checkpoint');
+  const row=await mpPick(f,'SQL01');await row.locator('[data-ac-step="checkpoint"]').waitFor();
+  assert.equal(await row.locator('[data-ac-step="checkpoint"]').getAttribute('data-ac-state'),'warn');
+  assert((await row.locator('[data-ac-step="checkpoint"]').textContent()).includes('data-loss risk'));
+  await f.page.locator('[data-cp-banner="mp"] [data-cp-open]').click();await f.page.waitForSelector('#cpDialog[open]');
+  assert.equal(await f.page.locator('#cpOwned [data-cp-remove]').count(),1,'our checkpoint has Remove');
+  const foreign=f.page.locator('#cpFound tr',{hasText:'FILE01'});assert((await foreign.textContent()).includes('Not made by this application'));assert.equal(await foreign.locator('button').count(),0,'a checkpoint someone else made is never offered for removal');
+  await f.page.locator('#cpOwned [data-cp-remove]').click();await f.page.waitForSelector('#migrateDialog[open]');
+  await f.page.locator('#migrateConfirmInput').fill('SQL01');await f.page.locator('#migrateConfirmButton').click();await f.page.waitForFunction(()=>!document.querySelector('#migrateDialog').open);
+  const rm=f.pointCalls.find(c=>c.path==='/api/target-checkpoints'&&c.body.action==='remove');assert(rm&&rm.body.id==='tc1'&&rm.body.confirm==='SQL01',JSON.stringify(rm&&rm.body));
+  await f.page.locator('#cpScan').click();for(let i=0;i<50&&!f.pointCalls.some(c=>c.body.action==='scan');i++){await f.page.waitForTimeout(100);}
+  assert(f.pointCalls.some(c=>c.body.action==='scan'),'Check every host now asks for a scan');
+  await f.page.locator('#cpClose').click();
+  await goTool(f,'servers');await f.page.waitForSelector('[data-cp-banner="as"]:not(.hidden)');
   assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Migration plans: VMs are picked from the inventory, tiles filter the list, live progress shows speed and time left, and cutover needs selected in-sync VMs and the typed plan name',async()=>{const f=await fixture(browser);try{

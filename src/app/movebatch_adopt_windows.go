@@ -33,6 +33,9 @@ func (t *mbHostTarget) AfterAdopt(ctx context.Context, plan *mbPlan, vm *mbVM, i
 	a.mu.Lock()
 	connect := a.vmware.connectFor(plan.Server)
 	a.mu.Unlock()
+	// A checkpoint the cutover took before its failed start is recorded
+	// now, so it is removed like any other (never left behind).
+	a.tcAdoptOn(ctx, host, id, vm.Name, log)
 	a.cxBeginAfterCutover(plan, m, id, host, folder)
 	own := mbSettingsFor(plan.Settings, vm)
 	return a.afterCutover(ctx, m, id, host, running, own.DisconnectSource, own.KeepSourceName, own.FixUp, connect, folder, plan.Name, log)

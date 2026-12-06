@@ -53,6 +53,8 @@ func (a *application) startPlans() {
 		}
 		a.vmLogFiles().Act(vmAction{VM: f.VM, Action: "Fix up", By: "Application", Result: result, Text: text})
 		go a.startRoleChecksAfterFixup(f)
+		// The first-start checkpoint may be removed now (tcheckpoint_cleanup.go).
+		a.kicks.Kick(waitKickKey(tcKickSweep, ""))
 	})
 	if a.update.appDataRoot != "" {
 		if err := a.roleChecks.Open(filepath.Join(a.vmwareRoot(), "role-checks.json")); err != nil {
