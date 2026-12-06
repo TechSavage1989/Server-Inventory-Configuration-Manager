@@ -471,6 +471,12 @@ installed in the new VM or on the DNS server.
 | `Msvm_ImageManagementService.GetVirtualDiskChanges` (read only) | Source Hyper-V host | Lists the blocks written since the last copy (Hyper-V resilient change tracking), so only those are read |
 | Reads of the source VM's virtual hard disks through the host's administrative shares | Computer running the move | The copy itself. The guest is shut down only at cutover, through its shutdown integration service, and the last reference point is removed after the cutover |
 
+## Kerberos only, no shells in remote reads
+
+The application reaches every other server by its DNS name, so Windows signs in with Kerberos. An IP address is turned into the server's DNS name (only when that name points back to the same address); automatic role detection and the check before a cutover never fall back to an address, and on a domain-joined computer Other servers and the SQL Server and DC check refuse an address. SentinelOne reports NTLM network sign-ins as "Lateral movement: Pass-The-Hash". The collector that Other servers runs inside a server no longer starts `winrm.cmd` (cmd.exe and cscript.exe) and no longer compiles a helper DLL in the user's temp folder.
+
+Backup products that sign in to guests with a stored account (for example Acronis application-aware backup of Hyper-V or VMware VMs, which pushes a helper into the guest's temp folder and runs it through WMI with cmd.exe and cscript.exe) raise the same alerts from the Hyper-V host; they are not this application.
+
 ## Exclusions
 
 Use the narrowest form your product allows. Prefer the signer (certificate)

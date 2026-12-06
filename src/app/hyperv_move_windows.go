@@ -55,7 +55,7 @@ func (h *hypervScriptHost) run(ctx context.Context, mode, vmID string, extra []s
 	resultPath := filepath.Join(directory, "Result.json")
 	arguments := []string{"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-Mode", mode, "-VMId", vmID, "-ResultPath", resultPath}
 	if h.host != "" {
-		arguments = append(arguments, "-ComputerName", h.host)
+		arguments = append(arguments, "-ComputerName", kerberosName(h.host))
 	}
 	arguments = append(arguments, extra...)
 	command := exec.CommandContext(ctx, h.app.powerShellPath, arguments...)

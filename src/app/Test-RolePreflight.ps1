@@ -27,6 +27,23 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 
+
+# Kerberos only (AGENTS rule 185, 2026-12-06): a server reached by its IP
+# address, or with Negotiate falling back, signs in with NTLM, which endpoint
+# protection reports as pass the hash. On a domain-joined computer the server
+# is reached by its DNS name with Kerberos only; an address is refused.
+function Get-KerberosRemoting([string]$Computer) {
+    $joined = $false
+    try { $joined = [bool](Get-WmiObject -Class Win32_ComputerSystem -ErrorAction Stop).PartOfDomain } catch { }
+    $bare = $Computer.Trim().Trim('[', ']')
+    if (-not $joined -or $bare -eq 'localhost' -or $bare -eq $env:COMPUTERNAME) { return @{} }
+    $parsed = $null
+    if ([System.Net.IPAddress]::TryParse($bare, [ref]$parsed)) {
+        throw ('Type the DNS name of ' + $Computer + ' instead of its address: Windows signs in to an address with NTLM, which endpoint protection reports as lateral movement.')
+    }
+    return @{ Authentication = 'Kerberos' }
+}
+
 function Write-Line { param([string]$Text) [Console]::Out.WriteLine($Text); [Console]::Out.Flush() }
 function Write-Log { param([string]$Message) Write-Line ('{0} [INFO] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) }
 function Write-Result {
@@ -322,6 +339,8 @@ try {
     else {
         if (-not $ComputerName) { throw 'No computer name was given.' }
         $parameters.ComputerName = $ComputerName
+        $kerberos = Get-KerberosRemoting $ComputerName
+        foreach ($key in $kerberos.Keys) { $parameters[$key] = $kerberos[$key] }
         $label = $ComputerName
     }
     Write-Log ('Checking ' + $label + ' (read only).')

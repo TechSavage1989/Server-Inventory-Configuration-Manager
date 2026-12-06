@@ -2,6 +2,8 @@
 
 The first-start checkpoint of a new Hyper-V VM no longer stays behind (rule 184): it is owned by its record, reused instead of stacked, removed by a live merge once the fix-up and role checks pass (done only when no .avhdx is left), applied then removed on Roll back, and found again on every host by the read-only Leftover checkpoints check, which lists but never removes checkpoints others made. Kept checkpoints older than 24 hours warn on the lists; a host is not retired while one is kept. The published upgrade starts from v3.5.8. Not field-validated: the merge read-back and scan on a real cluster.
 
+Remote reads avoid what endpoint protection reports as lateral movement (rule 185): servers are reached by DNS name with Kerberos (an IP address is turned into its forward-confirmed DNS name, automatic role detection never falls back to an address), and the collector reads WinRM settings with Get-WSManInstance instead of winrm.cmd and runs ACL exports without compiling a helper in temp. The SentinelOne alerts on MATCHC-DC01 on 2026-12-05 came from Acronis application-aware backup, not the app. Not field-validated: Kerberos-only remoting to a real domain from a domain-joined admin computer.
+
 ## Release preparation for 3.5.15
 
 Directory containers expand in the tree and open at a Contents tab (#596, rule 178). Servers is one list with This server first, What to collect has its own page, and Recorded hosts is Discovered devices (#597, rules 172 and 125). The published upgrade starts from v3.5.8. Both still need field validation on a real domain and Windows screen.

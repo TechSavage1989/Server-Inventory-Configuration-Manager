@@ -33,75 +33,73 @@
 +                }
 +                [pscustomobject]$csvRow
 +            } | Export-Csv -Path ($BasePath + '.csv') -NoTypeInformation -Encoding UTF8 -Force
-@@ -568,0 +595,199 @@
-+
+@@ -569,0 +596,197 @@
 +# BEGIN APPROVED ACL EXPORT HELPERS
-+function Initialize-AclExportProcessType {
-+    if ('ServerInventory.AclExportProcess' -as [type]) { return }
-+    Add-Type -TypeDefinition @'
-+using System;
-+using System.Diagnostics;
-+using System.IO;
-+using System.Text;
-+using System.Threading.Tasks;
-+namespace ServerInventory {
-+    public sealed class AclExportProcess : IDisposable {
-+        private Process process;
-+        private FileStream outputFile, errorFile;
-+        private Task outputCopy, errorCopy;
-+        private bool started;
-+        public bool HasExited { get { return process.HasExited; } }
-+        public int Id { get { return process.Id; } }
-+        public int ExitCode { get { return process.ExitCode; } }
-+        private static string Quote(string value) {
-+            if (value == null) value = "";
-+            StringBuilder result = new StringBuilder("\"");
-+            int slashes = 0;
-+            foreach (char c in value) {
-+                if (c == '\\') { slashes++; continue; }
-+                if (c == '"') { result.Append('\\', slashes * 2 + 1); result.Append(c); slashes = 0; continue; }
-+                result.Append('\\', slashes); slashes = 0; result.Append(c);
++function New-AclExportProcess {
++    # One owned ICACLS child whose output streams are copied to files as they
++    # arrive. Built only from .NET classes Windows already has: Add-Type would
++    # compile C# into a DLL in the user's temp folder, which endpoint
++    # protection reports as a threat (SentinelOne on a domain controller,
++    # 2026-12-06), above all during a read from another computer.
++    $owned = New-Object PSObject -Property @{ Process = $null; OutputFile = $null; ErrorFile = $null; OutputCopy = $null; ErrorCopy = $null; Started = $false }
++    $owned | Add-Member -MemberType ScriptProperty -Name HasExited -Value { $this.Process.HasExited }
++    $owned | Add-Member -MemberType ScriptProperty -Name Id -Value { $this.Process.Id }
++    $owned | Add-Member -MemberType ScriptProperty -Name ExitCode -Value { $this.Process.ExitCode }
++    $owned | Add-Member -MemberType ScriptMethod -Name Start -Value {
++        param([string]$Executable, [string[]]$Arguments, [string]$OutputPath, [string]$ErrorPath)
++        if ($null -ne $this.Process) { throw 'An ACL export process can only be started once.' }
++        $this.OutputFile = New-Object System.IO.FileStream($OutputPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 1, $true)
++        $this.ErrorFile = New-Object System.IO.FileStream($ErrorPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 1, $true)
++        $quoted = New-Object System.Collections.ArrayList
++        foreach ($argument in @($Arguments)) {
++            $value = [string]$argument
++            $text = New-Object System.Text.StringBuilder
++            [void]$text.Append([char]34)
++            $slashes = 0
++            foreach ($c in $value.ToCharArray()) {
++                if ($c -eq [char]92) { $slashes++; continue }
++                if ($c -eq [char]34) { [void]$text.Append([char]92, ($slashes * 2 + 1)); [void]$text.Append($c); $slashes = 0; continue }
++                if ($slashes -gt 0) { [void]$text.Append([char]92, $slashes) }
++                $slashes = 0
++                [void]$text.Append($c)
 +            }
-+            result.Append('\\', slashes * 2); result.Append('"'); return result.ToString();
++            if ($slashes -gt 0) { [void]$text.Append([char]92, ($slashes * 2)) }
++            [void]$text.Append([char]34)
++            [void]$quoted.Add($text.ToString())
 +        }
-+        public void Start(string executable, string[] arguments, string output, string error) {
-+            if (process != null) throw new InvalidOperationException("An ACL export process can only be started once.");
-+            outputFile = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1, true);
-+            errorFile = new FileStream(error, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1, true);
-+            ProcessStartInfo info = new ProcessStartInfo();
-+            info.FileName = executable;
-+            StringBuilder args = new StringBuilder();
-+            foreach (string argument in arguments) { if (args.Length > 0) args.Append(' '); args.Append(Quote(argument)); }
-+            info.Arguments = args.ToString(); info.UseShellExecute = false; info.CreateNoWindow = true;
-+            info.RedirectStandardOutput = true; info.RedirectStandardError = true;
-+            process = new Process(); process.StartInfo = info;
-+            if (!process.Start()) throw new InvalidOperationException("The ACL export process could not start.");
-+            started = true;
-+            outputCopy = process.StandardOutput.BaseStream.CopyToAsync(outputFile, 65536);
-+            errorCopy = process.StandardError.BaseStream.CopyToAsync(errorFile, 65536);
-+        }
-+        public bool StopOwned() {
-+            if (process == null || !started) return true;
-+            if (!process.HasExited) process.Kill();
-+            return process.WaitForExit(2000);
-+        }
-+        public bool FinishOutput() {
-+            if (!process.HasExited) return false;
-+            if (!Task.WaitAll(new Task[] { outputCopy, errorCopy }, 2000)) return false;
-+            return true;
-+        }
-+        public void Dispose() {
-+            if (process != null && started && !process.HasExited) { if (!StopOwned()) throw new InvalidOperationException("Owned ACL process termination is still pending."); }
-+            Task close = Task.Factory.StartNew(delegate {
-+                if (outputFile != null) outputFile.Dispose();
-+                if (errorFile != null) errorFile.Dispose();
-+                if (process != null) process.Dispose();
-+            });
-+            if (!close.Wait(2000)) throw new InvalidOperationException("ACL output cleanup is still pending.");
-+        }
++        $info = New-Object System.Diagnostics.ProcessStartInfo
++        $info.FileName = $Executable
++        $info.Arguments = ($quoted.ToArray() -join ' ')
++        $info.UseShellExecute = $false
++        $info.CreateNoWindow = $true
++        $info.RedirectStandardOutput = $true
++        $info.RedirectStandardError = $true
++        $child = New-Object System.Diagnostics.Process
++        $child.StartInfo = $info
++        $this.Process = $child
++        if (-not $child.Start()) { throw 'The ACL export process could not start.' }
++        $this.Started = $true
++        $this.OutputCopy = $child.StandardOutput.BaseStream.CopyToAsync($this.OutputFile, 65536)
++        $this.ErrorCopy = $child.StandardError.BaseStream.CopyToAsync($this.ErrorFile, 65536)
 +    }
-+}
-+'@ | Out-Null
++    $owned | Add-Member -MemberType ScriptMethod -Name StopOwned -Value {
++        if ($null -eq $this.Process -or -not $this.Started) { return $true }
++        if (-not $this.Process.HasExited) { $this.Process.Kill() }
++        return $this.Process.WaitForExit(2000)
++    }
++    $owned | Add-Member -MemberType ScriptMethod -Name FinishOutput -Value {
++        if (-not $this.Process.HasExited) { return $false }
++        return [System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($this.OutputCopy, $this.ErrorCopy), 2000)
++    }
++    $owned | Add-Member -MemberType ScriptMethod -Name Dispose -Value {
++        if ($null -ne $this.Process -and $this.Started -and -not $this.Process.HasExited) {
++            if (-not $this.StopOwned()) { throw 'Owned ACL process termination is still pending.' }
++        }
++        if ($null -ne $this.OutputFile) { $this.OutputFile.Dispose() }
++        if ($null -ne $this.ErrorFile) { $this.ErrorFile.Dispose() }
++        if ($null -ne $this.Process) { $this.Process.Dispose() }
++    }
++    return $owned
 +}
 +
 +function Test-AclExportSkipRequested {
@@ -135,8 +133,7 @@
 +        [Parameter(Mandatory=$true)][ValidateRange(1,3600)][int]$TimeoutSeconds,
 +        [int]$ShareIndex=1, [int]$ShareCount=1, [string]$ShareName=''
 +    )
-+    Initialize-AclExportProcessType
-+    $process = New-Object ServerInventory.AclExportProcess
++    $process = New-AclExportProcess
 +    $watch = [Diagnostics.Stopwatch]::StartNew()
 +    $state = 'Failed'; $exitCode = $null; $reason = ''; $nextHeartbeat = 0
 +    try {
@@ -233,13 +230,14 @@
 +    }
 +}
 +# END APPROVED ACL EXPORT HELPERS
-@@ -1158,0 +1384,5 @@
++
+@@ -1158,0 +1382,5 @@
 +    elseif ($Value -is [string]) {
 +        # CSV and report snapshots are already strings. Avoid one PowerShell
 +        # function invocation per cell while retaining the exact normalization below.
 +        $text = $Value
 +    }
-@@ -1289 +1519,7 @@
+@@ -1289 +1517,7 @@
 -        return $property.Value
 +        # Emit the property as one object, not as a PowerShell pipeline collection.
 +        # Enumerating here loses collection identity before ConvertTo-ReportText
@@ -248,9 +246,7 @@
 +        # A unary-comma envelope is unwrapped once by the pipeline; the original
 +        # value (including an empty or cyclic collection) remains intact.
 +        return ,$property.Value
-@@ -1318,0 +1555,10 @@
-+}
-+
+@@ -1320,0 +1555,10 @@
 +# Subnet masks are shown in full beside the prefix length (owner, 2026-11-28).
 +function ConvertTo-SubnetMaskText {
 +    param($PrefixLength, [string]$Address)
@@ -259,7 +255,9 @@
 +    $octets = @()
 +    for ($i = 0; $i -lt 4; $i++) { $bits = [Math]::Min(8, [Math]::Max(0, $prefix - (8 * $i))); $octets += [string](256 - [Math]::Pow(2, 8 - $bits)) }
 +    return ($octets -join '.')
-@@ -2210 +2456,11 @@
++}
++
+@@ -2210 +2454,11 @@
 -            Write-DocxParagraph -Writer $Writer -Text $cellText -Style 'TableText'
 +            # Flat snapshot cells share one invariant paragraph/run format. Keep
 +            # WriteString for XML escaping/character validation, never raw data.
@@ -272,20 +270,19 @@
 +            else {
 +                Write-DocxParagraph -Writer $Writer -Text $cellText -Style 'TableText'
 +            }
-@@ -2546,0 +2803 @@
+@@ -2546,0 +2801 @@
 +    $ipAddresses = @($ipAddresses | Where-Object { $null -ne $_ } | ForEach-Object { Add-Member -InputObject $_ -NotePropertyName SubnetMask -NotePropertyValue (ConvertTo-SubnetMaskText $_.PrefixLength ([string]$_.IPAddress)) -Force -PassThru })
-@@ -2692,0 +2950,6 @@
+@@ -2692,0 +2948,6 @@
 +    # BEGIN APPROVED ACL EXPORT RECOVERY GAP
 +    if ($script:aclExportsIncompleteCount -gt 0) {
 +        Add-RoleRecoveryGap -List $recoveryGaps -Severity 'High' -Requirement 'Complete recursive NTFS ACL export' -Reason ('{0} recursive ACL export(s) were timed out, skipped, failed, or unfinished. Incomplete files are not complete backups.' -f $script:aclExportsIncompleteCount) -Action 'Review the ACL export results and mapping. Obtain and validate complete backups separately; do not restore .incomplete files.'
 +    }
 +    # END APPROVED ACL EXPORT RECOVERY GAP
 +
-@@ -2722 +2985 @@
+@@ -2722 +2983 @@
 -        [pscustomobject]@{ Purpose = 'Recursive NTFS ACL backups'; Path = (Join-Path $paths.Shares 'Recursive-ICACLS-Backups'); Caution = 'Test ICACLS restore against the correct root paths.' },
 +        [pscustomobject]@{ Purpose = 'Recursive NTFS ACL backups'; Path = (Join-Path $paths.Shares 'Recursive-ICACLS-Backups'); Caution = 'Review ICACLS-Mapping.csv: only Completed rows reference complete .acl files. Never restore .incomplete files. Test restore against the correct root paths.' },
-@@ -2733,0 +2997,58 @@
-+
+@@ -2734,0 +2996,58 @@
 +    # BEGIN APPROVED PROFILE NETWORK AND ACTIVATION
 +    # Executive summary TCP/IP and activation facts, derived only from data
 +    # this collection already saved. Each value says plainly when nothing was
@@ -343,7 +340,8 @@
 +    $activationEmpty = 'Not collected'
 +    if ((Test-Path -LiteralPath ($activationPath + '.csv')) -or (Test-Path -LiteralPath ($activationPath + '.clixml'))) { $activationEmpty = 'No Windows license with a product key found' }
 +    # END APPROVED PROFILE NETWORK AND ACTIVATION
-@@ -2749,0 +3071,8 @@
++
+@@ -2749,0 +3069,8 @@
 +        # BEGIN APPROVED PROFILE NETWORK AND ACTIVATION ROWS
 +        [pscustomobject]@{ Field = 'Activation status'; Value = (& $profileText $profileActivation $activationEmpty) },
 +        [pscustomobject]@{ Field = 'IPv4 addresses'; Value = (& $profileText $profileIPv4 'None found') },
@@ -352,27 +350,44 @@
 +        [pscustomobject]@{ Field = 'Default gateway'; Value = (& $profileText $profileGateways 'None found') },
 +        [pscustomobject]@{ Field = 'DNS servers'; Value = (& $profileText $profileDns 'None found') },
 +        # END APPROVED PROFILE NETWORK AND ACTIVATION ROWS
-@@ -2878 +3207 @@
+@@ -2878 +3205 @@
 -    Add-ReportTable -Title 'IP addresses' -Rows ($ipAddresses | Where-Object { $_.IPAddress -notmatch '^fe80:' }) -Columns @('InterfaceAlias', 'AddressFamily', 'IPAddress', 'PrefixLength', 'PrefixOrigin', 'SuffixOrigin', 'AddressState', 'SkipAsSource') -MaxRows 3000
 +    Add-ReportTable -Title 'IP addresses' -Rows ($ipAddresses | Where-Object { $_.IPAddress -notmatch '^fe80:' }) -Columns @('InterfaceAlias', 'AddressFamily', 'IPAddress', 'SubnetMask', 'PrefixLength', 'PrefixOrigin', 'SuffixOrigin', 'AddressState', 'SkipAsSource') -MaxRows 3000
-@@ -2952,0 +3282,4 @@
+@@ -2952,0 +3280,4 @@
 +    # BEGIN APPROVED ACL EXPORT REPORT TABLE
 +    Add-ReportTable -Title 'Recursive NTFS ACL export results' -Rows @($script:aclExportResults) -Columns @('ShareName', 'SourcePath', 'Status', 'ElapsedSeconds', 'TimeoutSeconds', 'ExitCode', 'AclFile', 'Note') -MaxRows 3000 -EmptyMessage 'Recursive ACL exports were not selected, or no eligible shares were present.'
 +    if ($script:aclExportsIncompleteCount -gt 0) { Add-ReportParagraph -Text 'One or more recursive ACL exports are incomplete. See the per-share results and ICACLS-Mapping.csv before considering any restore.' -Warning }
 +    # END APPROVED ACL EXPORT REPORT TABLE
-@@ -2993,3 +3326,3 @@
+@@ -2993,3 +3324,3 @@
 -        Add-ReportTable -Title 'DHCP policies' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Policies')) -MaxRows 10000
 -        Add-ReportTable -Title 'DHCP scope statistics' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Scope-Statistics')) -MaxRows 5000
 -        Add-ReportTable -Title 'DHCP bindings' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Bindings')) -MaxRows 1000
 +        Add-ReportTable -Title 'DHCP policies' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Policies')) -Columns @('Name', 'ScopeId', 'Enabled', 'ProcessingOrder', 'Condition', 'LeaseDuration', 'Description') -MaxRows 10000
 +        Add-ReportTable -Title 'DHCP scope statistics' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Scope-Statistics')) -Columns @('ScopeId', 'InUse', 'Free', 'PercentageInUse', 'Reserved', 'Pending', 'SuperscopeName') -MaxRows 5000
 +        Add-ReportTable -Title 'DHCP bindings' -Rows (Get-ReportData -BasePath (Join-Path $paths.Roles 'DHCP\IPv4-Bindings')) -Columns @('InterfaceAlias', 'IPAddress', 'SubnetMask', 'BindingState') -MaxRows 1000
-@@ -3222 +3555 @@
+@@ -3222 +3553 @@
 -        [void]$summaryBuilder.AppendLine('- ' + [string]$address.InterfaceAlias + ': ' + [string]$address.IPAddress + '/' + [string]$address.PrefixLength)
 +        [void]$summaryBuilder.AppendLine('- ' + [string]$address.InterfaceAlias + ': ' + [string]$address.IPAddress + $(if ($address.SubnetMask) { ' / ' + [string]$address.SubnetMask + ' (/' + [string]$address.PrefixLength + ')' } else { '/' + [string]$address.PrefixLength }))
-@@ -4555,0 +4889 @@
+@@ -3892,3 +4223,13 @@
+-    if (Get-Command winrm.cmd -ErrorAction SilentlyContinue) {
+-        Invoke-NativeCapture -Command 'winrm.cmd' -Arguments @('enumerate', 'winrm/config/listener') -OutputFile (Join-Path $paths.Network 'WinRM-Listeners.txt') -AllowNonZeroExit
+-        Invoke-NativeCapture -Command 'winrm.cmd' -Arguments @('get', 'winrm/config/service') -OutputFile (Join-Path $paths.Network 'WinRM-Service-Configuration.txt') -AllowNonZeroExit
++    # WSMan's own cmdlet, not winrm.cmd: winrm.cmd starts cmd.exe and
++    # cscript.exe, which endpoint protection reports as lateral movement when
++    # another computer reads this server (SentinelOne, 2026-12-06).
++    if (Get-Command Get-WSManInstance -ErrorAction SilentlyContinue) {
++        foreach ($wsman in @(@{ Uri = 'winrm/config/listener'; Enumerate = $true; File = 'WinRM-Listeners.txt' }, @{ Uri = 'winrm/config/service'; Enumerate = $false; File = 'WinRM-Service-Configuration.txt' })) {
++            $wsmanPath = Join-Path $paths.Network $wsman.File
++            try {
++                if ($wsman.Enumerate) { $wsmanItems = @(Get-WSManInstance -ResourceURI $wsman.Uri -Enumerate -ErrorAction Stop) }
++                else { $wsmanItems = @(Get-WSManInstance -ResourceURI $wsman.Uri -ErrorAction Stop) }
++                $wsmanItems | Format-List * | Out-File -FilePath $wsmanPath -Encoding UTF8 -Width 4096
++            }
++            catch { ('Get-WSManInstance ' + $wsman.Uri + ' failed: ' + $_.Exception.Message) | Out-File -FilePath $wsmanPath -Encoding UTF8 }
++        }
+@@ -4555,0 +4897 @@
 +    # BEGIN APPROVED ACL EXPORT INVOCATION
-@@ -4557,24 +4891,10 @@
+@@ -4557,22 +4899 @@
 -        $aclBackupFolder = Join-Path $paths.Shares 'Recursive-ICACLS-Backups'
 -        New-Item -Path $aclBackupFolder -ItemType Directory -Force | Out-Null
 -        $aclMappings = New-Object System.Collections.ArrayList
@@ -395,19 +410,17 @@
 -            })
 -        }
 -        $aclMappings | Export-Csv -Path (Join-Path $aclBackupFolder 'ICACLS-Mapping.csv') -NoTypeInformation -Encoding UTF8
--    }
--}
 +        Invoke-RecursiveAclExports -Shares @($shares) -Destination (Join-Path $paths.Shares 'Recursive-ICACLS-Backups')
-+    }
+@@ -4579,0 +4901 @@
 +    # END APPROVED ACL EXPORT INVOCATION
-+}
-+
+@@ -4581,0 +4904,6 @@
 +# BEGIN APPROVED ACL EXPORT TERMINATION GUARD
 +if ($script:aclExportUnsafePending) {
 +    throw 'An owned ACL export child or output stream could not be confirmed stopped. Collection stopped; no completion marker or ZIP will be created. Partial ACL files are incomplete.'
 +}
 +# END APPROVED ACL EXPORT TERMINATION GUARD
-@@ -5043 +5363,16 @@
++
+@@ -5043 +5371,16 @@
 -            Invoke-NativeCapture -Command $printBrm -Arguments @('-s', ('\\' + $env:COMPUTERNAME), '-b', '-f', $printerExport) -OutputFile (Join-Path $rolePath 'PrintBRM-Export.log')
 +            # BEGIN APPROVED PRINTBRM LOCAL EXPORT
 +            # PrintBrm -s \\server exits 0 without writing a file when no printer is
@@ -425,16 +438,16 @@
 +                Write-InventoryLog -Level 'WARN' -Message ('PrintBRM reported error ' + $Matches[0] + ' during the printer migration export; it may be incomplete. See Print-Server\PrintBRM-Export.log.')
 +            }
 +            # END APPROVED PRINTBRM LOCAL EXPORT
-@@ -5412 +5747 @@
+@@ -5412 +5755 @@
 -            Save-ObjectData -InputObject (Get-ADReplicationFailure -Target * -Scope Forest -ErrorAction SilentlyContinue) -BasePath (Join-Path $rolePath 'AD-Replication-Failures')
 +            Save-ObjectData -InputObject (Get-ADReplicationFailure -Target ([string]$forest.Name) -Scope Forest -ErrorAction SilentlyContinue) -BasePath (Join-Path $rolePath 'AD-Replication-Failures')
-@@ -5618 +5953 @@
+@@ -5618 +5961 @@
 -        $eventLogs = Get-WinEvent -ListLog * -ErrorAction SilentlyContinue |
 +        $eventLogs = Microsoft.PowerShell.Diagnostics\Get-WinEvent -ListLog * -ErrorAction SilentlyContinue |
-@@ -5623 +5958 @@
+@@ -5623 +5966 @@
 -            $events = Get-WinEvent -FilterHashtable @{
 +            $events = Microsoft.PowerShell.Diagnostics\Get-WinEvent -FilterHashtable @{
-@@ -5732,0 +6068,4 @@
+@@ -5732,0 +6076,4 @@
 +    # BEGIN APPROVED ACL EXPORT COMPLETION METADATA
 +    IncompleteAclExports = $script:aclExportsIncompleteCount
 +    AclExportStatus = $(if ($script:aclExportsIncompleteCount -gt 0) { 'Incomplete' } else { 'NoIncompleteExports' })
