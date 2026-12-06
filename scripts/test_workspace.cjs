@@ -101,7 +101,7 @@ hvBuildFieldFacts.facts.adapters=hvBuildFieldFacts.facts.adapters.filter(a=>a.na
 hvBuildFieldFacts.facts.disks=[{number:0,name:'Boot',sizeBytes:480e9,style:'GPT',boot:true,system:true,partitions:4,uniqueId:'BOOT0'},{number:5,name:'EXAMPLE Array',sizeBytes:5368709120,style:'RAW',partitions:0,uniqueId:'600A0B80EXAMPLE05',bus:'iSCSI'}];
 async function fixture(browser,old=false){
  let saved=null,started=[],saveCalls=0,rejectStart=false,skipRequests=[],opens=[],vmLogSaves=[],restoreReject=null,restoreScanExtra=null,migrateReject={},vmwareReject={};const receiverPair={allowed:false};
- const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const tidy={folders:[],calls:[]};const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
+ let startPane='';const serverMoveCalls=[],cxCalls=[];const logs=[],dialogs=[],errors=[],restoreCalls={browse:0,scan:[],start:[],cancel:0,tokens:[]},migrateCalls=[],vmwareCalls=[],convertCalls=[],replCalls=[],planCalls=[],serverCalls=[];const servers={rows:[],summary:{total:0,states:{},scheduled:0,methods:{}},bulk:{running:false,action:'',total:0,results:[]},hyperVHere:true,isAdministrator:true,local:{hyperV:true,computer:'HV01',running:false,folder:'',defaultFolder:'C:\\ClusterStorage\\Volume1\\Hyper-V\\Received',port:44380,addresses:['192.0.2.40']}};const plans={plans:[],inventory:{open:true,server:'vc01.example.com',serverType:'vCenter Server',live:true}};let convertReject={},convertSize=0;const tidy={folders:[],calls:[]};const pickCalls=[],outputRootCalls=[],profileCalls=[],profiles=[];let pickReject='';
  const consoleCalls=[],consoleStreams=[],consoleOpt={needSignIn:'',caps:null};const uiPlace={saved:null,posts:0};const uiCalls=[],vddkCalls=[],channelCalls=[],productionCalls=[],pointCalls=[];let vddk={folder:'',ready:false,loaded:false,message:'Off. Copies of running VMware VMs read whole disks through vSphere\'s export when the datastore refuses them.'};const state={ui:{schema:1,confirmStyle:'typed',timeFormat:'24'},status:'idle',phase:'Ready',running:false,computerName:'SRV-DEMO-01',signedInAccount:'EXAMPLE\\operator',isAdministrator:true,powerShellVersion:'5.1',defaultOutputRoot:'C:\\Reports',update:{status:'current',title:'Up to date',message:'Installed v3.2.10. Latest v3.2.10.',canCheck:true},
   restore:{status:'idle',packages:{lastCollection:'',loadedReport:''},items:[],logs:[]},migrate:migrateIdle(),vmware:vmwareIdle(),convert:convertIdle()};
  const vm={inventory:null,plan:null,sizing:null,guest:null,compare:null};
@@ -580,8 +580,10 @@ async function fixture(browser,old=false){
  page.on('dialog',async d=>{dialogs.push(d.message());await d.dismiss();});page.on('pageerror',e=>{if(process.env.SIMM_STACKS){console.log('STACK',e.stack);}errors.push(e.message);});
  const url='http://127.0.0.1:'+server.address().port+'/';
  // A fixture that fails to load closes its own server and context; otherwise Node never exits and the job hangs until its timeout.
- try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
- return {tidy,roleCalls,hostArchive,rd,dx,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
+ try{await page.goto(url);await page.waitForFunction(()=>document.querySelector('#serverName').textContent==='SRV-DEMO-01');
+  // Discovery opens at Servers, the server list (2026-12-06); most checks start from What to collect.
+  startPane=await page.evaluate(()=>{const p=document.querySelector('#discoveryHost .tool-pane.active');return p?p.id:'';});const toCollect=async()=>{if(await page.locator('#tabRemoteRead.active [data-srv-mode="server"]').count()){await page.locator('#tabRemoteRead [data-srv-mode="server"]').click();}};await toCollect();const reload0=page.reload.bind(page);page.reload=async(...a)=>{const r=await reload0(...a);await page.waitForSelector('#discoveryHost .tool-pane.active',{timeout:15000}).catch(()=>{});await toCollect().catch(()=>{});return r;};}catch(e){await context.close().catch(()=>{});server.close();throw new Error('Fixture page did not load ('+errors.concat(dialogs).join('; ')+'): '+e.message);}
+ return {startPane,tidy,roleCalls,hostArchive,rd,dx,cxCalls,pointCalls,support,customers,customerCalls,uiPlace,ncCalls,nc,hvperf,vcperf,backups,alerts,serverMoveCalls,sqlCalls,sqlFix,dcCalls,dcFix,consoleCalls,consoleStreams,consoleOpt,page,context,state,profiles,profileCalls,rollbackCalls,uiCalls,vddkCalls,channelCalls,productionCalls,pickCalls,outputRootCalls,rejectPick(message){pickReject=message},vm,repl,plans,planCalls,servers,serverCalls,failover,receiverPair,targetTest,replCalls,vmwareCalls,convertCalls,rejectConvert(action,message){convertReject[action]=message},setConvertSize(size){convertSize=size},rejectVmware(action,message){vmwareReject[action]=message},logs,dialogs,errors,started,skipRequests,opens,vmLogSaves,restoreCalls,migrateCalls,rejectMigrate(action,message){migrateReject[action]=message},rejectRestore(message){restoreReject=message},setRestoreScan(fn){restoreScanExtra=fn},get saved(){return saved},get saveCalls(){return saveCalls},reject(){rejectStart=true},async close(){assert.deepEqual(errors,[]);if(process.env.SIMM_SWEEP_ROWS){for(const width of [1008,1350,1904]){try{await page.setViewportSize({width,height:width>1900?1000:690});await page.waitForTimeout(120);const r=(await apartControls(page)).filter(x=>/one row/.test(x));if(r.length){console.log('ROWS',width,r.join('; '));}}catch(e){}}}await context.close();await new Promise(r=>server.close(r));}};
 }
 // Move SQL databases: a synthetic read of two servers and one plan.
 function sqlDbFixture(name,method,state){return {name,method,wave:0,state,facts:{name},nextTry:'0001-01-01T00:00:00Z',seeded:state==='ready'||state==='done'?'2026-11-28T08:00:00Z':'0001-01-01T00:00:00Z',lastRound:state==='ready'?'2026-11-28T09:45:00Z':'0001-01-01T00:00:00Z',cutoverAt:'0001-01-01T00:00:00Z',cutAt:state==='done'?'2026-11-28T09:00:00Z':'0001-01-01T00:00:00Z',testedAt:'0001-01-01T00:00:00Z',rolledBackAt:'0001-01-01T00:00:00Z'};}
@@ -1002,11 +1004,11 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
  await check('Keyboard shortcuts switch tabs, focus search, show help and start collection',async()=>{const f=await fixture(browser);try{
   await f.page.keyboard.press('Alt+2');assert.equal(await f.page.locator('#tabButtonCollection').getAttribute('aria-selected'),'true');
   await f.page.keyboard.press('/');assert.equal(await f.page.evaluate(()=>document.activeElement.id),'logSearch');
-  await f.page.keyboard.press('Alt+1');await f.page.keyboard.press('Control+k');assert.equal(await f.page.evaluate(()=>document.activeElement.id),'scopeSearch');
-  await f.page.locator('#serverName').click();await f.page.keyboard.press('Shift+?');assert(await f.page.locator('#shortcutsDialog').isVisible());await f.page.keyboard.press('Escape');assert(!await f.page.locator('#shortcutsDialog').isVisible());
+  await goTool(f,'server');await f.page.keyboard.press('Control+k');assert.equal(await f.page.evaluate(()=>document.activeElement.id),'scopeSearch');
+  await f.page.locator('#tabButtonDiscovery').click();await f.page.keyboard.press('Shift+?');assert(await f.page.locator('#shortcutsDialog').isVisible());await f.page.keyboard.press('Escape');assert(!await f.page.locator('#shortcutsDialog').isVisible());
   await f.page.locator('#shortcutsButton').click();assert(await f.page.locator('#shortcutsDialog').isVisible());await f.page.locator('#shortcutsClose').click();assert(!await f.page.locator('#shortcutsDialog').isVisible());
   await f.page.locator('#presetCore').click();await f.page.keyboard.press('Control+Enter');await f.page.waitForTimeout(1100);assert.equal(f.started.length,1);assert.equal(f.started[0].inventoryCategories.length,12);
-  await f.page.keyboard.press('Alt+1');await f.page.keyboard.press('Control+Enter');await f.page.keyboard.press('Control+s');await f.page.waitForTimeout(300);assert.equal(f.started.length,1,'locked while running');assert.equal(f.saveCalls,0);assert.deepEqual(f.dialogs,[]);
+  await goTool(f,'server');await f.page.keyboard.press('Control+Enter');await f.page.keyboard.press('Control+s');await f.page.waitForTimeout(300);assert.equal(f.started.length,1,'locked while running');assert.equal(f.saveCalls,0);assert.deepEqual(f.dialogs,[]);
  }finally{await f.close();}});
  await check('Report search: Enter steps to next match, Shift+Enter and F3 navigate, Escape clears',async()=>{const f=await fixture(browser);try{
   Object.assign(f.state,{loadedReportAvailable:true,loadedReportSerial:1,loadedReportName:'SRV-DEMO-01',loadedReportPath:'Synthetic'});await f.page.waitForTimeout(1100);
@@ -1388,7 +1390,7 @@ async function check(name,fn){if(process.env.SIMM_CHECK&&!name.includes(process.
   assert.deepEqual(await f.page.locator('#migrateRun .run-chip').allTextContents(),['Copying','Not copied']);
   await f.page.locator('#migrateLogBlock summary').click();assert.equal(await f.page.locator('#migrateLog .log-line-error').count(),1);assert(await f.page.locator('#migrateLog').evaluate(e=>e.scrollHeight-e.scrollTop-e.clientHeight<5),'log follows newest output');
   await f.page.setViewportSize({width:1440,height:1000});await f.page.locator('#migrateStepCopy').scrollIntoViewIfNeeded();await f.page.screenshot({path:shots+'/migrate-step3-1440x1000.png'});
-  await f.page.keyboard.press('Alt+1');assert(await f.page.locator('#startButton').isDisabled(),'Start collection is locked during a migration step');await f.page.keyboard.press('Control+Enter');await f.page.waitForTimeout(300);assert.equal(f.started.length,0);
+  await goTool(f,'server');assert(await f.page.locator('#startButton').isDisabled(),'Start collection is locked during a migration step');await f.page.keyboard.press('Control+Enter');await f.page.waitForTimeout(300);assert.equal(f.started.length,0);
   await goTool(f,'shares');await f.page.locator('#migrateStop').click();await f.page.waitForTimeout(300);assert.equal(migrateCalls(f,'cancel').length,1);assert(await f.page.locator('#migrateStop').isDisabled());assert.equal(await f.page.locator('#migrateStop').textContent(),'Stopping\u2026');
   Object.assign(m,{running:false,action:'',status:'copied',message:'Copy finished.',cancelRequested:false,canCutover:true});m.plan.forEach(p=>{p.status='succeeded';p.previouslySynced=true;p.lastSyncUnixMs=Date.now();p.message='1,204 file(s) copied, 3 removed that no longer exist on the old server.';});await f.page.waitForTimeout(1100);
   assert(!await f.page.locator('#migrateStop').isVisible());assert.equal(await f.page.locator('#migrateCopy').textContent(),'Copy again');assert(await f.page.locator('#migrateCutover').isEnabled());assert.equal(await f.page.locator('#migrateSteps li.current').getAttribute('data-step'),'4');
@@ -6529,7 +6531,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   f.dx.offers.dx1=[{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns it on.',irreversible:true}];
   f.dx.results.dx2={schema:1,kind:'exchange',name:'exch01',findings:[],exchange:{organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition'}],databases:[{name:'DB02',server:'EXCH01',mounted:false}],mailboxes:[]}};
   f.dx.offers.dx2=[{id:'mountdb:DB02',kind:'mountdb',button:'Mount DB02…',title:'Mount DB02',say:'Mounts it.'}];
-  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}]};
+  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}],['cn=users,'+D.toLowerCase()]:[{dn:'CN=Administrator,CN=Users,'+D,name:'Administrator',class:'user',account:'Administrator',description:'Built-in account'},{dn:'CN=Domain Admins,CN=Users,'+D,name:'Domain Admins',class:'group'}]};
   f.dx.objects={['cn=finance,'+S.toLowerCase()]:{dn:'CN=Finance,'+S,name:'Finance',class:'group',scope:'Global',security:true,members:['CN=Alex Rivera,'+S]}};
   await goTool(f,'directory');
   await p.waitForSelector('[data-dx-row="dx1"]');
@@ -6551,6 +6553,16 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
   await p.locator('#dxObjBack').click();
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  // A container such as Users opens like an OU: it expands in the tree and its page opens at its contents (as in Active Directory Users and Computers).
+  const U='cn=users,'+D.toLowerCase();
+  await p.waitForSelector('[data-dx-node="ou:'+U+'"] .vm-inv-twisty');
+  await p.locator('[data-dx-node="ou:'+U+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Users');
+  await p.waitForFunction(()=>/Administrator/.test(document.getElementById('dxObjBody').textContent)&&/Domain Admins/.test(document.getElementById('dxObjBody').textContent));
+  assert.equal(await p.locator('#dxObjTabs [data-dx-tab="contents"][aria-selected="true"]').count(),1,'a container opens at its contents');
+  assert.equal(await p.locator('#dxObjTabs [data-dx-tab="gp"]').count(),0,'a container takes no Group Policy links');
+  await p.locator('[data-dx-node="ou:'+U+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=administrator,'+U+'"]');
   // Group Policy shows link order, enforced and blocked inheritance.
   await p.locator('[data-dx-view="gp"]').click();
   await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
@@ -6587,12 +6599,14 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.waitForSelector('[data-dx-node="obj:'+A.toLowerCase()+'"]');
   await p.locator('[data-dx-node="obj:'+A.toLowerCase()+'"] .vm-inv-label').click();
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
-  await p.waitForFunction(()=>/Object GUID/.test(document.getElementById('dxObjBody').textContent));
+  await p.waitForFunction(()=>/Display name/.test(document.getElementById('dxObjBody').textContent));
   const sel=await p.evaluate(()=>{const us=e=>getComputedStyle(e).userSelect;return {title:us(document.getElementById('dxObjTitle')),meta:us(document.querySelector('#dxObjMeta span')),dd:Array.prototype.map.call(document.querySelectorAll('#dxObjBody dd'),us)};});
   assert.equal(sel.title,'text','the title can be selected');assert.equal(sel.meta,'text','the location under the title can be selected');
   assert(sel.dd.length&&sel.dd.every(v=>v==='text'),'every value of the Summary can be selected');
-  const want={'distinguished name':A,'name':'Alex Rivera','account name':'arivera','sign-in name':'arivera@corp.example.com','SID':'S-1-5-21-1004336348-1177238915-682003330-1104','object GUID':GU};
-  for(const [what,val] of Object.entries(want)){
+  // The details follow the tabs of Active Directory Users and Computers; each tab's identifiers copy with one click.
+  const want=[['general','name','Alex Rivera'],['account','account name','arivera'],['account','sign-in name','arivera@corp.example.com'],['account','pre-Windows 2000 name','CORP\\arivera'],['object','distinguished name',A],['object','SID','S-1-5-21-1004336348-1177238915-682003330-1104'],['object','object GUID',GU]];
+  for(const [tab,what,val] of want){
+   await p.locator('#dxObjTabs [data-dx-tab="'+tab+'"]').click();await p.waitForSelector('#dxObjTabs [data-dx-tab="'+tab+'"][aria-selected="true"]');
    const b=p.locator('#dxObjBody .copy-btn[data-copy="'+what+'"]');assert.equal(await b.count(),1,'a copy button for the '+what);
    await b.click();await p.waitForFunction(v=>window.__copied[window.__copied.length-1]===v,val);
    await p.waitForFunction(w=>{const e=document.querySelector('#dxObjBody .copy-btn[data-copy="'+w+'"]');return e&&e.classList.contains('copied')&&getComputedStyle(e,'::after').content==='"Copied"';},what);
@@ -6611,6 +6625,48 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await layoutAt(f,'Directory details with copy buttons');
  }finally{await f.close();}});
 
+ await check('Directory and Exchange: users and groups show the tabs of Active Directory Users and Computers with their status as badges',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,A='CN=Alex Rivera,'+S,M='CN=Sam Lee,'+S,G='CN=Finance,'+S,DU='CN=Domain Users,CN=Users,'+D;
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,domainLinks:[],ous:[{dn:S,name:'Staff',gpLinks:[]}],gpos:[],dcs:[],sites:[],users:{total:2,enabled:2},computers:{enabled:0},gpoCheck:true,gpoFoldersRead:true}};
+  f.dx.browse={[S.toLowerCase()]:[{dn:A,name:'Alex Rivera',class:'user',account:'arivera'},{dn:G,name:'Finance',class:'group'}]};
+  // Weekdays 08:00 to 18:00 UTC only.
+  let bits='';for(let d=0;d<7;d++){for(let h=0;h<24;h++){bits+=(d>0&&d<6&&h>=8&&h<18)?'1':'0';}}let hex='';for(let i=0;i<21;i++){let v=0;for(let j=0;j<8;j++){if(bits[i*8+j]==='1'){v|=1<<j;}}hex+=v.toString(16).padStart(2,'0');}
+  f.dx.objects={[A.toLowerCase()]:{dn:A,name:'Alex Rivera',class:'user',account:'arivera',upn:'arivera@corp.example.com',displayName:'Alex Rivera',givenName:'Alex',sn:'Rivera',office:'HQ 2.14',phone:'+1 555 0100',mail:'alex.rivera@example.com',webPage:'https://intranet.example.com',
+    street:'1 Example Way',city:'Springfield',state:'IL',postalCode:'62701',country:'United States',countryCode:'US',mobile:'+1 555 0199',title:'Accountant',department:'Finance',company:'Example Ltd',manager:M,directReports:[],
+    profilePath:'\\\\fs01\\profiles\\arivera',logonScript:'logon.cmd',homeDirectory:'\\\\fs01\\home\\arivera',homeDrive:'H:',workstations:'WS01,WS02',logonHours:hex,uac:0x10200,disabled:false,passwordNeverExpires:true,lockedAt:'2026-12-05T08:00:00Z',badPasswordCount:3,
+    passwordSet:'2026-11-01T09:00:00Z',lastLogon:'2026-12-04T09:00:00Z',accountExpires:'2030-01-01T00:00:00Z',dialin:'FALSE',framedIp:'192.0.2.50',primaryGroup:DU,memberOf:[G],proxyAddresses:['SMTP:alex.rivera@example.com','smtp:arivera@corp.example.com'],
+    sid:'S-1-5-21-1-2-3-1104',guid:'5f0c2a7e-3b1d-4c55-9a7e-1f2d3c4b5a69',canonicalName:'corp.example.com/Staff/Alex Rivera',created:'2026-01-02T09:00:00Z',changed:'2026-12-01T09:00:00Z'},
+   [G.toLowerCase()]:{dn:G,name:'Finance',class:'group',account:'Finance',scope:'Global',security:true,description:'Finance team',notes:'Owned by Finance',members:[A],memberOf:[],managedBy:M,managedByInfo:{name:'Sam Lee',office:'HQ 1.01',phone:'+1 555 0101'}}};
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:'+A.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="obj:'+A.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForSelector('#dxObjMeta [data-dx-badge="Locked"]');
+  for(const b of ['Enabled','Locked','Password never expires']){assert.equal(await p.locator('#dxObjMeta [data-dx-badge="'+b+'"]').count(),1,'the badge '+b);}
+  assert.deepEqual(await p.locator('#dxObjTabs [data-dx-tab]').evaluateAll(t=>t.map(x=>x.getAttribute('data-dx-tab'))),['general','account','address','profile','phones','org','memberof','dialin','object'],'a user has the tabs of Active Directory Users and Computers');
+  const body=async()=>p.locator('#dxObjBody').textContent();
+  assert(/HQ 2\.14/.test(await body())&&await p.locator('#dxObjBody [data-dx-sec]').count()>=2,'General is made of sections');
+  await p.locator('#dxObjTabs [data-dx-tab="account"]').click();
+  const acc=await body();assert(/CORP\\arivera/.test(acc)&&/WS01, WS02/.test(acc)&&/Badpasswordtries3/.test(acc.replace(/\s+/g,'')),acc);
+  assert.equal(await p.locator('#dxObjBody .dx-opts li.on').evaluateAll(l=>l.map(x=>x.textContent).join('|')),'Password never expires','account options tick only what is set');
+  assert.equal(await p.locator('#dxObjBody .dx-hours .dx-hour.on').count(),50,'the sign-in hours grid shows 50 allowed hours');
+  await p.locator('#dxObjTabs [data-dx-tab="profile"]').click();assert(/Connect H: to/.test(await body()),'the home folder');
+  await p.locator('#dxObjTabs [data-dx-tab="org"]').click();assert(/Accountant/.test(await body())&&await p.locator('#dxObjBody [data-dx-ref="obj:'+M.toLowerCase()+'"]').count()===1,'the manager links');
+  await p.locator('#dxObjTabs [data-dx-tab="memberof"]').click();const mo=await body();assert(/Domain Users/.test(mo)&&/Primary group/.test(mo)&&/Finance/.test(mo),mo);
+  await p.locator('#dxObjTabs [data-dx-tab="dialin"]').click();const di=await body();assert(/Deny access/.test(di)&&/192\.0\.2\.50/.test(di),di);
+  await layoutAt(f,'Directory user tabs');
+  // A group: General, Members, Member of, Managed by, Object.
+  await p.locator('[data-dx-node="obj:'+G.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  await p.waitForSelector('#dxObjMeta [data-dx-badge="Security"]');
+  assert.deepEqual(await p.locator('#dxObjTabs [data-dx-tab]').evaluateAll(t=>t.map(x=>x.getAttribute('data-dx-tab'))),['general','members','memberof','managedby','object'],'a group has the tabs of Active Directory Users and Computers');
+  await p.locator('#dxObjTabs [data-dx-tab="general"]').click();assert(/Owned by Finance/.test(await body())&&/CORP\\Finance/.test(await body()),'the group General tab');
+  await p.locator('#dxObjTabs [data-dx-tab="managedby"]').click();assert(/HQ 1\.01/.test(await body()),'Managed by shows the manager');
+  assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening pages changes nothing');
+ }finally{await f.close();}});
  await check('Directory and Exchange: the tree asks once for a password it no longer holds, says when policies are hidden, and offers a fitted right-click menu',async()=>{const f=await fixture(browser);try{
   const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',H='{AAAAAAAA-0000-0000-0000-000000000001}';
   f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:1,user:'CORP\\reader',hasPassword:false});
@@ -6770,6 +6826,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await goTool(f,'environment');await p.waitForFunction(()=>/APP01/.test((document.getElementById('vmInvTree')||{}).textContent||''));
   await goTool(f,'others');
   await p.waitForSelector('#rdBody');
+  assert.equal(f.startPane,'tabRemoteRead','Discovery opens at the server list');
   // One Servers tool: Other servers is a way of it, not a tool of its own, and the nav reopens the way used last.
   assert.equal(await p.locator('#discoveryNav [data-tool="others"]').count(),0,'Other servers is not listed as its own tool');
   assert.equal(await p.locator('#discoveryNav [data-tool="server"]').getAttribute('aria-pressed'),'true','Servers stays chosen while Other servers shows');
@@ -6778,7 +6835,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(await p.locator('#tabRemoteRead').evaluate(e=>e.classList.contains('active')),'Servers reopens Other servers, the way used last');
   await p.locator('#tabRemoteRead [data-srv-mode="server"]').click();assert(await p.locator('#tabSetup').evaluate(e=>e.classList.contains('active')),'the switch shows This server');
   await p.locator('#tabSetup [data-srv-mode="others"]').click();await p.waitForSelector('#rdBody');
-  assert(/No servers yet/.test(await p.locator('#rdBody').textContent()),'an empty list says how to add servers');
+  assert(/Add other servers/.test(await p.locator('#rdBody').textContent()),'an empty list says how to add servers');assert.equal(await p.locator('[data-rd-local]').count(),1,'This server is the first row of the one server list');
   // A typed name joins the list as one line.
   await p.locator('#rdAddName').fill('sql01.example.com');await p.locator('#rdAddButton').click();
   await p.waitForSelector('[data-rd-row="sql01.example.com"]');

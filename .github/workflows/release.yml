@@ -17,6 +17,11 @@ on:
         required: false
         type: boolean
         default: false
+      full_tests:
+        description: Run the whole Windows suite and the published-upgrade check instead of the quick release set
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -284,13 +289,16 @@ jobs:
             build/simm-agent-linux-amd64.sha256.txt
           retention-days: 7
   tests:
-    # The whole Windows suite on the signed executable, split across machines.
+    # The quick release set on the signed executable (AGENTS.md rule 183): its
+    # launch and install checks and the preview pictures. The whole suite already
+    # passed in CI on the same source; full_tests runs it here too.
     needs: [runner, build]
     permissions:
       contents: read
     uses: ./.github/workflows/windows-tests.yml
     with:
       artifact: release-build
+      quick: ${{ !inputs.full_tests }}
       version: ${{ needs.build.outputs.version }}
       runner: ${{ needs.runner.outputs.runner }}
   publish:
@@ -319,6 +327,7 @@ jobs:
           merge-multiple: true
           path: build
       - uses: actions/download-artifact@v4
+        if: inputs.full_tests
         with:
           pattern: release-build-go-*
           merge-multiple: true
@@ -335,7 +344,11 @@ jobs:
       - name: Collect the Go test results of every shard
         shell: powershell
         run: |
-          $parts=@(Get-ChildItem .\build\go-test-results-*.txt | Sort-Object Name)
+          $parts=@(Get-ChildItem .\build\go-test-results-*.txt -ErrorAction SilentlyContinue | Sort-Object Name)
+          if('${{ inputs.full_tests }}' -ne 'true'){
+            "Quick release set (AGENTS.md rule 183): the Go tests ran in CI on this source ($env:GITHUB_SHA); this release ran the launch, install and preview checks on the signed executable." | Out-File .\build\go-test-results.txt
+            return
+          }
           if($parts.Count -ne 4){throw "Expected the results of 4 Go test shards, found $($parts.Count)"}
           $parts | ForEach-Object { Get-Content $_.FullName } | Out-File .\build\go-test-results.txt
       - name: Build release assets
@@ -383,7 +396,9 @@ jobs:
     needs: [build, publish]
     # The published-upgrade check starts from the previous stable release; a
     # test build is checked by the Test-channel installs that opt in to it.
-    if: needs.publish.outputs.test != 'true' && needs.build.outputs.dryrun != 'true'
+    # Off the release path (AGENTS.md rule 183): it runs nightly in
+    # validate-published.yml, and here only when full_tests is chosen.
+    if: inputs.full_tests && needs.publish.outputs.test != 'true' && needs.build.outputs.dryrun != 'true'
     runs-on: windows-latest
     timeout-minutes: 25
     permissions:
