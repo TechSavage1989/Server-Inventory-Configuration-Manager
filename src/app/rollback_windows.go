@@ -230,6 +230,11 @@ func (a *application) handleRollback(response http.ResponseWriter, request *http
 			}
 			log(fmt.Sprintf("Options: turn off if it does not shut down %v, put the network back %v, start the old machine %v, domain controller warning confirmed %v.", options.TurnOff, options.Reconnect, options.Start, options.DCConfirmed))
 			ended := rbRun(ctx, started, options, &rbWindowsOps{a: a}, log)
+			if ended.State == rbStateDone && ended.New.Kind == "hyperv" && ended.New.ID != "" {
+				// The new VM is off: its first-start checkpoint is applied,
+				// then removed, so nothing is left behind on it.
+				a.tcAfterRollback(ended.New.ID, log)
+			}
 			ended.LogPath = logPath
 			if file != nil {
 				file.Close()

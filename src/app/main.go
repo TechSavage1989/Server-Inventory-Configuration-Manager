@@ -35,8 +35,8 @@ const (
 	// displayName is the name people see.
 	appName            = "Server Inventory Configuration Manager"
 	displayName        = "Server Inventory and Migration Manager"
-	appVersion         = "3.5.15"
-	collectorVersion   = "3.5.15"
+	appVersion         = "3.5.16"
+	collectorVersion   = "3.5.16"
 	applicationPageCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-src 'self'"
 	maximumCollectors  = 49
 
@@ -148,6 +148,7 @@ type stateResponse struct {
 	Production              pgView                 `json:"production"`
 	RecoveryPoints          vmPointPolicy          `json:"recoveryPoints"`
 	TargetCheckpoints       []tcRecord             `json:"targetCheckpoints"`
+	TargetCheckpointScan    *tcScanView            `json:"targetCheckpointScan,omitempty"`
 	AppVersion              string                 `json:"appVersion"`
 	Closing                 bool                   `json:"closing"`
 	CollectorVersion        string                 `json:"collectorVersion"`
@@ -1442,6 +1443,7 @@ func (a *application) snapshot(since int) stateResponse {
 		Production:              a.prodGuard.View(),
 		RecoveryPoints:          a.pointPolicy,
 		TargetCheckpoints:       a.targetCheckpointsLocked(),
+		TargetCheckpointScan:    a.targetCheckpointScanLocked(),
 		AppVersion:              appVersion,
 		Closing:                 a.closing,
 		CollectorVersion:        collectorVersion,
