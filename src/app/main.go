@@ -1885,6 +1885,17 @@ func (a *application) handleOpen(response http.ResponseWriter, request *http.Req
 		target = loadedReportDocxPath
 	case "loadedsummary":
 		target = loadedReportSummaryPath
+	case "pdf", "loadedpdf":
+		source := state.HtmlReportPath
+		if strings.EqualFold(input.Kind, "loadedpdf") {
+			source = loadedReportPath
+		}
+		pdf, err := a.inventoryReportPDF(source)
+		if err != nil {
+			writeUserError(response, http.StatusConflict, &userMsg{Say: "The PDF of the report was not made.", Do: "Open the web page and print it to PDF there, or try again.", Details: err.Error()})
+			return
+		}
+		target = pdf
 	case "restorerollback":
 		target = restoreRollbackPath
 	case "migrationlogs":

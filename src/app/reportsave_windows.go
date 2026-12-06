@@ -26,6 +26,16 @@ func (a *application) reportCopySource(kind string) string {
 		return loadedDocx
 	case "loadedsummary":
 		return loadedSummary
+	case "pdf", "loadedpdf":
+		source := state.HtmlReportPath
+		if kind == "loadedpdf" {
+			source = loaded
+		}
+		pdf, err := a.inventoryReportPDF(source)
+		if err != nil {
+			return ""
+		}
+		return pdf
 	}
 	target, folder, known := a.vmwareOpenTarget(kind)
 	if !known || folder {
