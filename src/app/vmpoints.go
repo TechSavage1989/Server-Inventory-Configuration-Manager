@@ -65,10 +65,13 @@ type vmPointPolicy struct {
 	// disk's size; 0 is no limit.
 	MaxPercent int `json:"maxPercent"`
 	// NoCheckpoint turns off the checkpoint of a new Hyper-V VM before its
-	// first start (tcheckpoint.go); CheckpointHours is how long it is kept
-	// (0 for 72 hours).
-	NoCheckpoint    bool `json:"noCheckpoint,omitempty"`
-	CheckpointHours int  `json:"checkpointHours,omitempty"`
+	// first start (tcheckpoint.go). Since 3.5.16 the checkpoint is removed
+	// once the VM's fix-up and role checks pass; CheckpointWarnHours is when
+	// one still kept becomes a warning (0 for 24 hours). CheckpointHours is
+	// the earlier versions' removal time, kept for rollback versions.
+	NoCheckpoint        bool `json:"noCheckpoint,omitempty"`
+	CheckpointHours     int  `json:"checkpointHours,omitempty"`
+	CheckpointWarnHours int  `json:"checkpointWarnHours,omitempty"`
 }
 
 func vmDefaultPointPolicy() vmPointPolicy {
@@ -89,6 +92,8 @@ func (p vmPointPolicy) Validate() error {
 		return errors.New("let a disk's recovery points take 0 to 1000 percent of its size (0 is no limit)")
 	case p.CheckpointHours < 0 || p.CheckpointHours > tcMaxHours:
 		return fmt.Errorf("keep checkpoints of new VMs for 1 to %d hours", tcMaxHours)
+	case p.CheckpointWarnHours < 0 || p.CheckpointWarnHours > tcMaxHours:
+		return fmt.Errorf("warn about a checkpoint of a new VM after 1 to %d hours", tcMaxHours)
 	}
 	return nil
 }

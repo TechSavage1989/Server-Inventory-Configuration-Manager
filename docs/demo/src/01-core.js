@@ -24,7 +24,7 @@ var productionDefaults={schema:1,reservePercent:10,reserveGB:50,stopPercent:5,st
 var S={
  aclExport:{running:false,skipRequested:false},ui:{schema:1,confirmStyle:'tick',timeFormat:'12'},roleDetect:{enabled:true,running:[]},
  production:{settings:clone(productionDefaults),defaults:clone(productionDefaults),holds:[],active:[],running:0,limit:'no limit'},
- recoveryPoints:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,checkpointHours:72},targetCheckpoints:[],
+ recoveryPoints:{keep:8,maxHours:48,minFreePercent:15,minFreeGB:20,maxPercent:100,checkpointHours:72,checkpointWarnHours:24},targetCheckpoints:[],
  appVersion:'3.4.12',closing:false,collectorVersion:'3.4.12',
  update:{status:'current',title:'Up to date',message:'Installed v3.4.12. Latest v3.4.12. (Demo: no updates are downloaded.)',canCheck:true,channel:'stable',stableVersion:'3.4.12',latestVersion:'3.4.12',available:false,canDownload:false},
  buildIdentity:'demo',computerName:COMPUTER,signedInAccount:ACCOUNT,isAdministrator:true,powerShellPath:'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',powerShellVersion:'5.1.26100.2161',
