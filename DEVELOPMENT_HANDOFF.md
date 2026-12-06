@@ -1,3 +1,7 @@
+## Release preparation for 3.5.13
+
+v3.5.12 published 2026-12-05 23:41 UTC, signed. Its published-upgrade check (from v3.5.8) failed: the manifest named TechSavageWorks, which 3.5.10 and older refuse, so they never showed Download. 3.5.13's manifest names TechSavage1989 in its release and download addresses again (Build-ReleaseManifest.ps1 `$manifestOwner`); GitHub redirects them, and 3.5.11 and later accept both owners. The application is unchanged apart from the version.
+
 ## Release preparation for 3.5.12
 
 The update feed, release listing, manifests, release scripts and README name TechSavageWorks now that 3.5.11, which accepts both owners, has shipped. Installs of 3.5.10 and older still read the old feed address through GitHub's redirect. The published upgrade starts from the signed v3.5.11 executable.
