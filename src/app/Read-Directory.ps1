@@ -703,11 +703,19 @@ function Read-Browse {
 function Read-Object {
     $server = Get-BrowseServer
     $entry = New-Entry ('LDAP://' + $server + '/' + $Container)
-    $want = @('name', 'distinguishedName', 'objectClass', 'objectGUID', 'sAMAccountName', 'userPrincipalName', 'displayName', 'description', 'mail', 'title', 'department', 'company', 'telephoneNumber', 'manager', 'managedBy', 'memberOf', 'member', 'userAccountControl', 'lastLogonTimestamp', 'pwdLastSet', 'lockoutTime', 'accountExpires', 'whenCreated', 'whenChanged', 'dNSHostName', 'operatingSystem', 'operatingSystemVersion', 'location', 'groupType', 'gPLink', 'gPOptions', 'objectSid')
+    # The attributes Active Directory Users and Computers shows on its
+    # property tabs (General, Address, Account, Profile, Telephones,
+    # Organization, Member Of, Dial-in, Managed By, Object). Read only.
+    $want = @('name', 'distinguishedName', 'objectClass', 'objectGUID', 'sAMAccountName', 'userPrincipalName', 'displayName', 'description', 'mail', 'title', 'department', 'company', 'telephoneNumber', 'manager', 'managedBy', 'memberOf', 'member', 'userAccountControl', 'lastLogonTimestamp', 'pwdLastSet', 'lockoutTime', 'accountExpires', 'whenCreated', 'whenChanged', 'dNSHostName', 'operatingSystem', 'operatingSystemVersion', 'operatingSystemServicePack', 'location', 'groupType', 'gPLink', 'gPOptions', 'objectSid',
+        'givenName', 'initials', 'sn', 'physicalDeliveryOfficeName', 'wWWHomePage', 'url', 'otherTelephone', 'streetAddress', 'postOfficeBox', 'l', 'st', 'postalCode', 'co', 'c',
+        'homePhone', 'otherHomePhone', 'pager', 'otherPager', 'mobile', 'otherMobile', 'facsimileTelephoneNumber', 'otherFacsimileTelephoneNumber', 'ipPhone', 'otherIpPhone', 'info',
+        'directReports', 'primaryGroupID', 'profilePath', 'scriptPath', 'homeDirectory', 'homeDrive', 'userWorkstations', 'logonHours', 'badPwdCount', 'badPasswordTime', 'logonCount',
+        'msNPAllowDialin', 'msNPCallingStationID', 'msRADIUSCallbackNumber', 'msRADIUSFramedIPAddress', 'msRADIUSServiceType', 'employeeID', 'employeeNumber', 'employeeType', 'uSNCreated', 'uSNChanged', 'mailNickname', 'proxyAddresses', 'servicePrincipalName')
     try {
         $entry.RefreshCache($want)
         $p = $entry.Properties
         $get = { param($n) $v = $p[$n]; if ($v -and $v.Count) { [string]$v[0] } else { '' } }
+        $all = { param($n) @($p[$n] | Select-Object -First 200 | ForEach-Object { [string]$_ }) }
         $cls = ''; if ($p['objectClass'].Count) { $cls = [string]$p['objectClass'][$p['objectClass'].Count - 1] }
         $uac = 0; try { $uac = [int]$p['userAccountControl'][0] } catch { }
         $o = @{
@@ -715,20 +723,80 @@ function Read-Object {
             account = (& $get 'sAMAccountName'); upn = (& $get 'userPrincipalName'); displayName = (& $get 'displayName')
             description = (& $get 'description'); mail = (& $get 'mail'); title = (& $get 'title'); department = (& $get 'department')
             company = (& $get 'company'); phone = (& $get 'telephoneNumber'); manager = (& $get 'manager'); managedBy = (& $get 'managedBy')
-            dnsName = (& $get 'dNSHostName'); os = (& $get 'operatingSystem'); osVersion = (& $get 'operatingSystemVersion'); location = (& $get 'location')
+            dnsName = (& $get 'dNSHostName'); os = (& $get 'operatingSystem'); osVersion = (& $get 'operatingSystemVersion'); osServicePack = (& $get 'operatingSystemServicePack'); location = (& $get 'location')
             disabled = [bool]($uac -band 2); passwordNeverExpires = [bool]($uac -band 0x10000); uac = $uac
             created = (Get-Iso $p['whenCreated'][0]); changed = (Get-Iso $p['whenChanged'][0])
             memberOf = @($p['memberOf'] | ForEach-Object { [string]$_ })
             members = @($p['member'] | Select-Object -First 1500 | ForEach-Object { [string]$_ })
             membersMore = ($p['member'].Count -gt 1500)
+            givenName = (& $get 'givenName'); initials = (& $get 'initials'); sn = (& $get 'sn'); office = (& $get 'physicalDeliveryOfficeName')
+            webPage = (& $get 'wWWHomePage'); otherWebPages = (& $all 'url'); otherPhones = (& $all 'otherTelephone')
+            street = (& $get 'streetAddress'); poBox = (& $get 'postOfficeBox'); city = (& $get 'l'); state = (& $get 'st'); postalCode = (& $get 'postalCode'); country = (& $get 'co'); countryCode = (& $get 'c')
+            homePhone = (& $get 'homePhone'); otherHomePhones = (& $all 'otherHomePhone'); pager = (& $get 'pager'); otherPagers = (& $all 'otherPager')
+            mobile = (& $get 'mobile'); otherMobiles = (& $all 'otherMobile'); fax = (& $get 'facsimileTelephoneNumber'); otherFaxes = (& $all 'otherFacsimileTelephoneNumber')
+            ipPhone = (& $get 'ipPhone'); otherIpPhones = (& $all 'otherIpPhone'); notes = (& $get 'info')
+            directReports = (& $all 'directReports')
+            profilePath = (& $get 'profilePath'); logonScript = (& $get 'scriptPath'); homeDirectory = (& $get 'homeDirectory'); homeDrive = (& $get 'homeDrive')
+            workstations = (& $get 'userWorkstations')
+            badPasswordCount = 0; logonCount = 0
+            dialin = (& $get 'msNPAllowDialin'); callingStation = (& $all 'msNPCallingStationID'); callback = (& $get 'msRADIUSCallbackNumber'); serviceType = (& $get 'msRADIUSServiceType')
+            employeeId = (& $get 'employeeID'); employeeNumber = (& $get 'employeeNumber'); employeeType = (& $get 'employeeType')
+            usnCreated = (& $get 'uSNCreated'); usnChanged = (& $get 'uSNChanged'); alias = (& $get 'mailNickname')
+            proxyAddresses = (& $all 'proxyAddresses'); spns = (& $all 'servicePrincipalName')
         }
-        foreach ($pair in @(@('lastLogon', 'lastLogonTimestamp'), @('passwordSet', 'pwdLastSet'), @('lockedAt', 'lockoutTime'))) {
+        try { $o.badPasswordCount = [int]$p['badPwdCount'][0] } catch { }
+        try { $o.logonCount = [int]$p['logonCount'][0] } catch { }
+        $o.framedIp = ''
+        try { if ($p['msRADIUSFramedIPAddress'].Count) { $ipv = [long]$p['msRADIUSFramedIPAddress'][0]; if ($ipv -lt 0) { $ipv += 4294967296 }; $o.framedIp = ('{0}.{1}.{2}.{3}' -f (($ipv -shr 24) -band 255), (($ipv -shr 16) -band 255), (($ipv -shr 8) -band 255), ($ipv -band 255)) } } catch { }
+        # Logon hours: 21 bytes, one bit per hour from Sunday 00:00 UTC.
+        $o.logonHours = ''
+        try { $lh = [byte[]]$p['logonHours'][0]; if ($lh -and $lh.Length -eq 21) { $o.logonHours = (($lh | ForEach-Object { $_.ToString('x2') }) -join '') } } catch { }
+        foreach ($pair in @(@('lastLogon', 'lastLogonTimestamp'), @('passwordSet', 'pwdLastSet'), @('lockedAt', 'lockoutTime'), @('badPasswordAt', 'badPasswordTime'))) {
             $o[$pair[0]] = ''
             try { $o[$pair[0]] = Get-FileTimeIso ($entry.ConvertLargeIntegerToInt64($p[$pair[1]][0])) } catch { }
         }
+        # pwdLastSet 0 means the user must change the password at the next sign-in.
+        $o.mustChangePassword = $false
+        try { $o.mustChangePassword = ($entry.ConvertLargeIntegerToInt64($p['pwdLastSet'][0]) -eq 0) } catch { }
+        # accountExpires 0 or the largest value means never.
+        $o.accountExpires = ''
+        try { $o.accountExpires = Get-FileTimeIso ($entry.ConvertLargeIntegerToInt64($p['accountExpires'][0])) } catch { }
+        # Constructed attributes, read one at a time because a domain
+        # controller older than Windows Server 2008 does not know them.
+        $o.passwordExpires = ''; $o.passwordExpired = $false
+        try {
+            $entry.RefreshCache(@('msDS-UserPasswordExpiryTimeComputed'))
+            $n = $entry.ConvertLargeIntegerToInt64($entry.Properties['msDS-UserPasswordExpiryTimeComputed'][0])
+            if ($n -gt 0 -and $n -lt 2650467743999999999) { $t = [DateTime]::FromFileTimeUtc($n); $o.passwordExpires = $t.ToString('o'); $o.passwordExpired = ($t -lt [DateTime]::UtcNow) }
+        } catch { }
+        $o.canonicalName = ''
+        try { $entry.RefreshCache(@('canonicalName')); $o.canonicalName = [string]$entry.Properties['canonicalName'][0] } catch { }
         if ($cls -eq 'group') { $o.scope = Get-GroupScope ([int]$p['groupType'][0]); $o.security = [bool]([int]$p['groupType'][0] -band 0x80000000) }
         try { $o.sid = (New-Object System.Security.Principal.SecurityIdentifier($p['objectSid'][0], 0)).Value } catch { }
         try { $o.guid = (New-Object System.Guid -ArgumentList (, [byte[]]$p['objectGUID'][0])).ToString() } catch { }
+        # Primary group: the domain's SID plus primaryGroupID, found by SID.
+        $o.primaryGroup = ''
+        try {
+            $rid = [int]$p['primaryGroupID'][0]
+            if ($rid -gt 0 -and $o.sid) {
+                $gsid = ($o.sid -replace '-\d+$', '') + '-' + $rid
+                $ge = New-Entry ('LDAP://' + $server + '/<SID=' + $gsid + '>')
+                try { $ge.RefreshCache(@('distinguishedName')); $o.primaryGroup = [string]$ge.Properties['distinguishedName'][0] } finally { $ge.Dispose() }
+            }
+        } catch { }
+        # Managed by: the name, office and phones of the manager, as ADUC shows them.
+        $o.managedByInfo = $null
+        if ($o.managedBy) {
+            try {
+                $me = New-Entry ('LDAP://' + $server + '/' + $o.managedBy)
+                try {
+                    $me.RefreshCache(@('displayName', 'name', 'physicalDeliveryOfficeName', 'streetAddress', 'l', 'st', 'co', 'telephoneNumber', 'facsimileTelephoneNumber', 'mail', 'objectClass'))
+                    $mp = $me.Properties
+                    $mg = { param($n) $v = $mp[$n]; if ($v -and $v.Count) { [string]$v[0] } else { '' } }
+                    $o.managedByInfo = @{ name = $(if (& $mg 'displayName') { & $mg 'displayName' } else { & $mg 'name' }); office = (& $mg 'physicalDeliveryOfficeName'); street = (& $mg 'streetAddress'); city = (& $mg 'l'); state = (& $mg 'st'); country = (& $mg 'co'); phone = (& $mg 'telephoneNumber'); fax = (& $mg 'facsimileTelephoneNumber'); mail = (& $mg 'mail') }
+                } finally { $me.Dispose() }
+            } catch { }
+        }
         $o.gpLinks = @(); foreach ($l in (Get-GpLinks (& $get 'gPLink'))) { $o.gpLinks += @{ id = $l.id; order = $l.order; enforced = $l.enforced; disabled = $l.disabled } }
         $o.blocked = $false; try { $o.blocked = ([int]$p['gPOptions'][0] -eq 1) } catch { }
         return @{ object = $o }
