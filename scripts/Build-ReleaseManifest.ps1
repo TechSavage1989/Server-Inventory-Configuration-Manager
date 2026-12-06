@@ -60,17 +60,21 @@ if(Test-Path -LiteralPath $notesPath -PathType Leaf){
     $allNotes=@(Get-Content -LiteralPath $notesPath|Where-Object{$_ -match '^\s*-\s+'}|ForEach-Object{(((($_ -replace '^\s*-\s+','') -replace '\[([^\]]*)\]\([^)]*\)','$1') -replace '(\*\*|__)(.+?)(\*\*|__)','$2') -replace '`','').Trim()}|Where-Object{$_})
 }
 $notes=@($allNotes|Select-Object -First 3)
+# Release and asset URLs keep the old owner: installs of 3.5.10 and older accept only
+# TechSavage1989 in a manifest, and GitHub redirects those addresses to TechSavageWorks.
+# 3.5.11 and later accept either owner.
+$manifestOwner='TechSavage1989'
 $manifest=[ordered]@{
     schema_version=1
     app_id='Server-Inventory-Configuration-Manager'
     version=$ExpectedVersion
     published_at=(Get-Date).ToUniversalTime().ToString('o')
-    release_url="https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/tag/v$ExpectedVersion"
+    release_url="https://github.com/$manifestOwner/Server-Inventory-Configuration-Manager/releases/tag/v$ExpectedVersion"
     notes=$notes
     read_more=($allNotes.Count -gt $notes.Count)
     asset=[ordered]@{
         name=$assetName
-        url="https://github.com/TechSavageWorks/Server-Inventory-Configuration-Manager/releases/download/v$ExpectedVersion/$assetName"
+        url="https://github.com/$manifestOwner/Server-Inventory-Configuration-Manager/releases/download/v$ExpectedVersion/$assetName"
         sha256=$hash
         size=(Get-Item -LiteralPath $assetPath).Length
     }
