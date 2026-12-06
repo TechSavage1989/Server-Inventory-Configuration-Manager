@@ -385,3 +385,5 @@ Where this file's project-specific rules differ from the shared standard, this f
 3.5.12 release preparation (2026-12-05). The update feed, release listing, manifests and release scripts name TechSavageWorks (rule on the repository move); older installs still reach the feed through GitHub's redirect. The published upgrade starts from the signed v3.5.11 executable.
 
 3.5.13 release preparation (2026-12-05). The update manifest names the earlier owner in its release and download addresses again, so installs of 3.5.10 and older (which accept only that owner) are offered updates; 3.5.12's manifest named TechSavageWorks and they rejected it. The published upgrade starts from v3.5.8.
+
+3.5.14 release preparation (2026-12-06). Directory and Exchange object pages let values be selected and copy key identifiers with one click (#590, rule 178), and the Sources view gives the details the space and lists findings worst first (#591, rule 181). The published upgrade starts from v3.5.8.
