@@ -1,3 +1,7 @@
+## Release preparation for 3.5.15
+
+Directory containers expand in the tree and open at a Contents tab (#596, rule 178). Servers is one list with This server first, What to collect has its own page, and Recorded hosts is Discovered devices (#597, rules 172 and 125). The published upgrade starts from v3.5.8. Both still need field validation on a real domain and Windows screen.
+
 ## Release preparation for 3.5.14
 
 Directory and Exchange object pages let values be selected and copy key identifiers with one click (#590, rule 178). The Sources view fits the list to its rows, gives the rest to the details, and lists findings compactly, worst first (#591, rule 181). The published upgrade starts from v3.5.8. Both still need field validation on a real Windows screen.
