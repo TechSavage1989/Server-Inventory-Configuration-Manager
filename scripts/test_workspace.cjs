@@ -6571,6 +6571,45 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   assert(!f.dx.calls.some(c=>/^fix/.test(c.action||'')),'opening pages changes nothing');
   await layoutAt(f,'Directory tree');
  }finally{await f.close();}});
+ await check('Directory and Exchange: details can be selected and key identifiers copied with one click',async()=>{const f=await fixture(browser);try{
+  const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,A='CN=Alex Rivera,'+S,G1='{6AC1786C-016F-11D2-945F-00C04FB98401}',GU='5f0c2a7e-3b1d-4c55-9a7e-1f2d3c4b5a69';
+  f.dx.view.sources.push({id:'dx1',kind:'ad',kindName:'Active Directory',name:'corp.example.com',title:'corp.example.com',state:'done',lastRead:'2026-12-05T09:00:00Z',summary:'1 domain controller',bad:0,warn:0});
+  f.dx.results.dx1={schema:1,kind:'ad',name:'corp.example.com',findings:[],ad:{domain:'corp.example.com',domainDn:D,netbios:'CORP',forest:'corp.example.com',domainLevel:6,forestLevel:6,domainLinks:[],
+   ous:[{dn:S,name:'Staff',gpLinks:[{id:G1,order:1}]}],gpos:[{id:G1,name:'Staff baseline',linkDetails:[{target:S,label:'Staff',order:1}]}],dcs:[{name:'DC01',os:'Windows Server 2012 R2',site:'HQ',gc:true,replication:[]}],sites:[{name:'HQ',subnets:[],dcs:['DC01']}],users:{total:1,enabled:1},computers:{enabled:0},gpoCheck:true,gpoFoldersRead:true}};
+  f.dx.browse={[S.toLowerCase()]:[{dn:A,name:'Alex Rivera',class:'user',account:'arivera'}]};
+  f.dx.objects={[A.toLowerCase()]:{dn:A,name:'Alex Rivera',class:'user',account:'arivera',upn:'arivera@corp.example.com',sid:'S-1-5-21-1004336348-1177238915-682003330-1104',guid:GU,created:'2026-01-02T09:00:00Z',changed:'2026-12-01T09:00:00Z'}};
+  await p.evaluate(()=>{window.__copied=[];const w=function(t){window.__copied.push(t);return Promise.resolve();};if(navigator.clipboard){navigator.clipboard.writeText=w;}else{Object.defineProperty(navigator,'clipboard',{value:{writeText:w},configurable:true});}});
+  await goTool(f,'directory');
+  await p.waitForSelector('[data-dx-row="dx1"]');
+  await p.locator('[data-dx-mode="tree"]').click();
+  await p.waitForSelector('#dxTree [data-dx-node]');
+  await p.locator('[data-dx-node="ou:'+S.toLowerCase()+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:'+A.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="obj:'+A.toLowerCase()+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
+  await p.waitForFunction(()=>/Object GUID/.test(document.getElementById('dxObjBody').textContent));
+  const sel=await p.evaluate(()=>{const us=e=>getComputedStyle(e).userSelect;return {title:us(document.getElementById('dxObjTitle')),meta:us(document.querySelector('#dxObjMeta span')),dd:Array.prototype.map.call(document.querySelectorAll('#dxObjBody dd'),us)};});
+  assert.equal(sel.title,'text','the title can be selected');assert.equal(sel.meta,'text','the location under the title can be selected');
+  assert(sel.dd.length&&sel.dd.every(v=>v==='text'),'every value of the Summary can be selected');
+  const want={'distinguished name':A,'name':'Alex Rivera','account name':'arivera','sign-in name':'arivera@corp.example.com','SID':'S-1-5-21-1004336348-1177238915-682003330-1104','object GUID':GU};
+  for(const [what,val] of Object.entries(want)){
+   const b=p.locator('#dxObjBody .copy-btn[data-copy="'+what+'"]');assert.equal(await b.count(),1,'a copy button for the '+what);
+   await b.click();await p.waitForFunction(v=>window.__copied[window.__copied.length-1]===v,val);
+   await p.waitForFunction(w=>{const e=document.querySelector('#dxObjBody .copy-btn[data-copy="'+w+'"]');return e&&e.classList.contains('copied')&&getComputedStyle(e,'::after').content==='"Copied"';},what);
+  }
+  assert.equal(await p.locator('#dxObjBody dd',{hasText:GU}).first().evaluate(d=>d.textContent),GU,'the word Copied is not part of the value');
+  await p.locator('#dxObjMeta .copy-btn').click();await p.waitForFunction(v=>window.__copied[window.__copied.length-1]===v,A);
+  // A policy's ID copies with its braces.
+  await p.locator('[data-dx-view="gp"]').click();
+  await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
+  await p.locator('[data-dx-node="gpou:'+S.toLowerCase()+'"] .vm-inv-label').click();
+  await p.locator('#dxObjTabs [data-dx-tab="gp"]').click();
+  await p.locator('#dxObjBody [data-dx-ref^="gpo"]').first().click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Staff baseline');
+  await p.locator('#dxObjBody .copy-btn[data-copy="policy ID"]').click();
+  await p.waitForFunction(v=>window.__copied[window.__copied.length-1]===v,G1);
+  await layoutAt(f,'Directory details with copy buttons');
+ }finally{await f.close();}});
 
  await check('Directory and Exchange: the tree asks once for a password it no longer holds, says when policies are hidden, and offers a fitted right-click menu',async()=>{const f=await fixture(browser);try{
   const p=f.page,D='DC=corp,DC=example,DC=com',S='OU=Staff,'+D,G1='{31B2F340-016D-11D2-945F-00C04FB984F9}',H='{AAAAAAAA-0000-0000-0000-000000000001}';
