@@ -1,3 +1,7 @@
+## Release preparation for 3.5.14
+
+Directory and Exchange object pages let values be selected and copy key identifiers with one click (#590, rule 178). The Sources view fits the list to its rows, gives the rest to the details, and lists findings compactly, worst first (#591, rule 181). The published upgrade starts from v3.5.8. Both still need field validation on a real Windows screen.
+
 ## Release preparation for 3.5.13
 
 v3.5.12 published 2026-12-05 23:41 UTC, signed. Its published-upgrade check (from v3.5.8) failed: the manifest named TechSavageWorks, which 3.5.10 and older refuse, so they never showed Download. 3.5.13's manifest names TechSavage1989 in its release and download addresses again (Build-ReleaseManifest.ps1 `$manifestOwner`); GitHub redirects them, and 3.5.11 and later accept both owners. The application is unchanged apart from the version.
