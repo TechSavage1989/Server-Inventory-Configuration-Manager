@@ -6529,7 +6529,7 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   f.dx.offers.dx1=[{id:'recyclebin',kind:'recyclebin',button:'Turn on the Recycle Bin…',title:'Turn on the Active Directory Recycle Bin',say:'Turns it on.',irreversible:true}];
   f.dx.results.dx2={schema:1,kind:'exchange',name:'exch01',findings:[],exchange:{organization:'Example',servers:[{name:'EXCH01',version:'Exchange Server Subscription Edition'}],databases:[{name:'DB02',server:'EXCH01',mounted:false}],mailboxes:[]}};
   f.dx.offers.dx2=[{id:'mountdb:DB02',kind:'mountdb',button:'Mount DB02…',title:'Mount DB02',say:'Mounts it.'}];
-  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}]};
+  f.dx.browse={[S.toLowerCase()]:[{dn:'CN=Alex Rivera,'+S,name:'Alex Rivera',class:'user',account:'arivera'},{dn:'CN=Finance,'+S,name:'Finance',class:'group'}],[D.toLowerCase()]:[{dn:'CN=Users,'+D,name:'Users',class:'container'}],['cn=users,'+D.toLowerCase()]:[{dn:'CN=Administrator,CN=Users,'+D,name:'Administrator',class:'user',account:'Administrator',description:'Built-in account'},{dn:'CN=Domain Admins,CN=Users,'+D,name:'Domain Admins',class:'group'}]};
   f.dx.objects={['cn=finance,'+S.toLowerCase()]:{dn:'CN=Finance,'+S,name:'Finance',class:'group',scope:'Global',security:true,members:['CN=Alex Rivera,'+S]}};
   await goTool(f,'directory');
   await p.waitForSelector('[data-dx-row="dx1"]');
@@ -6551,6 +6551,16 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Alex Rivera');
   await p.locator('#dxObjBack').click();
   await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Finance');
+  // A container such as Users opens like an OU: it expands in the tree and its page opens at its contents (as in Active Directory Users and Computers).
+  const U='cn=users,'+D.toLowerCase();
+  await p.waitForSelector('[data-dx-node="ou:'+U+'"] .vm-inv-twisty');
+  await p.locator('[data-dx-node="ou:'+U+'"] .vm-inv-label').click();
+  await p.waitForFunction(()=>document.getElementById('dxObjTitle').textContent==='Users');
+  await p.waitForFunction(()=>/Administrator/.test(document.getElementById('dxObjBody').textContent)&&/Domain Admins/.test(document.getElementById('dxObjBody').textContent));
+  assert.equal(await p.locator('#dxObjTabs [data-dx-tab="contents"][aria-selected="true"]').count(),1,'a container opens at its contents');
+  assert.equal(await p.locator('#dxObjTabs [data-dx-tab="gp"]').count(),0,'a container takes no Group Policy links');
+  await p.locator('[data-dx-node="ou:'+U+'"] .vm-inv-twisty').click();
+  await p.waitForSelector('[data-dx-node="obj:cn=administrator,'+U+'"]');
   // Group Policy shows link order, enforced and blocked inheritance.
   await p.locator('[data-dx-view="gp"]').click();
   await p.waitForSelector('[data-dx-node="gpou:'+S.toLowerCase()+'"]');
