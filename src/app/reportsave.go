@@ -34,11 +34,11 @@ var reportCopyFilters = map[string]reportCopyKind{
 // readiness and discovery reports, and the files of the last Write reports.
 func reportCopyAllowed(kind string) bool {
 	switch kind {
-	case "html", "docx", "summary", "loadedhtml", "loadeddocx", "loadedsummary",
-		"vmwarereport", "vmwarediscovery", "vmwarereportdocx", "vmwarereportpdf", "vmwarerunbook", "vmwarerunbookdocx", "asreport":
+	case "html", "docx", "pdf", "summary", "loadedhtml", "loadeddocx", "loadedpdf", "loadedsummary",
+		"vmwarereport", "vmwarediscovery", "vmwarereportdocx", "vmwarereportpdf", "vmwarerunbook", "vmwarerunbookdocx", "vmwarerunbookpdf", "replrunbook", "replrunbookdocx", "replrunbookpdf", "hvcheckreport", "hvcheckreportdocx", "hvcheckreportpdf", "comparereport", "comparereportdocx", "comparereportpdf", "asreport":
 		return true
 	}
-	if strings.HasPrefix(kind, "statusreport:") {
+	if strings.HasPrefix(kind, "statusreport:") || strings.HasPrefix(kind, "planverify:") || strings.HasPrefix(kind, "planverifydocx:") || strings.HasPrefix(kind, "planverifypdf:") {
 		return true
 	}
 	return false

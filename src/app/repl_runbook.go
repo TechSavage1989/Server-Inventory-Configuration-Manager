@@ -258,5 +258,8 @@ func writeReplRunbook(folder string, rows []replAgentRow, generated time.Time, v
 	if err := d.save(docxPath, "Replication runbook"); err != nil {
 		return "", "", err
 	}
+	if err := d.savePDF(vmRunbookPDFFor(docxPath), "Replication runbook", version, generated); err != nil {
+		return "", "", err
+	}
 	return htmlPath, docxPath, nil
 }

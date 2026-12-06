@@ -1150,7 +1150,7 @@ func srBuildExecutive(doc *srDoc, s *srScope) {
 func srFileName(kind, customer string, now time.Time) string {
 	name := map[string]string{srKindStatus: "Status", srKindVMs: "VM-Detail", srKindCutovers: "Cutovers", srKindRisks: "Risks", srKindChanges: "Changes", srKindExecutive: "Executive-Summary",
 		srKindSchedule: "Cutover-Schedule", srKindCustomers: "Customers", srKindAsBuilt: "As-Built", srKindCapacity: "Capacity", srKindHardware: "Hardware", srKindStorage: "Storage", srKindNetwork: "Networks",
-		srKindLicensing: "Licensing", srKindBackups: "Backups", srKindRoles: "Role-Health", srKindRollbacks: "Rollbacks", srKindChangeLog: "Change-Log"}[kind]
+		srKindLicensing: "Licensing", srKindBackups: "Backups", srKindRoles: "Role-Health", srKindRollbacks: "Rollbacks", srKindChangeLog: "Change-Log", srKindDirectory: "Directory"}[kind]
 	return name + strings.TrimPrefix(asReportFileName(customer, now), "Status")
 }
 

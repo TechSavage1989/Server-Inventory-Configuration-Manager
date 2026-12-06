@@ -12,12 +12,42 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const vmRunbookDocx = "Migration-Runbook.docx"
 
 type docxBuilder struct {
 	body bytes.Buffer
+	// pdf follows what is written, so savePDF draws the same document
+	// through the status report PDF writer (2026-12-06, owner: every report
+	// as an interactive web page, Word and PDF).
+	pdf srDoc
+}
+
+// pdfSection is the section new blocks go into.
+func (d *docxBuilder) pdfSection() *srSection {
+	if len(d.pdf.Sections) == 0 {
+		d.pdf.Sections = append(d.pdf.Sections, srSection{ID: "s1", Title: "Overview", Level: 1})
+	}
+	return &d.pdf.Sections[len(d.pdf.Sections)-1]
+}
+
+func (d *docxBuilder) pdfBlock(b srBlock) {
+	s := d.pdfSection()
+	s.Blocks = append(s.Blocks, b)
+}
+
+// savePDF writes what was written so far as a PDF with contents, bookmarks
+// and the report colours.
+func (d *docxBuilder) savePDF(path, title, version string, at time.Time) error {
+	doc := d.pdf
+	if doc.Title == "" {
+		doc.Title = title
+	}
+	doc.Generated, doc.Generator = at, vmReportGeneratorLine
+	doc.Facts = [][2]string{{"Report", doc.Title}, {"Written", uiWhen(at)}}
+	return writeStatusReportPDF(path, doc, version)
 }
 
 func docxEscape(text string) string {
@@ -42,11 +72,35 @@ func docxRun(text string, bold bool) string {
 }
 
 func (d *docxBuilder) paragraph(style, text string) {
+	switch {
+	case style == "Title" && d.pdf.Title == "":
+		d.pdf.Title = text
+	case style == "Subtitle" && d.pdf.Subtitle == "":
+		d.pdf.Subtitle = text
+	case strings.HasPrefix(style, "Heading"):
+		level := 2
+		if style == "Heading1" || (style == "Heading2" && !d.pdfHasLevel1()) {
+			level = 1
+		}
+		d.pdf.Sections = append(d.pdf.Sections, srSection{ID: fmt.Sprintf("s%d", len(d.pdf.Sections)+1), Title: text, Level: level})
+	case strings.TrimSpace(text) != "":
+		kind := "para"
+		if style == "Note" {
+			kind = "note"
+		}
+		d.pdfBlock(srBlock{Kind: kind, Text: text})
+	}
 	d.body.WriteString(`<w:p>`)
 	if style != "" {
 		d.body.WriteString(`<w:pPr><w:pStyle w:val="` + style + `"/></w:pPr>`)
 	}
 	d.body.WriteString(docxRun(text, false) + `</w:p>`)
+}
+
+// pdfHasLevel1 says whether the document uses Heading1 at all; one that
+// starts at Heading2 makes those its chapters.
+func (d *docxBuilder) pdfHasLevel1() bool {
+	return strings.Contains(d.body.String(), `w:val="Heading1"`)
 }
 
 func (d *docxBuilder) heading(level int, text string) {
@@ -61,6 +115,13 @@ const docxCheckbox = `<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="0"/><w
 // (box) or on paper.
 func (d *docxBuilder) checklist(items []string, box bool) {
 	for index, item := range items {
+		mark := ""
+		if box {
+			mark = "[ ] "
+		}
+		d.pdfBlock(srBlock{Kind: "para", Text: fmt.Sprintf("%s%d. %s", mark, index+1, item)})
+	}
+	for index, item := range items {
 		d.body.WriteString(`<w:p><w:pPr><w:pStyle w:val="ListStep"/></w:pPr>` + docxRun(fmt.Sprintf("%d. ", index+1), false))
 		if box {
 			d.body.WriteString(docxCheckbox + docxRun(" ", false))
@@ -71,11 +132,26 @@ func (d *docxBuilder) checklist(items []string, box bool) {
 
 func (d *docxBuilder) bullets(items []string) {
 	for _, item := range items {
+		d.pdfBlock(srBlock{Kind: "para", Text: "• " + item})
+	}
+	for _, item := range items {
 		d.body.WriteString(`<w:p><w:pPr><w:pStyle w:val="ListStep"/></w:pPr>` + docxRun("• "+item, false) + `</w:p>`)
 	}
 }
 
 func (d *docxBuilder) table(header []string, rows [][]string) {
+	t := &srTable{ID: fmt.Sprintf("t%d", len(d.pdf.Sections)*100+len(d.pdfSection().Blocks)), Columns: append([]string(nil), header...)}
+	for _, row := range rows {
+		cells := make([]srCell, len(row))
+		for i, c := range row {
+			cells[i] = srCell{Text: c}
+		}
+		t.Rows = append(t.Rows, srRow{Cells: cells})
+	}
+	if len(header) > 5 {
+		d.pdfSection().Wide = true
+	}
+	d.pdfBlock(srBlock{Kind: "table", Table: t})
 	d.body.WriteString(`<w:tbl><w:tblPr><w:tblStyle w:val="RunbookTable"/><w:tblW w:w="5000" w:type="pct"/></w:tblPr>`)
 	write := func(cells []string, bold bool) {
 		d.body.WriteString(`<w:tr>`)
@@ -258,5 +334,16 @@ func writeRunbookDocx(path string, inventory *vmInventory, plan vmPlan, waves []
 			}
 		}
 	}
-	return d.save(path, title)
+	if err := d.save(path, title); err != nil {
+		return err
+	}
+	return d.savePDF(vmRunbookPDFFor(path), title, "", time.Now())
+}
+
+// vmRunbookPDFFor is the PDF written beside a Word runbook.
+func vmRunbookPDFFor(docx string) string {
+	if docx == "" {
+		return ""
+	}
+	return strings.TrimSuffix(docx, ".docx") + ".pdf"
 }

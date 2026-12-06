@@ -388,6 +388,9 @@ func (a *application) handleHVCheckReport(response http.ResponseWriter, request 
 	if err == nil {
 		err = hvCheckReportDocx(plan, &record, scope, now, filepath.Join(folder, name+".docx"))
 	}
+	if err == nil {
+		err = writeStatusReportPDF(filepath.Join(folder, name+".pdf"), hvCheckReportDoc(plan, &record, scope, now), appVersion)
+	}
 	if err != nil {
 		hvBuildFail(response, http.StatusInternalServerError, "The report could not be written: "+err.Error())
 		return
