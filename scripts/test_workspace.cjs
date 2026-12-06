@@ -6601,6 +6601,9 @@ assert.equal(await f.page.locator('#otMove').textContent(),'Move 3 items');
   await p.waitForFunction(()=>/Administrator/.test(document.getElementById('dxObjBody').textContent)&&/Domain Admins/.test(document.getElementById('dxObjBody').textContent));
   assert.equal(await p.locator('#dxObjTabs [data-dx-tab="contents"][aria-selected="true"]').count(),1,'a container opens at its contents');
   assert.equal(await p.locator('#dxObjTabs [data-dx-tab="gp"]').count(),0,'a container takes no Group Policy links');
+  // Contents reads like a list: names start at the column's left edge, short columns stay on one line (owner 2026-12-06: centred wrapped names).
+  const cl=await p.evaluate(()=>{const t=document.querySelector('#dxObjBody .vm-table');const a=t.querySelector('tbody td>.link-button');const th=t.querySelector('thead th');const ar=a.getBoundingClientRect(),hr=th.getBoundingClientRect(),cs=getComputedStyle(th);return {align:getComputedStyle(a).textAlign,gap:Math.abs(ar.left-(hr.left+parseFloat(cs.paddingLeft))),wrap:[...t.querySelectorAll('tbody td.dx-short')].map(td=>getComputedStyle(td).whiteSpace)};});
+  assert.equal(cl.align,'left','names in Contents are left-aligned');assert(cl.gap<=2,'names line up with the Name header: '+cl.gap);assert(cl.wrap.length&&cl.wrap.every(w=>w==='nowrap'),'type, sign-in and state stay on one line');
   await p.locator('[data-dx-node="ou:'+U+'"] .vm-inv-twisty').click();
   await p.waitForSelector('[data-dx-node="obj:cn=administrator,'+U+'"]');
   // Group Policy shows link order, enforced and blocked inheritance.
